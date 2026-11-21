@@ -33,6 +33,16 @@ struct DisplaySettingsPage: View {
     @State private var confirmingTurnOff = false
     #endif
 
+    /// Reads modes before the first body: a Picker drawn with an untagged nil selection logs an invalid-configuration fault.
+    init(screen: Screen, reportFailure: @escaping (String) -> Void) {
+        self.screen = screen
+        self.reportFailure = reportFailure
+        _options = State(initialValue: DisplayModes.availableOptions(for: screen.id))
+        #if !MAS_BUILD
+        _rotation = State(initialValue: DisplayRotation.current(for: screen.id))
+        #endif
+    }
+
     var body: some View {
         ScrollView {
             GroupBox {
