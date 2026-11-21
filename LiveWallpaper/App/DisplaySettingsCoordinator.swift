@@ -20,7 +20,7 @@ struct DisplayHardware: Sendable {
     var currentRotation: @Sendable (CGDirectDisplayID) -> DisplayRotation?
     var isBuiltin: @Sendable (CGDirectDisplayID) -> Bool
     var isOnline: @Sendable (CGDirectDisplayID) -> Bool
-    /// The display's current ID when it came back under a different one; nil = keep `lastDisplayID`.
+    /// The ID to switch the display on under; nil = the window server no longer lists the display.
     var resolveDisplayID: @Sendable (DisabledDisplay) -> CGDirectDisplayID?
     #endif
 
@@ -41,8 +41,11 @@ struct DisplayHardware: Sendable {
         isBuiltin: { CGDisplayIsBuiltin($0) != 0 },
         isOnline: { DisplayPower.onlineDisplayIDs().contains($0) },
         resolveDisplayID: { display in
-            // nil from a missing SkyLight symbol is fine: switching on throws `.unavailable` there anyway.
-            guard let ids = try? DisplayPower.allDisplayIDs(), !ids.contains(display.lastDisplayID) else { return nil }
+            // Without the SkyLight list the last ID stands: switching on throws `.unavailable` there anyway.
+            guard let ids = try? DisplayPower.allDisplayIDs() else { return display.lastDisplayID }
+            if ids.contains(display.lastDisplayID) {
+                return display.lastDisplayID
+            }
             return ids.first { id in
                 DisplayFingerprint.make(
                     vendor: CGDisplayVendorNumber(id),
@@ -102,7 +105,7 @@ final class DisplaySettingsCoordinator {
     /// Seconds a mode or rotation change waits for `keepPendingChange()` before reverting.
     @ObservationIgnored private let confirmationTimeout: TimeInterval
     @ObservationIgnored private var confirmationTimeoutTask: Task<Void, Never>?
-    /// The latest mode, rotation or revert call; each new one waits for it.
+    /// The latest mode, rotation, revert or power call; each new one waits for it.
     @ObservationIgnored private var configurationTask: Task<Void, any Error>?
 
     init(hardware: DisplayHardware = .live, defaults: UserDefaults = .appScoped(), confirmationTimeout: TimeInterval = 15) {
@@ -245,34 +248,47 @@ final class DisplaySettingsCoordinator {
             frame: screen.frame,
             isBuiltin: hardware.isBuiltin(screen.id)
         )
-        // Saved before the call: a commit that blanks the display yet reports failure must still be restored.
-        disabledDisplays.removeAll { $0.fingerprint == record.fingerprint || $0.lastDisplayID == record.lastDisplayID }
-        disabledDisplays.append(record)
-        saveDisabledDisplays()
-        do {
-            try await hardware.setEnabled(false, screen.id)
-        } catch {
-            if hardware.isOnline(screen.id) {
-                disabledDisplays.removeAll { $0.fingerprint == record.fingerprint }
-                saveDisabledDisplays()
+        try await afterPreviousConfiguration { [self] in
+            // Saved before the call: a commit that blanks the display yet reports failure must still be restored.
+            disabledDisplays.removeAll { $0.fingerprint == record.fingerprint || $0.lastDisplayID == record.lastDisplayID }
+            disabledDisplays.append(record)
+            saveDisabledDisplays()
+            do {
+                try await hardware.setEnabled(false, record.lastDisplayID)
+            } catch {
+                // `.stateNotReached` comes after the commit, so the display can still go dark once the online list catches up.
+                if error as? DisplayControlError != .stateNotReached, hardware.isOnline(record.lastDisplayID) {
+                    disabledDisplays.removeAll { $0.fingerprint == record.fingerprint }
+                    saveDisabledDisplays()
+                }
+                throw error
             }
-            throw error
         }
     }
 
     func turnOn(_ display: DisabledDisplay) async throws {
-        try await hardware.setEnabled(true, hardware.resolveDisplayID(display) ?? display.lastDisplayID)
+        try await afterPreviousConfiguration { [self] in try await switchOn(display) }
+    }
+
+    /// Runs inside `afterPreviousConfiguration`.
+    private func switchOn(_ display: DisabledDisplay) async throws {
+        // An unlisted display would hold the caller for the whole online-list wait in `DisplayPower.setEnabled`.
+        guard let displayID = hardware.resolveDisplayID(display) else { throw DisplayControlError.displayNotFound }
+        try await hardware.setEnabled(true, displayID)
         disabledDisplays.removeAll { $0.fingerprint == display.fingerprint }
         saveDisabledDisplays()
     }
 
     /// A failed display keeps its record so the next launch tries again.
     func restoreAll() async {
-        for display in disabledDisplays {
-            do {
-                try await turnOn(display)
-            } catch {
-                Logger.error("Could not switch display \(display.lastDisplayID) back on: \(error)", category: .screenManager)
+        // The body throws nothing; queued, it reads the records a switch-off still running adds.
+        try? await afterPreviousConfiguration { [self] in
+            for display in disabledDisplays {
+                do {
+                    try await switchOn(display)
+                } catch {
+                    Logger.error("Could not switch display \(display.lastDisplayID) back on: \(error)", category: .screenManager)
+                }
             }
         }
     }

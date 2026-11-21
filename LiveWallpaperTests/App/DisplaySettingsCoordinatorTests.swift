@@ -116,6 +116,78 @@ final class DisplaySettingsCoordinatorTests {
         #expect(try makeCoordinator().disabledDisplays == [expected])
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func quittingDuringASwitchOffSwitchesTheDisplayBackOn() async throws {
+        let coordinator = try makeCoordinator()
+        let screen = Self.makeScreen(1)
+        displays.hold(screen.id)
+        let turningOff = Task { try await coordinator.turnOff(screen) }
+        while displays.calls.isEmpty {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+
+        let restoring = Task { await coordinator.restoreAll() }
+        // Lets a restore that does not wait for the switch-off finish before the commit lands.
+        try await Task.sleep(for: .milliseconds(100))
+        displays.release(screen.id)
+        try await turningOff.value
+        await restoring.value
+
+        #expect(displays.isOnline(screen.id))
+        #expect(coordinator.disabledDisplays.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aSecondSwitchOffWaitsForTheFirstAndKeepsADisplayOnline() async throws {
+        let coordinator = try makeCoordinator()
+        let first = Self.makeScreen(1)
+        let second = Self.makeScreen(2)
+        displays.connect([first.id, second.id])
+        displays.hold(first.id)
+        displays.hold(second.id)
+        let turningOffFirst = Task { try await coordinator.turnOff(first) }
+        while displays.calls.isEmpty {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+
+        let turningOffSecond = Task { try await coordinator.turnOff(second) }
+        // Lets a second switch-off that does not wait read the online list before the first commit lands.
+        try await Task.sleep(for: .milliseconds(100))
+        displays.release(first.id)
+        displays.release(second.id)
+        try await turningOffFirst.value
+        await #expect(throws: DisplayControlError.wouldLeaveNoOnlineDisplay) { try await turningOffSecond.value }
+
+        #expect(displays.isOnline(second.id))
+        #expect(coordinator.disabledDisplays.map(\.fingerprint) == [first.displayFingerprint])
+    }
+
+    @Test func aSwitchOffTheOnlineListHasNotCaughtUpWithKeepsItsRecord() async throws {
+        let coordinator = try makeCoordinator()
+        let screen = Self.makeScreen(1)
+        displays.lag(screen.id)
+
+        await #expect(throws: DisplayControlError.stateNotReached) { try await coordinator.turnOff(screen) }
+
+        #expect(coordinator.disabledDisplays.map(\.fingerprint) == [screen.displayFingerprint])
+        #expect(try makeCoordinator().disabledDisplays.map(\.fingerprint) == [screen.displayFingerprint])
+    }
+
+    @Test func restoreAllSkipsADisplayTheWindowServerNoLongerLists() async throws {
+        let coordinator = try makeCoordinator()
+        let unplugged = Self.makeScreen(1)
+        let present = Self.makeScreen(2)
+        try await coordinator.turnOff(unplugged)
+        try await coordinator.turnOff(present)
+        displays.unplug(unplugged.id)
+
+        await coordinator.restoreAll()
+
+        #expect(!displays.calls.contains(.setEnabled(true, unplugged.id)))
+        #expect(displays.isOnline(present.id))
+        #expect(coordinator.disabledDisplays.map(\.fingerprint) == [unplugged.displayFingerprint])
+    }
+
     @Test func failedTurnOffRecordsNothing() async throws {
         let coordinator = try makeCoordinator()
         let screen = Self.makeScreen(1)
@@ -290,6 +362,80 @@ private final class FakeDisplays: Sendable {
         var offlineIDs: Set<CGDirectDisplayID> = []
         var resolvedIDs: [String: CGDirectDisplayID] = [:]
         var modeDelays: [DisplayModeKey: TimeInterval] = [:]
+        /// nil = every ID counts as connected, and switching off the last online display is not refused.
+        var connectedIDs: Set<CGDirectDisplayID>?
+        var unpluggedIDs: Set<CGDirectDisplayID> = []
+        var laggingIDs: Set<CGDirectDisplayID> = []
+        var heldIDs: Set<CGDirectDisplayID> = []
+        var heldCommits: [CGDirectDisplayID: CheckedContinuation<Void, Never>] = [:]
+    }
+
+    func connect(_ displayIDs: Set<CGDirectDisplayID>) {
+        state.withLock { $0.connectedIDs = displayIDs }
+    }
+
+    /// The window server no longer lists the display.
+    func unplug(_ displayID: CGDirectDisplayID) {
+        state.withLock { _ = $0.unpluggedIDs.insert(displayID) }
+    }
+
+    /// Switching the display off commits, but the online list still shows it when the call gives up.
+    func lag(_ displayID: CGDirectDisplayID) {
+        state.withLock { _ = $0.laggingIDs.insert(displayID) }
+    }
+
+    /// The next power change on the display waits in its commit until `release(_:)`.
+    func hold(_ displayID: CGDirectDisplayID) {
+        state.withLock { _ = $0.heldIDs.insert(displayID) }
+    }
+
+    func release(_ displayID: CGDirectDisplayID) {
+        let commit = state.withLock {
+            $0.heldIDs.remove(displayID)
+            return $0.heldCommits.removeValue(forKey: displayID)
+        }
+        commit?.resume()
+    }
+
+    func isOnline(_ displayID: CGDirectDisplayID) -> Bool {
+        state.withLock { !$0.offlineIDs.contains(displayID) }
+    }
+
+    /// Follows `DisplayPower.setEnabled`: reads the online list once, then commits.
+    private func setEnabled(_ enabled: Bool, _ displayID: CGDirectDisplayID) async throws {
+        try record(.setEnabled(enabled, displayID))
+        // nil = the display is already in the requested state, so nothing commits.
+        let held = try state.withLock { state -> Bool? in
+            guard state.offlineIDs.contains(displayID) == enabled else { return nil }
+            if !enabled, let connected = state.connectedIDs {
+                try DisplayPower.requireAnotherOnlineDisplay(disabling: displayID, online: Array(connected.subtracting(state.offlineIDs)))
+            }
+            return state.heldIDs.contains(displayID)
+        }
+        guard let held else { return }
+        if held {
+            await withCheckedContinuation { commit in
+                state.withLock {
+                    if $0.heldIDs.contains(displayID) {
+                        $0.heldCommits[displayID] = commit
+                    } else {
+                        commit.resume()
+                    }
+                }
+            }
+        }
+        try state.withLock {
+            if enabled {
+                if $0.unpluggedIDs.contains(displayID) {
+                    throw DisplayControlError.stateNotReached
+                }
+                $0.offlineIDs.remove(displayID)
+            } else if $0.laggingIDs.contains(displayID) {
+                throw DisplayControlError.stateNotReached
+            } else {
+                $0.offlineIDs.insert(displayID)
+            }
+        }
     }
 
     func resolve(_ fingerprint: String, to displayID: CGDirectDisplayID) {
@@ -338,12 +484,16 @@ private final class FakeDisplays: Sendable {
             },
             persistMode: { try self.record(.persistMode($0)) },
             currentMode: { self.mode(of: $0) },
-            setEnabled: { try self.record(.setEnabled($0, $1)) },
+            setEnabled: { try await self.setEnabled($0, $1) },
             setRotation: { try self.record(.setRotation($0, $1)) },
             currentRotation: { _ in .degrees0 },
             isBuiltin: { _ in false },
-            isOnline: { id in self.state.withLock { !$0.offlineIDs.contains(id) } },
-            resolveDisplayID: { display in self.state.withLock { $0.resolvedIDs[display.fingerprint] } }
+            isOnline: { self.isOnline($0) },
+            resolveDisplayID: { display in
+                self.state.withLock {
+                    $0.resolvedIDs[display.fingerprint] ?? ($0.unpluggedIDs.contains(display.lastDisplayID) ? nil : display.lastDisplayID)
+                }
+            }
         )
     }
 
