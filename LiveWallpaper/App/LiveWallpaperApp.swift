@@ -198,6 +198,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         AppAppearance.stored(in: .appScoped()).apply()
         ClickOutsideEndsEditing.install()
+        NSAppleEventManager.shared().setEventHandler(
+            self, andSelector: #selector(handleQuitEvent(_:withReplyEvent:)),
+            forEventClass: AEEventClass(kCoreEventClass), andEventID: AEEventID(kAEQuitApplication)
+        )
         if let hint = LogFileSink.shared.tailCommandHint {
             Logger.info("Tail the runtime log → \(hint)", category: .startup)
         }
@@ -438,6 +442,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hasPendingReopen = false
         guard !showSettingsOnLaunch else { return }
         showSettings()
+    }
+
+    /// AppKit cancels `terminate:` while a window has a sheet up, and the keep-or-revert display alert is one.
+    func quit() {
+        guard let displaySettings = screenManager?.displaySettings, displaySettings.pendingConfirmation != nil else {
+            NSApp.terminate(nil)
+            return
+        }
+        Task {
+            await displaySettings.revertPendingChange()
+            // SwiftUI takes the alert down on a later update; 20 × 50 ms bounds the wait when another sheet stays up.
+            var waits = 0
+            while waits < 20, NSApp.windows.contains(where: { $0.attachedSheet != nil }) {
+                waits += 1
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            // A run-loop timer: terminate waits for a reply sent from a MainActor task, which cannot run inside this one.
+            NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
+        }
+    }
+
+    /// Replaces AppKit's handler, which refuses the Dock's, a logout's or a script's quit while a sheet is up.
+    @objc private func handleQuitEvent(_: NSAppleEventDescriptor, withReplyEvent _: NSAppleEventDescriptor) {
+        quit()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -693,6 +721,10 @@ struct LiveWallpaperApp: App {
                 }
                 .keyboardShortcut(",", modifiers: .command)
             }
+            CommandGroup(replacing: .appTermination) {
+                Button(quitMenuTitle) { appDelegate.quit() }
+                    .keyboardShortcut("q", modifiers: .command)
+            }
         }
     }
 
@@ -700,6 +732,11 @@ struct LiveWallpaperApp: App {
     private var settingsMenuTitle: String {
         let language = AppLanguagePreference(rawValue: appLanguageRawValue) ?? .system
         return String(localized: "Settings", bundle: language.localizationBundle())
+    }
+
+    private var quitMenuTitle: String {
+        let language = AppLanguagePreference(rawValue: appLanguageRawValue) ?? .system
+        return String(localized: "Quit \(BundleIdentity.productDisplayName)", bundle: language.localizationBundle())
     }
 
     @ViewBuilder
@@ -721,7 +758,8 @@ struct LiveWallpaperApp: App {
                     appDelegate.showSettings(
                         initialAddWallpaperRequest: .init(kind: "any", targetDisplayID: screenID)
                     )
-                }
+                },
+                quit: { [appDelegate] in appDelegate.quit() }
             )
             .environment(screenManager)
             .environment(\.featureCatalog, screenManager.featureCatalog)

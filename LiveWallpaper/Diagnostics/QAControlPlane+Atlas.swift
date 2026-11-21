@@ -509,7 +509,7 @@ extension QAControlPlane {
             return ["closed": true]
         }
         guard let screenManager else { throw QAError.message("No screen manager") }
-        let content = MenuBarContent(openSettings: {}, openSettingsForScreen: { _ in }, openHome: {}, openSettingsAndAddWallpaper: { _ in })
+        let content = MenuBarContent(openSettings: {}, openSettingsForScreen: { _ in }, openHome: {}, openSettingsAndAddWallpaper: { _ in }, quit: {})
             .environment(screenManager)
             .environment(\.featureCatalog, screenManager.featureCatalog)
             .appLanguageScoped(defaults: .appScoped())

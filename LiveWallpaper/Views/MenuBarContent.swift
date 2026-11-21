@@ -16,6 +16,7 @@ struct MenuBarContent: View {
     /// `nil` targets whichever display the settings window lands on; a display ID
     /// aims the prompt at that display's row.
     let openSettingsAndAddWallpaper: (CGDirectDisplayID?) -> Void
+    let quit: () -> Void
 
     @Environment(ScreenManager.self) private var screenManager
     @Environment(\.featureCatalog) private var featureCatalog
@@ -306,11 +307,9 @@ struct MenuBarContent: View {
                 .help(Text("Reload all wallpapers"))
                 .accessibilityLabel(Text("Reload all wallpapers"))
 
-            GlassIconButton("power", tint: DesignTokens.Colors.Status.danger) {
-                NSApp.terminate(nil)
-            }
-            .help(Text("Quit \(BundleIdentity.productDisplayName)"))
-            .accessibilityLabel(Text("Quit \(BundleIdentity.productDisplayName)"))
+            GlassIconButton("power", tint: DesignTokens.Colors.Status.danger, action: quit)
+                .help(Text("Quit \(BundleIdentity.productDisplayName)"))
+                .accessibilityLabel(Text("Quit \(BundleIdentity.productDisplayName)"))
         }
         .frame(maxWidth: .infinity)
     }
@@ -890,7 +889,7 @@ private struct MenuBarWindowChromeClearer: NSViewRepresentable {
 }
 
 #Preview("Menu bar · metrics and display states") {
-    let menu = MenuBarContent(openSettings: {}, openSettingsForScreen: { _ in }, openHome: {}, openSettingsAndAddWallpaper: { _ in })
+    let menu = MenuBarContent(openSettings: {}, openSettingsForScreen: { _ in }, openHome: {}, openSettingsAndAddWallpaper: { _ in }, quit: {})
     VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
         menu.performanceStrip([
             ("CPU", "cpu", "100%", DesignTokens.Colors.Status.danger),
