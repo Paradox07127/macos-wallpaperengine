@@ -41,6 +41,26 @@ struct ResourceUtilitiesTests {
         #expect(try Data(contentsOf: reconstructedCopiedURL) == Data([0x00, 0x01, 0x02]))
     }
 
+    @Test("A failed video fallback copy leaves no import directory behind")
+    func failedVideoFallbackCopyLeavesNoImportDirectory() {
+        let fileManager = FileManager.default
+        let root = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let appSupportRoot = root.appendingPathComponent("ApplicationSupport/LiveWallpaper", isDirectory: true)
+        defer { try? fileManager.removeItem(at: root) }
+
+        let result = ResourceUtilities.videoBookmark(
+            for: root.appendingPathComponent("missing/bg.mp4"),
+            applicationSupportRootURL: appSupportRoot,
+            secureBookmarkCreator: { _ in nil },
+            localBookmarkCreator: { Data($0.path(percentEncoded: false).utf8) }
+        )
+
+        #expect(result == .failure(.couldNotCopy))
+        let importedRoot = appSupportRoot.appendingPathComponent("ImportedVideos", isDirectory: true)
+        let leftovers = (try? fileManager.contentsOfDirectory(atPath: importedRoot.path(percentEncoded: false))) ?? []
+        #expect(leftovers.isEmpty)
+    }
+
     @Test("Video fallback reuses the app-owned copy for the same source")
     func videoBookmarkCreationReusesAppOwnedCopyForSameSource() throws {
         let fileManager = FileManager.default

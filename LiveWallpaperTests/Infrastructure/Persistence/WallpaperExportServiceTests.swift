@@ -387,9 +387,9 @@ struct WallpaperExportServiceTests {
     func followUsesPreferencesAndEachDisplaysPixels() async throws {
         let rig = try makeRig()
         defer { try? FileManager.default.removeItem(at: rig.root.deletingLastPathComponent()) }
-        let name = "WallpaperExportServiceTests-\(UUID())"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+        let suite = try TestScratch.defaultsSuite(prefix: "WallpaperExportServiceTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         defaults.set("videoCopy", forKey: SystemWallpaperFollowPreferences.sceneMode)
         defaults.set("p1440", forKey: SystemWallpaperFollowPreferences.resolutionCap)
         defaults.set(60, forKey: SystemWallpaperFollowPreferences.frameRate)

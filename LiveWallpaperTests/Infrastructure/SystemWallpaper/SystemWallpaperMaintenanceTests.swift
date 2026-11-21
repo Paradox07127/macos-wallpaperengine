@@ -15,9 +15,9 @@ struct SystemWallpaperMaintenanceTests {
 
     @Test(.timeLimit(.minutes(1))) @MainActor
     func newMaintenanceOperationsClearResultsAndPreservePartialFailure() async throws {
-        let name = "SystemWallpaperMaintenanceTests-\(UUID())"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+        let suite = try TestScratch.defaultsSuite(prefix: "SystemWallpaperMaintenanceTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         var controller: SystemWallpaperMaintenanceController?
         controller = SystemWallpaperMaintenanceController(defaults: defaults, perform: { operation in
             #expect(controller?.report == nil)

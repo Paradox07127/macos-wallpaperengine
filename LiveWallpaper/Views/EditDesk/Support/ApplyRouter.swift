@@ -169,6 +169,8 @@ final class ApplyRouter {
     private let sceneCapable: Bool
     let confirmationTimeout: Duration
     private let importLibrary: @MainActor ([URL]) -> Void
+    /// nil = the app's real Application Support, where a failed scoped bookmark copies the video.
+    private let applicationSupportRootURL: URL?
 
     /// Past the longest preparation, leaving time to build the session and validate a video.
     nonisolated static let defaultConfirmationTimeout = ScreenManager.longPreparationTimeout + .seconds(8)
@@ -178,13 +180,15 @@ final class ApplyRouter {
     init(
         manager: any WallpaperApplying, bookmarks: BookmarkStore, sceneCapable: Bool,
         confirmationTimeout: Duration = ApplyRouter.defaultConfirmationTimeout,
-        importLibrary: @escaping @MainActor ([URL]) -> Void = ApplyRouter.importWorkshopLibrary
+        importLibrary: @escaping @MainActor ([URL]) -> Void = ApplyRouter.importWorkshopLibrary,
+        applicationSupportRootURL: URL? = nil
     ) {
         self.manager = manager
         self.bookmarks = bookmarks
         self.sceneCapable = sceneCapable
         self.confirmationTimeout = confirmationTimeout
         self.importLibrary = importLibrary
+        self.applicationSupportRootURL = applicationSupportRootURL
     }
 
     /// Lite never calls it: without scenes a library drop is refused before routing.
@@ -519,7 +523,7 @@ final class ApplyRouter {
         }
         switch WallpaperImportRouter.route(url, sceneCapable: sceneCapable) {
         case let .video(videoURL):
-            guard let data = ResourceUtilities.createVideoBookmark(for: videoURL) else {
+            guard let data = ResourceUtilities.createVideoBookmark(for: videoURL, applicationSupportRootURL: applicationSupportRootURL) else {
                 return .failed(FileManager.default.fileExists(atPath: videoURL.path(percentEncoded: false)) ? .videoBookmarkFailed : .sourceMissing)
             }
             beforeDispatch()
@@ -562,7 +566,7 @@ final class ApplyRouter {
     private func applyDroppedVideos(
         _ videos: [URL], to screen: Screen, cancellation: ApplyCancellation?, beforeDispatch: () -> Void
     ) async -> (outcome: ApplyOutcome, queued: Int?) {
-        let bookmarks = videos.compactMap { ResourceUtilities.createVideoBookmark(for: $0) }
+        let bookmarks = videos.compactMap { ResourceUtilities.createVideoBookmark(for: $0, applicationSupportRootURL: applicationSupportRootURL) }
         guard let first = bookmarks.first, bookmarks.count == videos.count else {
             return await (applyDroppedFile(videos[0], to: screen, cancellation: cancellation, beforeDispatch: beforeDispatch), nil)
         }

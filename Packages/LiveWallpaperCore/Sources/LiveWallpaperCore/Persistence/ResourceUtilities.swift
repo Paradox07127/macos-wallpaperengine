@@ -243,6 +243,7 @@ public final class ResourceUtilities {
                 "Failed to copy video into Application Support [domain=\(error.domain) code=\(error.code)] for '\(sourceURL.lastPathComponent)' — \(error.localizedDescription)",
                 category: .fileAccess
             )
+            try? fileManager.removeItem(at: importDirectory)
             return nil
         }
     }
