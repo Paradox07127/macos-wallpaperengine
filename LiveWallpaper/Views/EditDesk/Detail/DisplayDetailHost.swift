@@ -321,6 +321,10 @@ struct DisplayDetailHost: View {
         }
         coordinator.onRelease = {
             overlaySession = nil
+            // The Display page reports no hero frame, so a detail reopened on it would wait for one forever.
+            if section == .display {
+                section = .wallpaper
+            }
             onPresentationClosed()
         }
         coordinator.request(id, covered: coveredPresentation)
