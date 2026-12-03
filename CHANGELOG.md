@@ -12,6 +12,50 @@ schema, UI layout, or feature gating.
 Entries identify Pro-only features where applicable. Versioned entries describe
 what shipped at that time; current behavior is documented in `docs/`.
 
+## [1.0.4] — 2026-12-03
+
+### Added
+
+- `loomscreen://pause`, `resume`, `next` and `set?id=…` URL commands, with an
+  optional `display=` number or name, for Shortcuts and scripts.
+- Playlists have an Align to Clock option that rotates on wall-clock multiples
+  of the interval.
+- App rules have a Mute when frontmost option.
+- The user's own desktop picture comes back when the app quits and when lock
+  screen capture is turned off.
+- Importing a video warns when the Mac has no hardware decoder for its codec.
+- Scene scripts support `setParent` attachments and dynamic animation layers;
+  scenes use their authored clear color (Pro).
+
+### Changed
+
+- The display controls are a header strip above the preview.
+- Scene lock screen videos are recorded as HEVC Main10 where the Mac encodes
+  and decodes it in hardware (Pro).
+- A failed lock screen video decode retries with backoff; poster decode size is
+  capped.
+- Repair detects a switched-off or translocated wallpaper extension and
+  re-enables it.
+- One app's windows that together fill a display count as full screen.
+- Isolated web wallpapers block network loads with a content rule list and open
+  links only on a real press.
+- Wallpaper Engine package, texture, model, shader, particle and script inputs
+  are bounded by Windows Wallpaper Engine's limits (Pro).
+- Workshop Application items are marked unsupported and are not downloaded or
+  applied (Pro).
+- Steam connector failures surface as errors instead of empty results (Pro).
+
+### Fixed
+
+- A quit during a display power change can no longer leave the display dark.
+- After three launches in a row that never became stable, wallpapers are not
+  restored on the next launch.
+- Text objects whose particle field is "None" render as text (Pro).
+- Sprite sheets keep explicit zero-second frames and step one frame per engine
+  tick (Pro).
+- System wallpaper selections follow a display by its UUID as well as its ID.
+- Quitting works while the keep-or-revert display alert is up.
+
 ## [1.0.3] — 2026-11-17
 
 ### Added
@@ -1637,6 +1681,7 @@ codebase, distributed via GitHub Releases.
   `CFBundleName` to "LiveWallpaper" for every locale, which used to
   override Loomscreen's hard-coded display name at runtime.
 
+[1.0.4]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.3...loomscreen-v1.0.4
 [1.0.3]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.2...loomscreen-v1.0.3
 [1.0.2]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.1...loomscreen-v1.0.2
 [1.0.1]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.0...loomscreen-v1.0.1
