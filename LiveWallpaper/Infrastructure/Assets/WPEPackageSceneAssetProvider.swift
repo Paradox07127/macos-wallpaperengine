@@ -31,7 +31,7 @@ final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Send
         let handle = try WallpaperEnginePackage.openForReading(from: packageURL)
         do {
             self.package = try WallpaperEnginePackage.parseIndex(streamingFrom: handle)
-            self.packageByteCount = try handle.seekToEnd()
+            packageByteCount = try handle.seekToEnd()
         } catch {
             try? handle.close()
             throw error
@@ -59,7 +59,7 @@ final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Send
         self.stagingRoot = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("\(Self.stagingDirectoryNamePrefix)\(UUID().uuidString)", isDirectory: true)
         self.package = prepared.package
-        self.packageByteCount = (try? prepared.handle.seekToEnd()) ?? 0
+        packageByteCount = (try? prepared.handle.seekToEnd()) ?? 0
         self.handle = prepared.handle
         self.packageURL = packageURL
         Self.logCaseFoldCollisions(in: prepared.package)
