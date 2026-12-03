@@ -62,14 +62,6 @@ struct ModalActionsTests {
         WallpaperBookmark(label: "Video", content: .video(bookmarkData: Data([1])))
     }
 
-    private func displays() -> [ModalActions.Display] {
-        [
-            .init(id: 3, name: "Right", frame: CGRect(x: 1600, y: 0, width: 1200, height: 900)),
-            .init(id: 1, name: "Left", frame: CGRect(x: -1920, y: 0, width: 1920, height: 1080)),
-            .init(id: 2, name: "Center", frame: CGRect(x: 0, y: 0, width: 1600, height: 1000)),
-        ]
-    }
-
     private func value(_ kind: WallpaperFact.Kind, in facts: [WallpaperFact]) -> String? {
         facts.first { $0.kind == kind }?.value
     }
@@ -159,19 +151,6 @@ struct ModalActionsTests {
         #expect(group.pace == .manual)
         #expect(groups.allSatisfy { $0 === group })
     }
-
-    /// `reconcileCover` is tested as a value in `HomeCoverCaptureRetryTests`; here, that both stage paths run it.
-    @Test("A display left without a wallpaper drops its cover when its state is refreshed and when the stage is rebuilt")
-    func removedWallpaperCoversAreReconciled() throws {
-        let home = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Shell/HomePage.swift")
-        for signature in ["private func refreshState(for id:", "private func syncDisplays("] {
-            let start = try #require(home.range(of: signature), Comment(rawValue: signature))
-            let rest = home[start.upperBound...]
-            let body = rest[..<(rest.range(of: "\n    }\n")?.lowerBound ?? rest.endIndex)]
-            #expect(body.contains("reconcileCover("), "\(signature) keeps the cover of a wallpaper the display no longer runs")
-        }
-    }
-
 
     private func image() throws -> CGImage {
         let context = try #require(CGContext(

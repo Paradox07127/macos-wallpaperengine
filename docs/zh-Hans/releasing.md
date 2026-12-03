@@ -2,7 +2,7 @@
 
 [English](../en/releasing.md) · **简体中文**
 
-这是手动发 `0.x` 版本的维护者清单。公开构建用团队的 Developer ID Application 证书签名，
+这是手动发布 Pro 或 Lite DMG的维护者清单。公开构建用团队的 Developer ID Application 证书签名，
 经过公证，以 DMG 形式从 GitHub Releases 分发。app 和 DMG 都装订了公证票据，所以 Gatekeeper
 直接放行下载的副本，不需要终端命令。0.9.3 及更早的版本用 Apple Development 签名，没有公证。
 

@@ -80,8 +80,6 @@ extension GeneralSettingsView {
         }
     }
 
-    // MARK: - Reset
-
     private func confirmResetAllSettings() {
         #if MAS_BUILD
         let action = DestructiveAction.resetAllSettings(
@@ -122,8 +120,6 @@ extension GeneralSettingsView {
         applyAudioResponseEnabled(settings.audioResponseEnabled)
         #endif
     }
-
-    // MARK: - Diagnostics Actions
 
     func presentBugReport() {
         pendingBugReport = makeDiagnosticsReport()

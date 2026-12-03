@@ -6,8 +6,6 @@ import Testing
 
 @Suite("Cross-SKU Codable round trips")
 struct SKURoundTripTests {
-    // MARK: - Scene (Pro-only wallpaper type)
-
     @Test("ScreenConfiguration with .scene + origin + playlist + schedule round-trips losslessly")
     func sceneConfigurationRoundTripsAllFields() throws {
         let descriptor = SceneDescriptor(
@@ -56,8 +54,6 @@ struct SKURoundTripTests {
         #expect(secondDecode.playlistBookmarks == [Data([0x02]), Data([0x03])])
         #expect(secondDecode.scheduleSlots == [scheduleSlot])
     }
-
-    // MARK: - GlobalSettings (Pro-only fields)
 
     @Test("GlobalSettings with weather + shortcuts + WPE history survives Lite re-encode")
     func globalSettingsRoundTripsProOnlyFields() throws {

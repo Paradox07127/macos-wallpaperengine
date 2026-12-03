@@ -49,8 +49,6 @@ struct GlobalSettingsTests {
         #expect(decoded.applicationPerformanceRules.map(\.bundleID) == ["com.apple.Safari"])
     }
 
-    // MARK: - Helpers
-
     private func makeHistoryEntry(_ workshopID: String) -> WPEHistoryEntry {
         WPEHistoryEntry(
             origin: WPEOrigin(

@@ -5,8 +5,6 @@ import Testing
 
 @Suite("WPE Metal render scale decoupling", .serialized)
 struct WPEMetalRenderScaleTests {
-    // MARK: - Render-scale changes must not strand pixel-keyed resources
-
     @Test("Changing the render scale releases every pixel-keyed resource")
     func scaleChangeReleasesSizeKeyedResources() throws {
         let device = try #require(MTLCreateSystemDefaultDevice())

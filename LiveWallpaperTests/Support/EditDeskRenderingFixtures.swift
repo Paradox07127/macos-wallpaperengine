@@ -5,7 +5,7 @@ import CoreGraphics
 import LiveWallpaperCore
 
 /// RGBA8 view over a rendered bitmap. Coordinates are points from the top-left.
-struct ProbeImage {
+struct ProbeImage: Equatable {
     let width: Int
     let height: Int
     let scale: CGFloat
@@ -99,10 +99,6 @@ struct ProbeColor {
 struct ProbeRun {
     let x: CGFloat
     let width: CGFloat
-
-    var maxX: CGFloat {
-        x + width
-    }
 }
 
 @MainActor

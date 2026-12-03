@@ -7,8 +7,6 @@ import Metal
 import simd
 import XCTest
 
-/// Workshop 3448877775 (sprite, spritetrail, rope and ropetrail systems, eventdeath children, REFRACT) compiled by
-/// wpe-shaderc and rendered end to end.
 final class WPEParityParticleSceneTests: XCTestCase {
     private static let sceneID = "3448877775"
     private static let width = 1920
@@ -52,7 +50,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
             XCTAssertNil(commandBuffer.error, "frame \(frame)")
             for (operation, draw) in renderer.lastFrameDraws {
                 guard let entry = renderer.particleRenderer(operation) else {
-                    // Bloom and combine_hdr write the same store.
                     if draw.constants.values.contains(where: { $0["g_RenderVar0"] != nil }) {
                         lastSpriteTrail = nil
                     }
@@ -66,7 +63,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
                 case .spriteTrail:
                     lastSpriteTrail = rv0
                 case .rope, .ropeTrail:
-                    // Rope and ropetrail write only z and w (ropetrail x too with uvscrolling).
                     guard let trail = lastSpriteTrail else { continue }
                     XCTAssertEqual(rv0[1], trail[1], "frame \(frame) operation \(operation)")
                     if !(entry.kind == .ropeTrail && entry.uvScrolling) {
@@ -87,7 +83,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
         print("scene \(Self.sceneID): particle share of a frame \(particleShare(plan, frames: frames))")
     }
 
-    /// The scene's particle systems advanced and packed on their own, as `encodeFrame` drives them.
     private func particleShare(_ plan: WPEParityFramePlan, frames: Int) -> String {
         var scene = WPEParityParticleScene(document: plan.document, assets: plan.scene.assets,
                                            engineFlags: plan.scene.engineFlags, seed: 1)
@@ -124,7 +119,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
 
     func testTinyParticleArenaDropsBatchesAndKeepsOtherDraws() async throws {
         let (plan, renderer, _) = try await makeRenderer(particleArenaBytes: 256)
-        // Objects hidden at load are planned but not encoded.
         let others = plan.frames[0].draws.keys.count { index in
             guard renderer.skipped[index] == nil, renderer.particleRenderer(index) == nil else { return false }
             guard case let .scene(draw)? = plan.frames[0].draws[index] else { return true }
@@ -145,7 +139,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
     }
 
     func testEventInstancesBeyondTheShareAreDroppedWithoutLosingOtherDraws() async throws {
-        // Fits every instance's vertices (about 1500 × 256 bytes) but not their argument tables and cbuffers.
         let (plan, renderer, _) = try await makeRenderer(particleArenaBytes: 1 << 20, eventChildFixture: true)
         let others = plan.frames[0].draws.keys.count {
             renderer.skipped[$0] == nil && renderer.particleRenderer($0) == nil
@@ -205,7 +198,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
         let draws = renderer.lastFrameDraws.count { renderer.particleRenderer($0.operation) != nil }
         print("eventspawn fixture: \(live) live particles, \(draws) particle draws, "
             + "\(renderer.droppedParticleBatches) dropped, share \(renderer.particleShare) bytes")
-        // Every root particle spawned one instance holding one burst particle: half the live particles are instances.
         XCTAssertGreaterThan(live, 2)
         XCTAssertEqual(draws, 1 + live / 2)
         XCTAssertEqual(renderer.droppedParticleBatches, 0)
@@ -291,8 +283,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
             guard case let .matrix(model)? = entry.draw.values(for: .vertex)["g_ModelMatrix"] else {
                 return XCTFail("missing model matrix")
             }
-            // WPE stores transposed rows. Owner32 + event(±10 + 3) + static5 = model30/50;
-            // the local birth2 then lands at pixel32/52. These constants are independent of simulation helpers.
             XCTAssertEqual(model.columns[0][3], index == 0 ? 30 : 50, accuracy: 0.0001)
             XCTAssertEqual(try pixel(renderer.backbuffer, queue: queue, at: SIMD2(index == 0 ? 32 : 52, 32))[0], 255)
         }
@@ -321,7 +311,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
         let draw = try XCTUnwrap(draws.first?.draw)
         let birthX = draw.vertexBuffer.contents().load(fromByteOffset: draw.vertexBufferOffset, as: Float.self)
         XCTAssertEqual(birthX, -6, accuracy: 0.0001, "CP0 -8 plus emitter origin2 remains a local birth")
-        // Owner32 + CP(-8/+8) + emitter2 gives26/42; ignoring CP would collapse both sprites to34.
         for x in [26, 42] {
             XCTAssertEqual(try pixel(renderer.backbuffer, queue: queue, at: SIMD2(x, 32))[0], 255)
         }
@@ -369,8 +358,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
         let (renderer, queue) = try await syntheticRenderer(["particles/root.json": parent,
                                                              "particles/follow.json": follow, "particles/leaf.json": leaf], budget: 1 << 20)
         XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
-        // Binary dt is exact. Births are f1/f5; age > .1 kills the first parent at f3. Follow refreshes after
-        // movement, then retains the f2 placement when detached. The second parent reuses that same raw slot.
         let expectedModels: [[Float]] = [[30.625], [31.25], [31.25], [31.25], [31.25, 50.625], [31.25, 51.25]]
         for (frame, models) in expectedModels.enumerated() {
             guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 0.0625) else { return XCTFail("skipped") }
@@ -388,8 +375,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
                 }
                 XCTAssertEqual(model.columns[0][3], expected, accuracy: 0.0001)
             }
-            // Authored size3 packs size1.5, leaving these pixel centers strictly inside/outside the quad.
-            // The old leaf survives at x33 after detach; the new leaf moves from x52 to x53 independently.
             XCTAssertEqual(try pixel(renderer.backbuffer, queue: queue, at: SIMD2(frame == 0 ? 32 : 33, 32))[0], 255)
             if frame == 0 || frame == 4 {
                 XCTAssertEqual(try pixel(renderer.backbuffer, queue: queue, at: SIMD2(frame == 0 ? 33 : 53, 32))[0], 0)
@@ -431,8 +416,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
             let red = entry.draw.vertexBuffer.contents().load(fromByteOffset: entry.draw.vertexBufferOffset + 28, as: Float.self)
             XCTAssertEqual(red, expected, accuracy: 0.0001)
         }
-        // White0.5 then black0.5, twice: 0 → .5 → .25 → .625 → .3125.
-        // Prototype-major order would give .1875; neither reference is derived from the observed vertex colors.
         let output = try centerPixel(renderer.backbuffer, queue: queue)
         for lane in 0 ..< 3 {
             XCTAssertEqual(Float(output[lane]) / 255, 0.3125, accuracy: 3.0 / 255)
@@ -440,8 +423,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
     }
 
     func testLocalChildTRSReachesFollowMatricesPixelsAndReflectedCulling() async throws {
-        // T(40,20)*T(4,0)*Rz90*S(2,1)*T(P,0)*T(5,0)*Rz-90*S(sx,3)*T(0,2)
-        // gives translation(44, 2P+42), basis diag(sx,6); the unchanged local birth(2,0) lands at44+2sx.
         for (sx, cull) in [(Float(1), "normal"), (-1, "nocull"), (-1, "normal")] {
             let root: [String: Any] = ["maxcount": 1, "material": "materials/plain.json", "renderer": [],
                                        "children": [["name": "particles/parent.json", "origin": "4 0 0",
@@ -466,7 +447,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
                                                                  "particles/follow.json": follow, "particles/leaf.json": leaf],
                                                                 budget: 1 << 20, ownerOrigin: "40 20 0", particleCullMode: cull)
             XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
-            // Raw parent moves by .5 before each follow refresh; death on f3 freezes f2. Its slot is reused on f5.
             let expectedYs: [[Float]] = [[49], [50], [50], [50], [50, 57], [50, 58]]
             for (frame, ys) in expectedYs.enumerated() {
                 guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 0.0625) else { return XCTFail("skipped") }
@@ -490,7 +470,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
                     XCTAssertEqual(model.columns[0][3], 44, accuracy: 0.0001)
                     XCTAssertEqual(model.columns[1][3], y, accuracy: 0.0001)
                     XCTAssertEqual(entry.draw.rasterizer.cullMode, cull == "nocull" ? .none : .back)
-                    // Default orientation keeps right=X/up=Y here; negative model X reverses the GS strip winding.
                     let visible = sx > 0 || cull == "nocull"
                     let x = sx > 0 ? 46 : 42
                     let row = 64 - Int(y)
@@ -502,8 +481,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
     }
 
     func testAllEventParentChildSpacesReachOriginalGeometryShaderWithTheirActualDrawModels() async throws {
-        // 22a360 + 229760 + 2366f0: W=T(16,32), parent raw P=10 (local) or (26,32) (world), B=T3.
-        // All four end at (31,32), but local child VB=(2,0), D=T(29,32); world child VB=(31,32), D=I.
         for parentWorld in [false, true] {
             for childWorld in [false, true] {
                 var parent = Self.burstParticle(renderer: [])
@@ -547,17 +524,12 @@ final class WPEParityParticleSceneTests: XCTestCase {
     }
 
     func testNonuniformRadianTRSSeparatesWorldBirthFromLocalDrawAndTransposedOrientationOnTheGPU() async throws {
-        // W=T(16,24)Rz(-pi/4)S(2,1), B=Rz(pi/4)S(2,1).
-        // Hand multiplication gives M=[[3,-.5],[-1,1.5]]. No production transform computes this oracle.
-        // CP0 local birth ignores M: origin(3,4)+shape(1,0)=(4,4), then D sends it to(26,26).
-        // World CP0 uses U=W*B: origin is NOT rotated; (16,24)+(3,4)+M*(1,0)=(22,27), D=I.
         for world in [false, true] {
             let root: [String: Any] = ["maxcount": 1, "material": "materials/plain.json", "renderer": [],
                                        "children": [["name": "particles/child.json", "angles": "0 0 \(Float.pi / 4)",
                                                      "scale": "2 1 1"]]]
             var child = Self.burstParticle(renderer: [["name": "sprite"]])
             child["flags"] = world ? 1 : 0
-            // Cone1 fixes cosTheta=1; distance1 and +X directions fix the offset independently of the sampled radius.
             child["emitter"] = [["name": "sphererandom", "origin": "3 4 0", "directions": "1 0 0", "sign": "1 0 0",
                                  "distancemin": 1, "distancemax": 1, "speedmin": 2, "speedmax": 2,
                                  "cone": 1, "rate": 0, "instantaneous": 1]]
@@ -575,16 +547,13 @@ final class WPEParityParticleSceneTests: XCTestCase {
             let rows: [[Float]] = world
                 ? [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
                 : [[3, -0.5, 0, 16], [-1, 1.5, 0, 24], [0, 0, 1, 0], [0, 0, 0, 1]]
-            // Screen U before the final transpose is M*Y=(-.5,1.5), then M^T*U=(-3,2.5).
-            // An inverse would return Y instead; the actual GS consumes these skewed, normalized axes.
             let root61 = Float(61).squareRoot()
             try assertParticleDraw(draw, birth: world ? SIMD3(22, 27, 0) : SIMD3(4, 4, 0), modelRows: rows,
                                    right: world ? [1, 0, 0] : [5 / root61, 6 / root61, 0],
                                    up: world ? [0, 1, 0] : [-6 / root61, 5 / root61, 0])
-            let point = world ? SIMD2(22, 37) : SIMD2(26, 38) // scene Y-up → texture row = 64-Y
+            let point = world ? SIMD2(22, 37) : SIMD2(26, 38)
             XCTAssertEqual(try pixel(renderer.backbuffer, queue: queue, at: point), [255, 255, 255, 255])
             if world {
-                // The old post-transform of the entire emitter origin would put the world particle at(26,26).
                 XCTAssertEqual(try pixel(renderer.backbuffer, queue: queue, at: SIMD2(26, 38)), [0, 0, 0, 255])
             }
             XCTAssertEqual(try pixel(renderer.backbuffer, queue: queue, at: SIMD2(42, 32)), [0, 0, 0, 255])
@@ -593,10 +562,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
     }
 
     func testCompositeWorldParentPostOwnModelReachesOriginalGSAndMissingBasePrunesItsSubtree() async throws {
-        // Parent image T(12,10), particle local T(8,0): W=T(20,10), C=T(-12,-10).
-        // A material-ready world root has no live particles/renderers, but post-own D=E=W still applies.
-        // Local static B=T5, VB2: D=T(25,10), position(27,10), FBO pixel(32+27,32-10)=(59,22).
-        // Uniformly applying C*W*B would instead produce FBO pixel(47,32).
         for missingBase in [false, true] {
             let root: [String: Any] = ["maxcount": 1, "flags": 1,
                                        "material": missingBase ? "materials/missing.json" : "materials/plain.json",
@@ -677,7 +642,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
             throw NSError(domain: "WPEParityParticleSceneTests.RequiredModel", code: 2,
                           userInfo: [NSLocalizedDescriptionKey: "Particle model uniform is not a 4x4 matrix"])
         }
-        // WPE cbuffer matrices contain transposed rows; each SIMD column here is one mathematical D row.
         for row in 0 ..< 4 {
             for column in 0 ..< 4 {
                 XCTAssertEqual(model.columns[row][column], modelRows[row][column], accuracy: 0.0001)
@@ -717,7 +681,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
         }
     }
 
-    /// Scene 9000107's instance alpha script: stop in init, emitParticles(1) at 1 s and (3) at 3 s.
     func testScriptStopAndEmitParticlesReachTheProductionParticleScene() async throws {
         let script = """
         let start = 0; let phase = -1;
@@ -811,9 +774,12 @@ final class WPEParityParticleSceneTests: XCTestCase {
                                    requiredOriginalInputs: Bool = false,
                                    instanceOverride: [String: Any]? = nil) async throws
         -> (WPEParityFrameRenderer, MTLCommandQueue) {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let engine = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
+        let engineSource: WPEParityProgramAssets.Source
+        if requiredOriginalInputs || WPEParityExternalFixtures.isEnabled {
+            engineSource = try .directory(WPEParityExternalFixtures.engineAssets())
+        } else {
+            engineSource = try WPEParityParticleShaderFixture.source(at: scratch)
+        }
         if requiredOriginalInputs {
             for (file, expected) in [
                 ("genericparticle.vert", "43fd60ac760a57072b5e57ce93f46142c22b2f19aa0942bcf47cfd58752f6224"),
@@ -821,7 +787,7 @@ final class WPEParityParticleSceneTests: XCTestCase {
                 ("genericparticle.frag", "aed28ef81a5d870c07bc6cfa6bd17b6adf388efb352bd1fd8d1fd3fc0dbf7cd5"),
                 ("common_particles.h", "a8a73e28ea5e72c7628d032a11e5f223a996f89fbe9e8318d71b483f0e5078be"),
             ] {
-                let data = try Data(contentsOf: engine.appending(path: "shaders/\(file)"))
+                let data = try XCTUnwrap(WPEParityProgramAssets(sources: [engineSource]).data("shaders/\(file)"))
                 let actual = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
                 XCTAssertEqual(actual, expected, "Required original shader \(file)")
             }
@@ -847,7 +813,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
                  "angles": ownerAngles, "scale": ownerScale],
             ]
             for (path, value) in [
-                // Only a passthrough parent draws its children into its composite, cleared to 0 without copybackground.
                 "models/parent.json": ["material": "materials/parent.json", "passthrough": true],
                 "materials/parent.json": ["passes": [["shader": "genericimage4", "textures": ["white"], "blending": "normal"]]],
                 "effects/parent.json": ["passes": [["material": "materials/pass.json"]]],
@@ -863,7 +828,7 @@ final class WPEParityParticleSceneTests: XCTestCase {
         white.append(contentsOf: [255, 255, 255, 255])
         files["materials/white.tex"] = white
         let snapshot = files
-        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { snapshot[$0] }, .engine(.directory(engine))])
+        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { snapshot[$0] }, .engine(engineSource)])
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: [
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": 64, "height": 64], "clearcolor": clear],
@@ -872,14 +837,7 @@ final class WPEParityParticleSceneTests: XCTestCase {
         let plan = try WPEParityFramePlan(document: document, assets: assets, settings: .init(bloom: false), width: 64, height: 64)
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let queue = try XCTUnwrap(device.makeCommandQueue())
-        let compiler: WPEParityHelperShaderCompiler
-        do {
-            compiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "synthetic-shaderc"))
-        } catch {
-            guard requiredOriginalInputs else { throw error }
-            throw NSError(domain: "WPEParityParticleSceneTests.RequiredToolchain", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "Required current particle toolchain unavailable: \(error)"])
-        }
+        let compiler = try WPEParityExternalFixtures.compiler(at: scratch.appending(path: "synthetic-shaderc"))
         let store = WPEParityShaderStore(compiler: compiler, diskCache: .init(cachesURL: scratch.appending(path: "cache")))
         let renderer = try await WPEParityFrameRenderer(plan: plan, device: device, queue: queue,
                                                         shaders: .init(store: store, compilerIdentity: compiler.compilerIdentity, bindingABIVersion: 1),
@@ -917,10 +875,9 @@ final class WPEParityParticleSceneTests: XCTestCase {
 
     private func makeRenderer(particleArenaBytes: Int? = nil, eventChildFixture: Bool = false, showMeteors: Bool = false) async throws
         -> (WPEParityFramePlan, WPEParityFrameRenderer, MTLDevice) {
-        let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
         let plan = try makePlan(eventChildFixture: eventChildFixture, showMeteors: showMeteors)
+        let compiler = try WPEParityExternalFixtures.compiler(at: scratch.appending(path: "shaderc"))
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        // Shared between the tests of this class, so only the first compiles cold.
         let cache = FileManager.default.temporaryDirectory.appending(path: "parity-particles-\(Self.sceneID)-cache",
                                                                      directoryHint: .isDirectory)
         let store = WPEParityShaderStore(compiler: compiler, diskCache: WPEParityShaderDiskCache(cachesURL: cache))
@@ -934,37 +891,20 @@ final class WPEParityParticleSceneTests: XCTestCase {
     }
 
     private func makePlan(eventChildFixture: Bool, showMeteors: Bool) throws -> WPEParityFramePlan {
-        // The sandboxed test host's home is its container; Steam lives in the account's real home.
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let steam = home.appending(path: "Library/Application Support/Steam/steamapps")
-        let folder = steam.appending(path: "workshop/content/431960/\(Self.sceneID)", directoryHint: .isDirectory)
-        let package = folder.appending(path: "scene.pkg")
-        let engineRoot = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"]
-            .map { URL(fileURLWithPath: $0).deletingLastPathComponent() } ?? steam.appending(path: "common/wallpaper_engine")
-        guard FileManager.default.fileExists(atPath: package.path),
-              FileManager.default.fileExists(atPath: engineRoot.appending(path: "assets/materials/util").path) else {
-            throw XCTSkip("Needs Workshop \(Self.sceneID) and WPE's assets (or WPE_ASSETS_DIR)")
-        }
-        var assets = try WPEParitySceneAssets.make(provider: WPEPackageSceneAssetProvider(packageURL: package),
-                                                   projectRoot: folder, dependencyMounts: [],
-                                                   engineAssetsRootURL: engineRoot)
+        let (folder, workshopAssets) = try WPEParityExternalFixtures.workshop(Self.sceneID)
+        var assets = workshopAssets
         if eventChildFixture {
             let files = try Self.eventChildFiles(sceneJSON: XCTUnwrap(assets.data("scene.json")))
             assets = WPEParityProgramAssets(sources: [.lookup(folder) { files[$0] }] + assets.sources)
         }
         let document = try WPESceneDocumentParser.parse(
             data: XCTUnwrap(assets.data("scene.json")),
-            // The rope-trail meteors are hidden by the scene's default day selection. Choose the authored
-            // custom-time/night mode for renderer coverage; all other scenarios keep the default scene.
             userValues: showMeteors ? ["timevarying": .number(2), "display": .number(3)] : [:]
         )
         return try WPEParityFramePlan(document: document, assets: assets, settings: WPEParityProgramSettings(),
                                       width: Self.width, height: Self.height)
     }
 
-    /// The scene's railing layer (1266) and one particle object whose only renderer sits in an eventdeath child:
-    /// the parent's 0.05 s particles die 1000 times a second, so about 1500 one-particle instances live at once.
-    /// An explicit 2000-instance cap exercises arena pressure independently of the native default cap of 10.
     private static func eventChildFiles(sceneJSON: Data) throws -> [String: Data] {
         var scene = try XCTUnwrap(JSONSerialization.jsonObject(with: sceneJSON) as? [String: Any])
         let objects = try XCTUnwrap(scene["objects"] as? [[String: Any]])

@@ -6,7 +6,7 @@
 
 Report privately through [GitHub Security Advisories](https://github.com/Paradox07127/macos-wallpaperengine/security/advisories/new).
 Include the version, edition, reproduction steps and impact. Do not put secrets
-or private media in a public issue. Only the latest `0.x` release receives fixes;
+or private media in a public issue. Only the latest release receives fixes;
 there are no backports to earlier minor versions.
 
 ## Data and network access

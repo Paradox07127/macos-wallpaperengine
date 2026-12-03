@@ -59,8 +59,6 @@ struct WPEScenePreflightTests {
         #expect(result.featureFlags.contains(.windowsPlugin))
     }
 
-    // MARK: - Fixtures
-
     private static func makeProject(requiresWindowsPlugin: Bool = false) -> WallpaperEngineProject {
         WallpaperEngineProject(
             workshopID: "100000001",

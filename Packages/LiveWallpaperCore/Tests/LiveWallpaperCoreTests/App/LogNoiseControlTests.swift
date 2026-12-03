@@ -35,8 +35,6 @@ struct LogNoiseControlTests {
         #expect(excerpt.contains("[NOTICE]"))
     }
 
-    // MARK: - Screen count repeat suppression
-
     @Test("Authored errors suppress duplicates and retain new diagnostics within a bounded window")
     func authoredErrorsHaveBoundedDistinctBudget() {
         var budget = Logger.AuthoredErrorBudget()

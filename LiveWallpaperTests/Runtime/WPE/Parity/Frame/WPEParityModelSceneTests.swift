@@ -6,8 +6,6 @@ import Metal
 import simd
 import XCTest
 
-/// Workshop 3437487219 (perspective model objects 112 Earth and 114 clouds in an orthographic scene) rendered end to
-/// end: every model sub-mesh executes and lands inside its projected bounds.
 final class WPEParityModelSceneTests: XCTestCase {
     private static let sceneID = "3437487219"
     private static let width = 1920
@@ -27,8 +25,8 @@ final class WPEParityModelSceneTests: XCTestCase {
     }
 
     func testModelSubMeshesExecuteAndDrawInsideTheirBounds() async throws {
-        let compiler = try makeCompiler()
         let plan = try makePlan()
+        let compiler = try makeCompiler()
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let queue = try XCTUnwrap(device.makeCommandQueue())
         let store = WPEParityShaderStore(compiler: compiler, diskCache: WPEParityShaderDiskCache(
@@ -87,8 +85,8 @@ final class WPEParityModelSceneTests: XCTestCase {
         XCTAssertGreaterThan(lit, 0, "nothing drawn inside the Earth's projected bounds")
     }
 
-    /// The local scenes with `"orthogonalprojection": null` draw through the perspective scene camera.
     func testPerspectiveScenesEncodeThreeFrames() async throws {
+        try WPEParityExternalFixtures.requireOptIn()
         let compiler = try makeCompiler()
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let queue = try XCTUnwrap(device.makeCommandQueue())
@@ -113,24 +111,11 @@ final class WPEParityModelSceneTests: XCTestCase {
     }
 
     private func makeCompiler() throws -> WPEParityHelperShaderCompiler {
-        try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
+        try WPEParityExternalFixtures.compiler(at: scratch.appending(path: "shaderc"))
     }
 
     private func makePlan(sceneID: String = WPEParityModelSceneTests.sceneID) throws -> WPEParityFramePlan {
-        // The sandboxed test host's home is its container; Steam lives in the account's real home.
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let steam = home.appending(path: "Library/Application Support/Steam/steamapps")
-        let folder = steam.appending(path: "workshop/content/431960/\(sceneID)", directoryHint: .isDirectory)
-        let package = folder.appending(path: "scene.pkg")
-        let engineRoot = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"]
-            .map { URL(fileURLWithPath: $0).deletingLastPathComponent() } ?? steam.appending(path: "common/wallpaper_engine")
-        guard FileManager.default.fileExists(atPath: package.path),
-              FileManager.default.fileExists(atPath: engineRoot.appending(path: "assets/materials/util").path) else {
-            throw XCTSkip("Needs Workshop \(sceneID) and WPE's assets (or WPE_ASSETS_DIR)")
-        }
-        let assets = try WPEParitySceneAssets.make(provider: WPEPackageSceneAssetProvider(packageURL: package),
-                                                   projectRoot: folder, dependencyMounts: [],
-                                                   engineAssetsRootURL: engineRoot)
+        let (_, assets) = try WPEParityExternalFixtures.workshop(sceneID)
         let document = try WPESceneDocumentParser.parse(
             data: XCTUnwrap(assets.data("scene.json")), userValues: [:]
         )

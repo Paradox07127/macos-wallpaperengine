@@ -2,7 +2,7 @@
 
 **English** · [简体中文](../zh-Hans/releasing.md)
 
-This is the maintainer checklist for a manual `0.x` release. Public builds are
+This is the maintainer checklist for a manual Pro or Lite DMG release. Public builds are
 signed with the team's Developer ID Application certificate, notarized, and
 distributed from GitHub Releases as DMGs. The app and the DMG each carry a
 stapled notarization ticket, so Gatekeeper opens a downloaded copy without a

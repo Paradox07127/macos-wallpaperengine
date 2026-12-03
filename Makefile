@@ -83,6 +83,7 @@ contracts:
 lint:
 	@echo "== Lint changed lines (base: $(BASE)) =="
 	python3 scripts/lint_changed_lines.py --base "$(BASE)"
+	python3 scripts/comment_ratchet.py --base "$(BASE)"
 
 test-packages:
 	bash scripts/app_tests.sh packages "$(SWIFTPM_SCRATCH)" $(PACKAGES)

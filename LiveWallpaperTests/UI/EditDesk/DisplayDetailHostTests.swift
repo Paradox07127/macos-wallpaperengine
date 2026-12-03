@@ -78,16 +78,36 @@ struct DisplayDetailHostTests {
         #expect(harness.manager.getConfiguration(for: harness.screen) == before)
     }
 
+    @Test("The overlay editor reads the applied wallpaper while another candidate is being inspected")
+    func overlayUsesAppliedConfiguration() throws {
+        let harness = Harness()
+        defer { harness.close() }
+        let manager = harness.manager
+        let screen = harness.screen
+        let applied = try #require(manager.getConfiguration(for: screen))
+        var candidate = applied
+        candidate.muted.toggle()
+        let attempt = manager.wallpaperLoads.begin(for: screen, title: "Candidate")
+        manager.wallpaperLoads.update(attempt, for: screen) { $0.configuration = candidate }
+        try #require(manager.inspectedWallpaperAttempt(for: screen)?.configuration == candidate)
+
+        let store = OverlayEditorScreenStore(manager: manager)
+        let identity = try #require(store.displays.first)
+        #expect(store.read(identity)?.configuration == applied)
+    }
+
     @MainActor
     private final class Harness {
         let screen = Screen(nsScreen: DetailHostTestScreen())
         let manager: ScreenManager
 
         init() {
+            let state = ScreenManagerFixtureState()
             manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
                 restoreSavedWallpapers: false, startAutomation: false,
                 powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
                 playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: [screen]),
+                configurationStore: WallpaperConfigurationStore(persistence: state), userPauseState: state,
                 featureCatalog: FeatureCatalog(capabilities: .lite), originReconciler: PreservingOriginReconciler()
             ))
             var configuration = ScreenConfiguration(
@@ -98,16 +118,8 @@ struct DisplayDetailHostTests {
             manager.configurationStore.save(configuration)
         }
 
-        /// A load attempt that already failed; `inspecting` is whether the detail shows its page.
-        func failedAttempt(inspecting: Bool) -> UUID {
-            let id = manager.wallpaperLoads.begin(for: screen, title: "Scene", inspecting: inspecting)
-            manager.wallpaperLoads.update(id, for: screen) { $0.phase = .failed }
-            return id
-        }
-
         func close() {
             manager.tearDownForTermination()
-            manager.configurationStore.remove(for: screen.id)
         }
     }
 }
@@ -115,6 +127,10 @@ struct DisplayDetailHostTests {
 private final class DetailHostTestScreen: NSScreen {
     override var frame: NSRect {
         NSRect(x: 0, y: 0, width: 800, height: 600)
+    }
+
+    override var visibleFrame: NSRect {
+        frame
     }
 
     override var deviceDescription: [NSDeviceDescriptionKey: Any] {

@@ -6,7 +6,6 @@ import Testing
 /// Covers the floating guide, replay entry points and the separate Steam setup form.
 @Suite("Edit Desk onboarding UI")
 struct OnboardingUITests {
-    private static let wizard = "LiveWallpaper/Views/EditDesk/Onboarding/SteamWizard.swift"
 
     @Test("The wizard's primary step is the first thing a download still lacks")
     @MainActor
@@ -28,5 +27,4 @@ struct OnboardingUITests {
     }
 
     // MARK: Tokens
-
 }

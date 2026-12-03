@@ -6,7 +6,7 @@
 
 请通过 [GitHub Security Advisories](https://github.com/Paradox07127/macos-wallpaperengine/security/advisories/new)
 私下报告，附版本、Lite/Pro、复现步骤与影响。不要把密钥或私人媒体发到公开 issue。
-只有最新 `0.x` 发布版收到修复，不向更早的小版本回移。
+只有最新发布版收到修复，不向更早的小版本回移。
 
 ## 数据与网络访问
 

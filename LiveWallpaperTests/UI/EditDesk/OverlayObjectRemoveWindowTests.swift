@@ -5,7 +5,6 @@ import SwiftUI
 import Testing
 
 /// The canvas objects' corner remove button, clicked with real mouse events in a window parked off screen.
-/// An offscreen SwiftUI host has no accessibility tree, so VoiceOver's Remove is driven as its session call; `OverlayRuntimeContractTests` ties the two.
 /// The canvas draws the 1728×1117 board at half size, so one board point is half a window point.
 @Suite("Overlay object remove button in a window", .serialized)
 @MainActor
@@ -18,20 +17,27 @@ struct OverlayObjectRemoveWindowTests {
         case removeButton, voiceOver
     }
 
-    @Test("VoiceOver's Remove makes the corner button's session call: the object goes, a widget as one undo step with one notice",
-          .timeLimit(.minutes(1)), arguments: Object.allCases)
-    func voiceOverRemoves(_ object: Object) async throws {
+    @Test("The corner button and the accessible Remove action update the selected object",
+          .timeLimit(.minutes(1)), arguments: Object.allCases, Path.allCases)
+    func removes(_ object: Object, _ path: Path) async throws {
         let fixture = RemoveWindowFixture(overlay: object == .widget ? RemoveWindowFixture.widget : RemoveWindowFixture.layers)
         defer { fixture.close() }
         let selection = try fixture.selection(object)
-        fixture.voiceOverRemove(selection)
+        fixture.session.select(selection)
+        switch path {
+        case .removeButton:
+            await fixture.click(board: fixture.button(corner: fixture.corner(of: selection)))
+        case .voiceOver:
+            let action = try await fixture.requireRemoveAction(object)
+            try #require(action.handler?() == true)
+        }
         if object == .widget {
+            try #require(await fixture.settle { fixture.store.snapshot.overlay.board.widgets.isEmpty }, "the removal never reached the store")
             #expect(fixture.session.interaction.placements.isEmpty)
-            #expect(await fixture.settle { fixture.store.snapshot.overlay.board.widgets.isEmpty }, "the removal never reached the store")
             #expect(fixture.stack.undoSteps.map(\.action) == [.removeWidget])
             #expect(fixture.notices == [RemoveWindowFixture.widgetRemoved])
         } else {
-            #expect(!fixture.isOn(selection, in: fixture.session.overlay))
+            try #require(await fixture.settle { !fixture.isOn(selection, in: fixture.session.overlay) })
             #expect(fixture.store.snapshot.overlay.clock.enabled == (selection != .clock))
             #expect(fixture.store.snapshot.overlay.music.enabled == (selection != .music))
         }
@@ -41,7 +47,7 @@ struct OverlayObjectRemoveWindowTests {
           .timeLimit(.minutes(1)), arguments: Object.allCases, Path.allCases)
     func inactiveSessionKeepsObjects(_ object: Object, _ path: Path) async throws {
         let overlay = object == .widget ? RemoveWindowFixture.widget : RemoveWindowFixture.layers
-        let fixture = RemoveWindowFixture(overlay: overlay, editing: false)
+        let fixture = RemoveWindowFixture(overlay: overlay, editing: path == .voiceOver)
         defer { fixture.close() }
         let selection = try fixture.selection(object)
         fixture.session.select(selection)
@@ -49,7 +55,12 @@ struct OverlayObjectRemoveWindowTests {
         case .removeButton:
             await fixture.click(board: fixture.button(corner: fixture.corner(of: selection)))
         case .voiceOver:
-            fixture.voiceOverRemove(selection)
+            let action = try await fixture.requireRemoveAction(object)
+            let invoke = try #require(action.handler)
+            fixture.session.transition(to: fixture.store.identity, store: fixture.store, editing: false)
+            fixture.window.contentView?.layoutSubtreeIfNeeded()
+            _ = invoke()
+            _ = fixture.removeAction(object)?.handler?()
         }
         // Past the canvas's debounced board write.
         try await Task.sleep(for: .milliseconds(400))
@@ -103,7 +114,8 @@ private final class RemoveWindowFixture {
         }
         window = ParkedTestWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: OverlayCanvas(session: session, cover: nil, size: size))
+        let host = NSHostingView(rootView: OverlayCanvas(session: session, cover: nil, size: size)
+            .environment(\.accessibilityEnabled, true))
         host.frame = CGRect(origin: .zero, size: size)
         window.contentView = host
         window.parkOffScreen()
@@ -145,13 +157,38 @@ private final class RemoveWindowFixture {
         }
     }
 
-    /// The session call each object's VoiceOver Remove makes in the Edit Desk.
-    func voiceOverRemove(_ selection: OverlaySelection) {
-        if case let .widget(id) = selection {
-            session.removeWidget(id: id)
-        } else {
-            session.removeSingleton(selection)
+    func requireRemoveAction(_ object: OverlayObjectRemoveWindowTests.Object) async throws -> NSAccessibilityCustomAction {
+        var action: NSAccessibilityCustomAction?
+        _ = await settle {
+            window.contentView?.layoutSubtreeIfNeeded()
+            action = removeAction(object)
+            return action != nil
         }
+        return try #require(action, "No Remove action on the hosted \(object)")
+    }
+
+    func removeAction(_ object: OverlayObjectRemoveWindowTests.Object) -> NSAccessibilityCustomAction? {
+        let language = AppLanguagePreference.current(in: .appScoped()).localizationBundle()
+        let remove = String(localized: "Remove", bundle: language)
+        let label: String? = switch object {
+        case .clock: String(localized: "Drag to move the Clock layer", bundle: language)
+        case .music: String(localized: "Drag to move the Music layer", bundle: language)
+        case .widget: nil
+        }
+        func visit(_ node: AnyObject) -> NSAccessibilityCustomAction? {
+            if label == nil || node.accessibilityLabel?() == label,
+               let actions = node.accessibilityCustomActions?(),
+               let action = actions.first(where: { $0.name == remove }) {
+                return action
+            }
+            for child in node.accessibilityChildren?() ?? [] {
+                if let remove = visit(child as AnyObject) {
+                    return remove
+                }
+            }
+            return nil
+        }
+        return window.contentView.flatMap { visit($0) }
     }
 
     func isOn(_ selection: OverlaySelection, in overlay: MonitorOverlayConfiguration) -> Bool {

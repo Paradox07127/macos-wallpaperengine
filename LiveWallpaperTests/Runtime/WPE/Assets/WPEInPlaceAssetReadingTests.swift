@@ -7,8 +7,6 @@ import Testing
 
 @Suite("WPE in-place asset reading")
 struct WPEInPlaceAssetReadingTests {
-    // MARK: - Helpers
-
     private func u32(_ value: UInt32) -> Data {
         withUnsafeBytes(of: value.littleEndian) { Data($0) }
     }
@@ -79,8 +77,6 @@ struct WPEInPlaceAssetReadingTests {
         let data = try provider.data(atRelativePath: "scene.json")
         #expect(data == bytes)
     }
-
-    // MARK: - Package provider
 
     @Test("Package provider reads entries in place and matches canonical lookups")
     func packageProviderReadsInPlace() throws {

@@ -6,8 +6,6 @@ import Testing
 
 @Suite("SceneDescriptor / WallpaperContent.scene persistence")
 struct SceneDescriptorCodableTests {
-    // MARK: - SceneDescriptor
-
     @Test("SceneDescriptor round-trips through JSON")
     func sceneDescriptorRoundTrips() throws {
         let descriptor = SceneDescriptor(
@@ -22,8 +20,6 @@ struct SceneDescriptorCodableTests {
 
         #expect(decoded == descriptor)
     }
-
-    // MARK: - WallpaperContent.scene
 
     @Test("WallpaperContent.scene round-trips through ScreenConfiguration")
     func wallpaperContentSceneRoundTrips() throws {

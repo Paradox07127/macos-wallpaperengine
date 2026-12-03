@@ -6,8 +6,6 @@ import Testing
 @Suite("Workshop download byte progress — staged size, presentation and recording", .timeLimit(.minutes(1)))
 @MainActor
 struct WorkshopDownloadByteProgressTests {
-    // MARK: Staged size
-
     private func makeScratch() throws -> URL {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("byte-progress-\(UUID().uuidString)", isDirectory: true)
@@ -45,8 +43,6 @@ struct WorkshopDownloadByteProgressTests {
 
         #expect(SteamDirectorySize.allocatedBytes(at: root, entryLimit: 10000) == 4096)
     }
-
-    // MARK: Recording
 
     private func waitUntil(_ condition: () -> Bool) async -> Bool {
         for _ in 0 ..< 200 {

@@ -45,6 +45,24 @@ enum SteamCMDDiagnosisProbe {
         guard requested.isFinite else { return defaultLaunchTimeout }
         return min(max(requested, 30), 900)
     }
+
+    static func launchIfTrusted(
+        signature: SteamCMDSignatureVerdict,
+        isQuarantined: Bool,
+        requestedTimeout: TimeInterval,
+        run: ([String], TimeInterval) -> (output: String, exitCode: Int32, timedOut: Bool)
+    ) -> SteamCMDLaunchProbe? {
+        guard !isQuarantined, signature.isValveSigned else { return nil }
+        let timeout = clampedLaunchTimeout(requestedTimeout)
+        let result = run(arguments, timeout)
+        return SteamCMDLaunchProbe(
+            outcome: SteamCMDLaunchProbe.classify(exitCode: result.exitCode, timedOut: result.timedOut),
+            arguments: arguments,
+            exitCode: result.exitCode,
+            timeout: timeout,
+            outputTail: result.output
+        )
+    }
 }
 
 /// Where the binary under test came from.

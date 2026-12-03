@@ -10,7 +10,6 @@ import Testing
 
 @Suite("Edit Desk workshop page — source contract")
 struct WorkshopPageSourceTests {
-    private static let page = "LiveWallpaper/Views/EditDesk/Workshop/WorkshopPage.swift"
 
     @Test("While SteamCMD installs, uninstalls or is being located, the Settings setup routes wait")
     func steamSettingsHoldSetupWhileSteamCMDIsBusy() throws {
@@ -20,5 +19,4 @@ struct WorkshopPageSourceTests {
             "a locate that finishes mid-install reports SteamCMD missing although the install then succeeds"
         )
     }
-
 }

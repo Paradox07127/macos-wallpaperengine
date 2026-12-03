@@ -14,5 +14,16 @@
   "WPEVideoTextureSourcePacingTests/pausedSeekAcknowledgmentWithoutPlaybackAdvance()": "Requires an explicitly supplied external video via WPE_PAUSED_SEEK_VIDEO; synthetic pacing cases must still pass.",
   "WPEVideoTextureSourcePacingTests/pausedSeekAcknowledgmentAfterUnwrappedPlayback()": "Requires an explicitly supplied external video via WPE_PAUSED_SEEK_LONG_VIDEO; synthetic pacing cases must still pass.",
   "WPEVideoTextureSourcePacingTests/stopWithoutAcknowledgmentObservation()": "Requires an explicitly supplied external video via WPE_PAUSED_SEEK_VIDEO; synthetic pacing cases must still pass.",
-  "WPECameraEvidenceCaptureTests/emitCameraEvidenceManifest()": "Requires explicitly supplied external oracle capture config and output roots; synthetic camera evidence cases must still pass."
+  "WPECameraEvidenceCaptureTests/emitCameraEvidenceManifest()": "Requires explicitly supplied external oracle capture config and output roots; synthetic camera evidence cases must still pass.",
+  "WPEParityFramePlanProbeSnapshotTests/testCaptureScene3815666789ProbesTheSameFramesAndMipRequest()": "Requires explicit external WPE fixtures.",
+  "WPEParityFramePlanProbeSnapshotTests/testScene2955378002ProbesTheSameFramesAndMipRequest()": "Requires explicit external WPE fixtures.",
+  "WPEParityModelSceneTests/testModelSubMeshesExecuteAndDrawInsideTheirBounds()": "Requires explicit external WPE fixtures.",
+  "WPEParityModelSceneTests/testPerspectiveScenesEncodeThreeFrames()": "Requires explicit external WPE fixtures.",
+  "WPEParityParticleSceneTests/testAllEventParentChildSpacesReachOriginalGeometryShaderWithTheirActualDrawModels()": "Requires explicit external WPE fixtures.",
+  "WPEParityParticleSceneTests/testCompositeWorldParentPostOwnModelReachesOriginalGSAndMissingBasePrunesItsSubtree()": "Requires explicit external WPE fixtures.",
+  "WPEParityParticleSceneTests/testEventInstancesBeyondTheShareAreDroppedWithoutLosingOtherDraws()": "Requires explicit external WPE fixtures.",
+  "WPEParityParticleSceneTests/testEveryRendererKindDrawsAndRenderVarCarries()": "Requires explicit external WPE fixtures.",
+  "WPEParityParticleSceneTests/testNonuniformRadianTRSSeparatesWorldBirthFromLocalDrawAndTransposedOrientationOnTheGPU()": "Requires explicit external WPE fixtures.",
+  "WPEParityParticleSceneTests/testParticleShareGrowsUntilEventOnlyRenderersStopDropping()": "Requires explicit external WPE fixtures.",
+  "WPEParityParticleSceneTests/testTinyParticleArenaDropsBatchesAndKeepsOtherDraws()": "Requires explicit external WPE fixtures."
 }

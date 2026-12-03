@@ -90,8 +90,6 @@ extension GeneralSettingsView {
         refreshLocationAuthorizationStatus()
     }
 
-    // MARK: - Weather Inline Status
-
     private var weatherPermissionText: String {
         if weatherStatusRefreshPending, weatherLocation.source == .coreLocation {
             return String(localized: "Checking…", bundle: .appLanguage, comment: "Weather permission status while refreshing.")

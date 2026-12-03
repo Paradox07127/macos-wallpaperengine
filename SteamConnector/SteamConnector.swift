@@ -1760,36 +1760,14 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 // afterwards would describe a different file than the one launched.
                 let digest = SteamCMDBinaryDigest.sha256(ofFileAt: resolved.path)
 
-                // Launching is a privileged act: this process is unsandboxed and
-                // the path came from a sandboxed caller, so diagnosing must not
-                // become a way to execute an arbitrary Mach-O — trust gates run
-                // BEFORE the spawn. A refusal still reports everything learned;
-                // `isUsable` stays false because `launch` is nil.
-                guard quarantined == nil, signature.isValveSigned else {
-                    if firstRejection == nil {
-                        firstRejection = SteamCMDDiagnosis(
-                            source: resolved.source,
-                            canonicalPath: resolved.path,
-                            resolutionFailure: nil,
-                            sha256: digest,
-                            signature: signature,
-                            isQuarantined: quarantined != nil,
-                            launch: nil,
-                            unavailableReason: nil
-                        )
-                    }
-                    continue candidates
+                let launch = SteamCMDDiagnosisProbe.launchIfTrusted(
+                    signature: signature,
+                    isQuarantined: quarantined != nil,
+                    requestedTimeout: payload.launchTimeout
+                ) { arguments, timeout in
+                    let run = Self.runSteamCMD(steamCMDPath: resolved.path, arguments: arguments, timeout: timeout)
+                    return (run.output, run.exitCode, run.timedOut)
                 }
-
-                // The verdict. Everything above only explains it — a resolved,
-                // signed, unquarantined binary that cannot spawn is exactly the case
-                // the app's file-existence checks used to report as healthy.
-                let timeout = SteamCMDDiagnosisProbe.clampedLaunchTimeout(payload.launchTimeout)
-                let launch = Self.runSteamCMD(
-                    steamCMDPath: resolved.path,
-                    arguments: SteamCMDDiagnosisProbe.arguments,
-                    timeout: timeout
-                )
                 let diagnosis = SteamCMDDiagnosis(
                     source: resolved.source,
                     canonicalPath: resolved.path,
@@ -1797,15 +1775,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                     sha256: digest,
                     signature: signature,
                     isQuarantined: quarantined != nil,
-                    launch: SteamCMDLaunchProbe(
-                        outcome: SteamCMDLaunchProbe.classify(
-                            exitCode: launch.exitCode, timedOut: launch.timedOut
-                        ),
-                        arguments: SteamCMDDiagnosisProbe.arguments,
-                        exitCode: launch.exitCode,
-                        timeout: timeout,
-                        outputTail: launch.output
-                    ),
+                    launch: launch,
                     unavailableReason: nil
                 )
                 if diagnosis.isUsable {

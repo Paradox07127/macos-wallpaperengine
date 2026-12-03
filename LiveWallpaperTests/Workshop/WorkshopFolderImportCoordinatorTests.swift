@@ -228,13 +228,6 @@ struct WorkshopFolderImportCoordinatorTests {
         )
     }
 
-    private func importer(parkingOn gate: ValidationGate) -> WallpaperEngineImportService {
-        WallpaperEngineImportService(
-            validateVideo: { _ in try await gate.park() },
-            makeBookmark: { url in Data(url.path.utf8) }
-        )
-    }
-
     /// Gives up after two seconds so a stuck importer fails the next expectation instead of the time limit.
     private func settle(_ done: () async -> Bool) async throws {
         for _ in 0 ..< 200 {
@@ -362,18 +355,15 @@ private struct ConflictLibrary {
     }
 }
 
-/// Workshop page visits over one Steam download. A scan resolves every history bookmark and a skipped visit none,
-/// so `takeResolves()` tells them apart; with `parksImports`, imports park on `gate` and `gate.entries` counts them.
 @MainActor
 private struct CountedScans {
     let steam: SteamDownloads
     let suite: TestScratch.DefaultsSuite
     let manager: SettingsManager
-    let gate: ValidationGate
     let coordinator: WorkshopFolderImportCoordinator
     private let resolves: OSAllocatedUnfairLock<Int>
 
-    init(parksImports: Bool = false, function: String = #function) throws {
+    init(function: String = #function) throws {
         steam = try SteamDownloads(function: function)
         suite = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.CountedScans", function: function)
         let resolves = OSAllocatedUnfairLock(initialState: 0)
@@ -392,15 +382,9 @@ private struct CountedScans {
             )
         )
         self.manager = manager
-        let gate = ValidationGate()
-        self.gate = gate
         coordinator = WorkshopFolderImportCoordinator(
             importService: WallpaperEngineImportService(
-                validateVideo: { [gate] _ in
-                    if parksImports {
-                        try await gate.park()
-                    }
-                },
+                validateVideo: { _ in },
                 makeBookmark: { try? $0.bookmarkData() }
             ),
             settings: manager,
@@ -425,27 +409,6 @@ private struct CountedScans {
         suite.discard()
         await TestScratch.discard(steam.root.appendingPathComponent("settings"), flushing: manager)
         steam.discard()
-    }
-}
-
-/// Parks every video validation until released; afterwards each one fails at once, so nothing is recorded.
-private actor ValidationGate {
-    private(set) var entries = 0
-    private var parked: [CheckedContinuation<Void, any Error>] = []
-    private var isReleased = false
-
-    func park() async throws {
-        entries += 1
-        guard !isReleased else { throw CancellationError() }
-        try await withCheckedThrowingContinuation { parked.append($0) }
-    }
-
-    func release() {
-        isReleased = true
-        for continuation in parked {
-            continuation.resume(throwing: CancellationError())
-        }
-        parked = []
     }
 }
 

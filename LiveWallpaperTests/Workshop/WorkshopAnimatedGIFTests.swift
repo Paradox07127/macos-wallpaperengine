@@ -54,7 +54,6 @@ struct WorkshopAnimatedGIFDecodeTests {
         #expect(!WorkshopAnimatedGIF.isWithinPixelBudget(width: 0, height: 8, frameCount: 1))
         #expect(!WorkshopAnimatedGIF.isWithinPixelBudget(width: Int.max, height: Int.max, frameCount: Int.max))
     }
-
 }
 
 @Suite("Mounted GIF host visibility", .serialized)
@@ -250,10 +249,6 @@ enum GIFTestFixtures {
         }
         CGImageDestinationFinalize(dest)
         return data as Data
-    }
-
-    static func staticAsset() -> WorkshopPreviewAsset {
-        WorkshopAnimatedGIF.make(from: png(width: 8, height: 8))!
     }
 
     static func animatedAsset(frameCount: Int) -> WorkshopPreviewAsset {

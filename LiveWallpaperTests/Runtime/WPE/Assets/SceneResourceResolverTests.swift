@@ -52,8 +52,6 @@ struct SceneResourceResolverTests {
         #expect(resolver.exists(relativePath: "workshop/2328851328/particle/雪花.jpg"))
     }
 
-    // MARK: - Fixture helpers
-
     private struct Fixture {
         let root: URL
         let cacheRoot: URL

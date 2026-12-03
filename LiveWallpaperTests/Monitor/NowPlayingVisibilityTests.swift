@@ -24,8 +24,6 @@ struct NowPlayingVisibilityTests {
         )
     }
 
-    // MARK: Accessibility display settings
-
     @Test(
         "Reduce Transparency makes the backing opaque at every dial position",
         arguments: [0.2, 0.6, 1.0]

@@ -39,12 +39,6 @@ struct WorkshopModalTests {
         row.targets.first(where: \.isPrimary)?.id
     }
 
-    /// The buttons as the row draws them, left to right, and what goes under Other Displays.
-    private func layout(_ row: WorkshopModalButtonRow) -> (buttons: [CGDirectDisplayID], menu: [CGDirectDisplayID]) {
-        let split = ModalGeometry.applyButtons(targets: row.targets)
-        return (split.buttons.map(\.id), split.overflow.map(\.id))
-    }
-
     @Test("A queued display unplugged mid-download is not swapped for another display, and the status line keeps its name")
     func unpluggedQueuedDisplayIsNotSwappedForAnother() {
         let unplugged = row(ticket: .waiting, queued: 3, busy: true)
@@ -116,24 +110,6 @@ struct WorkshopModalTests {
         // Control: outside Steam's layout a numeric folder name says nothing about the item.
         #expect(mode(for: try origin(inFolder: "3159206868")) == .download)
 
-    }
-
-    private func item(posted: Date, isBanned: Bool = false) throws -> WorkshopQueryItem {
-        try WorkshopQueryItem(
-            id: 42, rawTitle: "Rain", shortDescription: "", creatorID: "76561198000000000", creatorPersonaName: "kaze",
-            previewImageURL: nil, fileSizeBytes: 95_500_000, timeUpdated: posted,
-            subscriptionCount: 2900, viewCount: 1300, favoriteCount: 134,
-            rating: .score(0.68, votesUp: 36, votesDown: 17), timeCreated: posted, tags: ["Scene", "3840 x 2160"],
-            visibility: .public, isBanned: isBanned,
-            steamCommunityURL: #require(URL(string: "https://steamcommunity.com/sharedfiles/filedetails/?id=42"))
-        )
-    }
-
-    // MARK: Source contract
-
-    /// `#expect(source.contains(…))` prints the whole file when it fails; this keeps a miss to one line.
-    private func has(_ needle: String, in source: String) -> Bool {
-        source.contains(needle)
     }
 }
 #endif

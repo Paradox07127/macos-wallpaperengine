@@ -13,8 +13,6 @@ struct StatusCapsuleTests {
         #expect(StatusCapsuleModel.health(cpuPercent: 10, memoryFraction: 0.4, memoryPressure: .critical, thermal: .critical) == .thermalCritical)
     }
 
-    // MARK: The sentence beside the headline
-
     private static let appFootprint: UInt64 = 1_288_490_189
 
     private static func note(

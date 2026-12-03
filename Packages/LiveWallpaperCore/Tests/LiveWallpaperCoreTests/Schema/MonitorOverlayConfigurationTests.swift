@@ -38,8 +38,6 @@ struct MonitorOverlayConfigurationTests {
         #expect(decoded.music == .default)
     }
 
-    // MARK: - GlobalSettings carries the overlays
-
     @Test("GlobalSettings round-trips its per-display overlays")
     func globalSettingsRoundTripsOverlays() throws {
         var settings = GlobalSettings()

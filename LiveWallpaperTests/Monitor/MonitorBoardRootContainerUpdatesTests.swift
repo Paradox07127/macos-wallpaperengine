@@ -12,7 +12,7 @@ struct MonitorBoardRootContainerUpdatesTests {
         let fixture = Fixture()
         defer { fixture.close() }
         try #require(fixture.hasReadableCPU)
-        let zero = try await fixture.capture()
+        let zero = try await fixture.capture { _ in fixture.model.boardSize == Fixture.initialSize }
         let zeroControl = try await fixture.capture()
         #expect(zero == zeroControl, "control: an unchanged suspended board must render identically")
         let history = fixture.data.historyStore.current
@@ -20,19 +20,19 @@ struct MonitorBoardRootContainerUpdatesTests {
         // Fixed measurement time prevents a history publication from rescuing a lost data subscription.
         fixture.data.update(Self.snapshot(cpu: 0.9))
         #expect(fixture.data.historyStore.current == history)
-        let ninety = try await fixture.capture()
+        let ninety = try await fixture.capture { $0 != zero }
         #expect(ninety != zero, "the actual CPU child did not change from 0% to 90%")
         let ninetyControl = try await fixture.capture()
         #expect(ninety == ninetyControl, "control: the 90% reading must settle to a stable image")
 
         fixture.data.update(Self.snapshot(cpu: 0.1))
         #expect(fixture.data.historyStore.current == history)
-        let ten = try await fixture.capture()
+        let ten = try await fixture.capture { $0 != ninety && $0 != zero }
         #expect(ten != ninety && ten != zero, "the actual CPU child did not render a distinct 10% reading")
 
         fixture.data.update(Self.snapshot(cpu: 0))
         #expect(fixture.data.historyStore.current == history)
-        let restored = try await fixture.capture()
+        let restored = try await fixture.capture { $0 == zero }
         #expect(zero == restored, "returning to 0% must restore the same pixels, not an unrelated redraw")
     }
 
@@ -40,7 +40,7 @@ struct MonitorBoardRootContainerUpdatesTests {
     func liveLayoutReachesTheMountedChild() async throws {
         let fixture = Fixture()
         defer { fixture.close() }
-        let shown = try await fixture.capture()
+        let shown = try await fixture.capture { _ in fixture.model.boardSize == Fixture.initialSize }
         #expect(fixture.model.boardSize == Fixture.initialSize)
         let shownControl = try await fixture.capture()
         #expect(shown == shownControl, "control: no changing layout or animation before the edit")
@@ -48,18 +48,18 @@ struct MonitorBoardRootContainerUpdatesTests {
         var hidden = fixture.placement
         hidden.isHidden = true
         fixture.model.apply(configuration: MonitorBoardConfiguration(widgets: [hidden]))
-        let removed = try await fixture.capture()
+        let removed = try await fixture.capture { $0 != shown }
         #expect(removed != shown, "the same hosted board did not hide the widget")
         let removedControl = try await fixture.capture()
         #expect(removed == removedControl, "control: the empty board must remain stable")
 
         fixture.model.apply(configuration: MonitorBoardConfiguration(widgets: [fixture.placement]))
-        let restored = try await fixture.capture()
+        let restored = try await fixture.capture { $0 == shown }
         #expect(shown == restored, "showing the same widget must restore the same image")
 
         let resized = CGSize(width: 1000, height: 700)
         fixture.resize(to: resized)
-        _ = try await fixture.capture()
+        _ = try await fixture.capture { _ in fixture.model.boardSize == resized }
         #expect(fixture.model.boardSize == resized, "GeometryReader must report the new proposal without root replacement")
     }
 
@@ -124,15 +124,22 @@ struct MonitorBoardRootContainerUpdatesTests {
             ).readingsNotice == nil
         }
 
-        /// Same parked-window/cacheDisplay path and settling interval as OverlayHiddenWidgetTests.Snapshot.cache.
-        /// The host and root are never replaced, and the board's periodic timeline is suspended.
-        func capture() async throws -> Pixels {
-            let deadline = ContinuousClock.now + .milliseconds(700)
-            while ContinuousClock.now < deadline {
+        func capture(until matches: (Pixels) -> Bool = { _ in true }) async throws -> Pixels {
+            let deadline = ContinuousClock.now + .seconds(2)
+            var pixels: Pixels
+            repeat {
+                try await Task.sleep(for: .milliseconds(30))
                 host.layoutSubtreeIfNeeded()
-                try await Task.sleep(for: .milliseconds(10))
-            }
-            host.layoutSubtreeIfNeeded()
+                pixels = try snapshot()
+                if matches(pixels) {
+                    return pixels
+                }
+            } while ContinuousClock.now < deadline
+            try #require(matches(pixels), "The mounted board did not reach the expected state")
+            return pixels
+        }
+
+        private func snapshot() throws -> Pixels {
             let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: bitmap)
             return try Pixels(image: #require(bitmap.cgImage))

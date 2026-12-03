@@ -49,6 +49,4 @@ final class MusicOverlaySectionTests: XCTestCase {
         XCTAssertFalse(options.showAlbum)
     }
 
-    // MARK: Preview wiring (source contracts)
-
 }

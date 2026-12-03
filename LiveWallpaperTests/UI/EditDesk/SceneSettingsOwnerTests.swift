@@ -110,29 +110,6 @@ struct SceneSettingsOwnerTests {
             )
         }
 
-        /// An owner of the scene the display runs, recording into `undo`. With no cache path the rebuild is refused, so the
-        /// store keeps the old scene until `commitRebuild(_:)`.
-        func deferredOwner(recordingInto undo: EditDeskUndoStack) throws -> SceneSettingsOwner {
-            let descriptor = SceneDescriptor(
-                workshopID: "probe", cacheRelativePath: "", entryFile: "scene.json", capabilityTier: .imageOnly
-            ).withPropertyOverrides(["gain": .number(0.5)])
-            var configuration = ScreenConfiguration(screenID: screen.id, wallpaper: .scene(descriptor))
-            configuration.displayFingerprint = screen.displayFingerprint
-            manager.configurationStore.save(configuration)
-            let screen = screen
-            return try SceneSettingsOwner(
-                screen: screen, screenManager: manager, descriptor: descriptor, schema: SceneSettingsOwnerTests.schema(),
-                onUndoableChange: { action, before, _, flush in undo.recordSceneChange(action, from: before, on: screen, flush: flush) }
-            )
-        }
-
-        /// What the prepared session's commit writes.
-        func commitRebuild(_ descriptor: SceneDescriptor) throws {
-            var configuration = try #require(manager.configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint))
-            configuration.activeWallpaper = .scene(descriptor)
-            manager.saveConfiguration(configuration)
-        }
-
         func close() {
             manager.tearDownForTermination()
             manager.configurationStore.remove(for: screen.id)

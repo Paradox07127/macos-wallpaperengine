@@ -406,9 +406,6 @@ private extension CGPoint {
 @Suite("Library grid GIF preview in a window", .serialized)
 @MainActor
 struct LibraryGridPreviewTests {
-    enum Control: String, CaseIterable, Sendable {
-        case settingOff, reduceMotion, stillPreview
-    }
 
     @Test("A settled GIF tile plays at its own pixel size; settling on another moves the preview there; leaving stops it", .timeLimit(.minutes(1)))
     func settledTilePlaysItsGIF() async throws {

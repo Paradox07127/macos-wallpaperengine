@@ -5,9 +5,7 @@ import Testing
 
 @Suite("Display arrangement map geometry")
 struct DisplayArrangementLayoutTests {
-    /// 1920×1080 main at the origin, a second panel docked to its right.
     private let main = CGRect(x: 0, y: 0, width: 1920, height: 1080)
-    private let right = CGRect(x: 1920, y: 0, width: 1920, height: 1080)
     /// Global display space is y-up, so a display sitting physically ABOVE the
     /// main one has a positive origin.y.
     private let above = CGRect(x: 0, y: 1080, width: 1920, height: 1080)

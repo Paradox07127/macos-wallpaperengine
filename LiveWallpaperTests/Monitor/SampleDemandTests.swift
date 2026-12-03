@@ -42,8 +42,6 @@ struct SampleDemandTests {
         return await sink.system()
     }
 
-    // MARK: - The probe itself must not run (injectable-seam proof)
-
     @Test("No CPU widget on the board: the load-average sampler is never invoked", .timeLimit(.minutes(1)))
     func noCPUWidgetSkipsLoadSampler() async {
         let calls = OSAllocatedUnfairLock(initialState: 0)

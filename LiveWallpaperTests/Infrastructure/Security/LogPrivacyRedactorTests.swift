@@ -72,8 +72,6 @@ struct LogPrivacyRedactorTests {
         #expect(scrubbed == "<path>/private.mov")
     }
 
-    // MARK: - Classes ported from WorkshopDiagnosticRedactor
-
     @Test("Redacts .local machine hostnames but keeps DNS hosts")
     func redactsLocalHostname() {
         let scrubbed = LogPrivacyRedactor.scrub("Bonjour registered Johns-MacBook-Pro.local on the network")
@@ -132,8 +130,6 @@ struct LogPrivacyRedactorTests {
         #expect(scrubbed.contains("ssfn<redacted>"))
         #expect(!scrubbed.contains("ssfn1234567890123456789"))
     }
-
-    // MARK: - Exact-output pins
 
     private static let pins: [(input: String, expected: String)] = [
         ("/Users/alice", "<path>/<redacted>"),

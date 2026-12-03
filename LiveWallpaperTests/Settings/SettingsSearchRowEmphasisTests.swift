@@ -11,20 +11,20 @@ import Testing
 struct SettingsSearchRowEmphasisTests {
     private final class WindowDelegate: NSObject, NSWindowDelegate {}
 
-    /// While searching, the sidebar's table holds the Search Results header and then the results.
-    private static let firstResultRow = 1
-
     private static func views(_ root: NSView) -> [NSView] {
         [root] + root.subviews.flatMap(views)
     }
 
-    private static func settle(_ window: NSWindow, for seconds: TimeInterval) async {
-        let deadline = Date().addingTimeInterval(seconds)
-        while Date() < deadline {
+    private static func wait<T>(in window: NSWindow, for state: String, _ read: () throws -> T?) async throws -> T {
+        let deadline = ContinuousClock.now + .seconds(5)
+        repeat {
             window.contentView?.layoutSubtreeIfNeeded()
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        window.contentView?.layoutSubtreeIfNeeded()
+            if let value = try read() {
+                return value
+            }
+            try await Task.sleep(for: .milliseconds(75))
+        } while ContinuousClock.now < deadline
+        return try #require(try read(), "Timed out waiting for \(state)")
     }
 
     private static func snapshot(_ view: NSView) throws -> ProbeImage {
@@ -56,14 +56,13 @@ struct SettingsSearchRowEmphasisTests {
 
     /// The app's settings window opened on General, parked off every display.
     private static func withSettingsWindow(
-        featureCatalog: FeatureCatalog = .unconfigured,
         _ body: (NSWindow, NSView) async throws -> Void
     ) async throws {
         let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
             restoreSavedWallpapers: false, startAutomation: false,
             powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
             playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(),
-            featureCatalog: featureCatalog
+            featureCatalog: .unconfigured
         ))
         defer { manager.tearDownForTermination() }
         let doctor = SteamCMDDoctorService()
@@ -85,47 +84,27 @@ struct SettingsSearchRowEmphasisTests {
         }
         window.setContentSize(SettingsWindowMetrics.editDeskMinimumContentSize)
         window.parkOffScreen()
-        await settle(window, for: 1.2)
         try await body(window, #require(window.contentView))
     }
 
-    /// Types `query` into the sidebar's search field the way AppKit reports typing; `rows` is the sidebar table's row count after.
-    private static func search(_ query: String, in window: NSWindow, root: NSView) async throws -> (field: NSTextField, rows: Int) {
-        let field = try #require(views(root).compactMap { $0 as? NSTextField }.first { $0.isEditable })
-        field.stringValue = query
-        NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: field)
-        await settle(window, for: 0.6)
-        return try (field, sidebarTable(in: root).numberOfRows)
+    private static func page(in root: NSView) -> NSScrollView? {
+        views(root).compactMap { $0 as? NSScrollView }.first { !($0.documentView is NSTableView) && $0.frame.width > 300 }
     }
 
-    private static func sidebarTable(in root: NSView) throws -> NSTableView {
-        try #require(views(root).compactMap { $0 as? NSTableView }.first)
-    }
-
-    /// The scroll view of the settings page beside the sidebar.
-    private static func page(in root: NSView) throws -> NSScrollView {
-        try #require(
-            views(root).compactMap { $0 as? NSScrollView }.first { !($0.documentView is NSTableView) && $0.frame.width > 300 },
-            "no settings page beside the sidebar"
-        )
-    }
-
-    /// Picks the first search result through the table: a synthetic click reaches the list only in the key window
-    /// of an active app. `marked` boxes what changes on the page between the mark's hold and after it fades; nil for nothing.
-    private static func pickFirstResult(
-        in window: NSWindow, root: NSView
-    ) async throws -> (page: NSScrollView, visible: CGRect, marked: CGRect?) {
-        try sidebarTable(in: root).selectRowIndexes(IndexSet(integer: firstResultRow), byExtendingSelection: false)
-        await settle(window, for: 1.0)
-        let page = try page(in: root)
-        let visible = page.convert(page.contentView.frame, to: root)
-        let flipped = page.isFlipped
-        #expect(flipped, "control: the page rect below is read top-down, as the bitmap is")
-        // Drawn from the window's root, the page comes out blank while the nav pill's glass selection capsule is in the window.
-        let marked = try snapshot(page)
-        await settle(window, for: 3.6)
-        let faded = try snapshot(page)
-        return (page, visible, changedBox(marked, faded, in: page.contentView.frame))
+    private static func settledImage(of page: NSScrollView, in window: NSWindow) async throws -> ProbeImage {
+        var previous = try snapshot(page)
+        var settled: ProbeImage?
+        let deadline = ContinuousClock.now + .seconds(3)
+        repeat {
+            try await Task.sleep(for: .milliseconds(150))
+            window.contentView?.layoutSubtreeIfNeeded()
+            let image = try snapshot(page)
+            if previous == image {
+                settled = image
+            }
+            previous = image
+        } while settled == nil && ContinuousClock.now < deadline
+        return try #require(settled, "Settings page pixels did not settle")
     }
 
     private static func expectRowMark(_ box: CGRect, in visible: CGRect) {
@@ -139,15 +118,28 @@ struct SettingsSearchRowEmphasisTests {
     @Test("Picking a result for another page opens that page and marks the row")
     func pickForAnotherPage() async throws {
         try await Self.withSettingsWindow { window, root in
-            let general = try Self.page(in: root)
-            let rows = try await Self.search("Log Files", in: window, root: root).rows
-            #expect(rows == 2, "control: expected the Search Results header and Advanced, found \(rows) rows")
-            let pick = try await Self.pickFirstResult(in: window, root: root)
-            let opened = pick.page !== general
-            #expect(opened, "control: the pick left General showing")
-            let marked = pick.marked
-            let box = try #require(marked, "picking the result for another page marked nothing")
-            Self.expectRowMark(box, in: pick.visible)
+            let general = try await Self.wait(in: window, for: "General page") { Self.page(in: root) }
+            let field = try await Self.wait(in: window, for: "search field") {
+                Self.views(root).compactMap { $0 as? NSTextField }.first { $0.isEditable }
+            }
+            field.stringValue = "Log Files"
+            NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: field)
+            let results = try await Self.wait(in: window, for: "search results header and Advanced result") {
+                Self.views(root).compactMap { $0 as? NSTableView }.first { $0.numberOfRows == 2 }
+            }
+            results.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+            let advanced = try await Self.wait(in: window, for: "destination page") {
+                Self.page(in: root).flatMap { $0 === general ? nil : $0 }
+            }
+            try #require(advanced.isFlipped)
+            let marked = try await Self.settledImage(of: advanced, in: window)
+            _ = try await Self.wait(in: window, for: "row highlight to fade") {
+                try Self.snapshot(advanced) != marked ? true : nil
+            }
+            let faded = try await Self.settledImage(of: advanced, in: window)
+            try #require(marked.width == faded.width && marked.height == faded.height)
+            let box = try #require(Self.changedBox(marked, faded, in: advanced.contentView.frame))
+            Self.expectRowMark(box, in: advanced.contentView.frame)
         }
     }
 }

@@ -5,8 +5,6 @@ import Foundation
 import LiveWallpaperProWPE
 import XCTest
 
-/// The probe frames a plan prepares pipelines for, and its `_rt_MipMappedFrameBuffer` request, stay exactly what
-/// they were for real scenes: every frame, program and skip is folded into a digest that does not depend on hashing seeds.
 final class WPEParityFramePlanProbeSnapshotTests: XCTestCase {
     private struct Snapshot: Equatable, CustomStringConvertible {
         let probes: Int
@@ -31,15 +29,8 @@ final class WPEParityFramePlanProbeSnapshotTests: XCTestCase {
     }
 
     private func assertCapture(_ id: String, _ expected: Snapshot) async throws {
-        guard let root = TestScratch.externalFixtureURL(pathKey: "WPE_HLSL_CAPTURE_DIR") else {
-            throw XCTSkip("Set LIVEWALLPAPER_EXTERNAL_FIXTURES=1 and WPE_HLSL_CAPTURE_DIR=<hlsl-capture directory>")
-        }
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let install = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let wpeAssets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: wpeAssets.appending(path: "materials/util").path) else {
-            throw XCTSkip("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (materials/util)")
-        }
+        let root = try WPEParityExternalFixtures.directory("WPE_HLSL_CAPTURE_DIR")
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let directory = root.appending(path: "scene-sources/\(id)")
         let document = try WPESceneDocumentParser.parse(
             data: Data(contentsOf: directory.appending(path: "scene.json")), userValues: [:]
@@ -62,23 +53,14 @@ final class WPEParityFramePlanProbeSnapshotTests: XCTestCase {
     }
 
     private func assertWorkshop(_ id: String, _ expected: Snapshot) async throws {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let steam = home.appending(path: "Library/Application Support/Steam/steamapps")
-        let folder = steam.appending(path: "workshop/content/431960/\(id)", directoryHint: .isDirectory)
-        let engineRoot = steam.appending(path: "common/wallpaper_engine")
-        guard FileManager.default.fileExists(atPath: folder.appending(path: "scene.pkg").path),
-              FileManager.default.fileExists(atPath: engineRoot.appending(path: "assets/materials/util").path) else {
-            throw XCTSkip("Needs Workshop \(id) and WPE's assets")
-        }
+        let (folder, workshopAssets) = try WPEParityExternalFixtures.workshop(id)
         let projectRoot = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appending(path: "project.json")))
             as? [String: Any] ?? [:]
         let entry = projectRoot["file"] as? String ?? "scene.json"
         let schema = try? WallpaperEngineProjectPropertySchema.read(from: folder, includeSchemeColor: true)
         let values = schema?.effectiveValues(overrides: [:]) ?? [:]
-        let assets = try WPEParitySceneAssets.make(
-            provider: WPEPackageSceneAssetProvider(packageURL: folder.appending(path: "scene.pkg")),
-            projectRoot: folder, dependencyMounts: [], engineAssetsRootURL: engineRoot, userValues: values
-        )
+        var assets = workshopAssets
+        assets.userValues = values
         let data = try XCTUnwrap(assets.data(entry), "entry \(entry) unreadable")
         let repaired = schema.map { WPESceneParallaxBindingInference.applying(to: data, schema: $0) } ?? data
         let document = try WPESceneDocumentParser.parse(data: repaired, userValues: values)
@@ -86,10 +68,9 @@ final class WPEParityFramePlanProbeSnapshotTests: XCTestCase {
                                                 mipMappedFrameBufferEnabled: true)
         let plan = try WPEParityFramePlan(document: document, assets: assets, settings: settings,
                                           width: 1920, height: 1080)
-        // Kept across runs: the shader cache is keyed by compiler identity.
         let cache = FileManager.default.temporaryDirectory.appending(path: "wpe-parity-workshop-\(id)",
                                                                      directoryHint: .isDirectory)
-        let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: cache.appending(path: "shaderc"))
+        let compiler = try WPEParityExternalFixtures.compiler(at: cache.appending(path: "shaderc"))
         let store = WPEParityShaderStore(compiler: compiler,
                                          diskCache: WPEParityShaderDiskCache(cachesURL: cache.appending(path: "shaders")))
         let shaders = WPEParityFrameShaderSource(store: store, compilerIdentity: compiler.compilerIdentity,
@@ -151,7 +132,6 @@ final class WPEParityFramePlanProbeSnapshotTests: XCTestCase {
         return Snapshot(probes: probes.count, mipRequested: mipRequested, digest: hex)
     }
 
-    /// Dictionaries and sets in a stable order, so the text is the same in every process.
     private static func describe(_ value: Any) -> String {
         if let bytes = value as? [UInt8] {
             return "bytes:" + Data(SHA256.hash(data: Data(bytes))).base64EncodedString()

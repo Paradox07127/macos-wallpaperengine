@@ -42,7 +42,6 @@ struct EditDeskModalChromeTests {
     }
 
     // MARK: Source contract
-
 }
 
 #if !LITE_BUILD
@@ -50,9 +49,6 @@ struct EditDeskModalChromeTests {
 @Suite("Detail modal ← → beside the panel, in a window", .serialized)
 @MainActor
 struct ModalArrowWindowTests {
-    enum Modal: CaseIterable {
-        case library, workshop
-    }
 
     /// The smallest Edit Desk window: the panel leaves a 60pt gutter each side, 372 is its middle.
     fileprivate static let size = CGSize(width: 1040, height: 700)

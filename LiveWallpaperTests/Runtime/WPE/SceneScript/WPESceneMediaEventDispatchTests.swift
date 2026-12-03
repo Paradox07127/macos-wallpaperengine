@@ -32,11 +32,6 @@ final class FakeNowPlayingSource: WPENowPlayingEventSource {
         ordinal += 1
         for handler in handlers.values { handler(ordinal, state) }
     }
-
-    /// Same state, next ordinal — the diff gate must swallow this.
-    func repush() {
-        push(replayedState)
-    }
 }
 
 @Suite("WPE shared media events", .serialized)
@@ -204,5 +199,4 @@ struct WPESceneMediaEventDispatchTests {
                 == [WPESceneMediaTimeline(position: 19, duration: 300)]
         )
     }
-
 }
