@@ -10,35 +10,41 @@ final class WPEParitySceneScript {
     /// SceneScript storage lives for this scene only and writes no disk state; pass the same instance through a
     /// resize/replan.
     final class Storage {
-        /// Wallpaper Engine's documented per-wallpaper localStorage limit, over both locations' keys and values.
-        static let quotaBytes = 102_400
+        /// Wallpaper Engine's limit on the value bytes of one location; keys get the same bound because they are kept verbatim.
+        static let quotaBytes = 100_000
         private var values = [[String: String](), [String: String]()]
-        private var usedBytes = 0
+        private var valueBytes = [0, 0]
+        private var keyBytes = [0, 0]
 
         var provider: WPEParityScriptEngine.Storage {
             WPEParityScriptEngine.Storage(
                 get: { [self] key, location in values[Self.index(location)][key] },
                 set: { [self] key, text, location in
                     let index = Self.index(location)
-                    let previous = values[index][key].map { key.utf8.count + $0.utf8.count } ?? 0
-                    let used = usedBytes - previous + key.utf8.count + text.utf8.count
-                    guard used <= Self.quotaBytes else {
-                        Logger.repeatedWarning("SceneScript: localStorage write of \(key) exceeds the 100 KB quota",
+                    let previous = values[index][key]
+                    let newValueBytes = valueBytes[index] - (previous?.utf8.count ?? 0) + text.utf8.count
+                    let newKeyBytes = keyBytes[index] + (previous == nil ? key.utf8.count : 0)
+                    guard newValueBytes <= Self.quotaBytes, newKeyBytes <= Self.quotaBytes else {
+                        Logger.repeatedWarning("SceneScript: localStorage write exceeds the 100000-byte quota",
                                                source: .sceneScript, category: .wpeRender)
                         return
                     }
                     values[index][key] = text
-                    usedBytes = used
+                    valueBytes[index] = newValueBytes
+                    keyBytes[index] = newKeyBytes
                 },
                 delete: { [self] key, location in
-                    guard let text = values[Self.index(location)].removeValue(forKey: key) else { return false }
-                    usedBytes -= key.utf8.count + text.utf8.count
+                    let index = Self.index(location)
+                    guard let text = values[index].removeValue(forKey: key) else { return false }
+                    valueBytes[index] -= text.utf8.count
+                    keyBytes[index] -= key.utf8.count
                     return true
                 },
                 clear: { [self] location in
                     let index = Self.index(location)
-                    usedBytes -= values[index].reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
                     values[index].removeAll()
+                    valueBytes[index] = 0
+                    keyBytes[index] = 0
                     return true
                 }
             )

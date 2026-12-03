@@ -7,27 +7,26 @@ import XCTest
 
 /// A Workshop scene's script must not be able to grow the app's memory without bound.
 final class WPEParityScriptMemoryQuotaTests: XCTestCase {
-    func testLocalStorageRejectsWritesPastTheSceneQuota() {
+    func testLocalStorageRejectsWritesPastTheLocationQuota() {
         let storage = WPEParitySceneScript.Storage().provider
         let value = String(repeating: "x", count: 10000)
         for index in 0 ..< 10 {
             storage.set("k\(index)", value, .global)
         }
 
-        storage.set("k10", value, .screen)
-
-        XCTAssertNil(storage.get("k10", .screen), "a write past 100 KB was stored")
-        for index in 0 ..< 10 {
-            XCTAssertEqual(storage.get("k\(index)", .global), value)
-        }
-        storage.set("k1", value + String(repeating: "y", count: 3000), .global)
+        storage.set("k10", "x", .global)
+        XCTAssertNil(storage.get("k10", .global), "a write past 100000 value bytes was stored")
+        storage.set("k1", value + "y", .global)
         XCTAssertEqual(storage.get("k1", .global), value, "an overwrite past the quota replaced the value")
+        storage.set("k10", value, .screen)
+        XCTAssertEqual(storage.get("k10", .screen), value, "one location was charged for the other")
 
         XCTAssertTrue(storage.delete("k0", .global))
-        storage.set("k10", value, .screen)
-        XCTAssertEqual(storage.get("k10", .screen), value)
-        storage.set("k1", "short", .global)
-        XCTAssertEqual(storage.get("k1", .global), "short")
+        storage.set("k10", value, .global)
+        XCTAssertEqual(storage.get("k10", .global), value)
+
+        storage.set(String(repeating: "k", count: 100_001), "", .screen)
+        XCTAssertNil(storage.get(String(repeating: "k", count: 100_001), .screen), "keys past the bound were stored")
     }
 
     func testModelDataBufferBudgetRejectsDeclaredBytesPast256MiB() throws {
