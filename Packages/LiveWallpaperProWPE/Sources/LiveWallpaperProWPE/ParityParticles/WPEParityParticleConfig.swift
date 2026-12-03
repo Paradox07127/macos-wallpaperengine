@@ -144,6 +144,9 @@ struct WPEParityParticleChildConfig: Equatable, Sendable {
     var flags: Int
     var controlPointStartIndex: Int
     var probability: Float
+    /// Bomb guard on untrusted content: each instance is a whole subsystem with its own simulation storage.
+    static let maxCountLimit = 1024
+
     /// Native child config +0x70, default 10 (1401c1430.c:125); event groups consume this independently of slots.
     var maxCount: Int
     var config: WPEParityParticleConfig
@@ -743,7 +746,8 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             trigger: trigger, origin: origin, anglesRadians: angles, scale: scale, flags: flags,
             controlPointStartIndex: Int(UInt8(truncatingIfNeeded: WPEParityParticleEntry(entry).integer("controlpointstartindex", 0))),
             probability: JSON.number(entry["probability"]) ?? 1,
-            maxCount: WPEParityParticleEntry(entry).integer("maxcount", 10), config: child
+            maxCount: min(max(0, WPEParityParticleEntry(entry).integer("maxcount", 10)), WPEParityParticleChildConfig.maxCountLimit),
+            config: child
         ))
     }
 }

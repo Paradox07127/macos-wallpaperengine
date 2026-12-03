@@ -40,7 +40,10 @@ enum WPELightingV1Generator {
               atoi(lighting) != 0 else { return [] }
         func count(_ key: String) throws -> Int {
             guard let value = defines[Latin1.bytes(key)] else { throw WPEHLSLRewriteError.missingDefine(key) }
-            return atoi(value)
+            let count = atoi(value)
+            // Each count sizes a uniform array, so it gets the stage rewriter's array length bound before generating.
+            guard (0 ... 65535).contains(count) else { throw WPEHLSLRewriteError.arraySizeOutOfRange(name: key, size: count) }
+            return count
         }
         let point = try count("LIGHTS_POINT")
         let spot = try count("LIGHTS_SPOT")
@@ -75,6 +78,9 @@ enum WPELightingV1Generator {
         }
         // The array size argument is elided in the decompile; assumed equal to the sum the branch tests.
         let projections = spotCookieCount + directionalShadow * 3 + spotShadow + spotShadowCookie
+        guard projections <= 65535 else {
+            throw WPEHLSLRewriteError.arraySizeOutOfRange(name: "g_LFeature_ShadowProjection", size: projections)
+        }
         if projections != 0 {
             uniforms("mat4", ["g_LFeature_ShadowProjection"], projections)
             uniforms("vec4", ["g_LFeature_ShadowProjectionTransform"], projections)

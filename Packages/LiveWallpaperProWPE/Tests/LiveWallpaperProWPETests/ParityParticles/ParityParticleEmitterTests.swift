@@ -378,6 +378,21 @@ final class ParityParticleEmitterTests: XCTestCase {
         XCTAssertEqual(maxCount(100_000), 100_000)
     }
 
+    func testChildMaxCountIsClampedToANonNegativeSubsystemLimit() throws {
+        func childMaxCount(_ value: Int) throws -> Int {
+            let config = WPEParityParticleConfig(
+                json: ParityParticleTestSupport.json(
+                    #"{"maxcount": 1, "children": [{"name": "c.json", "type": "eventdeath", "maxcount": \#(value)}]}"#
+                ),
+                is3D: false, resolveChild: { _ in ParityParticleTestSupport.json(#"{"maxcount": 1}"#) }
+            )
+            return try XCTUnwrap(config.children.first).maxCount
+        }
+        XCTAssertEqual(try childMaxCount(-1), 0, "a negative count would become UInt32.max in the simulation")
+        XCTAssertEqual(try childMaxCount(2_000_000_000), 1024)
+        XCTAssertEqual(try childMaxCount(10), 10)
+    }
+
     func testAudioProcessingKeysUseNativeDefaultsAndClampTheBandRange() {
         let config = WPEParityParticleConfig(json: ParityParticleTestSupport.json("""
         {"maxcount":1,"emitter":[{"name":"boxrandom","audioprocessingmode":1},

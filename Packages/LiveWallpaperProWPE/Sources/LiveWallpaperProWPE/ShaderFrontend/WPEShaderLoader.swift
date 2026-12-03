@@ -5,7 +5,11 @@ struct WPEShaderLoader {
 
     private static let includeDirective = Latin1.bytes("#include")
 
-    func load(_ source: [UInt8]?, included: inout Set<[UInt8]>) -> [UInt8] {
+    /// Each nesting level is a native stack frame; real shaders nest single digits deep.
+    private static let maxIncludeDepth = 64
+
+    /// An include nested deeper than `maxIncludeDepth` expands to nothing, like a missing file.
+    func load(_ source: [UInt8]?, included: inout Set<[UInt8]>, depth: Int = 0) -> [UInt8] {
         guard let source else { return [] }
         let data = source.firstIndex(of: Latin1.nul).map { Array(source[..<$0]) } ?? source
         let n = data.count
@@ -21,9 +25,9 @@ struct WPEShaderLoader {
             }
             let line = Array(data[i ..< j])
             if line.starts(with: Self.includeDirective) {
-                if let name = Self.quotedName(line), included.insert(name).inserted {
+                if depth < Self.maxIncludeDepth, let name = Self.quotedName(line), included.insert(name).inserted {
                     let path = "shaders/" + Latin1.string(name)
-                    out += load(sources.shaderSource(named: path), included: &included)
+                    out += load(sources.shaderSource(named: path), included: &included, depth: depth + 1)
                 }
             } else {
                 out += line
