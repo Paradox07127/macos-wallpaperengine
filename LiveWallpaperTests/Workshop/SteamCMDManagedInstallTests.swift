@@ -368,6 +368,22 @@ struct SteamCMDManagedInstallSignatureTests {
         })
     }
 
+    @Test("Diagnosis does not report a Valve build whose certificate fails the Apple-anchored requirement")
+    func diagnosisFollowsTheAnchoredRequirement() {
+        let signature = SteamCMDManagedInstaller.diagnosisVerdict(binaryPath: "/x/steamcmd") { _, arguments, _ in
+            if arguments.contains(where: { $0.hasPrefix("-R=") }) {
+                return ("", 3, false)
+            }
+            return arguments.contains("--verify") ? ("", 0, false) : (valveOutput, 0, false)
+        }
+        #expect(!signature.isValveSigned)
+        let diagnosis = SteamCMDDiagnosis(
+            source: .managedInstall, canonicalPath: "/x/steamcmd", resolutionFailure: nil, sha256: nil,
+            signature: signature, isQuarantined: false, launch: nil, unavailableReason: nil
+        )
+        #expect(diagnosis.needsInAppSetup)
+    }
+
     @Test("An ad-hoc signature whose identifier spells Valve's team is refused by real codesign")
     func realCodesignRefusesForgedAdHocTeam() throws {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory())

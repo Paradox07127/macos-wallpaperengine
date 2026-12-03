@@ -532,6 +532,24 @@ enum SteamCMDManagedInstaller {
         return .success(())
     }
 
+    static func diagnosisVerdict(
+        binaryPath: String,
+        spawn: (String, [String], TimeInterval) -> (output: String, exitCode: Int32, timedOut: Bool)
+    ) -> SteamCMDSignatureVerdict {
+        // Validity must be the launch gate's: an intact signature whose display names Valve's team can still fail the anchor.
+        let isValid = if case .success = verifySignature(binaryPath: binaryPath, spawn: spawn) {
+            true
+        } else {
+            false
+        }
+        let describe = spawn("/usr/bin/codesign", ["-dv", "--verbose=4", binaryPath], 30)
+        return SteamCMDSignatureVerdict(
+            isValid: isValid,
+            teamIdentifier: SteamCMDCodeSignatureParser.teamIdentifier(in: describe.output),
+            isHardenedRuntime: SteamCMDCodeSignatureParser.isHardenedRuntime(in: describe.output)
+        )
+    }
+
     /// A quarantine stamp on the unpacked binary means it was produced by a
     /// sandboxed process after all, and `Process.run()` would fail EPERM at
     /// first use. Reported as an extraction problem, not a signature one — the

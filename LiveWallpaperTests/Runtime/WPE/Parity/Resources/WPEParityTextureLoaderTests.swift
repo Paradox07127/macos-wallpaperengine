@@ -1,5 +1,6 @@
 #if !LITE_BUILD && DEBUG
 import Foundation
+import ImageIO
 @testable import LiveWallpaper
 import LiveWallpaperProWPE
 import Metal
@@ -616,6 +617,25 @@ final class WPEParityTextureLoaderTests: XCTestCase {
         let authored = try load(data, device)
         XCTAssertEqual(authored.texture.pixelFormat, .rgba8Unorm)
         XCTAssertEqual(authored.texture.mipmapLevelCount, 3)
+    }
+
+    /// The minimum compressed side is 256, so the embedded image must reach it while staying under its 512 table entry.
+    func testEmbeddedImageSmallerThanItsMipTableEntryStaysRGBA8() throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let gradient = gradientChain(256, levels: 1)[0].bytes
+        let image = try XCTUnwrap(gradient.withUnsafeBytes { raw in
+            CGContext(data: UnsafeMutableRawPointer(mutating: raw.baseAddress), width: 256, height: 256,
+                      bitsPerComponent: 8, bytesPerRow: 256 * 4, space: CGColorSpaceCreateDeviceRGB(),
+                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage()
+        })
+        let png = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(png, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        let data = tex(format: 0, images: [[Mip(width: 512, height: 512, bytes: png as Data)]], encoded: true)
+        let loaded = try WPEParityTextureLoader.load(span: WPEMappedByteSpan(data: data), device: device,
+                                                     compression: compression())
+        XCTAssertEqual(loaded.texture.pixelFormat, .rgba8Unorm)
     }
 
     func testCompressionKeepsSmallHiddenColourAndFailedEncodesInRGBA8() throws {

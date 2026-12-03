@@ -26,6 +26,10 @@ enum WPETexMipValidation {
         guard let first = levels.first, first.width > 0, first.height > 0, first.depth > 0 else {
             throw Invalid(detail: "Missing or nonpositive base mip geometry")
         }
+        // Later levels only halve, so the base bounds every mip's depth.
+        guard first.depth <= WPETexInfo.maximumDepth else {
+            throw Invalid(detail: "Base mip depth \(first.depth) exceeds \(WPETexInfo.maximumDepth)")
+        }
         var width = first.width
         var height = first.height
         var depth = first.depth

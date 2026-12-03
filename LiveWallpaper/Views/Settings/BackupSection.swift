@@ -227,22 +227,19 @@ extension GeneralSettingsView {
 
         let hosts = accepted.remoteURLHosts
         if !hosts.isEmpty {
-            var listed = hosts.prefix(5).joined(separator: ", ")
-            if hosts.count > 5 {
-                listed += ", " + String(
-                    localized: "and \(hosts.count - 5) more",
-                    bundle: .appLanguage, locale: AppLanguagePreference.current.locale,
-                    comment: "Tail of the website host list in the import confirmation: how many more hosts are not listed."
-                )
-            }
-            summary += "\n\n" + String(
-                localized: "This backup opens these websites as wallpapers: \(listed)",
-                bundle: .appLanguage,
-                comment: "Import confirmation line listing the hosts of the remote web wallpapers in the backup. Placeholder is a comma-separated host list."
-            )
+            summary += "\n\n" + Self.remoteWebsitesLine(hosts)
         }
 
         return summary + "\n\n" + localizedBookmarkPortabilityWarning
+    }
+
+    static func remoteWebsitesLine(_ hosts: [String]) -> String {
+        let listed = hosts.joined(separator: ", ")
+        return String(
+            localized: "This backup opens these websites as wallpapers: \(listed)",
+            bundle: .appLanguage,
+            comment: "Import confirmation line listing the hosts of the remote web wallpapers in the backup. Placeholder is a comma-separated host list."
+        )
     }
 
     private var localizedBookmarkPortabilityWarning: String {

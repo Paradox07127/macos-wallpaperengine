@@ -315,8 +315,10 @@ enum WPEParityTextureLoader {
         let alpha: WPEParityTextureCompressor.AlphaMode = shape.opaque ? .opaque : .straight
         let cache = source.compression.cache
         let authored = source.levels[imageID]
-        assert(authored.map { [$0.index, $0.width, $0.height] } == mipmaps.map { [$0.index, $0.width, $0.height] },
-               "Decoded mip sizes differ from the authored mip table that keys the cache")
+        // Blocks are encoded at decoded sizes but uploaded at authored ones; an embedded image may be smaller than its entry.
+        guard authored.map({ [$0.index, $0.width, $0.height] }) == mipmaps.map({ [$0.index, $0.width, $0.height] }) else {
+            return (nil, .kept(.failed))
+        }
         let key = WPEParityCompressedTextureCache.key(source: source.digest, selection: source.selection,
                                                       imageID: imageID, levels: authored)
         switch cache.read(key, levelByteCounts: blockByteCounts(authored)) {
@@ -358,6 +360,9 @@ enum WPEParityTextureLoader {
             throw WPEMetalTextureLoaderError.textureAllocationFailed
         }
         for (level, bytes) in zip(levels, blocks) {
+            guard bytes.count == WPEParityTextureCompressor.blockByteCount(width: level.width, height: level.height) else {
+                throw WPEMetalTextureLoaderError.malformedPayload("Compressed mip \(level.index) has the wrong block count")
+            }
             try bytes.withUnsafeBytes { raw in
                 guard let pointer = raw.baseAddress else {
                     throw WPEMetalTextureLoaderError.malformedPayload("Empty compressed mip \(level.index)")

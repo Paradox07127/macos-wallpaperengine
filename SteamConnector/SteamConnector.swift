@@ -1758,23 +1758,10 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                     continue candidates
                 }
 
-                let verify = Self.spawn(
-                    executable: "/usr/bin/codesign",
-                    arguments: ["--verify", "--strict", resolved.path],
-                    deadline: .now() + 30
-                )
-                let describe = Self.spawn(
-                    executable: "/usr/bin/codesign",
-                    arguments: ["-dv", "--verbose=4", resolved.path],
-                    deadline: .now() + 30
-                )
-                let signature = SteamCMDSignatureVerdict(
-                    isValid: SteamCMDCodeSignatureParser.signatureValid(
-                        verifyExitCode: verify.exitCode, timedOut: verify.timedOut
-                    ),
-                    teamIdentifier: SteamCMDCodeSignatureParser.teamIdentifier(in: describe.output),
-                    isHardenedRuntime: SteamCMDCodeSignatureParser.isHardenedRuntime(in: describe.output)
-                )
+                let signature = SteamCMDManagedInstaller.diagnosisVerdict(binaryPath: resolved.path) { path, arguments, timeout in
+                    let run = Self.spawn(executable: path, arguments: arguments, deadline: .now() + timeout)
+                    return (run.output, run.exitCode, run.timedOut)
+                }
                 let quarantined = (try? URL(fileURLWithPath: resolved.path)
                     .resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties) ?? nil
                 // Hashed before the run: `+quit` self-updates, so a digest taken
@@ -1786,11 +1773,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 // become a way to execute an arbitrary Mach-O — trust gates run
                 // BEFORE the spawn. A refusal still reports everything learned;
                 // `isUsable` stays false because `launch` is nil.
-                guard quarantined == nil,
-                      case .success = SteamCMDManagedInstaller.verifySignature(binaryPath: resolved.path, spawn: { path, arguments, timeout in
-                          let run = Self.spawn(executable: path, arguments: arguments, deadline: .now() + timeout)
-                          return (run.output, run.exitCode, run.timedOut)
-                      }) else {
+                guard quarantined == nil, signature.isValveSigned else {
                     if firstRejection == nil {
                         firstRejection = SteamCMDDiagnosis(
                             source: resolved.source,
