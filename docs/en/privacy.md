@@ -30,7 +30,7 @@ This policy covers Loomscreen, Loomscreen Pro and the Mac App Store edition of L
 | Workshop (Pro) | Steam | Search terms, item IDs and your API key |
 | Update checks (DMG editions) | Loomscreen update feed | Edition and version; with "Share anonymous hardware info" turned on, also Mac model, CPU, memory, macOS version and display count and resolution class |
 
-The update feed counts checks by edition and version. It does not store IP addresses. The Mac App Store edition does not use this feed; the App Store delivers its updates.
+The first update check of each day carries a `daily=1` flag, so the feed can count daily checks. The update feed counts checks by edition and version. It does not store IP addresses. The Mac App Store edition does not use this feed; the App Store delivers its updates.
 
 Location access is used only for weather. You can choose a manual city instead, or turn weather off.
 
