@@ -23,6 +23,7 @@ struct DisplayControlBar: View {
     @State private var options: [DisplayModeOption] = []
     /// The deadline of the last confirmation the user answered.
     @State private var answeredDeadline: Date?
+    @State private var identity = ""
     #if !MAS_BUILD
     /// nil = the display reports an angle outside the four quadrants.
     @State private var rotation: DisplayRotation?
@@ -43,28 +44,34 @@ struct DisplayControlBar: View {
     }
 
     var body: some View {
-        HStack(spacing: DesignTokens.Spacing.xs) {
-            #if !MAS_BUILD
-            if DisplayPower.isSoftPowerAvailable {
-                powerControl
-                Divider().frame(height: 22)
+        HStack(spacing: DesignTokens.Spacing.sm) {
+            Text(verbatim: identity)
+                .font(DesignTokens.EditDesk.Typography.metaMono)
+                .foregroundStyle(DesignTokens.Colors.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 0)
+            HStack(spacing: DesignTokens.Spacing.xxs) {
+                resolutionControl
+                refreshRateControl
+                #if !MAS_BUILD
+                if DisplayRotation.isSettable {
+                    rotationControl
+                }
+                if let hdr, hdr.isSupported {
+                    hdrControl(isOn: hdr.isPreferred)
+                }
+                if DisplayPower.isSoftPowerAvailable {
+                    Divider().frame(height: 14)
+                    powerControl
+                }
+                #endif
             }
-            #endif
-            resolutionControl
-            refreshRateControl
-            #if !MAS_BUILD
-            if DisplayRotation.isSettable {
-                rotationControl
-            }
-            if let hdr, hdr.isSupported {
-                hdrControl(isOn: hdr.isPreferred)
-            }
-            #endif
+            .fixedSize()
+            .layoutPriority(1)
         }
-        .fixedSize()
-        .padding(.horizontal, DesignTokens.Spacing.cardInset)
-        .padding(.vertical, 6)
-        .adaptiveGlassOverMedia(.capsule, scrim: 0.6)
+        .frame(height: 28)
+        .overlay(alignment: .bottom) { Divider() }
         // A mode, rotation or power change rebuilds every `Screen`, so a new instance means fresh values to read.
         .onChange(of: ObjectIdentifier(screen), initial: true) { reload() }
         .alert(Text("Keep these display settings?"), isPresented: confirmationPresented) {
@@ -90,7 +97,7 @@ struct DisplayControlBar: View {
     private var resolutionControl: some View {
         let resolutions = Self.resolutions(in: options)
         let current = Self.selection(in: options)
-        return NativeMenuButton {
+        return NativeMenuButton(toolbarItem: true) {
             Picker("Resolution", selection: Binding(
                 get: { current?.resolution },
                 set: { next in
@@ -106,8 +113,7 @@ struct DisplayControlBar: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            PreviewControlLabel(systemImage: "display",
-                                value: current.map { "\($0.resolution.width) × \($0.resolution.height)" } ?? "—")
+            menuLabel(current.map { "\($0.resolution.width) × \($0.resolution.height)" } ?? "—")
         }
         .help(Text("Resolution"))
         .accessibilityLabel(Text("Resolution"))
@@ -115,7 +121,7 @@ struct DisplayControlBar: View {
 
     private var refreshRateControl: some View {
         let current = Self.selection(in: options)
-        return NativeMenuButton {
+        return NativeMenuButton(toolbarItem: true) {
             Picker("Refresh Rate", selection: Binding(
                 get: { current?.refreshRate },
                 set: { next in
@@ -133,26 +139,40 @@ struct DisplayControlBar: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            PreviewControlLabel(systemImage: "waveform.path", value: current.map { Self.refreshRateTitle($0.refreshRate) } ?? "—")
+            menuLabel(current.map { Self.refreshRateTitle($0.refreshRate) } ?? "—")
         }
         .help(Text("Refresh Rate"))
         .accessibilityLabel(Text("Refresh Rate"))
     }
 
+    private func menuLabel(_ value: String) -> some View {
+        HStack(spacing: 3) {
+            Text(verbatim: value)
+                .font(DesignTokens.EditDesk.Typography.metaMono)
+                .foregroundStyle(DesignTokens.Colors.textPrimary)
+            Image(systemName: "chevron.down")
+                .font(DesignTokens.Glyph.statusBadge)
+                .foregroundStyle(DesignTokens.Colors.textTertiary)
+        }
+        .padding(.horizontal, DesignTokens.Spacing.sm)
+        .frame(height: 24)
+    }
+
     #if !MAS_BUILD
     private var powerControl: some View {
         Button { confirmingTurnOff = true } label: {
-            PreviewControlLabel(systemImage: "power", title: "Power", isActive: true)
+            Image(systemName: "power")
+                .font(DesignTokens.EditDesk.Typography.metaMono)
+                .frame(width: 24, height: 24)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(StripItemStyle(isOn: true))
         .disabled(onlineDisplayCount < 2)
-        .opacity(onlineDisplayCount < 2 ? DesignTokens.Opacity.disabledContent : 1)
         .help(onlineDisplayCount < 2 ? Text("The only display that is on can't be turned off.") : Text("Display Power"))
         .accessibilityLabel(Text("Display Power"))
     }
 
     private var rotationControl: some View {
-        NativeMenuButton {
+        NativeMenuButton(toolbarItem: true) {
             Picker("Rotation", selection: Binding(get: { rotation }, set: { next in
                 if let next {
                     applyRotation(next)
@@ -165,7 +185,7 @@ struct DisplayControlBar: View {
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            PreviewControlLabel(systemImage: "rotate.right", value: rotation.map { "\($0.rawValue)°" } ?? "—")
+            menuLabel(rotation.map { "\($0.rawValue)°" } ?? "—")
         }
         .help(Text("Rotation"))
         .accessibilityLabel(Text("Rotation"))
@@ -173,9 +193,12 @@ struct DisplayControlBar: View {
 
     private func hdrControl(isOn: Bool) -> some View {
         Button { setHDR(!isOn) } label: {
-            PreviewControlLabel(systemImage: isOn ? "sun.max.fill" : "sun.max", value: "HDR", isActive: isOn)
+            Text(verbatim: "HDR")
+                .font(DesignTokens.EditDesk.Typography.metaMono)
+                .padding(.horizontal, DesignTokens.Spacing.sm)
+                .frame(height: 24)
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(StripItemStyle(isOn: isOn))
         .help(Text("High Dynamic Range"))
         .accessibilityLabel(Text("High Dynamic Range"))
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -246,6 +269,7 @@ struct DisplayControlBar: View {
 
     private func reload() {
         options = DisplayModes.availableOptions(for: screen.id)
+        identity = ScreenPresentation.identityText(for: screen)
         #if !MAS_BUILD
         rotation = DisplayRotation.current(for: screen.id)
         // Throws when the panel framework or this display is missing from it; the row is hidden then.
@@ -296,5 +320,28 @@ struct DisplayControlBar: View {
         let value = rate.formatted(.number.precision(.fractionLength(0 ... 2)))
         return String(localized: "\(value) Hz", bundle: .appLanguage,
                       comment: "Refresh rate menu item. Placeholder is the rate, e.g. 60 or 59.94.")
+    }
+}
+
+private struct StripItemStyle: ButtonStyle {
+    let isOn: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        ItemBody(configuration: configuration, isOn: isOn)
+    }
+
+    private struct ItemBody: View {
+        let configuration: ButtonStyleConfiguration
+        let isOn: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovered = false
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(isOn && isEnabled ? DesignTokens.Colors.textPrimary : DesignTokens.Colors.textTertiary)
+                .background(GlassToolbarItemPlate(hovered: hovered, pressed: configuration.isPressed))
+                .contentShape(Capsule())
+                .onHover { hovered = $0 }
+        }
     }
 }

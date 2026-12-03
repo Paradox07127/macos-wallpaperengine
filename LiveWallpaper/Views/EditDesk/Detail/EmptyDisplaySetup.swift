@@ -17,10 +17,11 @@ struct EmptyDisplaySetup<Accessory: View>: View {
             VStack(spacing: 0) {
                 Spacer(minLength: 24)
                 accessory
+                    .frame(width: showsWebSetup ? webSetupWidth(in: proxy.size) : introductionWidth)
                     .padding(.bottom, DesignTokens.EditDesk.Spacing.s12)
                 if showsWebSetup {
                     HTMLEmptyState(apply: applyWebSource)
-                        .frame(width: min(540, proxy.size.width - 64), height: min(380, proxy.size.height - 100))
+                        .frame(width: webSetupWidth(in: proxy.size), height: min(380, proxy.size.height - 100))
                         .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.sheet))
                         .overlay(alignment: .topLeading) {
                             GlassIconButton("chevron.left") { showsWebSetup = false }
@@ -37,6 +38,12 @@ struct EmptyDisplaySetup<Accessory: View>: View {
             .clipped()
         }
         .animation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure, value: showsWebSetup)
+    }
+
+    private let introductionWidth: CGFloat = 440
+
+    private func webSetupWidth(in size: CGSize) -> CGFloat {
+        min(540, size.width - 64)
     }
 
     private var introduction: some View {
@@ -63,7 +70,7 @@ struct EmptyDisplaySetup<Accessory: View>: View {
                 .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
         }
         .padding(36)
-        .frame(width: 440)
+        .frame(width: introductionWidth)
         .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.sheet))
     }
 

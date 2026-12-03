@@ -204,6 +204,7 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                     VStack(spacing: DesignTokens.EditDesk.Spacing.s12) {
                                         if let screen {
                                             displayBar(screen)
+                                                .frame(width: box.width)
                                         }
                                         DetailHero(status: hero, image: heroImage, size: box.size, hud: hud,
                                                    playback: actions.playback, webTransform: webTransform)
@@ -236,7 +237,7 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
     }
 
     private var displayBarSpace: CGFloat {
-        screen == nil ? 0 : 56
+        screen == nil ? 0 : 40
     }
 
     private var currentDisplayID: CGDirectDisplayID? {

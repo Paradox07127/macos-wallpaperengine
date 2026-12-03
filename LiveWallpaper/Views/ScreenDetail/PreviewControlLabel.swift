@@ -7,25 +7,10 @@ extension EnvironmentValues {
 
 struct PreviewControlLabel: View {
     let systemImage: String
-    private let caption: Text
+    let title: LocalizedStringKey
     var isActive = false
     var tint: Color?
-    private var hugsCaption = false
     @Environment(\.compactPreviewControls) private var compact
-
-    init(systemImage: String, title: LocalizedStringKey, isActive: Bool = false, tint: Color? = nil) {
-        self.systemImage = systemImage
-        caption = Text(title)
-        self.isActive = isActive
-        self.tint = tint
-    }
-
-    init(systemImage: String, value: String, isActive: Bool = true) {
-        self.systemImage = systemImage
-        caption = Text(verbatim: value)
-        self.isActive = isActive
-        hugsCaption = true
-    }
 
     /// Wide enough for the longest caption at this size in every shipped
     /// language; past that the caption truncates rather than the row reflowing.
@@ -37,16 +22,14 @@ struct PreviewControlLabel: View {
                 .font(DesignTokens.Glyph.previewControl)
                 .frame(height: 18)
             if !compact {
-                caption
+                Text(title)
                     .font(DesignTokens.Typography.caption)
-                    .monospacedDigit()
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
         }
         .foregroundStyle(resolvedTint)
-        .frame(width: compact ? 32 : (hugsCaption ? nil : Self.width), height: 32)
-        .frame(minWidth: compact ? nil : Self.width)
+        .frame(width: compact ? 32 : Self.width, height: 32)
         .contentShape(Rectangle())
         .atlasRole("PreviewControl", label: systemImage)
     }
