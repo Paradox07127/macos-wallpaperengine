@@ -75282,6 +75282,65 @@
         }
       }
     },
+    "Move Loomscreen to the Applications folder, then open it again" : {
+      "comment" : "System Wallpaper status card: the app runs from a temporary read-only location, so its wallpaper extension cannot work.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschieben Sie Loomscreen in den Ordner „Programme“ und öffnen Sie es erneut"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Loomscreen to the Applications folder, then open it again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve Loomscreen a la carpeta Aplicaciones y vuelve a abrirlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacez Loomscreen dans le dossier Applications, puis rouvrez-le"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen を「アプリケーション」フォルダに移動してから、もう一度開いてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen을 응용 프로그램 폴더로 옮긴 다음 다시 여세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mova o Loomscreen para a pasta Aplicativos e abra-o novamente"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 Loomscreen 移到“应用程序”文件夹后重新打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 Loomscreen 移到「應用程式」檔案夾後重新開啟"
+          }
+        }
+      }
+    },
     "Move Overlay Object" : {
       "comment" : "Undo/Redo action name after moving a widget, music layer or clock.",
       "extractionState" : "manual",
@@ -84305,6 +84364,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟設定視窗"
+          }
+        }
+      }
+    },
+    "Open Settings › System Wallpaper › Manage Extension Registrations and choose Re-register and Restart." : {
+      "comment" : "System Wallpaper status card: how to turn the switched-off wallpaper extension back on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie Einstellungen › Systemhintergrund › Erweiterungsregistrierungen verwalten und wählen Sie „Neuregistrieren und neu starten“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings › System Wallpaper › Manage Extension Registrations and choose Re-register and Restart."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Ajustes › Fondo del sistema › Gestionar registros de la extensión y elige Volver a registrar y reiniciar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Réglages › Fond d'écran du système › Gérer les enregistrements d'extensions et choisissez Réenregistrer et redémarrer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「設定 › システム壁紙 › 拡張機能の登録を管理」を開き、「再登録して再起動」を選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정 › 시스템 배경화면 › 확장 프로그램 등록 관리를 열고 재등록 및 재시작을 선택합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Ajustes › Papel de Parede do Sistema › Gerenciar Registros de Extensões e escolha Re-registrar e Reiniciar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“设置 › 系统壁纸 › 管理扩展注册”，然后选择“重新注册并重启”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟「設定 › 系統桌布 › 管理延伸功能註冊」，然後選擇「重新註冊並重新啟動」。"
           }
         }
       }
@@ -129415,6 +129533,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法啟動本機網頁工作階段。"
+          }
+        }
+      }
+    },
+    "The Loomscreen wallpaper extension is turned off" : {
+      "comment" : "System Wallpaper status card: the user switched off this app's wallpaper extension in macOS.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Hintergrunderweiterung von Loomscreen ist ausgeschaltet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Loomscreen wallpaper extension is turned off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La extensión de fondo de pantalla de Loomscreen está desactivada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'extension de fond d'écran de Loomscreen est désactivée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen の壁紙拡張機能がオフになっています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen 배경화면 확장 프로그램이 꺼져 있습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A extensão de papel de parede do Loomscreen está desativada"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen 的壁纸扩展已被关闭"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen 的桌布延伸功能已關閉"
           }
         }
       }

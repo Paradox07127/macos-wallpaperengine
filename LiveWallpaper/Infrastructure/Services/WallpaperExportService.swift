@@ -35,6 +35,8 @@ final class WallpaperExportService {
         var isProviderRunning: @Sendable (Int32) -> Bool = { pid in
             pid <= 0 || kill(pid, 0) == 0 || errno != ESRCH
         }
+        /// Read once at launch: a translocated app keeps its read-only path until the user moves it and reopens.
+        var isTranslocated = SystemWallpaperExtensionState.isTranslocated(Bundle.main.bundlePath)
 
         static func live(hostBundleID: String? = Bundle.main.bundleIdentifier) -> Dependencies {
             Dependencies(
@@ -115,7 +117,7 @@ final class WallpaperExportService {
 
     private(set) var items: [SystemWallpaperManifest.Item] = []
     private(set) var heartbeat: SystemWallpaperHeartbeat?
-    let maintenance = SystemWallpaperMaintenanceController()
+    let maintenance: SystemWallpaperMaintenanceController
     private(set) var providerIsRunning = true
     private(set) var lastError: String?
     private(set) var diskUsageBytes: Int64 = 0
@@ -214,8 +216,9 @@ final class WallpaperExportService {
     /// heartbeat ageing past `heartbeatFreshnessInterval`. Far below that 300s window.
     private static let stalenessPollInterval: TimeInterval = 30
 
-    init(dependencies: Dependencies = .live()) {
+    init(dependencies: Dependencies = .live(), maintenance: SystemWallpaperMaintenanceController = .init()) {
         self.dependencies = dependencies
+        self.maintenance = maintenance
         refresh()
     }
 
@@ -302,9 +305,18 @@ final class WallpaperExportService {
         case differentCopy
         case stopped
         case unresponsive
+        case extensionDisabled
+        case translocated
     }
 
+    /// A switched-off or translocated extension never beats, so these are judged before the heartbeat.
     var providerIssue: ProviderIssue? {
+        if dependencies.isTranslocated || maintenance.extensionState == .translocated {
+            return .translocated
+        }
+        if maintenance.extensionState == .disabled {
+            return .extensionDisabled
+        }
         guard let heartbeat else { return nil }
         if !heartbeat.isFromProvider(matching: dependencies.expectedProvider) {
             return .differentCopy
@@ -340,6 +352,7 @@ final class WallpaperExportService {
     /// file, then the rename); refreshing twice is cheaper than debouncing it.
     func startObservingSharedRoot() {
         guard sharedRootWatch == nil else { return }
+        maintenance.observeDisplaySetChanges()
 
         try? FileManager.default.createDirectory(
             at: dependencies.sharedRoot,

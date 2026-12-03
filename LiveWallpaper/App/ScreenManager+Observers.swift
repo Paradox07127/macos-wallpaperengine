@@ -287,6 +287,11 @@ extension ScreenManager {
             guard let previous = lastScreenSignatures[screen.id], let signature = current[screen.id] else { return false }
             return previous.maximumPotentialEDR != signature.maximumPotentialEDR && screen.runtimeSession?.wallpaperType == .scene
         }.map(\.id))
+        #if !MAS_BUILD
+        if Set(current.keys) != Set(lastScreenSignatures.keys) {
+            NotificationCenter.default.post(name: .displaySetDidChange, object: nil)
+        }
+        #endif
         lastScreenSignatures = current
 
         refreshRateCache.removeAll()

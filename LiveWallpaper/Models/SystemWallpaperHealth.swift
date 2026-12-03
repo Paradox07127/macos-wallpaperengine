@@ -6,6 +6,8 @@ enum SystemWallpaperHealth: Equatable {
     case unavailable
     case serviceUnresponsive
     case otherCopyProvides
+    case extensionDisabled
+    case translocated
     case notConfigured
     case following(displayCount: Int)
 
@@ -22,6 +24,10 @@ enum SystemWallpaperHealth: Equatable {
             return .serviceUnresponsive
         case .differentCopy:
             return .otherCopyProvides
+        case .extensionDisabled:
+            return .extensionDisabled
+        case .translocated:
+            return .translocated
         case nil:
             return activeDisplayCount > 0 ? .following(displayCount: activeDisplayCount) : .notConfigured
         }

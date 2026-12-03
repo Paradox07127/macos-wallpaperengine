@@ -31,6 +31,31 @@ struct SystemWallpaperMaintenanceReport: Codable, Sendable, Equatable {
     var errorCode: String?
     var currentAppPath: String?
     var failedStage: String?
+    /// nil = the operation did not look (restart), not "unknown to macOS".
+    var extensionState: SystemWallpaperExtensionState?
+}
+
+/// Whether macOS will run the wallpaper extension embedded in the inspected host.
+enum SystemWallpaperExtensionState: String, Codable, Sendable {
+    case enabled, disabled, notRegistered, translocated
+
+    /// Reads `pluginkit -m -A -v -i <id>`: one record per line, the user's election in the first column
+    /// (`-` = switched off), the extension path in the last tab-separated field.
+    static func parse(_ listing: String, hostPath: String) -> SystemWallpaperExtensionState {
+        let extensionsPrefix = hostPath + "/Contents/Extensions/"
+        guard let record = listing.split(separator: "\n").first(where: {
+            $0.split(separator: "\t").last?.hasPrefix(extensionsPrefix) == true
+        }) else { return .notRegistered }
+        if isTranslocated(hostPath) {
+            return .translocated
+        }
+        return record.first == "-" ? .disabled : .enabled
+    }
+
+    /// Gatekeeper runs a quarantined app opened in place from a read-only randomized mount.
+    static func isTranslocated(_ path: String) -> Bool {
+        path.contains("/AppTranslocation/")
+    }
 }
 
 /// Parses only the two host identities. Extension and unrelated application records are excluded.

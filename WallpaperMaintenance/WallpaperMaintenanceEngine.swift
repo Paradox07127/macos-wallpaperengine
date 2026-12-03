@@ -10,9 +10,12 @@ struct WallpaperMaintenanceEngine: Sendable {
     let home: String
     var run: @Sendable (String, [String]) throws -> Run = WallpaperMaintenanceProcess.run
     private static let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+    static let pluginkit = "/usr/bin/pluginkit"
+    /// The only extensions the helper reports on or re-enables; callers cannot name another.
+    private static let extensionIDs = ["com.loomscreen": "com.loomscreen.wallpaper", "com.loomscreen.pro": "com.loomscreen.pro.wallpaper"]
 
     func inspect() throws -> Report {
-        guard SystemWallpaperRegistrationPolicy.hostIDs.contains(hostID),
+        guard let extensionID = Self.extensionIDs[hostID],
               Bundle(path: hostPath)?.bundleIdentifier == hostID else { throw Failure.refused }
         // Only bundle records contain app registrations. A full database dump can exceed
         // the bounded output budget on development machines.
@@ -31,6 +34,9 @@ struct WallpaperMaintenanceEngine: Sendable {
         }
         let snapshot = report.copies.filter(\.willUnregister).map { $0.bundleID + "\t" + $0.path }.joined(separator: "\n")
         report.revision = SHA256.hash(data: Data((hostPath + "\n" + snapshot).utf8)).map { String(format: "%02x", $0) }.joined()
+        let listing = try run(Self.pluginkit, ["-m", "-A", "-v", "-i", extensionID])
+        guard listing.code == 0 else { throw Failure.command }
+        report.extensionState = .parse(listing.output, hostPath: hostPath)
         return report
     }
 
@@ -38,6 +44,13 @@ struct WallpaperMaintenanceEngine: Sendable {
         let before = try inspect()
         guard !revision.isEmpty, before.revision == revision else {
             return Report(outcome: .changed, copies: before.copies, revision: before.revision, currentAppPath: hostPath)
+        }
+        if before.extensionState == .disabled, let extensionID = Self.extensionIDs[hostID] {
+            guard try run(Self.pluginkit, ["-e", "use", "-i", extensionID]).code == 0 else {
+                return Report(outcome: .failed, copies: before.copies, revision: before.revision,
+                              errorCode: "maintenance.operationFailed", currentAppPath: hostPath,
+                              failedStage: "enable", extensionState: before.extensionState)
+            }
         }
         let deadline = Date().addingTimeInterval(45)
         var removed = 0
@@ -74,17 +87,17 @@ struct WallpaperMaintenanceEngine: Sendable {
             guard !failed, !snapshot.copies.contains(where: \.willUnregister) else {
                 return Report(outcome: .failed, copies: snapshot.copies, revision: snapshot.revision,
                               removedCount: removed, errorCode: "maintenance.cleanupIncomplete", currentAppPath: hostPath,
-                              failedStage: "unregister")
+                              failedStage: "unregister", extensionState: snapshot.extensionState)
             }
             stage = "restart"
             try restartAgent()
             return Report(outcome: .repaired, copies: snapshot.copies, revision: snapshot.revision,
-                          removedCount: removed, currentAppPath: hostPath)
+                          removedCount: removed, currentAppPath: hostPath, extensionState: snapshot.extensionState)
         } catch {
             let timedOut = (error as? Failure) == .timeout
             return Report(outcome: timedOut ? .timedOut : .failed, copies: snapshot.copies, revision: snapshot.revision,
                           removedCount: removed, errorCode: timedOut ? "maintenance.timeout" : "maintenance.operationFailed",
-                          currentAppPath: hostPath, failedStage: stage)
+                          currentAppPath: hostPath, failedStage: stage, extensionState: snapshot.extensionState)
         }
     }
 
@@ -133,8 +146,14 @@ enum WallpaperMaintenanceProcess {
         }
         let reader = try FileHandle(forReadingFrom: outputURL)
         defer { try? reader.close() }
-        // Only `inspect` reads `output`, so every command keeps just the registration lines.
-        let captured = try SystemWallpaperRegistrationPolicy.registrationText(from: reader)
-        return .init(code: process.terminationStatus, output: captured)
+        // Only `inspect` reads `output`: pluginkit's single-identifier listing is kept whole, every other command
+        // keeps just lsregister's registration lines.
+        guard executable == WallpaperMaintenanceEngine.pluginkit else {
+            return try .init(code: process.terminationStatus, output: SystemWallpaperRegistrationPolicy.registrationText(from: reader))
+        }
+        guard let listing = try String(bytes: reader.read(upToCount: 1 << 20) ?? Data(), encoding: .utf8) else {
+            throw WallpaperMaintenanceEngine.Failure.command
+        }
+        return .init(code: process.terminationStatus, output: listing)
     }
 }

@@ -15,3 +15,6 @@ xcrun swiftc -swift-version 6 -module-cache-path "$SCRATCH/ModuleCache" \
 xcrun swiftc -swift-version 6 -module-cache-path "$SCRATCH/ModuleCache" \
   "${sources[@]}" WallpaperMaintenanceTests/EngineChecks.swift -o "$SCRATCH/EngineChecks"
 "$SCRATCH/EngineChecks"
+xcrun swiftc -swift-version 6 -module-cache-path "$SCRATCH/ModuleCache" \
+  "${sources[@]}" WallpaperMaintenanceTests/ExtensionStateChecks.swift -o "$SCRATCH/ExtensionStateChecks"
+"$SCRATCH/ExtensionStateChecks"

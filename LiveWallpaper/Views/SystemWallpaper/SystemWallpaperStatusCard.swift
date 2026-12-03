@@ -40,6 +40,25 @@ struct SystemWallpaperStatusCard: View {
             ) {
                 EmptyView()
             }
+        case .extensionDisabled:
+            InlineNoticeBanner(
+                tint: DesignTokens.Colors.Status.warning,
+                symbol: "exclamationmark.triangle.fill",
+                title: Text("The Loomscreen wallpaper extension is turned off"),
+                message: Text("Open Settings › System Wallpaper › Manage Extension Registrations and choose Re-register and Restart."),
+                surface: .content
+            ) {
+                EmptyView()
+            }
+        case .translocated:
+            InlineNoticeBanner(
+                tint: DesignTokens.Colors.Status.warning,
+                symbol: "exclamationmark.triangle.fill",
+                title: Text("Move Loomscreen to the Applications folder, then open it again"),
+                surface: .content
+            ) {
+                EmptyView()
+            }
         case .notConfigured:
             GroupBox {
                 HStack(alignment: .top, spacing: DesignTokens.Spacing.lg) {
