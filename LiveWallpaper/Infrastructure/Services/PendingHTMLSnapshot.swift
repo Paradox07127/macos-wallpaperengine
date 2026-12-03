@@ -132,6 +132,7 @@ final class PendingHTMLSnapshot: NSObject, WKNavigationDelegate, WKUIDelegate {
                 navigationType: navigationAction.navigationType,
                 currentURL: webView.url,
                 allowMouseInteraction: false,
+                hasRecentUserPress: false,
                 localReadAccessRoot: request.localReadAccessRoot,
                 remoteSourceOrigin: request.remoteSourceOrigin
             )

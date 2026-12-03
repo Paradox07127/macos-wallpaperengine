@@ -225,6 +225,11 @@ final class WallpaperThumbnailService {
            let trackerRules = await HTMLWallpaperView.preparedTrackerRuleList() {
             configuration.userContentController.add(trackerRules)
         }
+        if request.effectiveConfig.requiresNetworkIsolation {
+            // Fail closed: the CSP alone would leave preconnect and dns-prefetch open.
+            guard let isolationRules = await HTMLWallpaperView.preparedNetworkIsolationRuleList() else { return nil }
+            configuration.userContentController.add(isolationRules)
+        }
         guard !Task.isCancelled else { return nil }
         let webView = WKWebView(
             frame: CGRect(origin: .zero, size: targetSize),

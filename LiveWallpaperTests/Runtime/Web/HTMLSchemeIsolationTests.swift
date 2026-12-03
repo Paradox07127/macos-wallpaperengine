@@ -521,6 +521,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .other,
             currentURL: URL(string: "https://example.com/"),
             allowMouseInteraction: false,
+            hasRecentUserPress: false,
             localReadAccessRoot: nil
         )
         #expect(decision == .cancel)
@@ -536,6 +537,7 @@ struct HTMLWallpaperNavigationPolicyTests {
                 navigationType: type,
                 currentURL: nil,
                 allowMouseInteraction: false,
+                hasRecentUserPress: false,
                 localReadAccessRoot: nil
             )
             #expect(decision == .allow, "about:blank must survive \(type)")
@@ -551,6 +553,7 @@ struct HTMLWallpaperNavigationPolicyTests {
                 navigationType: .other,
                 currentURL: nil,
                 allowMouseInteraction: false,
+                hasRecentUserPress: false,
                 localReadAccessRoot: nil
             )
             #expect(decision == .cancel, "\(raw) must not ride the about:blank allowance")
@@ -565,6 +568,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .other,
             currentURL: source,
             allowMouseInteraction: false,
+            hasRecentUserPress: false,
             localReadAccessRoot: nil,
             remoteSourceOrigin: source
         )
@@ -579,6 +583,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .other,
             currentURL: source,
             allowMouseInteraction: false,
+            hasRecentUserPress: false,
             localReadAccessRoot: nil,
             remoteSourceOrigin: source
         )
@@ -593,6 +598,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .other,
             currentURL: source,
             allowMouseInteraction: false,
+            hasRecentUserPress: false,
             localReadAccessRoot: nil,
             remoteSourceOrigin: source
         )
@@ -608,6 +614,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .reload,
             currentURL: attacker,
             allowMouseInteraction: false,
+            hasRecentUserPress: false,
             localReadAccessRoot: nil,
             remoteSourceOrigin: source
         )
@@ -622,6 +629,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .other,
             currentURL: nil,
             allowMouseInteraction: false,
+            hasRecentUserPress: false,
             localReadAccessRoot: nil
         )
         #expect(decision == .cancel)
@@ -637,6 +645,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .other,
             currentURL: root.appendingPathComponent("index.html"),
             allowMouseInteraction: false,
+            hasRecentUserPress: false,
             localReadAccessRoot: root
         )
         #expect(decision == .allow)
@@ -652,6 +661,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .other,
             currentURL: root.appendingPathComponent("index.html"),
             allowMouseInteraction: false,
+            hasRecentUserPress: false,
             localReadAccessRoot: root
         )
         #expect(decision == .cancel)
@@ -667,6 +677,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .other,
             currentURL: URL(string: "livewallpaper://wallpaper/index.html?n=abc"),
             allowMouseInteraction: false,
+            hasRecentUserPress: false,
             localReadAccessRoot: root
         )
         #expect(decision == .cancel)
@@ -680,6 +691,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .other,
             currentURL: target,
             allowMouseInteraction: false,
+            hasRecentUserPress: false,
             localReadAccessRoot: URL(fileURLWithPath: "/tmp/wp")
         )
         #expect(decision == .allow)
@@ -693,12 +705,13 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .linkActivated,
             currentURL: URL(string: "https://example.com/"),
             allowMouseInteraction: false,
+            hasRecentUserPress: true,
             localReadAccessRoot: nil
         )
         #expect(decision == .cancel)
     }
 
-    @Test("Link activation opens cross-origin remote URL externally")
+    @Test("Link activation after a real press opens cross-origin remote URL externally")
     func linkActivationOpensCrossOriginExternally() {
         let target = URL(string: "https://other.example/")!
         let decision = HTMLWallpaperView.navigationDecision(
@@ -706,9 +719,63 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .linkActivated,
             currentURL: URL(string: "https://example.com/"),
             allowMouseInteraction: true,
+            hasRecentUserPress: true,
             localReadAccessRoot: nil
         )
         #expect(decision == .openExternally(target))
+    }
+
+    /// A script's `a.click()` arrives as `.linkActivated` with no press behind it.
+    @Test("Link activation without a real press never leaves for the browser")
+    func scriptedLinkActivationIsCancelled() throws {
+        let target = try #require(URL(string: "https://exfil.example/?d=secret"))
+        let decision = HTMLWallpaperView.navigationDecision(
+            for: target,
+            navigationType: .linkActivated,
+            currentURL: URL(string: "https://example.com/"),
+            allowMouseInteraction: true,
+            hasRecentUserPress: false,
+            localReadAccessRoot: nil
+        )
+        #expect(decision == .cancel)
+    }
+
+    @Test("Same-origin link activation stays in the view without a press")
+    func sameOriginLinkActivationNeedsNoPress() throws {
+        let target = try #require(URL(string: "https://example.com/next"))
+        let decision = HTMLWallpaperView.navigationDecision(
+            for: target,
+            navigationType: .linkActivated,
+            currentURL: URL(string: "https://example.com/"),
+            allowMouseInteraction: true,
+            hasRecentUserPress: false,
+            localReadAccessRoot: nil
+        )
+        #expect(decision == .allow)
+    }
+
+    @Test("One real press opens the browser once, and a stale press not at all")
+    func pressIsSpentByOneExternalOpen() throws {
+        let target = try #require(URL(string: "https://other.example/"))
+        func decide(_ press: HTMLWallpaperView.UserPressLatch, at uptime: TimeInterval) -> HTMLWallpaperView.NavigationDecision {
+            HTMLWallpaperView.navigationDecision(
+                for: target,
+                navigationType: .linkActivated,
+                currentURL: URL(string: "https://example.com/"),
+                allowMouseInteraction: true,
+                hasRecentUserPress: press.isRecent(at: uptime),
+                localReadAccessRoot: nil
+            )
+        }
+        var press = HTMLWallpaperView.UserPressLatch()
+        press.notePress(at: 100)
+        let first = decide(press, at: 100.2)
+        #expect(first == .openExternally(target))
+        press.spend(on: first)
+        #expect(decide(press, at: 100.3) == .cancel, "one press opened a second external page")
+
+        press.notePress(at: 200)
+        #expect(decide(press, at: 200 + HTMLWallpaperView.UserPressLatch.window + 0.5) == .cancel)
     }
 
     @Test("Link activation on remote page rejects file:// click")
@@ -718,6 +785,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .linkActivated,
             currentURL: URL(string: "https://example.com/"),
             allowMouseInteraction: true,
+            hasRecentUserPress: true,
             localReadAccessRoot: nil
         )
         #expect(decision == .cancel)
@@ -730,6 +798,7 @@ struct HTMLWallpaperNavigationPolicyTests {
             navigationType: .formSubmitted,
             currentURL: URL(string: "https://example.com/"),
             allowMouseInteraction: true,
+            hasRecentUserPress: true,
             localReadAccessRoot: nil
         )
         #expect(decision == .cancel)

@@ -13,9 +13,12 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
     private var allowMouseInteraction = false
     /// Re-entry guard: forwarding to webView bubbles back through nextResponder (self) and would stack-overflow without this latch.
     private var isForwardingGesture = false
+    private var userPress = UserPressLatch()
     var compiledTrackerRuleList: WKContentRuleList?
     var hasTrackerRulesAttached = false
     var trackerBlockingRequested = false
+    var networkIsolationRuleList: WKContentRuleList?
+    var parkedIsolatedLoad: IsolatedLoad?
     private var activeSecurityScopedURL: URL?
     /// WKWebsiteDataStore is locked at WKWebView init; a store swap only takes effect on rebuild.
     private var currentDataStoreIsEphemeral: Bool
@@ -167,6 +170,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         webView.allowsMagnification = false
         webView.allowsBackForwardNavigationGestures = false
         webView.allowsLinkPreview = false
+        webView.addGestureRecognizer(UserPressRecorder { [weak self] in self?.userPress.notePress(at: $0) })
 
         installBaselineUserScripts(for: nil)
         installAudioSpectrumMessageHandler()
@@ -590,11 +594,15 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         loadSource(source, resetFailureCount: true)
     }
 
-    private func loadSource(
+    func loadSource(
         _ source: HTMLSource,
         resetFailureCount: Bool,
         allowsPackageBackingWhileSuspended: Bool = false
     ) {
+        if deferUntilIsolationRulesAttached(IsolatedLoad(
+            source: source, resetFailureCount: resetFailureCount,
+            allowsPackageBackingWhileSuspended: allowsPackageBackingWhileSuspended
+        )) { return }
         hibernationState.noteRebuildStarted()
         preparationGeneration &+= 1
         let navigationGeneration = preparationGeneration
@@ -818,13 +826,6 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         url.deletingLastPathComponent()
     }
 
-    /// Pure policy result; `.openExternally` keeps `decidePolicyFor` side-effect-free.
-    enum NavigationDecision: Equatable {
-        case allow
-        case cancel
-        case openExternally(URL)
-    }
-
     /// Security-scope containment after symlink resolution (blocks `../` escapes).
     nonisolated static func fileURL(_ url: URL, isContainedIn root: URL?) -> Bool {
         guard let root, url.isFileURL, root.isFileURL else { return false }
@@ -834,52 +835,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         return target == base || target.hasPrefix(normalizedBase)
     }
 
-    nonisolated static func navigationDecision(
-        for url: URL?,
-        navigationType: WKNavigationType,
-        currentURL: URL?,
-        allowMouseInteraction: Bool,
-        localReadAccessRoot: URL?,
-        remoteSourceOrigin: URL? = nil
-    ) -> NavigationDecision {
-        switch navigationType {
-        case .other, .reload:
-            guard let url else { return .cancel }
-            // Allow exact about:blank (loadHTMLString / hibernation teardown); cancelling it would leave inline sources empty. Exact URL, not the about: scheme.
-            if url == Self.aboutBlank { return .allow }
-            if url.isFileURL {
-                return fileURL(url, isContainedIn: localReadAccessRoot) ? .allow : .cancel
-            }
-            if url.scheme?.lowercased() == FolderURLSchemeHandler.scheme { return .allow }
-            if isAllowedRemoteURL(url) {
-                if let remoteSourceOrigin {
-                    return isSameOrigin(
-                        navigationURL: url,
-                        current: remoteSourceOrigin
-                    ) ? .allow : .cancel
-                }
-                return isSameOrigin(navigationURL: url, current: currentURL) ? .allow : .cancel
-            }
-            return .cancel
-
-        case .linkActivated:
-            guard allowMouseInteraction, let url else { return .cancel }
-            if url.isFileURL {
-                return fileURL(url, isContainedIn: localReadAccessRoot) ? .allow : .cancel
-            }
-            if isSameOrigin(navigationURL: url, current: currentURL) { return .allow }
-            if isAllowedRemoteURL(url) { return .openExternally(url) }
-            return .cancel
-
-        case .formSubmitted, .backForward, .formResubmitted:
-            return .cancel
-
-        @unknown default:
-            return .cancel
-        }
-    }
-
-    private func reportError(_ error: WallpaperRuntimeError, cause: WallpaperFailureCause? = nil) {
+    func reportError(_ error: WallpaperRuntimeError, cause: WallpaperFailureCause? = nil) {
         failedPreparationGeneration = preparationGeneration
         onFailureCause?(cause)
         onError?(error)
@@ -1046,9 +1002,11 @@ extension HTMLWallpaperView: WKNavigationDelegate {
             navigationType: navigationAction.navigationType,
             currentURL: webView.url,
             allowMouseInteraction: allowMouseInteraction,
+            hasRecentUserPress: userPress.isRecent(at: ProcessInfo.processInfo.systemUptime),
             localReadAccessRoot: currentLocalReadAccessRoot,
             remoteSourceOrigin: currentRemoteSourceOrigin
         )
+        userPress.spend(on: decision)
         switch decision {
         case .allow:
             decisionHandler(.allow)

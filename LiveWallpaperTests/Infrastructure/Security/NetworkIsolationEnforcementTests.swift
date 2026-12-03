@@ -1,5 +1,6 @@
 import Foundation
 @testable import LiveWallpaper
+import LiveWallpaperCore
 import Testing
 import WebKit
 
@@ -215,5 +216,115 @@ struct NetworkIsolationEnforcementTests {
             installation.contains("forMainFrameOnly: false"),
             "the blocker is main-frame only, so a src-less child iframe keeps RTCPeerConnection"
         )
+    }
+
+    // MARK: - Loads WebKit starts without consulting the CSP
+
+    /// The host sandbox forbids a loopback listener, so a main-frame load stands in: the rule list
+    /// rejects it with its own error before DNS, which a failed lookup cannot imitate.
+    private func mainFrameLoadError(_ url: URL, ruleList: WKContentRuleList?) async throws -> NSError? {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        if let ruleList {
+            config.userContentController.add(ruleList)
+        }
+        let recorder = MainFrameOutcomeRecorder()
+        let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 64, height: 64), configuration: config)
+        webView.navigationDelegate = recorder
+        webView.load(URLRequest(url: url))
+        for await outcome in recorder.outcomes {
+            return outcome
+        }
+        throw CancellationError()
+    }
+
+    @Test("The isolation rule list blocks http and https loads before they connect", .timeLimit(.minutes(1)))
+    func isolationRulesBlockRemoteLoads() async throws {
+        let rules = try #require(
+            await HTMLWallpaperView.preparedNetworkIsolationRuleList(),
+            "the isolation rule list did not compile"
+        )
+        for raw in ["http://egress.invalid/beacon", "https://egress.invalid/beacon"] {
+            let url = try #require(URL(string: raw))
+            let blocked = try await mainFrameLoadError(url, ruleList: rules)
+            #expect(
+                blocked?.domain == "WebKitErrorDomain" && blocked?.code == Self.blockedByContentBlocker,
+                "\(raw) was not stopped by the rule list: \(String(describing: blocked))"
+            )
+            // Control group: the same load without the list fails in the network instead.
+            let unblocked = try await mainFrameLoadError(url, ruleList: nil)
+            #expect(unblocked?.code != Self.blockedByContentBlocker, "\(raw) control: \(String(describing: unblocked))")
+        }
+    }
+
+    private static let blockedByContentBlocker = 104
+
+    @Test("An isolated page loads only after its rule list attaches, and its local subresources still load", .timeLimit(.minutes(1)))
+    func isolatedPageWaitsForRulesThenLoadsLocalContent() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lw-isolated-local-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("<!doctype html><meta charset=\"utf-8\"><script src=\"sub.js\"></script>".utf8)
+            .write(to: folder.appendingPathComponent("index.html"))
+        try Data("document.title = 'sub-loaded';".utf8).write(to: folder.appendingPathComponent("sub.js"))
+        let view = HTMLWallpaperView(frame: NSRect(x: 0, y: 0, width: 320, height: 240), initialEphemeral: true)
+        defer { view.cleanup() }
+        let (ready, readied) = AsyncStream<Void>.makeStream()
+        view.onReady = { _ in readied.yield() }
+        var config = HTMLConfig.default
+        config.originKind = .workshopImport
+        view.apply(config)
+        let bookmark = try #require(ResourceUtilities.createBookmark(for: folder))
+
+        view.loadSource(.folder(bookmarkData: bookmark, indexFileName: "index.html"))
+        #expect(view.webView.url == nil, "the isolated page was requested before its rule list could attach")
+
+        for await _ in ready {
+            break
+        }
+        #expect(view.webView.url?.scheme == FolderURLSchemeHandler.scheme)
+        let title = try await view.webView.evaluateJavaScript("document.title") as? String
+        #expect(title == "sub-loaded", "a local subresource of the isolated page did not load")
+    }
+
+    /// No public API lists a configuration's rule lists, so the thumbnail path is pinned by shape: added before the web view exists.
+    @Test("The thumbnail attaches the isolation rule list before its web view is created")
+    func thumbnailAttachesRulesBeforeWebViewExists() throws {
+        let source = try RepositoryRoot.source("LiveWallpaper/Infrastructure/Services/WallpaperThumbnailService.swift")
+        let rules = try #require(
+            source.range(of: "HTMLWallpaperView.preparedNetworkIsolationRuleList()"),
+            "the thumbnail path never prepares the isolation rule list"
+        )
+        let creation = try #require(source.range(of: "let webView = WKWebView("))
+        #expect(rules.upperBound < creation.lowerBound, "the rule list is attached after the web view could start loading")
+        #expect(
+            source[source.startIndex ..< rules.lowerBound].suffix(200).contains("requiresNetworkIsolation"),
+            "the rule list is no longer gated on Workshop provenance"
+        )
+        #expect(
+            source[rules.upperBound...].prefix(160).contains("userContentController.add("),
+            "the prepared rule list is not attached"
+        )
+    }
+}
+
+/// Yields nil when the main frame finishes, its error when the provisional load fails.
+@MainActor
+private final class MainFrameOutcomeRecorder: NSObject, WKNavigationDelegate {
+    let outcomes: AsyncStream<NSError?>
+    private let continuation: AsyncStream<NSError?>.Continuation
+
+    override init() {
+        (outcomes, continuation) = AsyncStream<NSError?>.makeStream()
+        super.init()
+    }
+
+    func webView(_: WKWebView, didFinish _: WKNavigation!) {
+        continuation.yield(nil)
+    }
+
+    func webView(_: WKWebView, didFailProvisionalNavigation _: WKNavigation!, withError error: Error) {
+        continuation.yield(error as NSError)
     }
 }

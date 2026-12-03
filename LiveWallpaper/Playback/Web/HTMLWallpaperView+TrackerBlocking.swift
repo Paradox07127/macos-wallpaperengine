@@ -20,10 +20,15 @@ extension HTMLWallpaperView {
 
     /// Same compiled list as live sessions (thumbnails must not bypass policy).
     static func preparedTrackerRuleList() async -> WKContentRuleList? {
+        await preparedContentRuleList(identifier: trackerRuleListIdentifier, encoded: trackerRuleListJSON)
+    }
+
+    /// A cached list is keyed by identifier alone, so changing a list's JSON needs a new identifier.
+    static func preparedContentRuleList(identifier: String, encoded json: String) async -> WKContentRuleList? {
         guard let store = WKContentRuleListStore.default() else { return nil }
         if let cached = await withCheckedContinuation({ continuation in
             store.lookUpContentRuleList(
-                forIdentifier: trackerRuleListIdentifier
+                forIdentifier: identifier
             ) { list, _ in
                 continuation.resume(returning: list)
             }
@@ -33,12 +38,12 @@ extension HTMLWallpaperView {
 
         return await withCheckedContinuation { continuation in
             store.compileContentRuleList(
-                forIdentifier: trackerRuleListIdentifier,
-                encodedContentRuleList: trackerRuleListJSON
+                forIdentifier: identifier,
+                encodedContentRuleList: json
             ) { list, error in
                 if let error {
                     Logger.warning(
-                        "Tracker rule list compile failed: \(error.localizedDescription)",
+                        "Content rule list \(identifier) compile failed: \(error.localizedDescription)",
                         category: .screenManager
                     )
                 }
