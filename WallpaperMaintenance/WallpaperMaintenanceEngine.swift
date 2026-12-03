@@ -33,7 +33,7 @@ struct WallpaperMaintenanceEngine: Sendable {
         }
         let snapshot = report.copies.filter(\.willUnregister).map { $0.bundleID + "\t" + $0.path }.joined(separator: "\n")
         report.revision = SHA256.hash(data: Data((hostPath + "\n" + snapshot).utf8)).map { String(format: "%02x", $0) }.joined()
-        let listing = try run(Self.pluginkit, ["-m", "-A", "-v", "-i", extensionID])
+        let listing = try run(Self.pluginkit, ["-m", "-A", "-D", "-v", "-i", extensionID])
         guard listing.code == 0 else { throw Failure.command }
         report.extensionState = .parse(listing.output, hostPath: hostPath)
         return report
@@ -42,14 +42,8 @@ struct WallpaperMaintenanceEngine: Sendable {
     func repair(revision: String) throws -> Report {
         let before = try inspect()
         guard !revision.isEmpty, before.revision == revision else {
-            return Report(outcome: .changed, copies: before.copies, revision: before.revision, currentAppPath: hostPath)
-        }
-        if before.extensionState == .disabled, let extensionID = Self.extensionIDs[hostID] {
-            guard try run(Self.pluginkit, ["-e", "use", "-i", extensionID]).code == 0 else {
-                return Report(outcome: .failed, copies: before.copies, revision: before.revision,
-                              errorCode: "maintenance.operationFailed", currentAppPath: hostPath,
-                              failedStage: "enable", extensionState: before.extensionState)
-            }
+            return Report(outcome: .changed, copies: before.copies, revision: before.revision, currentAppPath: hostPath,
+                          extensionState: before.extensionState)
         }
         let deadline = Date().addingTimeInterval(45)
         var removed = 0
@@ -87,6 +81,12 @@ struct WallpaperMaintenanceEngine: Sendable {
                 return Report(outcome: .failed, copies: snapshot.copies, revision: snapshot.revision,
                               removedCount: removed, errorCode: "maintenance.cleanupIncomplete", currentAppPath: hostPath,
                               failedStage: "unregister", extensionState: snapshot.extensionState)
+            }
+            if snapshot.extensionState == .disabled, let extensionID = Self.extensionIDs[hostID] {
+                stage = "enable"
+                guard try run(Self.pluginkit, ["-e", "use", "-i", extensionID]).code == 0 else { throw Failure.command }
+                snapshot = try inspect()
+                guard snapshot.extensionState != .disabled else { throw Failure.command }
             }
             stage = "restart"
             try restartAgent()
