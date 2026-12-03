@@ -154,8 +154,10 @@ final class WallpaperExportService {
             var manifest = try loadManifestForMutation()
             guard manifest.items.contains(where: { $0.id == itemID }) else { throw ServiceError.unsupportedContent }
             manifest.selectedItemID = itemID
-            manifest.displaySelections[String(displayID)] = itemID
-            manifest.clearedDisplays[String(displayID)] = nil
+            for key in SystemWallpaperManifest.displayKeys(for: displayID) {
+                manifest.displaySelections[key] = itemID
+                manifest.clearedDisplays[key] = nil
+            }
             try writeManifest(manifest)
             return removeUnselectedCopies(from: manifest)
         }
@@ -169,8 +171,10 @@ final class WallpaperExportService {
     func clearSelection(for displayID: UInt32, generation: Int) throws {
         let cleanup = try SystemWallpaperLock.withExclusiveLock(root: dependencies.sharedRoot) {
             var manifest = try loadManifestForMutation()
-            manifest.displaySelections[String(displayID)] = nil
-            manifest.clearedDisplays[String(displayID)] = generation
+            for key in SystemWallpaperManifest.displayKeys(for: displayID) {
+                manifest.displaySelections[key] = nil
+                manifest.clearedDisplays[key] = generation
+            }
             try writeManifest(manifest)
             return removeUnselectedCopies(from: manifest)
         }

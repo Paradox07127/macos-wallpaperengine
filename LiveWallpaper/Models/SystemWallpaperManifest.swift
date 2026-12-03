@@ -1,3 +1,4 @@
+import ColorSync
 import Foundation
 
 // The App Store edition keeps only the heartbeat read: lock-screen snapshots skip displays a provider still owns.
@@ -35,13 +36,31 @@ struct SystemWallpaperManifest: Codable, Equatable {
         if choiceID != Self.selectedChoiceID {
             return items.first { $0.id == choiceID }
         }
-        guard !isCleared(displayID: displayID) else { return nil }
-        let selected = displayID.flatMap { displaySelections[String($0)] } ?? selectedItemID
+        let key = displayID.flatMap(entryKey(for:))
+        guard key.map({ clearedDisplays[$0] == nil }) ?? true else { return nil }
+        let selected = key.flatMap { displaySelections[$0] } ?? selectedItemID
         return items.first { $0.id == selected } ?? items.max { $0.addedAt < $1.addedAt }
     }
 
     func isCleared(displayID: UInt32?) -> Bool {
-        displayID.map { clearedDisplays[String($0)] != nil } ?? false
+        displayID.flatMap(entryKey(for:)).map { clearedDisplays[$0] != nil } ?? false
+    }
+
+    /// The key a display's selection or clear is written under: its UUID, or its ID when CoreGraphics has no UUID for it.
+    static func displayKey(for displayID: UInt32) -> String {
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() else { return String(displayID) }
+        return CFUUIDCreateString(nil, uuid) as String
+    }
+
+    /// The keys the app writes a display's selection or clear under. The ID key too, so an extension process that gets
+    /// no UUID for the display still reads the current choice.
+    static func displayKeys(for displayID: UInt32) -> [String] {
+        Array(Set([displayKey(for: displayID), String(displayID)]))
+    }
+
+    /// The UUID key decides as a whole once it has any entry; otherwise the bare ID that older manifests were keyed by.
+    private func entryKey(for displayID: UInt32) -> String? {
+        [Self.displayKey(for: displayID), String(displayID)].first { displaySelections[$0] != nil || clearedDisplays[$0] != nil }
     }
 
     static let currentVersion = 1
