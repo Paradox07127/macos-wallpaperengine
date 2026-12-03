@@ -260,8 +260,8 @@ struct WPEInPlaceAssetReadingTests {
         #expect(try Data(contentsOf: stagedURL) == payload)
     }
 
-    @Test("Package entry lookup is case-insensitive and first-match-wins on collision")
-    func packageEntryFirstMatchWins() throws {
+    @Test("Package entry lookup is case-insensitive and last-match-wins on collision")
+    func packageEntryLastMatchWins() throws {
         let root = try makeTempDir()
         defer { try? FileManager.default.removeItem(at: root) }
         let pkg = makePackageData([
@@ -272,12 +272,12 @@ struct WPEInPlaceAssetReadingTests {
         try pkg.write(to: pkgURL)
 
         let provider = try WPEPackageSceneAssetProvider(packageURL: pkgURL)
-        #expect(try provider.data(atRelativePath: "material.json") == Data("first".utf8))
-        #expect(try provider.data(atRelativePath: "MATERIAL.JSON") == Data("first".utf8))
+        #expect(try provider.data(atRelativePath: "material.json") == Data("second".utf8))
+        #expect(try provider.data(atRelativePath: "MATERIAL.JSON") == Data("second".utf8))
         #expect(provider.caseFoldCollisions == [
             WallpaperEnginePackage.CaseFoldCollision(
-                winningName: "Material.json",
-                shadowedName: "material.json"
+                winningName: "material.json",
+                shadowedName: "Material.json"
             ),
         ])
     }

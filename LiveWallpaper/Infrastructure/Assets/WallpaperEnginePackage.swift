@@ -8,7 +8,7 @@ struct WallpaperEnginePackage: Sendable, Equatable {
         let dataSize: UInt64
     }
 
-    /// Two canonical names that collapse onto one case-insensitive lookup key. First match wins; the shadowed entry is retained as evidence.
+    /// Two canonical names that collapse onto one case-insensitive lookup key. Last match wins; the shadowed entry is retained as evidence.
     struct CaseFoldCollision: Sendable, Equatable {
         let winningName: String
         let shadowedName: String
@@ -85,7 +85,7 @@ struct WallpaperEnginePackage: Sendable, Equatable {
 
         var headerBytes = 0
         let magicLength = try streamReadU32(from: handle, headerBytes: &headerBytes)
-        guard magicLength >= 4 && magicLength <= 16 else {
+        guard magicLength >= 4 && magicLength <= 8 else {
             throw WPEPackageError.invalidMagic("length:\(magicLength)")
         }
 
@@ -95,7 +95,8 @@ struct WallpaperEnginePackage: Sendable, Equatable {
             headerBytes: &headerBytes,
             invalidUTF8: .invalidMagic("nonUTF8")
         )
-        guard magic.hasPrefix("PKGV") else {
+        // 1402727a0 refuses package versions 25 and above.
+        guard magic.hasPrefix("PKGV"), (Int(magic.dropFirst(4)) ?? 0) < 25 else {
             throw WPEPackageError.invalidMagic(magic)
         }
 
@@ -104,7 +105,7 @@ struct WallpaperEnginePackage: Sendable, Equatable {
 
         var entries: [Entry] = []
         entries.reserveCapacity(min(Int(entryCount), 65_536))
-        var seenNames = Set<String>()
+        var entryPositions: [String: Int] = [:]
         var nameIndex: [String: Entry] = [:]
         nameIndex.reserveCapacity(min(Int(entryCount), 65_536))
         var caseFoldCollisions: [CaseFoldCollision] = []
@@ -138,23 +139,27 @@ struct WallpaperEnginePackage: Sendable, Equatable {
             )
             let offset = UInt64(try streamReadU32(from: handle, headerBytes: &headerBytes))
             let size = UInt64(try streamReadU32(from: handle, headerBytes: &headerBytes))
-            // WPE keeps the first entry for a repeated path; published scenes can list a dependency file twice.
-            guard seenNames.insert(canonicalName).inserted else { continue }
+            let entry = Entry(name: canonicalName, dataOffset: offset, dataSize: size)
+            // 1402727a0 lets the later entry for a repeated path replace the earlier one.
+            if let position = entryPositions[canonicalName] {
+                entries[position] = entry
+                nameIndex[canonicalName.lowercased()] = entry
+                continue
+            }
             let lookupKey = try accountLowercaseIndexBudget(
                 canonicalName,
                 aggregateBytes: &lowercaseIndexBytes,
                 limits: limits
             )
-            let entry = Entry(name: canonicalName, dataOffset: offset, dataSize: size)
+            entryPositions[canonicalName] = entries.count
             entries.append(entry)
-            if let winner = nameIndex[lookupKey] {
+            if let shadowed = nameIndex[lookupKey] {
                 caseFoldCollisions.append(CaseFoldCollision(
-                    winningName: winner.name,
-                    shadowedName: entry.name
+                    winningName: entry.name,
+                    shadowedName: shadowed.name
                 ))
-            } else {
-                nameIndex[lookupKey] = entry
             }
+            nameIndex[lookupKey] = entry
         }
 
         let dataStart = UInt64(headerBytes)

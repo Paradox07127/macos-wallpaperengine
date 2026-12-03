@@ -71,8 +71,8 @@ struct WallpaperEnginePackageTests {
         }
     }
 
-    @Test("Duplicate entries keep the first occurrence")
-    func duplicateEntriesKeepFirst() throws {
+    @Test("Duplicate entries keep the last occurrence")
+    func duplicateEntriesKeepLast() throws {
         let data = makePackage(entries: [
             EntrySpec("same.bin", [0x01]),
             EntrySpec("other.bin", [0x02]),
@@ -82,12 +82,12 @@ struct WallpaperEnginePackageTests {
         let package = try parseStreaming(data)
 
         #expect(package.entries.map(\.name) == ["same.bin", "other.bin"])
-        #expect(package.nameIndex["same.bin"]?.dataOffset == 0)
-        #expect(package.nameIndex["same.bin"]?.dataSize == 1)
+        #expect(package.nameIndex["same.bin"]?.dataOffset == 2)
+        #expect(package.nameIndex["same.bin"]?.dataSize == 2)
         #expect(package.caseFoldCollisions.isEmpty)
     }
 
-    @Test("Records case-fold collisions while preserving first-match lookup")
+    @Test("Records case-fold collisions while the last case variant wins lookup")
     func recordsCaseFoldCollisions() throws {
         let data = makePackage(entries: [
             EntrySpec("Material.json", [0x01]),
@@ -97,21 +97,21 @@ struct WallpaperEnginePackageTests {
 
         let package = try parseStreaming(data)
 
-        #expect(package.nameIndex["material.json"]?.name == "Material.json")
+        #expect(package.nameIndex["material.json"]?.name == "MATERIAL.JSON")
         #expect(package.caseFoldCollisions == [
             WallpaperEnginePackage.CaseFoldCollision(
-                winningName: "Material.json",
-                shadowedName: "material.json"
+                winningName: "material.json",
+                shadowedName: "Material.json"
             ),
             WallpaperEnginePackage.CaseFoldCollision(
-                winningName: "Material.json",
-                shadowedName: "MATERIAL.JSON"
+                winningName: "MATERIAL.JSON",
+                shadowedName: "material.json"
             ),
         ])
     }
 
-    @Test("Entries that normalize to the same path keep the first occurrence")
-    func duplicateCanonicalEntryPathsKeepFirst() throws {
+    @Test("Entries that normalize to the same path keep the last occurrence")
+    func duplicateCanonicalEntryPathsKeepLast() throws {
         let data = makePackage(entries: [
             EntrySpec("models/./same.bin", [0x01]),
             EntrySpec("models//same.bin", [0x02, 0x03]),
@@ -121,11 +121,11 @@ struct WallpaperEnginePackageTests {
         let package = try parseStreaming(data)
 
         #expect(package.entries.map(\.name) == ["models/same.bin"])
-        #expect(package.nameIndex["models/same.bin"]?.dataSize == 1)
+        #expect(package.nameIndex["models/same.bin"]?.dataSize == 3)
     }
 
-    @Test("A package with a duplicate entry opens and serves the first entry's bytes")
-    func duplicateEntryPackageServesFirstBytes() async throws {
+    @Test("A package with a duplicate entry opens and serves the last entry's bytes")
+    func duplicateEntryPackageServesLastBytes() async throws {
         let root = temporaryRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -137,7 +137,69 @@ struct WallpaperEnginePackageTests {
 
         let provider = try await WPEPackageSceneAssetProvider.open(packageURL: url)
 
-        #expect(try provider.data(atRelativePath: "fonts/a.otf") == Data([0xAA]))
+        #expect(try provider.data(atRelativePath: "fonts/a.otf") == Data([0xBB, 0xCC]))
+    }
+
+    @Test("Package version 25 and above is rejected; version 24 opens")
+    func rejectsUnsupportedPackageVersion() throws {
+        let entries = [EntrySpec("a.bin", [0x01])]
+
+        #expect(throws: WPEPackageError.invalidMagic("PKGV0025")) {
+            try parseStreaming(makePackage(magic: "PKGV0025", entries: entries))
+        }
+        #expect(try parseStreaming(makePackage(magic: "PKGV0024", entries: entries)).magic == "PKGV0024")
+    }
+
+    @Test("A header string longer than eight bytes is rejected")
+    func rejectsLongHeaderString() {
+        #expect(throws: WPEPackageError.invalidMagic("length:9")) {
+            try parseStreaming(makePackage(magic: "PKGV00240", entries: [EntrySpec("a.bin", [0x01])]))
+        }
+    }
+
+    @Test("Names sharing one data span and extension stage a single file")
+    func sharedSpanStagesOnce() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appendingPathComponent("scene.pkg")
+        try makePackage(entries: [
+            EntrySpec("videos/a.mp4", [0x01, 0x02, 0x03]),
+            EntrySpec("videos/b.mp4", [], offset: 0, dataSize: 3),
+            EntrySpec("videos/c.mov", [], offset: 0, dataSize: 3),
+        ]).write(to: url)
+        let provider = try await WPEPackageSceneAssetProvider.open(packageURL: url)
+
+        let first = try provider.stagedURL(atRelativePath: "videos/a.mp4")
+        let second = try provider.stagedURL(atRelativePath: "videos/b.mp4")
+        let stagingDirectory = first.deletingLastPathComponent()
+
+        #expect(first == second)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: stagingDirectory.path).count == 1)
+
+        let otherExtension = try provider.stagedURL(atRelativePath: "videos/c.mov")
+
+        #expect(otherExtension != first)
+        #expect(otherExtension.pathExtension == "mov")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: stagingDirectory.path).count == 2)
+    }
+
+    @Test("Aliases of one span under different extensions cannot stage more bytes than the package holds")
+    func stagedBytesStayWithinThePackageSize() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let url = root.appendingPathComponent("scene.pkg")
+        let payload = [UInt8](repeating: 0x5a, count: 256)
+        try makePackage(entries: [EntrySpec("a.x0", payload)] + (1 ... 4).map {
+            EntrySpec("a.x\($0)", [], offset: 0, dataSize: UInt32(payload.count))
+        }).write(to: url)
+        let provider = try await WPEPackageSceneAssetProvider.open(packageURL: url)
+
+        _ = try provider.stagedURL(atRelativePath: "a.x0")
+        #expect(throws: WPESceneAssetProviderError.unreadable("a.x1")) {
+            try provider.stagedURL(atRelativePath: "a.x1")
+        }
     }
 
     @Test("Parses UTF-8 names")

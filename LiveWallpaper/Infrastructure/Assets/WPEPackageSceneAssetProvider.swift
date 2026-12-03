@@ -17,7 +17,11 @@ final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Send
     private let packageURL: URL
     private let lock = NSLock()
     private let stagingRoot: URL
-    private var stagedPaths: [String: URL] = [:]
+    /// Keyed by data span plus extension: entries may alias one span, and loaders such as AVFoundation pick the container by extension.
+    private var stagedPaths: [StagedSpan: URL] = [:]
+    /// Staged copies may not outgrow the package: entries can overlap, so their sizes can sum far past the file.
+    private let packageByteCount: UInt64
+    private var stagedByteCount: UInt64 = 0
     /// Costs address space, not resident memory; clean pages are kernel-reclaimable.
     private var mappedPackageData: Data?
 
@@ -27,6 +31,7 @@ final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Send
         let handle = try WallpaperEnginePackage.openForReading(from: packageURL)
         do {
             self.package = try WallpaperEnginePackage.parseIndex(streamingFrom: handle)
+            self.packageByteCount = try handle.seekToEnd()
         } catch {
             try? handle.close()
             throw error
@@ -54,6 +59,7 @@ final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Send
         self.stagingRoot = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("\(Self.stagingDirectoryNamePrefix)\(UUID().uuidString)", isDirectory: true)
         self.package = prepared.package
+        self.packageByteCount = (try? prepared.handle.seekToEnd()) ?? 0
         self.handle = prepared.handle
         self.packageURL = packageURL
         Self.logCaseFoldCollisions(in: prepared.package)
@@ -67,7 +73,7 @@ final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Send
         guard !package.caseFoldCollisions.isEmpty else { return }
         Logger.warning(
             "PKG_CASE_FOLD_COLLISION: package contains \(package.caseFoldCollisions.count) "
-                + "case-insensitive entry collision(s); the first entry remains authoritative",
+                + "case-insensitive entry collision(s); the last entry remains authoritative",
             category: .fileAccess
         )
     }
@@ -201,13 +207,21 @@ final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Send
 
     /// Chunked so a large entry never fully materializes in RAM. Caller holds `lock`.
     private func stageEntryLocked(_ entry: WallpaperEnginePackage.Entry, relativePath: String) throws -> URL {
-        if let existing = stagedPaths[entry.name],
+        let safeName = (entry.name as NSString).lastPathComponent
+        let span = StagedSpan(
+            offset: entry.dataOffset,
+            size: entry.dataSize,
+            pathExtension: (safeName as NSString).pathExtension
+        )
+        if let existing = stagedPaths[span],
            FileManager.default.fileExists(atPath: existing.path) {
             return existing
         }
+        guard entry.dataSize <= packageByteCount - min(stagedByteCount, packageByteCount) else {
+            throw WPESceneAssetProviderError.unreadable(relativePath)
+        }
         do {
             try FileManager.default.createDirectory(at: stagingRoot, withIntermediateDirectories: true)
-            let safeName = (entry.name as NSString).lastPathComponent
             let target = stagingRoot.appendingPathComponent(
                 "\(stagedPaths.count)-\(safeName.isEmpty ? "asset" : safeName)",
                 isDirectory: false
@@ -231,13 +245,20 @@ final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Send
                 try? FileManager.default.removeItem(at: target)
                 throw error
             }
-            stagedPaths[entry.name] = target
+            stagedPaths[span] = target
+            stagedByteCount += entry.dataSize
             return target
         } catch let error as WPESceneAssetProviderError {
             throw error
         } catch {
             throw WPESceneAssetProviderError.stagingUnavailable(relativePath)
         }
+    }
+
+    private struct StagedSpan: Hashable {
+        let offset: UInt64
+        let size: UInt64
+        let pathExtension: String
     }
 }
 #endif
