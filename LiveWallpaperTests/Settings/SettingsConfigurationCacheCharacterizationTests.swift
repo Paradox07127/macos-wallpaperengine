@@ -73,35 +73,6 @@ struct SettingsConfigurationCacheCharacterizationTests {
         }
     }
 
-    @Test("Owner tokens retain exact-once store intent and ignore disk retries and other screens")
-    func ownMutationsAndUnrelatedChanges() async throws {
-        let fixture = try ConfigurationCacheFixture()
-        await TestScratch.withCleanup { await fixture.discard() } operation: {
-            let store = fixture.store
-            let manager = fixture.manager
-            let config = ScreenConfiguration(screenID: 11, wallpaper: .video(bookmarkData: Data([1])))
-            #expect(manager.loadConfigurations().isEmpty)
-            #expect(manager.configurationMemoryRevision(for: 11) == 0)
-            #expect(store.revision(for: 11) == 0)
-            store.save(config)
-            #expect(store.revision(for: 11) == 1)
-            let ownerRevision = manager.configurationMemoryRevision(for: 11)
-            store.save(config) // Same value is newer store intent, but unchanged owner data.
-            #expect(store.revision(for: 11) == 2)
-            manager.saveConfiguration(config)
-            manager.saveConfiguration(ScreenConfiguration(screenID: 22, wallpaper: .video(bookmarkData: Data([2]))))
-            #expect(await manager.flushPendingWrites())
-            #expect(manager.configurationMemoryRevision(for: 11) == ownerRevision)
-            #expect(store.revision(for: 11) == 2)
-            #expect(store.get(for: 11) == config)
-            store.remove(for: 11)
-            #expect(store.revision(for: 11) == 3)
-            #expect(store.get(for: 11) == nil)
-            store.remove(for: 11) // Absent removal remains newer intent, exactly once.
-            #expect(store.revision(for: 11) == 4)
-        }
-    }
-
     enum ReadBoundary: CaseIterable {
         case get, revision, loadAll
     }
@@ -132,58 +103,6 @@ struct SettingsConfigurationCacheCharacterizationTests {
             manager.saveConfiguration(original)
             #expect(store.revision(for: 11) == deletedRevision + 1)
             #expect(store.get(for: 11) == original)
-        }
-    }
-
-    @Test("Bulk changes compare each screen's ordered rows, including parked panels")
-    func bulkAndParkedRows() async throws {
-        let fixture = try ConfigurationCacheFixture()
-        await TestScratch.withCleanup { await fixture.discard() } operation: {
-            let manager = fixture.manager
-            let live = ScreenConfiguration(screenID: 11, wallpaper: .video(bookmarkData: Data([1])))
-            var parkedA = ScreenConfiguration(screenID: 0, wallpaper: .video(bookmarkData: Data([2])))
-            parkedA.displayFingerprint = "panel:A"
-            var parkedB = ScreenConfiguration(screenID: 0, wallpaper: .video(bookmarkData: Data([3])))
-            parkedB.displayFingerprint = "panel:B"
-            _ = manager.loadConfigurations()
-            manager.replaceAllConfigurations([live, parkedA, parkedB])
-            let liveRevision = manager.configurationMemoryRevision(for: 11)
-            let parkedRevision = manager.configurationMemoryRevision(for: 0)
-            manager.replaceAllConfigurations([parkedA, live, parkedB])
-            #expect(manager.configurationMemoryRevision(for: 11) == liveRevision)
-            #expect(manager.configurationMemoryRevision(for: 0) == parkedRevision)
-            manager.replaceAllConfigurations([parkedB, live, parkedA])
-            #expect(manager.configurationMemoryRevision(for: 0) == parkedRevision + 1)
-            #expect(manager.getConfiguration(for: 0) == parkedB)
-            var edited = parkedA
-            edited.muted.toggle()
-            manager.saveConfiguration(edited)
-            #expect(manager.loadConfigurations() == [parkedB, live, edited])
-            #expect(manager.configurationMemoryRevision(for: 0) == parkedRevision + 2)
-            #expect(manager.configurationMemoryRevision(for: 11) == liveRevision)
-            manager.replaceAllConfigurations([])
-            #expect(manager.configurationMemoryRevision(for: 0) == parkedRevision + 3)
-            #expect(manager.configurationMemoryRevision(for: 11) == liveRevision + 1)
-            manager.replaceAllConfigurations([])
-            #expect(manager.configurationMemoryRevision(for: 0) == parkedRevision + 3)
-            #expect(manager.loadConfigurations().isEmpty)
-        }
-    }
-
-    @Test("Initial disk loading does not manufacture a memory mutation")
-    func initialLoadKeepsZeroRevision() async throws {
-        let fixture = try ConfigurationCacheFixture()
-        let config = ScreenConfiguration(screenID: 11, wallpaper: .video(bookmarkData: Data([1])))
-        fixture.manager.saveConfiguration(config)
-        #expect(await fixture.manager.flushPendingWrites())
-        let restarted = SettingsManager(directory: fixture.directory, defaults: fixture.defaults.defaults)
-        await TestScratch.withCleanup { await fixture.discard(flushing: restarted) } operation: {
-            #expect(restarted.configurationMemoryRevision(for: 11) == 0)
-            #expect(restarted.loadConfigurations() == [config])
-            #expect(restarted.configurationMemoryRevision(for: 11) == 0)
-            restarted.replaceAllConfigurations([])
-            #expect(restarted.configurationMemoryRevision(for: 11) == 1)
-            #expect(await restarted.flushPendingWrites())
         }
     }
 

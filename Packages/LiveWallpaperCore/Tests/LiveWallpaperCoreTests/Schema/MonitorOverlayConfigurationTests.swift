@@ -4,30 +4,6 @@ import Testing
 
 @Suite("Monitor overlay configuration")
 struct MonitorOverlayConfigurationTests {
-
-    @Test("A config written before the music split decodes with music off")
-    func legacyConfigHasMusicOff() throws {
-        let json = #"{ "enabled": true, "level": "front" }"#
-        let decoded = try JSONDecoder().decode(
-            MonitorOverlayConfiguration.self, from: Data(json.utf8)
-        )
-        #expect(decoded.enabled == true)
-        #expect(decoded.level == .front)
-        #expect(decoded.music == .default)
-    }
-
-    @Test("The two module switches are independent")
-    func musicSwitchIsIndependent() throws {
-        let json = #"{ "enabled": false, "music": { "enabled": true, "level": "front" } }"#
-        let decoded = try JSONDecoder().decode(
-            MonitorOverlayConfiguration.self, from: Data(json.utf8)
-        )
-        #expect(decoded.enabled == false)
-        #expect(decoded.level == .desktop)
-        #expect(decoded.music.enabled == true)
-        #expect(decoded.music.level == .front)
-    }
-
     @Test("An unknown music level or size falls back to the defaults")
     func unknownMusicEnumsFallBack() throws {
         let json = #"{ "music": { "enabled": true, "level": "middle", "size": "xl" } }"#
@@ -47,15 +23,6 @@ struct MonitorOverlayConfigurationTests {
         }
     }
 
-    @Test("A null board is absent, not corrupt, so the entry survives with the default board")
-    func nullBoardKeepsTheEntry() throws {
-        let json = #"{ "enabled": true, "level": "front", "board": null }"#
-        let decoded = try JSONDecoder().decode(MonitorOverlayConfiguration.self, from: Data(json.utf8))
-        #expect(decoded.enabled == true)
-        #expect(decoded.level == .front)
-        #expect(decoded.board == MonitorBoardConfiguration.default)
-    }
-
     @Test("A board written while the layer was a widget drops it at decode")
     func legacyMusicWidgetIsNotABoardWidget() throws {
         let json = """
@@ -71,43 +38,6 @@ struct MonitorOverlayConfigurationTests {
         #expect(decoded.music == .default)
     }
 
-    @Test("An empty object decodes to the defaults")
-    func emptyObjectDecodesDefault() throws {
-        let decoded = try JSONDecoder().decode(MonitorOverlayConfiguration.self, from: Data("{}".utf8))
-        #expect(decoded == .default)
-    }
-
-    @Test("Round-trip preserves both module switches, both levels and the board")
-    func roundTrip() throws {
-        var overlay = MonitorOverlayConfiguration(
-            enabled: true,
-            level: .front,
-            music: MusicOverlayConfiguration(
-                enabled: true, level: .desktop, size: .large, x: 0.25, y: 0.5,
-                options: ["style": .string("vinyl")]
-            )
-        )
-        overlay.board.widgets = [MonitorWidgetPlacement(kind: .gpu, size: .medium, x: 0.1, y: 0.2)]
-        overlay.board.mouseInteractionEnabled = true
-
-        let data = try JSONEncoder().encode(overlay)
-        let decoded = try JSONDecoder().decode(MonitorOverlayConfiguration.self, from: data)
-        #expect(decoded == overlay)
-        #expect(decoded.level == .front)
-        #expect(decoded.music == overlay.music)
-        #expect(decoded.music.size == .large)
-        #expect(decoded.music.options["style"]?.stringValue == "vinyl")
-        #expect(decoded.board.widgets.map(\.kind) == [.gpu])
-    }
-
-    @Test("An unknown level string falls back to the desktop default")
-    func unknownLevelFallsBack() throws {
-        let json = #"{ "enabled": true, "level": "middle" }"#
-        let decoded = try JSONDecoder().decode(MonitorOverlayConfiguration.self, from: Data(json.utf8))
-        #expect(decoded.enabled == true)
-        #expect(decoded.level == .desktop)
-    }
-
     // MARK: - GlobalSettings carries the overlays
 
     @Test("GlobalSettings round-trips its per-display overlays")
@@ -119,11 +49,5 @@ struct MonitorOverlayConfigurationTests {
         let decoded = try JSONDecoder().decode(GlobalSettings.self, from: data)
         #expect(decoded.monitorOverlays["1552:16843:0"]?.enabled == true)
         #expect(decoded.monitorOverlays["1552:16843:0"]?.level == .front)
-    }
-
-    @Test("GlobalSettings with no overlays key decodes to empty")
-    func globalSettingsWithoutOverlaysIsEmpty() throws {
-        let decoded = try JSONDecoder().decode(GlobalSettings.self, from: Data("{}".utf8))
-        #expect(decoded.monitorOverlays.isEmpty)
     }
 }

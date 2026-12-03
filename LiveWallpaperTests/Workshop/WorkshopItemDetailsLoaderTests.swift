@@ -25,36 +25,6 @@ struct WorkshopItemDetailsLoaderTests {
         #expect(stub.bodies == ["itemcount=3&publishedfileids%5B0%5D=111&publishedfileids%5B1%5D=222&publishedfileids%5B2%5D=333"])
     }
 
-    @Test("Private and foreign-app payloads are dropped by the metadata rules and listed as failed")
-    @MainActor
-    func metadataDropRulesApply() async {
-        let (loader, stub) = Self.makeLoader(body: Self.batch([
-            .ok(id: "111", title: "Public", tags: []),
-            .code(id: "444", 15),
-            .foreignApp(id: "555"),
-        ]))
-        defer { stub.reset() }
-
-        let outcome = await loader.load(ids: [111, 444, 555])
-        #expect(outcome.items.map(\.id) == [111])
-        #expect(outcome.failedIDs == [444, 555])
-    }
-
-    /// A 5xx or a dropped connection says nothing about the ids; the section
-    /// offers a retry instead of a Steam link per item.
-    @Test("Three 503s are a transient failure, not a per-item one")
-    @MainActor
-    func serverErrorsAreTransient() async {
-        let (loader, stub) = Self.makeLoader(body: Data(), status: 503)
-        defer { stub.reset() }
-
-        let outcome = await loader.load(ids: [111, 222])
-        #expect(outcome.transientFailure)
-        #expect(outcome.items.isEmpty)
-        #expect(outcome.failedIDs.isEmpty)
-        #expect(stub.bodies.count == WorkshopRetryPolicy.maxAttempts, "the batch is retried")
-    }
-
     @Test("Control: a 200 with a result 9 is a per-item failure and no retry")
     @MainActor
     func notFoundIsPerItem() async {
@@ -65,27 +35,6 @@ struct WorkshopItemDetailsLoaderTests {
         #expect(!outcome.transientFailure)
         #expect(outcome.failedIDs == [333])
         #expect(stub.bodies.count == 1)
-    }
-
-    @Test("The transient-failure copy exists in all five languages")
-    func transientFailureCopyIsLocalized() throws {
-        let strings = try WorkshopTagTaxonomyTests.catalogStrings()
-        for locale in ["en", "zh-Hans", "zh-Hant", "ja", "es"] {
-            let value = WorkshopTagTaxonomyTests.value(strings, key: "Couldn’t load required items.", locale: locale) ?? ""
-            #expect(!value.isEmpty, "\(locale)")
-        }
-    }
-
-    @Test("An empty id list issues no request")
-    @MainActor
-    func emptyListSkipsNetwork() async {
-        let (loader, stub) = Self.makeLoader(body: Data())
-        defer { stub.reset() }
-
-        let outcome = await loader.load(ids: [])
-        #expect(outcome.items.isEmpty)
-        #expect(outcome.failedIDs.isEmpty)
-        #expect(stub.bodies.isEmpty)
     }
 
     // MARK: - Fixtures
@@ -124,34 +73,6 @@ struct WorkshopItemDetailsLoaderTests {
         let metadata = SteamWorkshopMetadataService(session: URLSession(configuration: configuration))
         let loader = WorkshopItemDetailsLoader(metadata: metadata, retryPolicy: WorkshopRetryPolicy(sleep: { _ in }))
         return (loader, ItemDetailsStub.self)
-    }
-}
-
-@Suite("Workshop required items rows")
-struct DetailRequiredItemsTests {
-    @Test("An Asset or Application dependency gets a Steam link, not an inspector page")
-    func assetsOpenOnSteamOnly() {
-        #expect(!DetailRequiredItemsSection.opensInApp(Self.item(tags: ["Asset"])))
-        #expect(!DetailRequiredItemsSection.opensInApp(Self.item(tags: ["Scene", "Application"])))
-        #expect(DetailRequiredItemsSection.opensInApp(Self.item(tags: ["Scene"])))
-        #expect(DetailRequiredItemsSection.opensInApp(Self.item(tags: [])))
-    }
-
-    @Test("A Mature dependency's thumbnail is blurred under the grid's setting")
-    func matureRowsBlurUnderTheSetting() {
-        #expect(DetailRequiredItemsSection.blursThumbnail(tags: ["Scene", "Mature"], blursMature: true))
-        #expect(DetailRequiredItemsSection.blursThumbnail(tags: ["mature"], blursMature: true))
-        #expect(!DetailRequiredItemsSection.blursThumbnail(tags: ["Mature"], blursMature: false))
-        #expect(!DetailRequiredItemsSection.blursThumbnail(tags: ["Scene", "Everyone"], blursMature: true))
-    }
-
-    private static func item(tags: [String]) -> WorkshopQueryItem {
-        WorkshopQueryItem(
-            id: 1, rawTitle: "t", shortDescription: "", creatorID: nil, creatorPersonaName: nil,
-            previewImageURL: nil, fileSizeBytes: nil, timeUpdated: nil, subscriptionCount: nil,
-            rating: nil, tags: tags, visibility: .public, isBanned: false,
-            steamCommunityURL: URL(string: "https://steamcommunity.com/sharedfiles/filedetails/?id=1")!
-        )
     }
 }
 

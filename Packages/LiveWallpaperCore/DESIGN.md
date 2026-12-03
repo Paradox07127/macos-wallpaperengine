@@ -231,5 +231,3 @@ checks direct semantic styles, `token_bypass_text_point_size` checks simple
 Text/Label modifier chains, and `token_bypass_literal_corner_radius` also checks
 `.roundedRectangle(number)`. Complex point-size expressions still require review;
 standalone Image symbols retain the documented precise-size exemption.
-
-Run `python3 scripts/check_ui_lint_probes.py` after editing these UI guards.

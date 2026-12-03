@@ -446,7 +446,7 @@ struct NowPlayingArtworkFetcherTests {
 
         let monitor = NowPlayingMonitor(registersObservers: false, runningBundleIDs: { [] })
         let sink = RecordingNowPlayingSink()
-        let source = NowPlayingSource(monitor: monitor, artworkFetcher: fetcher)
+        let source = NowPlayingSource(monitor: monitor, artworkFetcher: fetcher, audioReactive: false, positionProvider: { _ in nil })
         await source.start(sink: sink)
 
         monitor.ingest(
@@ -484,8 +484,8 @@ struct NowPlayingArtworkFetcherTests {
             return okImage(request, image)
         }, artworkURLProvider: noPlayerArtworkURL)
         let monitor = NowPlayingMonitor(registersObservers: false, runningBundleIDs: { [] })
-        let first = NowPlayingSource(monitor: monitor, artworkFetcher: fetcher, audioReactive: false)
-        let second = NowPlayingSource(monitor: monitor, artworkFetcher: fetcher, audioReactive: false)
+        let first = NowPlayingSource(monitor: monitor, artworkFetcher: fetcher, audioReactive: false, positionProvider: { _ in nil })
+        let second = NowPlayingSource(monitor: monitor, artworkFetcher: fetcher, audioReactive: false, positionProvider: { _ in nil })
         let firstSink = RecordingNowPlayingSink()
         let secondSink = RecordingNowPlayingSink()
         await first.start(sink: firstSink)
@@ -531,7 +531,7 @@ struct NowPlayingArtworkFetcherTests {
 
         let monitor = NowPlayingMonitor(registersObservers: false, runningBundleIDs: { [] })
         let sink = RecordingNowPlayingSink()
-        let source = NowPlayingSource(monitor: monitor, artworkFetcher: fetcher)
+        let source = NowPlayingSource(monitor: monitor, artworkFetcher: fetcher, audioReactive: false, positionProvider: { _ in nil })
         await source.start(sink: sink)
         monitor.ingest(
             name: "com.spotify.client.PlaybackStateChanged",
@@ -609,7 +609,7 @@ struct NowPlayingArtworkFetcherTests {
                 return ok(request, oembedJSON(thumbnail: "https://i.scdn.co/image/thumb"))
             }
             return ok(request, Data("<html>login</html>".utf8), contentType: "text/html")
-        })
+        }, artworkURLProvider: noPlayerArtworkURL)
         #expect(await fetcher.artwork(for: spotifyState()) == nil)
     }
 
@@ -624,14 +624,14 @@ struct NowPlayingArtworkFetcherTests {
                 headerFields: ["Content-Type": "application/json"]
             )!
             return (oembedJSON(thumbnail: "https://i.scdn.co/image/thumb"), response)
-        })
+        }, artworkURLProvider: noPlayerArtworkURL)
         #expect(await fetcher.artwork(for: spotifyState()) == nil)
     }
 
     @Test("Metadata bodies are bounded too, not just images")
     func oversizeMetadataIsRefused() async {
         let bloated = Data(repeating: 0x20, count: NowPlayingArtworkFetcher.maxMetadataBytes + 1)
-        let fetcher = NowPlayingArtworkFetcher(transport: { request in ok(request, bloated) })
+        let fetcher = NowPlayingArtworkFetcher(transport: { request in ok(request, bloated) }, artworkURLProvider: noPlayerArtworkURL)
         #expect(await fetcher.artwork(for: spotifyState()) == nil)
     }
 }

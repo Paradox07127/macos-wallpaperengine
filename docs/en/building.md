@@ -185,9 +185,9 @@ Swift Testing already runs independent tests concurrently in-process. Keep
 shared mutable state isolated per test and use `.serialized` only for suites
 that cannot be isolated; globally increasing Xcode worker processes can make
 the app tests less reliable because several suites exercise process-wide state.
-The fast contracts intentionally disable Xcode multi-worker parallelization;
-those suites have filesystem and process-lifecycle contracts that are not
-isolated between runner processes.
+The daily Pro shard runs its selected suites in a single Xcode invocation with
+parallel testing disabled because the tests share filesystem and process state.
+Lite uses its own signed test host.
 
 Do not add `CODE_SIGNING_ALLOWED=NO` to app test runs: removing entitlements
 can silently skip the behavior under test. Select tests at suite granularity

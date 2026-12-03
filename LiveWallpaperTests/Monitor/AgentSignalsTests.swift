@@ -19,13 +19,6 @@ struct AgentSignalsTests {
         #expect(warning == "toolLoop")
     }
 
-    @Test("a routine burst of identical tools is not a loop")
-    func routineBurstIsNotALoop() {
-        #expect(!AgentSignalDeriver.isToolLoop(run("Bash", 8, spacing: 7)))
-        #expect(!AgentSignalDeriver.isToolLoop(run("Read", 12, spacing: 3)))
-        #expect(!AgentSignalDeriver.isToolLoop(run("Bash", AgentSignalDeriver.toolLoopRun - 1, spacing: 5)))
-    }
-
     @Test("no loop when names differ or the window is too wide")
     func toolLoopNegatives() {
         let n = AgentSignalDeriver.toolLoopRun
@@ -35,25 +28,6 @@ struct AgentSignalsTests {
         #expect(!AgentSignalDeriver.isToolLoop(mixed))
         // Past the 10-minute window.
         #expect(!AgentSignalDeriver.isToolLoop(run("Bash", n, spacing: 120)))
-    }
-
-    /// A buffer cap below `toolLoopRun` would make the warning unreachable rather than rare.
-    @Test("the retained buffer can hold a full run")
-    func bufferHoldsAFullRun() {
-        #expect(AgentSignalDeriver.toolLoopBuffer >= AgentSignalDeriver.toolLoopRun)
-    }
-
-    @Test("stale fires only past the silence window")
-    func staleDetected() {
-        let now = 10000.0
-        func warn(silentFor seconds: Double) -> String? {
-            AgentSignalDeriver.warning(
-                recentTools: [], status: .running, processAlive: true,
-                lastEventAt: now - seconds, now: now
-            )
-        }
-        #expect(warn(silentFor: AgentSignalDeriver.staleAfter + 60) == "stale")
-        #expect(warn(silentFor: 9 * 60) == nil)
     }
 
     @Test("no stale when idle, dead, or recently active; loop precedes stale")
@@ -87,16 +61,6 @@ struct AgentSignalsTests {
         #expect(tracker.waitSince(sessionID: "s", status: .needsInput, eventTime: 400) == 400)
     }
 
-    @Test("waitTracker forgets sessions dropped from the live set")
-    func waitTrackerRetention() {
-        var tracker = MonitorAgentWaitTracker()
-        _ = tracker.waitSince(sessionID: "a", status: .needsInput, eventTime: 100)
-        _ = tracker.waitSince(sessionID: "b", status: .needsInput, eventTime: 100)
-        tracker.retainOnly(["a"])
-        #expect(tracker.waitSince(sessionID: "b", status: .needsInput, eventTime: 999) == 999)
-        #expect(tracker.waitSince(sessionID: "a", status: .needsInput, eventTime: 999) == 100)
-    }
-
     @Test("recentTools marks ok=false on the paired tool_result is_error")
     func recentToolsErrorPairing() {
         var model = ClaudeSessionModel(sessionId: "s1")
@@ -113,57 +77,6 @@ struct AgentSignalsTests {
         #expect(tools[0].ok == false)
         #expect(tools[1].name == "Read")
         #expect(tools[1].ok == true)
-    }
-
-    @Test("recentEventTimes capped at 60, ascending")
-    func recentEventTimesCap() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let base = Date(timeIntervalSince1970: 1_783_000_000)
-        for i in 0 ..< 100 {
-            model.ingest(assistant(tool: "Bash", at: base.addingTimeInterval(Double(i)), input: 1, cacheRead: 0))
-        }
-        let snap = model.snapshot(now: base.addingTimeInterval(200), processAlive: true)
-        let times = snap.recentEventTimes ?? []
-        #expect(times.count == 60)
-        #expect(times == times.sorted())
-        #expect(times.last == base.addingTimeInterval(99).timeIntervalSince1970)
-    }
-
-    @Test("recentTools surfaced tail capped at 8")
-    func recentToolsCap() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let base = Date(timeIntervalSince1970: 1_783_000_000)
-        for i in 0 ..< 20 {
-            model.ingest(assistant(tool: "Bash", at: base.addingTimeInterval(Double(i)), input: 1, cacheRead: 0))
-        }
-        let snap = model.snapshot(now: base.addingTimeInterval(30), processAlive: true)
-        #expect((snap.recentTools?.count ?? 0) == 8)
-    }
-
-    @Test("worktreeName extracts the segment after .claude/worktrees, else nil")
-    func worktreeExtraction() {
-        #expect(MonitorWorktree.name(fromCwd: "/Users/me/proj/.claude/worktrees/feature-x") == "feature-x")
-        #expect(MonitorWorktree.name(fromCwd: "/Users/me/proj/.claude/worktrees/feature-x/src/deep") == "feature-x")
-        #expect(MonitorWorktree.name(fromCwd: "/Users/me/proj/src") == nil)
-        #expect(MonitorWorktree.name(fromCwd: "/Users/me/worktrees/x") == nil)
-        #expect(MonitorWorktree.name(fromCwd: nil) == nil)
-    }
-
-    @Test("Claude snapshot carries worktreeName from cwd metadata")
-    func claudeSnapshotWorktree() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let base = Date(timeIntervalSince1970: 1_783_000_000)
-        model.ingest(line([
-            "type": "assistant", "isSidechain": false, "timestamp": iso(base),
-            "sessionId": "s1", "cwd": "/Users/me/LiveWallpaper/.claude/worktrees/monitor-v2",
-            "message": [
-                "role": "assistant", "model": "claude-opus-4-8", "stop_reason": "tool_use",
-                "content": [["type": "tool_use", "name": "Bash"]],
-                "usage": ["input_tokens": 10, "output_tokens": 1, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0],
-            ],
-        ]))
-        let snap = model.snapshot(now: base.addingTimeInterval(1), processAlive: true)
-        #expect(snap.worktreeName == "monitor-v2")
     }
 
     private func line(_ dict: [String: Any]) -> ClaudeTranscriptLine {

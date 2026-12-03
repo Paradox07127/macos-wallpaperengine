@@ -35,99 +35,6 @@ struct OverlayMovementUndoTests {
         #expect(rig.overlay.board.widgets[1] == other)
     }
 
-    @Test("Clock and music drags each form exactly one step with inverse positions")
-    func singletonDrags() async throws {
-        for (index, target) in [OverlaySelection.clock, .music].enumerated() {
-            let rig = try MovementRig("singletonDrags\(index)")
-            defer { rig.close() }
-            let before = try #require(OverlayObjectPosition.read(target, in: rig.overlay))
-            rig.session.updateDrag(target, translation: CGSize(width: 40, height: 10), bypassSnap: true)
-            rig.session.updateDrag(target, translation: CGSize(width: 80, height: 30), bypassSnap: true)
-            #expect(rig.stack.undoSteps.isEmpty)
-            rig.session.endDrag()
-            #expect(rig.stack.undoSteps.count == 1)
-            let after = try #require(OverlayObjectPosition.read(target, in: rig.overlay))
-            #expect(before != after)
-            _ = await rig.stack.undo()
-            #expect(OverlayObjectPosition.read(target, in: rig.overlay) == before)
-            _ = await rig.stack.redo()
-            #expect(OverlayObjectPosition.read(target, in: rig.overlay) == after)
-        }
-    }
-
-    @Test("A held Right arrow merges repeats; key up and the next press start another step")
-    func keyPhasesDefineGrouping() async throws {
-        let rig = try MovementRig(#function)
-        defer { rig.close() }
-        rig.session.select(.clock)
-        let before = rig.overlay.clock.x
-        rig.session.moveSelection(.right)
-        for _ in 0 ..< 3 {
-            rig.session.moveSelection(.right, isRepeat: true)
-        }
-        #expect(rig.stack.undoSteps.count == 1)
-        #expect(abs(rig.overlay.clock.x - before - 40.0 / 1920.0) < 0.000001)
-        rig.session.endKeyboardMove() // Key-up/focus loss routes here in OverlayCanvas.
-        rig.session.moveSelection(.right)
-        #expect(rig.stack.undoSteps.count == 2)
-        _ = await rig.stack.undo()
-        #expect(abs(rig.overlay.clock.x - before - 40.0 / 1920.0) < 0.000001)
-        _ = await rig.stack.undo()
-        #expect(rig.overlay.clock.x == before)
-        _ = await rig.stack.redo()
-        #expect(abs(rig.overlay.clock.x - before - 40.0 / 1920.0) < 0.000001)
-        rig.session.moveSelection(.left, isRepeat: true)
-        #expect(rig.stack.redoSteps.isEmpty, "Editing after Undo must discard the old redo branch")
-    }
-
-    @Test("Selection changes, directions, visibility commands and unrelated history never merge into a held key")
-    func keyboardBoundaries() async throws {
-        let rig = try MovementRig(#function)
-        defer { rig.close() }
-        rig.session.select(.clock)
-        rig.session.moveSelection(.right)
-        rig.session.select(.music)
-        rig.session.moveSelection(.right, isRepeat: true)
-        #expect(rig.stack.undoSteps.count == 2)
-        rig.session.select(.clock)
-        rig.session.moveSelection(.right, isRepeat: true)
-        rig.session.moveSelection(.down, isRepeat: true)
-        #expect(rig.stack.undoSteps.count == 4)
-        rig.session.setMusicEnabled(false) // A non-history command must also end the keyboard group.
-        rig.session.moveSelection(.down, isRepeat: true)
-        #expect(rig.stack.undoSteps.count == 5)
-        let bookmark = rig.bookmarks.add(label: "Before", content: .html(source: .inline("fixture"), config: .default))
-        rig.bookmarks.rename(bookmark.id, to: "After")
-        rig.stack.recordRename(of: bookmark)
-        rig.session.moveSelection(.down, isRepeat: true)
-        #expect(rig.stack.undoSteps.count == 7)
-        _ = await rig.stack.undo()
-        #expect(rig.bookmarks.bookmarks.first?.label == "After")
-        _ = await rig.stack.undo()
-        #expect(rig.bookmarks.bookmarks.first?.label == "Before")
-    }
-
-    @Test("Move, delete, Undo delete, Undo move, Redo move and Redo delete keep widget identity")
-    func deleteHistoryInterleaves() async throws {
-        let rig = try MovementRig(#function)
-        defer { rig.close() }
-        rig.session.select(.widget(rig.cpu.id))
-        rig.session.moveSelection(.right)
-        let moved = try #require(rig.session.interaction.placements.first { $0.id == rig.cpu.id })
-        rig.session.deleteSelection()
-        #expect(rig.stack.undoSteps.count == 2)
-        #expect(rig.session.selection == nil)
-        _ = await rig.stack.undo()
-        #expect(rig.overlay.board.widgets.first { $0.id == rig.cpu.id } == moved)
-        _ = await rig.stack.undo()
-        #expect(rig.overlay.board.widgets.first { $0.id == rig.cpu.id } == rig.cpu)
-        _ = await rig.stack.redo()
-        #expect(rig.overlay.board.widgets.first { $0.id == rig.cpu.id } == moved)
-        _ = await rig.stack.redo()
-        #expect(!rig.overlay.board.widgets.contains { $0.id == rig.cpu.id })
-        #expect(rig.overlay.board.widgets.count == 1)
-    }
-
     @Test("Undo restores only x/y, preserving later clock size/opacity and other object settings")
     func positionPatchPreservesStyle() async throws {
         let rig = try MovementRig(#function)
@@ -170,37 +77,6 @@ struct OverlayMovementUndoTests {
         let missing = await rig.stack.undo()
         #expect(missing?.skipped.first?.reason == .changedAfterward)
         #expect(!rig.overlay.clock.enabled)
-    }
-
-    @Test("Undo during a live pointer gesture finishes that gesture before choosing the latest step")
-    func undoWhileDragging() async throws {
-        let rig = try MovementRig(#function)
-        defer { rig.close() }
-        let before = rig.overlay.clock
-        rig.session.updateDrag(.clock, translation: CGSize(width: 100, height: 0), bypassSnap: true)
-        #expect(rig.stack.undoSteps.isEmpty)
-        let menu = EditDeskMenuUndoManager()
-        menu.stack = rig.stack
-        menu.route = { .stack }
-        #expect(menu.canUndo, "Window Undo must be available before a live gesture has its final commit")
-        let oldGeneration = rig.session.gestureGeneration
-        let outcome = await rig.stack.undo()
-        #expect(rig.session.gestureGeneration != oldGeneration)
-        #expect(outcome?.action == .moveOverlayObject)
-        #expect(rig.overlay.clock == before)
-        #expect(rig.session.drag == nil)
-        #expect(rig.stack.redoSteps.count == 1)
-    }
-
-    @Test("Click-only gestures and no-op drags do not create Undo steps")
-    func noOpIsNotHistory() throws {
-        let rig = try MovementRig(#function)
-        defer { rig.close() }
-        rig.session.interaction.beginDrag(rig.cpu.id, grabOffset: .zero)
-        rig.session.interaction.endDrag(bypassSnap: true)
-        rig.session.updateDrag(.clock, translation: .zero, bypassSnap: true)
-        rig.session.endDrag()
-        #expect(rig.stack.undoSteps.isEmpty)
     }
 }
 

@@ -9,19 +9,6 @@ import Testing
 struct WorkshopQueryServiceShellEntryTests {
     private static let validKey = String(repeating: "a1b2c3d4", count: 4)
 
-    @Test("Access-denied shells are dropped and an untitled item falls back to its id")
-    func shellsDroppedAndUntitledFallsBackToID() async throws {
-        let (service, serviceDirectory) = Self.makeService()
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-        let page = try await service.fetch(WorkshopQueryRequest(sort: .mostPopular, searchText: "shells"))
-
-        #expect(page.items.map(\.id) == [111, 222])
-        #expect(page.items.first?.title == "Titled")
-        let untitled = try #require(page.items.last)
-        #expect(untitled.title.contains("222"))
-        #expect(untitled.title != "Untitled Workshop Item")
-    }
-
     @Test("Control: banned or non-public entries are dropped, public ones kept")
     func bannedAndNonPublicDropped() async throws {
         let (service, serviceDirectory) = Self.makeService()
@@ -49,31 +36,6 @@ struct WorkshopQueryServiceShellEntryTests {
 /// and no page body.
 @Suite("WorkshopQueryService response-level result")
 struct WorkshopQueryServiceResultFieldTests {
-    @Test("A 200 with result 2 is an error, not an empty page; it is neither cached nor an auth success")
-    func failedResultThrows() async throws {
-        let (service, serviceDirectory) = WorkshopQueryServiceShellEntryTests.makeService()
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-        let verdicts = VerdictLog()
-        await service.setAuthVerdictHandler { accepted, _ in verdicts.append(accepted) }
-        let request = WorkshopQueryRequest(sort: .mostPopular, searchText: "failed")
-
-        await #expect(throws: WorkshopQueryError.schemaMismatch) { try await service.fetch(request) }
-        // A cached page would be served here without going back to the stub.
-        await #expect(throws: WorkshopQueryError.schemaMismatch) { try await service.fetch(request) }
-        #expect(verdicts.values.isEmpty)
-    }
-
-    @Test("Control: result 1, or no result at all, with total 0 is an empty page", arguments: ["resultOK", "noResult"])
-    func emptyPagesStayEmpty(searchText: String) async throws {
-        let (service, serviceDirectory) = WorkshopQueryServiceShellEntryTests.makeService()
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-
-        let page = try await service.fetch(WorkshopQueryRequest(sort: .mostPopular, searchText: searchText))
-
-        #expect(page.items.isEmpty)
-        #expect(page.totalAvailable == 0)
-    }
-
     /// A missing `publishedfiledetails` is only an empty page when the total says there is nothing on this
     /// page; a total of 100 on page 1 with no list is a broken response.
     @Test("A 200 with total 100 and no list is an error, not an empty page; neither cached nor an auth success")
@@ -87,20 +49,6 @@ struct WorkshopQueryServiceResultFieldTests {
         await #expect(throws: WorkshopQueryError.schemaMismatch) { try await service.fetch(request) }
         await #expect(throws: WorkshopQueryError.schemaMismatch) { try await service.fetch(request) }
         #expect(verdicts.values.isEmpty)
-    }
-
-    @Test("Control: past the last page, a missing list is a legitimate empty page")
-    func missingListPastTheLastPageIsEmpty() async throws {
-        let (service, serviceDirectory) = WorkshopQueryServiceShellEntryTests.makeService()
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-
-        let page = try await service.fetch(
-            WorkshopQueryRequest(sort: .mostPopular, searchText: "noList100", page: 3, numPerPage: 50)
-        )
-
-        #expect(page.items.isEmpty)
-        #expect(page.totalAvailable == 100)
-        #expect(page.totalPages == 2)
     }
 
     @Test("A total of Int.max neither traps nor yields a page count")

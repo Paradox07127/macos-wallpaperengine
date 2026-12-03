@@ -150,12 +150,6 @@ final class ParticleOverlayView: NSView {
     }
 
     #if DEBUG
-    var debugEmitterState: (
-        isHidden: Bool, speed: Float, birthRate: Float, beginTime: CFTimeInterval
-    )? {
-        activeEmitter.map { ($0.isHidden, $0.speed, $0.birthRate, $0.beginTime) }
-    }
-
     func debugCells(for effect: ParticleEffect, tilt: CGFloat) -> [CAEmitterCell] {
         preset(for: effect, tilt: tilt).cells
     }

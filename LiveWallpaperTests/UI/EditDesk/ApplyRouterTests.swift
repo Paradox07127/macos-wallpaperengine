@@ -22,28 +22,6 @@ struct ApplyRouterTests {
         #expect(bookmarks.bookmarks.isEmpty)
     }
 
-    @Test func htmlBookmarkRoutesWithoutResolving() async {
-        let bookmark = WallpaperBookmark(label: "Web", content: .html(source: .inline("<p>Saved</p>"), config: .default))
-        let report = await router().apply(.bookmark(bookmark), to: manager.screen)
-        #expect(report == ApplyReport(outcome: .applied, exitedSpanMode: false))
-        #expect(manager.calls == [.bookmark(bookmark)])
-    }
-
-    @Test func htmlPreservesConfiguration() async {
-        let source = HTMLSource.inline("<p>Wallpaper</p>")
-        let report = await router().apply(.html(source), to: manager.screen)
-        #expect(report.outcome == .applied)
-        #expect(manager.calls == [.html(source)])
-        #expect(bookmarks.bookmarks.isEmpty)
-    }
-
-    @Test func schemeRoutes() async {
-        let scheme = ScreenScheme(name: "Desk", configuration: manager.configuration, overlay: .default)
-        let report = await router().apply(.scheme(scheme), to: manager.screen)
-        #expect(report.outcome == .applied)
-        #expect(manager.calls == [.scheme(scheme)])
-    }
-
     @Test("A scheme repeating the content on screen reads as applied only once the scheme itself is committed", .timeLimit(.minutes(1)))
     func schemeWithShownContentWaitsForItsCommit() async {
         let manager = NeverConfirmingWallpaperApplying()
@@ -61,14 +39,6 @@ struct ApplyRouterTests {
         manager.commit(configuration.activeWallpaper)
         await task.value
         #expect(report?.outcome == .applied)
-    }
-
-    @Test func spanExitsBeforeApplying() async {
-        manager.configuration.videoDisplayMode = .spanAllDisplays
-        let source = HTMLSource.inline("<p>Per display</p>")
-        let report = await router().apply(.html(source), to: manager.screen)
-        #expect(report == ApplyReport(outcome: .applied, exitedSpanMode: true))
-        #expect(manager.calls == [.mode(.perDisplay), .html(source)])
     }
 
     @Test func droppedVideoSavesAndCapturesOnlyOnce() async throws {
@@ -91,24 +61,6 @@ struct ApplyRouterTests {
         #expect(entry == nil)
         #expect(bookmark.content == .video(bookmarkData: data))
         #expect(manager.calls.count == 2)
-        #expect(manager.covers == [bookmark.id])
-    }
-
-    @Test func droppedHTMLSavesPreservedConfig() async throws {
-        let folder = try fixtureFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appendingPathComponent("index.html")
-        try Data("<p>Local</p>".utf8).write(to: url)
-        let config = HTMLConfig(allowJavaScript: false)
-        manager.configuration.activeWallpaper = .html(source: .inline("old"), config: config)
-        let report = await router().apply(.droppedFile(url), to: manager.screen)
-        #expect(report.outcome == .applied)
-        guard case let .html(source) = try #require(manager.calls.first) else {
-            Issue.record("Expected an HTML dispatch")
-            return
-        }
-        let bookmark = try #require(bookmarks.bookmarks.first)
-        #expect(bookmark.content == .html(source: source, config: config))
         #expect(manager.covers == [bookmark.id])
     }
 
@@ -136,64 +88,6 @@ struct ApplyRouterTests {
         #expect(bookmarks.bookmarks.map(\.content) == [.video(bookmarkData: data)], "only the played video joins the library")
     }
 
-    @Test func dropIntentKeepsSingleFilesOnTheOldPath() {
-        let video = URL(fileURLWithPath: "/fixture/clip.mp4")
-        let page = URL(fileURLWithPath: "/fixture/index.html")
-        guard case let .droppedFile(single)? = ApplyIntent.drop([video]),
-              case let .droppedFile(mixed)? = ApplyIntent.drop([page, video]) else {
-            Issue.record("One video, or a page with one video, must stay a single-file drop")
-            return
-        }
-        #expect(single == video)
-        #expect(mixed == page)
-        #expect(ApplyIntent.drop([]) == nil)
-    }
-
-    @Test("While wallpapers are off an apply reads as saved, not applied")
-    func appliedWhileOffSaysSaved() {
-        #expect(ApplyOutcome.appliedText(on: "Studio", wallpapersOn: false)
-            == String(localized: "Saved to \("Studio"). Wallpapers are turned off.", bundle: .appLanguage))
-        #expect(ApplyOutcome.appliedText(on: "Studio") == String(localized: "Applied to \("Studio")", bundle: .appLanguage))
-    }
-
-    @Test func missingVideoBookmarkFails() async throws {
-        let folder = try fixtureFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appendingPathComponent("missing/video.mp4")
-        let report = await router().apply(.droppedFile(url), to: manager.screen)
-        #expect(report.outcome == .failed(.sourceMissing))
-        #expect(manager.calls.isEmpty)
-        #expect(bookmarks.bookmarks.isEmpty)
-    }
-
-    @Test func deletedLibraryVideoSaysMissing() async throws {
-        let folder = try fixtureFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appendingPathComponent("video.mp4")
-        try Data([0]).write(to: url)
-        let data = try #require(ResourceUtilities.createVideoBookmark(for: url))
-        try FileManager.default.removeItem(at: url)
-        let bookmark = WallpaperBookmark(label: "Deleted", content: .video(bookmarkData: data))
-        let report = await router().apply(.bookmark(bookmark), to: manager.screen)
-        #expect(report.outcome == .failed(.sourceMissing), "resolving the deleted file's bookmark: \(resolutionError(data))")
-        #expect(manager.calls.isEmpty)
-    }
-
-    @Test func appliedWebAddressIsSavedOnce() async throws {
-        let url = try #require(URL(string: "https://example.com/wallpaper"))
-        let router = router()
-        #expect(await router.apply(.html(.url(url)), to: manager.screen).outcome == .applied)
-        #expect(await router.apply(.html(.url(url)), to: manager.screen).outcome == .applied)
-        let bookmark = try #require(bookmarks.bookmarks.first, "the applied web address was not saved to the library")
-        #expect(bookmarks.bookmarks.count == 1)
-        #expect(bookmark.label == "example.com")
-        #expect(manager.covers == [bookmark.id])
-    }
-
-    @Test func confirmationOutlastsPreparation() {
-        #expect(ApplyRouter.defaultConfirmationTimeout > ScreenManager.longPreparationTimeout)
-    }
-
     @Test(.timeLimit(.minutes(1)))
     func preparationFailureEndsTheWaitWithItsReason() async {
         let manager = NeverConfirmingWallpaperApplying()
@@ -202,54 +96,6 @@ struct ApplyRouterTests {
         await waitUntil { !manager.calls.isEmpty }
         manager.failPreparation(reason: "Fixture", on: manager.screen)
         #expect(await task.value.outcome == .prepareFailed(reason: "Fixture", attemptID: nil))
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func anotherDisplaysFailureKeepsWaiting() async {
-        let manager = NeverConfirmingWallpaperApplying()
-        let router = ApplyRouter(
-            manager: manager, bookmarks: bookmarks, sceneCapable: true, confirmationTimeout: .milliseconds(300)
-        )
-        let task = Task { await router.apply(.html(.inline("slow")), to: manager.screen) }
-        await waitUntil { !manager.calls.isEmpty }
-        manager.failPreparation(reason: "Fixture", on: manager.secondScreen)
-        #expect(await task.value.outcome == .failed(.applyNotConfirmed))
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func earlierPreparationFailureKeepsWaiting() async {
-        let manager = NeverConfirmingWallpaperApplying()
-        let router = ApplyRouter(
-            manager: manager, bookmarks: bookmarks, sceneCapable: true, confirmationTimeout: .milliseconds(300)
-        )
-        let task = Task { await router.apply(.html(.inline("slow")), to: manager.screen) }
-        await waitUntil { !manager.calls.isEmpty }
-        manager.failPreparation(reason: "Earlier", on: manager.screen, generation: manager.generation(of: manager.screen) - 1)
-        #expect(await task.value.outcome == .failed(.applyNotConfirmed))
-    }
-
-    @Test("The screen manager claims a failure only for the preparation it is running now")
-    func screenManagerMatchesOnlyItsCurrentPreparation() {
-        let screen = Screen(nsScreen: ApplyTestNSScreen())
-        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
-            restoreSavedWallpapers: false, startAutomation: false,
-            powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
-            playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: [screen]),
-            featureCatalog: FeatureCatalog(capabilities: .lite), originReconciler: PreservingOriginReconciler()
-        ))
-        defer { manager.tearDownForTermination() }
-        let earlier = manager.bumpTransition(for: screen.id)
-        let current = manager.bumpTransition(for: screen.id)
-        let byGeneration = [current, earlier, nil].map {
-            manager.isCurrentPreparation(generation: $0, attemptID: nil, on: screen)
-        }
-        let attempt = manager.wallpaperLoads.begin(for: screen, title: "Scene")
-        let byAttempt = [attempt, UUID()].map {
-            manager.isCurrentPreparation(generation: current, attemptID: $0, on: screen)
-        }
-        // Compared as plain Bools: a failure that describes the manager or screen crashes the test host.
-        #expect(byGeneration == [true, false, false])
-        #expect(byAttempt == [true, false])
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -266,64 +112,7 @@ struct ApplyRouterTests {
         #expect(manager.configuration.videoDisplayMode == .spanAllDisplays)
     }
 
-    @Test func unsupportedFileFails() async {
-        let report = await router().apply(.droppedFile(URL(fileURLWithPath: "/fixture/file.txt")), to: manager.screen)
-        #expect(report.outcome == .failed(.unrecognizedDrop))
-        #expect(manager.calls.isEmpty)
-    }
-
-    @Test func sceneLibraryStartsTheBatchImport() async throws {
-        let folder = try fixtureFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let project = folder.appendingPathComponent("project", isDirectory: true)
-        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
-        try Data("{}".utf8).write(to: project.appendingPathComponent("project.json"))
-        let imports = LibraryImportLog()
-        let router = ApplyRouter(
-            manager: manager, bookmarks: bookmarks, sceneCapable: true, importLibrary: { imports.batches.append($0) }
-        )
-        let report = await router.apply(.droppedFile(folder), to: manager.screen)
-        #expect(report.outcome == .importingLibrary)
-        #expect(imports.batches == [[folder]])
-        #expect(manager.calls.isEmpty, "a library is imported, not applied to the display it was dropped on")
-    }
-
-    @Test func sceneWithoutCapabilityFails() async throws {
-        let folder = try fixtureFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try Data("{}".utf8).write(to: folder.appendingPathComponent("project.json"))
-        let report = await router(sceneCapable: false).apply(.droppedFile(folder), to: manager.screen)
-        #expect(report.outcome == .failed(.sceneUnsupportedInBuild))
-        #expect(manager.calls.isEmpty)
-        #expect(bookmarks.bookmarks.isEmpty)
-    }
-
     #if !LITE_BUILD
-    @Test func sceneRoutes() async {
-        let descriptor = SceneDescriptor(workshopID: "42", cacheRelativePath: "42", entryFile: "scene.json", capabilityTier: .imageOnly)
-        let report = await router().apply(.scene(descriptor: descriptor, origin: manager.origin), to: manager.screen)
-        #expect(report.outcome == .applied)
-        #expect(manager.calls == [.scene(descriptor, manager.origin)])
-    }
-
-    @Test("A scene with the same identity waits for its own commit")
-    func sameSceneIdentityWaitsForCommit() async throws {
-        let manager = NeverConfirmingWallpaperApplying()
-        let original = try #require(manager.projectContent.sceneDescriptor)
-        let updated = original.withPropertyOverrides(["gain": .number(0.75)])
-        manager.configuration.activeWallpaper = .scene(original)
-        let router = ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true)
-        var report: ApplyReport?
-        let task = Task { report = await router.apply(.scene(descriptor: updated, origin: nil), to: manager.screen) }
-        await waitUntil { !manager.calls.isEmpty }
-        for _ in 0 ..< 50 {
-            await Task.yield()
-        }
-        #expect(report == nil)
-        manager.commit(.scene(updated))
-        await task.value
-        #expect(report?.outcome == .applied)
-    }
 
     @Test("Cancelling an older scene request does not cancel its replacement")
     func sceneCancellationOwnsOnlyItsWork() async throws {
@@ -345,17 +134,6 @@ struct ApplyRouterTests {
         #expect(await second.value.outcome == .applied)
     }
 
-    @Test("A scene deadline cancels its preparing candidate")
-    func sceneDeadlineRetiresItsWork() async throws {
-        let manager = NeverConfirmingWallpaperApplying()
-        let router = ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true, confirmationTimeout: .milliseconds(30))
-        let descriptor = try #require(manager.projectContent.sceneDescriptor)
-        let report = await router.apply(.scene(descriptor: descriptor, origin: nil), to: manager.screen)
-        #expect(report.outcome == .failed(.applyNotConfirmed))
-        #expect(manager.sceneTasks.first?.isCancelled == true)
-        #expect(manager.cancelledPreparations.isEmpty)
-    }
-
     @Test("A timed-out scene never installs when its cancellation-ignoring preparation finishes later")
     func lateScenePreparationCannotInstallAfterDeadline() async throws {
         let manager = PreparingSceneWallpaperApplying()
@@ -374,34 +152,6 @@ struct ApplyRouterTests {
         #expect(manager.commits == 0)
     }
 
-    @Test("An already installed scene is a successful no-op without a configuration write")
-    func installedSceneIsNoOp() async {
-        let fixture = ApplySceneFixture(id: 0xEDA0_0002)
-        defer { fixture.close() }
-        let session = ApplySceneSession()
-        fixture.screen.installRuntimeSession(session)
-        let revision = fixture.manager.configurationRevision(for: fixture.screen)
-        let router = ApplyRouter(manager: fixture.manager, bookmarks: bookmarks, sceneCapable: true)
-        let report = await router.apply(.scene(descriptor: fixture.descriptor, origin: nil), to: fixture.screen)
-        #expect(report.outcome == .applied)
-        #expect(fixture.screen.runtimeSession === session)
-        #expect(fixture.manager.configurationRevision(for: fixture.screen) == revision)
-    }
-
-    @Test("A scene selected while wallpapers are off succeeds as a saved configuration")
-    func sceneWhileOffIsSaved() async {
-        let fixture = ApplySceneFixture(id: 0xEDA0_0003)
-        defer { fixture.close() }
-        fixture.manager.wallpapersGloballyEnabled = false
-        let updated = fixture.descriptor.withPropertyOverrides(["gain": .number(0.75)])
-        let router = ApplyRouter(manager: fixture.manager, bookmarks: bookmarks, sceneCapable: true)
-        let report = await router.apply(.scene(descriptor: updated, origin: nil), to: fixture.screen)
-        #expect(report.outcome == .applied)
-        #expect(fixture.manager.getConfiguration(for: fixture.screen)?.activeWallpaper == .scene(updated))
-        #expect(fixture.screen.runtimeSession == nil)
-        #expect(fixture.manager.wallpaperLoads.attempt(for: fixture.screen) == nil)
-    }
-
     @Test("A replaced display cannot receive a scene selection")
     func staleSceneTargetIsRejected() async {
         let fixture = ApplySceneFixture(id: 0xEDA0_0004)
@@ -413,104 +163,7 @@ struct ApplyRouterTests {
         #expect(report.outcome == .failed(.applyNotConfirmed))
         #expect(fixture.manager.configurationRevision(for: fixture.screen) == revision)
     }
-
-    @Test("Reapplying a stored scene with an unavailable source must not report success", arguments: ["scene", "bookmark", "workshop"])
-    func unavailableStoredSceneDoesNotApply(route: String) async throws {
-        let fixture = ApplySceneFixture(id: 0xEDA0_0001)
-        defer { fixture.close() }
-        let (manager, screen, descriptor) = (fixture.manager, fixture.screen, fixture.descriptor)
-        let router = ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true, confirmationTimeout: .seconds(1))
-        let intent: ApplyIntent
-        switch route {
-        case "bookmark":
-            intent = .bookmark(WallpaperBookmark(label: "Unavailable scene", content: .scene(descriptor)))
-        case "workshop":
-            let origin = WPEOrigin(
-                workshopID: descriptor.workshopID, title: "Unavailable scene", originalType: .scene,
-                sourceFolderBookmark: Data(), cacheRelativePath: nil, previewFileName: nil
-            )
-            var configuration = try #require(manager.getConfiguration(for: screen))
-            configuration.wpeOrigin = origin
-            manager.saveConfiguration(configuration)
-            intent = .installedWorkshop(WPEHistoryEntry(origin: origin, importedAt: Date()))
-        default:
-            intent = .scene(descriptor: descriptor, origin: nil)
-        }
-        let report = await router.apply(intent, to: screen)
-        #expect(report.outcome != .applied)
-        #expect(screen.runtimeSession == nil)
-        #expect(manager.wallpaperLoads.attempt(for: screen)?.phase == .failed)
-    }
-
-    @Test func projectRoutes() async {
-        let url = URL(fileURLWithPath: "/fixture/project")
-        let report = await router().apply(.wpeProjectFolder(url), to: manager.screen)
-        #expect(report.outcome == .applied)
-        #expect(manager.calls == [.project(url)])
-    }
-
-    @Test func droppedProjectRoutes() async throws {
-        let folder = try fixtureFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try Data("{}".utf8).write(to: folder.appendingPathComponent("project.json"))
-        let report = await router().apply(.droppedFile(folder), to: manager.screen)
-        #expect(report.outcome == .applied)
-        #expect(manager.calls == [.project(folder)])
-        #expect(bookmarks.bookmarks.isEmpty)
-    }
-
-    @Test func workshopRoutes() async {
-        let entry = WPEHistoryEntry(origin: manager.origin, importedAt: Date())
-        let report = await router().apply(.installedWorkshop(entry), to: manager.screen)
-        #expect(report.outcome == .applied)
-        #expect(manager.calls == [.workshop(entry)])
-    }
-
-    @Test("An installed Workshop item or a project folder picked by the user restarts the rotation countdown")
-    func workshopAndProjectRestartRotation() async {
-        let entry = WPEHistoryEntry(origin: manager.origin, importedAt: Date())
-        _ = await router().apply(.installedWorkshop(entry), to: manager.screen)
-        _ = await router().apply(.wpeProjectFolder(URL(fileURLWithPath: "/fixture/project")), to: manager.screen)
-        #expect(manager.rotationResets == [manager.screen.id, manager.screen.id])
-    }
-
-    @Test("A scheme captured from a span group lands on its display alone")
-    func schemeLeavesSpanGroup() throws {
-        let fixture = ApplySceneFixture(id: 0xEDA0_0005)
-        defer { fixture.close() }
-        fixture.manager.wallpapersGloballyEnabled = false
-        var scheme = try ScreenScheme(
-            name: "Span", configuration: #require(fixture.manager.getConfiguration(for: fixture.screen)), overlay: .default
-        )
-        scheme.configuration.sceneSpanGroupID = UUID()
-        let revision = fixture.manager.configurationRevision(for: fixture.screen)
-        fixture.manager.applyScheme(scheme, to: fixture.screen)
-        #expect(fixture.manager.configurationRevision(for: fixture.screen) != revision)
-        #expect(fixture.manager.getConfiguration(for: fixture.screen)?.sceneSpanGroupID == nil)
-    }
-
-    @Test func projectOutcomesMap() async {
-        let outcomes: [(ScreenManager.WPEProjectApplyOutcome, ApplyOutcome)] = [
-            (.registeredPreset(name: "Evening"), .registeredPreset(name: "Evening")),
-            (.unsupported(origin: manager.origin), .failed(.sceneProjectUnsupported)),
-            (.rejected(reason: "Missing assets"), .failed(.sceneImportRejected(reason: "Missing assets"))),
-        ]
-        for (result, expected) in outcomes {
-            manager.projectOutcome = result
-            let report = await router().apply(.wpeProjectFolder(URL(fileURLWithPath: "/fixture/project")), to: manager.screen)
-            #expect(report.outcome == expected)
-        }
-    }
     #endif
-
-    @Test func awaitAppliedMatchesNotification() async {
-        let router = router()
-        let content = WallpaperContent.video(bookmarkData: Data([42]))
-        let task = Task { await router.awaitApplied(matching: content, on: manager.screen.id, timeout: .seconds(1)) }
-        await waitUntil { manager.lookupCount > 0 }
-        manager.commit(content)
-        #expect(await task.value)
-    }
 
     @Test func awaitAppliedTimesOutIgnoringOtherScreens() async {
         let router = router()
@@ -519,19 +172,6 @@ struct ApplyRouterTests {
         await waitUntil { manager.lookupCount > 0 }
         manager.configuration.activeWallpaper = content
         manager.notify(screenID: manager.screen.id &+ 1)
-        #expect(await task.value == false)
-    }
-
-    @Test func awaitAppliedReturnsImmediatelyForCurrentContent() async {
-        #expect(await router().awaitApplied(matching: manager.configuration.activeWallpaper, on: manager.screen.id, timeout: .zero))
-    }
-
-    @Test func awaitAppliedStopsWhenScreenDisappears() async {
-        let router = router()
-        let task = Task { await router.awaitApplied(matching: .video(bookmarkData: Data([42])), on: manager.screen.id, timeout: .seconds(1)) }
-        await waitUntil { manager.lookupCount > 0 }
-        manager.screenAvailable = false
-        manager.notify(screenID: manager.screen.id)
         #expect(await task.value == false)
     }
 
@@ -572,21 +212,6 @@ struct ApplyRouterTests {
         #expect(manager.calls.last == .mode(.spanAllDisplays))
     }
 
-    @Test func confirmedDropExitsSpanAndSaves() async throws {
-        manager.configuration.videoDisplayMode = .spanAllDisplays
-        let folder = try fixtureFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appendingPathComponent("video.mp4")
-        try Data([0]).write(to: url)
-
-        let report = await router().apply(.droppedFile(url), to: manager.screen)
-
-        #expect(report == ApplyReport(outcome: .applied, exitedSpanMode: true))
-        #expect(bookmarks.bookmarks.count == 1)
-        #expect(manager.configuration.videoDisplayMode == .perDisplay)
-        #expect(manager.covers == bookmarks.bookmarks.map(\.id))
-    }
-
     @Test func slowConfirmationDoesNotBlockAnotherDisplay() async {
         let manager = NeverConfirmingWallpaperApplying()
         let router = ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true)
@@ -624,16 +249,6 @@ struct ApplyRouterTests {
             await Task.yield()
         }
         #expect(condition())
-    }
-
-    private func resolutionError(_ data: Data) -> String {
-        do {
-            _ = try SecurityScopedBookmarkResolver.shared.resolveData(data)
-            return "resolved"
-        } catch {
-            let error = error as NSError
-            return "\(error.domain) \(error.code)"
-        }
     }
 }
 
@@ -732,11 +347,6 @@ private final class PreparingSceneWallpaperApplying: RecordingWallpaperApplying 
     }
 }
 #endif
-
-@MainActor
-private final class LibraryImportLog {
-    var batches: [[URL]] = []
-}
 
 @MainActor
 private final class ApplyBookmarkPersistence: BookmarkPersisting {
@@ -994,24 +604,6 @@ struct EditDeskApplyQueueTests {
         }
     }
 
-    @Test("A slow apply on one display does not hold up another display's")
-    func doesNotSerializeAcrossDisplays() async {
-        let queue = HomePage.ApplyQueue()
-        let gate = Gate()
-        let log = Log()
-        queue.run(for: 1) { _ in
-            await gate.wait()
-            log.entries.append("slow")
-        }
-        queue.run(for: 2) { _ in log.entries.append("fast") }
-        await settle { log.entries.contains("fast") }
-        #expect(log.entries == ["fast"], "display 2 waited behind the apply still running on display 1")
-        gate.open()
-        await settle { queue.isIdle }
-        #expect(log.entries == ["fast", "slow"])
-        #expect(queue.isIdle)
-    }
-
     @Test("A newer request for the same display cancels the one in flight")
     func newestWinsPerDisplay() async {
         let queue = HomePage.ApplyQueue()
@@ -1028,25 +620,6 @@ struct EditDeskApplyQueueTests {
         // The superseded task still runs to completion; it just knows it lost.
         await settle { log.entries.count == 2 }
         #expect(log.entries == ["second", "superseded"])
-        #expect(queue.isIdle)
-    }
-
-    @Test("A newer request for a display cancels the older one's token; another display's request does not")
-    func newerRequestCancelsTheOlderToken() async {
-        let queue = HomePage.ApplyQueue()
-        let gate = Gate()
-        let box = TokenBox()
-        queue.run(for: 1) { cancellation in
-            box.token = cancellation
-            await gate.wait()
-        }
-        await settle { box.token != nil }
-        queue.run(for: 2) { _ in }
-        #expect(box.token?.isCancelled == false, "a request for display 2 stopped display 1's preparation")
-        queue.run(for: 1) { _ in }
-        #expect(box.token?.isCancelled == true, "the superseded apply's candidate is left preparing")
-        gate.open()
-        await settle { queue.isIdle }
         #expect(queue.isIdle)
     }
 

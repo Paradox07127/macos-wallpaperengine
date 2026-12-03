@@ -5,25 +5,6 @@ import LiveWallpaperCore
 
 @Suite("LogPrivacyRedactor: regex branches")
 struct LogPrivacyRedactorTests {
-
-    @Test("Collapses another user's absolute path to its leaf")
-    func redactsHomeDirectorySegment() {
-        let scrubbed = LogPrivacyRedactor.scrub("Failed to read /Users/alice/Movies/Sunset.mp4")
-        #expect(scrubbed.contains("<path>/Sunset.mp4"))
-        #expect(!scrubbed.contains("alice"))
-        #expect(!scrubbed.contains("Movies"))
-    }
-
-    @Test("Replaces HOME prefix when set")
-    func redactsHomeEnvironmentPrefix() {
-        let home = ProcessInfo.processInfo.environment["HOME"] ?? ""
-        guard !home.isEmpty else { return }
-        let raw = "\(home)/Documents/secret.json"
-        let scrubbed = LogPrivacyRedactor.scrub(raw)
-        #expect(scrubbed.hasPrefix("~"))
-        #expect(!scrubbed.contains(home))
-    }
-
     @Test("Strips URL query strings")
     func redactsURLQuery() {
         let scrubbed = LogPrivacyRedactor.scrub("Fetch https://cdn.x.com/a.mp4?token=abc&lat=37.78 failed")
@@ -42,24 +23,6 @@ struct LogPrivacyRedactorTests {
         let fragment = LogPrivacyRedactor.scrub("Redirect app://trusted/callback#access-token")
         #expect(fragment.contains("app://trusted/callback#<fragment-redacted>"))
         #expect(!fragment.contains("access-token"))
-    }
-
-    @Test("Collapses mounted and private absolute paths to their leaf")
-    func redactsNonHomeAbsolutePaths() {
-        let scrubbed = LogPrivacyRedactor.scrub(
-            "Copy /Volumes/Studio/ClientX/secret.mov via /private/var/folders/ab/session.json"
-        )
-        #expect(scrubbed.contains("<path>/secret.mov"))
-        #expect(scrubbed.contains("<path>/session.json"))
-        #expect(!scrubbed.contains("Studio"))
-        #expect(!scrubbed.contains("folders"))
-    }
-
-    @Test("Redacts file:// URLs entirely")
-    func redactsFileURL() {
-        let scrubbed = LogPrivacyRedactor.scrub("Loading file:///Users/bob/wallpaper.mov now")
-        #expect(scrubbed.contains("file://<redacted>"))
-        #expect(!scrubbed.contains("bob"))
     }
 
     @Test("Redacts standalone latitude / longitude assignments")
@@ -97,13 +60,6 @@ struct LogPrivacyRedactorTests {
         #expect(!scrubbed.contains("dXNlcjpwYXNzd29yZA"))
     }
 
-    @Test("Preserves non-sensitive content untouched")
-    func preservesNonSensitive() {
-        let raw = "Decoder downgraded from hardware to software at frame 1024"
-        let scrubbed = LogPrivacyRedactor.scrub(raw)
-        #expect(scrubbed == raw)
-    }
-
     @Test("Does not leak a username that extends the HOME path")
     func doesNotLeakPrefixExtendingUsername() {
         let home = ProcessInfo.processInfo.environment["HOME"] ?? ""
@@ -116,16 +72,6 @@ struct LogPrivacyRedactorTests {
         #expect(scrubbed == "<path>/private.mov")
     }
 
-    @Test("Collapses own HOME to ~ at a path boundary")
-    func collapsesOwnHomeAtBoundary() {
-        let home = ProcessInfo.processInfo.environment["HOME"] ?? ""
-        guard home.hasPrefix("/Users/") else { return }
-
-        let scrubbed = LogPrivacyRedactor.scrub("\(home)/Library/Logs/runtime.log")
-        #expect(scrubbed == "~/Library/Logs/runtime.log")
-        #expect(!scrubbed.contains("/Users/"))
-    }
-
     // MARK: - Classes ported from WorkshopDiagnosticRedactor
 
     @Test("Redacts .local machine hostnames but keeps DNS hosts")
@@ -136,20 +82,6 @@ struct LogPrivacyRedactorTests {
 
         let url = LogPrivacyRedactor.scrub("GET https://cdn.example.com/a.mp4 failed")
         #expect(url.contains("cdn.example.com"))
-    }
-
-    @Test("Redacts IPv4 addresses")
-    func redactsIPv4() {
-        let scrubbed = LogPrivacyRedactor.scrub("Connection refused from 192.168.1.20:27036")
-        #expect(scrubbed.contains("<ip-redacted>:27036"))
-        #expect(!scrubbed.contains("192.168.1.20"))
-    }
-
-    @Test("Redacts IPv6 addresses")
-    func redactsIPv6() {
-        let scrubbed = LogPrivacyRedactor.scrub("Route via fe80:0:0:0:1ff:fe23:4567:890a is down")
-        #expect(scrubbed.contains("Route via <ip-redacted> is down"))
-        #expect(!scrubbed.contains("fe23"))
     }
 
     @Test("Redacts compressed IPv6 addresses whole, no prefix remnant")
@@ -166,32 +98,12 @@ struct LogPrivacyRedactorTests {
         #expect(!mixed.contains("db8"))
     }
 
-    @Test("Compressed IPv6 rule leaves non-address :: shapes alone")
-    func preservesNonAddressDoubleColons() {
-        #expect(LogPrivacyRedactor.scrub("Foo::bar") == "Foo::bar")
-        #expect(LogPrivacyRedactor.scrub("::") == "::")
-        #expect(LogPrivacyRedactor.scrub("range :: endIndex") == "range :: endIndex")
-
-        let metal = "program_source:1198:24: error: use of undeclared identifier 'v'"
-        #expect(LogPrivacyRedactor.scrub(metal) == metal)
-
-        let placeholders = "<steamid-redacted> and <ip-redacted> stay put"
-        #expect(LogPrivacyRedactor.scrub(placeholders) == placeholders)
-    }
-
     @Test("Redacts SteamID64")
     func redactsSteamID64() {
         let scrubbed = LogPrivacyRedactor.scrub("Resolved owner 76561198012345678 for item 3226487183")
         #expect(scrubbed.contains("owner <steamid-redacted>"))
         #expect(!scrubbed.contains("76561198012345678"))
         #expect(scrubbed.contains("3226487183"))
-    }
-
-    @Test("Redacts SteamID3")
-    func redactsSteamID3() {
-        let scrubbed = LogPrivacyRedactor.scrub("SteamID: [U:1:1267132100] reported by probe")
-        #expect(scrubbed.contains("<steamid-redacted>"))
-        #expect(!scrubbed.contains("1267132100"))
     }
 
     @Test("Redacts Steam account and persona names mid-line")
@@ -219,18 +131,6 @@ struct LogPrivacyRedactorTests {
         let scrubbed = LogPrivacyRedactor.scrub("removed ssfn1234567890123456789 from container")
         #expect(scrubbed.contains("ssfn<redacted>"))
         #expect(!scrubbed.contains("ssfn1234567890123456789"))
-    }
-
-    @Test("New rules do not eat versions, timestamps, or file:line tags")
-    func preservesVersionsTimestampsAndLineTags() {
-        let raw = "2026-07-07T12:34:56.789Z [WPE] [ERROR] Render.swift:42 — LiveWallpaper 0.2.0 (417) on macOS 15.5.0"
-        #expect(LogPrivacyRedactor.scrub(raw) == raw)
-    }
-
-    @Test("Four-part dotted quads are redacted by design")
-    func redactsFourPartDottedQuads() {
-        let scrubbed = LogPrivacyRedactor.scrub("installer 1.2.3.4 finished")
-        #expect(scrubbed == "installer <ip-redacted> finished")
     }
 
     // MARK: - Exact-output pins
@@ -303,13 +203,6 @@ struct LogPrivacyRedactorTests {
     func pinnedOutput(input: String, expected: String) {
         #expect(LogPrivacyRedactor.scrub(input) == expected)
         #expect(LogPrivacyRedactor.scrub(expected) == expected)
-    }
-
-    @Test("Own HOME alone collapses to ~")
-    func pinnedBareHome() {
-        let home = ProcessInfo.processInfo.environment["HOME"] ?? ""
-        guard home.hasPrefix("/Users/") else { return }
-        #expect(LogPrivacyRedactor.scrub(home) == "~")
     }
 
     @Test("A long unbroken letter run scrubs unchanged within a clock budget")

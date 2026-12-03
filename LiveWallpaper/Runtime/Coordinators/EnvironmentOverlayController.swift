@@ -100,10 +100,6 @@ final class EnvironmentOverlayController {
     }
 
     #if DEBUG
-    func debugWindowLevel(screenID: CGDirectDisplayID) -> Int? {
-        hosts[screenID]?.window.level.rawValue
-    }
-
     func debugWindowFrame(screenID: CGDirectDisplayID) -> NSRect? {
         hosts[screenID].map { TestHostWindowParking.logicalFrame($0.window) }
     }
@@ -122,10 +118,6 @@ final class EnvironmentOverlayController {
 
     func debugWindowSharingType(screenID: CGDirectDisplayID) -> NSWindow.SharingType? {
         hosts[screenID]?.window.sharingType
-    }
-
-    func debugWindowCanHide(screenID: CGDirectDisplayID) -> Bool? {
-        hosts[screenID]?.window.canHide
     }
     #endif
 

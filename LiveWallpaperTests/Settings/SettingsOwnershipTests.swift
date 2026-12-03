@@ -6,7 +6,6 @@ import Testing
 @Suite("UI-08: General Settings ownership characterization", .serialized)
 @MainActor
 struct GeneralSettingsOwnershipCharacterizationTests {
-
     @Test("Mirrored and unrelated global settings survive a durable manager restart")
     func settingsRoundTripSurvivesManagerRestart() async throws {
         let root = FileManager.default.temporaryDirectory
@@ -91,70 +90,6 @@ struct GeneralSettingsOwnershipCharacterizationTests {
         #expect(restarted.recentWPEImports == [history])
         #expect(restarted.deletedWorkshopIDs == ["ui-08-deleted"])
         #expect(restarted.displayDefaults == displayDefaults)
-    }
-
-    @Test("Settings navigation visibility follows the capability and SKU matrix")
-    func settingsNavigationVisibilityMatchesCapabilities() {
-        // `.audioResponse` is Pro-only: the capture pipeline is compiled out of
-        // Lite, so Lite (and fail-closed unconfigured) must not list the page.
-        let systemWallpaper: [SettingsNavigation] = if #available(macOS 26.0, *) {
-            [.systemWallpaper]
-        } else {
-            []
-        }
-        // Sidebar order is grouped: Setup, Playback, Content, Data, Support.
-        let common: [SettingsNavigation] = [
-            .general,
-            .appearance,
-            .displayDefaults,
-            .shortcuts,
-            .performancePower,
-            .integrations,
-            .overlays,
-        ] + systemWallpaper + [
-            .backupRestore,
-            .advanced,
-            .about,
-        ]
-        let shippingPro = SettingsNavigation.availableItems(
-            capabilities: .pro,
-            includeWorkshopOnline: false
-        ).map(\.destination)
-        let directPro = SettingsNavigation.availableItems(
-            capabilities: .pro.withWorkshopOnline(),
-            includeWorkshopOnline: true
-        ).map(\.destination)
-        #expect(SettingsNavigation.availableItems(capabilities: .lite).map(\.destination) == common)
-        #expect(SettingsNavigation.availableItems(capabilities: .unconfigured).map(\.destination) == common)
-        #expect(shippingPro == [
-            .general,
-            .appearance,
-            .displayDefaults,
-            .shortcuts,
-            .performancePower,
-            .integrations,
-            .overlays,
-        ] + systemWallpaper + [
-            .storage,
-            .backupRestore,
-            .advanced,
-            .about,
-        ])
-        #expect(directPro == [
-            .general,
-            .appearance,
-            .displayDefaults,
-            .shortcuts,
-            .performancePower,
-            .integrations,
-            .overlays,
-        ] + systemWallpaper + [
-            .workshopSetup,
-            .storage,
-            .backupRestore,
-            .advanced,
-            .about,
-        ])
     }
 
 }

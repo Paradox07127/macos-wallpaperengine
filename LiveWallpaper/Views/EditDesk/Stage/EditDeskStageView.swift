@@ -1651,17 +1651,6 @@ final class EditDeskStageView: NSView, EditDeskStageEngine {
         startDisplayLinkIfNeeded()
     }
 
-    /// Parks the pointer without an `NSEvent`, so a test can move the row under a still pointer.
-    func setPointerForTesting(_ point: CGPoint) {
-        pointer = point
-        resolveHover()
-        withoutActions { render() }
-    }
-
-    var cardWindowForTesting: Range<Int> {
-        cardWindow
-    }
-
     /// Hover belongs to a point on screen, not to a card id. The row scrolls and springs under a
     /// still pointer, so re-resolving only on `mouseMoved` leaves the wave on a card that has
     /// already slid away.
@@ -2242,10 +2231,6 @@ final class EditDeskStageView: NSView, EditDeskStageEngine {
     /// Every `shake(display:)`, in order; the shake itself leaves nothing a test can read once it settles.
     private(set) var debugShakenDisplays: [StageDisplay.ID] = []
 
-    var debugFlightHomes: [StageDisplay.ID: CGRect] {
-        flights.mapValues(\.home)
-    }
-
     var debugFocusedCardIndex: Int? {
         focusedCardIndex
     }
@@ -2262,25 +2247,8 @@ final class EditDeskStageView: NSView, EditDeskStageEngine {
         cardFocusRing
     }
 
-    var debugStaggerToGrid: Bool {
-        staggerToGrid
-    }
-
     var debugDragging: Bool {
         dragging
-    }
-
-    /// Where the row is heading, which is not where it is while the spring is still flying.
-    var debugRowTarget: Double {
-        row.target
-    }
-
-    var debugArrangementLayer: CALayer {
-        arrangementLayer
-    }
-
-    var debugShelfLayer: CALayer {
-        shelfLayer
     }
 
     var debugNeedsDisplayLink: Bool {

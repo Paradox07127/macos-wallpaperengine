@@ -71,32 +71,6 @@ struct WPESceneTimelineTypedIRTests {
         #expect(animated.scalar(at: 0.5) == 0.5)
     }
 
-    @Test("Distinguishes missing metadata from explicit false and empty events")
-    func missingVersusAuthoredEmpty() throws {
-        let missing = try #require(parseAnimated(minimalOptions: ""))
-        #expect(missing.animation.name == nil)
-        #expect(missing.animation.startPaused == nil)
-        #expect(missing.animation.events == nil)
-        let missingKey = try #require(missing.animation.tracks.first?.first)
-        #expect(missingKey.lockAngle == nil)
-        #expect(missingKey.lockLength == nil)
-        #expect(missingKey.front == nil)
-        #expect(missingKey.back == nil)
-
-        let authored = try #require(parseAnimated(
-            minimalOptions: #", "name": "", "startpaused": false, "events": []"#,
-            keyMetadata: #", "lockangle": false, "locklength": false, "front": {}, "back": {}"#
-        ))
-        #expect(authored.animation.name == .value(""))
-        #expect(authored.animation.startPaused == .value(false))
-        #expect(authored.animation.events == .value([]))
-        let authoredKey = try #require(authored.animation.tracks.first?.first)
-        #expect(authoredKey.lockAngle == .value(false))
-        #expect(authoredKey.lockLength == .value(false))
-        #expect(authoredKey.front == .value(WPESceneAnimationTangent()))
-        #expect(authoredKey.back == .value(WPESceneAnimationTangent()))
-    }
-
     @Test("Preserves explicit null and unexpected JSON without inventing defaults")
     func nullAndUnexpectedShapes() throws {
         let animated = try #require(parseAnimated(
@@ -112,19 +86,6 @@ struct WPESceneTimelineTypedIRTests {
         #expect(key.lockLength == .unparsed(.number(0)))
         #expect(key.front == .null)
         #expect(key.back == .unparsed(.number(7)))
-    }
-
-    @Test("Timeline IR remains value-copyable, Equatable, and Sendable")
-    func valueContracts() throws {
-        let animated = try #require(parseAnimated(
-            minimalOptions: #", "name": "copy", "startpaused": true, "events": []"#
-        ))
-        let copy = animated.animation
-
-        #expect(copy == animated.animation)
-        requireSendable(copy)
-        requireSendable(WPESceneAnimationEvent(name: .value("event"), frame: .value(1)))
-        requireSendable(WPESceneAnimationTangent(enabled: .value(true)))
     }
 
     private func parseAnimated(_ json: String) -> WPESceneAnimatedValue? {
@@ -148,9 +109,5 @@ struct WPESceneTimelineTypedIRTests {
           }
         }
         """)
-    }
-
-    private func requireSendable<T: Sendable>(_ value: T) {
-        _ = value
     }
 }

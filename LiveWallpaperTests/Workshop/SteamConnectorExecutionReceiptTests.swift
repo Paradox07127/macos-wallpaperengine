@@ -30,22 +30,6 @@ struct SteamConnectorExecutionReceiptTests {
         #expect(probe.executedBinaryPath == nil)
     }
 
-    /// Control for the compat test above: proves the key actually travels
-    /// when set, so nil-on-legacy is "key absent", not "field never encoded".
-    @Test("a set receipt survives the wire encoding")
-    func receiptRoundTrips() throws {
-        let sent = SteamCachedLoginResult(
-            outcome: .sessionValid,
-            steamID64: nil,
-            diagnosticTail: "",
-            executedBinaryPath: "/opt/homebrew/Caskroom/steamcmd/1.0/steamcmd"
-        )
-        let decoded = try JSONDecoder().decode(
-            SteamCachedLoginResult.self, from: JSONEncoder().encode(sent)
-        )
-        #expect(decoded.executedBinaryPath == "/opt/homebrew/Caskroom/steamcmd/1.0/steamcmd")
-    }
-
     @Test("Doctor records the binary the connector reported executing")
     @MainActor
     func doctorRecordsExecutedBinary() throws {

@@ -66,21 +66,6 @@ struct ModalDisplayTargetTests {
         #expect(press(for: steam, whileRunning: running(local.origin)) == .apply, "the Steam copy's button opened the display running the local copy")
     }
 
-    @Test("The copy running on a display opens that display")
-    func theRunningCopyShowsItsDisplay() throws {
-        let (root, local, _) = try copies()
-        defer { try? FileManager.default.removeItem(at: root) }
-        #expect(press(for: local, whileRunning: running(local.origin)) == .show)
-    }
-
-    @Test("The project's button applies while a variant tuning its scene runs there")
-    func aRunningVariantDoesNotApplyItsProject() throws {
-        let (root, local, _) = try copies()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let variant = running(local.origin, overrides: ["speed": .number(2)])
-        #expect(press(for: local, whileRunning: variant) == .apply, "the project's button opened the display running its variant")
-    }
-
     @Test("The project's button applies while a preset of its scene runs there with no edits on top")
     func aRunningPresetDoesNotApplyItsProject() throws {
         let (root, local, _) = try copies()

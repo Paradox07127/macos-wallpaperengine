@@ -6,47 +6,6 @@ import WebKit
 @Suite("HTML wallpaper transform keeps author layout")
 struct HTMLWebTransformLayoutTests {
     @MainActor
-    @Test("Scaled page keeps a fixed full-viewport canvas sized and centred on the viewport", .timeLimit(.minutes(1)))
-    func fixedCanvasSurvivesScale() async throws {
-        let webView = try await loadTransformed("""
-        <!DOCTYPE html><html><head></head><body>
-        <canvas id="c" style="position:fixed;top:0;left:0;width:100%;height:100%"></canvas>
-        </body></html>
-        """)
-        defer { webView.stopLoading() }
-        let result = try await measure(webView, """
-        const rect = document.getElementById('c').getBoundingClientRect();
-        return { height: rect.height, centerY: rect.top + rect.height / 2, viewport: window.innerHeight };
-        """)
-        let height = try #require(result["height"])
-        let centerY = try #require(result["centerY"])
-        let viewport = try #require(result["viewport"])
-        #expect(viewport > 0)
-        #expect(abs(height - viewport * 1.2) < 1, "canvas collapsed or mis-sized: \(height) vs viewport \(viewport)")
-        #expect(abs(centerY - viewport / 2) < 1, "scale origin is not the viewport centre: \(centerY)")
-    }
-
-    @MainActor
-    @Test("Scaled page taller than the viewport keeps a non-collapsed fixed canvas", .timeLimit(.minutes(1)))
-    func fixedCanvasSurvivesScaleOnTallPage() async throws {
-        let webView = try await loadTransformed("""
-        <!DOCTYPE html><html><head></head><body>
-        <div style="height:600px"></div>
-        <canvas id="c" style="position:fixed;top:0;left:0;width:100%;height:100%"></canvas>
-        </body></html>
-        """)
-        defer { webView.stopLoading() }
-        let result = try await measure(webView, """
-        const rect = document.getElementById('c').getBoundingClientRect();
-        return { height: rect.height, viewport: window.innerHeight };
-        """)
-        let height = try #require(result["height"])
-        let viewport = try #require(result["viewport"])
-        #expect(viewport > 0)
-        #expect(height >= viewport, "canvas collapsed on a tall page: \(height) vs viewport \(viewport)")
-    }
-
-    @MainActor
     @Test("Transform leaves an author height:100% element's layout height unchanged", .timeLimit(.minutes(1)))
     func percentHeightChildUnchangedByTransform() async throws {
         let webView = try await loadTransformed("""

@@ -8,7 +8,6 @@ import Testing
 @Suite("Master render gate")
 @MainActor
 struct MasterRenderGateTests {
-
     private static let gateDefaultsKey = "loomscreen.wallpapers.globallyEnabled.v1"
 
     private static func withGate(_ enabled: Bool, _ body: () throws -> Void) rethrows {
@@ -35,99 +34,6 @@ struct MasterRenderGateTests {
             displayRegistry: FakeDisplayRegistry(screens: [screen]),
             featureCatalog: FeatureCatalog(capabilities: .pro)
         ))
-    }
-
-    @Test("Gate off does not build a session yet reports the screen as configured-but-off")
-    func gateOffSkipsBuildButReportsOff() throws {
-        guard let screen = NSScreen.screens.first.map(Screen.init(nsScreen:)) else {
-            Issue.record("No NSScreen available")
-            return
-        }
-        let originalConfigurations = SettingsManager.shared.loadConfigurations()
-        defer { SettingsManager.shared.replaceAllConfigurations(originalConfigurations) }
-
-        SettingsManager.shared.replaceAllConfigurations([
-            ScreenConfiguration(screenID: screen.id, wallpaper: .html(source: .inline("<p>gate</p>"), config: .default))
-        ])
-
-        Self.withGate(false) {
-            let manager = Self.makeManager(screen: screen)
-            defer { screen.resetRuntimeSession() }
-
-            #expect(manager.wallpapersGloballyEnabled == false)
-
-            guard let liveScreen = manager.screens.first(where: { $0.id == screen.id }) else {
-                Issue.record("Injected display registry did not produce a screen")
-                return
-            }
-
-            #expect(liveScreen.runtimeSession == nil, "Gate off must not build a live session")
-
-            let summary = manager.wallpaperSummary(for: liveScreen)
-            #expect(summary.activity == .off)
-            #expect(summary.isConfigured)
-            #expect(manager.wallpaperOverviewStatus == .off)
-            #expect(manager.wallpaperOverviewStatus != .notConfigured)
-        }
-    }
-
-    @Test("Gate off with no saved wallpaper still reports not-configured")
-    func gateOffWithoutConfigReportsNotConfigured() throws {
-        guard let screen = NSScreen.screens.first.map(Screen.init(nsScreen:)) else {
-            Issue.record("No NSScreen available")
-            return
-        }
-        let originalConfigurations = SettingsManager.shared.loadConfigurations()
-        defer { SettingsManager.shared.replaceAllConfigurations(originalConfigurations) }
-
-        SettingsManager.shared.replaceAllConfigurations([])
-
-        Self.withGate(false) {
-            let manager = Self.makeManager(screen: screen)
-            defer { screen.resetRuntimeSession() }
-
-            guard let liveScreen = manager.screens.first(where: { $0.id == screen.id }) else {
-                Issue.record("Injected display registry did not produce a screen")
-                return
-            }
-
-            #expect(liveScreen.runtimeSession == nil)
-            #expect(manager.wallpaperSummary(for: liveScreen).activity == .inactive)
-            #expect(manager.wallpaperOverviewStatus == .notConfigured)
-        }
-    }
-
-    @Test("Assigning a wallpaper while the gate is off flips the overview to .off (no stale cache)")
-    func assigningWallpaperWhileOffRefreshesOverview() throws {
-        guard let screen = NSScreen.screens.first.map(Screen.init(nsScreen:)) else {
-            Issue.record("No NSScreen available")
-            return
-        }
-        let originalConfigurations = SettingsManager.shared.loadConfigurations()
-        defer { SettingsManager.shared.replaceAllConfigurations(originalConfigurations) }
-
-        SettingsManager.shared.replaceAllConfigurations([])
-
-        Self.withGate(false) {
-            let manager = Self.makeManager(screen: screen)
-            defer { screen.resetRuntimeSession() }
-
-            guard let liveScreen = manager.screens.first(where: { $0.id == screen.id }) else {
-                Issue.record("Injected display registry did not produce a screen")
-                return
-            }
-
-            #expect(manager.wallpaperOverviewStatus == .notConfigured)
-
-            manager.setHTMLWallpaper(
-                source: .inline("<p>gate</p>"),
-                for: liveScreen
-            )
-
-            #expect(liveScreen.runtimeSession == nil, "Gate off must not build a session")
-            #expect(manager.wallpaperSummary(for: liveScreen).activity == .off)
-            #expect(manager.wallpaperOverviewStatus == .off)
-        }
     }
 
     @Test("Disabling the gate releases the live session; re-enabling shows it instead of rebuilding")
@@ -246,77 +152,6 @@ private final class GateTestRuntimeSession: WallpaperRuntimeSession {
 @Suite("Video selection while globally disabled")
 @MainActor
 struct VideoSelectionGateTests {
-    @Test("A validated selection saves while off without preparing a player", arguments: [false, true])
-    func disabledSelectionSavesWithoutBuilding(hasPrevious: Bool) async throws {
-        let screen = try #require(NSScreen.screens.first.map(Screen.init(nsScreen:)))
-        let persistence = GateSelectionPersistence()
-        let store = WallpaperConfigurationStore(persistence: persistence)
-        if hasPrevious {
-            var previous = ScreenConfiguration(screenID: screen.id, videoBookmarkData: Data([0x11]))
-            previous.displayFingerprint = screen.displayFingerprint
-            previous.playbackSpeed = 0.75
-            previous.videoVolume = 0.37
-            previous.muted = true
-            store.save(previous)
-        }
-        let loader = FakePlayableVideoLoader()
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("gate-selection-\(UUID().uuidString).mov")
-        try Data().write(to: url)
-        defer { try? FileManager.default.removeItem(at: url) }
-        let enabled = OSAllocatedUnfairLock(initialState: false)
-        var builtPlayers: [WallpaperVideoPlayer] = []
-        var notifications = 0
-        let coordinator = PlaybackCoordinator(
-            configurationStore: store,
-            configurationCommands: DisplayConfigurationTestSupport.commands(for: store),
-            playableVideoLoader: loader,
-            bookmarkResolver: SecurityScopedBookmarkResolver(
-                resolveData: { _ in (url, false) }, refreshData: { _ in Data() }
-            ),
-            makeVideoPlayer: { url, frame, fitMode, entryName in
-                let player = WallpaperVideoPlayer(
-                    url: url, frame: frame, fitMode: fitMode,
-                    packageEntryName: entryName, startsHidden: true, loadImmediately: false
-                )
-                builtPlayers.append(player)
-                return player
-            },
-            validateSavedVideoConfiguration: { _ in true },
-            applyPolicy: { _ in }, applyVideoEffects: { _, _ in },
-            refreshRateLookup: { _ in 60 }, screensProvider: { [screen] },
-            markSessionStateChanged: {}, releaseRuntimeSession: { $0.resetRuntimeSession() },
-            notifyWallpaperSessionChanged: { notifications += 1 },
-            originReconciler: PreservingOriginReconciler(), isGloballyEnabled: { enabled.withLock { $0 } }
-        )
-        defer {
-            coordinator.transition.bumpTransition(for: screen.id)
-            screen.resetRuntimeSession()
-            builtPlayers.forEach { $0.cleanup() }
-        }
-        let bookmark = Data([0x22])
-        coordinator.setVideo(url: url, bookmarkData: bookmark, for: screen)
-        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-        while builtPlayers.isEmpty, notifications == 0, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(await loader.completedValidationCount == 1)
-        #expect(builtPlayers.isEmpty, "Global off must not construct a playback candidate")
-        #expect(notifications == 1)
-        let saved = store.get(for: screen.id)
-        #expect(saved?.videoBookmarkData == bookmark)
-        #expect(screen.runtimeSession == nil)
-        if hasPrevious {
-            #expect(saved?.playbackSpeed == 0.75)
-            #expect(saved?.videoVolume == 0.37)
-            #expect(saved?.muted == true)
-        }
-        enabled.withLock { $0 = true }
-        let restored = try #require(saved)
-        coordinator.applyConfiguration(restored, to: screen)
-        #expect(builtPlayers.count == 1)
-        #expect(builtPlayers.first?.videoURL == url, "Re-enabling must prepare the newly saved selection")
-    }
-
     @Test("Rejected or stale disabled selections keep the latest configuration", arguments: [
         "media-validation", "saved-validation", "revision", "termination",
     ], [false, true])

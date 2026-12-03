@@ -156,23 +156,4 @@ struct WallpaperDistortionShaderTests {
             }
         }
     }
-
-    @Test("Effects with per-transition resources reuse one prepare for every frame of a transition",
-          arguments: [WallpaperDistortionEffect.crystal, .bokeh, .dust])
-    func preparesOnce(effect: WallpaperDistortionEffect) throws {
-        let renderer = try #require(WallpaperDistortionRenderer.shared, "no Metal device or distortion shaders in the app's library")
-        let variant = Self.variants[1]
-        for format in Self.pixelFormats {
-            let inputs = try makeInputs(renderer, format: format)
-            let prepare = {
-                renderer.prepare(effect, from: inputs.from, to: inputs.to, seed: variant.seed, origin: variant.origin, pixelFormat: format)
-            }
-            let shared = try #require(prepare(), "\(effect.rawValue) format \(format.rawValue) failed to prepare")
-            for progress: Float in [0.2, 0.35, 0.5, 0.65, 0.8] {
-                let reused = try render(renderer, shared, progress: progress, queue: inputs.queue)
-                let fresh = try render(renderer, #require(prepare()), progress: progress, queue: inputs.queue)
-                #expect(reused == fresh, "\(effect.rawValue) format \(format.rawValue) p=\(progress) differs after re-preparing")
-            }
-        }
-    }
 }

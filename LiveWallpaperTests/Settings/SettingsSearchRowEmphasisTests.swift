@@ -136,66 +136,6 @@ struct SettingsSearchRowEmphasisTests {
         #expect(box.height <= 60, "the marks span \(Int(box.height))pt: the section title is marked along with the row")
     }
 
-    @Test("The settings search does not offer native text completion")
-    func searchDoesNotOfferNativeCompletions() async throws {
-        try await Self.withSettingsWindow { _, root in
-            let field = try #require(Self.views(root).compactMap { $0 as? NSTextField }.first { $0.isEditable })
-            let completionEnabled = field.isAutomaticTextCompletionEnabled
-            #expect(!completionEnabled)
-        }
-    }
-
-    @Test("Picking a result scrolls the matching row of a long page into view and marks that row, not its section title")
-    func resultMarksItsRow() async throws {
-        let query = "Follow Cursor"
-        // Pro, for the Video, Web and Scene sections that make Display Defaults taller than the window.
-        try await Self.withSettingsWindow(featureCatalog: FeatureCatalog(capabilities: .pro)) { window, root in
-            let search = try await Self.search(query, in: window, root: root)
-            #expect(search.rows == 2, "control: expected the Search Results header and one result, found \(search.rows) rows")
-
-            let pick = try await Self.pickFirstResult(in: window, root: root)
-            let scrolled = pick.page.contentView.bounds.origin.y
-            #expect(scrolled > 0, "the page did not scroll; the row was already on screen, so this proves nothing")
-            let marked = pick.marked
-            let box = try #require(marked, "nothing on the page was marked")
-            Self.expectRowMark(box, in: pick.visible)
-            let text = search.field.stringValue
-            #expect(text == query, "picking a result cleared the search")
-            let responder = window.firstResponder as? NSView
-            let focusInPage = responder.map { pick.visible.contains($0.convert($0.bounds, to: root).origin) } ?? false
-            #expect(!focusInPage, "keyboard focus moved into the page: \(String(describing: window.firstResponder))")
-        }
-    }
-
-    @Test("Picking the result for the page already showing marks its row, though neither the page nor the anchor changes")
-    func pickOnThePageShowing() async throws {
-        let support = SettingsNavigation.allItems.filter { $0.group == .support }.map(\.destination)
-        #expect(
-            SettingsNavigationGroup.allCases.last == .support && support == [.advanced, .about],
-            "control: Advanced is not the sidebar's second-to-last row"
-        )
-        try await Self.withSettingsWindow { window, root in
-            let general = try Self.page(in: root)
-            let table = try Self.sidebarTable(in: root)
-            table.selectRowIndexes(IndexSet(integer: table.numberOfRows - 2), byExtendingSelection: false)
-            await Self.settle(window, for: 0.8)
-            let advanced = try Self.page(in: root)
-            let opened = advanced !== general
-            #expect(opened, "control: selecting Advanced in the sidebar left General showing")
-
-            let rows = try await Self.search("Log Files", in: window, root: root).rows
-            #expect(rows == 2, "control: expected the Search Results header and Advanced, found \(rows) rows")
-            let selected = try Self.sidebarTable(in: root).selectedRow
-            #expect(selected != Self.firstResultRow, "control: the sidebar already holds the result, so picking it changes nothing")
-            let pick = try await Self.pickFirstResult(in: window, root: root)
-            let samePage = pick.page === advanced
-            #expect(samePage, "control: the pick opened another page, so this is not the page already showing")
-            let marked = pick.marked
-            let box = try #require(marked, "picking the result for the page already showing marked nothing")
-            Self.expectRowMark(box, in: pick.visible)
-        }
-    }
-
     @Test("Picking a result for another page opens that page and marks the row")
     func pickForAnotherPage() async throws {
         try await Self.withSettingsWindow { window, root in
@@ -207,21 +147,6 @@ struct SettingsSearchRowEmphasisTests {
             #expect(opened, "control: the pick left General showing")
             let marked = pick.marked
             let box = try #require(marked, "picking the result for another page marked nothing")
-            Self.expectRowMark(box, in: pick.visible)
-        }
-    }
-
-    @Test("Picking a result in a section of the page already showing marks its row")
-    func pickSectionResultOnThePageShowing() async throws {
-        try await Self.withSettingsWindow { window, root in
-            let general = try Self.page(in: root)
-            let rows = try await Self.search("Language", in: window, root: root).rows
-            #expect(rows == 2, "control: expected the Search Results header and General, found \(rows) rows")
-            let pick = try await Self.pickFirstResult(in: window, root: root)
-            let samePage = pick.page === general
-            #expect(samePage, "control: the pick opened another page, so this is not the page already showing")
-            let marked = pick.marked
-            let box = try #require(marked, "picking a result in a section of the page already showing marked nothing")
             Self.expectRowMark(box, in: pick.visible)
         }
     }

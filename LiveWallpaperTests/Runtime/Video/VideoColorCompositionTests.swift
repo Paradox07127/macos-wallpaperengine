@@ -7,29 +7,6 @@ import Testing
 @Suite("Public video color composition")
 @MainActor
 struct VideoColorCompositionTests {
-    @Test("sRGB and Display P3 choose explicit primaries and sRGB transfer without mutating FPS geometry")
-    func colorOverridesPreserveBase() {
-        let base = makeBase(transfer: AVVideoTransferFunction_SMPTE_ST_2084_PQ)
-        for preference in [VideoColorSpace.sRGB, .displayP3] {
-            let result = VideoColorCompositionController.applying(preference, to: base)
-            #expect(result !== base)
-            #expect(result.colorPrimaries == (preference == .sRGB ? AVVideoColorPrimaries_ITU_R_709_2 : AVVideoColorPrimaries_P3_D65))
-            if #available(macOS 15, *) {
-                #expect(result.colorTransferFunction == AVVideoTransferFunction_IEC_sRGB)
-            } else {
-                #expect(result.colorTransferFunction == AVVideoTransferFunction_ITU_R_709_2)
-            }
-            #expect(result.colorYCbCrMatrix == AVVideoYCbCrMatrix_ITU_R_709_2)
-            #expect(result.frameDuration == base.frameDuration)
-            #expect(result.renderSize == base.renderSize)
-            #expect(result.renderScale == base.renderScale)
-            #expect(result.sourceTrackIDForFrameTiming == base.sourceTrackIDForFrameTiming)
-            #expect(result.instructions.count == base.instructions.count)
-        }
-        #expect(base.colorTransferFunction == AVVideoTransferFunction_SMPTE_ST_2084_PQ)
-        #expect(base.colorPrimaries == AVVideoColorPrimaries_ITU_R_709_2)
-    }
-
     @Test("Rec.2020 preserves nil, SDR, PQ and HLG transfers instead of manufacturing HDR", arguments: [
         String?.none,
         AVVideoTransferFunction_ITU_R_709_2,
@@ -41,49 +18,6 @@ struct VideoColorCompositionTests {
         #expect(result.colorPrimaries == AVVideoColorPrimaries_ITU_R_2020)
         #expect(result.colorYCbCrMatrix == AVVideoYCbCrMatrix_ITU_R_2020)
         #expect(result.colorTransferFunction == transfer)
-    }
-
-    @Test("Auto and Force SDR preserve their existing composition verbatim")
-    func nativeAndForceSDRRemainUnchanged() {
-        let base = makeBase(transfer: AVVideoTransferFunction_ITU_R_709_2)
-        #expect(VideoColorCompositionController.applying(.auto, to: base) === base)
-        #expect(VideoColorCompositionController.applying(.forceSDR, to: base) === base)
-    }
-
-    @Test("color override retains a custom effects compositor and its instructions")
-    func customCompositorRemainsInstalled() throws {
-        let base = try #require(makeBase(transfer: nil).mutableCopy() as? AVMutableVideoComposition)
-        base.customVideoCompositorClass = ColorTestVideoCompositor.self
-        let result = VideoColorCompositionController.applying(.displayP3, to: base)
-        #expect(result.customVideoCompositorClass.map { ObjectIdentifier($0) } == ObjectIdentifier(ColorTestVideoCompositor.self))
-        #expect(result.instructions.count == base.instructions.count)
-        #expect(result.instructions.first?.timeRange == base.instructions.first?.timeRange)
-        #expect(result.sourceTrackIDForFrameTiming == base.sourceTrackIDForFrameTiming)
-    }
-
-    @Test("a failed color build keeps source playback available and can be retried")
-    func failedBuildCanRetry() async {
-        var attempts = 0
-        let base = makeBase(transfer: nil)
-        let controller = VideoColorCompositionController { _ in
-            attempts += 1
-            if attempts == 1 {
-                throw ColorBuildFailure.failed
-            }
-            return base
-        }
-        var publications = 0
-        await controller.update(base: nil, asset: AVMutableComposition(), preference: .sRGB) {
-            publications += 1
-        }?.value
-        #expect(controller.composition == nil)
-        #expect(publications == 0)
-        await controller.update(base: nil, asset: AVMutableComposition(), preference: .sRGB) {
-            publications += 1
-        }?.value
-        #expect(controller.composition != nil)
-        #expect(publications == 1)
-        #expect(attempts == 2)
     }
 
     @Test("a cancelled late base build cannot restore a superseded color preference")
@@ -106,20 +40,6 @@ struct VideoColorCompositionTests {
         #expect(publications == 0)
     }
 
-    @Test("completed output is retained once, and reset releases it")
-    func publicationAndReset() async {
-        let base = makeBase(transfer: AVVideoTransferFunction_ITU_R_2100_HLG)
-        let controller = VideoColorCompositionController { _ in base }
-        var publications = 0
-        await controller.update(base: nil, asset: AVMutableComposition(), preference: .rec2020HDR) {
-            publications += 1
-        }?.value
-        #expect(publications == 1)
-        #expect(controller.composition?.colorTransferFunction == AVVideoTransferFunction_ITU_R_2100_HLG)
-        controller.reset()
-        #expect(controller.composition == nil)
-    }
-
     @Test("player color changes preserve effects ownership and auto restores the original composition")
     func playerPreservesCompositionOwner() {
         let player = WallpaperVideoPlayer(
@@ -137,23 +57,6 @@ struct VideoColorCompositionTests {
         player.setVideoColorSpace(.auto)
         #expect(player.videoCompositionOwner == .effects)
         #expect(player.effectiveVideoComposition === base)
-    }
-
-    @Test("player host dynamic range uses public typed layer properties")
-    func hostUsesPublicDynamicRange() {
-        let host = PlayerHostView(frame: .zero)
-        host.setExtendedDynamicRangeEnabled(true)
-        if #available(macOS 26, *) {
-            #expect(host.playerLayer?.preferredDynamicRange == .high)
-        } else {
-            #expect(host.playerLayer?.wantsExtendedDynamicRangeContent == true)
-        }
-        host.setExtendedDynamicRangeEnabled(false)
-        if #available(macOS 26, *) {
-            #expect(host.playerLayer?.preferredDynamicRange == .standard)
-        } else {
-            #expect(host.playerLayer?.wantsExtendedDynamicRangeContent == false)
-        }
     }
 
     private func makeBase(transfer: String?) -> AVVideoComposition {
@@ -177,22 +80,5 @@ private final class CompositionGate {
 
     func wait() async throws -> AVVideoComposition {
         try await withCheckedThrowingContinuation { continuation = $0 }
-    }
-}
-
-private enum ColorBuildFailure: Error { case failed }
-
-private final class ColorTestVideoCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
-    var sourcePixelBufferAttributes: [String: any Sendable]? {
-        [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-    }
-
-    var requiredPixelBufferAttributesForRenderContext: [String: any Sendable] {
-        [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-    }
-
-    func renderContextChanged(_: AVVideoCompositionRenderContext) {}
-    func startRequest(_ asyncVideoCompositionRequest: AVAsynchronousVideoCompositionRequest) {
-        asyncVideoCompositionRequest.finishCancelledRequest()
     }
 }

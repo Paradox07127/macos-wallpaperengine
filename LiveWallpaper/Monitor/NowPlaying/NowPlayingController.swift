@@ -397,10 +397,6 @@ final class NowPlayingController: ObservableObject {
         }
     }
 
-    #if DEBUG
-    var debugThrottleKeyCount: Int { lastSent.count }
-    #endif
-
     private func run(_ script: String) async -> Result<Void, NowPlayingScriptError> {
         let executor = self.executor
         return await withCheckedContinuation { continuation in

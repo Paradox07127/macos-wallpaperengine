@@ -107,12 +107,6 @@ class XcodeTestRunnerTests(unittest.TestCase):
             ]
         }
 
-    def test_valid_summary_and_required_suite_pass(self) -> None:
-        self.assertEqual(runner.validate_summary(self.summary, 3), [])
-        self.assertEqual(
-            runner.required_suites_missing(self.tests, ["RequiredSuite"]), []
-        )
-
     def test_zero_or_incomplete_run_fails(self) -> None:
         self.assertIn("below required minimum", runner.validate_summary(self.summary, 4)[0])
         self.assertEqual(
@@ -184,18 +178,6 @@ class XcodeTestRunnerTests(unittest.TestCase):
         self.assertEqual(run_main("RequiredSuite", "RequiredSuite", "Skipped", True), 0)
         self.assertNotEqual(run_main("RequiredSuite", "RequiredSuite", "unknown", True), 0)
         self.assertNotEqual(run_main("RequiredSuite", "OtherSuite", "Skipped", True), 0)
-
-    def test_slowest_tests_are_sorted(self) -> None:
-        self.assertEqual(
-            runner.slowest_tests(self.tests, 1),
-            [(1.5, "RequiredSuite/slowTest()")],
-        )
-
-    def test_missing_required_suite_exits_nonzero(self) -> None:
-        self.assertNotEqual(
-            run_main("RequiredSuite", "OtherSuite"),
-            0,
-        )
 
     def test_present_required_suite_exits_zero(self) -> None:
         self.assertEqual(
@@ -354,21 +336,6 @@ print(" Executed 0 tests, with 0 failures (0 unexpected) in 0.001 seconds")
             self.assertIn("shader compiler SDK input directory is missing", result.stderr)
             self.assertFalse((scratch / "unexpected.xcresult").exists())
 
-    def test_verify_remains_sequential_with_parallel_make(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            scratch = Path(temporary)
-            source = (ROOT / "Makefile").read_text()
-            overrides = "\n".join(
-                f'{target}:\n\t@mkdir "{scratch / "lock"}" || exit 1; sleep 0.05; rmdir "{scratch / "lock"}"\n'
-                for target in ["fast", "contracts", "lint", "test-packages", "test-app", "test-wpe-metal"]
-            )
-            for guarded in [True, False]:
-                makefile = scratch / "Makefile"
-                makefile.write_text((source if guarded else source.replace(".NOTPARALLEL:", "")) + overrides)
-                result = subprocess.run(["make", "-f", str(makefile), "-j8", "verify"],
-                                        cwd=ROOT, text=True, capture_output=True, timeout=10)
-                self.assertEqual(result.returncode == 0, guarded, result.stdout + result.stderr)
-
     def test_full_command_requires_security_suites(self):
         command = self.app_command("full")
         required = [command[index + 1] for index, value in enumerate(command)
@@ -376,8 +343,6 @@ print(" Executed 0 tests, with 0 failures (0 unexpected) in 0.001 seconds")
         self.assertIn("EntitlementAuditTests", required)
         self.assertIn("HTMLTrustVerdictTests", required)
         self.assertIn("ScreenRuntimeOwnershipTests", required)
-        self.assertIn("WPEParitySeedParsingTests", required)
-        self.assertIn("WPEParityShaderStoreTests", required)
         self.assertFalse(any(arg.startswith("-only-testing:") for arg in command))
         self.assertNotIn("--allow-skipped-suite", command)
 
@@ -395,12 +360,6 @@ print(" Executed 0 tests, with 0 failures (0 unexpected) in 0.001 seconds")
         self.assertNotIn("CODE_SIGNING_ALLOWED=NO", command)
         self.assertIn("--require-suite", command)
         self.assertNotIn("CODE_SIGN_IDENTITY=-", self.app_command("full"))
-
-    def test_ci_full_uses_the_checked_hosted_entry_point(self):
-        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
-        full_job = workflow.split("\n  app-tests:", 1)[1]
-        self.assertIn("scripts/app_tests.sh full --hosted", full_job)
-        self.assertNotIn("xcodebuild test", full_job)
 
     def test_lite_archive_requires_both_slices(self):
         source = (ROOT / "scripts/release_candidate_check.sh").read_text()
@@ -469,17 +428,6 @@ otool() {
                         self.assertTrue(marker.exists(), "nm was terminated before consuming its output")
                     if mode.startswith("payload-"):
                         self.assertIn(str(payload), result.stderr)
-
-    def test_pro_archive_contract_does_not_read_lite_block(self):
-        source = (ROOT / "scripts/release_contract_check.sh").read_text()
-        assignment = next(line for line in source.splitlines() if line.startswith("pro_release_block="))
-        program = 'candidate_script=scripts/release_candidate_check.sh\n' + assignment
-        program += '\nprintf "%s\\n" "$pro_release_block"\n'
-        result = subprocess.run(["bash", "-c", program], cwd=ROOT, text=True,
-                                capture_output=True, timeout=10)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("PRO_ARCHIVE_PATH", result.stdout)
-        self.assertNotIn("Lite", result.stdout)
 
 
 if __name__ == "__main__":

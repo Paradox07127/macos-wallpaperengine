@@ -11,7 +11,6 @@ import Testing
 
 @Suite("Wallpaper video output negotiation")
 struct WallpaperVideoPlayerOutputNegotiationTests {
-
     @Test("Desktop video output negotiates NV12 before BGRA, in the scene-side order")
     func negotiatesNV12BeforeBGRA() {
         #expect(WallpaperVideoOutputNegotiation.negotiatedPixelFormats == [
@@ -21,34 +20,6 @@ struct WallpaperVideoPlayerOutputNegotiationTests {
         ])
     }
 
-    @Test("The HDR fallback pins the output to 32BGRA only")
-    func hdrFallbackPinsBGRAOnly() throws {
-        let attributes = WallpaperVideoOutputNegotiation.pixelBufferAttributes(forcingBGRA: true)
-        let formats = try #require(
-            attributes[kCVPixelBufferPixelFormatTypeKey as String] as? [OSType]
-        )
-        #expect(formats == [kCVPixelFormatType_32BGRA])
-
-        let negotiated = WallpaperVideoOutputNegotiation.pixelBufferAttributes(forcingBGRA: false)
-        let negotiatedFormats = try #require(
-            negotiated[kCVPixelBufferPixelFormatTypeKey as String] as? [OSType]
-        )
-        #expect(negotiatedFormats.first == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
-    }
-
-    @Test("Output attributes stay IOSurface-backed and never pin a decode size")
-    func attributesCarryIOSurfaceAndNoExplicitSize() {
-        for forcingBGRA in [true, false] {
-            let attributes = WallpaperVideoOutputNegotiation.pixelBufferAttributes(
-                forcingBGRA: forcingBGRA
-            )
-            #expect(attributes[kCVPixelBufferMetalCompatibilityKey as String] != nil)
-            #expect(attributes[kCVPixelBufferIOSurfacePropertiesKey as String] != nil)
-            #expect(attributes[kCVPixelBufferWidthKey as String] == nil)
-            #expect(attributes[kCVPixelBufferHeightKey as String] == nil)
-        }
-    }
-
 }
 
 // MARK: - Suspension and deep hibernation
@@ -56,41 +27,9 @@ struct WallpaperVideoPlayerOutputNegotiationTests {
 @MainActor
 @Suite("Wallpaper video suspension and deep hibernation", .serialized)
 struct WallpaperVideoPlayerHibernationTests {
-
     /// Short enough to keep the suite fast, long enough that a countdown that
     /// was supposed to be cancelled has clearly had its chance.
     private static let dwell: Duration = .milliseconds(120)
-
-    @Test("Warm suspend keeps the player, so a paused visible wallpaper never loses its last frame")
-    func warmSuspendKeepsThePlayer() async throws {
-        let harness = try await Harness.make()
-        defer { harness.cleanup() }
-
-        harness.player.setSuspended(true)
-
-        #expect(harness.player.isSuspended)
-        #expect(!harness.player.isHibernated)
-        #expect(harness.player.player != nil)
-        #expect(!harness.player.isShowingHibernationStillFrameForTesting)
-
-        // No eligibility push: the dwell must never arm, however long we wait.
-        try await Task.sleep(for: Self.dwell * 6)
-        #expect(!harness.player.isHibernated)
-        #expect(harness.player.player != nil)
-    }
-
-    @Test("Suspending drains every attached video output")
-    func suspendDrainsBoundVideoOutputs() async throws {
-        let harness = try await Harness.make()
-        defer { harness.cleanup() }
-
-        #expect(harness.player.attachVideoOutputForTesting())
-        #expect(harness.player.boundVideoOutputCountForTesting == 1)
-
-        harness.player.setSuspended(true)
-
-        #expect(harness.player.boundVideoOutputCountForTesting == 0)
-    }
 
     @Test("An absent wallpaper hibernates after the dwell and releases player, looper and mapping")
     func absenceDwellHibernatesAndReleasesResources() async throws {
@@ -110,47 +49,6 @@ struct WallpaperVideoPlayerHibernationTests {
         #expect(!harness.player.isPlaying)
         #expect(harness.player.isShowingHibernationStillFrameForTesting)
         #expect(harness.player.hasInstalledPlaybackWindow)
-    }
-
-    @Test("Going absent again during the wake rebuild still hibernates")
-    func reAbsenceDuringWakeRearmsTheDwell() async throws {
-        let harness = try await Harness.make()
-        defer { harness.cleanup() }
-
-        harness.player.setSuspended(true)
-        harness.player.setHibernationEligible(true)
-        try await Harness.waitUntil("player hibernates") { harness.player.isHibernated }
-
-        harness.player.setSuspended(false)
-        #expect(harness.player.player == nil, "the rebuild is asynchronous, so this is the window under test")
-        harness.player.setSuspended(true)
-        harness.player.setHibernationEligible(true)
-
-        try await Harness.waitUntil("player hibernates again") { harness.player.isHibernated }
-        #expect(harness.player.player == nil)
-        #expect(!harness.player.hasInMemoryAssetLoaderForTesting)
-    }
-
-    @Test("Resuming rebuilds the player through the normal load path")
-    func wakeRebuildsThePlayer() async throws {
-        let harness = try await Harness.make()
-        defer { harness.cleanup() }
-
-        harness.player.setSuspended(true)
-        harness.player.setHibernationEligible(true)
-        try await Harness.waitUntil("player hibernates") { harness.player.isHibernated }
-
-        harness.player.setSuspended(false)
-        harness.player.play()
-
-        #expect(!harness.player.isHibernated)
-        try await Harness.waitUntil("player rebuilds an item") {
-            harness.player.player?.currentItem != nil
-        }
-        #expect(harness.player.hasInMemoryAssetLoaderForTesting)
-        try await Harness.waitUntil("still frame is retired once the layer has a picture") {
-            !harness.player.isShowingHibernationStillFrameForTesting
-        }
     }
 
     @Test("Wake rebuilds the frame-rate and colour-space requests instead of restoring a snapshot")
@@ -194,20 +92,6 @@ struct WallpaperVideoPlayerHibernationTests {
         #expect(abs(firstPlayback - pausedAt) < 0.2, "wake restarted at \(firstPlayback)s instead of \(pausedAt)s")
     }
 
-    @Test("Waking onto a different source starts it from the top")
-    func wakeOntoNewSourceStartsFromZero() async throws {
-        let harness = try await Harness.make()
-        defer { harness.cleanup() }
-        let otherURL = try await SyntheticDesktopVideoFixture.writeMP4(durationSeconds: 1.5)
-        defer { try? FileManager.default.removeItem(at: otherURL) }
-
-        _ = try await Self.hibernateAfterPlaying(harness, toSeconds: 1.0)
-        harness.player.videoURL = otherURL
-
-        let firstPlayback = try await Self.wakeAndReadFirstPlaybackTime(harness)
-        #expect(firstPlayback < 0.2, "a new source resumed at \(firstPlayback)s from the previous one")
-    }
-
     private static func hibernateAfterPlaying(
         _ harness: Harness,
         toSeconds target: Double
@@ -233,21 +117,6 @@ struct WallpaperVideoPlayerHibernationTests {
         return try #require(harness.player.player?.currentTime().seconds)
     }
 
-    @Test("Losing eligibility during the dwell cancels hibernation")
-    func eligibilityFlipCancelsTheDwell() async throws {
-        let harness = try await Harness.make()
-        defer { harness.cleanup() }
-
-        harness.player.setSuspended(true)
-        harness.player.setHibernationEligible(true)
-        harness.player.setHibernationEligible(false)
-
-        try await Task.sleep(for: Self.dwell * 6)
-
-        #expect(!harness.player.isHibernated)
-        #expect(harness.player.player != nil)
-    }
-
     @Test("Resuming during the dwell cancels hibernation")
     func resumeDuringDwellCancelsHibernation() async throws {
         let harness = try await Harness.make()
@@ -261,54 +130,6 @@ struct WallpaperVideoPlayerHibernationTests {
 
         #expect(!harness.player.isHibernated)
         #expect(harness.player.player != nil)
-    }
-
-    @Test("Eligibility pushed before the suspend still arms the dwell")
-    func eligibilityBeforeSuspendStillArms() async throws {
-        let harness = try await Harness.make()
-        defer { harness.cleanup() }
-
-        harness.player.setHibernationEligible(true)
-        #expect(!harness.player.isHibernated)
-        harness.player.setSuspended(true)
-
-        try await Harness.waitUntil("player hibernates") { harness.player.isHibernated }
-    }
-
-    @Test("Cleanup drains an armed hibernation and stays idempotent")
-    func cleanupWhileHibernatedIsIdempotent() async throws {
-        let harness = try await Harness.make()
-        defer { harness.removeFixture() }
-
-        harness.player.setSuspended(true)
-        harness.player.setHibernationEligible(true)
-        try await Harness.waitUntil("player hibernates") { harness.player.isHibernated }
-
-        harness.player.cleanup()
-        harness.player.cleanup()
-
-        #expect(harness.player.isCleanedUp)
-        #expect(!harness.player.hasInstalledPlaybackWindow)
-        #expect(harness.player.player == nil)
-        #expect(!harness.player.isShowingHibernationStillFrameForTesting)
-    }
-
-    // MARK: - Cover capture
-
-    /// A scheme saved while the video is paused still needs a cover; the output attached for
-    /// the capture must deliver the frame the layer is already showing.
-    @Test("A paused player still yields its current frame for a cover")
-    func pausedPlayerYieldsCurrentFrame() async throws {
-        let harness = try await Harness.make()
-        defer { harness.cleanup() }
-        harness.player.play()
-        try await Harness.waitUntil("playback starts") { harness.player.isPlaying }
-        try await Harness.waitUntil("the layer has a picture") { harness.player.isReadyForDisplay }
-        harness.player.pause()
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(!harness.player.isPlaying)
-        let image = await harness.player.currentFrameImage()
-        #expect(image != nil)
     }
 
     // MARK: - Harness

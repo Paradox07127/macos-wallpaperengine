@@ -43,43 +43,6 @@ private enum PointerBoard {
 
 @Suite("Monitor board pointer scope")
 struct BoardPointerScopeTests {
-
-    @MainActor
-    @Test("a passive board takes no pointer anywhere")
-    func passiveBoardTakesNothing() {
-        let host = PointerBoard.makeHost()
-        #expect(host.pointerScope == .none)
-        for point in [PointerBoard.cpuRenderCenter, PointerBoard.emptySpot] {
-            #expect(!host.acceptsPointer(atLocalPoint: PointerBoard.local(point)))
-        }
-    }
-
-    @MainActor
-    @Test("explicit editing takes the board, normal interaction takes only visible tiles")
-    func scopeExtremes() {
-        let host = PointerBoard.makeHost()
-
-        host.setPointerScope(.wholeBoard)
-        for point in [PointerBoard.cpuRenderCenter, PointerBoard.emptySpot] {
-            #expect(host.acceptsPointer(atLocalPoint: PointerBoard.local(point)))
-        }
-
-        host.setPointerScope(.widgetsOnly)
-        #expect(host.acceptsPointer(atLocalPoint: PointerBoard.local(PointerBoard.cpuRenderCenter)))
-        #expect(!host.acceptsPointer(atLocalPoint: PointerBoard.local(PointerBoard.emptySpot)))
-    }
-
-    @MainActor
-    @Test("editing and Mouse Interaction are the only ways in")
-    func scopeResolution() {
-        let passive = PointerBoard.configuration()
-        #expect(HostView.pointerScope(for: passive, isEditing: false) == .none)
-        #expect(HostView.pointerScope(for: passive, isEditing: true) == .wholeBoard)
-
-        let optedIn = PointerBoard.configuration(mouseInteractionEnabled: true)
-        #expect(HostView.pointerScope(for: optedIn, isEditing: false) == .widgetsOnly)
-    }
-
     @MainActor
     @Test("opting in cannot capture an empty or entirely hidden desktop board")
     func emptyAndHiddenBoardsPassThrough() {
@@ -94,37 +57,6 @@ struct BoardPointerScopeTests {
         host.apply(configuration: config)
         #expect(host.pointerScope == .none)
         #expect(!host.acceptsPointer(atLocalPoint: PointerBoard.local(PointerBoard.cpuRenderCenter)))
-    }
-
-    @MainActor
-    @Test("a persisted opt-in limits mouse delivery to the current tile, excluding its gutter")
-    func visibleTileGateFollowsEdits() throws {
-        var config = PointerBoard.configuration(mouseInteractionEnabled: true)
-        let persisted = try JSONDecoder().decode(MonitorBoardConfiguration.self, from: JSONEncoder().encode(config))
-        let host = PointerBoard.makeHost()
-        host.apply(configuration: persisted)
-        #expect(host.pointerScope == .widgetsOnly)
-        #expect(host.acceptsPointer(atLocalPoint: PointerBoard.local(PointerBoard.cpuRenderCenter)))
-        #expect(!host.acceptsPointer(atLocalPoint: PointerBoard.local(CGPoint(x: 401, y: 301))))
-        #expect(!host.acceptsPointer(atLocalPoint: PointerBoard.local(PointerBoard.emptySpot)))
-        config.widgets[0].x = 0
-        config.widgets[0].y = 0
-        host.apply(configuration: config)
-        #expect(!host.acceptsPointer(atLocalPoint: PointerBoard.local(PointerBoard.cpuRenderCenter)))
-        #expect(host.acceptsPointer(atLocalPoint: PointerBoard.local(CGPoint(x: 85, y: 85))))
-        config.mouseInteractionEnabled = false
-        host.apply(configuration: config)
-        #expect(host.pointerScope == .none)
-    }
-
-    @Test("a hidden widgetsOnly host needs no pointer tracking")
-    func hiddenHostNeedsNoTracking() {
-        #expect(OverlayController.needsPointerTracking([(scope: .widgetsOnly, isVisible: false)]) == false)
-    }
-
-    @Test("a visible widgetsOnly host still needs pointer tracking")
-    func visibleHostStillNeedsTracking() {
-        #expect(OverlayController.needsPointerTracking([(scope: .widgetsOnly, isVisible: true)]) == true)
     }
 }
 
@@ -191,18 +123,6 @@ struct MusicLayerPointerGateTests {
         // A paused track is still on screen and still controllable.
         let paused = makeHost(phase: .paused)
         #expect(paused.acceptsPointer(atLocalPoint: Self.local(Self.layerCenter)))
-    }
-
-    @MainActor
-    @Test("a layer with both pointer affordances off asks for nothing")
-    func inertLayerTakesNothing() {
-        var inert = NowPlayingOptions()
-        inert.showControls = false
-        inert.seekOnProgressDrag = false
-        let host = makeHost(options: inert)
-
-        #expect(!host.wantsPointer)
-        #expect(!host.acceptsPointer(atLocalPoint: Self.local(Self.layerCenter)))
     }
 
     @MainActor

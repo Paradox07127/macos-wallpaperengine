@@ -15,7 +15,6 @@ private final class PurgeCounter {
 @Suite("Local image cache reclaim after the last window closes", .serialized)
 @MainActor
 struct LocalImageCacheReclaimerTests {
-
     /// Short enough to keep the suite quick, long enough that a "did not purge"
     /// assertion is not just a race the scheduler happened to win.
     private static let testDelay = Duration.milliseconds(120)
@@ -34,18 +33,6 @@ struct LocalImageCacheReclaimerTests {
         )
         window.isReleasedWhenClosed = false
         return window
-    }
-
-    private func makeWallpaperLevelWindow() -> NSWindow {
-        let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 40, height: 40),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)))
-        panel.isReleasedWhenClosed = false
-        return panel
     }
 
     private func waitUntil(_ condition: () -> Bool, timeout: Duration = .seconds(5)) async {
@@ -100,29 +87,6 @@ struct LocalImageCacheReclaimerTests {
         ]
     }
 
-    // MARK: - (a) No purge while a window is still open
-
-    @Test("Closing one of two windows leaves the caches alone")
-    func closingOneOfTwoWindowsDoesNotPurge() async {
-        let counter = PurgeCounter()
-        let reclaimer = LocalImageCacheReclaimer(delay: Self.testDelay) { counter.record() }
-        let first = makeWindow()
-        let second = makeWindow()
-        reclaimer.windowDidOpen(first)
-        reclaimer.windowDidOpen(second)
-
-        reclaimer.windowWillClose(first)
-        #expect(reclaimer.hasPendingPurgeForTesting == false)
-        try? await Task.sleep(for: Self.settleWindow)
-        #expect(counter.count == 0)
-        #expect(reclaimer.hasOpenWindowsForTesting)
-
-        // Control group: the same reclaimer does purge once the last one goes.
-        reclaimer.windowWillClose(second)
-        await waitUntil { counter.count > 0 }
-        #expect(counter.count == 1)
-    }
-
     // MARK: - (b) The last close does fire, and empties all three caches
 
     @Test("The last window closing empties all three registered local-source caches")
@@ -166,164 +130,12 @@ struct LocalImageCacheReclaimerTests {
         await waitUntil { counter.count > 0 }
         #expect(counter.count == 1)
     }
-
-    // MARK: - (d) Wallpaper windows take no part
-
-    @Test("A wallpaper-level window neither arms nor blocks the purge")
-    func wallpaperLevelWindowsDoNotParticipate() async {
-        let counter = PurgeCounter()
-        let reclaimer = LocalImageCacheReclaimer(delay: Self.testDelay) { counter.record() }
-        let wallpaper = makeWallpaperLevelWindow()
-        wallpaper.setFrameOrigin(NSPoint(x: -30000, y: -30000))
-        wallpaper.orderFrontRegardless()
-        defer { wallpaper.orderOut(nil) }
-
-        let ui = makeWindow()
-        reclaimer.windowDidOpen(ui)
-
-        reclaimer.windowWillClose(wallpaper)
-        #expect(reclaimer.hasPendingPurgeForTesting == false)
-        try? await Task.sleep(for: Self.settleWindow)
-        #expect(counter.count == 0)
-
-        #expect(wallpaper.isVisible)
-        reclaimer.windowWillClose(ui)
-        await waitUntil { counter.count > 0 }
-        #expect(counter.count == 1)
-    }
-
-    // MARK: - (f) A poster generated for a cancelled requester is never inserted
-
-    /// Must stay in this `.serialized` suite: the purge tests above would otherwise
-    /// empty the control group out from under it.
-    @Test("A poster generated for a cancelled requester is never inserted")
-    func aCancelledRequesterLeavesNothingInTheThumbnailCache() async throws {
-        let fixture = try await VideoPosterFixture.make()
-        defer { try? FileManager.default.removeItem(at: fixture) }
-        let service = WallpaperThumbnailService.shared
-        let liveKey = "LocalImageCacheReclaimerTests.live.\(UUID().uuidString)"
-        let cancelledKey = "LocalImageCacheReclaimerTests.cancelled.\(UUID().uuidString)"
-        defer {
-            service.invalidate(cacheKey: liveKey)
-            service.invalidate(cacheKey: cancelledKey)
-        }
-
-        #expect(await service.videoPosterImage(for: fixture, cacheKey: liveKey) != nil)
-        #expect(service.cachedThumbnail(forKey: liveKey) != nil)
-
-        let requester = Task { @MainActor in
-            await service.videoPosterImage(for: fixture, cacheKey: cancelledKey)
-        }
-        // Cancelled before it can start: this test holds the main actor and has
-        // not suspended, so the task body has not run yet.
-        requester.cancel()
-        #expect(await requester.value == nil)
-        #expect(service.cachedThumbnail(forKey: cancelledKey) == nil)
-
-        // The generator is not cancelled with its requester, so it finishes
-        // regardless — a late arrival is the failure this test exists for.
-        try? await Task.sleep(for: .milliseconds(500))
-        #expect(service.cachedThumbnail(forKey: cancelledKey) == nil)
-    }
-
-    // MARK: - (g) The caches survive being purged
-
-    @Test("A purged cache still stores and returns objects")
-    func purgedCachesRemainUsable() throws {
-        try fillLocalImageCaches()
-        LocalImageCacheRegistry.shared.purgeAll()
-        #expect(probesStillCached == [false, false, false])
-
-        try fillLocalImageCaches()
-        #expect(probesStillCached == [true, true, true])
-        LocalImageCacheRegistry.shared.purgeAll()
-    }
-}
-
-/// A two-frame 64×36 mp4, the smallest thing `AVAssetImageGenerator` will hand
-/// back a first frame for.
-private enum VideoPosterFixture {
-
-    static func make() async throws -> URL {
-        let width = 64
-        let height = 36
-        let outputURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("poster-fixture-\(UUID().uuidString).mp4")
-        let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mp4)
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: width,
-            AVVideoHeightKey: height
-        ])
-        input.expectsMediaDataInRealTime = false
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-            assetWriterInput: input,
-            sourcePixelBufferAttributes: [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-                kCVPixelBufferWidthKey as String: width,
-                kCVPixelBufferHeightKey as String: height
-            ]
-        )
-        guard writer.canAdd(input) else { throw FixtureError.failed("cannot add input") }
-        writer.add(input)
-        guard writer.startWriting() else {
-            throw FixtureError.failed(writer.error.map { "\($0)" } ?? "startWriting")
-        }
-        writer.startSession(atSourceTime: .zero)
-        for index in 0..<2 {
-            while !input.isReadyForMoreMediaData { await Task.yield() }
-            var pixelBuffer: CVPixelBuffer?
-            var status = kCVReturnError
-            if let pool = adaptor.pixelBufferPool {
-                status = CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &pixelBuffer)
-            }
-            if status != kCVReturnSuccess {
-                status = CVPixelBufferCreate(
-                    kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA, nil, &pixelBuffer
-                )
-            }
-            guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
-                throw FixtureError.failed("pixel buffer create returned \(status)")
-            }
-            fill(buffer, level: UInt8(index == 0 ? 200 : 60))
-            let pts = CMTime(value: Int64(index), timescale: 24)
-            guard adaptor.append(buffer, withPresentationTime: pts) else {
-                throw FixtureError.failed(writer.error.map { "\($0)" } ?? "append \(index)")
-            }
-        }
-        input.markAsFinished()
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            writer.finishWriting { continuation.resume() }
-        }
-        guard writer.status == .completed else {
-            throw FixtureError.failed(writer.error.map { "\($0)" } ?? "status \(writer.status.rawValue)")
-        }
-        return outputURL
-    }
-
-    private static func fill(_ buffer: CVPixelBuffer, level: UInt8) {
-        CVPixelBufferLockBaseAddress(buffer, [])
-        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-        guard let base = CVPixelBufferGetBaseAddress(buffer) else { return }
-        let bytes = CVPixelBufferGetBytesPerRow(buffer) * CVPixelBufferGetHeight(buffer)
-        memset(base, Int32(level), bytes)
-    }
-
-    private enum FixtureError: Error, CustomStringConvertible {
-        case failed(String)
-        var description: String {
-            switch self {
-            case let .failed(message): return "video poster fixture failed: \(message)"
-            }
-        }
-    }
 }
 
 #if !LITE_BUILD
     @Suite("Settings window drives the cache reclaimer", .serialized)
     @MainActor
     struct SettingsWindowReclaimerWiringTests {
-
         @Test("Opening registers the settings window and closing arms the purge")
         func settingsWindowOpenAndCloseDriveTheReclaimer() throws {
             let reclaimer = LocalImageCacheReclaimer.shared

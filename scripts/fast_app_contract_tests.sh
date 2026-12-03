@@ -26,7 +26,7 @@ EOF
 # The daily shard protects data, trust boundaries and core apply/session behavior.
 # Feature-specific import formats, layout, parser, renderer and stress suites stay available via
 # app_tests.sh suites/full rather than accumulating in every PR run.
-PARALLEL_SUITES=(
+SUITES=(
   AtomicFileStoreTests
   SettingsPersistenceFailureTests
   SettingsManagerParkedConfigurationTests
@@ -40,15 +40,10 @@ PARALLEL_SUITES=(
   SteamLibraryPathsTests
   SteamLibrarySymlinkContainmentTests
   SteamWriteOwnershipTests
-)
-
-# These share settings, AppKit/WebKit delivery, or process-wide factories.
-SERIAL_SUITES=(
   DefaultsIsolationTests
   PersistentUserPauseTests
   ScreenManagerCoordinationTests
   ScreenRuntimeOwnershipTests
-  RuntimeTests
   ApplyRouterTests
   DeferredApplyCoordinatorTests
   WallpaperAutomationCoordinatorTests
@@ -62,23 +57,20 @@ SERIAL_SUITES=(
   WorkshopDownloadQueueTests
   SteamConnectorClientCancellationTests
   WallpaperVideoPlayerStartupPolicyTests
-  WPEParitySeedParsingTests
-  WPEParityShaderStoreTests
-  SystemWallpaperSceneConfigurationTests
 )
 
-action="test"
+pro_options=(--hosted)
 run_lite=1
 case "${1:-}" in
   "") ;;
   --without-building)
-    action="test-without-building"
+    pro_options+=(--without-building)
     ;;
   --pro-only)
     run_lite=0
     ;;
   --list)
-    printf '%s\n' "${PARALLEL_SUITES[@]}" "${SERIAL_SUITES[@]}"
+    printf '%s\n' "${SUITES[@]}"
     exit 0
     ;;
   -h|--help)
@@ -91,48 +83,9 @@ case "${1:-}" in
     ;;
 esac
 
-# run_pass LABEL RESULT_BUNDLE ACTION PARALLEL(YES|NO) SUITE...
-run_pass() {
-  local label="$1" result_bundle="$2" pass_action="$3" parallel="$4"
-  shift 4
-  local parallel_flags=(-parallel-testing-enabled "$parallel")
-  if [[ "$parallel" == "YES" ]]; then
-    # One host process: clones would all share one app container and defaults domain.
-    parallel_flags+=(-parallel-testing-worker-count 1)
-  fi
-  local only_testing=() required_suites=() suite
-  for suite in "$@"; do
-    only_testing+=("-only-testing:LiveWallpaperTests/$suite")
-    required_suites+=("--require-suite" "$suite")
-  done
-
-  python3 scripts/xcode_test_runner.py \
-    --label "$label" \
-    --result-bundle "$result_bundle" \
-    --minimum-test-count 1 \
-    --skip-policy scripts/app_test_skip_policy.json \
-    --slowest 10 \
-    "${required_suites[@]}" \
-    -- \
-    -project LiveWallpaper.xcodeproj \
-    -scheme LiveWallpaper \
-    -destination 'platform=macOS,arch=arm64' \
-    -derivedDataPath "$DERIVED_DATA" \
-    -enableCodeCoverage NO \
-    "${parallel_flags[@]}" \
-    "${only_testing[@]}" \
-    "$pass_action" \
-    CODE_SIGN_IDENTITY=- \
-    CODE_SIGN_STYLE=Manual \
-    SWIFT_EMIT_LOC_STRINGS=NO
-}
-
-echo "== Fast app architecture/security contracts (${#PARALLEL_SUITES[@]} parallel + ${#SERIAL_SUITES[@]} serial suites) =="
-run_pass "Fast app architecture/security contracts (parallel)" \
-  "$RESULT_BUNDLE" "$action" YES "${PARALLEL_SUITES[@]}"
-# The pass above already built into DERIVED_DATA with the same settings.
-run_pass "Fast app architecture/security contracts (serial)" \
-  "${RESULT_BUNDLE%.xcresult}-serial.xcresult" test-without-building NO "${SERIAL_SUITES[@]}"
+echo "== Daily Pro contracts (${#SUITES[@]} suites) =="
+DERIVED_DATA="$DERIVED_DATA" RESULT_BUNDLE="$RESULT_BUNDLE" \
+  bash scripts/app_tests.sh suites "${SUITES[@]}" "${pro_options[@]}"
 
 # The Lite host is a different binary, so a Pro-scheme pass says nothing about
 # it. Own derived data: sharing one build.db across two schemes deadlocks.

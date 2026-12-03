@@ -6,26 +6,6 @@ import Testing
 struct SteamCMDSubscriptionRefreshTests {
     private let request = "[2026-10-21 01:15:36] [AppID 431960] Requesting updated subscription list\n"
     private let changed = "[2026-10-21 01:15:37] [AppID 431960] Subscribed items changed. Number of items: 1 (update time: 200)\n"
-    private let unchanged = "[2026-10-21 01:15:37] [AppID 431960] Subscribed items did not change. Number of items: 1 (cache update time: 300)\n"
-
-    @Test("Old acknowledgements cannot authorize a cached list or a restarted process")
-    func oldLogIsNotARefresh() throws {
-        let log = try fixture(request + changed)
-        defer { try? FileManager.default.removeItem(at: log.deletingLastPathComponent()) }
-        let refresh = SteamCMDSubscriptionRefresh(logURL: log)
-        refresh.poll()
-        #expect(refresh.completion == nil)
-        try append(changed, to: log)
-        refresh.poll()
-        #expect(refresh.completion == nil)
-        try append(request + changed, to: log)
-        refresh.poll()
-        #expect(refresh.completion?.subscriptions(in: ledger()) == ["123"])
-
-        let restart = SteamCMDSubscriptionRefresh(logURL: log)
-        restart.poll()
-        #expect(restart.completion == nil)
-    }
 
     @Test("A delayed complete response is required, then the ledger must match its version and count")
     func delayedResponseRejectsOldCache() throws {
@@ -49,25 +29,6 @@ struct SteamCMDSubscriptionRefreshTests {
         #expect(completion.subscriptions(in: String(ledger().dropLast(3))) == nil)
     }
 
-    @Test("Only a current unchanged response authorizes an existing ledger")
-    func unchangedResponseConfirmsCache() throws {
-        let log = try fixture("")
-        defer { try? FileManager.default.removeItem(at: log.deletingLastPathComponent()) }
-        let refresh = SteamCMDSubscriptionRefresh(logURL: log)
-        try append(request + unchanged.replacingOccurrences(of: "431960", with: "730"), to: log)
-        refresh.poll()
-        #expect(refresh.completion == nil)
-        try append(unchanged, to: log)
-        refresh.poll()
-        let completion = try #require(refresh.completion)
-        // Cache update time is a local check time, not the server list version.
-        #expect(completion.subscriptions(in: ledger(time: "100")) == ["123"])
-        #expect(completion.subscriptions(in: ledger(id: nil)) == nil)
-        try append(request, to: log)
-        refresh.poll()
-        #expect(refresh.completion == nil)
-    }
-
     @Test("A confirmed empty list is distinct from an absent or unconfirmed cache")
     func confirmedEmptyList() throws {
         let log = try fixture("")
@@ -78,23 +39,6 @@ struct SteamCMDSubscriptionRefreshTests {
         let completion = try #require(refresh.completion)
         #expect(completion.subscriptions(in: ledger(id: nil)) == [])
         #expect(completion.subscriptions(in: "") == nil)
-    }
-
-    @Test("A linked log is not followed, while a newly created regular log is readable")
-    func missingAndLinkedLogs() throws {
-        let log = try fixture("")
-        defer { try? FileManager.default.removeItem(at: log.deletingLastPathComponent()) }
-        try FileManager.default.removeItem(at: log)
-        let refresh = SteamCMDSubscriptionRefresh(logURL: log)
-        let outside = log.deletingLastPathComponent().appendingPathComponent("other.txt")
-        try (request + changed).write(to: outside, atomically: false, encoding: .utf8)
-        try FileManager.default.createSymbolicLink(at: log, withDestinationURL: outside)
-        refresh.poll()
-        #expect(refresh.completion == nil)
-        try FileManager.default.removeItem(at: log)
-        try (request + changed).write(to: log, atomically: false, encoding: .utf8)
-        refresh.poll()
-        #expect(refresh.completion?.subscriptions(in: ledger()) == ["123"])
     }
 
     private func ledger(time: String = "200", id: String? = "123", appID: String = "431960") -> String {

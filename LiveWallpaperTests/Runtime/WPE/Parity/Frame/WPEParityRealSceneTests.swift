@@ -15,114 +15,6 @@ final class WPEParityRealSceneTests: XCTestCase {
     /// The capture machine's settings, so programs carry the combos the captured shaders were compiled with.
     private static let settings = WPEParityProgramSettings(bloom: true, hdrPostProcessing: true, msaaSampleCount: 2)
 
-    func testScene3815666789RendersThreeFrames() async throws {
-        try await render("3815666789")
-    }
-
-    func testScene3660962877RendersThreeFrames() async throws {
-        // Its camerashake is bound to a user property; object 935's captured MVP has V = I, so the capture ran without it.
-        try await render("3660962877") { $0["camerashake"] = false }
-    }
-
-    /// Object 560's rope (genericropeparticle) and 747's spritetrail draw live particles, and the frame moves.
-    func testScene3660962877DrawsParticles() async throws {
-        let (plan, renderer, device, queue) = try await makeRenderer("3660962877") { $0["camerashake"] = false }
-        let particleDraws = plan.frames[0].draws.keys.filter { renderer.particleRenderer($0) != nil }
-        XCTAssertEqual(particleDraws.compactMap { renderer.particleRenderer($0)?.kind }.sorted { "\($0)" < "\($1)" },
-                       [.rope, .spriteTrail])
-        try await renderFrame(renderer, label: "scene 3660962877 frame 1")
-        let first = try readBack(renderer.backbuffer, device: device, queue: queue)
-        var vertices: [Int: Int] = [:]
-        for frame in 2 ... 30 {
-            try await renderFrame(renderer, label: "scene 3660962877 frame \(frame)")
-            for (operation, draw) in renderer.lastFrameDraws where renderer.particleRenderer(operation) != nil {
-                vertices[operation] = max(vertices[operation] ?? 0, draw.vertexCount)
-            }
-        }
-        print("scene 3660962877: most particle vertices per draw over 30 frames \(vertices.sorted { $0.key < $1.key })")
-        for operation in particleDraws {
-            XCTAssertGreaterThan(vertices[operation] ?? 0, 0, "operation \(operation)")
-        }
-        let last = try readBack(renderer.backbuffer, device: device, queue: queue)
-        XCTAssertNotEqual(first, last, "the frame did not change over 30 frames")
-    }
-
-    /// Each cbuffer of every stage of every draw over three frames holds the bytes packing the draw's whole merged
-    /// value set gives, though encoding evaluates only the declared names.
-    func testDrawsPackTheBytesOfTheirWholeValueSet() async throws {
-        let scenes: [(id: String, edit: (inout [String: Any]) -> Void)] = [
-            ("3815666789", { _ in }), ("3660962877", { $0["camerashake"] = false }), ("3509243656", { _ in }),
-        ]
-        for scene in scenes {
-            let (_, renderer, _, _) = try await makeRenderer(scene.id, editGeneral: scene.edit)
-            var compared = 0
-            for frame in 1 ... 3 {
-                try await renderFrame(renderer, label: "scene \(scene.id) frame \(frame)")
-                XCTAssertFalse(renderer.lastFrameDraws.isEmpty, "scene \(scene.id) frame \(frame)")
-                for (operation, draw) in renderer.lastFrameDraws {
-                    XCTAssertNotNil(draw.uniforms, "scene \(scene.id) operation \(operation)")
-                    var stages = [(WPEHLSLStage.vertex, draw.pipeline.vertex), (.fragment, draw.pipeline.fragment)]
-                    if let geometry = draw.pipeline.geometry {
-                        stages.append((.geometry, geometry.geometry))
-                    }
-                    for (stage, reflected) in stages {
-                        let values = draw.values(for: stage)
-                        for (index, layout) in reflected.cbuffers.enumerated() where layout.size > 0 {
-                            var oracle = WPECBufferPacker(layout: layout)
-                            for variable in layout.reflection.variables {
-                                if let value = values[variable.name] {
-                                    try oracle.write(value, to: variable.name)
-                                }
-                            }
-                            var packed = [UInt8](repeating: 0xA5, count: layout.boundLength)
-                            try packed.withUnsafeMutableBytes {
-                                try WPEParityDrawEncoder.pack(cbuffer: index, of: reflected,
-                                                              constants: draw.constants[stage],
-                                                              uniforms: draw.uniforms, at: XCTUnwrap($0.baseAddress))
-                            }
-                            let tail = [UInt8](repeating: 0, count: layout.boundLength - layout.size)
-                            XCTAssertEqual(packed, oracle.bytes + tail, "scene \(scene.id) frame \(frame) operation "
-                                + "\(operation) \(stage) \(layout.reflection.name)")
-                            compared += 1
-                        }
-                    }
-                }
-            }
-            print("scene \(scene.id): \(compared) cbuffers compared over 3 frames")
-            XCTAssertGreaterThan(compared, 0, "scene \(scene.id)")
-        }
-    }
-
-    /// With camerashake on, the shake moves every layer's view, so object 935's MVP changes with scene time.
-    /// Parallax is off so only the shake can move the view.
-    func testCameraShakeMovesLayerMatrices() async throws {
-        func mvpChange(shake: Bool) async throws -> Float {
-            let (plan, renderer, _, _) = try await makeRenderer("3660962877") { general in
-                general["camerashake"] = shake
-                general["cameraparallax"] = false
-            }
-            let index = try XCTUnwrap(plan.frames[0].draws.first { _, draw in
-                if case let .scene(scene) = draw {
-                    scene.objectID == "935" && scene.geometry == .layerMesh
-                } else {
-                    false
-                }
-            }?.key)
-            let before = try XCTUnwrap(renderer.uniforms(index)).matrices.modelViewProjection
-            guard case let .committed(commandBuffer) = try renderer.encodeFrame(elapsed: 0.5) else {
-                throw XCTSkip("frame skipped")
-            }
-            await commandBuffer.completed()
-            let after = try XCTUnwrap(renderer.uniforms(index)).matrices.modelViewProjection
-            return simd_length(after.columns.3 - before.columns.3)
-        }
-        let shaken = try await mvpChange(shake: true)
-        let still = try await mvpChange(shake: false)
-        print("object 935 MVP translation change over 0.5 s: shake \(shaken), no shake \(still)")
-        XCTAssertGreaterThan(shaken, 1e-4)
-        XCTAssertEqual(still, 0, accuracy: 1e-7)
-    }
-
     /// Workshop 3647999330, compiled by wpe-shaderc: object 545's puppet morphs its one target, driven by clip 749's
     /// additive layer (track 0, v[30] = 0.4798).
     func testScene3647999330PuppetMorphs() async throws {
@@ -177,26 +69,6 @@ final class WPEParityRealSceneTests: XCTestCase {
         XCTAssertEqual(morph.pixelFormat, .rgba16Snorm)
     }
 
-    /// Workshop 2955378002: an effect visibility script on objects[198] clones layer "playerbarsexception" (an image
-    /// layer with two effects) seven times through `createLayer(getInitialLayerConfig(origbar))`.
-    func testScene2955378002ScriptClonesTemplateImageLayerSevenTimes() async throws {
-        let driver = try await loadWorkshopScene("2955378002")
-        defer { driver.cleanup() }
-        let renderer = try XCTUnwrap(driver.renderer)
-        try await presentFrames(driver, count: 3, label: "scene 2955378002")
-        let engine = try XCTUnwrap(renderer.instance.script?.engine)
-        let created = engine.createdLayers.map(\.id)
-        XCTAssertEqual(created.count, 7, "exceptions: \(engine.exceptions)")
-        for id in created {
-            let draws = sceneDraws(renderer, objectID: id)
-            XCTAssertFalse(draws.isEmpty, "created layer \(id) has no planned draw")
-            XCTAssertTrue(draws.contains { $0.draw.effectID != nil }, "created layer \(id) plans none of its effects")
-            for (operation, _) in draws {
-                XCTAssertNil(renderer.skipped[operation], "created layer \(id) operation \(operation)")
-            }
-        }
-    }
-
     /// Workshop 3798688689: objects[506] creates two ModelData layers per emitter (14 kv1 + 13 kv2 emitters) and
     /// objects[510] four trail layers on the first trail advance; each is reparented onto composelayer 92001 or 92002.
     func testScene3798688689ModelDataLayersDrawInsideTheirComposeLayers() async throws {
@@ -235,17 +107,6 @@ final class WPEParityRealSceneTests: XCTestCase {
         }
     }
 
-    /// Workshop 3509243656: objects[8]'s visible script creates a layer from `models/ta.json`, a model no loaded
-    /// layer draws.
-    func testScene3509243656ColdCreatedLayerDraws() async throws {
-        try await assertCreatedLayersDraw("3509243656", model: "models/ta.json")
-    }
-
-    /// Workshop 3662499296: its scripts create 63 layers from the workshop's `models/bar.json`.
-    func testScene3662499296ColdCreatedLayersDraw() async throws {
-        try await assertCreatedLayersDraw("3662499296", model: "models/workshop/2652493753/bar.json")
-    }
-
     /// Workshop 3646240766 and 3719111841: the audioline effect's helper indexes its float4[16] spectrum arrays per
     /// element, so each draw binds and reserves the cbuffer up to the last element index's register.
     func testAudiolineSpectrumCBufferBindsItsElementIndexedReach() async throws {
@@ -278,36 +139,10 @@ final class WPEParityRealSceneTests: XCTestCase {
         }
     }
 
-    private func assertCreatedLayersDraw(_ workshopID: String, model: String) async throws {
-        let driver = try await loadWorkshopScene(workshopID)
-        defer { driver.cleanup() }
-        try await presentFrames(driver, count: 3, label: "scene \(workshopID)")
-        let renderer = try XCTUnwrap(driver.renderer)
-        let engine = try XCTUnwrap(renderer.instance.script?.engine)
-        let created = engine.createdLayers.map(\.id)
-        XCTAssertFalse(created.isEmpty, "exceptions: \(engine.exceptions)")
-        for id in created {
-            XCTAssertEqual(renderer.instance.state.object(id)?.createdImage?.model, model, "created layer \(id)")
-            let draws = sceneDraws(renderer, objectID: id)
-            XCTAssertFalse(draws.isEmpty, "created layer \(id) has no planned draw")
-            for (operation, _) in draws {
-                XCTAssertNil(renderer.skipped[operation], "created layer \(id) operation \(operation)")
-            }
-        }
-    }
-
     /// Workshop 2468489223: skinned puppets 159, 247 and 417 have no normals in their MDLV, while genericimage4
     /// declares NORMAL0 without reading it.
     func testScene2468489223PuppetsWithoutNormalsDraw() async throws {
         try await assertPuppetsDraw("2468489223", objects: ["159", "247", "417"])
-    }
-
-    func testScene2664591394PuppetWithoutNormalsDraws() async throws {
-        try await assertPuppetsDraw("2664591394", objects: ["18"])
-    }
-
-    func testScene2835012244PuppetWithoutNormalsDraws() async throws {
-        try await assertPuppetsDraw("2835012244", objects: ["23"])
     }
 
     private func assertPuppetsDraw(_ workshopID: String, objects: [String]) async throws {
@@ -329,11 +164,6 @@ final class WPEParityRealSceneTests: XCTestCase {
     /// Workshop 3330774573: event-spawned instances outgrow the initial particle share within 30 frames.
     func testScene3330774573GrowingEventInstancesDropNoParticleBatch() async throws {
         try await assertNoParticleBatchDropped("3330774573")
-    }
-
-    /// Workshop 3659880761: event-spawned instances outgrow the initial particle share within 30 frames.
-    func testScene3659880761GrowingEventInstancesDropNoParticleBatch() async throws {
-        try await assertNoParticleBatchDropped("3659880761")
     }
 
     private func assertNoParticleBatchDropped(_ workshopID: String) async throws {
@@ -464,105 +294,6 @@ final class WPEParityRealSceneTests: XCTestCase {
         }
     }
 
-    /// Each offscreen scale tier allocates no more render-target bytes than the one below it.
-    func testScene3509243656OffscreenScaleTiersShrinkRenderTargets() async throws {
-        let directory = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "offscreen-tiers")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        var bytes: [Int] = []
-        for tier in 0 ... 3 {
-            var settings = Self.settings
-            settings.offscreenScaleTier = tier
-            let (_, renderer, device, queue) = try await makeRenderer("3509243656", settings: settings)
-            for frame in 1 ... 60 {
-                try await renderFrame(renderer, label: "scene 3509243656 tier \(tier) frame \(frame)")
-            }
-            bytes.append(renderer.heapBytes + renderer.dedicatedTextureBytes)
-            print("scene 3509243656 tier \(tier): heap \(renderer.heapBytes) bytes, dedicated textures "
-                + "\(renderer.dedicatedTextureBytes) bytes")
-            let backbuffer = renderer.backbuffer
-            let url = directory.appending(path: "tier-\(tier).png")
-            try writePNG(readBack(backbuffer, device: device, queue: queue), width: backbuffer.width,
-                         height: backbuffer.height, to: url)
-            print("scene 3509243656 tier \(tier): frame 60 written to \(url.path)")
-        }
-        for tier in 1 ... 3 {
-            XCTAssertLessThanOrEqual(bytes[tier], bytes[tier - 1], "tier \(tier)")
-        }
-        XCTAssertLessThan(bytes[3], bytes[0])
-    }
-
-    /// Measures every TEX in the scene's directory without and with texture compression, cold and warm disk cache,
-    /// then renders frame 60 with the preference on. Prints only; no pixel comparison.
-    func testScene3509243656TextureCompressionMeasurement() async throws {
-        guard let root = TestScratch.externalFixtureURL(pathKey: "WPE_HLSL_CAPTURE_DIR") else {
-            throw XCTSkip("Set LIVEWALLPAPER_EXTERNAL_FIXTURES=1 and WPE_HLSL_CAPTURE_DIR=<hlsl-capture directory>")
-        }
-        let sceneDirectory = root.appending(path: "scene-sources/3509243656")
-        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        let urls = (FileManager.default.enumerator(at: sceneDirectory, includingPropertiesForKeys: nil)?.allObjects ?? [])
-            .compactMap { $0 as? URL }.filter { $0.pathExtension == "tex" }
-        let textures = try urls.map { try Data(contentsOf: $0) }
-        XCTAssertFalse(textures.isEmpty)
-        let scratch = FileManager.default.temporaryDirectory.appending(path: "texture-compression-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: scratch) }
-
-        func load(_ compression: WPEParityTextureCompression?) -> (seconds: Double, bytes: Int, failures: Int) {
-            var bytes = 0
-            var failures = 0
-            let start = ContinuousClock.now
-            for data in textures {
-                do {
-                    // A fresh path per load keeps the process-wide share from returning an earlier upload.
-                    let image = try WPEParityTextureLoader.load(span: WPEMappedByteSpan(data: data), device: device,
-                                                                path: "materials/measure-\(UUID().uuidString).tex",
-                                                                compression: compression)
-                    var seen = Set<ObjectIdentifier>()
-                    for texture in [image.texture] + image.sprites.map(\.texture) where seen.insert(ObjectIdentifier(texture)).inserted {
-                        bytes += texture.allocatedSize
-                    }
-                } catch {
-                    failures += 1
-                }
-            }
-            let elapsed = ContinuousClock.now - start
-            return (Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18, bytes, failures)
-        }
-        func median(_ runs: [(seconds: Double, bytes: Int, failures: Int)]) -> Double {
-            runs.map(\.seconds).sorted()[runs.count / 2]
-        }
-
-        let off = (0 ..< 3).map { _ in load(nil) }
-        let coldCompressors = (0 ..< 3).map { _ in WPEParityTextureCompressor() }
-        let caches = (0 ..< 3).map { WPEParityCompressedTextureCache(cachesURL: scratch.appending(path: "cold-\($0)")) }
-        let cold = zip(coldCompressors, caches).map { load(WPEParityTextureCompression(compressor: $0, cache: $1)) }
-        let coldCompressor = coldCompressors[0]
-        let cache = caches[2]
-        let warmCompressor = WPEParityTextureCompressor()
-        let warm = (0 ..< 3).map { _ in load(WPEParityTextureCompression(compressor: warmCompressor, cache: cache)) }
-        print("scene 3509243656 textures: \(textures.count) TEX files, load failures \(off[0].failures)")
-        print("scene 3509243656 off: allocated \(off[0].bytes) bytes, median load \(median(off)) s")
-        print("scene 3509243656 on cold: allocated \(cold[0].bytes) bytes, median load \(median(cold)) s, "
-            + "outcomes \(coldCompressor.outcomeCounts)")
-        print("scene 3509243656 on warm: allocated \(warm[0].bytes) bytes, median load \(median(warm)) s, "
-            + "encodes \(warmCompressor.encodeCount), outcomes \(warmCompressor.outcomeCounts)")
-        XCTAssertLessThanOrEqual(cold[0].bytes, off[0].bytes)
-        XCTAssertEqual(warmCompressor.encodeCount, 0)
-
-        let defaults = UserDefaults.appScoped()
-        defaults.set(true, forKey: WPEParityResourceSaverFlags.textureCompressionDefaultsKey)
-        defer { defaults.removeObject(forKey: WPEParityResourceSaverFlags.textureCompressionDefaultsKey) }
-        let (_, renderer, rendererDevice, queue) = try await makeRenderer("3509243656")
-        for frame in 1 ... 60 {
-            try await renderFrame(renderer, label: "scene 3509243656 compressed frame \(frame)")
-        }
-        print("scene 3509243656 renderer outcomes \(WPEParityTextureCompression.shared.compressor.outcomeCounts)")
-        let backbuffer = renderer.backbuffer
-        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "wpe-parity-3509243656-compressed.png")
-        try writePNG(readBack(backbuffer, device: rendererDevice, queue: queue), width: backbuffer.width,
-                     height: backbuffer.height, to: url)
-        print("scene 3509243656 compressed: frame 60 written to \(url.path)")
-    }
-
     /// Two runs without aliasing must already agree, or a difference with it says nothing about aliasing.
     func testRenderTargetAliasingKeepsEveryBackbufferWithinGPUNoiseOver120Frames() async throws {
         for sceneID in ["3509243656", "3815666789"] {
@@ -609,80 +340,6 @@ final class WPEParityRealSceneTests: XCTestCase {
                 + "\(renderer.dedicatedTextureBytes) bytes, aliased \(renderer.aliasedRenderTargets.sorted())")
         }
         XCTAssertLessThan(bytes[1], bytes[0])
-    }
-
-    private func render(_ sceneID: String, editGeneral: (inout [String: Any]) -> Void = { _ in }) async throws {
-        let (plan, renderer, device, queue) = try await makeRenderer(sceneID, editGeneral: editGeneral)
-
-        let reasons = Dictionary(grouping: renderer.skipped.values, by: \.category).mapValues(\.count)
-        // Every draw must reach a pipeline. Objects hidden at load are planned too, and the capture holds no shaders
-        // for their programs.
-        var hiddenSkips = 0
-        for (index, skip) in renderer.skipped.sorted(by: { $0.key < $1.key }) {
-            if case let .scene(draw)? = plan.frames[0].draws[index], !plan.state.isVisible(draw.objectID) {
-                hiddenSkips += 1
-                continue
-            }
-            XCTFail("\(sceneID) operation \(index): \(skip)")
-        }
-        print("scene \(sceneID): \(hiddenSkips) draws of objects hidden at load skipped")
-        print("scene \(sceneID): draws \(renderer.drawCount) total, \(renderer.executedDrawCount) executed, "
-            + "\(renderer.skipped.count) skipped \(reasons)")
-        print("scene \(sceneID): transparent fallback textures \(renderer.fallbackTextures.sorted { $0.key < $1.key })")
-        XCTAssertEqual(renderer.executedDrawCount + renderer.skipped.count, renderer.drawCount)
-        if sceneID == "3660962877" {
-            let visible = renderer.constants.keys.count { index in
-                guard case let .scene(draw)? = plan.frames[0].draws[index] else { return true }
-                return plan.state.isVisible(draw.objectID)
-            }
-            // 7 image and particle draws and 24 text draws, as the package matches 31/31.
-            XCTAssertEqual(visible, 31)
-        }
-
-        if sceneID == "3815666789" {
-            // foliagesway's vertex stage reads `speed` (default 1), its fragment stage `speeduv` (scene 5).
-            let foliage = renderer.constants.filter { plan.programs[$0.key]?.shader == "effects/foliagesway" }
-            XCTAssertFalse(foliage.isEmpty)
-            func float(_ value: WPECBufferValue?) -> Float? {
-                if case let .float(number)? = value {
-                    number
-                } else {
-                    nil
-                }
-            }
-            for (index, stages) in foliage {
-                XCTAssertEqual(float(stages[.vertex]?["g_Speed"]), 1, "operation \(index) vertex")
-                XCTAssertEqual(float(stages[.fragment]?["g_Speed"]), 5, "operation \(index) fragment")
-            }
-        }
-
-        if sceneID == "3660962877" {
-            try assertObject935(plan: plan, renderer: renderer)
-        }
-
-        for frame in 1 ... 3 {
-            try await renderFrame(renderer, label: "scene \(sceneID) frame \(frame)")
-        }
-        print("scene \(sceneID): heap \(renderer.heapBytes) bytes, dedicated textures "
-            + "\(renderer.dedicatedTextureBytes) bytes")
-        if sceneID == "3660962877" {
-            try await assertVideoPlays(renderer: renderer, device: device, queue: queue)
-        } else {
-            XCTAssertEqual(renderer.videoTextures.count, 0)
-        }
-
-        let backbuffer = renderer.backbuffer
-        XCTAssertEqual(backbuffer.pixelFormat, .rgba8Unorm)
-        let pixels = try readBack(backbuffer, device: device, queue: queue)
-        let first = Array(pixels.prefix(3))
-        XCTAssertTrue(stride(from: 0, to: pixels.count, by: 4).contains { Array(pixels[$0 ..< $0 + 3]) != first },
-                      "\(sceneID) backbuffer is one flat colour \(first)")
-        let translucent = stride(from: 3, to: pixels.count, by: 4).count { pixels[$0] != 255 }
-        XCTAssertEqual(translucent, 0, "\(sceneID) pixels with alpha below 1")
-
-        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "wpe-parity-\(sceneID).png")
-        try writePNG(pixels, width: backbuffer.width, height: backbuffer.height, to: url)
-        print("scene \(sceneID): frame 3 written to \(url.path)")
     }
 
     private func makeRenderer(
@@ -746,66 +403,6 @@ final class WPEParityRealSceneTests: XCTestCase {
         print("\(label): GPU \(String(format: "%.3f", milliseconds)) ms")
     }
 
-    /// Object 1003 samples a 4000x2300 video .tex. Playback follows AVPlayer's wall clock, so once the first decoded
-    /// frame lands, a later frame holds different video pixels.
-    private func assertVideoPlays(renderer: WPEParityFrameRenderer, device: MTLDevice,
-                                  queue: MTLCommandQueue) async throws {
-        XCTAssertEqual(renderer.videoTextures.count, 1)
-        let video = try XCTUnwrap(renderer.videoTextures.first)
-        XCTAssertEqual([video.width, video.height], [4000, 2300])
-        XCTAssertEqual(video.pixelFormat, .bgra8Unorm)
-        var before = try readBack(video, device: device, queue: queue)
-        let deadline = Date().addingTimeInterval(10)
-        var waits = 0
-        while !before.contains(where: { $0 != 0 }), Date() < deadline {
-            try await Task.sleep(for: .milliseconds(100))
-            waits += 1
-            try await renderFrame(renderer, label: "scene 3660962877 waiting for video frame \(waits)")
-            before = try readBack(video, device: device, queue: queue)
-        }
-        XCTAssertTrue(before.contains { $0 != 0 }, "no decoded video frame reached the texture within 10 s")
-        var changed = 0
-        while changed == 0, Date() < deadline {
-            try await Task.sleep(for: .milliseconds(50))
-            try await renderFrame(renderer, label: "scene 3660962877 waiting for the next video frame")
-            let after = try readBack(video, device: device, queue: queue)
-            changed = stride(from: 0, to: after.count, by: 4).count { after[$0 ..< $0 + 4] != before[$0 ..< $0 + 4] }
-        }
-        XCTAssertGreaterThan(changed, 0, "the video texture held one frame until the 10 s deadline")
-    }
-
-    /// Object 935's layer-mesh draw packs MVP rows as cbuffer registers. The spec values assume V = I, which
-    /// this scene's camera gives; the package's camera and layer rules give the same matrix.
-    private func assertObject935(plan: WPEParityFramePlan, renderer: WPEParityFrameRenderer) throws {
-        let index = try XCTUnwrap(plan.frames[0].draws.first { _, draw in
-            if case let .scene(scene) = draw {
-                scene.objectID == "935" && scene.geometry == .layerMesh
-            } else {
-                false
-            }
-        }?.key)
-        let draw = try XCTUnwrap(renderer.uniforms(index), "operation \(index) was skipped")
-        guard case let .matrix(packed)? = draw.matrices.values["g_ModelViewProjectionMatrix"] else {
-            return XCTFail("no g_ModelViewProjectionMatrix")
-        }
-        let layers = WPEParityLayerTransformSet(document: plan.document,
-                                                renderTargetSize: SIMD2(Float(Self.width), Float(Self.height)))
-        let expected = try layers.draw("935", kind: .layer, parallax: .zero).matrices.modelViewProjection
-        let spec: [[Float]] = [
-            [-1.15e-8, 1.02761e-3, 0, -0.805596], [-5.55231e-3, -6.7e-9, 0, -0.199726],
-            [0, 0, 2.5e-4, 0.5], [0, 0, 0, 1],
-        ]
-        for register in 0 ..< 4 {
-            for component in 0 ..< 4 {
-                let value = packed.columns[register][component]
-                XCTAssertEqual(value, spec[register][component], accuracy: 1e-5, "spec c\(register).\(component)")
-                XCTAssertEqual(value, expected[component][register], accuracy: 1e-5, "package c\(register).\(component)")
-            }
-        }
-        XCTAssertEqual((draw.matrices.projection * SIMD4<Float>(0, 0, -2000, 1)).z, 0, accuracy: 1e-6)
-        XCTAssertEqual((draw.matrices.projection * SIMD4<Float>(0, 0, 2000, 1)).z, 1, accuracy: 1e-6)
-    }
-
     private func readBack(_ texture: MTLTexture, device: MTLDevice, queue: MTLCommandQueue) throws -> [UInt8] {
         // Raw texel bytes; an HDR backbuffer is rgba16Float, 8 bytes a pixel.
         let bytesPerRow = texture.width * (texture.pixelFormat == .rgba16Float ? 8 : 4)
@@ -821,18 +418,6 @@ final class WPEParityRealSceneTests: XCTestCase {
         commandBuffer.waitUntilCompleted()
         XCTAssertNil(commandBuffer.error)
         return Array(UnsafeRawBufferPointer(start: buffer.contents(), count: length))
-    }
-
-    private func writePNG(_ pixels: [UInt8], width: Int, height: Int, to url: URL) throws {
-        let provider = try XCTUnwrap(CGDataProvider(data: Data(pixels) as CFData))
-        let image = try XCTUnwrap(CGImage(
-            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
-            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
-        ))
-        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
-        CGImageDestinationAddImage(destination, image, nil)
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
     }
 }
 

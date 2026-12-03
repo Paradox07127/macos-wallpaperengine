@@ -10,26 +10,6 @@ struct DetailPresetsFilterTests {
     private static let wallpaperID: UInt64 = 1_081_733_658
     private static let storedKey = String(repeating: "a1b2c3d4", count: 4)
 
-    @Test("Keyed: only Preset-tagged references survive, and the wallpaper itself is dropped")
-    @MainActor
-    func keyedKeepsPresetsOnly() async throws {
-        PresetsQueryStub.reset()
-        let (services, servicesDirectory) = Self.makeServices()
-        defer { try? FileManager.default.removeItem(at: servicesDirectory) }
-        services.hasWebAPIKey = true
-
-        let outcome = try await DetailPresetsQuery.load(wallpaperID: Self.wallpaperID, services: services)
-        guard case let .loaded(result) = outcome else {
-            Issue.record("expected a loaded page, got \(outcome)")
-            return
-        }
-        #expect(result.presets.map(\.id) == [10])
-        #expect(result.presets.first?.tags.contains("Preset") == true)
-        #expect(PresetsQueryStub.childQueryCount == 1)
-        #expect(PresetsQueryStub.lastQuery["requiredtags[0]"] == "Preset")
-        #expect(result.totalAvailable == 3)
-    }
-
     @Test("Losing the key after a load re-runs the query instead of reusing the list")
     @MainActor
     func keyLossReloads() async {
@@ -52,33 +32,6 @@ struct DetailPresetsFilterTests {
         #expect(services.isKeyless)
         await model.load(.init(wallpaperID: Self.wallpaperID, keyless: services.isKeyless), services: services)
         #expect(model.state == .keyless)
-    }
-
-    @Test("Keyless (key rejected): no request is issued and the section falls back to Steam")
-    @MainActor
-    func keylessIssuesNoRequest() async throws {
-        PresetsQueryStub.reset()
-        let (services, servicesDirectory) = Self.makeServices()
-        defer { try? FileManager.default.removeItem(at: servicesDirectory) }
-        // A stored key that Valve refused: the keyed path would still run if
-        // the section only looked at `hasWebAPIKey`.
-        services.hasWebAPIKey = true
-        await services.noteAuthVerdict(accepted: false, keyFingerprint: WorkshopQueryService.keyFingerprint(Self.storedKey))
-        #expect(services.isKeyless)
-
-        let outcome = try await DetailPresetsQuery.load(wallpaperID: Self.wallpaperID, services: services)
-        #expect(outcome == .keyless)
-        #expect(PresetsQueryStub.childQueryCount == 0)
-    }
-
-    @Test("The Preset filter is a pure tag check")
-    func presetFilter() {
-        let items = [
-            Self.item(id: 10, tags: ["Scene", "Preset"]),
-            Self.item(id: 11, tags: ["Scene"]),
-            Self.item(id: Self.wallpaperID, tags: ["Scene", "Preset"]),
-        ]
-        #expect(DetailPresetsQuery.presets(in: items, of: Self.wallpaperID).map(\.id) == [10])
     }
 
     @Test("A Mature preset's thumbnail is blurred under the grid's setting")

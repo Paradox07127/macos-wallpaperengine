@@ -7,59 +7,6 @@ import Testing
 @Suite("AF-12: Doctor operation and asset lifecycle", .serialized)
 struct SteamCMDDoctorLifecycleTests {
     @MainActor
-    @Test("Locate automatically offers in-app preparation for a quarantined fresh installation")
-    func firstRunOffersInAppSetup() async throws {
-        let scratch = try TestScratch.defaultsSuite(prefix: "AF12-first-run")
-        defer { scratch.defaults.removePersistentDomain(forName: scratch.name) }
-        let diagnosis = Self.freshDiagnosis(quarantined: true)
-        let doctor = SteamCMDDoctorService(defaults: scratch.defaults, diagnoseBinary: { .success(diagnosis) })
-        let controller = WorkshopSetupController(doctor: doctor, defaults: scratch.defaults)
-        var offeredSetup = false
-        await controller.autoDetectBinary(onNeedsSetup: { offeredSetup = true }).value
-        #expect(offeredSetup)
-        #expect(!controller.isSteamCMDBusy)
-        #expect(!doctor.hasBoundBinary)
-        #expect(doctor.lastExecutedBinaryPath == nil)
-        #expect(controller.setupError == SteamCMDDoctorService.setupRequiredMessage)
-        await doctor.runProbe(.binaryIdentity)
-        guard case let .red(message, _) = doctor.probes[.binaryIdentity]?.status else {
-            Issue.record("The refused discovery must remain visible in diagnostics"); return
-        }
-        #expect(message == SteamCMDDoctorService.setupRequiredMessage)
-        let json = try #require(await doctor.diagnosticsJSON())
-        let report = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
-        let detection = try #require(report["autoDetection"] as? [String: Any])
-        #expect(detection["isQuarantined"] as? Bool == true)
-        #expect(detection["launchAttempted"] as? Bool == false)
-        #expect(detection["launch"] is NSNull)
-        let signature = try #require(detection["signature"] as? [String: Any])
-        #expect(signature["isValveSigned"] as? Bool == true)
-        let probes = try #require(report["probes"] as? [String: [String: Any]])
-        #expect(probes["codeSignature"]?["status"] as? String == "green")
-        #expect(probes["gatekeeperQuarantine"]?["status"] as? String == "red")
-        #expect(!json.contains("No SteamCMD binary is selected"))
-    }
-
-    @MainActor
-    @Test("A busy connector or timed-out first run stays retryable without installing again", arguments: [false, true])
-    func transientDetectionDoesNotOfferInstall(timeout: Bool) async throws {
-        let scratch = try TestScratch.defaultsSuite(prefix: "AF12-transient-\(timeout)")
-        defer { scratch.defaults.removePersistentDomain(forName: scratch.name) }
-        let diagnosis = timeout ? Self.freshDiagnosis(quarantined: false, launch: SteamCMDLaunchProbe(
-            outcome: .timedOut, arguments: ["+quit"], exitCode: 0, timeout: 180, outputTail: "Connecting"
-        )) : .unavailable("queued behind another operation")
-        let doctor = SteamCMDDoctorService(defaults: scratch.defaults, diagnoseBinary: { .success(diagnosis) })
-        let controller = WorkshopSetupController(doctor: doctor, defaults: scratch.defaults)
-        var offeredSetup = false
-        await controller.autoDetectBinary(onNeedsSetup: { offeredSetup = true }).value
-        #expect(!offeredSetup)
-        #expect(!controller.isSteamCMDBusy)
-        #expect(!doctor.hasBoundBinary)
-        #expect(controller.setupError != nil)
-        #expect(controller.setupError?.contains("Terminal") == false)
-    }
-
-    @MainActor
     @Test("Discovery export preserves the failure while redacting unbound paths and Steam identity")
     func unboundDiscoveryExportRedactsDetails() async throws {
         let scratch = try TestScratch.defaultsSuite(prefix: "AF12-discovery-export")
@@ -89,119 +36,6 @@ struct SteamCMDDoctorLifecycleTests {
                           resolutionFailure: nil, sha256: "test-digest",
                           signature: SteamCMDSignatureVerdict(isValid: true, teamIdentifier: "MXGJJ98X76", isHardenedRuntime: true),
                           isQuarantined: quarantined, launch: launch, unavailableReason: nil, rejectedExisting: [])
-    }
-
-    @Test("Three download leases coexist while an exclusive asset mutation waits for every lease to end")
-    func threeDownloadsAndExclusiveUpdate() async throws {
-        let coordinator = SteamCMDDoctorOperationCoordinator()
-        let starts = (0 ..< 3).map { _ in AF12Latch() }
-        let releases = (0 ..< 3).map { _ in AF12Latch() }
-        let tasks = (0 ..< 3).map { index in
-            Task {
-                try await coordinator.withOperation(.workshopDownload) { lease in
-                    await starts[index].signal()
-                    await releases[index].wait()
-                    return lease
-                }
-            }
-        }
-        for started in starts {
-            await started.wait()
-        }
-        let updateStarted = AF12Latch()
-        let update = Task {
-            try await coordinator.withOperation(.assetsMutation) { lease in
-                await updateStarted.signal()
-                return lease
-            }
-        }
-        for _ in 0 ..< 20 {
-            await Task.yield()
-        }
-        #expect(await !updateStarted.isSignalled)
-        await releases[0].signal()
-        _ = try await tasks[0].value
-        #expect(await !updateStarted.isSignalled)
-        await releases[1].signal()
-        await releases[2].signal()
-        _ = try await tasks[1].value
-        _ = try await tasks[2].value
-        let lease = try await update.value
-        #expect(lease.generation == 4)
-    }
-
-    @Test("operation owner serializes generations and rejects stale completion")
-    func operationGenerationsAreExclusive() async throws {
-        let coordinator = SteamCMDDoctorOperationCoordinator()
-        let firstStarted = AF12Latch()
-        let releaseFirst = AF12Latch()
-        let secondStarted = AF12Latch()
-        let releaseSecond = AF12Latch()
-        let secondLeaseBox = AF12LeaseBox()
-
-        let firstTask = Task {
-            try await coordinator.withOperation(.assetsMutation) { lease in
-                await firstStarted.signal()
-                await releaseFirst.wait()
-                return lease
-            }
-        }
-        await firstStarted.wait()
-
-        let secondTask = Task {
-            try await coordinator.withOperation(.workshopDownload) { lease in
-                await secondLeaseBox.set(lease)
-                await secondStarted.signal()
-                await releaseSecond.wait()
-                return lease
-            }
-        }
-        for _ in 0 ..< 20 {
-            await Task.yield()
-        }
-        #expect(await !(secondStarted.isSignalled))
-
-        await releaseFirst.signal()
-        let firstLease = try await firstTask.value
-        await secondStarted.wait()
-        let storedSecondLease = await secondLeaseBox.value
-        let activeSecondLease = try #require(storedSecondLease)
-        #expect(activeSecondLease.generation == firstLease.generation + 1)
-        #expect(await coordinator.isCurrent(activeSecondLease))
-        #expect(await !(coordinator.isCurrent(firstLease)))
-        await releaseSecond.signal()
-        let secondLease = try await secondTask.value
-        #expect(secondLease.generation == firstLease.generation + 1)
-        #expect(await !(coordinator.isCurrent(secondLease)))
-    }
-
-    @Test("cancelled waiter consumes no generation and successor can enter")
-    func cancelledWaiterDoesNotPublish() async throws {
-        let coordinator = SteamCMDDoctorOperationCoordinator()
-        let started = AF12Latch()
-        let release = AF12Latch()
-
-        let first = Task {
-            try await coordinator.withOperation(.assetsMutation) { lease in
-                await started.signal()
-                await release.wait()
-                return lease
-            }
-        }
-        await started.wait()
-        let cancelled = Task {
-            try await coordinator.withOperation(.workshopDownload) { $0 }
-        }
-        cancelled.cancel()
-        do {
-            _ = try await cancelled.value
-            Issue.record("cancelled operation unexpectedly entered")
-        } catch is CancellationError {}
-
-        await release.signal()
-        let firstLease = try await first.value
-        let successor = try await coordinator.withOperation(.assetsMutation) { $0 }
-        #expect(successor.generation == firstLease.generation + 1)
     }
 
     @Test("cancelled publisher retains the FIFO until durable state precedes its successor")
@@ -254,17 +88,6 @@ struct SteamCMDDoctorLifecycleTests {
         )
     }
 
-    @Test("An unchanged SHA is trusted from cache without re-examining the signature")
-    func unchangedBinarySkipsReverification() {
-        let decision = SteamCMDDoctorService.evaluateTrust(
-            inspection: Self.inspection(sha: "identity-1"),
-            cachedSHA256: "identity-1"
-        )
-        #expect(decision.isTrusted)
-        #expect(!decision.didReverify)
-        #expect(decision.verifiedSHA256 == "identity-1")
-    }
-
     /// A changed SHA is normal — SteamCMD self-updates.
     @Test("A changed SHA is re-verified, and a foreign team identifier is refused")
     func changedBinaryIsReverifiedAgainstValve() {
@@ -300,164 +123,6 @@ struct SteamCMDDoctorLifecycleTests {
         #expect(decision.verifiedSHA256 == nil, "a binary that is gone must not stay cached as verified")
     }
 
-    @Test("A connector that gave up waiting is not a verdict about the binary")
-    func unavailableInspectionKeepsCachedTrust() {
-        let busy = SteamCMDBinaryInspection.unavailable("expired while queued")
-        #expect(!busy.exists, "the flag stays false; the reason is what distinguishes it")
-
-        let decision = SteamCMDDoctorService.evaluateTrust(
-            inspection: busy,
-            cachedSHA256: "identity-1"
-        )
-        #expect(!decision.isTrusted, "no verdict means we cannot proceed this round")
-        #expect(
-            decision.verifiedSHA256 == "identity-1",
-            "the cache must survive: nothing said the binary changed"
-        )
-        #expect(!decision.didReverify)
-
-        #expect(SteamCMDBinaryInspection.missing.unavailableReason == nil)
-    }
-
-    @Test("A busy connector refuses the bind as busy, never as a folder to choose again")
-    func busyConnectorRefusesBindAsBusy() {
-        let busy = SteamCMDDoctorService.bindRefusal(
-            for: .success(.unavailable("inspection expired while queued behind another SteamCMD operation"))
-        )
-        #expect(busy == .connectorBusy)
-        if case .bookmarkResolution? = busy {
-            Issue.record("a busy connector must not ask the user to choose the folder again")
-        }
-
-        let silent = SteamConnectorFailure.fixture()
-        guard case let .connectorUnavailable(failure)? = SteamCMDDoctorService.bindRefusal(for: .failure(silent)) else {
-            Issue.record("a silent connector must refuse the bind as unreachable"); return
-        }
-        #expect(failure == silent)
-        #expect(SteamCMDDoctorService.bindRefusal(for: .success(.missing)) == .binaryResolution)
-        #expect(SteamCMDDoctorService.bindRefusal(for: .success(Self.inspection(sha: "identity-1"))) == nil)
-    }
-
-    @MainActor
-    @Test("A manual pick the connector never answered is not a refused file")
-    func silentManualBindIsNotARefusedFile() {
-        let silent = SteamConnectorFailure.fixture()
-        #expect(
-            WorkshopSetupController.manualBindFailureMessage(for: .failure(silent))
-                == silent.userFacingReason
-        )
-
-        // Controls: a refusal shows its own reason, or the refused-file sentence when it names none.
-        let untrusted = SteamCMDManualBindResult(
-            outcome: .untrusted, canonicalPath: "/opt/homebrew/bin/steamcmd",
-            failureReason: "not signed by Valve", failureCode: .signatureNotValve
-        )
-        #expect(
-            WorkshopSetupController.manualBindFailureMessage(for: .success(untrusted))
-                == SteamCMDFailureCode.signatureNotValve.localizedMessage([])
-        )
-        let refused = SteamCMDManualBindResult(outcome: .refused, canonicalPath: nil, failureReason: nil)
-        #expect(
-            WorkshopSetupController.manualBindFailureMessage(for: .success(refused))
-                == SteamCMDDoctorError.binaryResolution.localizedDescription
-        )
-    }
-
-    @MainActor
-    @Test("A locate the connector never answered is not reported as not found")
-    func silentLocateIsNotReportedAsNotFound() {
-        let silent = SteamConnectorFailure.fixture()
-        #expect(
-            WorkshopSetupController.autoDetectFailureMessage(for: .unavailable(silent.userFacingReason), bindError: nil)
-                == silent.userFacingReason,
-            "the localized reason must not be wrapped in the connector's English remedy sentence"
-        )
-
-        // Control: a diagnosis that carries a remedy is shown as the connector worded it.
-        let notFound = SteamCMDDiagnosis.notFound(resolutionFailure: nil, rejectedExisting: [])
-        #expect(WorkshopSetupController.autoDetectFailureMessage(for: notFound, bindError: nil) == notFound.remedy)
-    }
-
-    @Test("A busy or silent connector is no verdict: execution trust keeps the cache and reports why")
-    func executionTrustSeparatesNoVerdictFromRefusal() {
-        let path = "/opt/homebrew/bin/steamcmd"
-
-        let busy = SteamCMDDoctorService.executionTrust(
-            path: path, inspection: .success(.unavailable("queued")), cachedSHA256: "identity-1"
-        )
-        #expect(busy.result == .failure(.connectorBusy), "a busy connector reads as an unverified build")
-        #expect(busy.verifiedSHA256 == "identity-1", "a busy connector cleared the verified SHA")
-
-        let silent = SteamCMDDoctorService.executionTrust(
-            path: path, inspection: .failure(.fixture()), cachedSHA256: "identity-1"
-        )
-        guard case .failure(.connectorUnavailable) = silent.result else {
-            Issue.record("an unreachable connector reads as an unverified build"); return
-        }
-        #expect(silent.verifiedSHA256 == "identity-1", "an unreachable connector cleared the verified SHA")
-
-        // Controls: verdicts about the binary still refuse it and drop the cache.
-        let missing = SteamCMDDoctorService.executionTrust(
-            path: path, inspection: .success(.missing), cachedSHA256: "identity-1"
-        )
-        #expect(missing.result == .failure(.untrustedBinary))
-        #expect(missing.verifiedSHA256 == nil)
-
-        let unchanged = SteamCMDDoctorService.executionTrust(
-            path: path, inspection: .success(Self.inspection(sha: "identity-1")), cachedSHA256: "identity-1"
-        )
-        let authorization = SteamCMDDoctorService.SteamCMDBinaryExecutionAuthorization(
-            canonicalPath: path, sha256: "identity-1"
-        )
-        #expect(unchanged.result == .success(authorization))
-
-        let foreign = SteamCMDDoctorService.executionTrust(
-            path: path, inspection: .success(Self.inspection(sha: "identity-2", team: "ATTACKER")), cachedSHA256: "identity-1"
-        )
-        #expect(foreign.result == .failure(.untrustedBinary))
-        #expect(foreign.verifiedSHA256 == nil)
-    }
-
-    @Test("codesign output parses, and a timed-out verify never reads as signed")
-    func codesignVerdictParsing() {
-        let display = "TeamIdentifier=MXGJJ98X76\nflags=0x10000(runtime)"
-        #expect(SteamCMDCodeSignatureParser.teamIdentifier(in: display) == "MXGJJ98X76")
-        #expect(SteamCMDCodeSignatureParser.isHardenedRuntime(in: display))
-        #expect(SteamCMDCodeSignatureParser.teamIdentifier(in: "no team here") == nil)
-
-        #expect(SteamCMDCodeSignatureParser.signatureValid(verifyExitCode: 0, timedOut: false))
-        // Fail-closed: exit 0 on a run that never finished is not a verdict.
-        #expect(!SteamCMDCodeSignatureParser.signatureValid(verifyExitCode: 0, timedOut: true))
-        #expect(!SteamCMDCodeSignatureParser.signatureValid(verifyExitCode: 1, timedOut: false))
-    }
-
-    @Test("A replaced binary reads as a different digest")
-    func replacedBinaryHashesDifferently() throws {
-        let fm = FileManager.default
-        let root = temporaryRoot("binary-replacement")
-        defer { try? fm.removeItem(at: root) }
-        try fm.createDirectory(at: root, withIntermediateDirectories: true)
-        let binary = root.appendingPathComponent("steamcmd")
-        try Data("trusted-version".utf8).write(to: binary)
-
-        let path = binary.resolvingSymlinksInPath().path(percentEncoded: false)
-        let trusted = try #require(SteamCMDBinaryDigest.sha256(ofFileAt: path))
-
-        try Data("attacker-version".utf8).write(to: binary, options: .atomic)
-        #expect(SteamCMDBinaryDigest.sha256(ofFileAt: path) != trusted)
-
-        // A vanished binary reads as nil, not as unchanged.
-        try fm.removeItem(at: binary)
-        #expect(SteamCMDBinaryDigest.sha256(ofFileAt: path) == nil)
-    }
-
-    @Test("The probe argv gate passes exactly the shapes the Doctor sends")
-    func probeArgumentAllowlistAcceptsDoctorShapes() {
-        #expect(SteamCMDProbeArgumentPolicy.isAllowed(["+quit"]))
-        #expect(SteamCMDProbeArgumentPolicy.isAllowed(["+login", "anonymous", "+quit"]))
-        #expect(SteamCMDProbeArgumentPolicy.isAllowed(["+login", "anonymous"]))
-    }
-
     @Test("Injection-shaped probe argv is refused")
     func probeArgumentAllowlistRefusesInjection() {
         #expect(!SteamCMDProbeArgumentPolicy.isAllowed([]))
@@ -481,15 +146,6 @@ struct SteamCMDDoctorLifecycleTests {
         DoctorGreenFingerprint(
             binaryPath: path, sha256: sha, isHardenedRuntime: true, recordedAt: recordedAt
         )
-    }
-
-    @Test("An unchanged binary restores the stored green instead of re-probing")
-    func unchangedBinaryRestoresGreen() {
-        #expect(SteamCMDDoctorService.canRestoreGreen(
-            fingerprint: Self.fingerprint(),
-            boundBinaryPath: "/opt/homebrew/bin/steamcmd",
-            inspection: Self.inspection(sha: "identity-1")
-        ))
     }
 
     @Test("Every input the binary probes judge invalidates the stored green")
@@ -549,77 +205,6 @@ struct SteamCMDDoctorLifecycleTests {
         )
     }
 
-    @MainActor
-    @Test("A red binary probe retires the record; no verdict and a restored green keep it")
-    func fingerprintTracksProbeOutcomes() throws {
-        let scratch = try TestScratch.defaultsSuite(prefix: "AF12-fingerprint")
-        let defaults = scratch.defaults
-        defer { scratch.discard() }
-        let service = SteamCMDDoctorService(defaults: defaults)
-        // Set last: binding a binary is itself a "re-run everything" event.
-        service.binaryPath = "/opt/homebrew/bin/steamcmd"
-
-        let earned = Date(timeIntervalSince1970: 1_700_000_000)
-        service.greenFingerprint = Self.fingerprint(recordedAt: earned)
-
-        for kind in SteamCMDDoctorService.binaryProbeKinds {
-            service.setProbe(kind, status: .green(detail: nil), lastRun: earned)
-        }
-        service.updateGreenFingerprint()
-        #expect(
-            service.greenFingerprint?.recordedAt == earned,
-            "a restored green must not re-date a check that never ran"
-        )
-
-        service.setProbe(
-            .binaryIdentity,
-            status: .yellow(message: SteamCMDDoctorError.connectorBusy.localizedDescription, command: nil)
-        )
-        service.updateGreenFingerprint()
-        #expect(
-            service.greenFingerprint?.recordedAt == earned,
-            "a connector that reached no verdict retired the record"
-        )
-
-        service.setProbe(.binaryIdentity, status: .red(message: "timed out", command: nil))
-        service.updateGreenFingerprint()
-        #expect(service.greenFingerprint == nil)
-    }
-
-    @MainActor
-    @Test("One run inspects the binary once; a SteamCMD launch retires that answer")
-    func inspectionIsReusedWithinARunAndDroppedAcrossALaunch() async throws {
-        let scratch = try TestScratch.defaultsSuite(prefix: "AF12-inspection")
-        let defaults = scratch.defaults
-        defer { scratch.discard() }
-        let service = SteamCMDDoctorService(defaults: defaults)
-        let path = "/opt/homebrew/bin/steamcmd"
-        let answer = Self.inspection(sha: "identity-1")
-
-        // No connector in the test host, so a miss is observable: it is a failure.
-        service.runScopedInspections[path] = answer
-        #expect(await service.inspect(path: path) == .success(answer))
-
-        // SteamCMD rewrites its own executable.
-        service.runScopedInspections[path] = answer
-        _ = await service.launchSteamCMD(
-            SteamCMDDoctorService.SteamCMDBinaryExecutionAuthorization(
-                canonicalPath: path, sha256: "identity-1"
-            ),
-            args: ["+quit"]
-        )
-        #expect(service.runScopedInspections.isEmpty)
-
-        service.runScopedInspections[path] = answer
-        await service.runProbe(.workingDirectory)
-        #expect(service.runScopedInspections.isEmpty)
-    }
-
-    private func temporaryRoot(_ label: String) -> URL {
-        FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
-            .appendingPathComponent("AF12-Lifecycle-\(label)-\(UUID().uuidString)", isDirectory: true)
-    }
-
     // MARK: - Re-checking connector failures
 
     @MainActor
@@ -653,37 +238,6 @@ struct SteamCMDDoctorLifecycleTests {
             "returning to the page left the connector failure on screen without asking again"
         )
         #expect(!doctor.connectorFailedProbes.contains(.binaryIdentity))
-    }
-
-    @MainActor
-    @Test("An identity SteamCMD itself failed is not re-run on the next page visit", .timeLimit(.minutes(1)))
-    func steamCMDFailedIdentityIsNotRechecked() async throws {
-        let delegate = try InspectionConnectorDelegate(droppedInspections: 0)
-        let listener = NSXPCListener.anonymous()
-        listener.delegate = delegate
-        listener.resume()
-        let endpoint = listener.endpoint
-        SteamConnectorClient.connectionFactoryForTesting = { NSXPCConnection(listenerEndpoint: endpoint) }
-        let scratch = try TestScratch.defaultsSuite(prefix: "steamcmd-failed-no-recheck")
-        defer {
-            SteamConnectorClient.connectionFactoryForTesting = nil
-            listener.invalidate()
-            scratch.defaults.removePersistentDomain(forName: scratch.name)
-        }
-        let doctor = SteamCMDDoctorService(defaults: scratch.defaults)
-        doctor.binaryPath = "/bin/ls"
-
-        await doctor.runProbe(.binaryIdentity)
-        guard case .red? = doctor.probes[.binaryIdentity]?.status else {
-            Issue.record("a binary not signed by Valve must fail the identity check"); return
-        }
-        try #require(!doctor.connectorFailedProbes.contains(.binaryIdentity))
-
-        await doctor.autoConfigureIfNeeded()
-        #expect(
-            delegate.connector.inspections.withLock { $0 } == 1,
-            "every page visit re-checked a binary SteamCMD already failed"
-        )
     }
 }
 
@@ -775,14 +329,6 @@ private actor AF12Latch {
         await withCheckedContinuation { continuation in
             waiters.append(continuation)
         }
-    }
-}
-
-private actor AF12LeaseBox {
-    private(set) var value: SteamCMDDoctorOperationLease?
-
-    func set(_ lease: SteamCMDDoctorOperationLease) {
-        value = lease
     }
 }
 

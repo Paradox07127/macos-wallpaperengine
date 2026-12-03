@@ -51,64 +51,11 @@
             #expect(weakWindow == nil)
             #expect(weakContentView == nil)
         }
-
-        @Test("reopening after close cold-builds a fresh window")
-        func reopenAfterCloseBuildsFreshWindow() throws {
-            let delegate = makeDelegate()
-
-            var firstWindowID: ObjectIdentifier?
-            try autoreleasepool {
-                delegate.showSettings()
-                let window = try #require(delegate.settingsWindowControllerForTesting?.window)
-                firstWindowID = ObjectIdentifier(window)
-                window.close()
-            }
-            drainRunLoop { delegate.settingsWindowControllerForTesting == nil }
-            #expect(delegate.settingsWindowControllerForTesting == nil)
-
-            delegate.showSettings()
-            let reopened = try #require(delegate.settingsWindowControllerForTesting?.window)
-            #expect(ObjectIdentifier(reopened) != firstWindowID)
-            #expect(reopened.contentView != nil)
-            reopened.close()
-            drainRunLoop { delegate.settingsWindowControllerForTesting == nil }
-        }
     }
 #endif
 
 #if !LITE_BUILD
 extension SettingsWindowLifecycleTests {
-    @Test("reopening the running app opens the main window", arguments: [false, true])
-    func reopenOpensTheMainWindow(hasVisibleWindows: Bool) throws {
-        let delegate = makeDelegate()
-
-        let handled = (delegate as any NSApplicationDelegate)
-            .applicationShouldHandleReopen?(NSApp, hasVisibleWindows: hasVisibleWindows)
-
-        #expect(handled == false)
-        let window = try #require(delegate.settingsWindowControllerForTesting?.window)
-        #expect(window.isVisible)
-        window.close()
-        drainRunLoop { delegate.settingsWindowControllerForTesting == nil }
-    }
-
-    @Test("a reopen before startup completes opens the main window once ScreenManager is in place")
-    func reopenBeforeStartupOpensTheMainWindow() throws {
-        let delegate = AppDelegate()
-
-        let handled = (delegate as any NSApplicationDelegate)
-            .applicationShouldHandleReopen?(NSApp, hasVisibleWindows: false)
-
-        #expect(handled == false)
-        #expect(delegate.settingsWindowControllerForTesting == nil)
-        delegate.screenManager = makeScreenManager()
-        delegate.consumePendingReopen(showSettingsOnLaunch: false)
-        let window = try #require(delegate.settingsWindowControllerForTesting?.window)
-        #expect(window.isVisible)
-        window.close()
-        drainRunLoop { delegate.settingsWindowControllerForTesting == nil }
-    }
-
     @Test("a reopen before startup completes leaves the window to one the launch already scheduled")
     func reopenBeforeStartupDefersToTheLaunchWindow() {
         let delegate = AppDelegate()

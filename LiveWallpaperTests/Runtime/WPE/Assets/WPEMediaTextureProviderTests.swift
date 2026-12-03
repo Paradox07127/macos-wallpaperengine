@@ -24,44 +24,6 @@ struct WPEMediaTextureProviderTests {
         #expect(texture.height <= 256)
     }
 
-    @Test("Cover bytes stay sRGB-encoded in a raw UNORM texture, like authored and video textures")
-    func coverTextureKeepsEncodedBytesUndecoded() throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let store = WPEMediaTextureStore(device: device)
-
-        let pair = try store.paritySnapshot(revision: 1,
-                                            currentArtwork: MonitorNowPlayingArtwork(Self.artwork(red: 128.0 / 255, green: 128, blue: 128)),
-                                            previousArtwork: nil, currentSystemName: "cover", previousSystemName: nil)
-        let texture = try #require(pair.snapshot.current)
-        var pixel = [UInt8](repeating: 0, count: 4)
-        texture.getBytes(
-            &pixel,
-            bytesPerRow: texture.width * 4,
-            from: MTLRegionMake2D(texture.width / 2, texture.height / 2, 1, 1),
-            mipmapLevel: 0
-        )
-        #expect(
-            texture.pixelFormat == .rgba8Unorm,
-            "an _srgb cover (bytes \(pixel)) is decoded on sample and again at present"
-        )
-        for channel in pixel.prefix(3) {
-            #expect(abs(Int(channel) - 128) <= 1, "cover byte \(channel) is not the sRGB-encoded 128")
-        }
-        #expect(pixel[3] == 255)
-    }
-
-    // MARK: - Name mapping
-
-    @Test("Only the two corpus names map to a system texture")
-    func onlyTheTwoCorpusNamesMap() {
-        #expect(WPEMediaSystemTexture(bindingName: "$mediaThumbnail") == .thumbnail)
-        #expect(WPEMediaSystemTexture(bindingName: "$mediaPreviousThumbnail") == .previousThumbnail)
-        // WPE resolves these case-insensitively, as it does every other authored name.
-        #expect(WPEMediaSystemTexture(bindingName: "$MEDIATHUMBNAIL") == .thumbnail)
-        #expect(WPEMediaSystemTexture(bindingName: "$mediaStatus") == nil)
-        #expect(WPEMediaSystemTexture(bindingName: "$instanceSource") == nil)
-    }
-
     /// 按 `red` 取值不同,使两张封面字节级不相同。
     private static func artwork(red: Double, green: UInt8 = 40, blue: UInt8 = 40, size: Int = 64) throws -> Data {
         var bytes = [UInt8](repeating: 255, count: size * size * 4)

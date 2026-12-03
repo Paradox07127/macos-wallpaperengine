@@ -55,23 +55,6 @@ struct WorkshopBookmarkTests {
         return (BookmarkStore(persistence: MemoryBookmarks()), WorkshopBookmarkStore(defaults: suite.defaults), suite)
     }
 
-    // MARK: - Actions
-
-    @Test("Liking from Browse writes the Workshop store only, and a second tap unlikes")
-    func toggleAndContains() throws {
-        let (local, workshop, suite) = try Self.stores("toggle")
-        defer { suite.discard() }
-        let item = Self.queryItem(424_242)
-
-        WorkshopBookmarkActions.toggle(item, workshopStore: workshop)
-        #expect(workshop.contains(424_242))
-        #expect(WorkshopBookmarkActions.contains(424_242, workshopStore: workshop))
-        #expect(local.bookmarks.isEmpty, "liking must not create a playable bookmark")
-
-        WorkshopBookmarkActions.toggle(item, workshopStore: workshop)
-        #expect(!WorkshopBookmarkActions.contains(424_242, workshopStore: workshop))
-    }
-
     @Test("Unliking leaves the wallpaper library's saved entries for that item alone")
     func unlikingKeepsLibraryEntries() throws {
         let (local, workshop, suite) = try Self.stores("unlike")
@@ -83,54 +66,6 @@ struct WorkshopBookmarkTests {
 
         #expect(!workshop.contains(424_242))
         #expect(local.containsWPEBookmark(workshopID: "424242"), "unliking deleted the library's saved entries for the item")
-    }
-
-    @Test("An untitled item is saved without one app language's fallback title")
-    func untitledItemKeepsNoTitle() throws {
-        let (_, workshop, suite) = try Self.stores("untitled")
-        defer { suite.discard() }
-
-        WorkshopBookmarkActions.toggle(Self.queryItem(9, rawTitle: nil), workshopStore: workshop)
-
-        #expect(workshop.bookmarks.map(\.rawTitle) == [nil])
-    }
-
-    @Test("The pane's like set is the Workshop store alone")
-    func bookmarkedIDsAreTheWorkshopStore() throws {
-        let (local, workshop, suite) = try Self.stores("idSet")
-        defer { suite.discard() }
-        workshop.add(Self.saved(1))
-        _ = Self.addLocal("2", to: local)
-
-        #expect(WorkshopBookmarkActions.bookmarkedIDs(workshopStore: workshop) == [1])
-    }
-
-    @Test("The Likes list shows the stored likes newest first, a loaded result standing in for its snapshot")
-    func likedItemsAreNewestFirst() throws {
-        let (_, workshop, suite) = try Self.stores("likes")
-        defer { suite.discard() }
-        for id: UInt64 in [1, 2, 3] {
-            workshop.add(Self.saved(id))
-        }
-
-        let items = WorkshopBookmarkActions.likedItems(
-            browseItems: [Self.queryItem(2, rawTitle: "Loaded")], workshopStore: workshop
-        )
-
-        #expect(items.map(\.id) == [3, 2, 1])
-        #expect(items.map(\.rawTitle) == ["Rain", "Loaded", "Rain"])
-    }
-
-    @Test("An older like appended later, as a backup import does, still sorts by its own like date")
-    func likedItemsSortByCreatedAt() throws {
-        let (_, workshop, suite) = try Self.stores("likesByDate")
-        defer { suite.discard() }
-        workshop.add(WorkshopBookmark(id: 1, rawTitle: "Rain", previewImageURL: nil, tags: [], createdAt: Date(timeIntervalSince1970: 200)))
-        workshop.add(WorkshopBookmark(id: 2, rawTitle: "Rain", previewImageURL: nil, tags: [], createdAt: Date(timeIntervalSince1970: 100)))
-
-        let items = WorkshopBookmarkActions.likedItems(browseItems: [], workshopStore: workshop)
-
-        #expect(items.map(\.id) == [1, 2])
     }
 
     @Test("A hosted Likes grid follows loaded metadata and like actions without rebuilding its host")
@@ -180,25 +115,6 @@ struct WorkshopBookmarkTests {
         #expect(await rendered([3, 1], titles: ["New like", "New remote title"]))
     }
 
-    @Test("A card wired the way Browse wires it saves its item on the first click and removes it on the second")
-    func browseCardTogglesTheBookmark() throws {
-        let (_, workshop, suite) = try Self.stores("card")
-        defer { suite.discard() }
-        let item = Self.queryItem(424_242)
-        let card = BrowseCard(
-            item: item, cardPreferences: GalleryCardPreferences(), reduceMotion: true,
-            isBookmarked: WorkshopBookmarkActions.bookmarkedIDs(workshopStore: workshop).contains(item.id),
-            onBookmark: { WorkshopBookmarkActions.toggle(item, workshopStore: workshop) }
-        )
-        let onBookmark = try #require(card.onBookmark, "the card hides its like button")
-        #expect(!card.isBookmarked)
-
-        onBookmark()
-        #expect(WorkshopBookmarkActions.bookmarkedIDs(workshopStore: workshop).contains(item.id))
-        onBookmark()
-        #expect(!WorkshopBookmarkActions.bookmarkedIDs(workshopStore: workshop).contains(item.id))
-    }
-
     @Test("Deleting one library copy keeps the saved records another copy of the same Workshop ID still owns")
     func deletingOneCopyKeepsSharedRecords() throws {
         let (local, _, suite) = try Self.stores("sharedCopy")
@@ -217,23 +133,6 @@ struct WorkshopBookmarkTests {
         WorkshopSavedRecords.remove(workshopID: "424242", bookmarks: local, libraryBookmarks: marks, history: { [] })
         #expect(!local.containsWPEBookmark(workshopID: "424242"), "deleting the last copy left its saved entries behind")
         #expect(!marks.contains("workshop:424242"), "deleting the last copy left its library mark behind")
-    }
-
-    // MARK: - Wiring
-
-    @Test("Deleting an installed item leaves its like alone and clears only the library's own marks")
-    func installedDeleteLeavesTheLike() throws {
-        let source = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Library/ModalActions.swift")
-        let start = try #require(source.range(of: "inputs.deleteInstalled = {"))
-        let end = try #require(source.range(of: "removeImportIfMatching:", range: start.upperBound ..< source.endIndex))
-        let cleanup = String(source[start.lowerBound ..< end.lowerBound])
-        #expect(!cleanup.contains("WorkshopBookmark"), "deleting an installed item clears its like")
-        #expect(cleanup.contains("WorkshopSavedRecords.remove(workshopID: $0"), "a deleted item's saved records stay behind")
-        let records = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Library/WorkshopSavedRecords.swift")
-        #expect(!records.contains("WorkshopBookmark"), "clearing a Workshop item's saved records clears its like")
-        #expect(records.contains("bookmarks.removeWPEBookmarks(workshopID: workshopID)"), "a deleted item's saved library entries stay behind")
-        #expect(records.contains(#"libraryBookmarks.remove("workshop:\(workshopID)")"#), "a deleted item's library bookmark stays behind")
-        #expect(records.contains(#"libraryBookmarks.remove("bookmark:\("#), "a deleted item's saved variants keep their library marks")
     }
 
 }

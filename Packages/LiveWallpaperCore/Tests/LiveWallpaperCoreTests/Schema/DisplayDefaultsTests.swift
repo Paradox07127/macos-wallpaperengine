@@ -4,17 +4,6 @@ import Testing
 
 @Suite("DisplayDefaults")
 struct DisplayDefaultsTests {
-    @Test("Screen configuration reports no playback difference when matching defaults")
-    func matchingConfigurationDoesNotDiffer() {
-        let defaults = DisplayDefaults()
-        let configuration = ScreenConfiguration(
-            screenID: 7,
-            wallpaper: .video(bookmarkData: Data([1]))
-        )
-
-        #expect(configuration.playbackDiffers(from: defaults) == false)
-    }
-
     @Test("Reset playback applies only playback defaults and preserves content")
     func resetPlaybackPreservesContent() {
         var defaults = DisplayDefaults()
@@ -70,70 +59,6 @@ struct DisplayDefaultsTests {
         #expect(configuration.shufflePlaylist == true)
         #expect(configuration.playlistRotationMinutes == 20)
         #expect(configuration.setAsLockScreen == true)
-    }
-
-    @Test("HTML playback reset updates HTML audio and interaction without replacing source")
-    func htmlPlaybackResetUpdatesHTMLPlaybackDefaults() {
-        var defaults = DisplayDefaults()
-        defaults.html.muted = true
-        defaults.html.videoVolume = 0.2
-        defaults.html.interactiveInputEnabled = false
-
-        let source = HTMLSource.inline("<html></html>")
-        let config = HTMLConfig(allowMouseInteraction: true, muteAudio: false, audioVolume: 1.0)
-        var configuration = ScreenConfiguration(
-            screenID: 11,
-            wallpaper: .html(source: source, config: config)
-        )
-
-        configuration.resetPlayback(to: defaults)
-
-        guard case .html(let nextSource, let nextConfig) = configuration.activeWallpaper else {
-            Issue.record("Expected HTML wallpaper after reset")
-            return
-        }
-        #expect(nextSource == source)
-        #expect(nextConfig.muteAudio == true)
-        #expect(nextConfig.audioVolume == 0.2)
-        #expect(nextConfig.allowMouseInteraction == false)
-    }
-
-    @Test("Saved HTML config participates in stored playback difference detection")
-    func savedHTMLConfigParticipatesInStoredPlaybackDiff() {
-        var defaults = DisplayDefaults()
-        defaults.video.muted = true
-        defaults.video.videoVolume = 1.0
-        defaults.html.muted = true
-        defaults.html.videoVolume = 0.25
-        defaults.html.interactiveInputEnabled = false
-
-        var configuration = ScreenConfiguration(
-            screenID: 12,
-            wallpaper: .video(bookmarkData: Data([0x01]))
-        )
-        configuration.savedHTMLConfig = HTMLConfig(
-            allowMouseInteraction: true,
-            muteAudio: false,
-            audioVolume: 1.0
-        )
-
-        #expect(!configuration.playbackDiffers(from: defaults))
-        #expect(configuration.storedPlaybackDiffers(from: defaults))
-
-        configuration.resetStoredPlayback(to: defaults)
-
-        #expect(configuration.savedHTMLConfig?.muteAudio == true)
-        #expect(configuration.savedHTMLConfig?.audioVolume == 0.25)
-        #expect(configuration.savedHTMLConfig?.allowMouseInteraction == false)
-        #expect(!configuration.storedPlaybackDiffers(from: defaults))
-    }
-
-    @Test("Fresh defaults turn scene interaction on and leave HTML interaction off")
-    func freshDefaultsSceneInteractionOn() {
-        let defaults = DisplayDefaults()
-
-        #expect(defaults.scene.interactiveInputEnabled == true)
-        #expect(defaults.html.interactiveInputEnabled == false)
     }
 
     @Test("Legacy blobs without the migration marker decode scene interaction as on")

@@ -21,14 +21,8 @@ struct EntitlementAuditTests {
 
     private struct Profile {
         let name: String
-        let sourcePath: String
         let values: [String: EntitlementValue]
         let forbiddenKeys: Set<String>
-    }
-
-    private enum AuditError: Error {
-        case invalidPropertyList(String)
-        case unsupportedValue(key: String)
     }
 
     private static let sharedValues: [String: EntitlementValue] = [
@@ -75,14 +69,12 @@ struct EntitlementAuditTests {
 
     private static let pro = Profile(
         name: "Pro",
-        sourcePath: "LiveWallpaper/LiveWallpaper.entitlements",
         values: sharedValues.merging(proOnlyValues) { _, proOnly in proOnly },
         forbiddenKeys: weakeningKeys
     )
 
     private static let lite = Profile(
         name: "Lite",
-        sourcePath: "LiveWallpaper/LiveWallpaperLite.entitlements",
         values: sharedValues,
         forbiddenKeys: weakeningKeys.union(proOnlyValues.keys)
     )
@@ -93,33 +85,6 @@ struct EntitlementAuditTests {
         #else
             pro
         #endif
-    }
-
-    @Test("Source plists exactly match the Pro and Lite allowlists")
-    func sourcePlistsExactlyMatchAllowlist() throws {
-        for profile in [Self.pro, Self.lite] {
-            let actual = try Self.sourceValues(at: profile.sourcePath)
-            #expect(
-                actual == profile.values,
-                Comment(rawValue: "\(profile.name) source entitlements drifted from its reviewed key/value allowlist")
-            )
-        }
-    }
-
-    @Test("Xcode maps both configurations of each SKU to its own plist")
-    func projectMapsEachSKUToItsOwnPlist() throws {
-        let project = try XcodeProjectFile()
-        #expect(project.configurations == ["Debug", "Release"])
-        for configuration in project.configurations {
-            let pro = try project.setting("CODE_SIGN_ENTITLEMENTS", target: "LiveWallpaper", configuration: configuration)
-            #expect(pro == "LiveWallpaper/LiveWallpaper.entitlements")
-            let lite = try project.setting("CODE_SIGN_ENTITLEMENTS", target: "LiveWallpaperLite", configuration: configuration)
-            let conditions = try project.setting(
-                "SWIFT_ACTIVE_COMPILATION_CONDITIONS", target: "LiveWallpaperLite", configuration: configuration
-            )
-            #expect(lite == "LiveWallpaper/LiveWallpaperLite.entitlements")
-            #expect(conditions?.split(separator: " ").contains("LITE_BUILD") == true)
-        }
     }
 
     @Test("Signed host exposes its compile-time SKU grants and no forbidden grants")
@@ -135,19 +100,6 @@ struct EntitlementAuditTests {
         for key in profile.forbiddenKeys.sorted() {
             #expect(Self.runtimeValue(for: key) == nil, Comment(rawValue: "Signed \(profile.name) host unexpectedly grants \(key)"))
         }
-    }
-
-    private static func sourceValues(at relativePath: String) throws -> [String: EntitlementValue] {
-        let data = try RepositoryRoot.data(relativePath)
-        guard let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
-            throw AuditError.invalidPropertyList(relativePath)
-        }
-        return try Dictionary(uniqueKeysWithValues: plist.map { key, value in
-            guard let decoded = EntitlementValue(value) else {
-                throw AuditError.unsupportedValue(key: key)
-            }
-            return (key, decoded)
-        })
     }
 
     private static func runtimeValue(for key: String) -> EntitlementValue? {

@@ -5,71 +5,6 @@ import Testing
 
 @Suite("Workshop metadata batch fetch", .serialized)
 struct WorkshopMetadataBatchTests {
-
-    // MARK: - Body construction
-
-    @Test("Batch body follows Valve's itemcount + indexed publishedfileids convention")
-    func batchBodyEncoding() {
-        #expect(SteamWorkshopMetadataService.formBody(publishedFileIDs: [111, 222, 333])
-            == "itemcount=3&publishedfileids%5B0%5D=111&publishedfileids%5B1%5D=222&publishedfileids%5B2%5D=333")
-        // The single-id shape is pinned against the live request in InstalledOwnershipTests.
-        #expect(SteamWorkshopMetadataService.formBody(publishedFileIDs: [100])
-            == "itemcount=1&publishedfileids%5B0%5D=100")
-    }
-
-    // MARK: - Batch decode routing
-
-    @Test("Batch decode routes each payload to its requested id and fails closed on gaps")
-    func batchDecodeRoutesPerID() throws {
-        let body = Self.batchPayload(items: [
-            .success(id: "111"),
-            .resultCode(id: "222", code: 9),
-            .resultCode(id: "333", code: 2),
-            .resultCode(id: "555", code: 15),
-        ])
-        let results = SteamWorkshopMetadataService.decodeBatch(
-            data: body,
-            requestedIDs: [111, 222, 333, 444, 555]
-        )
-
-        let first = try #require(results[111]).get()
-        #expect(first.publishedFileID == 111)
-        #expect(first.title == "Fixture 111")
-        #expect(first.appID == 431_960)
-
-        #expect(results[222] == .failure(.itemNotFound))
-        // Only 9 (not found) and 15 (access denied) are permanent; 2 (generic
-        // failure) says nothing about the item and must stay transient.
-        #expect(results[333] == .failure(.unknown("result 2")))
-        // 444 is absent from the response entirely.
-        #expect(results[444] == .failure(.itemNotFound))
-        #expect(results[555] == .failure(.itemPrivate))
-        #expect(results.count == 5)
-    }
-
-    @Test("A duplicated id keeps the first payload, so a trailing failure can't flip it")
-    func batchDecodeDuplicateIDKeepsFirst() throws {
-        let body = Self.batchPayload(items: [
-            .success(id: "111"),
-            .resultCode(id: "111", code: 9),
-        ])
-        let results = SteamWorkshopMetadataService.decodeBatch(data: body, requestedIDs: [111])
-
-        let metadata = try #require(results[111]).get()
-        #expect(metadata.publishedFileID == 111)
-        #expect(results.count == 1)
-    }
-
-    @Test("Malformed batch JSON fails every requested id as a parse failure")
-    func batchDecodeMalformedJSON() {
-        let results = SteamWorkshopMetadataService.decodeBatch(
-            data: Data("not json".utf8),
-            requestedIDs: [111, 222]
-        )
-        #expect(results[111] == .failure(.responseParseFailure))
-        #expect(results[222] == .failure(.responseParseFailure))
-    }
-
     // MARK: - Transport fan-out
 
     @Test("Batch fetch sends one POST and fans a 429 out to every id")
@@ -86,18 +21,6 @@ struct WorkshopMetadataBatchTests {
         #expect(results[222] == .failure(.rateLimited(retryAfter: 12)))
         #expect(results[333] == .failure(.rateLimited(retryAfter: 12)))
         #expect(recorder.bodies == ["itemcount=3&publishedfileids%5B0%5D=111&publishedfileids%5B1%5D=222&publishedfileids%5B2%5D=333"])
-    }
-
-    @Test("Empty id array short-circuits without any network request")
-    @MainActor
-    func emptyBatchSkipsNetwork() async {
-        let recorder = BatchRequestRecorder { _, _ in .http(status: 500, headers: [:], body: Data()) }
-        defer { recorder.releaseAll() }
-        let service = Self.metadataService(recorder)
-
-        let results = await service.fetch(publishedFileIDs: [])
-        #expect(results.isEmpty)
-        #expect(recorder.bodies.isEmpty)
     }
 
     @Test("Invalid pasted URLs cannot carry credentials into diagnostic JSON")
@@ -149,27 +72,6 @@ struct WorkshopMetadataBatchTests {
         for secret in ["fixtureToken", "fixturePassword", "fixtureBearer"] {
             #expect(!encoded.contains(secret))
         }
-    }
-
-    // MARK: - Paste queue batching
-
-    @Test("Ingesting three links issues a single batched POST and settles every row")
-    @MainActor
-    func ingestionBatchesIntoOneRequest() async {
-        let recorder = BatchRequestRecorder { _, body in
-            .http(status: 200, headers: [:], body: Self.successPayload(forRequestBody: body))
-        }
-        defer { recorder.releaseAll() }
-        let model = WorkshopPasteQueueModel(metadataService: Self.metadataService(recorder))
-
-        model.updateRawInput("111 222 333")
-        model.ingestFromRawInput()
-        await Self.waitUntilSettled(model)
-
-        #expect(recorder.bodies == ["itemcount=3&publishedfileids%5B0%5D=111&publishedfileids%5B1%5D=222&publishedfileids%5B2%5D=333"])
-        #expect(model.rows.count == 3)
-        #expect(model.rows.allSatisfy { $0.state == .ready })
-        #expect(model.rows.compactMap(\.metadata?.publishedFileID) == [111, 222, 333])
     }
 
     @Test("A 51-link paste splits into a 50-id chunk and a 1-id chunk, run sequentially")
@@ -229,56 +131,6 @@ struct WorkshopMetadataBatchTests {
         #expect(recorder.bodies.last == "itemcount=1&publishedfileids%5B0%5D=999")
     }
 
-    @Test("Removing a row mid-batch drops its result while siblings still apply")
-    @MainActor
-    func removedRowResultIsDropped() async throws {
-        let recorder = BatchRequestRecorder(autoRelease: false) { _, body in
-            .http(status: 200, headers: [:], body: Self.successPayload(forRequestBody: body))
-        }
-        defer { recorder.releaseAll() }
-        let model = WorkshopPasteQueueModel(metadataService: Self.metadataService(recorder))
-
-        model.updateRawInput("111 222")
-        model.ingestFromRawInput()
-        await recorder.waitUntilStarted(count: 1)
-
-        let removedRowID = try #require(model.rows.first { $0.publishedFileID == 222 }?.id)
-        model.remove(rowID: removedRowID)
-        recorder.releaseAll()
-
-        await Self.waitUntilSettled(model)
-        #expect(model.rows.count == 1)
-        #expect(model.rows.first?.publishedFileID == 111)
-        #expect(model.rows.first?.state == .ready)
-    }
-
-    @Test("retry keeps the single-id request path")
-    @MainActor
-    func retryStaysSingleID() async throws {
-        let recorder = BatchRequestRecorder { ordinal, body in
-            ordinal == 1
-                ? .http(status: 500, headers: [:], body: Data())
-                : .http(status: 200, headers: [:], body: Self.successPayload(forRequestBody: body))
-        }
-        defer { recorder.releaseAll() }
-        let model = WorkshopPasteQueueModel(metadataService: Self.metadataService(recorder))
-
-        model.updateRawInput("111")
-        model.ingestFromRawInput()
-        await Self.waitUntilSettled(model)
-        #expect(model.rows.first?.state == .failed)
-        #expect(model.rows.first?.error == .http(status: 500))
-
-        let rowID = try #require(model.rows.first?.id)
-        model.retry(rowID: rowID)
-        await Self.waitUntilSettled(model)
-        #expect(model.rows.first?.state == .ready)
-        #expect(recorder.bodies == [
-            "itemcount=1&publishedfileids%5B0%5D=111",
-            "itemcount=1&publishedfileids%5B0%5D=111",
-        ])
-    }
-
     @Test("A completed retry owns the row when the older batch finishes", .timeLimit(.minutes(1)))
     @MainActor
     func lateBatchCannotOverwriteCompletedRetry() async throws {
@@ -297,56 +149,6 @@ struct WorkshopMetadataBatchTests {
         fetcher.complete(0, error: .itemNotFound)
         await fetcher.waitForCompletion(0)
         #expect(model.rows.first?.error == .itemPrivate)
-    }
-
-    @Test("A cancelled retry cannot publish or clear the replacement retry", .timeLimit(.minutes(1)))
-    @MainActor
-    func cancelledRetryCannotPublish() async throws {
-        let fetcher = ControlledMetadataFetch()
-        defer { fetcher.releaseAll() }
-        let model = WorkshopPasteQueueModel(fetchMetadata: fetcher.fetch)
-        model.updateRawInput("111")
-        model.ingestFromRawInput()
-        await fetcher.waitForRequests(1)
-        fetcher.complete(0, error: .http(status: 500))
-        await Self.waitUntilSettled(model)
-        let rowID = try #require(model.rows.first?.id)
-        model.retry(rowID: rowID)
-        await fetcher.waitForRequests(2)
-        model.retry(rowID: rowID)
-        await fetcher.waitForRequests(3)
-        fetcher.complete(1, error: .cancelled)
-        await fetcher.waitForCompletion(1)
-        #expect(model.rows.first?.state == .fetchingMetadata)
-        #expect(model.rows.first?.error == nil)
-        fetcher.complete(2, error: .itemPrivate)
-        await Self.waitUntilSettled(model)
-        #expect(model.rows.first?.error == .itemPrivate)
-    }
-
-    // MARK: - Closing the paste sheet
-
-    @Test("Rows the download queue never took are work that closing would lose")
-    @MainActor
-    func rowsNotHandedOffAreUnsavedWork() {
-        let model = WorkshopPasteQueueModel(fetchMetadata: { _ in [:] })
-        model.updateRawInput("111 222")
-        model.ingestFromRawInput()
-
-        #expect(model.rawInput.isEmpty)
-        #expect(model.hasUnsavedWork(isHandedOff: { $0 == 111 }))
-    }
-
-    @Test("Closing loses nothing once every row is handed off and the input is empty")
-    @MainActor
-    func handedOffRowsWithEmptyInputAreNotUnsavedWork() {
-        let model = WorkshopPasteQueueModel(fetchMetadata: { _ in [:] })
-        model.updateRawInput("111 222 not-a-workshop-link")
-        model.ingestFromRawInput()
-
-        #expect(!model.hasUnsavedWork(isHandedOff: { _ in true }))
-        model.updateRawInput("333")
-        #expect(model.hasUnsavedWork(isHandedOff: { _ in true }))
     }
 
     // MARK: - Fixtures

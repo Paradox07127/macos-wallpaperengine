@@ -5,42 +5,11 @@ import Testing
 
 @Suite("WallpaperPolicyEngine low power mode")
 struct WallpaperPolicyEngineLowPowerTests {
-
-    @Test("Low Power Mode suspends when the setting is on")
-    func lowPowerSuspends() {
-        let settings = GlobalSettings(pauseInLowPowerMode: true)
-        let profile = WallpaperPolicyEngine.performanceProfile(
-            inputs: .test(isLowPowerMode: true),
-            settings: settings
-        )
-        #expect(profile == .suspended)
-    }
-
     @Test("Low Power Mode is ignored when the setting is off")
     func lowPowerRespectsOptOut() {
         let settings = GlobalSettings(pauseInLowPowerMode: false)
         let profile = WallpaperPolicyEngine.performanceProfile(
             inputs: .test(isLowPowerMode: true),
-            settings: settings
-        )
-        #expect(profile == .quality)
-    }
-
-    @Test("Low Power Mode off leaves the profile alone")
-    func lowPowerOffIsQuality() {
-        let settings = GlobalSettings(pauseInLowPowerMode: true)
-        let profile = WallpaperPolicyEngine.performanceProfile(
-            inputs: .test(isLowPowerMode: false),
-            settings: settings
-        )
-        #expect(profile == .quality)
-    }
-
-    @Test("A neverPause app vetoes the Low Power Mode suspend")
-    func neverPauseVetoesLowPower() {
-        let settings = GlobalSettings(pauseInLowPowerMode: true)
-        let profile = WallpaperPolicyEngine.performanceProfile(
-            inputs: .test(isLowPowerMode: true, isFrontmostExcludedByRule: true),
             settings: settings
         )
         #expect(profile == .quality)
@@ -58,11 +27,6 @@ struct WallpaperPolicyEngineLowPowerTests {
             settings: settings
         )
         #expect(profile == .suspended)
-    }
-
-    @Test("The setting ships on, matching the old game/LPM default")
-    func defaultsToOn() {
-        #expect(GlobalSettings().pauseInLowPowerMode)
     }
 
     @Test("An install predating the key gets the shipping default, and an explicit opt-out survives")

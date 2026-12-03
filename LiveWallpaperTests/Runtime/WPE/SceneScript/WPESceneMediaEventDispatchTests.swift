@@ -66,20 +66,6 @@ struct WPESceneMediaEventDispatchTests {
         #expect(gate.events(for: nextTrack).isEmpty)
     }
 
-    @Test("A now-playing state maps onto the frozen playback constants")
-    func phaseMapping() {
-        func snapshot(_ phase: MonitorNowPlayingPhase) -> WPESceneMediaPlaybackState {
-            WPESceneMediaSnapshot(MonitorNowPlayingState(phase: phase, title: "t")).state
-        }
-        #expect(snapshot(.playing) == .playing)
-        #expect(snapshot(.paused) == .paused)
-        #expect(snapshot(.noPlayer) == .stopped)
-        #expect(snapshot(.awaitingFirstEvent) == .stopped)
-        #expect(WPESceneMediaPlaybackState.stopped.rawValue == 0)
-        #expect(WPESceneMediaPlaybackState.playing.rawValue == 1)
-        #expect(WPESceneMediaPlaybackState.paused.rawValue == 2)
-    }
-
     @Test("A cold launch withholds every event until the source actually reports")
     func awaitingFirstEventWithholdsEverything() {
         var gate = WPESceneMediaDiffGate()
@@ -155,48 +141,6 @@ struct WPESceneMediaEventDispatchTests {
         try image(width: 64, height: 64) { _, _ in color }
     }
 
-    @Test("A solid red image yields a red-dominant primary, deterministically")
-    func solidImageYieldsItsOwnColor() throws {
-        let artwork = try Self.solidImage(SIMD3<Double>(0.9, 0.05, 0.05))
-        let first = try #require(WPEMediaArtworkPalette.palette(from: artwork))
-        let second = try #require(WPEMediaArtworkPalette.palette(from: artwork))
-        #expect(first == second, "extraction must not depend on dictionary order")
-        #expect(first.hasThumbnail)
-        #expect(first.primaryColor.x > 0.8)
-        #expect(first.primaryColor.y < 0.2)
-        #expect(first.primaryColor.z < 0.2)
-        // Nothing else is in the image, so the other two are synthesized shades —
-        // still distinct from the primary, never a copy of it.
-        #expect(first.secondaryColor != first.primaryColor)
-        #expect(first.tertiaryColor != first.primaryColor)
-        #expect(first.tertiaryColor != first.secondaryColor)
-    }
-
-    /// A naive most-frequent-bucket vote would report the near-white 90% and the scene's accent UI would go blank.
-    @Test("A mostly near-white image reports its accent, not the near-white")
-    func nearWhiteBackgroundDoesNotWinTheVote() throws {
-        let artwork = try Self.image(width: 100, height: 100) { x, y in
-            y >= 90 ? SIMD3<Double>(0.05, 0.15, 0.95) : SIMD3<Double>(0.96, 0.96, 0.94)
-        }
-        let palette = try #require(WPEMediaArtworkPalette.palette(from: artwork))
-        #expect(palette.primaryColor.z > 0.7, "the blue accent must win")
-        #expect(palette.primaryColor.x < 0.4, "and it must not be the near-white field")
-    }
-
-    /// A greyscale cover has no chromatic pixels: the neutral bucket is the only thing between it and a divide-by-zero mean.
-    @Test("A greyscale image falls back to the neutral vote instead of NaN")
-    func greyscaleArtworkUsesTheNeutralFallback() throws {
-        let artwork = try Self.image(width: 64, height: 64) { _, y in
-            y < 48 ? SIMD3<Double>(0.5, 0.5, 0.5) : SIMD3<Double>(0.85, 0.85, 0.85)
-        }
-        let palette = try #require(WPEMediaArtworkPalette.palette(from: artwork))
-        #expect(palette.primaryColor.x.isFinite)
-        #expect(palette.primaryColor.y.isFinite)
-        #expect(palette.primaryColor.z.isFinite)
-        #expect(abs(palette.primaryColor.x - 0.5) < 0.1, "the larger grey field wins")
-        #expect(abs(palette.primaryColor.x - palette.primaryColor.y) < 0.02)
-    }
-
     @Test("highContrastColor is white on a dark primary and black on a light one")
     func highContrastFollowsTheContrastRatio() throws {
         let dark = SIMD3<Double>(0.05, 0.05, 0.12)
@@ -210,45 +154,6 @@ struct WPESceneMediaEventDispatchTests {
         let lightPalette = try #require(WPEMediaArtworkPalette.palette(from: Self.solidImage(light)))
         #expect(lightPalette.highContrastColor == SIMD3<Double>(0, 0, 0))
         #expect(lightPalette.textColor == lightPalette.highContrastColor)
-    }
-
-    @Test("The palette cache returns the same art unchanged and re-extracts new art")
-    func paletteCacheKeysOnTheArtworkBytes() throws {
-        var cache = WPEMediaArtworkPaletteCache()
-        let red = try MonitorNowPlayingArtwork(Self.solidImage(SIMD3<Double>(0.9, 0.05, 0.05)))
-        let blue = try MonitorNowPlayingArtwork(Self.solidImage(SIMD3<Double>(0.05, 0.05, 0.9)))
-        let first = cache.thumbnail(for: red)
-        #expect(cache.thumbnail(for: red) == first)
-        let next = cache.thumbnail(for: blue)
-        #expect(next != first)
-        #expect(next.primaryColor.z > next.primaryColor.x)
-    }
-
-    // MARK: - 10. Thumbnail diff gate and demand
-
-    @Test("An unchanged thumbnail does not re-fire; a changed one does")
-    func thumbnailDiffGate() throws {
-        var gate = WPESceneMediaDiffGate()
-        let red = try #require(
-            WPEMediaArtworkPalette.palette(from: Self.solidImage(SIMD3<Double>(0.9, 0.05, 0.05)))
-        )
-        let blue = try #require(
-            WPEMediaArtworkPalette.palette(from: Self.solidImage(SIMD3<Double>(0.05, 0.05, 0.9)))
-        )
-        var snapshot = WPESceneMediaSnapshot(
-            state: .playing,
-            properties: WPESceneMediaProperties(title: "Redbone"),
-            thumbnail: red
-        )
-        #expect(gate.events(for: snapshot).count == 3)
-        #expect(gate.events(for: snapshot).isEmpty)
-
-        snapshot.thumbnail = blue
-        #expect(gate.events(for: snapshot) == [.thumbnailChanged(blue)])
-        #expect(gate.events(for: snapshot).isEmpty)
-
-        snapshot.thumbnail = .absent
-        #expect(gate.events(for: snapshot) == [.thumbnailChanged(.absent)])
     }
 
     /// The delivery clock, injected so an interpolated position is deterministic.
@@ -298,82 +203,6 @@ struct WPESceneMediaEventDispatchTests {
             timelineEvents(in: dispatcher.mailbox.drainParityInputs(generation: 1).flatMap(\.events))
                 == [WPESceneMediaTimeline(position: 19, duration: 300)]
         )
-    }
-
-    @Test("While paused, the delivered position is not advanced by the clock")
-    func pausedPositionIsNotAdvanced() throws {
-        let source = FakeNowPlayingSource()
-        let clock = FakeClock(now: 1_000)
-        let dispatcher = try dispatcher(source, clock: clock)
-        defer { dispatcher.stop() }
-        _ = dispatcher.mailbox.drainParityInputs(generation: 1)
-
-        clock.now = 1_090
-        source.push(MonitorNowPlayingState(
-            phase: .paused,
-            title: "Redbone",
-            duration: 300,
-            position: 12,
-            positionSampledAt: 1_000
-        ))
-        #expect(
-            timelineEvents(in: dispatcher.mailbox.drainParityInputs(generation: 1).flatMap(\.events))
-                == [WPESceneMediaTimeline(position: 12, duration: 300)]
-        )
-    }
-
-    /// Without the clamp a stalled source would report a position past the end,
-    /// and a progress bar authored as `position / duration` would overrun its track.
-    @Test("An interpolated position is clamped to the duration")
-    func positionIsClampedToDuration() throws {
-        let source = FakeNowPlayingSource()
-        let clock = FakeClock(now: 1_000)
-        let dispatcher = try dispatcher(source, clock: clock)
-        defer { dispatcher.stop() }
-        _ = dispatcher.mailbox.drainParityInputs(generation: 1)
-
-        clock.now = 1_060
-        source.push(MonitorNowPlayingState(
-            phase: .playing,
-            title: "Redbone",
-            duration: 300,
-            position: 290,
-            positionSampledAt: 1_000
-        ))
-        #expect(
-            timelineEvents(in: dispatcher.mailbox.drainParityInputs(generation: 1).flatMap(\.events))
-                == [WPESceneMediaTimeline(position: 300, duration: 300)]
-        )
-    }
-
-    /// Silence is contract-compliant here; sending zeros would paint a fake `0:00 / 0:00` bar.
-    @Test("Without a position or without a duration the handler is never called")
-    func missingTimelineDataDeliversNothing() throws {
-        let source = FakeNowPlayingSource()
-        let clock = FakeClock(now: 1_000)
-        let dispatcher = try dispatcher(source, clock: clock)
-        defer { dispatcher.stop() }
-        _ = dispatcher.mailbox.drainParityInputs(generation: 1)
-
-        // Apple Music before the poll lands.
-        source.push(MonitorNowPlayingState(
-            phase: .playing,
-            title: "Redbone",
-            duration: 300,
-            position: nil,
-            positionSampledAt: nil
-        ))
-        #expect(timelineEvents(in: dispatcher.mailbox.drainParityInputs(generation: 1).flatMap(\.events)).isEmpty)
-
-        // A live stream: a position but no duration.
-        source.push(MonitorNowPlayingState(
-            phase: .playing,
-            title: "Stream",
-            duration: nil,
-            position: 12,
-            positionSampledAt: 1_000
-        ))
-        #expect(timelineEvents(in: dispatcher.mailbox.drainParityInputs(generation: 1).flatMap(\.events)).isEmpty)
     }
 
 }

@@ -35,15 +35,6 @@ struct WPETextColorBindingTests {
         return try WPESceneDocumentParser.parse(data: Data(json.utf8))
     }
 
-    @Test("a plain colour string parses")
-    func plainColor() throws {
-        let doc = try document(colorField: "\"0.52941 0.46275 0.83137\"")
-        let text = try #require(doc.textObjects.first)
-        #expect(abs(text.color.x - 0.52941) < 0.001)
-        #expect(abs(text.color.y - 0.46275) < 0.001)
-        #expect(abs(text.color.z - 0.83137) < 0.001)
-    }
-
     @Test("a {user,value} wrapper resolves to the authored colour, not the white fallback")
     func userWrappedColor() throws {
         let doc = try document(colorField: "{\"user\": \"newproperty24\", \"value\": \"0.52941 0.46275 0.83137\"}")

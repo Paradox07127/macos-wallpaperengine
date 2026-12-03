@@ -185,12 +185,8 @@ else
   while IFS= read -r suite; do
     [[ -n "$suite" ]] && required_suites+=("--require-suite" "$suite")
   done <<< "$suite_manifest"
-  # Both capture harnesses assert on the state of THIS Mac's Workshop corpus and
-  # oracle config, not on product code, so drift there fails the release gate for
-  # a reason no shipped binary can be wrong about. They are already
-  # `.enabled(if:)` opt-in; skipping keeps them runnable on demand via `suites`
-  # mode. The MDL tests that pinned a corpus COUNT were deleted instead — a
-  # number that changes when Steam downloads one more item tests nothing.
+  # The camera evidence capture uses a local Workshop corpus and oracle config.
+  # Run it explicitly in suites mode when collecting a new reference.
   selectors+=(
     "-skip-testing:LiveWallpaperTests/WPECameraEvidenceCaptureTests/emitCameraEvidenceManifest()"
   )
@@ -234,7 +230,7 @@ if [[ -n "${WPE_SHADER_TOOLCHAIN_ROOT:-}" ]]; then
   command+=("WPE_SHADER_TOOLCHAIN_ROOT=$toolchain_root")
 fi
 if [[ "$hosted" == "1" ]]; then
-  command+=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual)
+  command+=(-parallel-testing-enabled NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual)
 fi
 
 if [[ "$dry_run" == "1" ]]; then

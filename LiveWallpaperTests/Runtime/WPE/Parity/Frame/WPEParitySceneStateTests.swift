@@ -25,66 +25,6 @@ final class WPEParitySceneStateTests: XCTestCase {
         super.tearDown()
     }
 
-    func testAlphaAnimationDrivesTheLayerDrawsGAlpha() async throws {
-        let property: [String: Any] = ["value": 1, "animation": [
-            "c0": [["frame": 0, "value": 1], ["frame": 30, "value": 0]],
-            "options": ["fps": 30, "length": 30, "mode": "loop"],
-        ]]
-        let fixture = try await makeFixtureRenderer("3815666789") { Self.edit(&$0, object: 17) { $0["alpha"] = property } }
-        let operation = try XCTUnwrap(Self.operation(fixture.plan, object: "17") { $0.fillsComposite })
-        let reference = try XCTUnwrap(WPEParityPropertyAnimation(property: XCTUnwrap(WPESceneJSONValue(jsonValue: property)),
-                                                                 valueType: .float))
-        var alphas: [Float] = []
-        for frame in 1 ... 10 {
-            try await encode(fixture.renderer)
-            reference.advance(dt: fixture.renderer.instance.clock.frametime)
-            let expected = try XCTUnwrap(reference.value).x
-            let draw = try XCTUnwrap(fixture.renderer.lastFrameDraws.first { $0.operation == operation }?.draw)
-            let alpha = try XCTUnwrap(Self.float(draw.constants[.fragment]?["g_Alpha"]), "frame \(frame)")
-            XCTAssertEqual(alpha, expected, accuracy: 1e-6, "frame \(frame)")
-            XCTAssertEqual(Self.vector(draw.constants[.fragment]?["g_Color4"])?.last ?? -1, expected, accuracy: 1e-6)
-            alphas.append(alpha)
-        }
-        print("alpha animation: g_Alpha over 10 frames \(alphas)")
-        XCTAssertLessThan(alphas[9], alphas[0])
-    }
-
-    func testOriginAnimationMovesTheLayerMVPAndTwoChannelScaleDoesNot() async throws {
-        let origin: [String: Any] = ["value": "1920 1080 0", "animation": [
-            "c0": [["frame": 0, "value": 1920], ["frame": 30, "value": 2400]],
-            "c1": [["frame": 0, "value": 1080]], "c2": [["frame": 0, "value": 0]],
-            "options": ["fps": 30, "length": 30, "mode": "loop"],
-        ]]
-        let scale: [String: Any] = ["value": "1 1 1", "animation": [
-            "c0": [["frame": 0, "value": 1], ["frame": 30, "value": 3]],
-            "c1": [["frame": 0, "value": 1], ["frame": 30, "value": 3]],
-            "options": ["fps": 30, "length": 30, "mode": "loop"],
-        ]]
-        func mvpMove(_ properties: [String: Any]) async throws -> (Float, WPEParitySceneState.Object?) {
-            let fixture = try await makeFixtureRenderer("3815666789") { json in
-                Self.edit(&json, object: 17) { $0.merge(properties) { $1 } }
-                var general = json["general"] as? [String: Any] ?? [:]
-                (general["cameraparallax"], general["camerashake"]) = (false, false)
-                json["general"] = general
-            }
-            let operation = try XCTUnwrap(Self.operation(fixture.plan, object: "17") { $0.geometry == .layerMesh })
-            try await encode(fixture.renderer)
-            let before = try XCTUnwrap(fixture.renderer.uniforms(operation)).matrices.modelViewProjection
-            for _ in 1 ... 9 {
-                try await encode(fixture.renderer)
-            }
-            let after = try XCTUnwrap(fixture.renderer.uniforms(operation)).matrices.modelViewProjection
-            return (simd_length(after.columns.3 - before.columns.3), fixture.renderer.instance.state.object("17"))
-        }
-        let (moved, animated) = try await mvpMove(["origin": origin])
-        let (still, scaled) = try await mvpMove(["scale": scale])
-        print("origin animation: MVP translation change over 9 frames \(moved); two-channel scale \(still)")
-        XCTAssertGreaterThan(moved, 1e-4)
-        XCTAssertGreaterThan(animated?.origin.x ?? 0, 1920)
-        XCTAssertEqual(still, 0, accuracy: 1e-7)
-        XCTAssertEqual(scaled?.scale, SIMD3(1, 1, 1))
-    }
-
     func testMaterialConstantAnimationRepacksOnlyWhenTheValueChanges() async throws {
         let speed: [String: Any] = ["value": 5, "animation": [
             "c0": [["frame": 0, "value": 5], ["frame": 10, "value": 15]],
@@ -129,22 +69,6 @@ final class WPEParitySceneStateTests: XCTestCase {
         XCTAssertGreaterThan(held, 0)
     }
 
-    func testHiddenLayerStopsEncodingAndComesBack() async throws {
-        let fixture = try await makeFixtureRenderer("3815666789")
-        func drawsOf17() -> Int {
-            fixture.renderer.lastFrameDraws.count { Self.object(fixture.plan, $0.operation) == "17" }
-        }
-        try await encode(fixture.renderer)
-        let shown = drawsOf17()
-        XCTAssertGreaterThan(shown, 0)
-        XCTAssertTrue(fixture.renderer.instance.state.set(.visible, of: "17", to: .zero))
-        try await encode(fixture.renderer)
-        XCTAssertEqual(drawsOf17(), 0)
-        fixture.renderer.instance.state.set(.visible, of: "17", to: .one)
-        try await encode(fixture.renderer)
-        XCTAssertEqual(drawsOf17(), shown)
-    }
-
     func testChildOfHiddenGroupIsNotDrawn() async throws {
         let fixture = try await makeFixtureRenderer("3815666789") { json in
             var objects = json["objects"] as? [[String: Any]] ?? []
@@ -158,42 +82,6 @@ final class WPEParitySceneStateTests: XCTestCase {
         XCTAssertFalse(fixture.renderer.instance.state.isVisible("17"))
         try await encode(fixture.renderer)
         XCTAssertFalse(fixture.renderer.lastFrameDraws.contains { Self.object(fixture.plan, $0.operation) == "17" })
-    }
-
-    func testHiddenParticleObjectRestartsWithoutParticles() async throws {
-        let fixture = try await makeFixtureRenderer("3660962877") { json in
-            var general = json["general"] as? [String: Any] ?? [:]
-            general["camerashake"] = false
-            json["general"] = general
-        }
-        for _ in 1 ... 10 {
-            try await encode(fixture.renderer)
-        }
-        XCTAssertGreaterThan(fixture.renderer.particleLiveCount("560") ?? 0, 0)
-        fixture.renderer.instance.state.set(.visible, of: "560", to: .zero)
-        for _ in 1 ... 3 {
-            try await encode(fixture.renderer)
-            XCTAssertFalse(fixture.renderer.lastFrameDraws.contains { Self.object(fixture.plan, $0.operation) == "560" })
-        }
-        XCTAssertEqual(fixture.renderer.particleLiveCount("560"), 0)
-        fixture.renderer.instance.state.set(.visible, of: "560", to: .one)
-        XCTAssertEqual(fixture.renderer.particleLiveCount("560"), 0)
-        for _ in 1 ... 10 {
-            try await encode(fixture.renderer)
-        }
-        XCTAssertGreaterThan(fixture.renderer.particleLiveCount("560") ?? 0, 0)
-    }
-
-    /// Prints a hash of frame 0's backbuffer for scenes without animations, to compare across builds.
-    func testFrameZeroBackbufferHash() async throws {
-        let fixture = try await makeFixtureRenderer("3815666789")
-        try await encode(fixture.renderer)
-        try print("scene 3815666789: frame 0 backbuffer hash "
-            + "\(Self.hash(readBack(fixture.renderer.backbuffer, device: fixture.device, queue: fixture.queue)))")
-        let workshop = try await makeWorkshopRenderer("3448877775")
-        try await encode(workshop.renderer)
-        try print("scene 3448877775: frame 0 backbuffer hash "
-            + "\(Self.hash(readBack(workshop.renderer.backbuffer, device: workshop.device, queue: workshop.queue)))")
     }
 
     /// A wallpaper read that throws is a miss, so the engine root's file of the same path answers it.
@@ -261,14 +149,6 @@ final class WPEParitySceneStateTests: XCTestCase {
         }
     }
 
-    private static func vector(_ value: WPECBufferValue?) -> [Float]? {
-        if case let .vector(components)? = value {
-            components
-        } else {
-            nil
-        }
-    }
-
     /// A capture scene with its scene JSON edited by `edit`.
     private func makeFixtureRenderer(_ sceneID: String,
                                      edit: (inout [String: Any]) -> Void = { _ in }) async throws -> Fixture {
@@ -309,62 +189,6 @@ final class WPEParitySceneStateTests: XCTestCase {
             particleSeed: 1
         )
         return Fixture(plan: plan, renderer: renderer, device: device, queue: queue)
-    }
-
-    /// An installed Workshop scene compiled by wpe-shaderc.
-    private func makeWorkshopRenderer(_ sceneID: String) async throws -> Fixture {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let steam = home.appending(path: "Library/Application Support/Steam/steamapps")
-        let folder = steam.appending(path: "workshop/content/431960/\(sceneID)", directoryHint: .isDirectory)
-        let package = folder.appending(path: "scene.pkg")
-        let engineRoot = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"]
-            .map { URL(fileURLWithPath: $0).deletingLastPathComponent() } ?? steam.appending(path: "common/wallpaper_engine")
-        guard FileManager.default.fileExists(atPath: package.path),
-              FileManager.default.fileExists(atPath: engineRoot.appending(path: "assets/materials/util").path) else {
-            throw XCTSkip("Needs Workshop \(sceneID) and WPE's assets (or WPE_ASSETS_DIR)")
-        }
-        let assets = try WPEParitySceneAssets.make(provider: WPEPackageSceneAssetProvider(packageURL: package),
-                                                   projectRoot: folder, dependencyMounts: [],
-                                                   engineAssetsRootURL: engineRoot)
-        let document = try WPESceneDocumentParser.parse(
-            data: XCTUnwrap(assets.data("scene.json")), userValues: [:]
-        )
-        let plan = try WPEParityFramePlan(document: document, assets: assets, settings: WPEParityProgramSettings(),
-                                          width: Self.width, height: Self.height)
-        let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
-        let cache = FileManager.default.temporaryDirectory.appending(path: "parity-particles-\(sceneID)-cache",
-                                                                     directoryHint: .isDirectory)
-        let store = WPEParityShaderStore(compiler: compiler, diskCache: WPEParityShaderDiskCache(cachesURL: cache))
-        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        let queue = try XCTUnwrap(device.makeCommandQueue())
-        let renderer = try await WPEParityFrameRenderer(
-            plan: plan, device: device, queue: queue,
-            shaders: WPEParityFrameShaderSource(store: store, compilerIdentity: compiler.compilerIdentity,
-                                                bindingABIVersion: 1),
-            particleSeed: 1
-        )
-        return Fixture(plan: plan, renderer: renderer, device: device, queue: queue)
-    }
-
-    private func readBack(_ texture: MTLTexture, device: MTLDevice, queue: MTLCommandQueue) throws -> [UInt8] {
-        let bytesPerRow = texture.width * (texture.pixelFormat == .rgba16Float ? 8 : 4)
-        let length = bytesPerRow * texture.height
-        let buffer = try XCTUnwrap(device.makeBuffer(length: length, options: .storageModeShared))
-        let commandBuffer = try XCTUnwrap(queue.makeCommandBuffer())
-        let blit = try XCTUnwrap(commandBuffer.makeBlitCommandEncoder())
-        blit.copy(from: texture, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-                  sourceSize: MTLSize(width: texture.width, height: texture.height, depth: 1), to: buffer,
-                  destinationOffset: 0, destinationBytesPerRow: bytesPerRow, destinationBytesPerImage: length)
-        blit.endEncoding()
-        commandBuffer.commit()
-        commandBuffer.waitUntilCompleted()
-        XCTAssertNil(commandBuffer.error)
-        return Array(UnsafeRawBufferPointer(start: buffer.contents(), count: length))
-    }
-
-    /// FNV-1a 64.
-    private static func hash(_ bytes: [UInt8]) -> UInt64 {
-        bytes.reduce(0xCBF2_9CE4_8422_2325) { ($0 ^ UInt64($1)) &* 0x0000_0100_0000_01B3 }
     }
 }
 

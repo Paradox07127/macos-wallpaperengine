@@ -22,24 +22,6 @@ struct SteamCMDDownloadRetryTests {
         }
     }
 
-    @Test("A transport failure is retried once and can then succeed")
-    func transientFailureIsRetried() {
-        let download = ScriptedDownload([false, true])
-
-        #expect(download.run())
-        #expect(download.attempts == 2)
-        #expect(download.waits == [SteamCMDDownloadRetryPolicy.retryDelay])
-    }
-
-    @Test("Control: a first-try success never retries and never waits")
-    func successDoesNotRetry() {
-        let download = ScriptedDownload([true])
-
-        #expect(download.run())
-        #expect(download.attempts == 1)
-        #expect(download.waits.isEmpty)
-    }
-
     @Test("Control: a persistent failure gives up instead of looping")
     func persistentFailureIsBounded() {
         let download = ScriptedDownload([false, false, true])

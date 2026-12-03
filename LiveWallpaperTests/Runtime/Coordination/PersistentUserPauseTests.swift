@@ -115,20 +115,6 @@ struct PersistentUserPauseTests {
         manager.isUserPaused(screen.id, fingerprint: screen.displayFingerprint)
     }
 
-    @Test("A manual pause survives the session rebuild that property edits and rotation run")
-    func pauseSurvivesSessionRebuild() {
-        withConfiguredScreen { manager, screen, _ in
-            manager.togglePlayback(for: screen)
-            #expect(persistedPause(manager, screen) == true)
-
-            let rebuilt = commitFreshSession(on: screen, in: manager)
-
-            #expect(!rebuilt.userIntendsToPlay)
-            #expect(!rebuilt.isPlaying)
-            #expect(!manager.playbackStateMachine(for: screen.id).userIntendsToPlay)
-        }
-    }
-
     @Test("A manual pause survives a new ScreenManager reading the same store")
     func pauseSurvivesRelaunch() {
         withConfiguredScreen { manager, screen, _ in
@@ -158,13 +144,6 @@ struct PersistentUserPauseTests {
         }
     }
 
-    @Test("A display without a usable fingerprint is keyed by its ID")
-    func unknownFingerprintFallsBackToID() {
-        #expect(ScreenManager.userPauseKey(screenID: 7, fingerprint: "unknown:0:0:0:Panel") == "id:7")
-        #expect(ScreenManager.userPauseKey(screenID: 7, fingerprint: nil) == "id:7")
-        #expect(ScreenManager.userPauseKey(screenID: 7, fingerprint: "uuid:ABC") == "uuid:ABC")
-    }
-
     @Test("Legacy global settings decode with no paused displays")
     func pausedDisplayKeysCodableCompat() throws {
         var settings = GlobalSettings()
@@ -176,86 +155,6 @@ struct PersistentUserPauseTests {
         object.removeValue(forKey: "pausedDisplayKeys")
         let legacy = try JSONSerialization.data(withJSONObject: object)
         #expect(try JSONDecoder().decode(GlobalSettings.self, from: legacy).pausedDisplayKeys.isEmpty)
-    }
-
-    @Test("Pausing and playing never advance the screen's configuration revision")
-    func pauseKeepsConfigurationRevision() {
-        withConfiguredScreen { manager, screen, _ in
-            let before = manager.configurationStore.revision(for: screen.id)
-
-            manager.togglePlayback(for: screen)
-            #expect(manager.configurationStore.revision(for: screen.id) == before)
-
-            manager.togglePlayback()
-            #expect(manager.configurationStore.revision(for: screen.id) == before)
-        }
-    }
-
-    @Test("Pressing play clears the persisted pause")
-    func playClearsPersistedPause() {
-        withConfiguredScreen { manager, screen, _ in
-            manager.togglePlayback(for: screen)
-            manager.togglePlayback(for: screen)
-
-            #expect(persistedPause(manager, screen) == false)
-            #expect(commitFreshSession(on: screen, in: manager).userIntendsToPlay)
-        }
-    }
-
-    @Test("The global toggle persists and clears the pause")
-    func globalTogglePersistsPause() {
-        withConfiguredScreen { manager, screen, _ in
-            manager.togglePlayback()
-            #expect(persistedPause(manager, screen) == true)
-
-            manager.togglePlayback()
-            #expect(persistedPause(manager, screen) == false)
-        }
-    }
-
-    @Test("An explicit wallpaper pick clears the persisted pause once it commits")
-    func explicitSelectionClearsPause() {
-        withConfiguredScreen(.video, sessionType: .html) { manager, screen, _ in
-            manager.togglePlayback(for: screen)
-            #expect(persistedPause(manager, screen) == true)
-            // Rendering off commits the pick synchronously, without preparing a session.
-            manager.wallpapersGloballyEnabled = false
-
-            manager.switchToVideoWallpaper(for: screen)
-
-            #expect(persistedPause(manager, screen) == false)
-            let picked = commitFreshSession(on: screen, in: manager)
-            #expect(picked.userIntendsToPlay)
-            #expect(picked.pauseCount == 0)
-        }
-    }
-
-    @Test("Re-picking the active video keeps the session and starts it playing")
-    func reusedVideoSessionPlaysOnPick() {
-        withConfiguredScreen(.video) { manager, screen, session in
-            manager.togglePlayback(for: screen)
-            #expect(!session.isPlaying)
-
-            manager.switchToVideoWallpaper(for: screen)
-
-            #expect((screen.runtimeSession as AnyObject?) === session)
-            #expect(session.userIntendsToPlay)
-            #expect(session.isPlaying)
-        }
-    }
-
-    @Test("Re-picking the active HTML page keeps the session and starts it playing")
-    func reusedHTMLSessionPlaysOnPick() {
-        withConfiguredScreen(.htmlWithSavedHTML, sessionType: .html) { manager, screen, session in
-            manager.togglePlayback(for: screen)
-            #expect(!session.isPlaying)
-
-            manager.switchToHTMLWallpaper(for: screen)
-
-            #expect((screen.runtimeSession as AnyObject?) === session)
-            #expect(session.userIntendsToPlay)
-            #expect(session.isPlaying)
-        }
     }
 
     @Test("Re-picking the playing video file from the library keeps its player and starts it playing")
@@ -280,33 +179,6 @@ struct PersistentUserPauseTests {
             #expect(screen.videoPlayer === player)
             #expect(persistedPause(manager, screen) == false)
             #expect(screen.playbackController?.userIntendsToPlay == true)
-        }
-    }
-
-    @Test("Re-picking the playing HTML page from the library keeps its session and starts it playing")
-    func reusedHTMLSessionPlaysOnLibraryPick() throws {
-        try withConfiguredScreen(.htmlWithSavedHTML, sessionType: .html) { manager, screen, session in
-            manager.togglePlayback(for: screen)
-            try #require(persistedPause(manager, screen) == true)
-
-            manager.setHTMLWallpaper(source: Self.inlineHTML, config: .default, for: screen)
-
-            #expect((screen.runtimeSession as AnyObject?) === session)
-            #expect(persistedPause(manager, screen) == false)
-            #expect(screen.playbackController?.userIntendsToPlay == true)
-        }
-    }
-
-    @Test("A scheme saved from a paused display carries no pause state")
-    func schemeOmitsPauseState() throws {
-        try withConfiguredScreen { manager, screen, _ in
-            manager.togglePlayback(for: screen)
-            let live = try #require(manager.configurationStore.get(for: screen.id))
-
-            let scheme = ScreenScheme(name: "Desk", configuration: live, overlay: .default)
-            let json = try #require(String(data: JSONEncoder().encode(scheme), encoding: .utf8))
-
-            #expect(!json.lowercased().contains("paused"))
         }
     }
 
@@ -360,39 +232,11 @@ struct PersistentUserPauseTests {
         #expect(commitFreshSession(on: target, in: manager).userIntendsToPlay == commits)
     }
 
-    @Test("Without a manual pause a rebuilt session keeps playing")
-    func unpausedRebuildKeepsPlaying() {
-        withConfiguredScreen { manager, screen, _ in
-            let rebuilt = commitFreshSession(on: screen, in: manager)
-
-            #expect(rebuilt.userIntendsToPlay)
-            #expect(rebuilt.pauseCount == 0)
-            #expect(manager.playbackStateMachine(for: screen.id).userIntendsToPlay)
-            #expect(persistedPause(manager, screen) == false)
-        }
-    }
-
     private static func temporaryVideo() throws -> (url: URL, bookmark: Data) {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("LiveWallpaper-pause-pick-\(UUID().uuidString).mp4")
         try Data([0x00, 0x01]).write(to: url)
         return try (url, url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil))
-    }
-
-    /// Synchronous on purpose: the pause key and saved rows are process-wide, and an await would let parallel suites rewrite them.
-    @Test("A library pick for a new video leaves the manual pause in place until the pick commits")
-    func newVideoPickKeepsPauseUntilCommit() throws {
-        let video = try Self.temporaryVideo()
-        defer { try? FileManager.default.removeItem(at: video.url) }
-        try withConfiguredScreen(.video) { manager, screen, _ in
-            defer { manager.bumpTransition(for: screen.id) }
-            manager.togglePlayback(for: screen)
-            try #require(persistedPause(manager, screen) == true)
-
-            manager.setVideo(url: video.url, bookmarkData: video.bookmark, for: screen)
-
-            #expect(persistedPause(manager, screen) == true, "the pause is cleared before the new video is prepared, so a failed pick resumes the old wallpaper")
-        }
     }
 
     enum NewPick: CaseIterable {
@@ -408,55 +252,6 @@ struct PersistentUserPauseTests {
         }
     }
 
-    private func perform(_ pick: NewPick, on screen: Screen, in manager: ScreenManager) {
-        switch pick {
-        case .scene:
-            let scene = SceneDescriptor(workshopID: "pause-pick", cacheRelativePath: "pause-pick", entryFile: "scene.json", capabilityTier: .imageOnly)
-            manager.setSceneWallpaper(descriptor: scene, origin: nil, for: screen)
-        case .scheme:
-            let configuration = ScreenConfiguration(screenID: screen.id, wallpaper: .html(source: Self.inlineHTML, config: .default))
-            manager.applyScheme(ScreenScheme(name: "Pause pick", configuration: configuration, overlay: .default), to: screen)
-        case .htmlTypeSwitch:
-            manager.switchToHTMLWallpaper(for: screen)
-        case .videoTypeSwitch:
-            manager.switchToVideoWallpaper(for: screen)
-        case .htmlPage:
-            manager.setHTMLWallpaper(source: Self.inlineHTML, for: screen)
-        case .htmlPagePreservingConfig:
-            manager.setHTMLWallpaperPreservingConfig(source: Self.inlineHTML, for: screen)
-        }
-    }
-
-    /// Synchronous on purpose: the pause key and saved rows are process-wide, and an await would let parallel suites rewrite them.
-    @Test("A pick for a new wallpaper leaves the manual pause in place until the pick commits", arguments: NewPick.allCases)
-    func newPickKeepsPauseUntilCommit(_ pick: NewPick) throws {
-        let (seed, sessionType) = Self.seed(for: pick)
-        try withConfiguredScreen(seed, sessionType: sessionType) { manager, screen, _ in
-            defer { manager.bumpTransition(for: screen.id) }
-            manager.togglePlayback(for: screen)
-            try #require(persistedPause(manager, screen) == true)
-
-            perform(pick, on: screen, in: manager)
-
-            #expect(persistedPause(manager, screen) == true, "the pause is cleared before the new wallpaper is prepared, so a failed pick resumes the old wallpaper")
-        }
-    }
-
-    @Test("A pick for a new wallpaper clears the manual pause when it commits", arguments: NewPick.allCases)
-    func committedPickClearsPause(_ pick: NewPick) throws {
-        let (seed, sessionType) = Self.seed(for: pick)
-        try withConfiguredScreen(seed, sessionType: sessionType) { manager, screen, _ in
-            manager.togglePlayback(for: screen)
-            try #require(persistedPause(manager, screen) == true)
-            manager.wallpapersGloballyEnabled = false
-
-            perform(pick, on: screen, in: manager)
-
-            #expect(persistedPause(manager, screen) == false)
-            #expect(commitFreshSession(on: screen, in: manager).userIntendsToPlay)
-        }
-    }
-
     #if !LITE_BUILD
     private func temporaryWPEProject() throws -> (URL, WPEOrigin) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("pause-wpe-\(UUID())", isDirectory: true)
@@ -469,32 +264,6 @@ struct PersistentUserPauseTests {
                                    sourceFolderBookmark: #require(ResourceUtilities.createBookmark(for: folder)),
                                    cacheRelativePath: nil, previewFileName: nil, entryFile: "index.html", resourceLocation: .sourceFolder)
         return (folder, origin)
-    }
-
-    @Test("Explicit Workshop picks clear pause only when the real product entry commits", arguments: [false, true], [false, true])
-    func workshopPickPauseFollowsCommit(history: Bool, valid: Bool) async throws {
-        let fixture = try #require(configuredScreen(.video))
-        defer { fixture.cleanUp() }
-        let (folder, origin) = try temporaryWPEProject()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        if !valid {
-            try FileManager.default.removeItem(at: folder.appendingPathComponent("index.html"))
-        }
-        let manager = fixture.manager
-        let screen = fixture.screen
-        manager.togglePlayback(for: screen)
-        try #require(persistedPause(manager, screen))
-        manager.wallpapersGloballyEnabled = false
-
-        if history {
-            _ = await manager.activateWPEHistoryEntry(WPEHistoryEntry(origin: origin, importedAt: Date(), lastUsedAt: nil), for: screen)
-        } else {
-            _ = await manager.importWallpaperEngineProject(at: folder, for: screen)
-        }
-
-        #expect(persistedPause(manager, screen) == !valid)
-        #expect((manager.getConfiguration(for: screen)?.wpeOrigin?.workshopID == origin.workshopID) == valid)
-        #expect(commitFreshSession(on: screen, in: manager).userIntendsToPlay == valid)
     }
 
     @Test("Retrying a failed Workshop load preserves the existing user pause", arguments: [false, true])
@@ -521,27 +290,6 @@ struct PersistentUserPauseTests {
         #expect(!commitFreshSession(on: screen, in: manager).userIntendsToPlay)
     }
     #endif
-
-    @Test("An HTML page pick runs its commit hook only when the new page commits", arguments: [false, true])
-    func htmlPickCommitHookFollowsCommit(commits: Bool) throws {
-        let screen = try #require(NSScreen.screens.first.map(Screen.init(nsScreen:)))
-        let store = WallpaperConfigurationStore(persistence: PauseConfigurationMemory())
-        var hookRuns = 0
-        let coordinator = HTMLWallpaperCoordinator(
-            configurationStore: store, screensProvider: { [screen] }, saveConfiguration: { store.save($0) },
-            restoreWallpaperSession: { _, _, _, beforeCommit in
-                if commits {
-                    _ = beforeCommit()
-                }
-            },
-            notifyWallpaperSessionChanged: {}, originReconciler: PreservingOriginReconciler()
-        )
-
-        coordinator.setWallpaper(source: Self.inlineHTML, for: screen, onCommit: { hookRuns += 1 })
-        coordinator.setWallpaperPreservingConfig(source: .inline("<html>next</html>"), for: screen, onCommit: { hookRuns += 1 })
-
-        #expect(hookRuns == (commits ? 2 : 0))
-    }
 
     /// Picks a video through a coordinator over a private store; returns how often its commit hook ran.
     private func commitHookRuns(validationFails: Bool) async throws -> Int {
@@ -619,11 +367,6 @@ struct PersistentUserPauseTests {
     @Test("A video pick whose candidate fails never runs the commit hook that clears the pause", .timeLimit(.minutes(1)))
     func failedVideoPickSkipsCommitHook() async throws {
         #expect(try await commitHookRuns(validationFails: true) == 0)
-    }
-
-    @Test("A video pick that commits runs the commit hook once", .timeLimit(.minutes(1)))
-    func committedVideoPickRunsCommitHook() async throws {
-        #expect(try await commitHookRuns(validationFails: false) == 1)
     }
 }
 

@@ -9,16 +9,6 @@ import Testing
 @Suite("Bookmarks carry content only")
 @MainActor
 struct BookmarkContentOnlyTests {
-    @Test("Saving a bookmark records no playback settings")
-    func addStoresNoPlaybackSettings() {
-        let store = BookmarkStore(persistence: InMemoryBookmarkPersistence())
-        let bookmark = store.add(
-            label: "Aurora",
-            content: .video(bookmarkData: Data([0x01]), packageEntryName: nil)
-        )
-        #expect(bookmark.playbackSettings == nil)
-    }
-
     /// The field is kept so older archives are not rewritten; dropping it from the schema
     /// would stop this compiling, which is the point.
     @Test("A legacy bookmark's settings survive a decode untouched")
@@ -34,27 +24,6 @@ struct BookmarkContentOnlyTests {
         )
         #expect(restored.playbackSettings?.playbackSpeed == 1.5)
         #expect(restored.playbackSettings?.muted == true)
-    }
-
-    /// Provenance is not a setting: a scene bookmark still has to know where it
-    /// came from, or applying it cannot restore the source-folder grant.
-    @Test("Workshop provenance is still carried")
-    func provenanceSurvivesTheSlimming() {
-        let store = BookmarkStore(persistence: InMemoryBookmarkPersistence())
-        let origin = WPEOrigin(
-            workshopID: "12345",
-            title: "Scene",
-            originalType: .scene,
-            sourceFolderBookmark: Data([0xAA]),
-            cacheRelativePath: nil,
-            previewFileName: nil
-        )
-        let bookmark = store.add(
-            label: "Scene",
-            content: .video(bookmarkData: Data([0x02]), packageEntryName: nil),
-            wpeOrigin: origin
-        )
-        #expect(bookmark.wpeOrigin?.workshopID == "12345")
     }
 
     /// The store-level tests above would still pass with the old `applyPlaybackSettings`
@@ -104,17 +73,5 @@ struct BookmarkContentOnlyTests {
         #expect(after.videoVolume == 0.42)
         #expect(after.fitMode == .aspectFill)
         #expect(after.playbackSpeed == 1.75)
-    }
-}
-
-@MainActor
-private final class InMemoryBookmarkPersistence: BookmarkPersisting {
-    private var stored: [WallpaperBookmark] = []
-    func load() -> [WallpaperBookmark] {
-        stored
-    }
-
-    func save(_ bookmarks: [WallpaperBookmark]) {
-        stored = bookmarks
     }
 }

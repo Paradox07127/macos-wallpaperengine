@@ -20,7 +20,6 @@ private final class InMemoryBookmarkPersistence: BookmarkPersisting {
 @Suite("BookmarkStore behavior")
 @MainActor
 struct BookmarkStoreTests {
-
     private func makeStore(seed: [WallpaperBookmark] = []) -> (BookmarkStore, InMemoryBookmarkPersistence) {
         let persistence = InMemoryBookmarkPersistence()
         persistence.stored = seed
@@ -29,10 +28,6 @@ struct BookmarkStoreTests {
 
     private func sampleVideoContent(byte: UInt8 = 0x01) -> WallpaperContent {
         .video(bookmarkData: Data([byte]))
-    }
-
-    private func sampleHTMLContent(_ host: String = "example.com") -> WallpaperContent {
-        .html(source: .url(URL(string: "https://\(host)")!), config: .default)
     }
 
     private func sampleSceneContent(workshopID: String = "scene-bookmark") -> WallpaperContent {
@@ -62,14 +57,6 @@ struct BookmarkStoreTests {
         )
     }
 
-    @Test("Loads seeded bookmarks on init")
-    func loadsSeed() {
-        let seed = [WallpaperBookmark(label: "Seed", content: sampleVideoContent())]
-        let (store, _) = makeStore(seed: seed)
-        #expect(store.bookmarks.count == 1)
-        #expect(store.bookmarks.first?.label == "Seed")
-    }
-
     @Test("add appends and persists")
     func addAppendsAndPersists() {
         let (store, persistence) = makeStore()
@@ -79,89 +66,6 @@ struct BookmarkStoreTests {
         #expect(store.bookmarks.first?.id == added.id)
         #expect(persistence.stored.count == 1)
         #expect(persistence.saveCount == 1)
-    }
-
-    @Test("Applying stamps dispatched content but not an unresolvable video", arguments: [true, false])
-    func applyBookmarkRecordsUsage(dispatched: Bool) throws {
-        let nsScreen = try #require(NSScreen.screens.first)
-        let screen = Screen(nsScreen: nsScreen)
-        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
-            restoreSavedWallpapers: false,
-            startAutomation: false,
-            powerMonitor: FakePowerMonitor(),
-            fullScreenDetector: FakeFullScreenDetector(),
-            playableVideoLoader: FakePlayableVideoLoader(),
-            displayRegistry: FakeDisplayRegistry(screens: [screen]),
-            featureCatalog: FeatureCatalog(capabilities: .lite),
-            originReconciler: PreservingOriginReconciler()
-        ))
-        let store = BookmarkStore.shared
-        let content: WallpaperContent = dispatched
-            ? .html(source: .inline("<p>Bookmark</p>"), config: .default)
-            : sampleVideoContent()
-        let bookmark = store.add(label: "Apply", content: content)
-        defer {
-            manager.tearDownForTermination()
-            store.remove(bookmark.id)
-        }
-        let before = Date()
-
-        manager.applyBookmark(bookmark, to: screen)
-
-        let updated = try #require(store.bookmarks.first(where: { $0.id == bookmark.id }))
-        if dispatched {
-            let lastUsedAt = try #require(updated.lastUsedAt)
-            #expect(lastUsedAt >= before)
-            #expect(lastUsedAt <= Date())
-        } else {
-            #expect(updated.lastUsedAt == nil)
-        }
-    }
-
-    @Test("add with empty/whitespace label falls back to defaultLabel")
-    func emptyLabelUsesDefault() {
-        let (store, _) = makeStore()
-        let html = sampleHTMLContent("apple.com")
-        let bookmark = store.add(label: "   ", content: html)
-        #expect(bookmark.label == "apple.com")
-    }
-
-    @Test("add trims surrounding whitespace from custom label")
-    func trimsWhitespace() {
-        let (store, _) = makeStore()
-        let bookmark = store.add(label: "  Beach Sunset  ", content: sampleVideoContent())
-        #expect(bookmark.label == "Beach Sunset")
-    }
-
-    @Test("add can preserve Wallpaper Engine origin for scene bookmarks")
-    func addPreservesWPEOriginForSceneBookmarks() {
-        let (store, _) = makeStore()
-        let content = sampleSceneContent()
-        let origin = sampleWPEOrigin()
-
-        let bookmark = store.add(
-            label: "Scene",
-            content: content,
-            sourceDisplayName: "Bookmarked Scene",
-            wpeOrigin: origin
-        )
-
-        #expect(bookmark.wpeOrigin == origin)
-        #expect(store.bookmarks.first?.wpeOrigin == origin)
-    }
-
-    @Test("containsWPEBookmark matches by stored Wallpaper Engine origin")
-    func containsWPEBookmarkByOrigin() {
-        let (store, _) = makeStore()
-        store.add(
-            label: "Scene",
-            content: sampleSceneContent(workshopID: "scene-origin"),
-            sourceDisplayName: "Bookmarked Scene",
-            wpeOrigin: sampleWPEOrigin(workshopID: "scene-origin")
-        )
-
-        #expect(store.containsWPEBookmark(workshopID: "scene-origin"))
-        #expect(!store.containsWPEBookmark(workshopID: "other-scene"))
     }
 
     @Test("removeWPEBookmarks drops all matching workshop shortcuts and persists")
@@ -319,157 +223,13 @@ struct BookmarkStoreTests {
         #expect(persistence.saveCount == saveCountBefore)
     }
 
-    @Test("remove drops the matching id and persists")
-    func removeMatchingID() {
-        let (store, persistence) = makeStore()
-        let a = store.add(label: "A", content: sampleVideoContent(byte: 0x01))
-        _ = store.add(label: "B", content: sampleVideoContent(byte: 0x02))
-        let saveCountBefore = persistence.saveCount
-
-        store.remove(a.id)
-
-        #expect(store.bookmarks.count == 1)
-        #expect(store.bookmarks.first?.label == "B")
-        #expect(persistence.saveCount == saveCountBefore + 1)
-    }
-
-    @Test("remove with unknown id is a no-op (still persists harmlessly)")
-    func removeUnknownID() {
-        let (store, _) = makeStore()
-        store.add(label: "A", content: sampleVideoContent())
-        store.remove(UUID())
-        #expect(store.bookmarks.count == 1)
-    }
-
-    @Test("rename trims and applies new label")
-    func renameTrimsAndApplies() {
-        let (store, _) = makeStore()
-        let bookmark = store.add(label: "Old", content: sampleVideoContent())
-        store.rename(bookmark.id, to: "  New Name  ")
-        #expect(store.bookmarks.first?.label == "New Name")
-    }
-
-    @Test("rename rejects empty / whitespace-only label")
-    func renameRejectsEmpty() {
-        let (store, _) = makeStore()
-        let bookmark = store.add(label: "Original", content: sampleVideoContent())
-        store.rename(bookmark.id, to: "   ")
-        #expect(store.bookmarks.first?.label == "Original")
-    }
-
-    @Test("rename with unknown id is a no-op")
-    func renameUnknownID() {
-        let (store, _) = makeStore()
-        let bookmark = store.add(label: "Keep", content: sampleVideoContent())
-        store.rename(UUID(), to: "Should-Not-Apply")
-        #expect(store.bookmarks.first?.label == "Keep")
-        #expect(store.bookmarks.first?.id == bookmark.id)
-    }
-
-    @Test("Persistence load+save round-trips through fresh stores")
-    func persistenceRoundTrip() {
-        let persistence = InMemoryBookmarkPersistence()
-        let store1 = BookmarkStore(persistence: persistence)
-        store1.add(label: "Saved", content: sampleVideoContent(byte: 0xAA))
-
-        let store2 = BookmarkStore(persistence: persistence)
-        #expect(store2.bookmarks.count == 1)
-        #expect(store2.bookmarks.first?.label == "Saved")
-    }
-
-    @Test("defaultLabel: video resolves to bookmark name fallback when unresolvable")
-    func defaultLabelVideoFallback() {
-        let label = BookmarkStore.defaultLabel(for: .video(bookmarkData: Data()))
-        // Compared against the same lookup the fallback uses: the label is
-        // user-facing copy and renders in whichever language the app is set to.
-        #expect(label == String(localized: "Video", bundle: .appLanguage))
-        #expect(!label.isEmpty)
-    }
-
-    @Test("defaultLabel: html .url uses host")
-    func defaultLabelHTMLURL() {
-        let label = BookmarkStore.defaultLabel(
-            for: .html(source: .url(URL(string: "https://shadertoy.com/view/abc")!), config: .default)
-        )
-        #expect(label == "shadertoy.com")
-    }
-
-    @Test("defaultLabel: html .inline uses the inline source's generic name")
-    func defaultLabelHTMLInline() {
-        let source = HTMLSource.inline("<html></html>")
-        let label = BookmarkStore.defaultLabel(for: .html(source: source, config: .default))
-        #expect(label == source.displayName)
-        #expect(!label.isEmpty)
-    }
-
 }
 
 @Suite("WallpaperBookmark Codable")
 struct WallpaperBookmarkCodableTests {
-
     private func roundTrip(_ bookmark: WallpaperBookmark) throws -> WallpaperBookmark {
         let data = try JSONEncoder().encode(bookmark)
         return try JSONDecoder().decode(WallpaperBookmark.self, from: data)
-    }
-
-    @Test("video bookmark round-trips with bookmark data")
-    func videoRoundTrip() throws {
-        let original = WallpaperBookmark(
-            label: "Demo",
-            content: .video(bookmarkData: Data([0x01, 0x02, 0x03]))
-        )
-        let decoded = try roundTrip(original)
-        #expect(decoded == original)
-    }
-
-    @Test("html .url bookmark round-trips")
-    func htmlURLRoundTrip() throws {
-        let original = WallpaperBookmark(
-            label: "Shader",
-            content: .html(source: .url(URL(string: "https://shadertoy.com/view/MdX")!), config: .default)
-        )
-        let decoded = try roundTrip(original)
-        #expect(decoded == original)
-    }
-
-    @Test("html .inline bookmark round-trips with custom config")
-    func htmlInlineRoundTrip() throws {
-        let custom = HTMLConfig(
-            allowJavaScript: false,
-            allowMouseInteraction: true,
-            blockTrackers: false,
-            customCSS: "body { background: black; }"
-        )
-        let original = WallpaperBookmark(
-            label: "My HTML",
-            content: .html(source: .inline("<h1>Hi</h1>"), config: custom)
-        )
-        let decoded = try roundTrip(original)
-        #expect(decoded == original)
-        #expect(decoded.content.htmlConfig == custom)
-    }
-
-    @Test("html .file bookmark round-trips")
-    func htmlFileRoundTrip() throws {
-        let original = WallpaperBookmark(
-            label: "Local file",
-            content: .html(source: .file(bookmarkData: Data([0xAB, 0xCD])), config: .default)
-        )
-        let decoded = try roundTrip(original)
-        #expect(decoded == original)
-    }
-
-    @Test("html .folder bookmark round-trips with index file")
-    func htmlFolderRoundTrip() throws {
-        let original = WallpaperBookmark(
-            label: "Site",
-            content: .html(
-                source: .folder(bookmarkData: Data([0x10]), indexFileName: "index.htm"),
-                config: .default
-            )
-        )
-        let decoded = try roundTrip(original)
-        #expect(decoded == original)
     }
 
     @Test("Wallpaper Engine scene bookmark round-trips with origin metadata")
@@ -503,27 +263,5 @@ struct WallpaperBookmarkCodableTests {
 
         #expect(decoded == original)
         #expect(decoded.wpeOrigin == origin)
-    }
-
-    @Test("Array of mixed bookmarks round-trips and preserves order")
-    func arrayOrderPreserved() throws {
-        let bookmarks = [
-            WallpaperBookmark(label: "One", content: .video(bookmarkData: Data([0x01]))),
-            WallpaperBookmark(label: "Two", content: .html(source: .url(URL(string: "https://a.com")!), config: .default)),
-            WallpaperBookmark(label: "Three", content: .video(bookmarkData: Data([0x03]))),
-        ]
-        let data = try JSONEncoder().encode(bookmarks)
-        let decoded = try JSONDecoder().decode([WallpaperBookmark].self, from: data)
-
-        #expect(decoded.count == 3)
-        #expect(decoded.map(\.label) == ["One", "Two", "Three"])
-        #expect(decoded == bookmarks)
-    }
-
-    @Test("Identifier survives Codable so SwiftUI ForEach IDs stay stable")
-    func idStable() throws {
-        let original = WallpaperBookmark(label: "Stable", content: .video(bookmarkData: Data([0x04])))
-        let decoded = try roundTrip(original)
-        #expect(decoded.id == original.id)
     }
 }

@@ -16,8 +16,6 @@ struct AbsenceDwellTests {
         }
     }
 
-    private static let tick: Duration = .milliseconds(40)
-
     private static func waitUntil(
         _ label: String,
         _ condition: @MainActor () -> Bool
@@ -28,47 +26,6 @@ struct AbsenceDwellTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         Issue.record("timed out waiting for \(label)")
-    }
-
-    @Test("A transient blocker re-dwells instead of dropping the countdown")
-    @MainActor
-    func transientBlockerRetries() async throws {
-        let dwell = AbsenceDwell()
-        let attempts = Attempts(blockFor: 2)
-
-        dwell.arm(initial: Self.tick, retry: Self.tick) { attempts.run() }
-
-        try await Self.waitUntil("three attempts") { attempts.count == 3 }
-        try await Self.waitUntil("slot clears after success") { !dwell.isArmed }
-    }
-
-    @Test("Arming again while already armed does not stack a second countdown")
-    @MainActor
-    func armIsIdempotentWhileRunning() async throws {
-        let dwell = AbsenceDwell()
-        let attempts = Attempts(blockFor: 0)
-
-        dwell.arm(initial: .milliseconds(200), retry: .milliseconds(200)) { attempts.run() }
-        dwell.arm(initial: .milliseconds(200), retry: .milliseconds(200)) { attempts.run() }
-
-        try await Self.waitUntil("the single countdown fires") { attempts.count >= 1 }
-        try await Task.sleep(for: .milliseconds(120))
-        #expect(attempts.count == 1, "a second arm must not add another countdown")
-        dwell.cancel()
-    }
-
-    @Test("Cancelling before the countdown fires runs nothing")
-    @MainActor
-    func cancelPreventsTheAttempt() async throws {
-        let dwell = AbsenceDwell()
-        let attempts = Attempts(blockFor: 0)
-
-        dwell.arm(initial: .milliseconds(150), retry: .milliseconds(150)) { attempts.run() }
-        dwell.cancel()
-        #expect(!dwell.isArmed)
-
-        try await Task.sleep(for: .milliseconds(250))
-        #expect(attempts.count == 0)
     }
 
     /// Holds the first attempt right before it would clear the slot; without the gate

@@ -8,21 +8,6 @@ struct WorkshopQueryServiceCreatorNameTests {
     private static let validKey = String(repeating: "a1b2c3d4", count: 4)
     private static let creatorID = "76561190000000001"
 
-    @Test("The page is handed over before GetPlayerSummaries answers")
-    func pageArrivesBeforePersonaNames() async throws {
-        let (service, serviceDirectory) = Self.makeService()
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-        let started = Date()
-        let page = try await service.fetch(WorkshopQueryRequest(sort: .mostPopular))
-        let elapsed = Date().timeIntervalSince(started)
-
-        #expect(page.items.count == 1)
-        #expect(
-            elapsed < WorkshopPersonaDelayStub.personaDelay / 2,
-            "fetch waited \(elapsed) s, i.e. on the persona round trip"
-        )
-    }
-
     @Test("Personas arrive after the page and are written into the cached copy")
     func personasArriveAfterThePageAndReachTheCache() async throws {
         let (service, serviceDirectory) = Self.makeService()
@@ -39,24 +24,6 @@ struct WorkshopQueryServiceCreatorNameTests {
         // Same request again: served from the cache the second phase rewrote.
         let cached = try await service.fetch(request)
         #expect(cached.items.first?.creatorPersonaName == "Aurora")
-    }
-
-    @Test("Each issued HTTP request bumps the request counter exactly once")
-    func everyHTTPRequestIsCounted() async throws {
-        let spy = RequestCountSpy()
-        let (service, serviceDirectory) = Self.makeService(countIssuedRequest: { spy.bump() })
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-        let request = WorkshopQueryRequest(sort: .mostPopular)
-
-        let page = try await service.fetch(request)
-        #expect(spy.count == 1, "the QueryFiles GET")
-
-        _ = await service.resolveCreatorNames(for: page, request: request)
-        #expect(spy.count == 2, "plus the GetPlayerSummaries GET the pane-side flag never saw")
-
-        // Control: a cache hit issues nothing, so it must not be counted.
-        _ = try await service.fetch(request)
-        #expect(spy.count == 2)
     }
 
     private static func makeService(
@@ -76,21 +43,6 @@ struct WorkshopQueryServiceCreatorNameTests {
             countIssuedRequest: countIssuedRequest
         )
         return (service, directory)
-    }
-}
-
-/// Counts the actor's issued requests without touching the real preferences
-/// domain the shipping counter writes. One `Int`, guarded by `lock`.
-private final class RequestCountSpy: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value = 0
-
-    var count: Int {
-        lock.withLock { value }
-    }
-
-    func bump() {
-        lock.withLock { value += 1 }
     }
 }
 

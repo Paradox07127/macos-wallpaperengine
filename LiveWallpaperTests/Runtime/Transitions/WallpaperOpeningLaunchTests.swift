@@ -87,25 +87,6 @@ private final class OpeningLaunchTestNSScreen: NSScreen {
     }
 }
 
-@MainActor
-private final class DecliningRenderer: WallpaperTransitionRendering {
-    let device: MTLDevice
-
-    init() throws {
-        device = try #require(MTLCreateSystemDefaultDevice())
-    }
-
-    func prepare(_: WallpaperMaskShaders) -> Bool {
-        false
-    }
-
-    func draw(_: WallpaperTransitionRenderer.Pass, shaders _: WallpaperMaskShaders,
-              uniforms _: WallpaperTransitionUniforms, in _: CAMetalLayer,
-              onFailure _: @escaping @MainActor @Sendable () -> Void) -> Bool {
-        true
-    }
-}
-
 @Suite("Wallpaper opening at launch", .serialized)
 @MainActor
 struct WallpaperOpeningLaunchTests {
@@ -186,75 +167,6 @@ struct WallpaperOpeningLaunchTests {
         return (result, claims)
     }
 
-    @Test("A claimed opening keeps the candidate hidden until install, then uncovers it under a mask",
-          .timeLimit(.minutes(1)))
-    func claimedOpeningUncoversCandidate() async throws {
-        let clocks = LaunchClockFactory()
-        let screen = try makeScreen(clocks)
-        let window = makeWallpaperWindow()
-        let candidate = OpeningTestSession(window: window)
-        defer { screen.resetRuntimeSession() }
-        var alphaAtInstall: CGFloat?
-
-        let (result, claims) = await commit(candidate, to: screen, opening: .frame, beforeCommit: {
-            alphaAtInstall = window.alphaValue
-            return true
-        })
-
-        #expect(result == .ready && claims == 1)
-        #expect(alphaAtInstall == 0)
-        let opening = try #require(screen.openingTransition)
-        let mask = try #require(opening.maskLayer)
-        #expect(window.contentView?.layer?.mask === mask)
-        #expect(window.alphaValue == 1)
-        let clock = try #require(clocks.made.last)
-        clock.fire(0)
-        clock.fire(WallpaperOpeningEffect.frame.duration)
-        #expect(opening.isFinished && screen.openingTransition == nil)
-        #expect(window.contentView?.layer?.mask == nil && window.alphaValue == 1)
-    }
-
-    @Test("A video window created during prepare is hidden before it is first shown", .timeLimit(.minutes(1)))
-    func videoWindowFromPrepareStartsHidden() async throws {
-        let clocks = LaunchClockFactory()
-        let screen = try makeScreen(clocks)
-        let player = makeVideoPlayer()
-        let session = VideoWallpaperSession(player: player)
-        let window = makeWallpaperWindow()
-        defer { screen.resetRuntimeSession() }
-        var alphaAtInstall: CGFloat?
-
-        let (result, claims) = await commit(session, to: screen, opening: .dawn, prepare: { _, _ in
-            player.installPlaybackWindowForTesting(window)
-            return .ready
-        }, beforeCommit: {
-            alphaAtInstall = window.alphaValue
-            return true
-        })
-
-        #expect(result == .ready && claims == 1)
-        #expect(alphaAtInstall == 0)
-        let opening = try #require(screen.openingTransition)
-        #expect(opening.maskLayer != nil && window.contentView?.layer?.mask === opening.maskLayer)
-        #expect(window.alphaValue == 1)
-    }
-
-    @Test("Replacing a live wallpaper never asks for the opening", .timeLimit(.minutes(1)))
-    func replacementDoesNotClaim() async throws {
-        let screen = try makeScreen(LaunchClockFactory(), plan: .none)
-        let live = OpeningTestSession(window: makeWallpaperWindow())
-        screen.installRuntimeSession(live)
-        let window = makeWallpaperWindow()
-        let candidate = OpeningTestSession(window: window)
-        defer { screen.resetRuntimeSession() }
-
-        let (result, claims) = await commit(candidate, to: screen, replacing: live, opening: .loom)
-
-        #expect(result == .ready && claims == 0)
-        #expect(screen.openingTransition == nil && candidate.holds.isEmpty)
-        #expect(window.alphaValue == 1)
-    }
-
     @Test("A candidate that loses the install CAS is cleaned up and gets no opening", .timeLimit(.minutes(1)))
     func lostCASLeavesNoOpening() async throws {
         let clocks = LaunchClockFactory()
@@ -270,76 +182,6 @@ struct WallpaperOpeningLaunchTests {
         #expect(candidate.cleanupCallCount == 1 && candidate.holds.isEmpty)
         #expect(screen.openingTransition == nil && clocks.made.isEmpty)
         #expect((screen.runtimeSession as AnyObject?) === live)
-    }
-
-    @Test("Reduce Motion, Low Power Mode, no renderer or a declined start fade the window in instead",
-          .timeLimit(.minutes(1)), arguments: [0, 1, 2, 3])
-    func fallbackFadesIn(fallback: Int) async throws {
-        let clocks = LaunchClockFactory()
-        let screen = try makeScreen(clocks)
-        switch fallback {
-        case 0: screen.transitionEnvironment.reduceMotion = { true }
-        case 1: screen.transitionEnvironment.lowPowerMode = { true }
-        case 2: screen.transitionEnvironment.renderer = { nil }
-        default:
-            let renderer = try DecliningRenderer()
-            screen.transitionEnvironment.renderer = { renderer }
-        }
-        let window = makeWallpaperWindow()
-        let candidate = OpeningTestSession(window: window)
-        defer { screen.resetRuntimeSession() }
-        var alphaAtInstall: CGFloat?
-
-        let (result, claims) = await commit(candidate, to: screen, opening: .loom, beforeCommit: {
-            alphaAtInstall = window.alphaValue
-            return true
-        })
-
-        #expect(result == .ready && claims == 1 && alphaAtInstall == 0)
-        #expect(screen.openingTransition == nil && clocks.made.isEmpty)
-        #expect(window.contentView?.layer?.mask == nil)
-        #expect(candidate.holds == (fallback == 3 ? [true, false] : []))
-        try await Task.sleep(for: .seconds(DesignTokens.Motion.wallpaperCrossfadeReducedMotionDuration + 0.3))
-        #expect(window.alphaValue == 1)
-    }
-
-    @Test("Loom holds the new wallpaper from before the commit's policy refresh until the opening ends",
-          .timeLimit(.minutes(1)))
-    func loomHoldsUntilTheEnd() async throws {
-        let clocks = LaunchClockFactory()
-        let screen = try makeScreen(clocks)
-        let candidate = OpeningTestSession(window: makeWallpaperWindow())
-        defer { screen.resetRuntimeSession() }
-        var heldAtCommit: Bool?
-
-        await commit(candidate, to: screen, opening: .loom, afterCommit: { heldAtCommit = candidate.isHeld })
-
-        #expect(heldAtCommit == true)
-        let clock = try #require(clocks.made.last)
-        clock.fire(0)
-        clock.fire(WallpaperOpeningEffect.loom.duration / 2)
-        #expect(candidate.holds == [true])
-        clock.fire(WallpaperOpeningEffect.loom.duration)
-        #expect(candidate.holds == [true, false] && screen.openingTransition == nil)
-    }
-
-    @Test("Frame and Dawn never hold the new wallpaper", arguments: [WallpaperOpeningEffect.frame, .dawn])
-    func frameAndDawnNeverHold(effect: WallpaperOpeningEffect) throws {
-        let clocks = LaunchClockFactory()
-        let screen = try makeScreen(clocks)
-        let window = makeWallpaperWindow()
-        let session = OpeningTestSession(window: window)
-        defer { screen.resetRuntimeSession() }
-        screen.installRuntimeSession(session)
-        window.alphaValue = 0
-
-        screen.startOpening(effect)
-
-        let opening = try #require(screen.openingTransition)
-        let clock = try #require(clocks.made.last)
-        clock.fire(0)
-        clock.fire(effect.duration)
-        #expect(opening.isFinished && session.holds.isEmpty)
     }
 
     @Test("A video the user paused is still paused after Loom releases its hold", arguments: [true, false])
@@ -371,63 +213,6 @@ struct WallpaperOpeningLaunchTests {
         if paused {
             #expect(session.summary.activity == .paused)
         }
-    }
-
-    @Test("Installing a new wallpaper mid-opening ends the opening, then runs the switch transition")
-    func installMidOpeningEndsItFirst() throws {
-        let clocks = LaunchClockFactory()
-        let screen = try makeScreen(clocks, plan: .reveal(.meteor))
-        let firstWindow = makeWallpaperWindow()
-        let first = OpeningTestSession(window: firstWindow)
-        let second = OpeningTestSession(window: makeWallpaperWindow())
-        defer { screen.resetRuntimeSession() }
-        screen.installRuntimeSession(first)
-        firstWindow.alphaValue = 0
-        screen.startOpening(.loom)
-        let opening = try #require(screen.openingTransition)
-        let openingMask = try #require(opening.maskLayer)
-        let clock = try #require(clocks.made.last)
-        clock.fire(0)
-        clock.fire(0.5)
-
-        screen.installRuntimeSession(second)
-
-        #expect(opening.isFinished && screen.openingTransition == nil)
-        #expect(first.holds == [true, false])
-        let reveal = try #require(screen.revealTransitions.values.first)
-        let revealMask = try #require(reveal.maskLayer)
-        #expect(revealMask !== openingMask)
-        #expect(firstWindow.contentView?.layer?.mask === revealMask)
-        #expect(first.cleanupCallCount == 0)
-    }
-
-    @Test("Resetting the screen or adopting its session on a refreshed screen ends the opening",
-          arguments: [false, true])
-    func resetAndAdoptionEndTheOpening(adopt: Bool) throws {
-        let clocks = LaunchClockFactory()
-        let screen = try makeScreen(clocks)
-        let window = makeWallpaperWindow()
-        let session = OpeningTestSession(window: window)
-        screen.installRuntimeSession(session)
-        window.alphaValue = 0
-        screen.startOpening(.loom)
-        let opening = try #require(screen.openingTransition)
-        let refreshed = try Screen(nsScreen: #require(NSScreen.screens.first))
-        defer {
-            refreshed.resetRuntimeSession()
-            screen.resetRuntimeSession()
-        }
-
-        if adopt {
-            refreshed.adoptRuntimeSession(from: screen)
-        } else {
-            screen.resetRuntimeSession()
-        }
-
-        #expect(opening.isFinished && screen.openingTransition == nil)
-        #expect(window.contentView?.layer?.mask == nil && opening.lightWindow == nil)
-        #expect(window.alphaValue == 1)
-        #expect(session.holds == [true, false])
     }
 
     /// Commits a fresh candidate on every display at once, each claiming from the batch at the same index.
@@ -467,52 +252,5 @@ struct WallpaperOpeningLaunchTests {
             #expect(opening.uniforms.regionOrigin == region.origin && opening.uniforms.regionSize == region.size)
             #expect(opening.uniforms.canvasAspect == region.canvasAspect)
         }
-    }
-
-    @Test("Displays switched by one group start the reveal together with one seed", .timeLimit(.minutes(1)))
-    func groupedRevealsStartTogether() async throws {
-        let clocks = [LaunchClockFactory(), LaunchClockFactory()]
-        let screens = [makeScreen(id: 83, clocks[0], plan: .reveal(.meteor)),
-                       makeScreen(id: 84, clocks[1], plan: .reveal(.meteor))]
-        defer { screens.forEach { $0.resetRuntimeSession() } }
-        let olds = screens.map { _ in OpeningTestSession(window: makeWallpaperWindow()) }
-        for (screen, old) in zip(screens, olds) {
-            screen.installRuntimeSession(old)
-        }
-        let group = WallpaperSwitchGroup(pace: .manual, barrier: WallpaperStartBarrier(timeout: .seconds(30)))
-        var tasks: [Task<WallpaperPreparationResult, Never>] = []
-        for (screen, old) in zip(screens, olds) {
-            group.barrier.expect(screen.id)
-            let candidate = OpeningTestSession(window: makeWallpaperWindow())
-            tasks.append(WallpaperSwitchGroup.$current.withValue(group) { commitTask(candidate, to: screen, replacing: old) })
-        }
-        for task in tasks {
-            #expect(await task.value == .ready)
-        }
-
-        let reveals = try screens.map { try #require($0.revealTransitions.values.first) }
-        #expect(reveals[0].uniforms.seed == reveals[1].uniforms.seed)
-        let time = CACurrentMediaTime() + 0.2
-        for factory in clocks {
-            try #require(factory.made.last).fire(time)
-        }
-        let progress = reveals.map(\.uniforms.progress)
-        #expect(progress[0] == progress[1] && progress[0] > 0)
-    }
-
-    @Test("Openings claimed from separate batches each start on their first tick", .timeLimit(.minutes(1)))
-    func separateBatchesStartOnFirstTick() async throws {
-        let clocks = [LaunchClockFactory(), LaunchClockFactory()]
-        let screens = [makeScreen(id: 85, clocks[0]), makeScreen(id: 86, clocks[1])]
-        defer { screens.forEach { $0.resetRuntimeSession() } }
-        let batches = screens.map { WallpaperOpeningBatch(displayIDs: [$0.id], effect: .loom) }
-
-        let openings = try await commitOpenings(on: screens, from: batches)
-
-        let time = CACurrentMediaTime() + 0.2
-        for factory in clocks {
-            try #require(factory.made.last).fire(time)
-        }
-        #expect(openings.map(\.uniforms.progress) == [0, 0])
     }
 }

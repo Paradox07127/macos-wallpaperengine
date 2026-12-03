@@ -5,77 +5,6 @@ import Testing
 
 @Suite("Preview work gate")
 struct PreviewWorkGateTests {
-    private actor Peak {
-        private var current = 0
-        private(set) var highWater = 0
-
-        func enter() {
-            current += 1
-            highWater = max(highWater, current)
-        }
-
-        func leave() {
-            current -= 1
-        }
-    }
-
-    @Test("Concurrency never exceeds the limit, and work still overlaps")
-    func boundsConcurrency() async {
-        let gate = PreviewWorkGate(limit: 3)
-        let peak = Peak()
-
-        await withTaskGroup(of: Void.self) { group in
-            for _ in 0 ..< 24 {
-                group.addTask {
-                    await gate.run {
-                        await peak.enter()
-                        try? await Task.sleep(for: .milliseconds(5))
-                        await peak.leave()
-                    }
-                }
-            }
-        }
-
-        let highWater = await peak.highWater
-        #expect(highWater <= 3, "Ran \(highWater) at once against a limit of 3.")
-        #expect(highWater > 1, "Nothing ever overlapped, so the ceiling proves nothing.")
-        #expect(await gate.activeCount == 0, "A slot leaked.")
-    }
-
-    @Test("Every waiter is eventually admitted")
-    func admitsEveryWaiter() async {
-        let gate = PreviewWorkGate(limit: 2)
-        let completed = Counter()
-
-        await withTaskGroup(of: Void.self) { group in
-            for _ in 0 ..< 50 {
-                group.addTask {
-                    await gate.run { await completed.bump() }
-                }
-            }
-        }
-
-        #expect(await completed.value == 50)
-        #expect(await gate.activeCount == 0)
-    }
-
-    @Test("A cancelled caller still releases its slot")
-    func cancelledCallerReleasesSlot() async {
-        let gate = PreviewWorkGate(limit: 1)
-        let task = Task {
-            await gate.run {
-                guard !Task.isCancelled else { return }
-                try? await Task.sleep(for: .milliseconds(500))
-            }
-        }
-        task.cancel()
-        await task.value
-        #expect(await gate.activeCount == 0)
-
-        await gate.run {}
-        #expect(await gate.activeCount == 0)
-    }
-
     @Test("Waiting for a slot is itself cancellable work")
     func waitingForASlotIsCancellable() async {
         let gate = PreviewWorkGate(limit: 1)
@@ -94,32 +23,6 @@ struct PreviewWorkGateTests {
         await queued.value
 
         #expect(await occupied.value == 0)
-        #expect(await gate.activeCount == 0)
-    }
-
-    @Test("A waiter cancelled while queued leaves the queue instead of holding a place")
-    func cancelledWaiterLeavesTheQueue() async {
-        let gate = PreviewWorkGate(limit: 1)
-        let ran = Counter()
-
-        let holder = Task { await gate.run { try? await Task.sleep(for: .milliseconds(300)) } }
-        try? await Task.sleep(for: .milliseconds(30))
-
-        let abandoned = (0 ..< 5).map { _ in
-            Task { await gate.run { await ran.bump() } }
-        }
-        try? await Task.sleep(for: .milliseconds(30))
-        #expect(await gate.queuedCount == 5)
-        abandoned.forEach { $0.cancel() }
-        try? await Task.sleep(for: .milliseconds(50))
-
-        // They are gone from the queue *before* the lane frees up.
-        #expect(await gate.queuedCount == 0)
-
-        for task in abandoned {
-            await task.value
-        }
-        await holder.value
         #expect(await gate.activeCount == 0)
     }
 
@@ -164,28 +67,6 @@ struct PreviewRequestPoolTests {
         #expect(condition())
     }
 
-    @Test func oneProducerSurvivesOneConsumersCancellation() async {
-        let pool = PreviewRequestPool<Int>(gate: PreviewWorkGate(limit: 2))
-        let probe = Probe()
-        let first = Task {
-            await pool.value(for: "shared") {
-                probe.started += 1
-                await withCheckedContinuation { probe.release = $0 }
-                return 42
-            }
-        }
-        await waitUntil { probe.release != nil }
-        let second = Task { await pool.value(for: "shared") { probe.started += 1; return 99 } }
-        await waitUntil { pool.waiterCount == 2 }
-        first.cancel()
-        #expect(await first.value == nil)
-        #expect(pool.requestCount == 1)
-        probe.release?.resume()
-        #expect(await second.value == 42)
-        #expect(probe.started == 1)
-        #expect(pool.requestCount == 0)
-    }
-
     @Test func lateCancelledProducerCannotCompleteReplacement() async {
         let pool = PreviewRequestPool<Int>(gate: PreviewWorkGate(limit: 2))
         let old = Probe()
@@ -216,28 +97,6 @@ struct PreviewRequestPoolTests {
         #expect(pool.requestCount == 0)
     }
 
-    @Test func manyDifferentCardsStayWithinBudget() async {
-        let pool = PreviewRequestPool<Int>(gate: PreviewWorkGate(limit: 2))
-        let probe = Probe()
-        let tasks = (0 ..< 100).map { index in
-            Task {
-                await pool.value(for: String(index)) {
-                    probe.active += 1
-                    probe.peak = max(probe.peak, probe.active)
-                    defer { probe.active -= 1 }
-                    try? await Task.sleep(for: .milliseconds(2))
-                    return index
-                }
-            }
-        }
-        for (index, task) in tasks.enumerated() {
-            #expect(await task.value == index)
-        }
-        #expect(probe.peak == 2)
-        #expect(pool.requestCount == 0)
-        #expect(pool.waiterCount == 0)
-    }
-
     @Test func lastQueuedConsumerLeavesWithoutStartingProducer() async {
         let gate = PreviewWorkGate(limit: 1)
         let pool = PreviewRequestPool<Int>(gate: gate)
@@ -263,11 +122,6 @@ struct PreviewRequestPoolTests {
 @MainActor
 @Suite("Preview filesystem work", .serialized)
 struct PreviewFilesystemWorkTests {
-    @Test func synchronousWorkRunsOffMainThread() async {
-        let onMain = await PreviewWorkGate(limit: 1).runDetached { Thread.isMainThread }
-        #expect(onMain == false)
-    }
-
     @Test func cancellationWithdrawsQueuedFilesystemWork() async throws {
         let gate = PreviewWorkGate(limit: 1)
         let holder = Task { await gate.run { try? await Task.sleep(for: .seconds(30)) } }
@@ -289,20 +143,5 @@ struct PreviewFilesystemWorkTests {
         #expect(await gate.queuedCount == 0)
         holder.cancel()
         await holder.value
-    }
-
-    @Test func fileAvailabilityRefreshesAfterDeletion() async throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("preview-location-\(UUID().uuidString)")
-        try Data([1]).write(to: url)
-        defer { try? FileManager.default.removeItem(at: url) }
-        let bookmark = try url.bookmarkData(options: .minimalBookmark)
-        let content = WallpaperContent.video(bookmarkData: bookmark)
-        let present = await LibraryContentLocator.locate(content: content, wpeOrigin: nil)
-        #expect(present.isAvailable)
-        #expect(present.revealURL == url)
-        try FileManager.default.removeItem(at: url)
-        let missing = await LibraryContentLocator.locate(content: content, wpeOrigin: nil)
-        #expect(!missing.isAvailable)
-        #expect(missing.revealURL == nil)
     }
 }

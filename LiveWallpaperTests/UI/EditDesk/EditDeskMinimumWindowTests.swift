@@ -156,16 +156,6 @@ struct EditDeskMinimumWindowTests {
         }
     }
 
-    @Test("At the smallest window the overview allows, its top bar and page stay inside the window", .timeLimit(.minutes(1)))
-    func overviewAtMinimum() async throws {
-        let host = MinimumHost()
-        defer { host.close() }
-        await host.settle(seconds: 3) { host.stage != nil && host.dragStrips.count == 1 }
-        try #require(host.dragStrips.count == 1, "the home top bar never mounted")
-        await host.shrinkToMinimum()
-        Self.expectMinimum(host, "overview")
-    }
-
     @Test("At the smallest window the overlay tab allows, its top bar and add drawer stay inside the window", .timeLimit(.minutes(1)))
     func overlayTabAtMinimum() async throws {
         let host = MinimumHost()

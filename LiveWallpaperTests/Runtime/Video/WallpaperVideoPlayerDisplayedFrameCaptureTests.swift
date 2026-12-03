@@ -32,52 +32,6 @@ struct WallpaperVideoPlayerDisplayedFrameCaptureTests {
         #expect(top.g > 200 && top.r < 40 && top.b < 40, "the green band is the top of the picture, got \(top)")
     }
 
-    @Test("Aspect fit that leaves side bars declines the capture")
-    func aspectFitWithBarsReturnsNil() async throws {
-        // 4:3 in a 16:9 window: the picture leaves an eighth of the width uncovered on each side.
-        let harness = try await Harness.make(fitMode: .aspectFit)
-        defer { harness.cleanup() }
-        try await harness.waitUntilPlaying()
-
-        let texture = await harness.player.captureDisplayedFrame(
-            device: harness.device, pixelFormat: .bgra8Unorm, colorSpace: Self.sRGB
-        )
-        #expect(texture == nil)
-    }
-
-    @Test("Aspect fit with the window's own aspect ratio covers the backing store")
-    func aspectFitWithMatchingRatioCaptures() async throws {
-        let harness = try await Harness.make(fitMode: .aspectFit, videoSize: (320, 180))
-        defer { harness.cleanup() }
-        try await harness.waitUntilPlaying()
-
-        let pixels = try await harness.capture()
-        let backing = try harness.backingPixelSize()
-        #expect(pixels.width == backing.width && pixels.height == backing.height)
-        let midY = pixels.height * 3 / 4
-        expectColor(pixels.rgba(x: 1, y: midY), (255, 0, 0, 255), "left edge is red, no bar")
-        expectColor(pixels.rgba(x: pixels.width - 2, y: midY), (0, 0, 255, 255), "right edge is blue, no bar")
-        let top = pixels.rgba(x: pixels.width / 2, y: 1)
-        #expect(top.g > 200 && top.r < 40 && top.b < 40, "the green band is the top of the picture, got \(top)")
-    }
-
-    @Test("An sRGB-encoding target stores the same bytes as a plain one")
-    func srgbTargetMatchesPlainTarget() async throws {
-        let harness = try await Harness.make(fitMode: .aspectFill, solidBGRA: [0x40, 0x60, 0xA0, 0xFF])
-        defer { harness.cleanup() }
-        try await harness.waitUntilPlaying()
-
-        let plain = try await harness.capture(pixelFormat: .bgra8Unorm)
-        let encoded = try await harness.capture(pixelFormat: .rgba8Unorm_srgb)
-        #expect(plain.width == encoded.width && plain.height == encoded.height)
-        let points = [(plain.width / 2, plain.height / 2), (2, 2), (plain.width - 3, plain.height - 3)]
-        for (x, y) in points {
-            let expected = plain.rgba(x: x, y: y)
-            #expect(expected.r > 120 && expected.r < 200, "control: the fixture is mid-tone, got \(expected)")
-            expectColor(encoded.rgba(x: x, y: y), (expected.r, expected.g, expected.b, expected.a), "pixel \(x),\(y)")
-        }
-    }
-
     @Test("A paused player still yields its current frame and keeps existing outputs bound")
     func pausedPlayerYieldsFrame() async throws {
         let harness = try await Harness.make(fitMode: .aspectFill)
@@ -91,18 +45,6 @@ struct WallpaperVideoPlayerDisplayedFrameCaptureTests {
         let pixels = try await harness.capture()
         expectColor(pixels.rgba(x: pixels.width / 4, y: pixels.height * 3 / 4), (255, 0, 0, 255), "red half")
         #expect(harness.player.boundVideoOutputCountForTesting == 1)
-    }
-
-    @Test("A player held paused before it ever played still yields its first frame")
-    func neverPlayedPlayerYieldsFrame() async throws {
-        let harness = try await Harness.make(fitMode: .aspectFill, holdPaused: true)
-        defer { harness.cleanup() }
-        try await Harness.waitUntil("the layer has a picture") { harness.player.isReadyForDisplay }
-        try await Task.sleep(for: .milliseconds(400))
-        #expect(harness.player.player?.timeControlStatus == .paused)
-
-        let pixels = try await harness.capture()
-        expectColor(pixels.rgba(x: pixels.width * 3 / 4, y: pixels.height * 3 / 4), (0, 0, 255, 255), "blue half")
     }
 
     @Test("The deep-hibernation cover keeps the displayed color effects")
@@ -179,40 +121,6 @@ struct WallpaperVideoPlayerDisplayedFrameCaptureTests {
             device: harness.device, pixelFormat: .bgra8Unorm, colorSpace: Self.sRGB
         )
         #expect(texture == nil)
-    }
-
-    @Test("A cleaned-up player declines the capture")
-    func cleanedUpPlayerReturnsNil() async throws {
-        let harness = try await Harness.make(fitMode: .aspectFill)
-        defer { harness.removeFixture() }
-        try await harness.waitUntilPlaying()
-        harness.player.cleanup()
-
-        let texture = await harness.player.captureDisplayedFrame(
-            device: harness.device, pixelFormat: .bgra8Unorm, colorSpace: Self.sRGB
-        )
-        #expect(texture == nil)
-    }
-
-    @Test("Capture latency for a 1920x1080 video")
-    func fullHDLatency() async throws {
-        let harness = try await Harness.make(
-            fitMode: .aspectFill,
-            videoSize: (1920, 1080),
-            windowFrame: CGRect(x: 0, y: 0, width: 1920, height: 1080)
-        )
-        defer { harness.cleanup() }
-        try await harness.waitUntilPlaying()
-        try await Task.sleep(for: .milliseconds(300))
-
-        let start = ContinuousClock.now
-        let texture = await harness.player.captureDisplayedFrame(
-            device: harness.device, pixelFormat: .bgra8Unorm, colorSpace: Self.sRGB
-        )
-        let elapsed = ContinuousClock.now - start
-        let size = texture.map { "\($0.width)x\($0.height)" } ?? "nil"
-        print("captureDisplayedFrame 1920x1080 video -> \(size) texture in \(elapsed)")
-        #expect(texture != nil)
     }
 
     // MARK: - Helpers

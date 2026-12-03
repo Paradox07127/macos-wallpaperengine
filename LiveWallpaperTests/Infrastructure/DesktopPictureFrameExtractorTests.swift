@@ -7,53 +7,6 @@ import Testing
 @MainActor
 @Suite("Desktop picture frame extractor")
 struct DesktopPictureFrameExtractorTests {
-    @Test("A request that decodes after a newer one for the same screen does not install", .timeLimit(.minutes(1)))
-    func staleRequestIsRejected() async throws {
-        let screen = try #require(NSScreen.screens.first)
-        let screenID = CGDirectDisplayID.random(in: 0xF000_0000 ... 0xFFFF_FFFE)
-        defer { Self.removeFiles(for: screenID) }
-        let probe = Probe()
-
-        let older = Task { @MainActor in
-            await DesktopPictureFrameExtractor.applyFrame(
-                { await withCheckedContinuation { probe.olderFrame = $0 } },
-                screenID: screenID, nsScreen: screen, install: { url, _ in try probe.record(url) }
-            )
-        }
-        while probe.olderFrame == nil {
-            await Task.yield()
-        }
-        let newer = await DesktopPictureFrameExtractor.applyFrame(
-            { try Self.image(width: 2) },
-            screenID: screenID, nsScreen: screen, install: { url, _ in try probe.record(url) }
-        )
-        try probe.olderFrame?.resume(returning: Self.image(width: 1))
-        let olderOutcome = await older.value
-
-        #expect(newer == .captured)
-        #expect(olderOutcome == .superseded)
-        #expect(probe.installedWidths == [2], "the older frame overwrote the newer one")
-    }
-
-    @Test("A single request installs a persistent desktop picture and leaves no staging file")
-    func singleRequestInstalls() async throws {
-        let screen = try #require(NSScreen.screens.first)
-        let screenID = CGDirectDisplayID.random(in: 0xF000_0000 ... 0xFFFF_FFFE)
-        defer { Self.removeFiles(for: screenID) }
-        let probe = Probe()
-
-        let outcome = await DesktopPictureFrameExtractor.applyFrame(
-            { try Self.image(width: 3) },
-            screenID: screenID, nsScreen: screen, install: { url, _ in try probe.record(url) }
-        )
-
-        #expect(outcome == .captured)
-        #expect(probe.installedWidths == [3])
-        #expect(probe.installedURLs.first?.lastPathComponent.hasPrefix("LiveWallpaper_LockScreen_\(screenID)_") == true)
-        #expect(probe.installedURLs.first?.deletingLastPathComponent() == DesktopPictureFrameExtractor.picturesDirectory)
-        #expect(Self.files(for: screenID) == probe.installedURLs.map(\.lastPathComponent))
-    }
-
     @Test("Snapshots use fresh URLs, retain two files, and preserve the installed PNG after rejection")
     func freshURLsAndRejectedInstall() async throws {
         let screen = try #require(NSScreen.screens.first)

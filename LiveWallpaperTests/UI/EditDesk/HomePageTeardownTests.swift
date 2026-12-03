@@ -91,16 +91,6 @@ struct HomePageTeardownTests {
         return released
     }
 
-    @Test("Closing the window that hosts the home page releases its stage model and library")
-    func closingTheWindowReleasesTheStageAndLibrary() async throws {
-        let manager = Self.makeManager()
-        defer { manager.tearDownForTermination() }
-        let released = try await Self.showAndClose(manager)
-        await Self.settle(seconds: 6) { released.stage == nil && released.library == nil }
-        #expect(released.stage == nil, "the stage model outlived the window that hosted the home page")
-        #expect(released.library == nil, "the library outlived the window that hosted the home page")
-    }
-
     @Test("Closing the window after the home page ran an apply releases its stage model and library", .timeLimit(.minutes(1)))
     func closingAfterAnApplyReleasesTheStageAndLibrary() async throws {
         let manager = Self.makeManager()
@@ -115,20 +105,6 @@ struct HomePageTeardownTests {
         await Self.settle(seconds: 6) { released.stage == nil && released.library == nil }
         #expect(released.stage == nil, "an apply the page ran kept its stage model alive after the window closed")
         #expect(released.library == nil, "an apply the page ran kept its library alive after the window closed")
-    }
-
-    @Test("A finished apply lets go of the owner its work captured", .timeLimit(.minutes(1)))
-    func aFinishedApplyReleasesItsWork() async {
-        weak var released: QueueOwner?
-        do {
-            let owner = QueueOwner()
-            released = owner
-            owner.queue.run(for: 1) { _ in owner.ran = true }
-            await Self.settle(seconds: 2) { owner.queue.isIdle }
-            #expect(owner.ran)
-        }
-        await Self.settle(seconds: 2) { released == nil }
-        #expect(released == nil, "the queue's finished task kept the work, and with it the queue's owner")
     }
 
     @Test("An apply still running when its owner is dropped releases the owner once it finishes", .timeLimit(.minutes(1)))

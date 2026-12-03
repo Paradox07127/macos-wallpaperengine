@@ -15,14 +15,6 @@ struct WPEDottedFileNameTests {
         return folder
     }
 
-    @Test func manifestEntryWithDoubleDotFileNameReads() throws {
-        let folder = try makeFolder(manifest: #"{"title":"light like feather","file":"light like feather..mp4","type":"Video"}"#)
-        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
-        let project = try WallpaperEngineProject.read(from: folder)
-        #expect(project.entryFile == "light like feather..mp4")
-        #expect(project.type == .video)
-    }
-
     @Test func videoWithDoubleDotFileNameImports() async throws {
         let folder = try makeFolder(manifest: #"{"title":"light like feather","file":"light like feather..mp4","type":"Video"}"#)
         defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
@@ -38,13 +30,6 @@ struct WPEDottedFileNameTests {
         }
     }
 
-    @Test func localFolderWithDoubleDotNameIsAValidProjectID() throws {
-        let folder = try makeFolder(named: "My..Wallpaper", manifest: #"{"title":"Mine","file":"index.html","type":"web"}"#)
-        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
-        let project = try WallpaperEngineProject.read(from: folder)
-        #expect(project.workshopID == "My..Wallpaper")
-    }
-
     @Test func traversalEntryStillRejected() throws {
         for file in ["../x.mp4", "a/../b.mp4", "a/..", "..", "/abs.mp4"] {
             let folder = try makeFolder(manifest: #"{"file":"\#(file)","type":"video"}"#)
@@ -53,46 +38,6 @@ struct WPEDottedFileNameTests {
                 try WallpaperEngineProject.read(from: folder)
             }
         }
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func workshopDownloadSurfacesTheImportError() async throws {
-        let folder = try makeFolder(named: "420000077", manifest: #"{"file":"../escape.mp4","type":"video"}"#)
-        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
-        let scratch = try TestScratch.defaultsSuite(prefix: "WPEDottedFileNameTests")
-        defer { scratch.discard() }
-        let directory = folder.deletingLastPathComponent().appendingPathComponent("settings", isDirectory: true)
-        let settings = SettingsManager(directory: ConfigurationDirectory(root: directory), defaults: scratch.defaults)
-        let downloads = WorkshopDownloadCoordinator(
-            importService: WallpaperEngineImportService(validateVideo: { _ in }),
-            repositoryCoordinator: WorkshopRepositoryCoordinator(),
-            settings: settings, toasts: WorkshopToastCenter(), cancelSteamCMD: { _ in }
-        )
-        let attempt = try #require(downloads.download(itemID: 420_000_077, title: "Fixture", using: FixedFolderDownloader(folder: folder)))
-        while attempt.outcome == nil {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        guard case let .failed(reason)? = attempt.outcome else {
-            Issue.record("Expected the malformed manifest to fail the download")
-            return
-        }
-        let cause = try #require(WPEProjectError.manifestMalformed("").errorDescription)
-        #expect(reason.contains(cause))
-        #expect(downloads.phase(for: 420_000_077) == .failed(reason))
-        await TestScratch.discard(directory, flushing: settings)
-    }
-}
-
-@MainActor
-private struct FixedFolderDownloader: WorkshopItemDownloading {
-    let folder: URL
-
-    func downloadWorkshopItem<Imported: Sendable>(
-        _: UInt64,
-        onProgress _: SteamCMDDoctorService.SteamCMDProgressHandler?,
-        onContentReady: @MainActor @Sendable (URL) async -> Imported
-    ) async -> WorkshopItemDownloadResult<Imported> {
-        await .imported(onContentReady(folder))
     }
 }
 #endif

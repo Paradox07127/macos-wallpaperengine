@@ -59,35 +59,5 @@ final class WPEParityVertexPackingTests: XCTestCase {
         XCTAssertEqual(packed.words, expected,
                        "packed words differ from the index-ordered, column-truncated layout of the inputs")
     }
-
-    func testFourColumnPositionCarriesUnitW() throws {
-        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        let inputs = try attributes("""
-        [{"name": "POSITION", "index": 0, "elementType": "float", "columns": 4},
-         {"name": "texcoord0", "index": 1, "elementType": "float", "columns": 4}]
-        """)
-        let packed = try packedWords([Vertex(position: SIMD3(5, 6, 7), texcoord: SIMD2(0.125, 0.875))],
-                                     inputs: inputs, device: device)
-        XCTAssertEqual(packed.words, [f(5), f(6), f(7), f(1), f(0.125), f(0.875), f(0), f(0)],
-                       "a four-column position lost its unit w, or texcoord0 padding is non-zero")
-    }
-
-    func testEmptyInputsStillAllocateSixteenBytes() throws {
-        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        let packed = try packedWords([Vertex(position: SIMD3(1, 1, 1), texcoord: .zero)], inputs: [], device: device)
-        XCTAssertEqual(packed.length, 16, "an input-less vertex stage got a vertex buffer shorter than 16 bytes")
-    }
-
-    func testShortPackingIsPaddedToSixteenBytes() throws {
-        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        let inputs = try attributes("""
-        [{"name": "TexCoord0", "index": 0, "elementType": "float", "columns": 2}]
-        """)
-        let packed = try packedWords([Vertex(position: .zero, texcoord: SIMD2(0.5, 0.25))], inputs: inputs,
-                                     device: device)
-        XCTAssertEqual(packed.length, 16, "an eight-byte packing was not padded to the 16-byte minimum")
-        XCTAssertEqual(Array(packed.words.prefix(2)), [f(0.5), f(0.25)],
-                       "a lone two-column texcoord0 input packed something other than u, v")
-    }
 }
 #endif

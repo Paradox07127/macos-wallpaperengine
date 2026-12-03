@@ -6,21 +6,6 @@ import Testing
 
 @Suite("System memory-pressure watcher", .serialized)
 struct SystemMemoryPressureWatcherTests {
-    @Test("Coalesced event precedence is critical then warning then normal")
-    func eventPrecedence() {
-        #expect(
-            SystemMemoryPressureWatcher.level(for: [.normal, .warning, .critical])
-                == .critical
-        )
-        #expect(
-            SystemMemoryPressureWatcher.level(for: [.normal, .warning])
-                == .warning
-        )
-        #expect(SystemMemoryPressureWatcher.level(for: [.normal]) == .normal)
-        #expect(SystemMemoryPressureWatcher.level(for: []) == .normal)
-        #expect(SystemMemoryPressureLevel.warning.rawValue == "warn")
-    }
-
     @Test("Production watcher activates and cancels its injected source exactly once")
     func productionLifecycleContract() {
         let factoryCalls = OSAllocatedUnfairLock(initialState: 0)
@@ -56,27 +41,6 @@ struct SystemMemoryPressureWatcherTests {
         #expect(received.withLock { $0 } == [.warning])
     }
 
-    @Test("Production watcher balances a stop before start exactly once")
-    func stopBeforeStartContract() {
-        let source = TestMemoryPressureSource()
-        let watcher = SystemMemoryPressureWatcher { source }
-
-        watcher.stop()
-        watcher.stop()
-        watcher.start(onChange: nil)
-        source.emit(.critical)
-
-        #expect(
-            source.snapshot()
-                == TestMemoryPressureSource.Snapshot(
-                    eventHandlerInstallations: 1,
-                    activations: 1,
-                    cancellations: 1
-                )
-        )
-        #expect(watcher.currentLevel() == .normal)
-    }
-
     @Test("A source event queued before stop is generation-rejected when delivered later")
     func queuedSourceEventIsRejectedAfterStop() {
         let source = TestMemoryPressureSource()
@@ -92,39 +56,6 @@ struct SystemMemoryPressureWatcherTests {
 
         #expect(watcher.currentLevel() == .normal)
         #expect(received.withLock { $0 }.isEmpty)
-    }
-
-    @Test("App startup owns the shared watcher; isolated startup options use an inactive watcher")
-    func startupPlansChooseTheWatcher() {
-        let runtimeOptions = AppRuntimeOptions(
-            arguments: [],
-            environment: [:],
-            isXCTestLoaded: false
-        )
-        let options = AppStartupPlan(
-            runtimeOptions: runtimeOptions
-        ).screenManagerOptions
-        #expect(
-            (options.memoryPressureWatcher as? SystemMemoryPressureWatcher)
-                === SystemMemoryPressureWatcher.shared
-        )
-        #expect(
-            ScreenManagerStartupOptions(featureCatalog: .unconfigured)
-                .memoryPressureWatcher is InactiveMemoryPressureWatcher
-        )
-
-    }
-
-    @Test("Monitor pressure wire mapping reads without owning a source")
-    func monitorWireMapping() {
-        for (level, wireValue) in [
-            (SystemMemoryPressureLevel.normal, "normal"),
-            (.warning, "warn"),
-            (.critical, "critical"),
-        ] {
-            let reader = StaticMemoryPressureReader(level: level)
-            #expect(SystemMetricsSource.memoryPressureWireValue(from: reader) == wireValue)
-        }
     }
 
 }
@@ -187,13 +118,5 @@ private final class TestMemoryPressureSource: MemoryPressureSourceLifecycle {
                 cancellations: state.cancellations
             )
         }
-    }
-}
-
-private struct StaticMemoryPressureReader: MemoryPressureReading {
-    let level: SystemMemoryPressureLevel
-
-    func currentLevel() -> SystemMemoryPressureLevel {
-        level
     }
 }

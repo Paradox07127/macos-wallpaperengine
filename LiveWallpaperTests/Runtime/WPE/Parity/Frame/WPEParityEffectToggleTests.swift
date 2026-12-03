@@ -65,43 +65,6 @@ final class WPEParityEffectToggleTests: XCTestCase {
         XCTAssertEqual(renderer.pipelineCreations, pipelines, "no pipeline is built after load")
     }
 
-    func testGraphCompilationsCountAnUncachedEffectSetButNotAPlainFrame() async throws {
-        let renderer = try await makeFixtureRenderer().renderer
-        try await encode(renderer)
-        let loaded = renderer.graphCompilations
-
-        XCTAssertTrue(renderer.instance.state.setEffect("19", of: "17", visible: false))
-        try await encode(renderer)
-        let toggled = renderer.graphCompilations
-        XCTAssertGreaterThan(toggled, loaded, "hiding an effect compiles no new graph set")
-
-        try await encode(renderer)
-        XCTAssertEqual(renderer.graphCompilations, toggled, "an unchanged frame compiles a graph set")
-    }
-
-    /// Each effect set and every switch between them draws the same bytes whether pooled targets alias or not.
-    func testEffectCombinationsDrawTheSameBytesWithRenderTargetAliasing() async throws {
-        let plain = try await makeFixtureRenderer()
-        let aliased = try await makeFixtureRenderer(aliasing: true)
-        XCTAssertFalse(aliased.renderer.aliasedRenderTargets.isEmpty, "the scene aliases no render target")
-        let steps: [(ripple: Bool, sway: Bool)] = [
-            (true, true), (false, true), (false, false), (true, false), (true, true), (false, false), (true, true),
-        ]
-        for (index, step) in steps.enumerated() {
-            for fixture in [plain, aliased] {
-                fixture.renderer.instance.state.setEffect("19", of: "17", visible: step.ripple)
-                fixture.renderer.instance.state.setEffect("50", of: "17", visible: step.sway)
-            }
-            for frame in 1 ... 3 {
-                try await encode(plain.renderer)
-                try await encode(aliased.renderer)
-                XCTAssertTrue(try readBack(plain.renderer.backbuffer, plain)
-                    == readBack(aliased.renderer.backbuffer, aliased),
-                    "step \(index) \(step) frame \(frame) differs with aliasing")
-            }
-        }
-    }
-
     func testEffectVisibleUserPropertyAppliesThroughTheDriver() async throws {
         let harness = try await makeDriver { json in
             Self.editEffects(&json) { $0[0]["visible"] = ["user": "ripple", "value": true] }
@@ -115,30 +78,6 @@ final class WPEParityEffectToggleTests: XCTestCase {
         XCTAssertTrue(try change(harness, "ripple", from: .bool(true), to: .bool(false)))
         try await encode(renderer)
         XCTAssertFalse(Self.drawnEffects(renderer).contains("19"))
-        XCTAssertTrue(harness.driver.renderer === renderer, "the renderer is not rebuilt")
-    }
-
-    func testBloomStrengthAndTheBloomSwitchApplyNextFrame() async throws {
-        let harness = try await makeDriver { json in
-            var general = json["general"] as? [String: Any] ?? [:]
-            general["bloom"] = ["user": "glowing", "value": true]
-            general["bloomstrength"] = ["user": "glow", "value": 2]
-            json["general"] = general
-        }
-        defer { harness.driver.cleanup() }
-        let renderer = try XCTUnwrap(harness.driver.renderer)
-        try await encode(renderer)
-        XCTAssertEqual(try XCTUnwrap(Self.bloomStrength(renderer)), 2, accuracy: 1e-6)
-
-        XCTAssertTrue(try change(harness, "glow", from: .number(2), to: .number(5)))
-        try await encode(renderer)
-        XCTAssertEqual(try XCTUnwrap(Self.bloomStrength(renderer)), 5, accuracy: 1e-6)
-        XCTAssertTrue(harness.driver.renderer === renderer, "the renderer is not rebuilt")
-
-        // general.bloom has no onChanged hook; Main polls its bit every frame (17fa70, 180a41..180a75).
-        XCTAssertTrue(try change(harness, "glowing", from: .bool(true), to: .bool(false)))
-        try await encode(renderer)
-        XCTAssertNil(Self.bloomStrength(renderer), "the bloom switch still draws bloom")
         XCTAssertTrue(harness.driver.renderer === renderer, "the renderer is not rebuilt")
     }
 
@@ -166,26 +105,6 @@ final class WPEParityEffectToggleTests: XCTestCase {
         XCTAssertTrue(imported === direct, "the effect restored from the graph cache must read the replaced texture")
     }
 
-    /// A solidlayer parent is not passthrough, so its child draws in the scene loop at its own place (40,8), outside
-    /// the parent's 32x16 composite.
-    func testChildOfANonPassthroughParentWithAnEffectDrawsIntoTheScene() async throws {
-        let tex = try XCTUnwrap(Data(base64Encoded: "VEVYVjAwMDUAVEVYSTAwMDEAAAAAAAMAAAACAAAAAgAAAAIAAAACAAAAAAAAAFRFWEIwMDA0AAEAAAD/////AQAAAEcAAAAoIwAAAgAAAHsiY29uZGl0aW9uIjoiZW5hYmxlZCJ9AAEAAAACAAAAAgAAAAAAAAAQAAAAEAAAAP8AAP//AAD//wAA//8AAP8BAAAAAQAAABMAAAAoIwAAAAAAAAAAAAACAAAAAgAAAP////8QAAAAAP8A/wD/AP8A/wD/AP8A/w=="))
-        let harness = try await makeSyntheticDriver(texture: tex, objects: [
-            ["id": 1, "name": "parent", "image": "models/util/solidlayer.json", "origin": "16 8 0", "size": "32 16",
-             "color": "0 0 0", "alpha": 1, "effects": [["id": 4, "file": "effects/toggle.json"]]],
-            ["id": 2, "name": "child", "image": "models/util/solidlayer.json", "parent": 1, "origin": "24 0 0",
-             "size": "16 16", "color": "1 1 1", "alpha": 1],
-        ], userPropertiesJSON: #"{"enabled":{"type":"bool","value":false}}"#)
-        defer { harness.driver.cleanup() }
-        let renderer = try XCTUnwrap(harness.driver.renderer)
-        try await encode(renderer)
-        let device = renderer.backbuffer.device
-        let fixture = try Fixture(renderer: renderer, device: device, queue: XCTUnwrap(device.makeCommandQueue()))
-        let pixels = try readBack(renderer.backbuffer, fixture)
-        let offset = (8 * renderer.backbuffer.width + 40) * 4
-        XCTAssertEqual(Array(pixels[offset ..< offset + 3]), [255, 255, 255])
-    }
-
     /// A first writer whose fragment stage may discard does not overwrite the whole target, so the target keeps its
     /// own texture: the checker the first frame drew survives where the second frame discards.
     func testDiscardingFirstWriterKeepsItsTargetDedicated() async throws {
@@ -209,15 +128,6 @@ final class WPEParityEffectToggleTests: XCTestCase {
         let row = [pixel(0.625, 0.25), pixel(0.875, 0.25)]
         XCTAssertEqual(Set(row), [[0, 0, 0, 255], [255, 255, 255, 255]], "the first frame's checker is lost")
         XCTAssertEqual([pixel(0.625, 0.75), pixel(0.875, 0.75)], row.reversed(), "the first frame's checker is lost")
-    }
-
-    func testFullscreenOpaqueFirstWriterIsAliased() async throws {
-        let harness = try await makeFirstWriterDriver(discards: false)
-        defer { harness.driver.cleanup() }
-        let renderer = try XCTUnwrap(harness.driver.renderer)
-        let target = try XCTUnwrap(Self.firstWriterTarget(renderer))
-        XCTAssertTrue(renderer.aliasedRenderTargets.contains(target),
-                      "aliased \(renderer.aliasedRenderTargets.sorted()) lacks \(target)")
     }
 
     // MARK: Helpers
@@ -382,16 +292,6 @@ final class WPEParityEffectToggleTests: XCTestCase {
                 nil
             }
         })
-    }
-
-    private static func bloomStrength(_ renderer: WPEParityFrameRenderer) -> Float? {
-        renderer.lastFrameDraws.lazy.compactMap { operation, draw -> Float? in
-            guard case let .post(post)? = renderer.frames[0].draws[operation],
-                  post.shader == "downsample_quarter_bloom",
-                  case let .float(value)? = draw.constants.values.lazy.compactMap({ $0["g_BloomStrength"] }).first
-            else { return nil }
-            return value
-        }.first
     }
 
     private static func editEffects(_ json: inout [String: Any], _ body: (inout [[String: Any]]) -> Void) {

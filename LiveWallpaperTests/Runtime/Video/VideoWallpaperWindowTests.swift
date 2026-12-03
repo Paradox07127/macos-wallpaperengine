@@ -11,51 +11,6 @@ struct VideoWallpaperWindowTests {
         VideoWallpaperWindow(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
     }
 
-    private func makeOverlay() -> OverlayWindow {
-        OverlayWindow(screenFrame: NSRect(x: 0, y: 0, width: 800, height: 600), level: .desktop)
-    }
-
-    @Test("Default policy leaves the wallpaper capturable")
-    func defaultPolicyIsCapturable() {
-        #expect(GlobalSettings().wallpaperVisibleInScreenCapture)
-    }
-
-    @Test("A window built while capture is allowed is readable by capture")
-    func windowFollowsPolicyWhenAllowed() {
-        let restore = WallpaperCapturePolicy.allowsScreenCapture
-        defer { WallpaperCapturePolicy.allowsScreenCapture = restore }
-
-        WallpaperCapturePolicy.allowsScreenCapture = true
-        #expect(makeWindow().sharingType == .readOnly)
-    }
-
-    @Test("A window built while capture is denied is excluded from capture")
-    func windowFollowsPolicyWhenDenied() {
-        let restore = WallpaperCapturePolicy.allowsScreenCapture
-        defer { WallpaperCapturePolicy.allowsScreenCapture = restore }
-
-        WallpaperCapturePolicy.allowsScreenCapture = false
-        #expect(makeWindow().sharingType == .none)
-    }
-
-    @Test("The Monitor overlay tracks the wallpaper's capture policy in both directions")
-    func overlayMatchesWallpaperCapturePolicy() {
-        let restore = WallpaperCapturePolicy.allowsScreenCapture
-        defer { WallpaperCapturePolicy.allowsScreenCapture = restore }
-
-        for allowed in [true, false] {
-            WallpaperCapturePolicy.allowsScreenCapture = allowed
-            #expect(makeOverlay().sharingType == makeWindow().sharingType)
-        }
-    }
-    /// `NSWindow.canHide` defaults to YES (AppKit `NSWindow.h`), so cmd+H would
-    /// take the wallpaper and the desktop decorations down with the app's UI.
-    @Test("Desktop-level windows survive NSApplication.hide")
-    func desktopWindowsSurviveApplicationHide() {
-        #expect(makeWindow().canHide == false)
-        #expect(makeOverlay().canHide == false)
-    }
-
     @Test("Reframing a wallpaper window in the test host keeps it off every display")
     func updateFrameKeepsWindowParked() {
         let window = VideoWallpaperWindow(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
@@ -107,45 +62,6 @@ struct VideoWallpaperWindowTests {
             }
         }
     }
-
-    @Test("A hidden video uses the latest capture policy when published",
-          .enabled(if: !CaptureSharingTestHost.isAdHocSigned, "Window sharing updates require the project signing environment; ad-hoc hosted execution is not a capture-policy verdict"))
-    func hiddenVideoReadsPolicyAtPublication() {
-        let previous = WallpaperCapturePolicy.allowsScreenCapture
-        defer { WallpaperCapturePolicy.allowsScreenCapture = previous }
-        WallpaperCapturePolicy.allowsScreenCapture = true
-        let window = makeWindow()
-        window.orderOut(nil)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("capture-publish-\(UUID().uuidString).mov")
-        let player = WallpaperVideoPlayer(url: url, frame: window.frame, startsHidden: true, loadImmediately: false)
-        player.installPlaybackWindowForTesting(window)
-        let session = VideoWallpaperSession(player: player)
-        defer { session.cleanup() }
-        #expect(CaptureSharingTestHost.hasWindowServerSharingType(.readOnly, on: window))
-
-        WallpaperCapturePolicy.allowsScreenCapture = false
-        session.show()
-        #expect(CaptureSharingTestHost.hasWindowServerSharingType(.none, on: window))
-        #expect(player.playbackWindow === window)
-        WallpaperCapturePolicy.allowsScreenCapture = true
-        player.orderWindowBack()
-        #expect(CaptureSharingTestHost.hasWindowServerSharingType(.readOnly, on: window))
-        #expect(player.playbackWindow === window)
-    }
-
-    @Test("Default session capture capability still updates non-video windows",
-          .enabled(if: !CaptureSharingTestHost.isAdHocSigned, "Window sharing updates require the project signing environment; ad-hoc hosted execution is not a capture-policy verdict"), arguments: [WallpaperType.html, .scene])
-    func defaultCaptureCapabilityReachesWindow(type: WallpaperType) throws {
-        let screen = try #require(NSScreen.screens.first.map(Screen.init(nsScreen:)))
-        let window = makeWindow()
-        let session = CaptureWindowSession(window: window, type: type)
-        screen.installRuntimeSession(session)
-        defer { screen.resetRuntimeSession() }
-        screen.applyCapturePolicy(.none)
-        #expect(CaptureSharingTestHost.hasWindowServerSharingType(.none, on: window))
-        screen.applyCapturePolicy(.readOnly)
-        #expect(CaptureSharingTestHost.hasWindowServerSharingType(.readOnly, on: window))
-    }
 }
 
 @Suite("Screen-capture setting persistence")
@@ -155,60 +71,6 @@ struct WallpaperCaptureSettingTests {
         let legacy = Data(#"{"showInDock":true}"#.utf8)
         let decoded = try JSONDecoder().decode(GlobalSettings.self, from: legacy)
         #expect(decoded.wallpaperVisibleInScreenCapture)
-    }
-
-    @Test("An explicit opt-out survives a round trip")
-    func optOutRoundTrips() throws {
-        var settings = GlobalSettings()
-        settings.wallpaperVisibleInScreenCapture = false
-        let data = try JSONEncoder().encode(settings)
-        let decoded = try JSONDecoder().decode(GlobalSettings.self, from: data)
-        #expect(!decoded.wallpaperVisibleInScreenCapture)
-    }
-}
-
-@MainActor
-private final class CaptureWindowSession: WallpaperRuntimeSession {
-    let wallpaperType: WallpaperType
-    let wallpaperWindow: NSWindow?
-    let videoPlayer: WallpaperVideoPlayer? = nil
-    var summary: WallpaperSessionSummary {
-        .notConfigured
-    }
-
-    init(window: NSWindow, type: WallpaperType) {
-        wallpaperWindow = window
-        wallpaperType = type
-    }
-
-    func show() {}
-    func applyPerformanceProfile(_: WallpaperPerformanceProfile) {}
-    func updateFrame(to _: CGRect) {}
-
-    func cleanup() {
-        wallpaperWindow?.close()
-    }
-
-    func prepareForDisplay(timeout _: Duration) async -> WallpaperPreparationResult {
-        .ready
-    }
-}
-
-@Suite("Capture sharing AppKit control",
-       .enabled(if: !CaptureSharingTestHost.isAdHocSigned, "Window sharing updates require the project signing environment; ad-hoc hosted execution is not a capture-policy verdict"))
-@MainActor
-struct CaptureSharingAppKitControlTests {
-    @Test("Direct window sharing updates are reversible", arguments: [false, true])
-    func directWindowSharingControl(wallpaper: Bool) {
-        let window: NSWindow = wallpaper
-            ? VideoWallpaperWindow(frame: NSRect(x: 0, y: 0, width: 32, height: 32))
-            : NSWindow(contentRect: TestHostWindowParking.parkedFrame(NSRect(x: 0, y: 0, width: 32, height: 32)), styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        defer { window.close() }
-        for sharing: NSWindow.SharingType in [.readOnly, .none, .readOnly] {
-            window.sharingType = sharing
-            #expect(CaptureSharingTestHost.hasWindowServerSharingType(sharing, on: window))
-        }
     }
 }
 

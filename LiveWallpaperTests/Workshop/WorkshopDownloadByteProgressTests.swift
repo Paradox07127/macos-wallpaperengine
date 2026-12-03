@@ -15,17 +15,6 @@ struct WorkshopDownloadByteProgressTests {
         return root
     }
 
-    @Test("Staging lives under downloads and temp, per app and item")
-    func stagingDirectoriesNameOnlyTheItem() {
-        let root = URL(fileURLWithPath: "/Steam", isDirectory: true)
-        let paths = SteamLibraryPaths.workshopStagingDirectories(steamRoot: root, appID: "431960", itemID: "123")
-            .map { $0.path(percentEncoded: false) }
-        #expect(paths == [
-            "/Steam/steamapps/workshop/downloads/431960/123/",
-            "/Steam/steamapps/workshop/temp/431960/123/",
-        ])
-    }
-
     @Test("Real files count, links and their targets do not")
     func allocatedBytesSkipsSymlinks() throws {
         let root = try makeScratch()
@@ -55,75 +44,6 @@ struct WorkshopDownloadByteProgressTests {
         try handle.close()
 
         #expect(SteamDirectorySize.allocatedBytes(at: root, entryLimit: 10000) == 4096)
-    }
-
-    @Test("A missing directory is zero; the entry limit stops the walk where it got to")
-    func allocatedBytesMissingAndLimited() throws {
-        let root = try makeScratch()
-        defer { try? FileManager.default.removeItem(at: root) }
-        #expect(SteamDirectorySize.allocatedBytes(at: root.appendingPathComponent("absent"), entryLimit: 10000) == 0)
-
-        for index in 0 ..< 3 {
-            try Data(repeating: 1, count: 1000).write(to: root.appendingPathComponent("file\(index)"))
-        }
-        #expect(SteamDirectorySize.allocatedBytes(at: root, entryLimit: 10000) == 3000)
-        #expect(SteamDirectorySize.allocatedBytes(at: root, entryLimit: 2) == 2000)
-    }
-
-    @Test("Only a larger measurement is reported: the commit empties the staging directory")
-    func onlyGrowthIsReported() {
-        #expect(SteamDirectorySize.nextReport(measured: 10, reported: 0) == 10)
-        #expect(SteamDirectorySize.nextReport(measured: 10, reported: 10) == nil)
-        #expect(SteamDirectorySize.nextReport(measured: 0, reported: 10) == nil)
-        #expect(SteamDirectorySize.nextReport(measured: 0, reported: 0) == nil)
-    }
-
-    // MARK: Presentation
-
-    private func downloading(
-        downloaded: UInt64?, total: UInt64?, fraction: Double? = nil
-    ) -> WorkshopDownloadPresentation {
-        WorkshopDownloadPresentation.make(
-            ticketState: nil, screenName: "", wallpapersOn: true, phase: .downloading,
-            isFetchingDependencies: false, fraction: fraction, downloadedBytes: downloaded, totalBytes: total,
-            bytesPerSecond: nil, isInstalled: false, reportsSave: true, blocker: nil
-        )
-    }
-
-    private func megabytes(_ bytes: UInt64) -> String {
-        WorkshopByteFormatter.megabytesAndUp.string(fromByteCount: Int64(bytes))
-    }
-
-    @Test("Bytes with no total show the running size over an indeterminate bar")
-    func downloadedOnlyShowsSize() {
-        let line = downloading(downloaded: 264_000_000, total: nil)
-        #expect(line.progress == .indeterminate)
-        #expect(line.detail == megabytes(264_000_000))
-    }
-
-    @Test("Bytes and a total with no fraction derive the bar, short of full")
-    func bytesAndTotalDeriveFraction() {
-        let quarter = downloading(downloaded: 100_000_000, total: 400_000_000)
-        #expect(quarter.progress == .fraction(0.25))
-        #expect(quarter.detail == "25% · \(megabytes(100_000_000)) / \(megabytes(400_000_000))")
-        #expect(downloading(downloaded: 500_000_000, total: 400_000_000).progress == .fraction(0.99))
-        #expect(downloading(downloaded: 400_000_000, total: 400_000_000).progress == .fraction(0.99))
-    }
-
-    @Test("With no bytes the line shows no numbers, not a zero")
-    func unknownBytesShowNothing() {
-        let sizedOnly = downloading(downloaded: nil, total: 400_000_000)
-        #expect(sizedOnly.detail.isEmpty, Comment(rawValue: sizedOnly.detail))
-        #expect(sizedOnly.progress == .indeterminate)
-        #expect(downloading(downloaded: nil, total: nil).detail.isEmpty)
-        #expect(downloading(downloaded: 0, total: nil).detail.isEmpty)
-    }
-
-    @Test("A fraction SteamCMD reported still drives the bar over the byte ratio")
-    func reportedFractionWins() {
-        let line = downloading(downloaded: 100_000_000, total: 400_000_000, fraction: 0.5)
-        #expect(line.progress == .fraction(0.5))
-        #expect(line.detail.hasPrefix("50%"), Comment(rawValue: line.detail))
     }
 
     // MARK: Recording

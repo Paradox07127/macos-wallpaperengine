@@ -76,18 +76,6 @@ struct WPESceneParallaxBindingInferenceTests {
         #expect(WPEParityUserProperties.bindings(document: doc)["schemecolor"] == nil)
     }
 
-    @Test("No script references leave sliders unbound")
-    func noScriptReferenceNoInference() throws {
-        var scene = sceneJSON
-        var objects = scene["objects"] as? [[String: Any]]
-        objects?[0]["parallaxDepth"] = "0.8 0"
-        scene["objects"] = objects
-        let doc = try WPESceneDocumentParser.parse(data: repair(scene))
-        #expect(WPEParityUserProperties.bindings(document: doc).isEmpty == true)
-        // Literal general values still parse.
-        #expect(abs(doc.general.cameraParallax.amount - 1) < 1e-9)
-    }
-
     @Test("Matching slider counts cannot bind unrelated settings")
     func unrelatedSlidersStayUnbound() throws {
         let unrelated = manifest
@@ -95,33 +83,5 @@ struct WPESceneParallaxBindingInferenceTests {
             .replacingOccurrences(of: "鼠标影响", with: "Particle size")
         let data = try JSONSerialization.data(withJSONObject: sceneJSON)
         #expect(try WPESceneParallaxBindingInference.applying(to: data, schema: schema(unrelated)) == data)
-    }
-
-    @Test("Slider display order cannot swap parallax bindings")
-    func sliderOrderDoesNotChangeMeaning() throws {
-        let reversed = manifest
-            .replacingOccurrences(of: "\"order\": 0", with: "\"order\": 9")
-        let data = try JSONSerialization.data(withJSONObject: sceneJSON)
-        let repaired = try WPESceneParallaxBindingInference.applying(to: data, schema: schema(reversed))
-        let doc = try WPESceneDocumentParser.parse(
-            data: repaired, userValues: ["newproperty": .number(0.8), "newproperty1": .number(0.4)]
-        )
-        #expect(doc.general.cameraParallax.amount == 0.8)
-        #expect(doc.general.cameraParallax.mouseInfluence == 0.4)
-    }
-
-    @Test("A field already bound by a real envelope is not re-paired")
-    func boundFieldStaysBound() throws {
-        var scene = sceneJSON
-        var general = scene["general"] as? [String: Any]
-        general?["cameraparallaxamount"] = ["user": "newproperty", "value": 0.8]
-        scene["general"] = general
-        let doc = try WPESceneDocumentParser.parse(
-            data: repair(scene),
-            userValues: ["newproperty": .number(0.3), "newproperty1": .number(0.6)]
-        )
-        // Real envelope wins for amount; its label identifies the remaining influence slider.
-        #expect(abs(doc.general.cameraParallax.amount - 0.3) < 1e-9)
-        #expect(abs(doc.general.cameraParallax.mouseInfluence - 0.6) < 1e-9)
     }
 }

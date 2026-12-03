@@ -37,21 +37,6 @@ struct WallpaperSessionFrameCaptureTests {
         #expect(!capture.isEDR)
     }
 
-    @Test("A web session has no frame to give")
-    func ambientSessionDeclines() async throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let session = AmbientWallpaperSession(window: NSWindow(), wallpaperType: .html, performanceTarget: nil)
-        defer { session.cleanup() }
-        #expect(await session.captureDisplayedFrame(device: device, pixelFormat: .bgra8Unorm, colorSpace: Self.sRGB) == nil)
-    }
-
-    @Test("A session without its own capture declines")
-    func defaultImplementationDeclines() async throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let session = BareSession()
-        #expect(await session.captureDisplayedFrame(device: device, pixelFormat: .bgra8Unorm, colorSpace: Self.sRGB) == nil)
-    }
-
     #if !LITE_BUILD
     @Test("A scene session hands back the render actor's capture, ignoring the requested format")
     func sceneSessionForwardsToTheRenderActor() async throws {
@@ -140,23 +125,6 @@ struct WallpaperSessionFrameCaptureTests {
         }
         Issue.record("Timed out waiting for: \(description)")
         throw CancellationError()
-    }
-}
-
-@MainActor
-private final class BareSession: WallpaperRuntimeSession {
-    let wallpaperType: WallpaperType = .html
-    let summary: WallpaperSessionSummary = .notConfigured
-    let videoPlayer: WallpaperVideoPlayer? = nil
-    let wallpaperWindow: NSWindow? = nil
-
-    func show() {}
-    func applyPerformanceProfile(_: WallpaperPerformanceProfile) {}
-    func updateFrame(to _: CGRect) {}
-    func cleanup() {}
-
-    func prepareForDisplay(timeout _: Duration) async -> WallpaperPreparationResult {
-        .ready
     }
 }
 

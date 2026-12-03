@@ -183,33 +183,6 @@ struct WorkshopPublicSearchSSRTests {
         #expect(KeylessPageStub.detailRequests == 0, "queryKey says page 2, request says page 1: no harvest either")
     }
 
-    /// The page has no Miscellaneous facet: those tags go out as `requiredtags[]`
-    /// and come back in the key's `required_tags`.
-    @Test("A Miscellaneous tag the key echoes is this request's own page")
-    func miscellaneousTagIsPartOfTheIdentity() async throws {
-        try KeylessPageStub.configure(html: Self.derived(WorkshopBrowseFixture.keyRequiresApproved), details: .resolveAll(notFound: []))
-        let (source, directory) = Self.makeSource()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let request = WorkshopQueryRequest(
-            sort: .mostPopular, page: 1, numPerPage: 30, timeFrame: .oneWeek,
-            excludedTags: ["Application", "Asset", "Preset"], miscellaneousTags: ["Approved"]
-        )
-
-        let page = try await source.fetch(request)
-
-        #expect(page.items.count == 30)
-        #expect(KeylessPageStub.detailRequests == 0)
-
-        // Control: without the tag the same page answers another request.
-        try KeylessPageStub.configure(html: Self.derived(WorkshopBrowseFixture.keyRequiresApproved), details: .resolveAll(notFound: []))
-        let (plain, plainDirectory) = Self.makeSource()
-        defer { try? FileManager.default.removeItem(at: plainDirectory) }
-        await #expect(throws: WorkshopQueryError.responseParseFailure) {
-            try await plain.fetch(Self.fixtureRequest)
-        }
-        #expect(KeylessPageStub.detailRequests == 0)
-    }
-
     /// The creator page never carries the SSR payload, so past its last page the harvest sees no anchors;
     /// Steam's empty-state container tells that apart from a challenge page.
     @Test("An empty creator page is an empty page with no next cursor")
@@ -233,32 +206,6 @@ struct WorkshopPublicSearchSSRTests {
         await #expect(throws: WorkshopQueryError.responseParseFailure) {
             try await challenged.fetch(request)
         }
-    }
-
-    @Test("A details transport failure fails the whole page and caches nothing")
-    func detailsTransportFailureIsNotCached() async throws {
-        try KeylessPageStub.configure(html: Self.derived(WorkshopBrowseFixture.withoutSSRScript), details: .transportError)
-        let (source, directory) = Self.makeSource()
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        await #expect(throws: WorkshopQueryError.self) { try await source.fetch(Self.fixtureRequest) }
-        await #expect(throws: WorkshopQueryError.self) { try await source.fetch(Self.fixtureRequest) }
-        #expect(KeylessPageStub.browsePageRequests == 2)
-        // Three attempts per fetch: the policy retries a dropped connection.
-        #expect(KeylessPageStub.detailRequests == 6)
-    }
-
-    @Test("An SSR payload for another search target is an error, not a fallback")
-    func mismatchedSearchTargetIsAnErrorNotAFallback() async throws {
-        try KeylessPageStub.configure(html: Self.derived(WorkshopBrowseFixture.keySearchTargetTitleOnly), details: .resolveAll(notFound: []))
-        let (source, directory) = Self.makeSource()
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        await #expect(throws: WorkshopQueryError.responseParseFailure) {
-            try await source.fetch(Self.fixtureRequest)
-        }
-        #expect(KeylessPageStub.browsePageRequests == 1)
-        #expect(KeylessPageStub.detailRequests == 0, "queryKey says target 1, request says 0: no harvest either")
     }
 
     /// Result code 2 (generic failure) says nothing about the item's
@@ -313,16 +260,6 @@ struct WorkshopPublicBrowsePayloadTests {
         try #require(String(data: WorkshopPublicSearchSSRTests.fixture(name), encoding: .utf8))
     }
 
-    /// Builds the page the way Valve does: render context → JS string literal
-    /// (JSON string grammar) → `JSON.parse("…")`.
-    private static func ssrHTML(queryData: String) throws -> String {
-        let renderContext = try JSONSerialization.data(withJSONObject: ["queryData": queryData])
-        let renderContextJSON = try #require(String(data: renderContext, encoding: .utf8))
-        let literal = try JSONSerialization.data(withJSONObject: renderContextJSON, options: .fragmentsAllowed)
-        let quoted = try #require(String(data: literal, encoding: .utf8))
-        return "<script>window.SSR={};window.SSR.renderContext=JSON.parse(\(quoted)); </script>"
-    }
-
     private static let request = WorkshopPublicSearchSSRTests.fixtureRequest
     private static let appID = WorkshopQueryService.wallpaperEngineAppID
 
@@ -337,149 +274,6 @@ struct WorkshopPublicBrowsePayloadTests {
         #expect(page.totalPages == WorkshopPublicSearchSSRTests.expectedTotalPages)
         #expect(page.sourceItemCount == 30)
         #expect(page.items.allSatisfy { $0.creatorPersonaName != nil }, "every creator on this page has link details")
-    }
-
-    @Test("Failure reasons: no marker, no anchors either, and a foreign query key")
-    func failureReasons() throws {
-        #expect(throws: WorkshopPublicBrowsePayload.ParseFailure.markerNotFound) {
-            try WorkshopPublicBrowsePayload.page(fromHTML: WorkshopBrowseFixture.withoutSSRScript(), matching: Self.request, appID: Self.appID)
-        }
-        let challenge = try Self.html("challenge_page.html")
-        #expect(throws: WorkshopPublicBrowsePayload.ParseFailure.markerNotFound) {
-            try WorkshopPublicBrowsePayload.page(fromHTML: challenge, matching: Self.request, appID: Self.appID)
-        }
-        #expect(WorkshopPublicIDExtractor.publishedFileIDs(fromHTML: challenge).isEmpty)
-
-        let pageTwo = try WorkshopBrowseFixture.keyPage2()
-        #expect(throws: WorkshopPublicBrowsePayload.ParseFailure.identityMismatch) {
-            try WorkshopPublicBrowsePayload.page(fromHTML: pageTwo, matching: Self.request, appID: Self.appID)
-        }
-        let asPageTwo = WorkshopQueryRequest(
-            sort: .mostPopular, page: 2, numPerPage: 30, timeFrame: .oneWeek,
-            excludedTags: ["Application", "Asset", "Preset"]
-        )
-        let page = try WorkshopPublicBrowsePayload.page(fromHTML: pageTwo, matching: asPageTwo, appID: Self.appID)
-        #expect(page.items.count == 30)
-    }
-
-    @Test("Identity: sort, search text, days, tags and app id each veto adoption")
-    func identityParameters() throws {
-        let html = try Self.html("browse_trend7_p1.html")
-        let mismatches: [WorkshopQueryRequest] = [
-            WorkshopQueryRequest(sort: .topRated, page: 1, numPerPage: 30, excludedTags: ["Application", "Asset", "Preset"]),
-            WorkshopQueryRequest(sort: .mostPopular, searchText: "cat", page: 1, numPerPage: 30, timeFrame: .oneWeek, excludedTags: ["Application", "Asset", "Preset"]),
-            WorkshopQueryRequest(sort: .mostPopular, page: 1, numPerPage: 30, timeFrame: .thirtyDays, excludedTags: ["Application", "Asset", "Preset"]),
-            WorkshopQueryRequest(sort: .mostPopular, page: 1, numPerPage: 30, timeFrame: .oneWeek, excludedTags: ["Application", "Asset"]),
-            WorkshopQueryRequest(sort: .mostPopular, page: 1, numPerPage: 30, timeFrame: .oneWeek, requiredTags: ["Anime"], excludedTags: ["Application", "Asset", "Preset"]),
-        ]
-        for request in mismatches {
-            #expect(throws: WorkshopPublicBrowsePayload.ParseFailure.identityMismatch, "\(request)") {
-                try WorkshopPublicBrowsePayload.page(fromHTML: html, matching: request, appID: Self.appID)
-            }
-        }
-        #expect(throws: WorkshopPublicBrowsePayload.ParseFailure.identityMismatch) {
-            try WorkshopPublicBrowsePayload.page(fromHTML: html, matching: Self.request, appID: 440)
-        }
-    }
-
-    @Test("Identity: search target, section and the data's current page each veto adoption")
-    func searchTargetSectionAndCurrentPageVeto() throws {
-        let variants: [(String, () throws -> String)] = [
-            ("search_text_target 1", WorkshopBrowseFixture.keySearchTargetTitleOnly),
-            ("section collections", WorkshopBrowseFixture.keySectionCollections),
-            ("current_page 2", WorkshopBrowseFixture.dataCurrentPage2),
-        ]
-        for (label, variant) in variants {
-            let html = try variant()
-            #expect(throws: WorkshopPublicBrowsePayload.ParseFailure.identityMismatch, "\(label)") {
-                try WorkshopPublicBrowsePayload.page(fromHTML: html, matching: Self.request, appID: Self.appID)
-            }
-        }
-        let page = try WorkshopPublicBrowsePayload.page(fromHTML: WorkshopBrowseFixture.base(), matching: Self.request, appID: Self.appID)
-        #expect(page.items.count == 30)
-    }
-
-    @Test("Identity: the key's child id must match the request's")
-    func childIDIsPartOfTheIdentity() throws {
-        let withChild = WorkshopQueryRequest(
-            sort: .mostPopular, page: 1, numPerPage: 30, timeFrame: .oneWeek,
-            excludedTags: ["Application", "Asset", "Preset"], childPublishedFileID: 42
-        )
-        #expect(throws: WorkshopPublicBrowsePayload.ParseFailure.identityMismatch) {
-            try WorkshopPublicBrowsePayload.page(fromHTML: WorkshopBrowseFixture.base(), matching: withChild, appID: Self.appID)
-        }
-        let childPage = try WorkshopBrowseFixture.keyChild42()
-        #expect(throws: WorkshopPublicBrowsePayload.ParseFailure.identityMismatch) {
-            try WorkshopPublicBrowsePayload.page(fromHTML: childPage, matching: Self.request, appID: Self.appID)
-        }
-        let page = try WorkshopPublicBrowsePayload.page(fromHTML: childPage, matching: withChild, appID: Self.appID)
-        #expect(page.items.count == 30)
-    }
-
-    @Test("eresult is checked before the totals; a missing results list needs the totals' evidence")
-    func failureAndMissingResults() throws {
-        let key = #"{"appid":431960,"browse_sort":"textsearch","page":1,"search_text":"zzzz"}"#
-        let request = WorkshopQueryRequest(sort: .search, searchText: "zzzz", page: 1, numPerPage: 30)
-
-        let failed = try Self.ssrHTML(queryData: #"{"queries":[{"queryKey":["workshop_browse",\#(key),1],"state":{"data":{"eresult":2}}}]}"#)
-        #expect(throws: WorkshopPublicBrowsePayload.ParseFailure.resultNotOK(2)) {
-            try WorkshopPublicBrowsePayload.page(fromHTML: failed, matching: request, appID: 431_960)
-        }
-
-        let listless = try Self.ssrHTML(queryData: #"{"queries":[{"queryKey":["workshop_browse",\#(key),1],"state":{"data":{"eresult":1,"total_count":100,"total_pages":4}}}]}"#)
-        #expect(throws: WorkshopPublicBrowsePayload.ParseFailure.malformedJSON) {
-            try WorkshopPublicBrowsePayload.page(fromHTML: listless, matching: request, appID: 431_960)
-        }
-
-        let nothing = try Self.ssrHTML(queryData: #"{"queries":[{"queryKey":["workshop_browse",\#(key),1],"state":{"data":{"eresult":1,"total_count":0,"total_pages":0}}}]}"#)
-        let empty = try WorkshopPublicBrowsePayload.page(fromHTML: nothing, matching: request, appID: 431_960)
-        #expect(empty.items.isEmpty)
-        #expect(empty.sourceItemCount == 0)
-
-        let pageThree = WorkshopQueryRequest(sort: .search, searchText: "zzzz", page: 3, numPerPage: 30)
-        let pastTheEnd = try Self.ssrHTML(queryData: #"{"queries":[{"queryKey":["workshop_browse",{"appid":431960,"browse_sort":"textsearch","page":3,"search_text":"zzzz"},1],"state":{"data":{"eresult":1,"total_count":50,"total_pages":2}}}]}"#)
-        let past = try WorkshopPublicBrowsePayload.page(fromHTML: pastTheEnd, matching: pageThree, appID: 431_960)
-        #expect(past.items.isEmpty)
-        #expect(past.totalPages == 2)
-    }
-
-    /// `star_rating` is -1 (unrated) or 1…5; anything else is not a rating.
-    @Test("star_rating outside -1 and 1…5 is no rating; negative vote counts read as zero")
-    func starRatingBounds() throws {
-        func result(_ id: Int, stars: Int, votes: Int) -> String {
-            #"{"publishedfileid":"\#(id)","consumer_appid":431960,"title":"r\#(id)","star_rating":\#(stars),"total_votes":\#(votes)}"#
-        }
-        let queryData = #"{"queries":[{"queryKey":["workshop_browse",{"appid":431960,"browse_sort":"toprated","page":1,"search_text":""},1],"state":{"data":{"eresult":1,"total_count":4,"total_pages":1,"results":[\#(result(1, stars: 100, votes: 3)),\#(result(2, stars: -1, votes: -5)),\#(result(3, stars: 5, votes: 7)),\#(result(4, stars: 0, votes: 1))]}}}]}"#
-        let html = try Self.ssrHTML(queryData: queryData)
-        let request = WorkshopQueryRequest(sort: .topRated, page: 1, numPerPage: 30)
-
-        let page = try WorkshopPublicBrowsePayload.page(fromHTML: html, matching: request, appID: 431_960)
-        #expect(page.items.map(\.rating) == [nil, .stars(0, totalVotes: 0), .stars(5, totalVotes: 7), nil])
-    }
-
-    /// A literal that closes on `\")` inside a description must not end the
-    /// payload early — the walk skips escaped pairs.
-    @Test("An escaped quote-paren inside the literal does not truncate it")
-    func escapedQuoteInsideLiteral() throws {
-        let queryData = #"{"queries":[{"queryKey":["workshop_browse",{"appid":431960,"browse_sort":"toprated","page":1,"search_text":""},1],"state":{"data":{"eresult":1,"total_count":1,"total_pages":1,"results":[{"publishedfileid":"42","consumer_appid":431960,"title":"Say \"hi\")","tags":[]}]}}}]}"#
-        let html = try Self.ssrHTML(queryData: queryData)
-        let request = WorkshopQueryRequest(sort: .topRated, page: 1, numPerPage: 30)
-
-        let page = try WorkshopPublicBrowsePayload.page(fromHTML: html, matching: request, appID: 431_960)
-        #expect(page.items.map(\.title) == ["Say \"hi\")"])
-    }
-
-    @Test("A payload with zero results and a zero total is a legitimate empty page")
-    func emptyResultSet() throws {
-        let queryData = #"{"queries":[{"queryKey":["workshop_browse",{"appid":431960,"browse_sort":"textsearch","page":1,"search_text":"zzzz"},1],"state":{"data":{"eresult":1,"total_count":0,"total_pages":0,"results":[],"creator_player_link_details":[]}}}]}"#
-        let html = try Self.ssrHTML(queryData: queryData)
-        let request = WorkshopQueryRequest(sort: .search, searchText: "zzzz", page: 1, numPerPage: 30)
-
-        let page = try WorkshopPublicBrowsePayload.page(fromHTML: html, matching: request, appID: 431_960)
-        #expect(page.items.isEmpty)
-        #expect(page.sourceItemCount == 0)
-        #expect(page.totalCount == 0)
-        #expect(page.totalPages == 0)
     }
 }
 

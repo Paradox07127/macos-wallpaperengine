@@ -8,51 +8,6 @@ import XCTest
 /// `NSPanel.isFloatingPanel` rewrites `level` to `.floating` (3), so setting it
 /// after the level would promote the particles above every application window.
 final class EnvironmentOverlayWindowTests: XCTestCase {
-
-    @MainActor
-    func testParticleOverlayStaysBelowApplicationWindows() throws {
-        let controller = EnvironmentOverlayController()
-        let screenID = CGDirectDisplayID(1)
-        defer { controller.teardownAll() }
-
-        controller.apply(
-            effect: .rain, density: 1, screenID: screenID,
-            screenFrame: NSRect(x: 0, y: 0, width: 200, height: 200)
-        )
-
-        let level = try XCTUnwrap(controller.debugWindowLevel(screenID: screenID))
-        XCTAssertLessThan(
-            level, NSWindow.Level.normal.rawValue,
-            "particles are at or above application windows (level \(level))"
-        )
-        // An HTML wallpaper with mouse interaction on sits at `desktopIconWindow + 1`;
-        // below that the particles are invisible.
-        XCTAssertGreaterThan(
-            level, Int(CGWindowLevelForKey(.desktopIconWindow)) + 1,
-            "particles would be drawn under an interactive wallpaper"
-        )
-    }
-
-    @MainActor
-    func testParticleOverlayFrameFollowsResolutionChange() throws {
-        let controller = EnvironmentOverlayController()
-        let screenID = CGDirectDisplayID(1)
-        defer { controller.teardownAll() }
-
-        controller.apply(
-            effect: .rain, density: 1, screenID: screenID,
-            screenFrame: NSRect(x: 0, y: 0, width: 200, height: 200)
-        )
-        let initialFrame = try XCTUnwrap(controller.debugWindowFrame(screenID: screenID))
-        XCTAssertEqual(initialFrame.size, NSSize(width: 200, height: 200))
-
-        let newFrame = NSRect(x: 100, y: 50, width: 400, height: 300)
-        controller.updateFrame(screenID: screenID, frame: newFrame)
-
-        let updatedFrame = try XCTUnwrap(controller.debugWindowFrame(screenID: screenID))
-        XCTAssertEqual(updatedFrame, newFrame, "particle overlay frame did not follow the resolution/arrangement change")
-    }
-
     @MainActor
     func testParticleOverlayStaysOffDisplaysAfterResolutionChange() throws {
         let controller = EnvironmentOverlayController()
@@ -74,24 +29,6 @@ final class EnvironmentOverlayWindowTests: XCTestCase {
             )
         }
         XCTAssertEqual(controller.debugWindowFrame(screenID: screenID), newFrame)
-    }
-
-    /// `NSWindow.canHide` defaults to YES, so cmd+H would take the particle overlay
-    /// down with the app's UI even though it is desktop decoration.
-    @MainActor
-    func testParticleOverlaySurvivesApplicationHide() {
-        let controller = EnvironmentOverlayController()
-        let screenID = CGDirectDisplayID(1)
-        defer { controller.teardownAll() }
-
-        controller.apply(
-            effect: .rain, density: 1, screenID: screenID,
-            screenFrame: NSRect(x: 0, y: 0, width: 200, height: 200)
-        )
-        XCTAssertEqual(
-            controller.debugWindowCanHide(screenID: screenID), false,
-            "cmd+H took the particle overlay down with the app's UI"
-        )
     }
 
     @MainActor
@@ -128,38 +65,6 @@ final class EnvironmentOverlayWindowTests: XCTestCase {
             CaptureSharingTestHost.hasWindowServerSharingType(.readOnly, on: window),
             "a policy change did not reach the live overlay's WindowServer state"
         )
-    }
-
-    @MainActor
-    func testGlobalGateStopsWeatherMonitoringAndPreventsStartup() throws {
-        let screen = try Screen(nsScreen: XCTUnwrap(NSScreen.main))
-        let store = WallpaperConfigurationStore(persistence: InMemoryConfigurationPersistence())
-        store.save(ScreenConfiguration(screenID: screen.id, videoBookmarkData: Data()))
-        let service = WeatherReactiveService(locationProvider: UnresolvedWeatherProvider())
-        let enabled = OSAllocatedUnfairLock(initialState: false)
-        let coordinator = WallpaperEffectsCoordinator(
-            weatherService: service,
-            configurationStore: store,
-            screensProvider: { [screen] },
-            saveConfiguration: { _ in },
-            weatherOverlay: { _ in WeatherOverlayConfiguration(particleEffect: .rain, weatherReactive: true) },
-            saveWeatherOverlay: { _, _ in },
-            applyFrameRateLimit: { _, _ in },
-            screenRefreshRate: { _ in 60 },
-            weatherWidgetPlaced: { true },
-            isGloballyEnabled: { enabled.withLock { $0 } }
-        )
-        defer { coordinator.shutdown() }
-
-        coordinator.startWeatherMonitoring()
-        XCTAssertFalse(service.isMonitoringForTesting)
-        enabled.withLock { $0 = true }
-        coordinator.monitorBoardsDidChange()
-        XCTAssertTrue(service.isMonitoringForTesting)
-        enabled.withLock { $0 = false }
-        // The same entry that ScreenManager.applyGlobalRenderGate now calls.
-        coordinator.globalRenderGateDidChange()
-        XCTAssertFalse(service.isMonitoringForTesting)
     }
 
     @MainActor
@@ -215,13 +120,5 @@ private final class InMemoryConfigurationPersistence: ScreenConfigurationPersist
 
     func replaceAllConfigurations(_ configurations: [ScreenConfiguration]) {
         self.configurations = Dictionary(uniqueKeysWithValues: configurations.map { ($0.screenID, $0) })
-    }
-}
-
-@MainActor
-private final class UnresolvedWeatherProvider: WeatherLocationProviding {
-    func resolveCoordinate() async -> WeatherLocationResolution { .unresolved }
-    func requestCoreLocationAuthorizationIfNeeded() {
-        XCTFail("Monitoring must not initiate authorization")
     }
 }

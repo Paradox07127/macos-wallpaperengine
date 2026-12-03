@@ -442,18 +442,6 @@ actor WPEDisplayRenderActor {
     }
 
     #if DEBUG
-    var linkPausedForTesting: Bool {
-        linkPaused
-    }
-
-    var linkPreferredFPSForTesting: Int {
-        linkPreferredFPS
-    }
-
-    var hasDisplayLinkForTesting: Bool {
-        displayLink != nil
-    }
-
     var parityDriverForTesting: WPEParitySceneDriver? {
         parityDriver
     }

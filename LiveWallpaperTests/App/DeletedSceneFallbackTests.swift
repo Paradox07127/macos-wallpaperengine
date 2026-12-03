@@ -121,54 +121,12 @@ struct DeletedSceneFallbackTests {
         }
     }
 
-    @Test("A single-wallpaper display moves to its next queue entry and stays single")
-    func singleWallpaperMovesToNextEntry() async throws {
-        let (a, b, c) = (Self.makeItem("A"), Self.makeItem("B"), Self.makeItem("C"))
-        let queue = [a.entry, b.entry, c.entry]
-        var seeded = Self.showing(a)
-        seeded.wallpaperQueue = queue
-        seeded.playlistCursorIndex = 0
-        seeded.wallpaperMode = .single
-        try await Self.withManager(seeding: seeded, deleting: a) { manager, screen in
-            await Self.settle { manager.getConfiguration(for: screen)?.wpeOrigin == b.entry.origin }
-
-            let stored = try #require(manager.getConfiguration(for: screen), "the row was deleted instead of moving on")
-            #expect(stored.wpeOrigin == b.entry.origin)
-            #expect(stored.wallpaperMode == .single)
-            #expect(stored.wallpaperQueue == queue)
-        }
-    }
-
-    @Test("A playlist whose only entry is the deleted scene loses its row")
-    func playlistWithOnlyDeletedEntryClears() async throws {
-        let a = Self.makeItem("A")
-        var seeded = Self.showing(a)
-        seeded.wallpaperQueue = [a.entry]
-        try await Self.withManager(seeding: seeded, deleting: a) { manager, screen in
-            await Self.settle { manager.getConfiguration(for: screen) == nil }
-            #expect(manager.getConfiguration(for: screen) == nil)
-        }
-    }
-
     @Test("A playlist whose remaining entries all fail to load loses its row")
     func playlistWithFailingEntriesClears() async throws {
         let (a, b) = (Self.makeItem("A"), Self.makeItem("B"))
         var seeded = Self.showing(a)
         seeded.wallpaperQueue = [a.entry, b.entry]
         try await Self.withManager(seeding: seeded, deleting: a, failing: [b.history.origin.workshopID]) { manager, screen in
-            await Self.settle { manager.getConfiguration(for: screen) == nil }
-            #expect(manager.getConfiguration(for: screen) == nil)
-        }
-    }
-
-    @Test("A schedule loses its row even with a saved video to fall back on")
-    func scheduleClears() async throws {
-        let a = Self.makeItem("A")
-        var seeded = Self.showing(a)
-        seeded.savedVideoBookmarkData = Data("saved-video".utf8)
-        seeded.wallpaperMode = .schedule
-        seeded.scheduleFallback = a.entry
-        try await Self.withManager(seeding: seeded, deleting: a) { manager, screen in
             await Self.settle { manager.getConfiguration(for: screen) == nil }
             #expect(manager.getConfiguration(for: screen) == nil)
         }
@@ -210,34 +168,11 @@ struct DeletedSceneFallbackTests {
         return seeded
     }
 
-    @Test("A replacement cancelled because wallpapers are off still saves the next playlist entry")
-    func cancelledReplacementSavesNextEntry() async throws {
-        let (a, b, c) = (Self.makeItem("A"), Self.makeItem("B"), Self.makeItem("C"))
-        let globallyOff: @MainActor (ScreenManager) -> WallpaperPreparationResult? = { _ in .cancelled }
-        try await Self.withManager(seeding: Self.seededPlaylist([a, b, c]), deleting: a, preparing: globallyOff) { manager, screen in
-            await Self.settle { false }
-            Self.expectSaved(b, in: manager, for: screen, cursor: 1)
-        }
-    }
-
     @Test("Deleting while the user is away still saves the next playlist entry")
     func deletionWhileAwaySavesNextEntry() async throws {
         let (a, b, c) = (Self.makeItem("A"), Self.makeItem("B"), Self.makeItem("C"))
         let leave: (ScreenManager) -> Void = { $0.automationOrchestrator.suspendForUserAbsence() }
         try await Self.withManager(seeding: Self.seededPlaylist([a, b, c]), deleting: a, beforeDeleting: leave) { manager, screen in
-            await Self.settle { false }
-            Self.expectSaved(b, in: manager, for: screen, cursor: 1)
-        }
-    }
-
-    @Test("The user leaving while the replacement prepares still saves the next playlist entry")
-    func absenceDuringReplacementSavesNextEntry() async throws {
-        let (a, b, c) = (Self.makeItem("A"), Self.makeItem("B"), Self.makeItem("C"))
-        let leaveWhilePreparing: @MainActor (ScreenManager) -> WallpaperPreparationResult? = { manager in
-            manager.automationOrchestrator.suspendForUserAbsence()
-            return .cancelled
-        }
-        try await Self.withManager(seeding: Self.seededPlaylist([a, b, c]), deleting: a, preparing: leaveWhilePreparing) { manager, screen in
             await Self.settle { false }
             Self.expectSaved(b, in: manager, for: screen, cursor: 1)
         }

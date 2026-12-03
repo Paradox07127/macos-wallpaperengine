@@ -94,8 +94,6 @@ custom_rules:
     regex: '\.font\(\.custom\('
     message: "Custom fonts are banned on Text/Label — use DesignTokens.Typography (DESIGN.md rule 1)"
     severity: warning
-  # W0 (HIG UI-consistency program, 2026-08-31): token-bypass + wrapper-bypass
-  # guards. Run scripts/check_ui_lint_probes.py after editing this section.
   # NOTE: standalone SF Symbol sizing remains exempt. The Text/Label rule
   # above only catches simple explicit modifier chains, not arbitrary expressions.
   token_bypass_literal_color:

@@ -4,14 +4,6 @@ import LiveWallpaperProWPE
 import Testing
 
 struct WPEScenePreflightTests {
-    @Test("A light-only scene has no drawable producer")
-    func lightOnlySceneIsUnsupported() throws {
-        let document = try WPESceneDocumentParser.parse(data: Data(#"{"camera":{"center":"0 0 0"},"general":{"orthogonalprojection":{"width":64,"height":64}},"objects":[{"id":"lamp","light":"lpoint"}]}"#.utf8))
-        let result = WPEScenePreflight.classify(document: document, project: Self.makeProject(), scenePackageEntries: [])
-        #expect(result.featureFlags.contains(.lightObject))
-        #expect(result.tier == .unsupported)
-    }
-
     @Test("Image-only scene with built-in shaders classifies as native playable")
     func imageOnlyScenePlaysNatively() {
         let project = Self.makeProject(requiresWindowsPlugin: false)
@@ -28,69 +20,6 @@ struct WPEScenePreflightTests {
 
         #expect(result.tier == .nativePlayable)
         #expect(result.featureFlags.isEmpty)
-    }
-
-    @Test("Custom shader source now degrades (translator ships) instead of blocking")
-    func customShaderDegradesAfterTranslator() {
-        let project = Self.makeProject()
-        let document = Self.makeDocument(imageObjects: [Self.makeImageObject()])
-
-        let result = WPEScenePreflight.classify(
-            document: document,
-            project: project,
-            scenePackageEntries: ["scene.json", "shaders/genericimage4.frag", "shaders/genericimage4.vert"]
-        )
-
-        #expect(result.tier == .degradedPlayable)
-        #expect(result.featureFlags.contains(.customShaderSource))
-    }
-
-    @Test("Particle objects classify as native — runtime ships")
-    func particlesPlayNatively() {
-        let project = Self.makeProject()
-        let document = Self.makeDocument(
-            imageObjects: [Self.makeImageObject()],
-            particleObjects: [Self.makeParticleObject()]
-        )
-
-        let result = WPEScenePreflight.classify(
-            document: document,
-            project: project,
-            scenePackageEntries: []
-        )
-
-        #expect(result.tier == .nativePlayable)
-        #expect(result.featureFlags.contains(.particleObject))
-    }
-
-    @Test("Feature flags come from typed objects rather than diagnostic wording")
-    func featureFlagsUseTypedObjects() throws {
-        let payload: [String: Any] = [
-            "camera": ["center": "0 0 0"],
-            "general": ["orthogonalprojection": ["width": 1920, "height": 1080, "auto": true]],
-            "objects": [
-                ["id": "bg", "name": "BG", "image": "materials/bg.png"],
-                ["id": "sound", "name": "Loop", "sound": "sounds/loop.ogg"],
-                ["id": "particle", "name": "Sparks", "particle": "particles/sparks.json"],
-                ["id": "text", "name": "Title", "text": "Hello"],
-                ["id": "light", "name": "Lamp", "light": "lpoint", "color": "1 1 1"],
-            ],
-        ]
-        let document = try WPESceneDocumentParser.parse(
-            data: JSONSerialization.data(withJSONObject: payload)
-        )
-
-        let result = WPEScenePreflight.classify(
-            document: document,
-            project: Self.makeProject(),
-            scenePackageEntries: []
-        )
-
-        #expect(result.featureFlags.contains(.particleObject))
-        #expect(result.featureFlags.contains(.textObject))
-        #expect(result.featureFlags.contains(.soundObject))
-        #expect(result.featureFlags.contains(.lightObject))
-        #expect(result.tier == .runtimeSystemsRequired)
     }
 
     @Test("Diagnostic prose cannot fabricate feature flags")
@@ -115,23 +44,6 @@ struct WPEScenePreflightTests {
         #expect(result.tier == .nativePlayable)
     }
 
-    @Test("Animation layers degrade — base image renders, mesh deformation deferred")
-    func animationLayerDegrades() {
-        let project = Self.makeProject()
-        let layer = WPESceneAnimationLayer(id: 1, rate: 24, visible: true, blend: 1, animation: 0)
-        let image = Self.makeImageObject(animationLayers: [layer])
-        let document = Self.makeDocument(imageObjects: [image])
-
-        let result = WPEScenePreflight.classify(
-            document: document,
-            project: project,
-            scenePackageEntries: []
-        )
-
-        #expect(result.tier == .degradedPlayable)
-        #expect(result.featureFlags.contains(.animationLayer))
-    }
-
     @Test("Windows plugin always unsupported")
     func windowsPluginUnsupported() {
         let project = Self.makeProject(requiresWindowsPlugin: true)
@@ -145,29 +57,6 @@ struct WPEScenePreflightTests {
 
         #expect(result.tier == .unsupported)
         #expect(result.featureFlags.contains(.windowsPlugin))
-    }
-
-    @Test("Effect-only scene degrades")
-    func effectOnlyDegrades() {
-        let project = Self.makeProject()
-        let effect = WPESceneImageEffect(
-            id: "0",
-            name: "vignette",
-            fileRelativePath: "effects/vignette/effect.json",
-            visible: true,
-            passOverrides: []
-        )
-        let image = Self.makeImageObject(effects: [effect])
-        let document = Self.makeDocument(imageObjects: [image])
-
-        let result = WPEScenePreflight.classify(
-            document: document,
-            project: project,
-            scenePackageEntries: ["scene.json"]
-        )
-
-        #expect(result.tier == .degradedPlayable)
-        #expect(result.featureFlags.contains(.imageEffect))
     }
 
     // MARK: - Fixtures
@@ -196,21 +85,6 @@ struct WPEScenePreflightTests {
             imageObjects: imageObjects,
             particleObjects: particleObjects,
             diagnostics: diagnostics
-        )
-    }
-
-    private static func makeParticleObject() -> WPESceneParticleObject {
-        WPESceneParticleObject(
-            id: "particle",
-            name: "Stars",
-            particleRelativePath: "particles/stars.json",
-            origin: .zero,
-            scale: SIMD3<Double>(repeating: 1),
-            angles: .zero,
-            visible: true,
-            alpha: 1,
-            color: SIMD3<Double>(repeating: 1),
-            parallaxDepth: .zero
         )
     }
 

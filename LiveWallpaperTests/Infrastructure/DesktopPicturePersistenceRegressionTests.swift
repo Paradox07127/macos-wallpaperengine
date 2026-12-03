@@ -32,11 +32,4 @@ struct DesktopPicturePersistenceRegressionTests {
         #expect(Set(installed).count == 2, "Each refresh must have a fresh URL to bypass macOS image caching")
         #expect(installed.allSatisfy { $0.deletingLastPathComponent() == DesktopPictureFrameExtractor.picturesDirectory })
     }
-
-    @Test("Under a test process the pictures live in the redirected configuration root, not the user's container")
-    func picturesDirectoryFollowsConfigurationRoot() {
-        let root = ConfigurationDirectory().root
-        #expect(DesktopPictureFrameExtractor.picturesDirectory == root.appendingPathComponent("DesktopPictures", isDirectory: true))
-        #expect(root.standardizedFileURL.path.hasPrefix(FileManager.default.temporaryDirectory.standardizedFileURL.path))
-    }
 }

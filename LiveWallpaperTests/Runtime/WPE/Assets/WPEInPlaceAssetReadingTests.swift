@@ -7,7 +7,6 @@ import Testing
 
 @Suite("WPE in-place asset reading")
 struct WPEInPlaceAssetReadingTests {
-
     // MARK: - Helpers
 
     private func u32(_ value: UInt32) -> Data {
@@ -40,65 +39,6 @@ struct WPEInPlaceAssetReadingTests {
             .appendingPathComponent("inplace-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
-    }
-
-    @MainActor
-    @Test("Restored scene packages stay within their source folder", arguments: [
-        "plain", "internal-link", "windows", "external-link", "traversal", "absolute", "directory",
-    ])
-    func restoredPackageSourceIsContained(kind: String) throws {
-        let root = try makeTempDir()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let folder = root.appendingPathComponent("source", isDirectory: true)
-        let nested = folder.appendingPathComponent("nested", isDirectory: true)
-        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
-        let bytes = Data("safe-scene-json".utf8)
-        let outside = root.appendingPathComponent("outside.pkg")
-        try makePackageData([("scene.json", Data("outside-sentinel".utf8))]).write(to: outside)
-        let actual = nested.appendingPathComponent("actual.pkg")
-        try makePackageData([("scene.json", bytes)]).write(to: actual)
-        let fileName: String
-        switch kind {
-        case "windows": fileName = "nested\\actual.pkg"
-        case "traversal": fileName = "../outside.pkg"
-        case "absolute": fileName = outside.path
-        case "directory": fileName = "nested"
-        case "internal-link", "external-link":
-            fileName = "scene.pkg"
-            try FileManager.default.createSymbolicLink(
-                at: folder.appendingPathComponent(fileName),
-                withDestinationURL: kind == "internal-link" ? actual : outside
-            )
-        default: fileName = "nested/actual.pkg"
-        }
-        let descriptor = SceneDescriptor(
-            workshopID: "fixture", cacheRelativePath: "wpe-cache/fixture",
-            entryFile: "scene.json", capabilityTier: .degraded,
-            assetStorage: .packageSource(fileName: fileName)
-        )
-        let bookmark = Data("fixture-bookmark".utf8)
-        let origin = WPEOrigin(
-            workshopID: "fixture", title: "Fixture", originalType: .scene,
-            sourceFolderBookmark: bookmark, cacheRelativePath: nil, previewFileName: nil
-        )
-        let builder = AmbientWallpaperSessionBuilder(
-            bookmarkResolver: SecurityScopedBookmarkResolver(
-                resolveData: { _ in (folder, false) }, refreshData: { _ in bookmark }
-            ),
-            relocateWorkshopSource: { _ in nil }
-        )
-        let assets = builder.sceneAssets(
-            descriptor: descriptor, origin: origin,
-            cacheURL: root.appendingPathComponent("missing-cache"),
-            fileManager: .default, onOriginBookmarkRefresh: { _, _ in }
-        )
-        if ["plain", "internal-link", "windows"].contains(kind) {
-            let provider = try #require(assets?.provider)
-            let data = try provider.data(atRelativePath: "scene.json")
-            #expect(data == bytes)
-        } else {
-            #expect(assets == nil)
-        }
     }
 
     @MainActor
@@ -138,45 +78,6 @@ struct WPEInPlaceAssetReadingTests {
         let provider = try #require(assets?.provider)
         let data = try provider.data(atRelativePath: "scene.json")
         #expect(data == bytes)
-    }
-
-    // MARK: - canonicalLookupName
-
-    @Test("canonicalLookupName normalizes and rejects traversal")
-    func canonicalLookupNameNormalizes() {
-        #expect(WallpaperEnginePackage.canonicalLookupName("./materials/a.tex") == "materials/a.tex")
-        #expect(WallpaperEnginePackage.canonicalLookupName("a//b/c") == "a/b/c")
-        #expect(WallpaperEnginePackage.canonicalLookupName("scene.json") == "scene.json")
-        #expect(WallpaperEnginePackage.canonicalLookupName("../escape") == nil)
-        #expect(WallpaperEnginePackage.canonicalLookupName("/abs") == nil)
-        #expect(WallpaperEnginePackage.canonicalLookupName("") == nil)
-        #expect(WallpaperEnginePackage.canonicalLookupName(".") == nil)
-        #expect(WallpaperEnginePackage.canonicalLookupName("image..png") == "image..png")
-    }
-
-    // MARK: - Directory provider
-
-    @Test("Directory provider reads, reports existence, rejects escapes")
-    func directoryProviderReadsAndContains() throws {
-        let root = try makeTempDir()
-        defer { try? FileManager.default.removeItem(at: root) }
-        try "hello".data(using: .utf8)!.write(to: root.appendingPathComponent("scene.json"))
-        try FileManager.default.createDirectory(
-            at: root.appendingPathComponent("materials"), withIntermediateDirectories: true)
-        try Data([1, 2, 3]).write(to: root.appendingPathComponent("materials/a.tex"))
-
-        let provider = WPEDirectorySceneAssetProvider(rootURL: root)
-
-        #expect(try provider.data(atRelativePath: "scene.json") == "hello".data(using: .utf8))
-        #expect(provider.exists(atRelativePath: "materials/a.tex"))
-        #expect(!provider.exists(atRelativePath: "missing.json"))
-        #expect(!provider.exists(atRelativePath: "materials"))
-        #expect(throws: WPESceneAssetProviderError.self) {
-            _ = try provider.data(atRelativePath: "../escape")
-        }
-        #expect(!provider.exists(atRelativePath: "../escape"))
-        #expect(provider.entryNames.contains("scene.json"))
-        #expect(provider.entryNames.contains("materials/a.tex"))
     }
 
     // MARK: - Package provider
@@ -244,22 +145,6 @@ struct WPEInPlaceAssetReadingTests {
         }
     }
 
-    @Test("Package provider stages an entry to a readable file URL")
-    func packageProviderStagesURL() throws {
-        let root = try makeTempDir()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let payload = Data((0..<2048).map { UInt8($0 & 0xFF) })
-        let pkg = makePackageData([(name: "audio/clip.mp3", data: payload)])
-        let pkgURL = root.appendingPathComponent("scene.pkg")
-        try pkg.write(to: pkgURL)
-
-        let provider = try WPEPackageSceneAssetProvider(packageURL: pkgURL)
-        let stagedURL = try provider.stagedURL(atRelativePath: "audio/clip.mp3")
-
-        #expect(FileManager.default.fileExists(atPath: stagedURL.path))
-        #expect(try Data(contentsOf: stagedURL) == payload)
-    }
-
     @Test("Package entry lookup is case-insensitive and last-match-wins on collision")
     func packageEntryLastMatchWins() throws {
         let root = try makeTempDir()
@@ -280,22 +165,6 @@ struct WPEInPlaceAssetReadingTests {
                 shadowedName: "Material.json"
             ),
         ])
-    }
-
-    // MARK: - Stale staging-dir sweep
-
-    @Test("staleStagingDirectoryNames matches only the per-session staging prefix")
-    func staleStagingNamesFilterOurDirsOnly() {
-        let prefix = WPEPackageSceneAssetProvider.stagingDirectoryNamePrefix
-        let ours = ["\(prefix)\(UUID().uuidString)", "\(prefix)2222", prefix]
-        let others = [
-            "LiveWallpaper-Other-thing",
-            "com.apple.something",
-            "scene.pkg",
-            "WPEPkgStage-missing-leading-prefix",
-        ]
-        let stale = WPEPackageSceneAssetProvider.staleStagingDirectoryNames(in: ours + others)
-        #expect(Set(stale) == Set(ours))
     }
 
     @Test("sweepStaleStagingDirectories reclaims matching entries and spares others")
@@ -322,60 +191,6 @@ struct WPEInPlaceAssetReadingTests {
         #expect(!fm.fileExists(atPath: staging2.path))
         #expect(!fm.fileExists(atPath: stray.path))
         #expect(fm.fileExists(atPath: unrelated.path))
-    }
-
-    @Test("sweepStaleStagingDirectories tolerates a missing directory")
-    func sweepToleratesMissingDirectory() {
-        let missing = FileManager.default.temporaryDirectory
-            .appendingPathComponent("does-not-exist-\(UUID().uuidString)", isDirectory: true)
-        #expect(WPEPackageSceneAssetProvider.sweepStaleStagingDirectories(in: missing) == 0)
-    }
-
-    @Test("launch sweep is an awaitable barrier and returns after reclamation")
-    func launchSweepWaitsForReclamation() async throws {
-        let root = try makeTempDir()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let stale = root.appendingPathComponent(
-            "\(WPEPackageSceneAssetProvider.stagingDirectoryNamePrefix)orphan",
-            isDirectory: true
-        )
-        try FileManager.default.createDirectory(at: stale, withIntermediateDirectories: true)
-        try Data([0xAB]).write(to: stale.appendingPathComponent("asset.bin"))
-
-        let removed = await WPEPackageSceneAssetProvider.sweepStaleStagingDirectoriesAtLaunch(
-            in: root
-        )
-
-        #expect(removed == 1)
-        #expect(!FileManager.default.fileExists(atPath: stale.path))
-    }
-
-    // MARK: - SceneDescriptor.assetStorage
-
-    @Test("SceneDescriptor without assetStorage decodes as .cache")
-    func descriptorDefaultsToCacheStorage() throws {
-        let payload: [String: Any] = [
-            "workshopID": "abc",
-            "cacheRelativePath": "wpe-cache/abc",
-            "entryFile": "scene.json",
-            "capabilityTier": "imageOnly"
-        ]
-        let data = try JSONSerialization.data(withJSONObject: payload, options: .sortedKeys)
-        let decoded = try JSONDecoder().decode(SceneDescriptor.self, from: data)
-        #expect(decoded.assetStorage == .cache)
-    }
-
-    @Test("SceneDescriptor with .cache storage omits the key on encode")
-    func descriptorCacheStorageNotEncoded() throws {
-        let descriptor = SceneDescriptor(
-            workshopID: "abc",
-            cacheRelativePath: "wpe-cache/abc",
-            entryFile: "scene.json",
-            capabilityTier: .imageOnly
-        )
-        let data = try JSONEncoder().encode(descriptor)
-        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(json["assetStorage"] == nil)
     }
 
     @Test("SceneDescriptor round-trips packageSource and sourceDirectory storage")

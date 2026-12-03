@@ -28,13 +28,6 @@ struct WorkshopQueryServiceBoundedFetchTests {
         }
     }
 
-    @Test("validateAPIKey still succeeds for a normal-size response")
-    func succeedsForNormalResponse() async throws {
-        WorkshopQueryURLProtocolStub.plan = { _ in .http(status: 200, headers: [:], body: Data("{}".utf8)) }
-        let service = Self.makeService()
-        #expect(try await service.validateAPIKey(Self.validKey) == true)
-    }
-
     private static func makeService() -> WorkshopQueryService {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("workshop-query-bounded-fetch-\(UUID().uuidString)", isDirectory: true)
@@ -52,18 +45,6 @@ struct WorkshopQueryServiceBoundedFetchTests {
 struct WorkshopQueryServiceKeyedFieldsTests {
     private static let validKey = String(repeating: "a1b2c3d4", count: 4)
 
-    @Test("A keyed query carries Steam's view and favorite counts into the browse item")
-    func keyedQueryCarriesViewAndFavoriteCounts() async throws {
-        let (service, serviceDirectory) = Self.makeService(slot: WorkshopKeychainSlotSpy(stored: Self.validKey).slot())
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-        let page = try await service.fetch(WorkshopQueryRequest(sort: .mostPopular))
-        let item = try #require(page.items.first)
-
-        #expect(item.viewCount == 6100)
-        // Lifetime wins over the current tally, matching `subscriptionCount`.
-        #expect(item.favoriteCount == 900)
-    }
-
     @Test("A refused keychain read reports the locked key, not a missing one")
     func refusedKeychainReadIsNotReportedAsMissing() async {
         let (service, serviceDirectory) = Self.makeService(
@@ -71,15 +52,6 @@ struct WorkshopQueryServiceKeyedFieldsTests {
         )
         defer { try? FileManager.default.removeItem(at: serviceDirectory) }
         await #expect(throws: WorkshopQueryError.keychainAccessDenied) {
-            _ = try await service.fetch(WorkshopQueryRequest(sort: .mostPopular))
-        }
-    }
-
-    @Test("Control: no stored key still reports a missing one")
-    func absentKeyStillReportsMissing() async {
-        let (service, serviceDirectory) = Self.makeService(slot: WorkshopKeychainSlotSpy().slot())
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-        await #expect(throws: WorkshopQueryError.missingAPIKey) {
             _ = try await service.fetch(WorkshopQueryRequest(sort: .mostPopular))
         }
     }

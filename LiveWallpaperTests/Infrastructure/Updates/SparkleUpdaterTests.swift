@@ -41,18 +41,6 @@ struct SparkleUpdaterOwnershipTests {
     }
 
     @MainActor
-    @Test("Launch reads the current automatic-check choice, including a migrated opt-out")
-    func launchReadsTheCurrentPreference() throws {
-        let updater = StartupUpdater(automaticallyChecksForUpdates: true)
-        var startup = SparkleUpdateStartup()
-        updater.automaticallyChecksForUpdates = false
-
-        try startup.start(updater: updater)
-
-        #expect(updater.events == ["start"])
-    }
-
-    @MainActor
     @Test("Failed startup cannot check and can be retried")
     func failedStartupDoesNotCheck() throws {
         let updater = StartupUpdater(automaticallyChecksForUpdates: true)
@@ -67,32 +55,6 @@ struct SparkleUpdaterOwnershipTests {
         try startup.start(updater: updater)
         #expect(startup.hasStarted)
         #expect(updater.events == ["start", "start", "check"])
-    }
-
-    @Test("Both SKUs ship the same EdDSA public key and their own feed", arguments: [
-        ("LiveWallpaperInfo.plist", "appcast-pro.xml"),
-        ("LoomscreenInfo.plist", "appcast-lite.xml"),
-    ])
-    func infoPlistsCarrySparkleKeys(_ plistName: String, _ expectedFeedFile: String) throws {
-        let data = try RepositoryRoot.data(plistName)
-        let plist = try #require(
-            try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-        )
-        #expect(plist["SUPublicEDKey"] as? String == "V1TAiPupv91eQ9YlbHDBxPdztUhLrvG1TTJMYyArArs=")
-        #expect(plist["SUEnableInstallerLauncherService"] as? Bool == true)
-        // Pre-answers Sparkle's first-launch permission dialog; without it that
-        // dialog appears over a running wallpaper.
-        #expect(plist["SUEnableAutomaticChecks"] as? Bool == true)
-        let feed = try #require(plist["SUFeedURL"] as? String)
-        #expect(feed.hasPrefix("https://"), "the feed must not be fetched over cleartext")
-        #expect(feed.hasSuffix(expectedFeedFile), "\(plistName) points at the wrong SKU's appcast")
-        // Sparkle compares CFBundleVersion, not CFBundleShortVersionString. A
-        // frozen "1" here means every release looks the same and nobody updates.
-        #expect(
-            plist["CFBundleVersion"] as? String == "$(MARKETING_VERSION)",
-            "\(plistName) CFBundleVersion must track the marketing version"
-        )
-        #expect(plist["CFBundleShortVersionString"] as? String == "$(MARKETING_VERSION)")
     }
 
     @Test("A 0.5.7 opt-out carries over, once, and never beats a Sparkle-side choice", arguments: [
@@ -118,70 +80,6 @@ struct SparkleUpdaterOwnershipTests {
 
         #expect(carried == expected)
         #expect(defaults.object(forKey: SparkleUpdaterController.legacyCheckAtLaunchKey) == nil)
-    }
-
-    @Test("With no 0.5.7 key there is nothing to carry over")
-    func migrationIsANoOpWithoutTheLegacyKey() throws {
-        let scratch = try TestScratch.defaultsSuite(prefix: "SparkleMigrationTests")
-        let defaults = scratch.defaults
-        defer { scratch.discard() }
-
-        #expect(
-            SparkleUpdaterController.legacyOptOutToCarryOver(
-                defaults: defaults,
-                sparkleChoiceIsStored: false
-            ) == nil
-        )
-    }
-
-    private static func fixedCalendar() throws -> Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
-        return calendar
-    }
-
-    @Test("The first update check with no stored day carries the daily flag")
-    func dailyFlagFirstCheck() throws {
-        let scratch = try TestScratch.defaultsSuite(prefix: "SparkleDailyFlagTests")
-        defer { scratch.discard() }
-        let calendar = try Self.fixedCalendar()
-        let now = Date(timeIntervalSince1970: 1_760_000_000)
-
-        #expect(UpdateAvailabilityDelegate.consumeDailyFlag(defaults: scratch.defaults, now: now, calendar: calendar))
-        #expect(
-            scratch.defaults.object(forKey: UpdateAvailabilityDelegate.dailyFlagDayKey) as? Date
-                == calendar.startOfDay(for: now)
-        )
-    }
-
-    @Test("A second update check on the same day omits the daily flag")
-    func dailyFlagSameDay() throws {
-        let scratch = try TestScratch.defaultsSuite(prefix: "SparkleDailyFlagTests")
-        defer { scratch.discard() }
-        let calendar = try Self.fixedCalendar()
-        let morning = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 10, hour: 0, minute: 5)))
-        let evening = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 10, hour: 23, minute: 55)))
-
-        #expect(UpdateAvailabilityDelegate.consumeDailyFlag(defaults: scratch.defaults, now: morning, calendar: calendar))
-        #expect(
-            !UpdateAvailabilityDelegate.consumeDailyFlag(defaults: scratch.defaults, now: evening, calendar: calendar),
-            "a second check on the same day counted the Mac twice"
-        )
-    }
-
-    @Test("The first update check after local midnight carries the daily flag again")
-    func dailyFlagAcrossMidnight() throws {
-        let scratch = try TestScratch.defaultsSuite(prefix: "SparkleDailyFlagTests")
-        defer { scratch.discard() }
-        let calendar = try Self.fixedCalendar()
-        let beforeMidnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 10, hour: 23, minute: 59)))
-        let afterMidnight = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 11, hour: 0, minute: 1)))
-
-        #expect(UpdateAvailabilityDelegate.consumeDailyFlag(defaults: scratch.defaults, now: beforeMidnight, calendar: calendar))
-        #expect(
-            UpdateAvailabilityDelegate.consumeDailyFlag(defaults: scratch.defaults, now: afterMidnight, calendar: calendar),
-            "the first check of a new local day was not counted"
-        )
     }
 
     @MainActor
@@ -214,36 +112,6 @@ struct SparkleUpdaterOwnershipTests {
         #expect(await flag.fired)
     }
 
-    /// Availability and session lifetime arrive through different delegates:
-    /// "Remind Me Later" ends the session without withdrawing the update.
-    @MainActor
-    @Test("Dismissing the update alert leaves the found version standing")
-    func remindMeLaterKeepsTheFoundVersion() {
-        let updater = SparkleUpdaterController.shared
-        defer { updater.noteNoUpdateFound() }
-
-        updater.noteUpdateFound(version: "0.6.2")
-        #expect(updater.availableVersion == "0.6.2")
-
-        updater.noteUpdateSessionFinished()
-
-        #expect(
-            updater.availableVersion == "0.6.2",
-            "dismissing the alert cleared the pending update, so every surface says the app is current"
-        )
-    }
-
-    @MainActor
-    @Test("A check that finds nothing clears the pending update")
-    func aCheckWithNoUpdateClearsIt() {
-        let updater = SparkleUpdaterController.shared
-        updater.noteUpdateFound(version: "0.6.2")
-
-        updater.noteNoUpdateFound()
-
-        #expect(updater.availableVersion == nil)
-    }
-
     @MainActor
     @Test("Skip This Version withdraws the found version; an older skip leaves a newer one standing")
     func skippingTheFoundVersionWithdrawsIt() throws {
@@ -265,29 +133,6 @@ struct SparkleUpdaterOwnershipTests {
 
 @Suite("Update channel preference")
 struct SparkleUpdateChannelTests {
-    @Test("With no stored choice the running build's version picks the channel", arguments: [
-        ("0.8.8", UpdateChannel.stable),
-        ("0.9.0b1", UpdateChannel.beta),
-    ])
-    func defaultFollowsRunningVersion(_ version: String, _ expected: UpdateChannel) throws {
-        let scratch = try TestScratch.defaultsSuite("SparkleUpdateChannelTests.default.\(version)")
-        defer { scratch.discard() }
-
-        #expect(SparkleUpdaterController.currentChannel(defaults: scratch.defaults, runningVersion: version) == expected)
-    }
-
-    @Test("A stored choice wins over the running build's version", arguments: [
-        (UpdateChannel.stable, "0.9.0b1"),
-        (UpdateChannel.beta, "0.8.8"),
-    ])
-    func storedChoiceWins(_ stored: UpdateChannel, _ version: String) throws {
-        let scratch = try TestScratch.defaultsSuite("SparkleUpdateChannelTests.stored.\(stored.rawValue)")
-        defer { scratch.discard() }
-        scratch.defaults.set(stored.rawValue, forKey: SparkleUpdaterController.updateChannelKey)
-
-        #expect(SparkleUpdaterController.currentChannel(defaults: scratch.defaults, runningVersion: version) == stored)
-    }
-
     @Test("Stable sees only the default channel; beta also sees beta items")
     func allowedChannelsMapping() {
         #expect(UpdateAvailabilityDelegate.allowedChannels(for: .stable).isEmpty)

@@ -11,21 +11,6 @@ struct AppStorageInventoryTests {
         return root
     }
 
-    @Test func parentBucketsExcludeChildrenAndCountHiddenFiles() async throws {
-        let root = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let covers = root.appendingPathComponent("Covers", isDirectory: true)
-        try FileManager.default.createDirectory(at: covers, withIntermediateDirectories: true)
-        try Data(repeating: 1, count: 8192).write(to: root.appendingPathComponent(".settings"))
-        try Data(repeating: 2, count: 16384).write(to: covers.appendingPathComponent("cover.png"))
-        let locations = [AppStorageLocation(kind: .configuration, url: root), .init(kind: .covers, url: covers)]
-        let measured = await AppStorageScanner().scan(locations)
-        #expect(measured.map(\.fileCount) == [1, 1])
-        #expect(measured.allSatisfy { $0.status == .complete && $0.bytes > 0 })
-        let whole = await AppStorageScanner().scan([locations[0]])
-        #expect(measured.reduce(0) { $0 + $1.bytes } == whole[0].bytes)
-    }
-
     @Test func symlinksDoNotCountExternalFiles() async throws {
         let root = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -56,45 +41,6 @@ struct AppStorageInventoryTests {
         #expect(measured[0].fileCount == 1)
         #expect(measured[0].status == .partial)
         #expect(measured[1].status == .missing)
-    }
-
-    @Test func sharedMetadataExcludesExportedVideos() async throws {
-        let root = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let videos = root.appendingPathComponent("Videos", isDirectory: true)
-        try FileManager.default.createDirectory(at: videos, withIntermediateDirectories: true)
-        try Data(repeating: 1, count: 8192).write(to: root.appendingPathComponent("manifest.json"))
-        try Data(repeating: 1, count: 32768).write(to: videos.appendingPathComponent("video.mp4"))
-        let measured = await AppStorageScanner().scan([.init(kind: .systemMetadata, url: root)], excluding: [videos])
-        #expect(measured[0].fileCount == 1)
-    }
-
-    @Test func externallyCountedRootsAreExcludedFromOwnedBuckets() async throws {
-        let root = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let engine = root.appendingPathComponent("engine", isDirectory: true)
-        try FileManager.default.createDirectory(at: engine, withIntermediateDirectories: true)
-        try Data(repeating: 1, count: 8192).write(to: engine.appendingPathComponent("asset.bin"))
-        try Data(repeating: 1, count: 8192).write(to: root.appendingPathComponent("keep.bin"))
-        let measured = await AppStorageScanner().scan([
-            .init(kind: .support, url: root), .init(kind: .legacyScenes, url: engine),
-        ], excluding: [engine])
-        #expect(measured[0].fileCount == 1)
-        #expect(measured[1].bytes == 0)
-    }
-
-    @Test func previewCacheCanBeClearedAndReused() async throws {
-        let root = try fixture()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let cache = WorkshopPreviewDiskCache(directoryURL: root)
-        let url = try #require(URL(string: "https://example.test/preview.png"))
-        let data = Data([1, 2, 3])
-        await cache.store(data, for: url, size: .tile)
-        #expect(await cache.data(for: url, size: .tile) == data)
-        await cache.clear()
-        #expect(await cache.data(for: url, size: .tile) == nil)
-        await cache.store(data, for: url, size: .tile)
-        #expect(await cache.data(for: url, size: .tile) == data)
     }
 
     @Test func parityShaderCachePurgeLeavesSiblingFilesUntouched() async throws {

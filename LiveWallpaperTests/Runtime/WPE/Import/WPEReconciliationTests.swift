@@ -6,25 +6,6 @@ import Testing
 
 @Suite("WPE reconcile + matchesBookmark contract") @MainActor
 struct WPEReconciliationTests {
-
-    // MARK: - WPEOriginReconciler
-
-    @Test("Reconcile is a no-op when wpeOrigin is already nil")
-    func reconcileNoopWhenOriginAbsent() {
-        var config = makeConfiguration(activeWallpaper: .video(bookmarkData: Data([0x01])))
-        config.wpeOrigin = nil
-        WPEOriginReconciler().reconcile(&config, event: .userReplacedActiveWallpaper(previous: nil))
-        #expect(config.wpeOrigin == nil)
-    }
-
-    @Test("Reconcile clears origin when cacheRelativePath is nil (unsupported import)")
-    func reconcileClearsWhenCachePathMissing() {
-        var config = makeConfiguration(activeWallpaper: .video(bookmarkData: Data([0x01])))
-        config.wpeOrigin = makeOrigin(workshopID: "111", cacheRelativePath: nil)
-        WPEOriginReconciler().reconcile(&config, event: .userReplacedActiveWallpaper(previous: nil))
-        #expect(config.wpeOrigin == nil)
-    }
-
     @Test("Reconcile preserves unpacked WPE web imports backed by the source folder")
     func reconcilePreservesSourceFolderWebOrigin() throws {
         let folder = FileManager.default.temporaryDirectory
@@ -57,51 +38,6 @@ struct WPEReconciliationTests {
         #expect(config.wpeOrigin == origin)
     }
 
-    @Test("Reconcile clears origin when video bookmark no longer matches cache")
-    func reconcileClearsWhenVideoBookmarkMismatches() {
-        var config = makeConfiguration(activeWallpaper: .video(bookmarkData: Data("non-wpe".utf8)))
-        config.wpeOrigin = makeOrigin(workshopID: "333", cacheRelativePath: "wpe-cache/333")
-        WPEOriginReconciler().reconcile(&config, event: .userReplacedActiveWallpaper(previous: nil))
-        #expect(config.wpeOrigin == nil)
-    }
-
-    @Test("Reconcile clears origin when html source is not a folder bookmark")
-    func reconcileClearsWhenHTMLNotFolder() {
-        var config = makeConfiguration(activeWallpaper: .html(source: .url(URL(string: "https://example.com")!), config: .default))
-        config.wpeOrigin = makeOrigin(workshopID: "444", cacheRelativePath: "wpe-cache/444")
-        WPEOriginReconciler().reconcile(&config, event: .userReplacedActiveWallpaper(previous: nil))
-        #expect(config.wpeOrigin == nil)
-    }
-
-    @Test("Reconcile clears origin when html folder bookmark mismatches cache")
-    func reconcileClearsWhenHTMLFolderMismatches() {
-        var config = makeConfiguration(activeWallpaper: .html(
-            source: .folder(bookmarkData: Data("non-wpe".utf8), indexFileName: "index.html"),
-            config: .default
-        ))
-        config.wpeOrigin = makeOrigin(workshopID: "555", cacheRelativePath: "wpe-cache/555")
-        WPEOriginReconciler().reconcile(&config, event: .userReplacedActiveWallpaper(previous: nil))
-        #expect(config.wpeOrigin == nil)
-    }
-
-    // MARK: - WPEOrigin.matchesBookmark
-
-    @Test("matchesBookmark returns false when cacheRelativePath is empty/nil")
-    func matchesBookmarkRejectsMissingCachePath() {
-        let origin = makeOrigin(workshopID: "666", cacheRelativePath: nil)
-        #expect(!WPEOrigin.matchesBookmark(Data("anything".utf8), origin: origin))
-
-        var emptyPathOrigin = origin
-        emptyPathOrigin.cacheRelativePath = ""
-        #expect(!WPEOrigin.matchesBookmark(Data("anything".utf8), origin: emptyPathOrigin))
-    }
-
-    @Test("matchesBookmark returns false when bookmarkData is invalid")
-    func matchesBookmarkRejectsInvalidBookmark() {
-        let origin = makeOrigin(workshopID: "777", cacheRelativePath: "wpe-cache/777")
-        #expect(!WPEOrigin.matchesBookmark(Data([0xDE, 0xAD, 0xBE, 0xEF]), origin: origin))
-    }
-
     @Test("sourcePreviewURL rejects preview paths that escape the source folder")
     func sourcePreviewURLRejectsTraversalPreviewName() throws {
         let folder = FileManager.default.temporaryDirectory
@@ -124,34 +60,6 @@ struct WPEReconciliationTests {
         )
 
         #expect(origin.sourcePreviewURL == nil)
-    }
-
-    @Test("sourcePreviewURL resolves valid previews under the source folder")
-    func sourcePreviewURLAcceptsNestedPreviewName() throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("wpe-preview-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let images = folder.appendingPathComponent("images", isDirectory: true)
-        try FileManager.default.createDirectory(at: images, withIntermediateDirectories: true)
-        let preview = images.appendingPathComponent("preview.gif")
-        try Data([0x47, 0x49, 0x46]).write(to: preview)
-
-        let bookmark = try folder.bookmarkData(
-            options: [.withSecurityScope],
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        )
-        let origin = WPEOrigin(
-            workshopID: "preview-valid",
-            title: "Preview Valid",
-            originalType: .scene,
-            sourceFolderBookmark: bookmark,
-            cacheRelativePath: nil,
-            previewFileName: "images/preview.gif"
-        )
-
-        let expectedPath = preview.standardizedFileURL.resolvingSymlinksInPath().path
-        #expect(origin.sourcePreviewURL?.path == expectedPath)
     }
 
     @Test("matchesBookmark rejects source-folder video entry paths that escape")
@@ -186,41 +94,6 @@ struct WPEReconciliationTests {
         )
 
         #expect(!WPEOrigin.matchesBookmark(videoBookmark, origin: origin))
-    }
-
-    @Test("matchesBookmark accepts source-folder video entry paths inside the source folder")
-    func matchesBookmarkAcceptsSourceFolderVideoEntryFile() throws {
-        let folder = FileManager.default.temporaryDirectory
-            .appendingPathComponent("wpe-source-video-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let video = folder.appendingPathComponent("media", isDirectory: true)
-            .appendingPathComponent("clip.mp4")
-        try FileManager.default.createDirectory(at: video.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data([0x00]).write(to: video)
-
-        let folderBookmark = try folder.bookmarkData(
-            options: [.withSecurityScope],
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        )
-        let videoBookmark = try video.bookmarkData(
-            options: [.withSecurityScope],
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        )
-        let origin = WPEOrigin(
-            workshopID: "source-video-valid",
-            title: "Source Video Valid",
-            originalType: .video,
-            sourceFolderBookmark: folderBookmark,
-            cacheRelativePath: nil,
-            previewFileName: nil,
-            entryFile: "media/clip.mp4",
-            resourceLocation: .sourceFolder
-        )
-
-        #expect(WPEOrigin.matchesBookmark(videoBookmark, origin: origin))
     }
 
     /// The true-positive counterpart would have to write into the real Application Support

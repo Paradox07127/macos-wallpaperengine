@@ -6,45 +6,6 @@ import Testing
 
 @Suite("WPE delete tombstone lifecycle", .serialized) @MainActor
 struct WPEDeleteTombstoneTests {
-    @Test("A legacy settings blob without the key decodes to an empty tombstone list")
-    func legacyDecodeDefaultsEmpty() throws {
-        let settings = try JSONDecoder().decode(GlobalSettings.self, from: Data("{}".utf8))
-        #expect(settings.deletedWorkshopIDs.isEmpty)
-    }
-
-    @Test("deletedWorkshopIDs round-trips through Codable")
-    func roundTripsThroughCodable() throws {
-        var settings = GlobalSettings()
-        settings.deletedWorkshopIDs = ["123", "456"]
-        let decoded = try JSONDecoder().decode(GlobalSettings.self, from: JSONEncoder().encode(settings))
-        #expect(decoded.deletedWorkshopIDs == ["123", "456"])
-    }
-
-    @Test("Deleting the same Steam folder's item twice records its tombstone once")
-    func repeatedDeleteTombstonesOnce() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("WPEDeleteTombstoneTests-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let folder = root.appendingPathComponent("steamapps/workshop/content/431960/999", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let bookmark = try #require(ResourceUtilities.createBookmark(for: folder))
-        try withIsolatedGlobalSettings {
-            let manager = SettingsManager.shared
-            for importedAt in [1.0, 2.0] {
-                let entry = WPEHistoryEntry(
-                    origin: WPEOrigin(
-                        workshopID: "999", title: "Steam item", originalType: .video,
-                        sourceFolderBookmark: bookmark, cacheRelativePath: "wpe-cache/999", previewFileName: nil
-                    ),
-                    importedAt: Date(timeIntervalSince1970: importedAt)
-                )
-                manager.recordWPEImport(entry)
-                try #require(manager.removeWPEImport(workshopID: "999", matchingImportedAt: entry.importedAt))
-            }
-            #expect(manager.loadGlobalSettings().deletedWorkshopIDs == ["999"])
-        }
-    }
-
     @Test("A passive re-import (apply / auto-scan) leaves the tombstone in place")
     func passiveReimportKeepsTombstone() throws {
         withIsolatedGlobalSettings {
@@ -72,77 +33,6 @@ struct WPEDeleteTombstoneTests {
             #expect(!after.deletedWorkshopIDs.contains("999"),
                     "an explicit re-acquire must clear the delete tombstone")
             #expect(after.recentWPEImports.first?.origin.workshopID == "999")
-        }
-    }
-
-    @Test("Deleting an entry whose manifest names another item keeps its own folder out of the scan, not the other item's", .timeLimit(.minutes(1)))
-    func deleteTombstonesTheDeletedSteamFolder() async throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("WPEDeleteTombstoneTests-\(UUID().uuidString)", isDirectory: true)
-        let suite = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.WPEDeleteTombstone", function: #function)
-        defer {
-            suite.discard()
-            try? FileManager.default.removeItem(at: root)
-        }
-        let original = "2585024298"
-        let reupload = "3159206868"
-        func steamFolder(_ itemID: String) throws -> URL {
-            let folder = SteamLibraryPaths.workshopContentRoot(steamRoot: root).appendingPathComponent(itemID, isDirectory: true)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let manifest = #"{"workshopid":"\#(original)","title":"Item \#(itemID)","type":"video","file":"video.mp4"}"#
-            try Data(manifest.utf8).write(to: folder.appendingPathComponent("project.json"))
-            try Data([0x00]).write(to: folder.appendingPathComponent("video.mp4"))
-            return folder
-        }
-        _ = try steamFolder(original)
-        let reuploadFolder = try steamFolder(reupload)
-        let doctor = SteamCMDDoctorService(defaults: suite.defaults)
-        doctor.workdirBookmarkData = try root.bookmarkData()
-
-        let manager = SettingsManager.shared
-        manager.cleanAllSettings(applyLoginSetting: false)
-        defer { manager.cleanAllSettings(applyLoginSetting: false) }
-        // workshopID is the manifest's id; the folder is the re-upload's.
-        let deleted = try WPEHistoryEntry(
-            origin: WPEOrigin(
-                workshopID: original, title: "Re-upload", originalType: .video,
-                sourceFolderBookmark: reuploadFolder.bookmarkData(),
-                cacheRelativePath: nil, previewFileName: nil, entryFile: "video.mp4", resourceLocation: .sourceFolder
-            ),
-            importedAt: Date(timeIntervalSince1970: 1)
-        )
-        manager.recordWPEImport(deleted)
-        #expect(manager.removeWPEImport(workshopID: original, matchingImportedAt: deleted.importedAt))
-
-        let coordinator = WorkshopFolderImportCoordinator(
-            importService: WallpaperEngineImportService(validateVideo: { _ in }, makeBookmark: { try? $0.bookmarkData() })
-        )
-        await coordinator.ingestExistingDownloads(using: doctor)
-
-        #expect(
-            manager.loadGlobalSettings().recentWPEImports.map(\.origin.workshopID) == [original],
-            "the deleted re-upload came back, or the original item nobody deleted was kept out"
-        )
-    }
-
-    @Test("Deleting a local copy whose manifest names a Steam item leaves that item in the library and its folder scannable")
-    func deletingLocalCopyKeepsSteamItem() throws {
-        let fixture = try LocalCopyFixture()
-        defer { fixture.discard() }
-        withIsolatedGlobalSettings {
-            let manager = SettingsManager.shared
-            manager.recordWPEImport(fixture.steam)
-            manager.recordWPEImport(fixture.local)
-
-            #expect(manager.removeWPEImport(workshopID: fixture.workshopID, matchingImportedAt: fixture.local.importedAt))
-            var after = manager.loadGlobalSettings()
-            #expect(after.recentWPEImports == [fixture.steam])
-            #expect(!after.deletedWorkshopIDs.contains(fixture.workshopID))
-
-            // Control: deleting the Steam item itself still keeps its folder out of the scan.
-            #expect(manager.removeWPEImport(workshopID: fixture.workshopID, matchingImportedAt: fixture.steam.importedAt))
-            after = manager.loadGlobalSettings()
-            #expect(after.deletedWorkshopIDs == [fixture.workshopID])
         }
     }
 

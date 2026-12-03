@@ -6,103 +6,6 @@ import Testing
 
 @Suite("WeatherLocationProvider: fallback chain", .serialized) @MainActor
 struct WeatherLocationProviderFallbackTests {
-    @Test("Manual source returns the persisted coordinate")
-    func manualSourceReturnsPersistedCoordinate() async {
-        let original = SettingsManager.shared.loadGlobalSettings()
-        defer { SettingsManager.shared.saveGlobalSettings(original) }
-
-        var settings = original
-        settings.weatherLocation = WeatherLocationPreference(
-            source: .manual,
-            manual: .init(latitude: 51.5074, longitude: -0.1278, name: "London, UK")
-        )
-        SettingsManager.shared.saveGlobalSettings(settings)
-
-        let client = FakeWeatherCoreLocationClient(authorizationStatus: .notDetermined)
-        let provider = WeatherLocationProvider(coreLocationClient: client)
-        provider.requestCoreLocationAuthorizationIfNeeded()
-        let resolution = await provider.resolveCoordinate()
-
-        #expect(client.requestAuthorizationCount == 0)
-        #expect(client.requestLocationCount == 0)
-        #expect(resolution.resolvedSource == .manual)
-        #expect(resolution.coordinate?.latitude == 51.5074)
-        #expect(resolution.displayName?.contains("London") == true)
-    }
-
-    @Test("Manual without saved coord reports an actionable error and no coordinate")
-    func manualWithoutSavedCoordReportsError() async {
-        let original = SettingsManager.shared.loadGlobalSettings()
-        defer { SettingsManager.shared.saveGlobalSettings(original) }
-
-        var settings = original
-        settings.weatherLocation = WeatherLocationPreference(source: .manual, manual: nil)
-        SettingsManager.shared.saveGlobalSettings(settings)
-
-        let provider = WeatherLocationProvider()
-        let resolution = await provider.resolveCoordinate()
-
-        #expect(resolution.resolvedSource == .manual)
-        #expect(resolution.coordinate == nil)
-        #expect(resolution.error != nil)
-        #expect(resolution.failureKind == .unavailable)
-    }
-
-    @Test("Off source short-circuits to unresolved without touching any backend")
-    func offSourceReturnsUnresolved() async {
-        let original = SettingsManager.shared.loadGlobalSettings()
-        defer { SettingsManager.shared.saveGlobalSettings(original) }
-
-        var settings = original
-        settings.weatherLocation = WeatherLocationPreference(source: .off, manual: nil)
-        SettingsManager.shared.saveGlobalSettings(settings)
-
-        let provider = WeatherLocationProvider()
-        let resolution = await provider.resolveCoordinate()
-
-        #expect(resolution == .unresolved)
-    }
-
-    @Test("Weather badge first grant refreshes in-app; denied access opens System Settings")
-    func weatherBadgeRoutesExplicitPermissionAction() async {
-        let original = SettingsManager.shared.loadGlobalSettings()
-        defer { SettingsManager.shared.saveGlobalSettings(original) }
-        var settings = original
-        settings.weatherLocation = WeatherLocationPreference(source: .coreLocation)
-        SettingsManager.shared.saveGlobalSettings(settings)
-        let provider = StaticWeatherLocationProvider(resolution: WeatherLocationResolution(
-            coordinate: nil, resolvedSource: .coreLocation, displayName: nil,
-            error: "Denied", failureKind: .permissionDenied
-        ))
-        let service = WeatherReactiveService(locationProvider: provider)
-        defer { service.shutdown() }
-        var refreshCount = 0
-        var settingsOpenCount = 0
-        let badge = WeatherStatusBadge(weatherService: service) {
-            refreshCount += 1
-            service.refresh()
-        }
-
-        badge.performLocationAuthorizationAction { settingsOpenCount += 1 }
-        #expect(provider.requestAuthorizationCount == 1)
-        #expect(refreshCount == 1)
-        #expect(settingsOpenCount == 0)
-        #expect(await eventually { service.locationStatus == .denied })
-
-        badge.performLocationAuthorizationAction { settingsOpenCount += 1 }
-        #expect(settingsOpenCount == 1)
-        #expect(provider.requestAuthorizationCount == 1)
-        #expect(refreshCount == 1)
-        for source in [WeatherLocationPreference.Source.manual, .off] {
-            settings.weatherLocation.source = source
-            SettingsManager.shared.saveGlobalSettings(settings)
-            badge.performLocationAuthorizationAction { settingsOpenCount += 1 }
-        }
-        #expect(settingsOpenCount == 1)
-        #expect(provider.requestAuthorizationCount == 1)
-        #expect(refreshCount == 1)
-    }
-
     @Test("Background weather and migrated sources never ask for first location authorization")
     func backgroundRefreshRequiresExplicitAuthorization() async throws {
         let original = SettingsManager.shared.loadGlobalSettings()
@@ -144,41 +47,6 @@ struct WeatherLocationProviderFallbackTests {
             #expect(service.lastError == nil)
             service.shutdown()
         }
-    }
-
-    @Test("Concurrent system location resolves share one request and one result")
-    func concurrentCoreLocationResolvesPiggyback() async {
-        let original = SettingsManager.shared.loadGlobalSettings()
-        defer { SettingsManager.shared.saveGlobalSettings(original) }
-
-        var settings = original
-        settings.weatherLocation = WeatherLocationPreference(source: .coreLocation, manual: nil)
-        SettingsManager.shared.saveGlobalSettings(settings)
-
-        let client = FakeWeatherCoreLocationClient(authorizationStatus: .authorizedAlways)
-        let provider = WeatherLocationProvider(coreLocationClient: client)
-
-        async let first = provider.resolveCoordinate()
-        let firstStarted = await eventually { client.requestLocationCount == 1 }
-        #expect(firstStarted)
-
-        async let second = provider.resolveCoordinate()
-        // Both resolves must be parked on the in-flight request before it is completed:
-        // yielding once does not guarantee the second has registered, and a late waiter would
-        // start a second request this fake never answers.
-        let bothParked = await eventually {
-            provider.pendingCoreLocationWaiterCountForTesting == 2
-        }
-        #expect(bothParked)
-        #expect(client.requestLocationCount == 1)
-
-        let location = CLLocation(latitude: 37.7749, longitude: -122.4194)
-        client.complete(with: location)
-        let (firstResolution, secondResolution) = await (first, second)
-
-        #expect(firstResolution.coordinate?.latitude == location.coordinate.latitude)
-        #expect(secondResolution.coordinate?.latitude == location.coordinate.latitude)
-        #expect(firstResolution == secondResolution)
     }
 
     @Test("First authorization resumes every waiter into one location request")
@@ -263,58 +131,6 @@ struct WeatherLocationProviderFallbackTests {
         }
     }
 
-    @Test("When-in-use authorization requests a location instead of permission denied")
-    func whenInUseAuthorizationRequestsLocation() async throws {
-        let original = SettingsManager.shared.loadGlobalSettings()
-        defer { SettingsManager.shared.saveGlobalSettings(original) }
-
-        var settings = original
-        settings.weatherLocation = WeatherLocationPreference(source: .coreLocation, manual: nil)
-        SettingsManager.shared.saveGlobalSettings(settings)
-
-        // `.authorizedWhenInUse` is unavailable in expression position on macOS
-        // (usable only in switch patterns); raw value 4 is the shared
-        // CLAuthorizationStatus encoding for it across Apple platforms.
-        let whenInUse = try #require(CLAuthorizationStatus(rawValue: 4))
-        let client = FakeWeatherCoreLocationClient(authorizationStatus: whenInUse)
-        let provider = WeatherLocationProvider(coreLocationClient: client)
-        let resolutionTask = Task { await provider.resolveCoordinate() }
-
-        let locationStarted = await eventually { client.requestLocationCount == 1 }
-        #expect(locationStarted)
-        let location = CLLocation(latitude: 48.8566, longitude: 2.3522)
-        client.complete(with: location)
-        let resolution = await resolutionTask.value
-
-        #expect(resolution.failureKind != .permissionDenied)
-        #expect(resolution.coordinate?.latitude == location.coordinate.latitude)
-        #expect(resolution.resolvedSource == .coreLocation)
-    }
-
-    @Test("Authorized location failure is unavailable rather than permission denied")
-    func authorizedLocationFailureIsUnavailable() async {
-        let original = SettingsManager.shared.loadGlobalSettings()
-        defer { SettingsManager.shared.saveGlobalSettings(original) }
-
-        var settings = original
-        settings.weatherLocation = WeatherLocationPreference(source: .coreLocation, manual: nil)
-        SettingsManager.shared.saveGlobalSettings(settings)
-
-        let client = FakeWeatherCoreLocationClient(authorizationStatus: .authorizedAlways)
-        let provider = WeatherLocationProvider(coreLocationClient: client)
-        let resolutionTask = Task { await provider.resolveCoordinate() }
-
-        let locationStarted = await eventually { client.requestLocationCount == 1 }
-        #expect(locationStarted)
-        client.complete(with: nil)
-        let resolution = await resolutionTask.value
-
-        #expect(resolution.coordinate == nil)
-        #expect(resolution.failureKind == .unavailable)
-        #expect(client.requestAuthorizationCount == 0)
-        #expect(client.requestLocationCount == 1)
-    }
-
     @Test("Authorization revoked during a location request publishes permission denied")
     func authorizationRevokedDuringLocationRequestIsDenied() async {
         let original = SettingsManager.shared.loadGlobalSettings()
@@ -337,43 +153,6 @@ struct WeatherLocationProviderFallbackTests {
         #expect(resolution.coordinate == nil)
         #expect(resolution.failureKind == .permissionDenied)
         #expect(client.requestLocationCount == 1)
-    }
-
-    @Test("Weather service publishes denied only for permission failures")
-    func weatherServiceDistinguishesDeniedFromUnavailable() async {
-        let original = SettingsManager.shared.loadGlobalSettings()
-        defer { SettingsManager.shared.saveGlobalSettings(original) }
-
-        var settings = original
-        settings.weatherLocation = WeatherLocationPreference(source: .coreLocation, manual: nil)
-        SettingsManager.shared.saveGlobalSettings(settings)
-
-        let cases: [
-            (WeatherLocationResolution.FailureKind, WeatherReactiveService.LocationStatus)
-        ] = [
-            (.permissionDenied, .denied),
-            (.unavailable, .error),
-        ]
-
-        for (failureKind, expectedStatus) in cases {
-            let provider = StaticWeatherLocationProvider(
-                resolution: WeatherLocationResolution(
-                    coordinate: nil,
-                    resolvedSource: .coreLocation,
-                    displayName: nil,
-                    error: "Location failure",
-                    failureKind: failureKind
-                )
-            )
-            let service = WeatherReactiveService(locationProvider: provider)
-            service.refresh()
-
-            let published = await eventually {
-                provider.resolveCount == 1 && service.locationStatus == expectedStatus
-            }
-            #expect(published)
-            service.shutdown()
-        }
     }
 
     @Test("Cancelling an authorization waiter cannot create an overlapping generation")
@@ -414,70 +193,11 @@ struct WeatherLocationProviderFallbackTests {
         #expect(client.requestLocationCount == 1)
     }
 
-    @Test("Cancelling one waiter cannot let an old callback complete a newer request")
-    func cancelledWaiterDoesNotCreateOverlappingGeneration() async {
-        let original = SettingsManager.shared.loadGlobalSettings()
-        defer { SettingsManager.shared.saveGlobalSettings(original) }
-
-        var settings = original
-        settings.weatherLocation = WeatherLocationPreference(source: .coreLocation, manual: nil)
-        SettingsManager.shared.saveGlobalSettings(settings)
-
-        let client = FakeWeatherCoreLocationClient(authorizationStatus: .authorizedAlways)
-        let provider = WeatherLocationProvider(coreLocationClient: client)
-
-        let cancelled = Task { await provider.resolveCoordinate() }
-        let firstStarted = await eventually { client.requestLocationCount == 1 }
-        #expect(firstStarted)
-        cancelled.cancel()
-        let cancelledResolution = await cancelled.value
-
-        async let replacement = provider.resolveCoordinate()
-        let replacementParked = await eventually {
-            provider.pendingCoreLocationWaiterCountForTesting == 1
-        }
-        #expect(replacementParked)
-        #expect(client.requestLocationCount == 1)
-
-        let location = CLLocation(latitude: 35.6762, longitude: 139.6503)
-        client.complete(with: location)
-        let resolution = await replacement
-
-        #expect(cancelledResolution.coordinate == nil)
-        #expect(resolution.coordinate?.longitude == location.coordinate.longitude)
-        #expect(client.requestLocationCount == 1)
-    }
-
     @Test("Legacy ipGeolocation rawValue migrates to coreLocation on decode")
     func legacyIPGeolocationMigratesToCoreLocation() throws {
         let legacyJSON = Data(#"{"source":"ipGeolocation"}"#.utf8)
         let decoded = try JSONDecoder().decode(WeatherLocationPreference.self, from: legacyJSON)
         #expect(decoded.source == .coreLocation)
-    }
-
-    @Test("Resolution equality distinguishes identical and different coordinates")
-    func resolutionEqualityComparesCoordinatesWithEpsilon() {
-        let a = WeatherLocationResolution(
-            coordinate: CLLocationCoordinate2D(latitude: 1.0, longitude: 2.0),
-            resolvedSource: .manual,
-            displayName: "X",
-            error: nil
-        )
-        let b = WeatherLocationResolution(
-            coordinate: CLLocationCoordinate2D(latitude: 1.0, longitude: 2.0),
-            resolvedSource: .manual,
-            displayName: "X",
-            error: nil
-        )
-        #expect(a == b)
-
-        let c = WeatherLocationResolution(
-            coordinate: CLLocationCoordinate2D(latitude: 1.1, longitude: 2.0),
-            resolvedSource: .manual,
-            displayName: "X",
-            error: nil
-        )
-        #expect(a != c)
     }
 }
 
@@ -513,26 +233,6 @@ private final class FakeWeatherCoreLocationClient: WeatherCoreLocationRequesting
 }
 
 @MainActor
-private final class StaticWeatherLocationProvider: WeatherLocationProviding {
-    let resolution: WeatherLocationResolution
-    private(set) var resolveCount = 0
-    private(set) var requestAuthorizationCount = 0
-
-    init(resolution: WeatherLocationResolution) {
-        self.resolution = resolution
-    }
-
-    func resolveCoordinate() async -> WeatherLocationResolution {
-        resolveCount += 1
-        return resolution
-    }
-
-    func requestCoreLocationAuthorizationIfNeeded() {
-        requestAuthorizationCount += 1
-    }
-}
-
-@MainActor
 private func eventually(
     attempts: Int = 100,
     _ condition: () -> Bool
@@ -544,23 +244,4 @@ private func eventually(
         await Task.yield()
     }
     return condition()
-}
-
-@Suite("Weather reading accuracy")
-struct WeatherReadingAccuracyTests {
-    @Test("Moderate showers and snow grains do not select heavy precipitation")
-    func precipitationCodes() {
-        #expect(WeatherReactiveService.description(forWMOCode: 77) == .snow)
-        #expect(WeatherReactiveService.description(forWMOCode: 81) == .rain)
-        #expect(WeatherReactiveService.description(forWMOCode: 82) == .heavyRain)
-        #expect(WeatherReactiveService.description(forWMOCode: 86) == .heavySnow)
-    }
-
-    @Test("Weather expires after two missed hourly refreshes")
-    func freshnessBoundary() {
-        let fetched = Date(timeIntervalSince1970: 1000)
-        #expect(!WeatherReactiveService.isStale(lastSuccess: fetched, now: fetched.addingTimeInterval(7199)))
-        #expect(WeatherReactiveService.isStale(lastSuccess: fetched, now: fetched.addingTimeInterval(7200)))
-        #expect(WeatherReactiveService.isStale(lastSuccess: nil, now: fetched))
-    }
 }

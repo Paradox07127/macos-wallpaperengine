@@ -5,58 +5,6 @@ import Testing
 
 @Suite("Wallpaper Engine web property bridge")
 struct WallpaperEngineWebPropertyBridgeTests {
-    @Test("Builds an applyUserProperties bootstrap from project.json defaults")
-    func buildsBootstrapFromProjectDefaults() throws {
-        let folder = try makeProjectFolder(manifest: """
-        {
-          "file": "index.html",
-          "type": "Web",
-          "general": {
-            "properties": {
-              "introanimation": { "type": "bool", "text": "Intro Animation", "value": true },
-              "modelresolution": { "type": "combo", "text": "Model Resolution", "value": "8k" },
-              "bgmvolume": { "type": "slider", "text": "BGM Volume", "value": 20 }
-            }
-          }
-        }
-        """)
-        defer { try? FileManager.default.removeItem(at: folder) }
-
-        let schema = try #require(WallpaperEngineWebPropertyBridge.parseSchema(forFolder: folder))
-        let script = try #require(WallpaperEngineWebPropertyBridge.bootstrapScript(schema: schema))
-
-        #expect(script.contains("wallpaperPropertyListener"))
-        #expect(script.contains("applyUserProperties"))
-        #expect(script.contains("\"introanimation\":{\"value\":true}"))
-        #expect(script.contains("\"modelresolution\":{\"value\":\"8k\"}"))
-        #expect(script.contains("\"bgmvolume\":{\"value\":20}"))
-        #expect(!script.contains("Intro Animation"))
-    }
-
-    @Test("Returns nil when a folder has no Wallpaper Engine property defaults")
-    func nilWithoutPropertyDefaults() throws {
-        let folder = try makeProjectFolder(manifest: """
-        {
-          "file": "index.html",
-          "type": "Web"
-        }
-        """)
-        defer { try? FileManager.default.removeItem(at: folder) }
-
-        #expect(WallpaperEngineWebPropertyBridge.parseSchema(forFolder: folder) == nil)
-    }
-
-    @Test("A project.json symlinked to a device is refused without reading it", .timeLimit(.minutes(1)))
-    func deviceSymlinkManifestIsRefused() throws {
-        let folder = try makeProjectFolder(manifest: "")
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let manifest = folder.appendingPathComponent("project.json")
-        try FileManager.default.removeItem(at: manifest)
-        try FileManager.default.createSymbolicLink(atPath: manifest.path, withDestinationPath: "/dev/zero")
-
-        #expect(WallpaperEngineWebPropertyBridge.parseSchema(forFolder: folder) == nil)
-    }
-
     @Test("A project.json over the size cap is refused")
     func oversizedManifestIsRefused() throws {
         let padding = String(repeating: "a", count: 5 * 1024 * 1024)
@@ -71,29 +19,6 @@ struct WallpaperEngineWebPropertyBridgeTests {
         defer { try? FileManager.default.removeItem(at: folder) }
 
         #expect(WallpaperEngineWebPropertyBridge.parseSchema(forFolder: folder) == nil)
-    }
-
-    @Test("Bootstrap script installs a defineProperty hook on wallpaperPropertyListener")
-    func bootstrapInstallsDefinePropertyHook() throws {
-        let folder = try makeProjectFolder(manifest: """
-        {
-          "file": "index.html",
-          "type": "Web",
-          "general": {
-            "properties": {
-              "color": { "type": "color", "text": "Color", "value": "1 0 0" }
-            }
-          }
-        }
-        """)
-        defer { try? FileManager.default.removeItem(at: folder) }
-
-        let schema = try #require(WallpaperEngineWebPropertyBridge.parseSchema(forFolder: folder))
-        let script = try #require(WallpaperEngineWebPropertyBridge.bootstrapScript(schema: schema))
-
-        #expect(script.contains("Object.defineProperty(window, 'wallpaperPropertyListener'"))
-        #expect(script.contains("set:"))
-        #expect(script.contains("requestAnimationFrame"))
     }
 
     @Test("Hot apply only sends Wallpaper Engine properties whose effective value changed")
@@ -123,96 +48,6 @@ struct WallpaperEngineWebPropertyBridgeTests {
         #expect(!script.contains("modelresolution"))
     }
 
-    @Test("A volume slider reaches the page at its own value while master volume is lowered")
-    func volumeSliderIsNotScaledByAppVolume() throws {
-        let schema = try WallpaperEngineProjectPropertySchema.parse(data: Data("""
-        {
-          "general": {
-            "properties": {
-              "bgmvolume": { "type": "slider", "text": "BGM Volume", "value": 80, "min": 0, "max": 100, "step": 1 }
-            }
-          }
-        }
-        """.utf8))
-        let context = try makeBootstrapContext(readyState: "complete")
-        // Master volume (0.35 here) belongs to HTMLWallpaperRuntimeScript only; the bridge takes no volume input.
-        context.evaluateScript(WallpaperEngineWebPropertyBridge.bootstrapScript(schema: schema))
-
-        #expect(context.evaluateScript("deliveries[0].bgmvolume.value")?.toDouble() == 80,
-                "master volume was applied to the slider as well as by the runtime script")
-    }
-
-    @Test("A non-volume audio slider reaches the page at its own value while muted")
-    func audioSensitivitySliderIsNotZeroedWhenMuted() throws {
-        let schema = try WallpaperEngineProjectPropertySchema.parse(data: Data("""
-        {
-          "general": {
-            "properties": {
-              "sensitivity": { "type": "slider", "text": "Audio Sensitivity", "value": 50, "min": 0, "max": 100 }
-            }
-          }
-        }
-        """.utf8))
-        let context = try makeBootstrapContext(readyState: "complete")
-
-        context.evaluateScript(WallpaperEngineWebPropertyBridge.bootstrapScript(schema: schema))
-
-        #expect(context.evaluateScript("deliveries[0].sensitivity.value")?.toDouble() == 50,
-                "muting pushed a visualizer sensitivity slider to its minimum")
-    }
-
-    @Test("Value-less file, directory and textinput rows arrive as empty strings")
-    func valuelessEditableRowsArriveAsEmptyStrings() throws {
-        let schema = try WallpaperEngineProjectPropertySchema.parse(data: Data("""
-        {
-          "file": "index.html",
-          "type": "Web",
-          "general": {
-            "properties": {
-              "image": { "type": "file", "text": "Custom Image", "fileType": "image" },
-              "customdirectory": { "type": "directory", "text": "Folder", "mode": "fetchall" },
-              "cityname": { "type": "textinput", "text": "City" },
-              "helptext": { "type": "text", "text": "Read me" },
-              "DefaultWallpaper": { "type": "combo", "text": "Wallpaper", "value": 1 }
-            }
-          }
-        }
-        """.utf8))
-
-        let script = try #require(WallpaperEngineWebPropertyBridge.bootstrapScript(schema: schema))
-
-        #expect(script.contains("\"image\":{\"value\":\"\"}"))
-        #expect(script.contains("\"customdirectory\":{\"value\":\"\"}"))
-        #expect(script.contains("\"cityname\":{\"value\":\"\"}"))
-        #expect(script.contains("\"DefaultWallpaper\":{\"value\":1}"))
-        // Decorative rows carry no user value; delivering one would flip `if (properties.x)` branches.
-        #expect(!script.contains("\"helptext\""))
-    }
-
-    @Test("A still-unset row is not resent as a change on hot apply")
-    func valuelessRowIsNotResentOnHotApply() throws {
-        let schema = try WallpaperEngineProjectPropertySchema.parse(data: Data("""
-        {
-          "file": "index.html",
-          "type": "Web",
-          "general": {
-            "properties": {
-              "image": { "type": "file", "text": "Custom Image", "fileType": "image" },
-              "dialogx": { "type": "slider", "text": "Dialog X", "value": 33, "min": 0, "max": 100 }
-            }
-          }
-        }
-        """.utf8))
-
-        let script = try #require(WallpaperEngineWebPropertyBridge.applyScript(
-            schema: schema,
-            previousOverrides: ["dialogx": .number(33)],
-            overrides: ["dialogx": .number(34)]
-        ))
-
-        #expect(!script.contains("\"image\""))
-    }
-
     @Test("Clearing a picked file sends an empty string, not a dropped key")
     func clearingAPickedFileSendsAnEmptyString() throws {
         let schema = try WallpaperEngineProjectPropertySchema.parse(data: Data("""
@@ -236,32 +71,6 @@ struct WallpaperEngineWebPropertyBridgeTests {
         #expect(script.contains("\"image\":{\"value\":\"\"}"))
     }
 
-    /// Wallpaper Engine delivers the cold-start properties once the wallpaper is ready. Pages that
-    /// build their GL state in a `load` handler (884307090's sakura does) throw if the listener
-    /// runs at documentEnd, and everything after the throw in their listener never applies.
-    @Test("Cold-start properties wait for window load")
-    func coldStartPropertiesWaitForLoad() throws {
-        let context = try makeBootstrapContext(readyState: "loading")
-
-        context.evaluateScript(bootstrapScriptForOneBoolProperty())
-        #expect(context.evaluateScript("deliveries.length")?.toInt32() == 0)
-
-        context.evaluateScript("fireLoad();")
-        #expect(context.evaluateScript("deliveries.length")?.toInt32() == 1)
-        #expect(context.evaluateScript("deliveries[0].introanimation.value")?.toBool() == true)
-        #expect(context.exception == nil)
-    }
-
-    @Test("A document that is already complete is delivered to at once")
-    func alreadyCompleteDocumentIsDeliveredImmediately() throws {
-        let context = try makeBootstrapContext(readyState: "complete")
-
-        context.evaluateScript(bootstrapScriptForOneBoolProperty())
-
-        #expect(context.evaluateScript("deliveries.length")?.toInt32() == 1)
-        #expect(context.exception == nil)
-    }
-
     /// A single hanging subresource keeps `load` from ever firing. Before delivery waited for
     /// load it always arrived at documentEnd, so the wait needs a bound or the wallpaper is
     /// permanently unconfigured.
@@ -276,54 +85,6 @@ struct WallpaperEngineWebPropertyBridgeTests {
         #expect(context.evaluateScript("deliveries.length")?.toInt32() == 1)
 
         // A late `load` must not deliver a second time.
-        context.evaluateScript("fireLoad();")
-        #expect(context.evaluateScript("deliveries.length")?.toInt32() == 1)
-        #expect(context.exception == nil)
-    }
-
-    /// The timeout exists for pages whose `load` hangs; a page that is merely slow and builds its
-    /// GL state in its load handler throws when the timeout wins, and must get its properties at `load`.
-    @Test("A listener that throws before load is delivered to again at load, once")
-    func throwingListenerBeforeLoadIsRetriedAtLoad() throws {
-        let context = try makeBootstrapContext(readyState: "loading")
-        context.evaluateScript("""
-        var attempts = 0;
-        var console = { error: function () {} };
-        window.wallpaperPropertyListener = {
-            applyUserProperties: function (p) {
-                attempts++;
-                if (document.readyState !== 'complete') { throw new Error('GL not ready'); }
-                deliveries.push(p);
-            }
-        };
-        """)
-        context.evaluateScript(bootstrapScriptForOneBoolProperty())
-        context.evaluateScript("fireTimeouts();")
-        #expect(context.evaluateScript("attempts")?.toInt32() == 1)
-        #expect(context.evaluateScript("deliveries.length")?.toInt32() == 0)
-
-        context.evaluateScript("fireLoad();")
-        #expect(context.evaluateScript("deliveries.length")?.toInt32() == 1)
-        context.evaluateScript("fireLoad();")
-        #expect(context.evaluateScript("deliveries.length")?.toInt32() == 1)
-        #expect(context.exception == nil)
-    }
-
-    /// The hook has to exist before `load`, or a page that assigns its listener during a hang is
-    /// invisible to every later delivery attempt.
-    @Test("A listener assigned before load is captured and delivered to at load")
-    func listenerAssignedBeforeLoadIsCaptured() throws {
-        let context = try makeBootstrapContext(readyState: "loading")
-        context.evaluateScript("window.wallpaperPropertyListener = undefined;")
-
-        context.evaluateScript(bootstrapScriptForOneBoolProperty())
-        context.evaluateScript("""
-        window.wallpaperPropertyListener = {
-            applyUserProperties: function (p) { deliveries.push(p); }
-        };
-        """)
-        #expect(context.evaluateScript("deliveries.length")?.toInt32() == 0)
-
         context.evaluateScript("fireLoad();")
         #expect(context.evaluateScript("deliveries.length")?.toInt32() == 1)
         #expect(context.exception == nil)

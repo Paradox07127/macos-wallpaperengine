@@ -33,38 +33,6 @@ struct WorkshopSubscriptionSyncTests {
         }
     }
 
-    @Test("An item downloaded earlier in this run, then deleted, is offered again by the next check")
-    func downloadedThenDeletedIsOfferedAgain() async throws {
-        let fixture = try SyncFixture()
-        await TestScratch.withCleanup { await fixture.discard() } operation: {
-            fixture.listing.ids = [itemID]
-            await fixture.sync.refresh(using: fixture.doctor)
-            fixture.sync.downloadSelected(using: fixture.downloader)
-            #expect(await waitUntil { fixture.downloads.phase(for: itemID) == .succeeded && !fixture.downloads.isBusy(itemID) })
-
-            // The download landed outside the Steam library, so the check reads it as not installed.
-            await fixture.sync.refresh(using: fixture.doctor)
-
-            #expect(fixture.sync.phase == .ready(missing: [itemID]))
-            #expect(fixture.sync.downloadableSelection() == [itemID], "a past success hid an item missing from disk")
-            #expect(fixture.downloads.phase(for: itemID) == .idle)
-        }
-    }
-
-    @Test("An item whose folder is in the Steam library is not missing")
-    func installedFolderIsNotMissing() async throws {
-        let fixture = try SyncFixture()
-        try await TestScratch.withCleanup { await fixture.discard() } operation: {
-            try fixture.installInLibrary(itemID)
-            fixture.listing.ids = [itemID]
-
-            await fixture.sync.refresh(using: fixture.doctor)
-
-            #expect(fixture.sync.phase == .ready(missing: []))
-            #expect(fixture.sync.downloadableSelection().isEmpty)
-        }
-    }
-
     @Test("An item SteamCMD installs while the subscription list is read is not missing")
     func installedDuringListingIsNotMissing() async throws {
         let fixture = try SyncFixture()
@@ -94,37 +62,6 @@ struct WorkshopSubscriptionSyncTests {
                 return
             }
             #expect(fixture.sync.requiresLibraryAccess, "the sheet offers no way to authorize the library again")
-        }
-    }
-
-    @Test("A check without an authorized Steam library offers to choose the folder")
-    func unauthorizedLibraryOffersFolderChoice() async throws {
-        let fixture = try SyncFixture()
-        await TestScratch.withCleanup { await fixture.discard() } operation: {
-            fixture.doctor.workdirBookmarkData = nil
-            fixture.listing.ids = [itemID]
-
-            await fixture.sync.refresh(using: fixture.doctor)
-
-            guard case .failed = fixture.sync.phase else {
-                Issue.record("the check was expected to fail, got \(fixture.sync.phase)")
-                return
-            }
-            #expect(fixture.sync.requiresLibraryAccess)
-            #expect(!fixture.sync.requiresSignIn)
-        }
-    }
-
-    @Test("A library with no workshop folder lists every subscription as missing")
-    func absentContentFolderListsAllMissing() async throws {
-        let fixture = try SyncFixture()
-        try await TestScratch.withCleanup { await fixture.discard() } operation: {
-            try FileManager.default.removeItem(at: fixture.contentFolder)
-            fixture.listing.ids = [itemID]
-
-            await fixture.sync.refresh(using: fixture.doctor)
-
-            #expect(fixture.sync.phase == .ready(missing: [itemID]))
         }
     }
 

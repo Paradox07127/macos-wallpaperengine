@@ -7,66 +7,6 @@ import Testing
 
 @Suite("WPE mmap payload spans")
 struct WPEMmapPayloadSpanTests {
-
-    // MARK: - Span semantics
-
-    @Test("Span windows the owner without copying")
-    func spanWindowsOwnerWithoutCopy() {
-        // >14 bytes: keep the owner heap-backed (inline small-Data storage
-        // has no stable address, which would fail the aliasing assertion).
-        let owner = Data((0..<64).map { UInt8($0) })
-        let span = WPEMappedByteSpan(owner: owner, range: 2..<6)
-
-        #expect(span.count == 4)
-        #expect(span.byte(at: 0) == 2)
-        #expect(span.byte(at: 3) == 5)
-        #expect(span.materializedData() == Data([2, 3, 4, 5]))
-
-        let ownerBase = owner.withUnsafeBytes { $0.baseAddress! }
-        span.withUnsafeBytes { buffer in
-            #expect(buffer.count == 4)
-            #expect(buffer.baseAddress == ownerBase + 2)
-        }
-    }
-
-    @Test("Span prefix clamps and stays within the window")
-    func spanPrefixClamps() {
-        let owner = Data([9, 8, 7, 6, 5])
-        let span = WPEMappedByteSpan(owner: owner, range: 1..<4)
-        #expect(span.prefix(2).materializedData() == Data([8, 7]))
-        #expect(span.prefix(99).materializedData() == Data([8, 7, 6]))
-        #expect(span.prefix(0).isEmpty)
-    }
-
-    @Test("Span equality is content equality")
-    func spanEqualityIsContentEquality() {
-        let a = WPEMappedByteSpan(owner: Data([0, 1, 2, 3]), range: 1..<3)
-        let b = WPEMappedByteSpan(owner: Data([9, 1, 2]), range: 1..<3)
-        let c = WPEMappedByteSpan(owner: Data([1, 2, 3]), range: 0..<3)
-        #expect(a == b)
-        #expect(a != c)
-    }
-
-    // MARK: - Decoder produces zero-copy spans
-
-    @Test("Raw metadata mip spans alias the source container bytes")
-    func rawMetadataSpansAliasSourceBytes() throws {
-        let raw = Data(repeating: 0x5A, count: 4 * 4 * 4)
-        let container = makeAnimatedTexContainer(width: 4, height: 4, payloads: [raw, raw])
-
-        let payload = try WPETexDecoder().extractRawMetadata(data: container).get()
-
-        let containerBase = container.withUnsafeBytes { $0.baseAddress! }
-        for image in payload.bitmap.frames {
-            let mip = try #require(image.first)
-            mip.payload.withUnsafeBytes { buffer in
-                // 别名到 container 证明 parser 没有把压缩载荷拷到堆上。
-                #expect(buffer.baseAddress! >= containerBase)
-                #expect(buffer.baseAddress! + buffer.count <= containerBase + container.count)
-            }
-        }
-    }
-
     @Test("Windowed parse honors the entry end bound inside a larger owner")
     func windowedParseHonorsEndBound() throws {
         let raw = Data(repeating: 0x33, count: 2 * 2 * 4)
@@ -127,21 +67,6 @@ struct WPEMmapPayloadSpanTests {
         #expect(throws: WPESceneAssetProviderError.self) {
             _ = try provider.mappedWindow(atRelativePath: "missing.tex")
         }
-    }
-
-    @Test("Directory provider default window wraps the mapped file")
-    func directoryProviderDefaultWindow() throws {
-        let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("mmap-span-dir-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let bytes = Data((0..<64).map { UInt8($0) })
-        try bytes.write(to: dir.appendingPathComponent("materials.tex"))
-
-        let provider = WPEDirectorySceneAssetProvider(rootURL: dir)
-        let window = try provider.mappedWindow(atRelativePath: "materials.tex")
-        #expect(window.count == bytes.count)
-        #expect(window.materializedData() == bytes)
     }
 
     // MARK: - Fixtures

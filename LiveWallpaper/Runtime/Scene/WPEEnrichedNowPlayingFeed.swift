@@ -19,10 +19,6 @@ final class WPEEnrichedNowPlayingFeed: WPENowPlayingEventSource {
     var isSourceRunningForTesting: Bool {
         sourceIsRunning
     }
-
-    func deliverForTesting(_ state: MonitorNowPlayingState?) {
-        fanOut(state)
-    }
     func sourceDeliveryForTesting() -> @MainActor @Sendable (MonitorNowPlayingState?) -> Void {
         makeSourceDelivery()
     }

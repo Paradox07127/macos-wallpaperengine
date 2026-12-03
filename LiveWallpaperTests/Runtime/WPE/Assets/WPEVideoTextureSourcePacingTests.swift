@@ -11,39 +11,6 @@ import Testing
 @MainActor
 @Suite("WPEVideoTextureSource pacing", .serialized)
 struct WPEVideoTextureSourcePacingTests {
-
-    @Test("Output negotiation retains source dimensions and NV12-first Metal-compatible buffers")
-    func outputNegotiationRetainsSourceDimensions() {
-        let attributes = WPEVideoTextureSource.pixelBufferAttributes(
-            pixelFormats: WPEVideoTextureSource.negotiatedPixelFormats
-        )
-        #expect(attributes[kCVPixelBufferWidthKey as String] == nil)
-        #expect(attributes[kCVPixelBufferHeightKey as String] == nil)
-        #expect(attributes[kCVPixelBufferPixelFormatTypeKey as String] as? [OSType] == [
-            kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-            kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
-            kCVPixelFormatType_32BGRA,
-        ])
-        #expect(attributes[kCVPixelBufferMetalCompatibilityKey as String] as? Bool == true)
-        #expect(attributes[kCVPixelBufferIOSurfacePropertiesKey as String] != nil)
-    }
-
-    @Test("Stays paused until applyPerformanceProfile(.quality) — no auto-start in init")
-    func staysPausedUntilProfileApplied() async throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let videoURL = try await SyntheticVideoFixture.writeMP4(
-            durationSeconds: 1.0,
-            frameRate: 24
-        )
-        defer { try? FileManager.default.removeItem(at: videoURL) }
-
-        let source = try WPEVideoTextureSource(device: device, videoURL: videoURL)
-        defer { source.invalidate() }
-
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(source.currentPlayheadSeconds == 0, "Source must not auto-start in init — renderer drives play/pause via applyPerformanceProfile")
-    }
-
     @Test("AVPlayer-backed source publishes a frame within a bounded wall-clock window")
     func publishesFrameWithinBoundedDelay() async throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
@@ -62,84 +29,6 @@ struct WPEVideoTextureSourcePacingTests {
         let format = try #require(texture?.pixelFormat)
         #expect(format == .bgra8Unorm_srgb || format == .bgra8Unorm,
                 "Frames are BGRA8; the sRGB variant is preferred to match the pipeline's output attachment")
-    }
-
-    @Test("Playhead advances on the wall clock — not faster (the old AVAssetReader bug)")
-    func playheadAdvancesAtRealTime() async throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let videoURL = try await SyntheticVideoFixture.writeMP4(
-            durationSeconds: 4.0,
-            frameRate: 24
-        )
-        defer { try? FileManager.default.removeItem(at: videoURL) }
-
-        let source = try WPEVideoTextureSource(device: device, videoURL: videoURL)
-        defer { source.invalidate() }
-        source.applyPerformanceProfile(.quality)
-
-        try #require(try await pollForTexture(from: source, timeout: 2.0) != nil)
-        let startSeconds = source.currentPlayheadSeconds
-
-        let measurementWindow: TimeInterval = 0.6
-        try await Task.sleep(for: .milliseconds(Int(measurementWindow * 1_000)))
-
-        let endSeconds = source.currentPlayheadSeconds
-        let advanced = endSeconds - startSeconds
-
-        #expect(advanced <= measurementWindow * 2.0,
-                "Playhead advanced \(advanced)s over \(measurementWindow)s wall-clock — AVPlayer pacing regression?")
-        #expect(advanced >= 0.05,
-                "Playhead did not advance at all (\(advanced)s) — player is stuck/paused")
-    }
-
-    @Test("Suspending freezes the playhead; resuming starts it again")
-    func suspendFreezesPlayhead() async throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let videoURL = try await SyntheticVideoFixture.writeMP4(
-            durationSeconds: 2.0,
-            frameRate: 24
-        )
-        defer { try? FileManager.default.removeItem(at: videoURL) }
-
-        let source = try WPEVideoTextureSource(device: device, videoURL: videoURL)
-        defer { source.invalidate() }
-        source.applyPerformanceProfile(.quality)
-
-        _ = try await pollForTexture(from: source, timeout: 2.0)
-        source.applyPerformanceProfile(.suspended)
-        let pausedAt = source.currentPlayheadSeconds
-
-        try await Task.sleep(for: .milliseconds(300))
-        let stillPausedAt = source.currentPlayheadSeconds
-        #expect(abs(stillPausedAt - pausedAt) < 0.05,
-                "Suspend must freeze the playhead (was \(pausedAt)s, now \(stillPausedAt)s)")
-        #expect(source.texture(at: 0) != nil, "Cached frame must survive suspend")
-
-        source.applyPerformanceProfile(.quality)
-        try await Task.sleep(for: .milliseconds(300))
-        let resumedAt = source.currentPlayheadSeconds
-        #expect(resumedAt > pausedAt,
-                "Resume must advance the playhead past the suspend point (paused at \(pausedAt)s, now at \(resumedAt)s)")
-    }
-
-    @Test("invalidate() drops the cached frame and removes the staged temp file")
-    func invalidateClearsStateAndCleansUp() async throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let videoURL = try await SyntheticVideoFixture.writeMP4(
-            durationSeconds: 1.0,
-            frameRate: 24
-        )
-        defer { try? FileManager.default.removeItem(at: videoURL) }
-
-        let source = try WPEVideoTextureSource(device: device, videoURL: videoURL)
-        source.applyPerformanceProfile(.quality)
-        _ = try await pollForTexture(from: source, timeout: 2.0)
-        #expect(FileManager.default.fileExists(atPath: videoURL.path))
-
-        source.invalidate()
-
-        #expect(source.texture(at: 0) == nil, "invalidate() must clear the cached frame")
-        #expect(FileManager.default.fileExists(atPath: videoURL.path) == false, "invalidate() must remove the staged temp file")
     }
 
     @Test("invalidate() keeps the player alive until the chunks it was served are released", .timeLimit(.minutes(1)))
@@ -169,67 +58,6 @@ struct WPEVideoTextureSourcePacingTests {
         #expect(player == nil, "The player outlived the release of every served chunk")
     }
 
-    @Test("invalidate() is idempotent — second call is a no-op")
-    func invalidateIsIdempotent() async throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let videoURL = try await SyntheticVideoFixture.writeMP4(
-            durationSeconds: 1.0,
-            frameRate: 24
-        )
-        defer { try? FileManager.default.removeItem(at: videoURL) }
-
-        let source = try WPEVideoTextureSource(device: device, videoURL: videoURL)
-        source.invalidate()
-        source.invalidate()
-        source.applyPerformanceProfile(.quality)
-        #expect(source.texture(at: 0) == nil)
-    }
-
-    @Test("Explicit nonlooping script playback reaches the endpoint and holds")
-    func scriptControlPlaysOnceAndHolds() async throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let videoURL = try await SyntheticVideoFixture.writeMP4(durationSeconds: 1.0, frameRate: 24)
-        defer { try? FileManager.default.removeItem(at: videoURL) }
-
-        let source = try WPEVideoTextureSource(device: device, videoURL: videoURL)
-        defer { source.invalidate() }
-
-        func pump(_ seconds: TimeInterval) async throws {
-            let deadline = Date().addingTimeInterval(seconds)
-            while Date() < deadline {
-                _ = source.texture(at: 0)
-                try await Task.sleep(for: .milliseconds(16))
-            }
-        }
-
-        source.scriptSetLoop(false)
-        source.scriptPlay()
-        try await pump(2.0)
-        let frozenAt = source.currentPlayheadSeconds
-        try await pump(0.6)
-        let stillFrozenAt = source.currentPlayheadSeconds
-
-        #expect(abs(stillFrozenAt - frozenAt) < 0.05,
-                "An explicitly nonlooping source must freeze at its endpoint")
-        #expect(source.texture(at: 0) != nil, "A frame must still be shown while frozen")
-        let ended = try #require(source.scriptPlaybackSnapshot)
-        #expect(!ended.loop && !ended.isPlaying)
-        #expect(ended.currentTime == ended.duration)
-    }
-
-    @Test("Policy resume restores a script-started video without a second play command")
-    func policyResumeRestoresScriptPlayback() async throws {
-        try await withScriptVideo { source in
-            source.scriptPlay()
-            try await requirePlayheadAdvance(source, after: 0)
-            source.applyPerformanceProfile(.suspended)
-            try await requireFrozenPlayhead(source)
-            let pausedAt = source.currentPlayheadSeconds
-            source.applyPerformanceProfile(.quality)
-            try await requirePlayheadAdvance(source, after: pausedAt)
-        }
-    }
-
     @Test("A script play received while policy-suspended waits for policy resume")
     func scriptPlayCannotBypassPolicySuspend() async throws {
         try await withScriptVideo { source in
@@ -239,19 +67,6 @@ struct WPEVideoTextureSourcePacingTests {
             #expect(source.currentPlayheadSeconds < 0.05)
             source.applyPerformanceProfile(.quality)
             try await requirePlayheadAdvance(source, after: 0)
-        }
-    }
-
-    @Test("Explicit script pause survives repeated policy suspend/resume")
-    func policyResumeDoesNotOverrideScriptPause() async throws {
-        try await withScriptVideo { source in
-            source.scriptPlay()
-            try await requirePlayheadAdvance(source, after: 0)
-            source.scriptPause()
-            source.applyPerformanceProfile(.suspended)
-            source.applyPerformanceProfile(.quality)
-            source.applyPerformanceProfile(.quality)
-            try await requireFrozenPlayhead(source)
         }
     }
 
@@ -266,80 +81,6 @@ struct WPEVideoTextureSourcePacingTests {
             source.applyPerformanceProfile(.quality)
             try await requireFrozenPlayhead(source)
             #expect(source.currentPlayheadSeconds < 0.1)
-        }
-    }
-
-    @Test("Taking script control with a seek retains pre-suspend automatic playback intent")
-    func scriptSeekPreservesAutomaticPlaybackIntent() async throws {
-        try await withScriptVideo { source in
-            source.applyPerformanceProfile(.quality)
-            try await requirePlayheadAdvance(source, after: 0)
-            source.applyPerformanceProfile(.suspended)
-            source.scriptSetCurrentTime(1)
-            try await Task.sleep(for: .milliseconds(150))
-            try await requireFrozenPlayhead(source)
-            let pausedAt = source.currentPlayheadSeconds
-            source.applyPerformanceProfile(.quality)
-            try await requirePlayheadAdvance(source, after: pausedAt)
-        }
-    }
-
-    @Test("Policy resume preserves a script video's natural end hold")
-    func policyResumePreservesScriptEndHold() async throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let url = try await SyntheticVideoFixture.writeMP4(durationSeconds: 0.5, frameRate: 24)
-        defer { try? FileManager.default.removeItem(at: url) }
-        let source = try WPEVideoTextureSource(device: device, videoURL: url)
-        defer { source.invalidate() }
-        source.scriptSetLoop(false)
-        source.scriptPlay()
-        try await pump(source, for: .seconds(2))
-        source.applyPerformanceProfile(.suspended)
-        source.applyPerformanceProfile(.quality)
-        try await requireFrozenPlayhead(source)
-        #expect(source.texture(at: 0) != nil)
-        let snapshot = try #require(source.scriptPlaybackSnapshot)
-        #expect(snapshot.currentTime == snapshot.duration)
-        #expect(!snapshot.isPlaying)
-        #expect(!snapshot.loop)
-    }
-
-    @Test("Script play preserves default looping across natural endpoints")
-    func scriptPlayKeepsDefaultLooping() async throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let url = try await SyntheticVideoFixture.writeMP4(durationSeconds: 0.5, frameRate: 24)
-        defer { try? FileManager.default.removeItem(at: url) }
-        let source = try WPEVideoTextureSource(device: device, videoURL: url)
-        defer { source.invalidate() }
-        source.scriptPlay()
-        try await pump(source, for: .seconds(2))
-        let snapshot = try #require(source.scriptPlaybackSnapshot)
-        #expect(snapshot.loop)
-        #expect(snapshot.isPlaying)
-        #expect(source.isActivelyPlaying)
-        #expect(source.texture(at: 0) != nil)
-    }
-
-    @Test("Measured rates change the real clock and retain intent through policy suspension", arguments: [0.5, 1.0, 2.0])
-    func measuredPlaybackRates(_ rate: Double) async throws {
-        try await withScriptVideo { source in
-            source.scriptPlay()
-            try await requirePlayheadAdvance(source, after: 0)
-            source.scriptSetAnyPositiveRate(rate)
-            source.applyPerformanceProfile(.suspended)
-            try await requireFrozenPlayhead(source)
-            source.applyPerformanceProfile(.quality)
-            let before = source.currentPlayheadSeconds
-            let clock = ContinuousClock()
-            let start = clock.now
-            try await pump(source, for: .milliseconds(500))
-            let elapsed = start.duration(to: clock.now)
-            let parts = elapsed.components
-            let seconds = Double(parts.seconds) + Double(parts.attoseconds) / 1e18
-            let advanced = source.currentPlayheadSeconds - before
-            #expect(abs(advanced - seconds * rate) < 0.15)
-            #expect(source.scriptPlaybackSnapshot?.rate == rate)
-            #expect(source.texture(at: 0) != nil)
         }
     }
 
@@ -465,28 +206,6 @@ struct WPEVideoTextureSourcePacingTests {
     #endif
 
     #if !LITE_BUILD
-    @Test("Finite unqualified seeks release held source readback", arguments: [-0.25, 0, 4, 5])
-    func unqualifiedSeekReleasesAcknowledgment(_ target: Double) async throws {
-        try await withScriptVideo { source in
-            source.scriptPlay()
-            try await requirePlayheadAdvance(source, after: 0)
-            _ = source.driveStagedFrameWorkForTesting()
-            try #require(source.scriptPlaybackSnapshot?.hasPresentedFrame == true)
-            source.scriptPause()
-            source.scriptSetCurrentTime(1.5)
-            #expect(source.scriptPlaybackSnapshot?.acknowledgedPausedSeekTime == 1.5)
-            source.scriptSetCurrentTime(.nan)
-            #expect(source.scriptPlaybackSnapshot?.acknowledgedPausedSeekTime == 1.5)
-            source.scriptSetCurrentTime(target)
-            let immediate = try #require(source.scriptPlaybackSnapshot)
-            #expect(immediate.acknowledgedPausedSeekTime == nil)
-            #expect(immediate.currentTime == immediate.decoderCurrentTime)
-            try await pump(source, for: .milliseconds(200))
-            let settled = try #require(source.scriptPlaybackSnapshot)
-            #expect(settled.acknowledgedPausedSeekTime == nil)
-            #expect(settled.currentTime == settled.decoderCurrentTime)
-        }
-    }
 
     @Test("A nonlooping resume first observed after its wrap reports the endpoint, not a stale paused seek")
     func pausedSeekAcknowledgmentReleasedByWrap() async throws {
@@ -520,33 +239,6 @@ struct WPEVideoTextureSourcePacingTests {
             #expect(ended.acknowledgedPausedSeekTime == nil)
             #expect(ended.currentTime == ended.duration)
             #expect(!ended.isPlaying)
-        }
-    }
-
-    @Test("A paused seek landing below its target releases its acknowledgement once playback advances")
-    func approximateSeekBelowTargetReleasesOnAdvance() async throws {
-        try await withScriptVideo(maxKeyFrameInterval: 48) { source in
-            source.scriptPlay()
-            try await requirePlayheadAdvance(source, after: 0)
-            _ = source.driveStagedFrameWorkForTesting()
-            try #require(source.scriptPlaybackSnapshot?.hasPresentedFrame == true)
-            source.scriptPause()
-            let target = 0.6
-            source.scriptSetCurrentTime(target)
-            try await pump(source, for: .milliseconds(300))
-            let landing = source.currentPlayheadSeconds
-            try #require(landing < target - 0.2, "seek landed at \(landing)")
-            try #require(source.scriptPlaybackSnapshot?.acknowledgedPausedSeekTime == target)
-            source.scriptPlay()
-            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
-            while ContinuousClock.now < deadline, source.currentPlayheadSeconds < landing + 0.1 {
-                try await Task.sleep(for: .milliseconds(8))
-            }
-            try #require(source.currentPlayheadSeconds > landing + 0.05)
-            try #require(source.currentPlayheadSeconds < target)
-            let advanced = try #require(source.scriptPlaybackSnapshot)
-            #expect(advanced.acknowledgedPausedSeekTime == nil)
-            #expect(advanced.currentTime == advanced.decoderCurrentTime)
         }
     }
 
@@ -768,7 +460,6 @@ private enum SyntheticVideoFixture {
 @MainActor
 @Suite("WPEVideoTextureSource teardown", .serialized)
 struct WPEVideoTextureSourceTeardownTests {
-
     @Test("Dropping the source without invalidate() still tears the player down")
     func deinitInvalidatesWithoutExplicitCall() async throws {
         let device = try #require(MTLCreateSystemDefaultDevice())

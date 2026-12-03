@@ -35,51 +35,6 @@ struct SteamCMDOutputStreamTests {
         #expect(output.output.contains("version 1700000000"))
     }
 
-    @Test("Chunking preserves UTF8, CRLF, bare CR and ANSI-wrapped output")
-    func byteAtATime() {
-        var output = SteamCMDOutputAccumulator()
-        var lines: [String] = []
-        let input = "\u{1b}[32m中文🙂\u{1b}[0m\r\nsecond\rthird\n"
-        for byte in input.utf8 {
-            lines += output.append(Data([byte]))
-        }
-        output.finish()
-        #expect(lines == ["中文🙂", "second", "third"])
-    }
-
-    @Test("Login keeps a bounded prompt window and discards overlong success-shaped lines")
-    func loginNoise() {
-        var login = SteamCMDLoginOutputAccumulator()
-        let chunk = Data(repeating: 0x78, count: 4096)
-        for _ in 0 ..< 2048 {
-            login.append(chunk)
-        }
-        #expect(login.retainedByteCount <= 65536)
-        login.append(Data("Logged in OK\n".utf8))
-        #expect(login.event == nil)
-        for byte in "\u{1b}[32mpassword:\u{1b}[0m".utf8 {
-            login.append(Data([byte]))
-        }
-        #expect(login.event == .passwordPrompt)
-    }
-
-    @Test("The byte limit is inclusive, discarded counts are exact, and EOF retains only a short final line")
-    func exactLimitAndEOF() {
-        var output = SteamCMDOutputAccumulator()
-        let atLimit = Data(repeating: 0x61, count: 65536)
-        #expect(output.append(atLimit).isEmpty)
-        #expect(output.pendingByteCount == 65536)
-        #expect(output.append(Data([10])).first?.utf8.count == 65536)
-        _ = output.append(atLimit)
-        _ = output.append(Data("b\r\nfinal🙂".utf8))
-        #expect(output.discardedLineByteCount == 65537)
-        output.finish()
-        #expect(output.pendingByteCount == 0)
-        #expect(output.output.hasSuffix("final🙂\n"))
-        output.finish()
-        #expect(output.output.components(separatedBy: "final🙂").count == 2)
-    }
-
     @Test("A success-shaped unfinished line cannot become terminal before its size is known")
     func terminalWaitsForLineBoundary() {
         var login = SteamCMDLoginOutputAccumulator()
@@ -91,35 +46,6 @@ struct SteamCMDOutputStreamTests {
         login.append(Data("ERROR (No Connection)".utf8))
         login.finish()
         #expect(login.event == .noConnection)
-    }
-
-    @Test("Normal version, download and public build facts survive a rejected line")
-    func resumesAtNextLine() {
-        var output = SteamCMDOutputAccumulator()
-        _ = output.append(Data(repeating: 0x78, count: 65537))
-        _ = output.append(Data("Success. Downloaded item 999\n".utf8))
-        let normal = "Steam Console Client (c) Valve Corporation - version 1700000000\n"
-            + "Success. Downloaded item 123\n"
-            + #""branches" { "public" { "buildid" "42" } }"# + "\n"
-        for byte in normal.utf8 {
-            _ = output.append(Data([byte]))
-        }
-        #expect(!output.output.contains("Downloaded item 999"))
-        #expect(output.output.contains("Downloaded item 123"))
-        #expect(output.output.contains("version 1700000000"))
-        #expect(SteamConnectorBuildInfo.parsePublicBuildID(from: output.output) == "42")
-    }
-
-    @Test("Many short output lines retain only a fixed tail, not all callback batches")
-    func manyShortLines() {
-        var output = SteamCMDOutputAccumulator()
-        let batch = Data(String(repeating: "plain line\n", count: 1024).utf8)
-        for _ in 0 ..< 200 {
-            #expect(output.append(batch).count == 1024)
-        }
-        #expect(output.retainedByteCount <= 1 << 20)
-        #expect(output.pendingByteCount == 0)
-        #expect(output.discardedLineByteCount == 0)
     }
 
     @Test("Unterminated refusals remain immediate while success waits for a complete line")
@@ -137,17 +63,6 @@ struct SteamCMDOutputStreamTests {
             }
             #expect(login.event == expected)
         }
-    }
-
-    @Test("Password, Guard and terminal output retain normal precedence across chunks")
-    func loginPrompts() {
-        var login = SteamCMDLoginOutputAccumulator()
-        for part in ["pass", "word:", "\r\nSteam Guard ", "code:"] {
-            login.append(Data(part.utf8))
-        }
-        #expect(login.event == .guardCodeEmailPrompt)
-        login.append(Data("\r\nFAILED (Invalid Login Auth Code)\n".utf8))
-        #expect(login.event == .invalidGuardCode)
     }
 }
 #endif

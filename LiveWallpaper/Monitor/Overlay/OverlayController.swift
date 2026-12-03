@@ -490,14 +490,6 @@ final class OverlayController: NSObject {
         hosts[MonitorOverlayHostKey(screenID: screenID, module: module)]?.window
     }
 
-    var debugIsTrackingPointer: Bool {
-        !pointerMonitors.isEmpty
-    }
-
-    func debugMovePointer(to point: NSPoint) {
-        pointerMoved(screenPoint: point)
-    }
-
     /// nil = read the real mouse buttons.
     var debugPointerIsCaptured: Bool?
 

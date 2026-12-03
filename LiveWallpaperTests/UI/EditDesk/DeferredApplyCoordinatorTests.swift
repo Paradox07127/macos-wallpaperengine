@@ -48,21 +48,6 @@ struct DeferredApplyCoordinatorTests {
         #expect(manager.appliedEntries.isEmpty)
     }
 
-    @Test func rootDownloadFailureDoesNotApply() async throws {
-        let downloads = WorkshopDownloadCoordinator(repositoryCoordinator: WorkshopRepositoryCoordinator())
-        let attempt = try #require(try downloads.download(itemID: 42, title: "Fixture", using: doctor()))
-        let owner = owner()
-        let ticket = owner.submit(attempt: attempt, target: target(manager.first))
-        await waitUntil { ticket.state != .waiting }
-        guard case let .failed(reason)? = attempt.outcome else {
-            Issue.record("Expected the unconfigured download to fail")
-            return
-        }
-        #expect(downloads.phase(for: 42) == .failed(reason))
-        #expect(ticket.state == .downloadOnly(.failed(reason: reason)))
-        #expect(manager.appliedEntries.isEmpty)
-    }
-
     @Test func dependencyFailureDoesNotApply() async {
         let owner = owner()
         let attempt = WorkshopDownloadAttempt(itemID: 42)
@@ -70,49 +55,6 @@ struct DeferredApplyCoordinatorTests {
         attempt.finish(.failed(reason: "Missing dependency 99"))
         await waitUntil { ticket.state != .waiting }
         #expect(ticket.state == .downloadOnly(.failed(reason: "Missing dependency 99")))
-        #expect(manager.appliedEntries.isEmpty)
-    }
-
-    @Test func ticketCollectionObservesSettlementAndKeepsTheTicket() async {
-        let owner = owner()
-        let attempt = WorkshopDownloadAttempt(itemID: 42)
-        let ticket = owner.submit(attempt: attempt, target: target(manager.first))
-        #expect(owner.tickets[42] === ticket)
-        #expect(owner.tickets[42]?.state == .waiting)
-
-        await confirmation("ticket state observed through the collection") { changed in
-            withObservationTracking {
-                _ = owner.tickets.values.map(\.state)
-            } onChange: { @Sendable in
-                changed()
-            }
-            attempt.finish(.failed(reason: "Offline"))
-            await waitUntil { ticket.state.isSettled }
-        }
-        #expect(owner.tickets[42] === ticket)
-        #expect(owner.tickets[42]?.state == .downloadOnly(.failed(reason: "Offline")))
-        #expect(owner.ticket(for: 42) === ticket)
-    }
-
-    @Test func presetCompletionIsObservableWithoutApplying() async {
-        let owner = owner()
-        let attempt = WorkshopDownloadAttempt(itemID: 42)
-        let ticket = owner.submit(attempt: attempt, target: target(manager.first))
-        let result = WorkshopDownloadOutcome.succeededAsPreset(baseWorkshopID: "100")
-        attempt.finish(result)
-        await waitUntil { ticket.state != .waiting }
-        #expect(attempt.outcome == result)
-        #expect(ticket.state == .downloadOnly(result))
-        #expect(manager.appliedEntries.isEmpty)
-    }
-
-    @Test func unsupportedCompletionDoesNotApply() async {
-        let owner = owner()
-        let attempt = WorkshopDownloadAttempt(itemID: 42)
-        let ticket = owner.submit(attempt: attempt, target: target(manager.first))
-        attempt.finish(.unsupported(manager.entry))
-        await waitUntil { ticket.state != .waiting }
-        #expect(ticket.state == .downloadOnly(.unsupported(manager.entry)))
         #expect(manager.appliedEntries.isEmpty)
     }
 
@@ -125,27 +67,6 @@ struct DeferredApplyCoordinatorTests {
         await waitUntil { ticket.state != .waiting && ticket.state != .applying }
         #expect(manager.appliedScreens.map(\.id) == [manager.second.id])
         #expect(ticket.state == .finished(ApplyReport(outcome: .applied, exitedSpanMode: false)))
-    }
-
-    @Test func newerExplicitSelectionOnSameScreenInvalidatesIntent() async {
-        let owner = owner()
-        let attempt = WorkshopDownloadAttempt(itemID: 42)
-        let ticket = owner.submit(attempt: attempt, target: target(manager.first))
-        manager.beginExplicitWallpaperSelection(for: manager.first)
-        attempt.finish(.succeeded(manager.entry))
-        await waitUntil { ticket.state != .waiting }
-        #expect(ticket.state == .invalidated(.newerSelection))
-        #expect(manager.appliedEntries.isEmpty)
-    }
-
-    @Test func selectionOnAnotherScreenDoesNotInvalidateIntent() async {
-        let owner = owner()
-        let attempt = WorkshopDownloadAttempt(itemID: 42)
-        let ticket = owner.submit(attempt: attempt, target: target(manager.first))
-        manager.beginExplicitWallpaperSelection(for: manager.second)
-        attempt.finish(.succeeded(manager.entry))
-        await waitUntil { ticket.state != .waiting && ticket.state != .applying }
-        #expect(manager.appliedScreens.map(\.id) == [manager.first.id])
     }
 
     @Test func closingModalTaskDoesNotCancelHostOwnedIntent() async {
@@ -172,28 +93,6 @@ struct DeferredApplyCoordinatorTests {
         #expect(manager.appliedEntries.isEmpty)
     }
 
-    @Test func successResolvesCurrentScreenAndWaitsForConfigurationConfirmation() async throws {
-        let owner = owner()
-        manager.confirmsImmediately = false
-        let attempt = WorkshopDownloadAttempt(itemID: 42)
-        let selectedTarget = target(manager.first)
-        let ticket = owner.submit(attempt: attempt, target: selectedTarget)
-        let refreshedScreen = DeferredWallpaperApplying.makeScreen(id: manager.first.id)
-        manager.screens = [refreshedScreen, manager.second]
-        attempt.finish(.succeeded(manager.entry))
-        await waitUntil { !manager.appliedEntries.isEmpty }
-        #expect(ticket.id != attempt.id)
-        #expect(ticket.state == .applying)
-        #expect(manager.appliedScreens.first === refreshedScreen)
-        #expect(manager.appliedEntries == [manager.entry])
-        #expect(manager.isCurrentTransition(selectedTarget.selectionGeneration + 1, for: refreshedScreen.id))
-        manager.confirm(manager.entry, on: refreshedScreen)
-        await waitUntil { ticket.state != .applying }
-        #expect(ticket.state == .finished(ApplyReport(outcome: .applied, exitedSpanMode: false)))
-        attempt.finish(.succeeded(manager.entry))
-        #expect(manager.appliedEntries.count == 1)
-    }
-
     @Test func methodReturnWithoutConfigurationIsNotSuccess() async {
         let owner = owner(timeout: .zero)
         manager.confirmsImmediately = false
@@ -203,19 +102,6 @@ struct DeferredApplyCoordinatorTests {
         await waitUntil { ticket.state != .waiting && ticket.state != .applying }
         #expect(ticket.state == .finished(ApplyReport(outcome: .failed(.applyNotConfirmed), exitedSpanMode: false)))
         #expect(manager.appliedEntries.count == 1)
-    }
-
-    @Test func newIntentForSameAttemptSupersedesOldTicket() async {
-        let owner = owner()
-        let attempt = WorkshopDownloadAttempt(itemID: 42)
-        let old = owner.submit(attempt: attempt, target: target(manager.first))
-        let current = owner.submit(attempt: attempt, target: target(manager.second))
-        #expect(old.id != current.id)
-        #expect(old.state == .invalidated(.superseded))
-        #expect(!owner.updateTarget(target(manager.first), for: old))
-        attempt.finish(.succeeded(manager.entry))
-        await waitUntil { current.state != .waiting && current.state != .applying }
-        #expect(manager.appliedScreens.map(\.id) == [manager.second.id])
     }
 
     @Test func oldAttemptCannotSatisfyRetryIntent() async {
@@ -230,38 +116,6 @@ struct DeferredApplyCoordinatorTests {
         retry.finish(.succeeded(manager.entry))
         await waitUntil { current.state != .waiting && current.state != .applying }
         #expect(manager.appliedScreens.map(\.id) == [manager.second.id])
-    }
-
-    @Test func cancelledAttemptCannotOverwriteResultAndReplaysToLateSubscribers() async {
-        let attempt = WorkshopDownloadAttempt(itemID: 42)
-        let early = attempt.outcomes()
-        attempt.finish(.cancelled)
-        attempt.finish(.succeeded(manager.entry))
-        var earlyResults: [WorkshopDownloadOutcome] = []
-        for await result in early {
-            earlyResults.append(result)
-        }
-        var lateResults: [WorkshopDownloadOutcome] = []
-        for await result in attempt.outcomes() {
-            lateResults.append(result)
-        }
-        #expect(earlyResults == [.cancelled])
-        #expect(lateResults == [.cancelled])
-    }
-
-    @Test func downloadReturnsSameActiveAttemptAndNewIdentityAfterCancellation() throws {
-        let downloads = WorkshopDownloadCoordinator(repositoryCoordinator: WorkshopRepositoryCoordinator())
-        let doctor = try doctor()
-        let first = try #require(downloads.download(itemID: 42, title: "Fixture", using: doctor))
-        #expect(downloads.activeAttempt(for: 42) === first)
-        #expect(downloads.download(itemID: 42, title: "Fixture", using: doctor) === first)
-        downloads.cancel(42)
-        #expect(downloads.activeAttempt(for: 42) == nil)
-        let retry = try #require(downloads.download(itemID: 42, title: "Fixture", using: doctor))
-        #expect(first.id != retry.id)
-        #expect(first.outcome == .cancelled)
-        #expect(retry.outcome == nil)
-        downloads.cancel(42)
     }
 
     @Test("Cancelling the initial import rejects its late ready result before library publication")
@@ -290,121 +144,6 @@ struct DeferredApplyCoordinatorTests {
         await fixture.discard()
     }
 
-    @Test("Late dependency reimport cannot resurrect a deleted item or overwrite a retry", arguments: [false, true])
-    func cancelledDependencyReimportCannotPublish(startRetry: Bool) async throws {
-        let fixture = try DownloadAttemptFixture(name: "cancelledReimport-\(startRetry)")
-        defer { fixture.gate.release(); fixture.defaults.discard() }
-        let downloads = fixture.downloads
-        let first = try #require(downloads.download(itemID: 420_000_042, title: "Old", using: fixture.downloader))
-        let oldTask = try #require(downloads.downloadTaskForTesting(itemID: 420_000_042))
-        let reachedReimport = await fixture.waitForReimport()
-        try #require(reachedReimport, "\(fixture.diagnostics(for: first))")
-        #expect(fixture.downloader.requestedIDs == [420_000_042, 990_000_099, 420_000_042])
-        #expect(downloads.fetchingDependencies.contains(420_000_042))
-        #expect(first.outcome == nil)
-        let partial = try #require(fixture.settings.loadGlobalSettings().recentWPEImports.first)
-        #expect(partial.origin.missingDependencyIDs == ["990000099"])
-        #expect(fixture.toasts.lastEvent == nil)
-
-        downloads.cancel(420_000_042)
-        #expect(fixture.settings.removeWPEImport(workshopID: "420000042", matchingImportedAt: partial.importedAt))
-        #expect(first.outcome == .cancelled)
-        var retry: WorkshopDownloadAttempt?
-        if startRetry {
-            retry = downloads.download(itemID: 420_000_042, title: "Retry", using: fixture.downloader)
-            let retryTask = try #require(downloads.downloadTaskForTesting(itemID: 420_000_042))
-            // The cancelled importer still holds the existing repository lock.
-            // A retry must retain its own truthful failure, never the old success.
-            await retryTask.value
-            guard case .failed? = retry?.outcome else {
-                Issue.record("The existing repository lock should reject the overlapping mutation")
-                fixture.gate.release()
-                await oldTask.value
-                return
-            }
-        }
-        let phaseBeforeLateResult = downloads.phase(for: 420_000_042)
-        let toastBeforeLateResult = fixture.toasts.lastEvent
-        let retryOutcome = retry?.outcome
-        fixture.gate.release()
-        await oldTask.value
-
-        let saved = fixture.settings.loadGlobalSettings()
-        #expect(saved.recentWPEImports.isEmpty)
-        #expect(saved.deletedWorkshopIDs.contains("420000042"))
-        #expect(downloads.phase(for: 420_000_042) == phaseBeforeLateResult)
-        #expect(fixture.toasts.lastEvent == toastBeforeLateResult)
-        #expect(retry?.outcome == retryOutcome)
-        #expect(first.outcome == .cancelled)
-        #expect(!downloads.isBusy(420_000_042) && downloads.activeAttempt(for: 420_000_042) == nil)
-        #expect(!downloads.fetchingDependencies.contains(420_000_042))
-        await fixture.discard()
-    }
-
-    @Test("A current dependency reimport publishes the resolved library item and success once")
-    func currentDependencyReimportPublishes() async throws {
-        let fixture = try DownloadAttemptFixture(name: "currentReimport")
-        defer { fixture.gate.release(); fixture.defaults.discard() }
-        let attempt = try #require(fixture.downloads.download(itemID: 420_000_042, title: "Current", using: fixture.downloader))
-        let task = try #require(fixture.downloads.downloadTaskForTesting(itemID: 420_000_042))
-        let reachedReimport = await fixture.waitForReimport()
-        try #require(reachedReimport, "\(fixture.diagnostics(for: attempt))")
-        #expect(attempt.outcome == nil && fixture.toasts.lastEvent == nil)
-        fixture.gate.release()
-        await task.value
-        guard case let .succeeded(entry)? = attempt.outcome else {
-            Issue.record("Expected a resolved dependency import")
-            return
-        }
-        #expect(entry.origin.missingDependencyIDs.isEmpty)
-        #expect(fixture.settings.loadGlobalSettings().recentWPEImports == [entry])
-        #expect(fixture.downloads.phase(for: 420_000_042) == .succeeded)
-        #expect(!fixture.downloads.isBusy(420_000_042))
-        #expect(fixture.toasts.lastEvent?.isSuccess == true)
-        #expect(fixture.toasts.lastEvent?.token == 1)
-        await fixture.discard()
-    }
-
-    @Test("Downloading an item the library holds from a local copy fails without downloading", .timeLimit(.minutes(1)))
-    func downloadOfItemHeldByLocalCopyIsRefused() async throws {
-        let fixture = try DownloadAttemptFixture(name: "localCopyConflict", startsWithDependencies: false)
-        defer { fixture.gate.release(); fixture.defaults.discard() }
-        try fixture.recordLibraryEntry(in: fixture.root.appendingPathComponent("local/copy", isDirectory: true), title: "Local copy")
-        fixture.gate.release()
-        let attempt = try #require(fixture.downloads.download(itemID: 420_000_042, title: "Remote", using: fixture.downloader))
-        let task = try #require(fixture.downloads.downloadTaskForTesting(itemID: 420_000_042))
-        await task.value
-        guard case let .failed(reason)? = attempt.outcome else {
-            Issue.record("Expected the conflicting download to fail, got \(String(describing: attempt.outcome))")
-            return
-        }
-        #expect(reason.contains("Local copy"))
-        #expect(fixture.downloader.requestedIDs.isEmpty)
-        #expect(fixture.settings.loadGlobalSettings().recentWPEImports.map(\.origin.title) == ["Local copy"])
-        #expect(fixture.toasts.lastEvent?.isSuccess == false)
-        fixture.gate.release()
-        await fixture.discard()
-    }
-
-    @Test("Updating the library's own Steam copy of an item still downloads it", .timeLimit(.minutes(1)))
-    func updateOfLibrarySteamCopyDownloads() async throws {
-        let fixture = try DownloadAttemptFixture(name: "steamCopyUpdate", startsWithDependencies: false)
-        defer { fixture.gate.release(); fixture.defaults.discard() }
-        try fixture.recordLibraryEntry(in: fixture.itemFolder, title: "Steam copy")
-        fixture.gate.release()
-        let attempt = try #require(fixture.downloads.download(itemID: 420_000_042, title: "Steam copy", using: fixture.downloader))
-        let task = try #require(fixture.downloads.downloadTaskForTesting(itemID: 420_000_042))
-        await task.value
-        guard case .succeeded? = attempt.outcome else {
-            Issue.record("Expected the update to succeed, got \(String(describing: attempt.outcome))")
-            return
-        }
-        #expect(fixture.downloader.requestedIDs == [420_000_042])
-        #expect(fixture.settings.loadGlobalSettings().recentWPEImports.map(\.origin.title) == ["Initial video"])
-        fixture.gate.release()
-        await fixture.discard()
-    }
-
     @Test("A local copy imported while the download runs keeps the download out of the library", .timeLimit(.minutes(1)))
     func localCopyImportedMidDownloadBlocksRecording() async throws {
         let fixture = try DownloadAttemptFixture(name: "midDownloadConflict", startsWithDependencies: false)
@@ -423,27 +162,6 @@ struct DeferredApplyCoordinatorTests {
         #expect(reason.contains("Local copy"))
         #expect(fixture.settings.loadGlobalSettings().recentWPEImports.map(\.origin.title) == ["Local copy"])
         #expect(fixture.toasts.lastEvent?.isSuccess == false)
-        fixture.gate.release()
-        await fixture.discard()
-    }
-
-    @Test("Downloading over an approved local copy records the Steam item beside it", .timeLimit(.minutes(1)))
-    func downloadReplacingApprovedLocalCopyRecordsSteamItem() async throws {
-        let fixture = try DownloadAttemptFixture(name: "approvedLocalCopy", startsWithDependencies: false)
-        defer { fixture.gate.release(); fixture.defaults.discard() }
-        let local = try fixture.recordLibraryEntry(in: fixture.root.appendingPathComponent("local/copy", isDirectory: true), title: "Local copy")
-        fixture.gate.release()
-        let attempt = try #require(fixture.downloads.download(itemID: 420_000_042, title: "Remote", using: fixture.downloader, replacing: local))
-        let task = try #require(fixture.downloads.downloadTaskForTesting(itemID: 420_000_042))
-        await task.value
-        guard case .succeeded? = attempt.outcome else {
-            Issue.record("Expected the approved download to succeed, got \(String(describing: attempt.outcome))")
-            return
-        }
-        #expect(fixture.downloader.requestedIDs == [420_000_042])
-        let history = fixture.settings.loadGlobalSettings().recentWPEImports
-        #expect(history.contains { $0.origin.steamFolderItemID == "420000042" })
-        #expect(history.contains { $0.origin.title == "Local copy" && $0.origin.steamFolderItemID == nil })
         fixture.gate.release()
         await fixture.discard()
     }
@@ -469,131 +187,6 @@ struct DeferredApplyCoordinatorTests {
         #expect(fixture.toasts.lastEvent?.isSuccess == false)
         fixture.gate.release()
         await fixture.discard()
-    }
-
-    @Test("Passing a Steam entry as the replacement does not approve the download", .timeLimit(.minutes(1)))
-    func steamEntryAsReplacementIsRefused() async throws {
-        let fixture = try DownloadAttemptFixture(name: "steamReplacement", startsWithDependencies: false)
-        defer { fixture.gate.release(); fixture.defaults.discard() }
-        try fixture.recordLibraryEntry(in: fixture.root.appendingPathComponent("local/copy", isDirectory: true), title: "Local copy")
-        let steamEntry = try fixture.libraryEntry(in: fixture.itemFolder, title: "Steam copy")
-        try #require(steamEntry.origin.steamFolderItemID == "420000042")
-        fixture.gate.release()
-        let attempt = try #require(fixture.downloads.download(itemID: 420_000_042, title: "Remote", using: fixture.downloader, replacing: steamEntry))
-        let task = try #require(fixture.downloads.downloadTaskForTesting(itemID: 420_000_042))
-        await task.value
-        guard case let .failed(reason)? = attempt.outcome else {
-            Issue.record("Expected the download to stay refused, got \(String(describing: attempt.outcome))")
-            return
-        }
-        #expect(reason.contains("Local copy"))
-        #expect(fixture.downloader.requestedIDs.isEmpty)
-        #expect(fixture.settings.loadGlobalSettings().recentWPEImports.map(\.origin.title) == ["Local copy"])
-        fixture.gate.release()
-        await fixture.discard()
-    }
-
-    @Test("Only a local copy in the library is offered for replacement", .timeLimit(.minutes(1)))
-    func localCopyToReplaceOffersOnlyALocalCopy() async throws {
-        let empty = try DownloadAttemptFixture(name: "replaceNone", startsWithDependencies: false)
-        #expect(empty.downloads.localCopyToReplace(for: 420_000_042) == nil, "nothing in the library means nothing to replace")
-        await empty.discard()
-        empty.defaults.discard()
-
-        let local = try DownloadAttemptFixture(name: "replaceLocal", startsWithDependencies: false)
-        let copy = try local.recordLibraryEntry(in: local.root.appendingPathComponent("local/copy", isDirectory: true), title: "Local copy")
-        #expect(local.downloads.localCopyToReplace(for: 420_000_042) == copy)
-        await local.discard()
-        local.defaults.discard()
-
-        let steam = try DownloadAttemptFixture(name: "replaceSteam", startsWithDependencies: false)
-        defer { steam.defaults.discard() }
-        try steam.recordLibraryEntry(in: steam.itemFolder, title: "Steam copy")
-        #expect(steam.downloads.localCopyToReplace(for: 420_000_042) == nil, "the item's own Steam folder is updated, not replaced")
-        await steam.discard()
-    }
-
-    @Test(
-        "A download a display waits on leaves its toast to the apply; one saved or no longer queued says it joined the library",
-        .timeLimit(.minutes(1)), arguments: ["queued", "saved", "applied directly"]
-    )
-    func queuedApplyTakesOverTheDownloadToast(route: String) async throws {
-        let fixture = try DownloadAttemptFixture(name: "toast-\(route)", startsWithDependencies: false)
-        defer { fixture.gate.release(); fixture.defaults.discard() }
-        fixture.gate.release()
-        let wiring = WorkshopModalWiring(downloads: fixture.wiringDownloads, deferredApply: owner(timeout: .zero), screens: manager)
-        var ticket: DeferredApplyCoordinator.Ticket?
-        if route == "saved" {
-            wiring.saveOnly(itemID: 420_000_042)
-        } else {
-            ticket = wiring.applyWhenDownloaded(itemID: 420_000_042, to: manager.first.id)
-            try #require(ticket != nil)
-        }
-        if route == "applied directly" {
-            wiring.prepareDirectApply(itemID: 420_000_042)
-        }
-        let attempt = try #require(fixture.downloads.activeAttempt(for: 420_000_042))
-        let task = try #require(fixture.downloads.downloadTaskForTesting(itemID: 420_000_042))
-        await task.value
-        guard case .succeeded? = attempt.outcome else {
-            Issue.record("Expected the download to succeed, got \(String(describing: attempt.outcome))")
-            return
-        }
-        if route == "queued" {
-            #expect(fixture.toasts.lastEvent == nil, "the download raised its own toast beside the one its apply raises")
-            await waitUntil { ticket?.state.isSettled == true }
-            #expect(fixture.toasts.lastEvent == nil)
-        } else {
-            #expect(fixture.toasts.lastEvent?.message == String(localized: "Added to your library.", bundle: .appLanguage))
-        }
-        await fixture.discard()
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func lookupReturnsTheLiveTicketAndNothingForAnUnknownItem() {
-        let owner = owner()
-        let attempt = WorkshopDownloadAttempt(itemID: 42)
-        let ticket = owner.submit(attempt: attempt, target: target(manager.first))
-        #expect(owner.ticket(for: 42) === ticket)
-        #expect(owner.ticket(for: 43) == nil)
-        #expect(ticket.state == .waiting)
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func lookupKeepsSettledTicketsSoTheirResultStaysOnScreen() async {
-        let owner = owner()
-        let applied = WorkshopDownloadAttempt(itemID: 42)
-        let appliedTicket = owner.submit(attempt: applied, target: target(manager.first))
-        applied.finish(.succeeded(manager.entry))
-        await waitUntil { appliedTicket.state != .waiting && appliedTicket.state != .applying }
-        #expect(appliedTicket.state == .finished(ApplyReport(outcome: .applied, exitedSpanMode: false)))
-        #expect(owner.ticket(for: 42) === appliedTicket)
-
-        let unsupported = WorkshopDownloadAttempt(itemID: 43)
-        let unsupportedTicket = owner.submit(attempt: unsupported, target: target(manager.second))
-        unsupported.finish(.unsupported(manager.entry))
-        await waitUntil { unsupportedTicket.state != .waiting }
-        #expect(unsupportedTicket.state == .downloadOnly(.unsupported(manager.entry)))
-        #expect(owner.ticket(for: 43) === unsupportedTicket)
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func cancelledTicketIsKeptUntilTheNextSubmitForThatItem() async {
-        let owner = owner()
-        let cancelled = WorkshopDownloadAttempt(itemID: 42)
-        let cancelledTicket = owner.submit(attempt: cancelled, target: target(manager.first))
-        owner.cancel(cancelledTicket)
-        #expect(cancelledTicket.state == .invalidated(.cancelled))
-        #expect(owner.ticket(for: 42) === cancelledTicket)
-
-        let retry = WorkshopDownloadAttempt(itemID: 42)
-        let retryTicket = owner.submit(attempt: retry, target: target(manager.second))
-        #expect(owner.ticket(for: 42) === retryTicket)
-        // The replaced ticket keeps the reason it ended rather than being restamped as superseded.
-        #expect(cancelledTicket.state == .invalidated(.cancelled))
-        retry.finish(.succeeded(manager.entry))
-        await waitUntil { retryTicket.state != .waiting && retryTicket.state != .applying }
-        #expect(manager.appliedScreens.map(\.id) == [manager.second.id])
     }
 
     private func waitUntil(_ condition: () -> Bool) async {

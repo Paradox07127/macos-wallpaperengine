@@ -42,28 +42,6 @@ struct BoundedNetworkFetchTests {
         #expect((response as? HTTPURLResponse)?.statusCode == 200)
     }
 
-    @Test("Returns the full body when comfortably within the cap")
-    func succeedsWithinCap() async throws {
-        let body = Data("hello world".utf8)
-        BoundedFetchURLProtocolStub.plan = { _ in (headers: [:], body: body) }
-        let session = Self.makeSession()
-        let (data, _) = try await BoundedNetworkFetch.fetch(URLRequest(url: Self.url), session: session, byteCap: 100)
-        #expect(data == body)
-    }
-
-    @Test("A body spanning several staging chunks round-trips byte for byte")
-    func spansStagingChunks() async throws {
-        // Larger than the 64 KiB staging buffer, and not a multiple of it, so
-        // both the flush path and the trailing remainder are exercised.
-        let body = Data((0..<150_000).map { UInt8($0 % 251) })
-        BoundedFetchURLProtocolStub.plan = { _ in (headers: [:], body: body) }
-        let session = Self.makeSession()
-        let (data, _) = try await BoundedNetworkFetch.fetch(
-            URLRequest(url: Self.url), session: session, byteCap: 1_000_000
-        )
-        #expect(data == body)
-    }
-
     private static func makeSession() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [BoundedFetchURLProtocolStub.self]

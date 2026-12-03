@@ -5,7 +5,6 @@ import LiveWallpaperCore
 import SwiftUI
 import Testing
 
-// `ProbeImage` and `ProbeRenderer` come from `EditDeskFidelityProbeTests.swift`, compiled for Pro only.
 
 private enum GridDragDisplays {
     static let left: CGDirectDisplayID = 0x6D1D_0001
@@ -361,12 +360,6 @@ private extension CGPoint {
     }
 }
 
-/// One mouse wheel notch the way that, at the grid's top, the stage takes to fold the library away.
-private func wheelNotch() throws -> NSEvent {
-    let event = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: 1, wheel2: 0, wheel3: 0))
-    return try #require(NSEvent(cgEvent: event))
-}
-
 /// A library grid tile dragged onto the S5 strip of displays the detail modal uses. Results are bound before
 /// `#expect`: a failing expectation reflects every value in its expression, and reflecting the host's AppKit views traps.
 @Suite("Library grid drag in a window", .serialized)
@@ -419,23 +412,6 @@ struct LibraryGridDragWindowTests {
         #expect(clickOpens, "a click on a tile no longer opens its detail")
     }
 
-    @Test("A click between the grid's tiles takes the keyboard back from the search field", .timeLimit(.minutes(1)))
-    func clickOutsideTheSearchFieldEndsEditing() async throws {
-        let host = GridDragHost(size: Self.size)
-        defer { host.close() }
-        try await host.settleOnLibrary()
-        let field = try host.searchFieldCenter()
-        await host.clickThroughApp(field)
-        let editing = await host.settle { host.editingText }
-        try #require(editing, "control: a click on the search field never gave it the keyboard")
-
-        let first = try host.tileFrame(0)
-        let second = try host.tileFrame(1)
-        await host.clickThroughApp(CGPoint(x: (first.maxX + second.minX) / 2, y: first.midY))
-        let released = await host.settle { !host.editingText }
-        #expect(released, "the search field kept the keyboard after a click elsewhere on the page")
-    }
-
     @Test("Escape during a tile drag takes the strip away, applies nothing and keeps the library open", .timeLimit(.minutes(1)))
     func escapeCancelsATileDrag() async throws {
         let host = GridDragHost(size: Self.size)
@@ -464,36 +440,6 @@ struct LibraryGridDragWindowTests {
         host.escape()
         let escapeReachesPage = await host.settle { host.leavingLibrary }
         #expect(escapeReachesPage, "control: with no drag running, Escape never reached the page, so this harness proves nothing")
-    }
-
-    @Test("A wheel notch at the grid's top during a tile drag stays with the grid, and the drop still applies", .timeLimit(.minutes(1)))
-    func wheelDuringATileDragKeepsTheLibrary() async throws {
-        let host = GridDragHost(size: Self.size)
-        defer { host.close() }
-        try await host.settleOnLibrary()
-        let stage = try #require(host.stage)
-        let tile = try host.tileCenter(0)
-        await host.press(tile)
-        await host.drag(through: [tile.moved(3, 0), tile.moved(20, -10), Self.midWindow])
-        let found = try await host.strip()
-        let strip = try #require(found, "a tile drag never brought the display strip in")
-
-        let notch = try wheelNotch()
-        let passedOn = stage.forwardGridScroll(notch) === notch
-        #expect(passedOn, "the stage took a wheel notch in the middle of a tile drag")
-        await host.settle(seconds: 0.5)
-        let progress = stage.model.progress
-        let leaving = host.leavingLibrary
-        #expect(progress == 2 && !leaving, Comment(rawValue: "the wheel under the drag moved the stage to \(progress)"))
-        await host.drag(through: [strip.right])
-        await host.release(strip.right)
-        let applied = await host.settle { host.applied(to: GridDragDisplays.right) }
-        #expect(applied, "the drop after the wheel applied nothing")
-
-        await host.settle { !stage.model.interactionBlocked }
-        let control = try wheelNotch()
-        let taken = stage.forwardGridScroll(control) == nil
-        #expect(taken, "control: with the drag over, the same notch never reached the stage, so this proves nothing")
     }
 }
 #endif

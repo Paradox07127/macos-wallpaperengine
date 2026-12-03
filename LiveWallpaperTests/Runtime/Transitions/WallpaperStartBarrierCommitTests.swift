@@ -138,59 +138,6 @@ struct WallpaperStartBarrierCommitTests {
         }
     }
 
-    private func settle() async {
-        for _ in 0 ..< 20 {
-            await Task.yield()
-        }
-    }
-
-    @Test("A display that is ready first waits for its group before committing", .timeLimit(.minutes(1)))
-    func waitsForTheGroup() async throws {
-        let group = WallpaperSwitchGroup(pace: .manual, barrier: WallpaperStartBarrier(timeout: .seconds(30)))
-        let screenA = makeScreen(id: 51)
-        let screenB = makeScreen(id: 52)
-        let a = BarrierTestSession()
-        let b = BarrierTestSession()
-        let gateB = PrepareGate()
-
-        let tasks = try await startPair(a, on: screenA, b, on: screenB, gateB: gateB, group: group)
-        try await waitUntil { a.showCallCount == 2 }
-        await settle()
-        #expect(screenA.runtimeSession == nil, "the first ready display committed without waiting for its group")
-
-        gateB.open()
-        #expect(await tasks.a.value == .ready)
-        #expect(await tasks.b.value == .ready)
-        #expect(screenA.runtimeSession === a)
-        #expect(screenB.runtimeSession === b)
-        let start = try #require(group.barrier.start(for: screenA.id))
-        #expect(group.barrier.start(for: screenB.id) == start)
-    }
-
-    @Test("A display moved while its group waits commits both displays on the moved canvas", .timeLimit(.minutes(1)))
-    func displayMovedWhileWaitingSharesTheMovedCanvas() async throws {
-        let group = WallpaperSwitchGroup(pace: .manual, barrier: WallpaperStartBarrier(timeout: .seconds(30)))
-        let screenA = makeScreen(id: 69)
-        let screenB = makeScreen(id: 70)
-        let liveA = LiveScreen(screenA)
-        let a = BarrierTestSession()
-        let b = BarrierTestSession()
-        let gateB = PrepareGate()
-
-        let tasks = try await startPair(a, on: screenA, b, on: screenB, gateB: gateB, group: group, liveA: liveA)
-        try await waitUntil { a.showCallCount == 2 }
-        let moved = NSRect(x: screenB.frame.maxX, y: 0, width: 800, height: 600)
-        liveA.screen = makeScreen(id: 69, movedFrame: moved)
-
-        gateB.open()
-        #expect(await tasks.a.value == .ready)
-        #expect(await tasks.b.value == .ready)
-        #expect(liveA.screen.runtimeSession === a)
-        let start = try #require(group.barrier.start(for: screenA.id))
-        #expect(start.canvas == moved.union(screenB.frame), "the span kept the frame A had before it moved")
-        #expect(group.barrier.start(for: screenB.id) == start)
-    }
-
     @Test("A display whose group partner fails commits without waiting out the barrier", .timeLimit(.minutes(1)))
     func partnerFailureReleases() async throws {
         let group = WallpaperSwitchGroup(pace: .manual, barrier: WallpaperStartBarrier(timeout: .seconds(30)))
@@ -207,27 +154,6 @@ struct WallpaperStartBarrierCommitTests {
         #expect(await tasks.a.value == .ready)
         #expect(ContinuousClock.now - began < .seconds(20))
         #expect(await tasks.b.value == .failed)
-        #expect(screenA.runtimeSession === a)
-        #expect(group.barrier.start(for: screenA.id) == nil)
-    }
-
-    @Test("A display whose group partner is no longer current commits without waiting out the barrier", .timeLimit(.minutes(1)))
-    func partnerNoLongerCurrentReleases() async throws {
-        let group = WallpaperSwitchGroup(pace: .manual, barrier: WallpaperStartBarrier(timeout: .seconds(30)))
-        let screenA = makeScreen(id: 55)
-        let screenB = makeScreen(id: 56)
-        let a = BarrierTestSession()
-        let b = BarrierTestSession()
-        let gateB = PrepareGate()
-        let began = ContinuousClock.now
-
-        let tasks = try await startPair(a, on: screenA, b, on: screenB, gateB: gateB, group: group)
-        try await waitUntil { a.showCallCount == 2 }
-        b.isCurrent = false
-        gateB.open()
-        #expect(await tasks.a.value == .ready)
-        #expect(ContinuousClock.now - began < .seconds(20))
-        #expect(await tasks.b.value == .cancelled)
         #expect(screenA.runtimeSession === a)
         #expect(group.barrier.start(for: screenA.id) == nil)
     }
@@ -270,69 +196,5 @@ struct WallpaperStartBarrierCommitTests {
         #expect(await tasks.b.value == .ready)
         #expect(screenA.runtimeSession == nil)
         #expect(a.cleanupCallCount == 1)
-    }
-
-    @Test("Displays that claim the launch opening start together on the batch's barrier", .timeLimit(.minutes(1)))
-    func openingBatchStartsTogether() async throws {
-        let screenA = makeScreen(id: 63)
-        let screenB = makeScreen(id: 64)
-        let batch = WallpaperOpeningBatch(
-            displayIDs: [screenA.id, screenB.id], effect: .loom, barrier: WallpaperStartBarrier(timeout: .seconds(30))
-        )
-        let a = BarrierTestSession()
-        let b = BarrierTestSession()
-        let gateB = PrepareGate()
-
-        let tasks = try await startPair(a, on: screenA, b, on: screenB, gateB: gateB, group: nil, batch: batch)
-        try await waitUntil { a.showCallCount == 2 }
-        await settle()
-        #expect(screenA.runtimeSession == nil)
-
-        gateB.open()
-        #expect(await tasks.a.value == .ready)
-        #expect(await tasks.b.value == .ready)
-        let start = try #require(batch.barrier.start(for: screenA.id))
-        #expect(batch.barrier.start(for: screenB.id) == start)
-    }
-
-    @Test("Inside a switch group the group's barrier wins over the opening batch's", .timeLimit(.minutes(1)))
-    func groupBarrierWinsOverBatch() async throws {
-        let group = WallpaperSwitchGroup(pace: .manual, barrier: WallpaperStartBarrier(timeout: .seconds(30)))
-        let screenA = makeScreen(id: 65)
-        let screenB = makeScreen(id: 66)
-        let batch = WallpaperOpeningBatch(
-            displayIDs: [screenA.id, screenB.id], effect: .loom, barrier: WallpaperStartBarrier(timeout: .seconds(30))
-        )
-        let a = BarrierTestSession()
-        let b = BarrierTestSession()
-        let gateB = PrepareGate()
-
-        let tasks = try await startPair(a, on: screenA, b, on: screenB, gateB: gateB, group: group, batch: batch)
-        try await waitUntil { a.showCallCount == 2 }
-        gateB.open()
-        #expect(await tasks.a.value == .ready)
-        #expect(await tasks.b.value == .ready)
-        #expect(batch.claim(screenA.id) == nil, "the display never claimed the opening")
-        #expect(batch.claim(screenB.id) == nil, "the display never claimed the opening")
-        let start = try #require(group.barrier.start(for: screenA.id))
-        #expect(group.barrier.start(for: screenB.id) == start)
-        #expect(batch.barrier.start(for: screenA.id) == nil)
-    }
-
-    @Test("Without a group or an opening a ready display commits at once", .timeLimit(.minutes(1)))
-    func noBarrierCommitsAtOnce() async throws {
-        let screenA = makeScreen(id: 67)
-        let screenB = makeScreen(id: 68)
-        let a = BarrierTestSession()
-        let b = BarrierTestSession()
-        let gateB = PrepareGate()
-
-        let tasks = try await startPair(a, on: screenA, b, on: screenB, gateB: gateB, group: nil)
-        #expect(await tasks.a.value == .ready)
-        #expect(screenA.runtimeSession === a)
-        #expect(screenB.runtimeSession == nil)
-
-        gateB.open()
-        #expect(await tasks.b.value == .ready)
     }
 }

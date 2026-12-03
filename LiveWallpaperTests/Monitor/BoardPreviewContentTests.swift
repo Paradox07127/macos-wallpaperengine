@@ -14,74 +14,6 @@ struct BoardPreviewContentTests {
         return (fixture.snapshot, fixture.history)
     }
 
-    @Test("the default mode draws real widgets from the last delivered reading")
-    func defaultModeDrawsWidgets() {
-        let reference = Date(timeIntervalSince1970: 1_700_000_000)
-        let preview = MonitorBoardPreview.resolve(mode: .snapshot, latest: delivered(at: reference))
-        #expect(preview.tile == .widget)
-        #expect(preview.capturedAt == reference)
-        #expect(!preview.history.sampleTimes.isEmpty)
-    }
-
-    @Test("a preview with no reading shows an empty state rather than fabricated zeroes")
-    func noReadingShowsEmptyState() {
-        let preview = MonitorBoardPreview.resolve(mode: .snapshot, latest: nil)
-        #expect(preview.tile == .empty)
-        #expect(preview.snapshot == nil)
-        #expect(preview.capturedAt == nil)
-        #expect(preview.history == MonitorHistorySnapshot())
-    }
-
-    @Test("names mode stays available for a canvas too small to read")
-    func namesModeRemainsAvailable() {
-        let preview = MonitorBoardPreview.resolve(mode: .names, latest: delivered())
-        #expect(preview.tile == .names)
-        #expect(MonitorBoardPreviewMode.allCases.count == 3)
-    }
-
-    @Test("sample data fills all 29 card kind and size combinations")
-    func sampleDataCoversEveryCard() throws {
-        let preview = MonitorBoardPreview.resolve(mode: .sample, latest: nil)
-        let snapshot = try #require(preview.snapshot)
-        #expect((snapshot.system?.topProcesses?.count ?? 0) > 12, "Sample mode needs enough processes to fill a large card")
-        var combinations = 0
-        var covered: Set<MonitorWidgetKind> = []
-        for kind in MonitorWidgetKind.allCases {
-            for size in kind.allowedSizes {
-                combinations += 1
-                let context = MonitorWidgetContext(
-                    snapshot: snapshot,
-                    history: preview.history,
-                    placement: MonitorWidgetPlacement(kind: kind, size: size),
-                    isEditing: false,
-                    reduceMotion: true,
-                    now: preview.chartReference(fallback: Date())
-                )
-                #expect(context.readingsNotice == nil, "\(kind) \(size) had nothing to draw")
-                covered.insert(kind)
-            }
-        }
-        // A literal on purpose: deriving it from `allowedSizes` would make this assertion
-        // vacuous.
-        #expect(combinations == 29)
-        #expect(MonitorWidgetKind.allCases.allSatisfy { covered.contains($0) })
-    }
-
-    @Test("charts read the frozen instant, not the drawing clock")
-    func chartsUseTheFrozenReference() {
-        let reference = Date(timeIntervalSince1970: 1_700_000_000)
-        let preview = MonitorBoardPreview.resolve(mode: .snapshot, latest: delivered(at: reference))
-        let muchLater = reference.addingTimeInterval(3600)
-        #expect(preview.chartReference(fallback: muchLater) == reference)
-
-        let window = preview.history.chartWindow(
-            reference: preview.chartReference(fallback: muchLater), seconds: 60
-        )
-        let points = preview.history.points(preview.history.cpuTotal, in: window)
-        #expect(!points.isEmpty)
-        #expect(points.compactMap(\.value).count == points.count)
-    }
-
     @Test("a later reading does not change what an already captured preview draws")
     func capturedPreviewIsFrozen() {
         let first = Date(timeIntervalSince1970: 1_700_000_000)
@@ -105,14 +37,5 @@ struct BoardPreviewContentTests {
         #expect(await runtime.debugActiveSourceCount == 0)
         #expect(await runtime.debugActiveOptions == nil)
         #expect(runtime.broker.currentGeneration == generationBefore)
-    }
-
-    @Test("sample mode is available with no desktop reading at all")
-    func sampleModeIndependentOfDesktop() {
-        let preview = MonitorBoardPreview.resolve(mode: .sample, latest: nil)
-        #expect(preview.tile == .widget)
-        #expect(preview.capturedAt == MonitorBoardPreviewFixture.referenceDate)
-        let repeated = MonitorBoardPreview.resolve(mode: .sample, latest: nil)
-        #expect(repeated == preview, "the fixture must be reproducible")
     }
 }

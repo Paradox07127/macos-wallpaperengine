@@ -5,44 +5,6 @@ import Testing
 
 @Suite("Monitor v2 inspector editor")
 struct DetailEditorTests {
-
-    @Test("ReduceMotionChoice maps to and from the optional override")
-    func reduceMotionTriState() {
-        #expect(ReduceMotionChoice(nil) == .system)
-        #expect(ReduceMotionChoice(true) == .on)
-        #expect(ReduceMotionChoice(false) == .off)
-
-        #expect(ReduceMotionChoice.system.override == nil)
-        #expect(ReduceMotionChoice.on.override == true)
-        #expect(ReduceMotionChoice.off.override == false)
-    }
-
-    @Test("Refresh-interval label snaps into the grid and drops the decimal on whole seconds")
-    func refreshIntervalLabelSnaps() {
-        #expect(BoardSettingsView.refreshIntervalLabel(1.0) == "1")
-        #expect(BoardSettingsView.refreshIntervalLabel(1.24) == "1.2")
-        #expect(BoardSettingsView.refreshIntervalLabel(0.01) == "0.5")   // below the floor
-        #expect(BoardSettingsView.refreshIntervalLabel(99) == "5")       // above the ceiling
-    }
-
-    @Test("Slider index and interval are inverse across the whole non-uniform grid")
-    func refreshIntervalIndexRoundTrip() {
-        let steps = MonitorBoardConfiguration.refreshIntervalSteps
-        for (index, seconds) in steps.enumerated() {
-            #expect(BoardSettingsView.refreshIntervalIndex(seconds) == index)
-            #expect(BoardSettingsView.refreshInterval(atIndex: index) == seconds)
-        }
-        #expect(BoardSettingsView.refreshInterval(atIndex: -1) == steps.first)
-        #expect(BoardSettingsView.refreshInterval(atIndex: 999) == steps.last)
-    }
-
-    @Test("Every widget kind has an inspector-list icon")
-    func everyKindHasIcon() {
-        for kind in MonitorWidgetKind.allCases {
-            #expect(!WidgetFactory.icon(kind).isEmpty)
-        }
-    }
-
     @Test("A layout file over the byte or widget budget is refused; an ordinary one imports")
     func layoutImportBudget() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

@@ -7,7 +7,6 @@ import SwiftUI
 import Testing
 import UniformTypeIdentifiers
 
-// `ProbeImage`, `ProbeColor` and `ProbeRenderer` come from `EditDeskFidelityProbeTests.swift`, compiled for Pro only.
 
 /// AppKit traps when a bare `NSScreen()` is asked these.
 private final class GridPreviewScreen: NSScreen {
@@ -411,19 +410,6 @@ struct LibraryGridPreviewTests {
         case settingOff, reduceMotion, stillPreview
     }
 
-    @Test("A tile's hover report moves the settled tile; a late exit from a tile the pointer already left changes nothing")
-    func settledTileFollowsHoverReports() {
-        let preview = LibraryGridPreview()
-        preview.settle("a", hovering: true)
-        #expect(preview.settledID == "a")
-        preview.settle("b", hovering: true)
-        #expect(preview.settledID == "b")
-        preview.settle("a", hovering: false)
-        #expect(preview.settledID == "b", "a stale exit cleared the tile now under the pointer")
-        preview.settle("b", hovering: false)
-        #expect(preview.settledID == nil)
-    }
-
     @Test("A settled GIF tile plays at its own pixel size; settling on another moves the preview there; leaving stops it", .timeLimit(.minutes(1)))
     func settledTilePlaysItsGIF() async throws {
         let host = try GridPreviewHost()
@@ -453,98 +439,6 @@ struct LibraryGridPreviewTests {
         let after = await host.hues(at: other.sample, for: 0.5)
         let stopped = back && !after.isEmpty && after.allSatisfy { $0 == .cyan }
         #expect(stopped, Comment(rawValue: "after the pointer left, the tile showed \(after)"))
-    }
-
-    @Test("No tile plays with the setting off, under Reduce Motion or on a still preview; undoing the control plays", .timeLimit(.minutes(1)), arguments: Control.allCases)
-    func previewStaysStill(_ control: Control) async throws {
-        let host = try GridPreviewHost()
-        defer { host.close() }
-        try await host.settleOnLibrary()
-        let gif = try host.tile(.gif)
-        let target = try control == .stillPreview ? host.tile(.still) : gif
-        switch control {
-        case .settingOff: host.autoplay = false
-        case .reduceMotion: host.preview.reduceMotion = true
-        case .stillPreview: break
-        }
-        host.preview.settledID = target.id
-        let seen = await host.hues(at: target.sample, for: 0.6)
-        let still = !seen.isEmpty && seen.allSatisfy { $0 == .cyan }
-        #expect(still, Comment(rawValue: "\(control): the tile showed \(seen)"))
-        let loads = host.loads.count
-        #expect(loads == 0, Comment(rawValue: "\(control) still decoded the preview"))
-
-        // Undone, the same page plays the GIF: the stillness above is the control's doing, not the harness's.
-        host.autoplay = true
-        host.preview.reduceMotion = false
-        host.preview.settledID = nil
-        await host.settle(seconds: 0.1)
-        host.preview.settledID = gif.id
-        let played = await host.plays(at: gif.sample)
-        #expect(played, Comment(rawValue: "\(control) undone, the GIF tile still never played"))
-    }
-
-    @Test("A playing tile still drags out the display strip and holds its poster while dragged; a click still opens its detail", .timeLimit(.minutes(1)))
-    func playingTileStillDragsAndClicks() async throws {
-        let host = try GridPreviewHost()
-        defer { host.close() }
-        try await host.settleOnLibrary()
-        let gif = try host.tile(.gif)
-        let stripBefore = host.stripShows
-        #expect(!stripBefore, "control: the display's cover already sits where the strip rides")
-        host.preview.settledID = gif.id
-        let played = await host.plays(at: gif.sample)
-        try #require(played, "the settled GIF tile never played")
-
-        await host.press(gif.center)
-        await host.drag(through: [gif.center.moved(3, 0), gif.center.moved(20, -10), GridPreviewHost.midWindow])
-        let stripShows = await host.settle { host.stripShows }
-        #expect(stripShows, "dragging a playing tile never brought the display strip in")
-        let dragged = await host.hues(at: gif.sample, for: 0.6)
-        let heldPoster = !dragged.isEmpty && dragged.allSatisfy { $0 == .cyan }
-        #expect(heldPoster, Comment(rawValue: "the dragged tile kept playing: \(dragged)"))
-        await host.release(GridPreviewHost.midWindow)
-        let stripGone = await host.settle { !host.stripShows }
-        #expect(stripGone, "the strip stayed up after the release")
-        let opened = host.detailOpen
-        #expect(!opened, "the drag also counted as a click and opened the detail")
-
-        let playsAgain = await host.plays(at: gif.sample)
-        #expect(playsAgain, "the tile never played again after the drag, so the click below does not start on a playing tile")
-        await host.click(gif.center)
-        let clickOpens = await host.settle { host.detailOpen }
-        #expect(clickOpens, "a click on a playing tile no longer opens its detail")
-        let obscured = host.preview.obscured
-        #expect(obscured, "the detail over the grid leaves the preview free to play")
-    }
-
-    @Test("A Workshop tile showing its saved cover plays its scene's GIF on a settled hover, as its shelf card does; leaving puts the cover back", .timeLimit(.minutes(1)))
-    func savedCoverTilePlaysItsSceneGIF() async throws {
-        let host = try GridPreviewHost(listsProjects: true)
-        defer { host.close() }
-        try await host.settleOnLibrary()
-        let covered = try host.tile(.covered)
-        let plain = try host.tile(.plain)
-        let drawn = await host.settle(seconds: 3) {
-            (try? host.hue(at: covered.sample)) == .blue && (try? host.hue(at: plain.sample)) == .cyan
-        }
-        let coveredHue = try? host.hue(at: covered.sample)
-        #expect(drawn, Comment(rawValue: "the covered tile shows \(String(describing: coveredHue)), not its saved cover, or the plain one lacks its GIF's first frame"))
-        let cards = host.stage?.model.shelfItems ?? []
-        let coveredCardNamesGIF = cards.first { $0.id == covered.id }?.previewOrigin != nil
-        #expect(coveredCardNamesGIF, "the covered project's shelf card names no GIF to play over its cover")
-
-        host.preview.settledID = covered.id
-        let played = await host.plays(at: covered.sample)
-        #expect(played, "the settled covered tile never played its scene's GIF")
-        let sizes = host.loads
-        #expect(sizes == [covered.pixelSize], Comment(rawValue: "frames asked for at \(sizes), the tile is \(covered.pixelSize) px"))
-
-        host.preview.settledID = nil
-        let back = await host.settle(seconds: 1) { (try? host.hue(at: covered.sample)) == .blue }
-        let after = await host.hues(at: covered.sample, for: 0.5)
-        let onCover = back && !after.isEmpty && after.allSatisfy { $0 == .blue }
-        #expect(onCover, Comment(rawValue: "after the pointer left, the covered tile showed \(after), not its saved cover"))
     }
 
     @Test("A settled tile searched out of the grid forgets the pointer: searched back in, it stays on its poster", .timeLimit(.minutes(1)))

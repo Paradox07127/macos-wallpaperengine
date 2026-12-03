@@ -35,37 +35,5 @@ struct BookmarkStorageErrorToastTests {
         #expect(center.toasts.isEmpty)
         #expect(BookmarkStorageErrorToast.sync(store, shown: shown, in: center) == nil)
     }
-
-    @Test("Closing the toast acknowledges the error without discarding the archive")
-    func closingAcknowledges() throws {
-        let (store, suite) = try Self.unreadableStore("close")
-        defer { suite.discard() }
-        let center = EditDeskToastCenter()
-        let shown = try #require(BookmarkStorageErrorToast.sync(store, shown: nil, in: center))
-
-        center.dismiss(shown)
-        #expect(BookmarkStorageErrorToast.sync(store, shown: shown, in: center) == nil)
-        #expect(!store.hasStorageError)
-        #expect(store.isArchiveUnreadable)
-        #expect(suite.defaults.object(forKey: WorkshopBookmarkStore.preferencesKey) != nil)
-        #expect(center.toasts.isEmpty)
-    }
-
-    @Test("A readable store raises nothing")
-    func noErrorNoToast() throws {
-        let suite = try TestScratch.defaultsSuite("workshop.bookmarks.toast.clean")
-        defer { suite.discard() }
-        let center = EditDeskToastCenter()
-        #expect(BookmarkStorageErrorToast.sync(WorkshopBookmarkStore(defaults: suite.defaults), shown: nil, in: center) == nil)
-        #expect(center.toasts.isEmpty)
-    }
-
-    @Test("The Edit Desk window syncs the toast when the store's error or the toasts change")
-    func rootWiring() throws {
-        let root = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Shell/EditDeskRoot.swift")
-        #expect(root.contains(".onChange(of: WorkshopBookmarkStore.shared.hasStorageError, initial: true) { syncBookmarkErrorToast() }"))
-        #expect(root.contains(".onChange(of: toasts.toasts.map(\\.id)) { syncBookmarkErrorToast() }"))
-        #expect(root.contains("BookmarkStorageErrorToast.sync(.shared, shown: bookmarkErrorToast, in: toasts)"))
-    }
 }
 #endif

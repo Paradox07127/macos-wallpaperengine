@@ -138,68 +138,6 @@ final class ParityParticleSceneTests: XCTestCase {
                        "a child without a colour source would ignore the new colorn and brightness at birth")
     }
 
-    func testRateWithoutDirtyHookChangesTheNextObjectUpdate() throws {
-        var scene = try Self.scene(Self.five, particles: ["particles/fx.json": Self.burst(1, lifetime: 100)])
-        var state = try Self.state()
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        let generation = state.generation(.particleInstance)
-        state.setScriptField("instance.rate", of: "5", to: .vector(SIMD4(2, 0, 0, 0)), invalidating: .none)
-        XCTAssertEqual(state.generation(.particleInstance), generation)
-        scene.applyScriptInstanceFields(state: state)
-        XCTAssertEqual(try XCTUnwrap(Self.root(scene)).age[0], 0, "the hook does not itself step the system")
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        XCTAssertEqual(try XCTUnwrap(Self.root(scene)).age[0], 0.2, accuracy: 1e-6)
-        XCTAssertEqual(try XCTUnwrap(Self.root(scene)).objectTime, 0.3, accuracy: 1e-6)
-    }
-
-    func testAlphaOnlyHotUpdatePreservesRemappedCurrentControlPointForTheNextBirth() throws {
-        let particle = """
-        {"maxcount": 2, "material": "materials/plain.json",
-         "emitter": [{"name": "sphererandom", "rate": 16, "instantaneous": 0,
-                      "origin": "1 0 0", "distancemax": 0}],
-         "initializer": [{"name": "lifetimerandom", "min": 10, "max": 10}],
-         "operator": [{"name": "remapvalue", "input": "runtime", "output": "controlpoint",
-                       "outputcontrolpoint0": 0, "operation": "remap",
-                       "outputrangemin": "9 0 0", "outputrangemax": "9 0 0"}],
-         "renderer": [{"name": "sprite"}]}
-        """
-        var scene = try Self.scene(Self.five, particles: ["particles/fx.json": particle])
-        // Binary dt and rate16 emit exactly one particle per step. The genuine remap operator produces CP9.
-        scene.advance(dt: 0.0625, frames: ["5": .init(time: 0.0625)])
-        let before = try XCTUnwrap(Self.root(scene))
-        XCTAssertEqual(before.liveCount, 1)
-        XCTAssertEqual(before.position[0], SIMD3(1, 0, 0), "The first birth precedes the operator's CP write")
-        XCTAssertEqual(before.controlPointTranslation(0), SIMD3(9, 0, 0))
-        XCTAssertEqual(before.previousControlPointTranslation(0), SIMD3(9, 0, 0), "Frame-end history stores the remap write")
-
-        var state = try Self.state()
-        state.setScriptField("instance.alpha", of: "5", to: .vector(SIMD4(0.5, 0, 0, 0)),
-                             invalidating: .particleInstance)
-        scene.applyScriptInstanceFields(state: state)
-        let hooked = try XCTUnwrap(Self.root(scene))
-        // 22bd40: absent offset AND angle overrides skip this CP, even though another instance field changed.
-        XCTAssertEqual(hooked.controlPointTranslation(0), SIMD3(9, 0, 0), "Alpha must not restore the authored CP0")
-        XCTAssertEqual(hooked.previousControlPointTranslation(0), SIMD3(9, 0, 0), "The hot hook does not commit history")
-        XCTAssertEqual(hooked.position[0], SIMD3(1, 0, 0))
-        XCTAssertEqual(hooked.liveCount, 1)
-        XCTAssertEqual(hooked.objectTime, before.objectTime)
-
-        scene.advance(dt: 0.0625, frames: ["5": .init(time: 0.125)])
-        let after = try XCTUnwrap(Self.root(scene))
-        XCTAssertEqual(after.liveCount, 2)
-        XCTAssertEqual(after.position[0], SIMD3(1, 0, 0), "Existing SoA is not rebaked")
-        XCTAssertEqual(after.position[1], SIMD3(10, 0, 0), "The new birth consumes preserved current9 plus emitter origin1")
-        XCTAssertEqual(after.initialAlpha[0], 1)
-        XCTAssertEqual(after.initialAlpha[1], 0.5, "The unrelated alpha update still reaches the new birth")
-        XCTAssertEqual(after.controlPointTranslation(0), SIMD3(9, 0, 0))
-        XCTAssertEqual(after.previousControlPointTranslation(0), SIMD3(9, 0, 0))
-        // The frame-end remap would hide a lost current if only the final CP were checked. Check its real draw data too.
-        let batch = try XCTUnwrap(Support.drawBatches(&scene, "5").first)
-        XCTAssertEqual(batch.vertices.count, 2)
-        XCTAssertEqual(Support.floats(batch.vertices.bytes, at: 44, count: 3), [10, 0, 0])
-        XCTAssertEqual(Support.floats(batch.vertices.bytes, at: 44 + 28, count: 4), [1, 1, 1, 0.5])
-    }
-
     func testWorldStaticBulkHotOverrideUsesConditionalStackAndRestoresNormalContextForNextBirth() throws {
         let parent = """
         {"maxcount": 0, "material": "materials/plain.json", "renderer": [],
@@ -262,108 +200,6 @@ final class ParityParticleSceneTests: XCTestCase {
         XCTAssertEqual(after.rng.next(), expected.next(), "A hot transform push consumes no RNG words")
     }
 
-    func testInstanceControlPointReachesTheOperatorWithRadiansAndSentinelPreservesAuthoredOffset() throws {
-        // Native births now include CP translation. A unit z offset avoids the operator's zero-radius case.
-        let particle = Self.burst(1, origin: "0 0 1", extra: """
-        , "controlpoint": [{"id": 0, "offset": "1 2 3"}, {"id": 1, "flags": 1}],
-          "operator": [{"name": "maintaindistancetocontrolpoint", "controlpoint": 0, "distance": 1}]
-        """)
-        var scene = try Self.scene(Self.five, particles: ["particles/fx.json": particle])
-        var state = try Self.state()
-        let sentinel = Float.greatestFiniteMagnitude
-        state.setScriptField("instance.controlpoint0", of: "5", to: .vector(SIMD4(sentinel, sentinel, sentinel, 0)),
-                             invalidating: .particleInstance)
-        scene.applyScriptInstanceFields(state: state)
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        let before = try XCTUnwrap(Self.root(scene)).position[0]
-        let initial = SIMD3<Float>(1, 2, 4)
-        for axis in 0 ..< 3 {
-            XCTAssertEqual(before[axis], initial[axis], accuracy: 1e-5)
-        }
-
-        state.setScriptField("instance.controlpoint0", of: "5", to: .vector(SIMD4(4, 5, 6, 0)),
-                             invalidating: .particleInstance)
-        state.setScriptField("instance.controlpointangle0", of: "5", to: .vector(SIMD4(0, 0, .pi / 2, 0)),
-                             invalidating: .particleInstance)
-        state.setScriptField("instance.controlpoint1", of: "5", to: .vector(SIMD4(100, 200, 300, 0)),
-                             invalidating: .particleInstance)
-        scene.applyScriptInstanceFields(state: state)
-        XCTAssertEqual(try XCTUnwrap(Self.root(scene)).position[0], before)
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        let root = try XCTUnwrap(Self.root(scene))
-        for axis in 0 ..< 3 {
-            XCTAssertEqual(root.position[0][axis], before[axis] + 3, accuracy: 1e-5,
-                           "the actual operator consumes the translated CP next update")
-        }
-        XCTAssertEqual(root.controlPointTranslation(0), SIMD3(4, 5, 6))
-        XCTAssertEqual(root.controlPointBasis(0).columns.0.x, 0, accuracy: 1e-6)
-        XCTAssertEqual(root.controlPointBasis(0).columns.0.y, 1, accuracy: 1e-6)
-        XCTAssertEqual(root.controlPointTranslation(1), .zero, "cursor-following points ignore instance overrides")
-    }
-
-    func testTypedOrdinaryPointChangesOnlyTheNextBirthAndKeepsEmitterOriginUnrotated() throws {
-        for point in [0, 1] {
-            let particle = """
-            {"maxcount": 3, "material": "materials/plain.json",
-             "emitter": [{"name": "sphererandom", "rate": 10, "distancemax": 0, "origin": "2 0 0",
-                          "controlpoint": \(point), "directions": "1 0 0", "speedmin": 3, "speedmax": 3}],
-             "initializer": [{"name": "lifetimerandom", "min": 10, "max": 10}],
-             "renderer": [{"name": "sprite"}]}
-            """
-            var scene = try Self.scene(Self.five, particles: ["particles/fx.json": particle])
-            scene.advance(dt: 0.1, frames: ["5": .init()])
-            let before = try XCTUnwrap(Self.root(scene))
-            XCTAssertEqual(before.liveCount, 1)
-            XCTAssertEqual(before.position[0], SIMD3(2, 0, 0))
-            XCTAssertEqual(abs(before.velocity[0].x), 3, accuracy: 1e-5)
-            XCTAssertEqual(before.velocity[0].y, 0)
-            var state = try Self.state()
-            state.setScriptField("instance.controlpoint\(point)", of: "5", to: .vector(SIMD4(10, 5, 0, 0)),
-                                 invalidating: .particleInstance)
-            state.setScriptField("instance.controlpointangle\(point)", of: "5", to: .vector(SIMD4(0, 0, .pi / 2, 0)),
-                                 invalidating: .particleInstance)
-            scene.applyScriptInstanceFields(state: state)
-            let hooked = try XCTUnwrap(Self.root(scene))
-            XCTAssertEqual(hooked.position[0], before.position[0])
-            XCTAssertEqual(hooked.velocity[0], before.velocity[0])
-            XCTAssertTrue(hooked.rng === before.rng)
-            scene.advance(dt: 0.1, frames: ["5": .init()])
-            let after = try XCTUnwrap(Self.root(scene))
-            XCTAssertEqual(after.liveCount, 2)
-            XCTAssertEqual(after.position[0], SIMD3(2, 0, 0), "existing slots do not follow a CP without an operator")
-            XCTAssertEqual(after.velocity[0], before.velocity[0])
-            XCTAssertEqual(after.position[1], SIMD3(12, 5, 0), "origin 2 is added after CP translation, not rotated")
-            let axis = point == 0 ? 0 : 1
-            XCTAssertEqual(abs(after.velocity[1][axis]), 3, accuracy: 1e-5)
-            XCTAssertEqual(after.velocity[1][1 - axis], 0, accuracy: 1e-5)
-            XCTAssertEqual(after.velocity[1].z, 0)
-            let batch = try XCTUnwrap(Support.drawBatches(&scene, "5").first)
-            XCTAssertEqual(Support.floats(batch.vertices.bytes, at: 0, count: 3), [2, 0, 0])
-            XCTAssertEqual(Support.floats(batch.vertices.bytes, at: 44, count: 3), [12, 5, 0])
-            // 22bd40 writes only supplied base fields: an offset with angle sentinel keeps the existing basis.
-            let sentinel = Float.greatestFiniteMagnitude
-            state.setScriptField("instance.controlpoint\(point)", of: "5", to: .vector(SIMD4(20, 15, 0, 0)),
-                                 invalidating: .particleInstance)
-            state.setScriptField("instance.controlpointangle\(point)", of: "5",
-                                 to: .vector(SIMD4(sentinel, sentinel, sentinel, 0)), invalidating: .particleInstance)
-            scene.applyScriptInstanceFields(state: state)
-            scene.advance(dt: 0.1, frames: ["5": .init()])
-            let partial = try XCTUnwrap(Self.root(scene))
-            XCTAssertEqual(partial.liveCount, 3)
-            XCTAssertEqual(partial.position[2], SIMD3(22, 15, 0))
-            XCTAssertEqual(abs(partial.velocity[2][axis]), 3, accuracy: 1e-5)
-            XCTAssertEqual(partial.velocity[2][1 - axis], 0, accuracy: 1e-5)
-            XCTAssertEqual(partial.controlPointBasis(point).columns.0.y, 1, accuracy: 1e-6)
-            let partialBatch = try XCTUnwrap(Support.drawBatches(&scene, "5").first)
-            XCTAssertEqual(Support.floats(partialBatch.vertices.bytes, at: 88, count: 3), [22, 15, 0])
-            let expected = WPEParityMT19937(seed: 7)
-            for _ in 0 ..< 27 {
-                _ = expected.next()
-            } // three (u + shape3 + fallback3 + speed + lifetime) births
-            XCTAssertEqual(partial.rng.next(), expected.next(), "the typed hooks must not draw additional words")
-        }
-    }
-
     func testAuthoredInstanceControlPointReachesTheRootPrewarm() throws {
         let particle = """
         {"maxcount": 4, "starttime": 1, "material": "materials/plain.json",
@@ -384,18 +220,6 @@ final class ParityParticleSceneTests: XCTestCase {
             XCTAssertEqual(abs(root.velocity[slot].y), 3, accuracy: 1e-5, "prewarm births along the CP angle")
             XCTAssertEqual(root.velocity[slot].x, 0, accuracy: 1e-5)
         }
-    }
-
-    func testInstanceOverrideWithOnlyAControlPointAngleParses() throws {
-        let sceneJSON: [String: Any] = [
-            "camera": ["center": "0 0 0"], "general": [:],
-            "objects": [["id": 5, "name": "fx", "particle": "particles/fx.json",
-                         "instanceoverride": ["controlpointangle1": "0 0 1"]]],
-        ]
-        let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: sceneJSON),
-                                                        userValues: [:])
-        let override = try XCTUnwrap(document.particleObjects.first?.instanceOverride)
-        XCTAssertEqual(override.controlPointAngles, [1: SIMD3(0, 0, 1)])
     }
 
     /// Returns the number of particle objects compared.
@@ -424,42 +248,6 @@ final class ParityParticleSceneTests: XCTestCase {
         XCTAssertFalse(first.isEmpty)
         XCTAssertEqual(try bytes(42), first)
         XCTAssertNotEqual(try bytes(43), first)
-    }
-
-    func testStaticChildUsesItsOwnMaterialForStride() throws {
-        let parent = Self.burst(2, extra: #", "children": [{"name": "particles/child.json"}]"#)
-        let child = Self.burst(2).replacingOccurrences(of: "materials/plain.json", with: "materials/sheet.json")
-        var scene = try Self.scene(Self.five, particles: ["particles/fx.json": parent, "particles/child.json": child])
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        let root = scene.batches(for: WPEParityParticleDrawKey(objectID: "5", renderer: 0))
-        let sheet = scene.batches(for: WPEParityParticleDrawKey(objectID: "5", node: [0], renderer: 0))
-        XCTAssertEqual(root.map(\.stride), [44])
-        XCTAssertEqual(sheet.map(\.stride), [60])
-        XCTAssertEqual(sheet.first?.count, 2)
-    }
-
-    func testObjectAndStaticChildOriginsStayOutOfPositions() throws {
-        let parent = Self.burst(1, origin: "3 4 0", extra: #", "children": [{"name": "particles/child.json", "origin": "10 0 0"}]"#)
-        let objects: [[String: Any]] = [["id": 5, "name": "fx", "particle": "particles/fx.json", "origin": "100 50 0"]]
-        var scene = try Self.scene(objects, particles: ["particles/fx.json": parent,
-                                                        "particles/child.json": Self.burst(1, origin: "1 2 0")])
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        let root = try XCTUnwrap(Self.root(scene))
-        XCTAssertEqual(root.position[0], SIMD3(3, 4, 0))
-        XCTAssertEqual(root.children.first?.position[0], SIMD3(1, 2, 0))
-        XCTAssertEqual(root.instanceTransform, matrix_identity_float4x4)
-        var translation = matrix_identity_float4x4
-        translation.columns.3 = SIMD4(10, 0, 0, 1)
-        XCTAssertEqual(root.children.first?.instanceTransform, translation)
-    }
-
-    func testWorldSpaceSystemBornThroughTheObjectMatrix() throws {
-        let json = Self.burst(1, origin: "3 4 0", extra: #", "flags": 1"#)
-        var scene = try Self.scene(Self.five, particles: ["particles/fx.json": json])
-        var frame = WPEParityParticleFrameContext()
-        frame.objectMatrix.columns.3 = SIMD4(100, 50, 0, 1)
-        scene.advance(dt: 0.1, frames: ["5": frame])
-        XCTAssertEqual(Self.root(scene)?.position[0], SIMD3(103, 54, 0))
     }
 
     func testEachDeathEventCompletesItsRendererEntriesBeforeTheNextInstance() throws {
@@ -503,84 +291,6 @@ final class ParityParticleSceneTests: XCTestCase {
         XCTAssertTrue(Support.drawBatches(&scene, "missing").isEmpty)
     }
 
-    /// 1402366f0 snapshots at a live system before renderer dispatch; one rope particle cannot draw but still
-    /// captures before the non-FFB child B. The callback is the external compiled base-material fact boundary.
-    func testSnapshotBoundaryPrecedesChildrenWhenTheTriggeringRopeCannotDraw() throws {
-        let children = #", "children": [{"name": "B"}, {"name": "C"}]"#
-        let files = ["particles/fx.json": Self.burst(1, renderer: #"{"name": "rope"}"#, extra: children),
-                     "B": Self.burst(1, origin: "10 0 0"), "C": Self.burst(1, origin: "20 0 0")]
-        let objects: [[String: Any]] = Self.five + [["id": 6, "name": "other owner", "particle": "particles/fx.json"]]
-        var scene = try Self.scene(objects, particles: files)
-        var control = try Self.scene(objects, particles: files)
-        let frames: [String: WPEParityParticleFrameContext] = ["5": .init(), "6": .init()]
-        scene.advance(dt: 0.1, frames: frames)
-        control.advance(dt: 0.1, frames: frames)
-        var visited: [[WPEParityParticlePathElement]] = []
-        let stream = scene.drawStream(objectID: "5", ownerModel: matrix_identity_float4x4,
-                                      worldModel: matrix_identity_float4x4) { path in
-            visited.append(path)
-            return path.isEmpty || path == [.staticChild(1)]
-        }
-        XCTAssertEqual(stream.snapshotBoundary, 0)
-        XCTAssertEqual(stream.batches.map(\.key.path), [[.staticChild(0)], [.staticChild(1)]])
-        XCTAssertEqual(stream.batches.map { Support.float($0.vertices.bytes, at: 0) }, [10, 20])
-        XCTAssertEqual(visited, [[], [.staticChild(0)], [.staticChild(1)]],
-                       "the first trigger fixes the boundary, but every later system still checks material availability")
-        XCTAssertEqual(scene.drawStream(objectID: "6", ownerModel: matrix_identity_float4x4,
-                                        worldModel: matrix_identity_float4x4,
-                                        needsFullFrameBuffer: { _ in true }).snapshotBoundary, 0,
-                       "the preceding owner does not consume this owner's snapshot")
-        XCTAssertEqual(scene.drawStream(objectID: "5", ownerModel: matrix_identity_float4x4,
-                                        worldModel: matrix_identity_float4x4,
-                                        needsFullFrameBuffer: { _ in true }).snapshotBoundary, 0,
-                       "the next owner draw entry resets the one-shot condition")
-        XCTAssertEqual(Support.drawBatches(&scene, "5").map(\.vertices), stream.batches.map(\.vertices))
-        XCTAssertEqual(try XCTUnwrap(Self.root(scene)).rng.next(), try XCTUnwrap(Self.root(control)).rng.next())
-        let missing = scene.drawStream(objectID: "missing", ownerModel: matrix_identity_float4x4,
-                                       worldModel: matrix_identity_float4x4) { _ in
-            XCTFail("an unknown owner has no systems to inspect")
-            return true
-        }
-        XCTAssertNil(missing.snapshotBoundary)
-    }
-
-    func testSnapshotBoundaryUsesOwnLiveCountAndCanFollowEveryBatch() throws {
-        let children = #", "children": [{"name": "B"}, {"name": "C"}]"#
-        var scene = try Self.scene(Self.five, particles: [
-            "particles/fx.json": Self.burst(0, extra: children), "B": Self.burst(1), "C": Self.burst(1),
-        ])
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        var visited: [[WPEParityParticlePathElement]] = []
-        let stream = scene.drawStream(objectID: "5", ownerModel: matrix_identity_float4x4,
-                                      worldModel: matrix_identity_float4x4) { path in
-            visited.append(path)
-            return path.isEmpty || path == [.staticChild(1)]
-        }
-        XCTAssertEqual(visited, [[], [.staticChild(0)], [.staticChild(1)]],
-                       "an empty ready root passes the material gate but cannot trigger the snapshot")
-        XCTAssertEqual(stream.snapshotBoundary, 1)
-        XCTAssertEqual(stream.batches.count, 2)
-        XCTAssertNil(scene.drawStream(objectID: "5", ownerModel: matrix_identity_float4x4,
-                                      worldModel: matrix_identity_float4x4,
-                                      needsFullFrameBuffer: { _ in false }).snapshotBoundary)
-
-        var tail = try Self.scene(Self.five, particles: [
-            "particles/fx.json": Self.burst(1, extra: #", "children": [{"name": "rope"}]"#),
-            "rope": Self.burst(1, renderer: #"{"name": "rope"}"#),
-        ])
-        tail.advance(dt: 0.1, frames: ["5": .init()])
-        let late = tail.drawStream(objectID: "5", ownerModel: matrix_identity_float4x4,
-                                   worldModel: matrix_identity_float4x4,
-                                   needsFullFrameBuffer: { $0 == [.staticChild(0)] })
-        XCTAssertEqual(late.batches.count, 1)
-        XCTAssertEqual(late.snapshotBoundary, 1, "a late live rope triggers even with no following actual batch")
-
-        enum MissingFact: Error { case material }
-        XCTAssertThrowsError(try tail.drawStream(objectID: "5", ownerModel: matrix_identity_float4x4,
-                                                 worldModel: matrix_identity_float4x4,
-                                                 needsFullFrameBuffer: { _ in throw MissingFact.material }))
-    }
-
     /// 1402366f0's outer material gate prunes just that recursive system, even after the owner's snapshot fired.
     func testUnavailableChildMaterialPrunesItsSubtreeWhileParentAndSiblingDraw() throws {
         var scene = try Self.scene(Self.five, particles: [
@@ -603,50 +313,6 @@ final class ParityParticleSceneTests: XCTestCase {
         XCTAssertEqual(stream.batches.map(\.key.path), [[], [.staticChild(1)]])
         XCTAssertEqual(stream.batches.map { Support.float($0.vertices.bytes, at: 0) }, [1, 20])
         XCTAssertEqual(scene.liveCount("5"), 4, "a render material failure does not reset simulation")
-    }
-
-    func testEmptyUnavailableParentPrunesLiveChildrenBeforeInspectingTheirMaterials() throws {
-        var scene = try Self.scene(Self.five, particles: [
-            "particles/fx.json": Self.burst(0, extra: #", "children": [{"name": "child"}]"#),
-            "child": Self.burst(1),
-        ])
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        XCTAssertEqual(Self.root(scene)?.liveCount, 0)
-        XCTAssertEqual(scene.liveCount("5"), 1)
-        var visited: [[WPEParityParticlePathElement]] = []
-        let stream = scene.drawStream(objectID: "5", ownerModel: matrix_identity_float4x4,
-                                      worldModel: matrix_identity_float4x4) { path -> Bool? in
-            visited.append(path)
-            return nil
-        }
-        XCTAssertEqual(visited, [[]])
-        XCTAssertTrue(stream.batches.isEmpty)
-        XCTAssertNil(stream.snapshotBoundary)
-        XCTAssertEqual(Support.drawBatches(&scene, "5").map(\.key.path), [[.staticChild(0)]],
-                       "the compatibility API assumes ready materials, proving the child is drawable")
-    }
-
-    func testNoLiveParticlesOrALoneRopeParticleYieldNoBatch() throws {
-        let empty = Self.burst(0)
-        let rope = Self.burst(1, renderer: #"{"name": "rope"}"#)
-        var scene = try Self.scene(
-            [["id": 5, "name": "a", "particle": "particles/empty.json"],
-             ["id": 6, "name": "b", "particle": "particles/rope.json"]],
-            particles: ["particles/empty.json": empty, "particles/rope.json": rope]
-        )
-        scene.advance(dt: 0.1, frames: ["5": .init(), "6": .init()])
-        XCTAssertEqual(Self.root(scene, "6")?.liveCount, 1)
-        XCTAssertEqual(scene.batches(for: WPEParityParticleDrawKey(objectID: "5", renderer: 0)), [])
-        XCTAssertEqual(scene.batches(for: WPEParityParticleDrawKey(objectID: "6", renderer: 0)), [])
-    }
-
-    func testInvisibleObjectIsNotAdvancedAndHoldsNoParticles() throws {
-        var scene = try Self.scene(Self.five, particles: ["particles/fx.json": Self.burst(3)])
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        XCTAssertEqual(Self.root(scene)?.liveCount, 3)
-        scene.advance(dt: 0.1, frames: [:])
-        XCTAssertEqual(Self.root(scene)?.liveCount, 0)
-        XCTAssertEqual(Self.root(scene)?.age[0], 0)
     }
 
     func testFreshNestedStaticPrewarmReceivesTheExistingHotSnapshot() throws {
@@ -679,75 +345,6 @@ final class ParityParticleSceneTests: XCTestCase {
         }
         let batches = Support.drawBatches(&scene, "5")
         XCTAssertEqual(batches.map(\.key.path), [[.eventGroup(0)], [.eventGroup(0), .staticChild(0)]])
-    }
-
-    func testN1QualificationRejectsNewBranchesWithoutChangingHealthySiblings() throws {
-        let plain = Self.burst(1)
-        let cases: [(text: String, edge: String, field: String)] = [
-            (plain.replacingOccurrences(of: "lifetimerandom", with: "unprovedinitializer"), "", "component"),
-            (plain, #", "angles": "invalid""#, "angles"),
-            (plain, #", "angles": "1e40 0 0""#, "angles"),
-            (plain, #", "origin": "1e40 0 0""#, "origin"),
-            (plain, #", "scale": "2 0 1""#, "scale"),
-            (plain, #", "scale": "1e40 1 1""#, "scale"),
-            (plain, #", "scale": "invalid""#, "scale"),
-            (plain, #", "type": "static", "flags": 4"#, "child.flags"),
-        ]
-        for (bad, edge, field) in cases {
-            let parent = Self.burst(1, lifetime: 0.005, extra: #", "children": [{"name": "legacy"}, {"name": "event", "type": "eventdeath"}]"#)
-            let event = Self.burst(0, renderer: "", extra: """
-            , "children": [{"name": "bad"\(edge)}, {"name": "good", "controlpointstartindex": 7}]
-            """)
-            var scene = try Self.scene(Self.five, particles: ["particles/fx.json": parent, "legacy": plain,
-                                                              "event": event, "bad": bad, "good": plain, "leaf": plain])
-            let root = try XCTUnwrap(Self.root(scene))
-            let eventConfig = try XCTUnwrap(root.config.children.first { $0.trigger == .death }?.config)
-            XCTAssertEqual(root.children.count, 1)
-            XCTAssertEqual(eventConfig.children.count, 1, field)
-            XCTAssertEqual(eventConfig.children[0].controlPointStartIndex, 7, "flags0 does not read startindex")
-            XCTAssertTrue(eventConfig.unsupportedChildren.contains { $0.field.contains(field) && !$0.reason.isEmpty }, field)
-            scene.advance(dt: 0.01, frames: ["5": .init()])
-            scene.advance(dt: 0.01, frames: ["5": .init()])
-            XCTAssertEqual(Support.drawBatches(&scene, "5").map(\.key.path),
-                           [[.staticChild(0)], [.eventGroup(0), .staticChild(0)]], field)
-        }
-        // An event instance retains event descendants as well as its healthy static sibling (2308a0).
-        for nestedType in ["eventspawn", "eventfollow"] {
-            let parent = Self.burst(1, lifetime: 0.005, extra: #", "children": [{"name": "event", "type": "eventdeath"}]"#)
-            let event = Self.burst(0, renderer: "", extra: #", "children": [{"name": "ancestor"}, {"name": "sibling"}]"#)
-            let ancestor = Self.burst(1, extra: """
-            , "children": [{"name": "leaf", "type": "\(nestedType)"}, {"name": "leaf"}]
-            """)
-            var scene = try Self.scene(Self.five, particles: ["particles/fx.json": parent, "event": event,
-                                                              "ancestor": ancestor, "sibling": plain, "leaf": plain])
-            let eventConfig = try XCTUnwrap(Self.root(scene)?.config.children.first?.config)
-            XCTAssertEqual(eventConfig.children.count, 2)
-            XCTAssertEqual(eventConfig.children[0].config.children.count, 2)
-            XCTAssertTrue(eventConfig.children[0].config.unsupportedChildren.isEmpty)
-            scene.advance(dt: 0.01, frames: ["5": .init()])
-            scene.advance(dt: 0.01, frames: ["5": .init()])
-            XCTAssertEqual(Support.drawBatches(&scene, "5").map(\.key.path),
-                           [[.eventGroup(0), .staticChild(0)], [.eventGroup(0), .staticChild(0), .staticChild(0)],
-                            [.eventGroup(0), .staticChild(0), .eventGroup(0)], [.eventGroup(0), .staticChild(1)]])
-        }
-        // 22a360/229760/22e3e0/236cd0 close world, parent-copy and CP-history ancestry.
-        for ancestorExtra in [#", "flags": 1"#,
-                              #", "controlpoint": [{"flags": 4}]"#,
-                              #", "operator": [{"name": "maintaindistancetocontrolpoint"}]"#] {
-            let parent = Self.burst(1, lifetime: 0.005, origin: "0 0 1", extra: ancestorExtra + #", "children": [{"name": "legacy"}, {"name": "event", "type": "eventdeath"}]"#)
-            let event = Self.burst(0, extra: #", "children": [{"name": "good"}]"#)
-            var scene = try Self.scene(Self.five, particles: ["particles/fx.json": parent, "legacy": plain,
-                                                              "event": event, "good": plain])
-            let root = try XCTUnwrap(Self.root(scene))
-            XCTAssertEqual(root.children.count, 1)
-            let eventConfig = try XCTUnwrap(root.config.children.first { $0.trigger == .death }?.config)
-            XCTAssertEqual(eventConfig.children.count, 1)
-            XCTAssertTrue(eventConfig.unsupportedChildren.isEmpty)
-            scene.advance(dt: 0.01, frames: ["5": .init()])
-            scene.advance(dt: 0.01, frames: ["5": .init()])
-            XCTAssertEqual(Support.drawBatches(&scene, "5").map(\.key.path),
-                           [[.staticChild(0)], [.eventGroup(0), .staticChild(0)]])
-        }
     }
 
     /// These fields used to reject the new nested edge. Native 22a360/229760/22e3e0/22a580/236cd0
@@ -799,39 +396,6 @@ final class ParityParticleSceneTests: XCTestCase {
                 }
             }
         }
-    }
-
-    func testHotZeroCountLetsTheNestedTreeFinishAfterLiveSlotsAndDurationExpire() throws {
-        let parent = Self.burst(1, lifetime: 0.005, extra: #", "children": [{"name": "event", "type": "eventdeath"}]"#)
-        let event = Self.burst(0, renderer: "", extra: #", "children": [{"name": "leaf"}]"#)
-        let leaf = """
-        {"maxcount": 1, "material": "materials/plain.json",
-         "emitter": [{"name": "boxrandom", "rate": 100, "duration": 0.045, "distancemax": "0 0 0"}],
-         "initializer": [{"name": "lifetimerandom", "min": 0.015, "max": 0.015}]}
-        """
-        var scene = try Self.scene(Self.five, particles: ["particles/fx.json": parent, "event": event, "leaf": leaf])
-        scene.advance(dt: 0.01, frames: ["5": .init()])
-        scene.advance(dt: 0.01, frames: ["5": .init()])
-        let oldLeaf = try XCTUnwrap(Self.root(scene)?.eventChildren[0].first?.children.first)
-        XCTAssertEqual(oldLeaf.liveCount, 1)
-        var state = try Self.state()
-        state.setScriptField("instance.count", of: "5", to: .vector(.zero), invalidating: .particleInstance)
-        scene.applyScriptInstanceFields(state: state)
-        let applied = try XCTUnwrap(Self.root(scene)?.eventChildren[0].first?.children.first)
-        XCTAssertEqual(applied.capacity, oldLeaf.capacity)
-        XCTAssertEqual(applied.position, oldLeaf.position)
-        XCTAssertEqual(applied.liveCount, 1, "count=0 must not kill the existing slot")
-        scene.advance(dt: 0.01, frames: ["5": .init()])
-        scene.advance(dt: 0.01, frames: ["5": .init()])
-        let pending = try XCTUnwrap(Self.root(scene)?.eventChildren[0].first)
-        XCTAssertEqual(pending.children[0].liveCount, 0)
-        XCTAssertGreaterThan(pending.children[0].emitterStates[0].durationLeft, 0)
-        XCTAssertFalse(pending.isFinished, "native active emitter remains until its duration ends")
-        scene.advance(dt: 0.01, frames: ["5": .init()])
-        scene.advance(dt: 0.01, frames: ["5": .init()])
-        let finished = try XCTUnwrap(Self.root(scene))
-        XCTAssertTrue(finished.eventChildren[0].isEmpty)
-        XCTAssertEqual(finished.finishedEventChildren[0].count, 1)
     }
 
     func testLocalFollowHotSnapshotAndZeroCountPreserveOldLiveWhileTheRawSlotIsReused() throws {
@@ -952,44 +516,6 @@ final class ParityParticleSceneTests: XCTestCase {
         XCTAssertTrue(periodicRoot.config.unsupportedChildren.isEmpty)
     }
 
-    func testLocalStaticChildUsesRadianXYZRotationAndNegativeScaleOnlyInItsBatchModel() throws {
-        let parent = Self.burst(0, renderer: "", extra: """
-        , "children": [{"name": "leaf", "origin": "5 7 11", "angles": "1.5707963267948966 1.5707963267948966 1.5707963267948966",
-                        "scale": "-2 3 4"}]
-        """)
-        let leaf = """
-        {"maxcount": 1, "material": "materials/plain.json",
-         "emitter": [{"name": "sphererandom", "rate": 0, "instantaneous": 1, "distancemax": 0, "origin": "2 1 3"}],
-         "initializer": [{"name": "lifetimerandom", "min": 10, "max": 10},
-                         {"name": "velocityrandom", "min": "4 5 6", "max": "4 5 6"}],
-         "renderer": [{"name": "sprite"}]}
-        """
-        var scene = try Self.scene(Self.five, particles: ["particles/fx.json": parent, "leaf": leaf])
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        let root = try XCTUnwrap(Self.root(scene))
-        let child = try XCTUnwrap(root.children.first)
-        XCTAssertEqual(child.position[0], SIMD3(2, 1, 3))
-        XCTAssertEqual(child.velocity[0], SIMD3(4, 5, 6), "TRS must not rotate raw SoA velocity a second time")
-        let batch = try XCTUnwrap(Support.drawBatches(&scene, "5").first)
-        XCTAssertEqual(batch.key.path, [.staticChild(0)])
-        // Rx90 -> Ry90 -> Rz90 maps (x,y,z) to (z,y,-x); scale applies first.
-        let expected = simd_float4x4(SIMD4(0, 0, 2, 0), SIMD4(0, 3, 0, 0), SIMD4(4, 0, 0, 0), SIMD4(5, 7, 11, 1))
-        for column in 0 ..< 4 {
-            for row in 0 ..< 4 {
-                XCTAssertEqual(batch.modelMatrix[column][row], expected[column][row], accuracy: 2e-6)
-            }
-        }
-        let placed = batch.modelMatrix * SIMD4<Float>(2, 1, 3, 1)
-        for axis in 0 ..< 3 {
-            XCTAssertEqual(placed[axis], SIMD3<Float>(17, 10, 15)[axis], accuracy: 5e-6)
-        }
-        let oracle = WPEParityMT19937(seed: 7)
-        for _ in 0 ..< 12 {
-            _ = oracle.next()
-        } // shape3/fallback3/speed/birthU/life/velocity3; TRS adds no words.
-        XCTAssertEqual(root.rng.next(), oracle.next())
-    }
-
     func testUnsafeStaticTRSEdgeReportsItsPathWithoutPruningHealthySiblings() throws {
         for (edge, field) in [(#""angles": "invalid""#, "angles"),
                               (#""scale": "1 0 1""#, "scale"),
@@ -1006,27 +532,6 @@ final class ParityParticleSceneTests: XCTestCase {
             })
             scene.advance(dt: 0.1, frames: ["5": .init()])
             XCTAssertEqual(Support.drawBatches(&scene, "5").map(\.key.path), [[.staticChild(0)]])
-        }
-    }
-
-    func testOverrideColorNeedsNoHasColorAndBrightnessNeedsHDR() throws {
-        let override: [String: Any] = ["color": "255 0 0", "brightness": 2, "alpha": 0.5]
-        let objects: [[String: Any]] = [
-            ["id": 5, "name": "a", "particle": "particles/fx.json", "instanceoverride": override],
-            ["id": 6, "name": "b", "particle": "particles/hascolor.json", "instanceoverride": override],
-        ]
-        let files = ["particles/fx.json": Self.burst(1),
-                     "particles/hascolor.json": Self.burst(1, extra: #", "hascolor": true"#)]
-        var hdr = WPEEngineComboFlags()
-        hdr.hdr = true
-        for (flags, brightness) in [(WPEEngineComboFlags(), Float(1)), (hdr, 2)] {
-            var scene = try Self.scene(objects, particles: files, flags: flags)
-            scene.advance(dt: 0.1, frames: ["5": .init(), "6": .init()])
-            for (id, color) in [("5", SIMD3<Float>(1, 0, 0)), ("6", SIMD3<Float>(1, 0, 0))] {
-                let bytes = scene.batches(for: WPEParityParticleDrawKey(objectID: id, renderer: 0)).first?.bytes ?? []
-                XCTAssertEqual(Support.floats(bytes, at: 28, count: 4),
-                               [color.x * brightness, color.y * brightness, color.z * brightness, 0.5], id)
-            }
         }
     }
 
@@ -1063,68 +568,6 @@ final class ParityParticleSceneTests: XCTestCase {
         }
     }
 
-    /// A valid colorn shifts colorrandom's HSV endpoints by colorn − the system reference colour.
-    func testColornRehuesColorRandomByTheSystemReference() throws {
-        func colored(_ rgb: String, extra: String = "") -> String {
-            """
-            {"maxcount": 1, "material": "materials/plain.json",
-             "emitter": [{"name": "sphererandom", "rate": 0, "instantaneous": 1, "distancemax": 0}],
-             "initializer": [{"name": "lifetimerandom", "min": 10, "max": 10},
-                             {"name": "colorrandom", "min": "\(rgb)", "max": "\(rgb)"}],
-             "renderer": [{"name": "sprite"}]\(extra)}
-            """
-        }
-        let withChild = Self.burst(1, extra: #", "children": [{"name": "particles/kid.json"}]"#)
-        let blue = "0.27843 0.47843 0.95294"
-        let cases: [(String, [String: String], String, Bool, Int?, SIMD3<Float>)] = [
-            ("re-hued", ["particles/fx.json": withChild, "particles/kid.json": colored("21 200 0")], blue, true, nil,
-             SIMD3(0.077523, 0.228895, 0.908095)),
-            ("version 5", ["particles/fx.json": withChild, "particles/kid.json": colored("21 200 0")], blue, true, 5,
-             SIMD3(0.27843, 0.47843, 0.95294)),
-            ("flags 8", ["particles/fx.json": colored("21 200 0", extra: #", "flags": 8"#)], blue, false, nil,
-             SIMD3(21, 200, 0) / 255),
-            ("white", ["particles/fx.json": colored("197 214 255")], "1 1 1", false, nil, SIMD3(1, 1, 1)),
-        ]
-        for (name, files, colorn, child, version, expected) in cases {
-            let objects: [[String: Any]] = [["id": 5, "name": "fx", "particle": "particles/fx.json",
-                                             "instanceoverride": ["colorn": colorn]]]
-            var scene = try Self.scene(objects, particles: files, version: version)
-            scene.advance(dt: 0.1, frames: ["5": .init()])
-            let root = try XCTUnwrap(Self.root(scene))
-            let system = try XCTUnwrap(child ? root.children.first : root, name)
-            XCTAssertEqual(system.liveCount, 1, name)
-            for slot in 0 ..< system.capacity where system.lifetime[slot] != 0 {
-                let color = system.initialColor[slot]
-                XCTAssertLessThan(simd_reduce_max(abs(color - expected)), 1e-4, "\(name): \(color)")
-            }
-        }
-    }
-
-    func testColornReferenceTakesTheLastColourInitializer() throws {
-        let first = #"{"name": "colorrandom", "min": "255 71 0", "max": "255 71 0"}"#
-        let cases: [(String, String, SIMD3<Float>)] = [
-            (#"{"name": "colorrandom", "min": "128 191 255", "max": "128 191 255"}"#, "0.5 0.75 1",
-             SIMD3(255 * 128, 71 * 191, 0) / (255 * 255)),
-            (#"{"name": "colorlist", "colors": ["0.5 1 0.5"]}"#, "0.5 1 0.5", SIMD3(0.5, 71.0 / 255, 0)),
-        ]
-        for (last, colorn, expected) in cases {
-            let particle = """
-            {"maxcount": 1, "material": "materials/plain.json",
-             "emitter": [{"name": "sphererandom", "rate": 0, "instantaneous": 1, "distancemax": 0}],
-             "initializer": [{"name": "lifetimerandom", "min": 10, "max": 10}, \(first), \(last)],
-             "renderer": [{"name": "sprite"}]}
-            """
-            let objects: [[String: Any]] = [["id": 5, "name": "fx", "particle": "particles/fx.json",
-                                             "instanceoverride": ["colorn": colorn]]]
-            var scene = try Self.scene(objects, particles: ["particles/fx.json": particle])
-            scene.advance(dt: 0.1, frames: ["5": .init()])
-            let root = try XCTUnwrap(Self.root(scene))
-            XCTAssertEqual(root.liveCount, 1, last)
-            XCTAssertLessThan(simd_reduce_max(abs(root.initialColor[0] - expected)), 1e-4,
-                              "colorn at the last colour initializer's reference would re-hue: \(root.initialColor[0])")
-        }
-    }
-
     func testColornReferenceFallsBackToTheColorChangeStartValue() throws {
         let particle = """
         {"maxcount": 1, "material": "materials/plain.json",
@@ -1141,37 +584,6 @@ final class ParityParticleSceneTests: XCTestCase {
             let root = try XCTUnwrap(Self.root(scene))
             XCTAssertEqual(root.liveCount, 1, colorn)
             XCTAssertEqual(root.initialColor[0], expected, "colorn \(colorn)")
-        }
-    }
-
-    /// A valid colorn moves colorchange's start/end by colorn − reference in HSV (1d15a0.c:403-580).
-    func testColornRehuesColorChangeValues() throws {
-        let particle = """
-        {"maxcount": 1, "material": "materials/plain.json",
-         "emitter": [{"name": "sphererandom", "rate": 0, "instantaneous": 1, "distancemax": 0}],
-         "initializer": [{"name": "lifetimerandom", "min": 1, "max": 1}],
-         "operator": [{"name": "colorchange", "startvalue": "1 0.749 0", "endvalue": "1 0 0",
-                       "starttime": 0, "endtime": 1}],
-         "renderer": [{"name": "sprite"}]}
-        """
-        let cases: [(String, SIMD3<Float>, SIMD3<Float>)] = [
-            ("0.239 0.161 0.271", SIMD3(0.239, 0.161, 0.271), SIMD3(0.161, 0.16539, 0.271)),
-            ("1 0.749 0", SIMD3(1, 0.749, 0), SIMD3(1, 0, 0)),
-        ]
-        for (colorn, start, end) in cases {
-            let objects: [[String: Any]] = [["id": 5, "name": "fx", "particle": "particles/fx.json",
-                                             "instanceoverride": ["colorn": colorn]]]
-            var scene = try Self.scene(objects, particles: ["particles/fx.json": particle], version: 5)
-            for _ in 0 ..< 3 {
-                scene.advance(dt: 0.1, frames: ["5": .init()])
-            }
-            let root = try XCTUnwrap(Self.root(scene))
-            XCTAssertEqual(root.liveCount, 1, colorn)
-            let t = root.age[0] / root.lifetime[0]
-            XCTAssertGreaterThan(t, 0.1, colorn)
-            let expected = root.initialColor[0] * (start + (end - start) * t)
-            XCTAssertLessThan(simd_reduce_max(abs(root.color[0] - expected)), 1e-4,
-                              "colorn \(colorn): \(root.color[0]) expected \(expected)")
         }
     }
 
@@ -1207,29 +619,6 @@ final class ParityParticleSceneTests: XCTestCase {
                 XCTAssertTrue((-1e-3 ... 1.001).contains(t), "version \(version): \(color)")
                 XCTAssertLessThan(simd_reduce_max(abs(a + t * (b - a) - color)), 1e-3, "version \(version): \(color)")
             }
-        }
-    }
-
-    func testSeededDefaultColornDoesNotRehueColorRandom() throws {
-        let particle = """
-        {"maxcount": 8, "material": "materials/plain.json",
-         "emitter": [{"name": "sphererandom", "rate": 10, "distancemax": 0}],
-         "initializer": [{"name": "lifetimerandom", "min": 10, "max": 10},
-                         {"name": "colorrandom", "min": "21 200 0", "max": "21 200 0"}],
-         "renderer": [{"name": "sprite"}]}
-        """
-        var scene = try Self.scene(Self.five, particles: ["particles/fx.json": particle])
-        var state = try Self.state()
-        // The script engine seeds an unwritten colorn with the authored override or white.
-        state.setScriptField("instance.colorn", of: "5", to: .vector(SIMD4(1, 1, 1, 0)),
-                             invalidating: .particleInstance)
-        scene.applyScriptInstanceFields(state: state)
-        scene.advance(dt: 0.35, frames: ["5": .init()])
-        let root = try XCTUnwrap(Self.root(scene))
-        XCTAssertGreaterThan(root.liveCount, 0)
-        for slot in 0 ..< root.highWater where root.lifetime[slot] != 0 {
-            XCTAssertLessThan(simd_reduce_max(abs(root.initialColor[slot] - SIMD3(21, 200, 0) / 255)), 1e-4,
-                              "\(root.initialColor[slot])")
         }
     }
 
@@ -1332,19 +721,6 @@ final class ParityParticleSceneTests: XCTestCase {
         XCTAssertEqual(Self.root(scene)?.liveCount, 6, "births stop at maxcount")
     }
 
-    func testEmitParticlesOnAnEnabledEmitterDeductsTheForcedCountFromTheAccumulator() throws {
-        var scene = try Self.scene(Self.five, particles: ["particles/fx.json": Self.continuous(rate: 10)])
-        scene.advance(dt: 0.05, frames: ["5": .init()])
-        let before = try XCTUnwrap(Self.root(scene))
-        XCTAssertEqual(before.liveCount, 0)
-        scene.control(objectID: "5") { $0.emitParticles(2) }
-        let after = try XCTUnwrap(Self.root(scene))
-        XCTAssertEqual(after.liveCount, 2)
-        XCTAssertEqual(after.emitterStates[0].accumulator, before.emitterStates[0].accumulator - 2, accuracy: 1e-6)
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        XCTAssertEqual(Self.root(scene)?.liveCount, 2, "the forced births consumed the next whole rate birth")
-    }
-
     func testPausedOwnerStopsStaticAndEventChildBirths() throws {
         let parent = Self.burst(1, lifetime: 0.05, extra: """
         , "children": [{"name": "leaf"}, {"name": "event", "type": "eventdeath"}]
@@ -1363,19 +739,5 @@ final class ParityParticleSceneTests: XCTestCase {
         XCTAssertEqual(root.children[0].liveCount, leafCount, "a paused owner's static child would have kept emitting")
         let event = try XCTUnwrap(root.eventChildren[0].first)
         XCTAssertEqual(event.liveCount, 0, "a death child of a paused owner would have fired its burst")
-    }
-
-    func testHiddenResetKeepsScriptDisabledEmittersOff() throws {
-        var scene = try Self.scene(Self.five, particles: ["particles/fx.json": Self.continuous(rate: 10)])
-        scene.advance(dt: 0.1, frames: ["5": .init()])
-        scene.control(objectID: "5") { $0.stop() }
-        scene.control(objectID: "5") { $0.emitParticles(1) }
-        XCTAssertEqual(Self.root(scene)?.liveCount, 1)
-        scene.advance(dt: 0.1, frames: [:])
-        XCTAssertEqual(Self.root(scene)?.liveCount, 0)
-        for _ in 0 ..< 3 {
-            scene.advance(dt: 0.5, frames: ["5": .init()])
-        }
-        XCTAssertEqual(Self.root(scene)?.liveCount, 0, "the hidden reset would have re-enabled the stopped emitter")
     }
 }

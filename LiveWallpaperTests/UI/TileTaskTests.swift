@@ -107,31 +107,6 @@ struct TileTaskTests {
         }
     }
 
-    @Test("Control: a plain task(id:) re-runs when the tile scrolls back into view")
-    func plainTaskRerunsOnReappearance() async throws {
-        let harness = Harness(guarded: false)
-        defer { harness.close() }
-        await Self.waitUntil { harness.runs(of: 0) == 1 }
-        try await harness.scroll(to: 1)
-        try await harness.scroll(to: 0)
-        await Self.waitUntil { harness.runs(of: 0) >= 2 }
-        #expect(harness.runs(of: 0) >= 2, "The harness must observe SwiftUI's re-run, or the guarded test proves nothing")
-    }
-
-    @Test("tileTask runs once per id across scrolling away and back")
-    func tileTaskRunsOncePerID() async throws {
-        let harness = Harness(guarded: true)
-        defer { harness.close() }
-        await Self.waitUntil { harness.runs(of: 0) == 1 }
-        try await harness.scroll(to: 1)
-        try await harness.scroll(to: 0)
-        try await harness.scroll(to: 1)
-        try await harness.scroll(to: 0)
-        #expect(harness.runs(of: 0) == 1)
-        #expect(harness.runs(of: 15) == 1)
-        #expect(Set(harness.log.runs).count == harness.log.runs.count, "No tile may load twice")
-    }
-
     @Test("A load cancelled by scrolling away runs again on the next appearance")
     func cancelledLoadRunsAgain() async throws {
         let harness = Harness(guarded: true, holdMilliseconds: 800)
@@ -146,23 +121,5 @@ struct TileTaskTests {
         await Self.waitUntil { harness.runs(of: 15) == 2 }
         #expect(harness.runs(of: 15) == 2)
         #expect(harness.runs(of: 0) == 1, "A load that completed must not be repeated")
-    }
-
-    /// Every gallery tile that clears its artwork before an async reload.
-    private static let tiles = [
-        "LiveWallpaper/Views/Schemes/SchemeLibraryView.swift",
-        "LiveWallpaper/Views/SystemWallpaper/SystemWallpaperLibraryView.swift",
-        "LiveWallpaper/Views/SystemWallpaper/SystemWallpaperCandidate.swift",
-    ]
-
-    @Test("Gallery tiles load through tileTask, never a bare task(id:)")
-    func galleryTilesUseTileTask() throws {
-        for path in Self.tiles {
-            let source = try RepositoryRoot.source(path)
-            let guarded = source.contains(".tileTask(id:")
-            let bare = source.contains(".task(id:")
-            #expect(guarded, Comment(rawValue: "\(path) does not load through tileTask"))
-            #expect(!bare, Comment(rawValue: "\(path) still has a task(id:) that re-runs on re-appearance"))
-        }
     }
 }

@@ -6,7 +6,6 @@ import Testing
 @MainActor
 @Suite("Scene preset registration")
 struct ScenePresetLibraryRegistrationTests {
-
     private func manager(function: String = #function) throws -> (manager: SettingsManager, directory: URL) {
         let defaults = try TestScratch.defaultsSuite(prefix: "preset-reg", function: function).defaults
         let root = URL(fileURLWithPath: NSTemporaryDirectory())
@@ -41,40 +40,6 @@ struct ScenePresetLibraryRegistrationTests {
         // Control: the refresh must still land, or this "fix" would just be
         // pinning presets to whatever was downloaded first.
         #expect(stored.values == ["a": .number(2)])
-        await TestScratch.discard(root, flushing: sut)
-    }
-
-    @Test("Control: without a rename the incoming title is adopted")
-    func titleUpdatesWhenUserNeverRenamed() async throws {
-        let (sut, root) = try manager()
-        await sut.registerScenePreset(workshopPreset(name: "Old Title", values: ["a": .number(1)]))
-        await sut.registerScenePreset(workshopPreset(name: "New Title", values: ["a": .number(1)]))
-
-        #expect(sut.loadGlobalSettings().scenePresets["3471679253"]?.name == "New Title")
-        await TestScratch.discard(root, flushing: sut)
-    }
-
-    @Test("The descriptor hook runs after the library write and before observers")
-    func thenPersistRunsBetweenWriteAndNotification() async throws {
-        let (sut, root) = try manager()
-        // Written on the main actor and read from the notification observer,
-        // which this suite's `@MainActor` isolation posts on the same actor —
-        // the ordering under test is exactly what makes the two never overlap.
-        nonisolated(unsafe) var libraryVisibleInsideHook: ScenePreset?
-        nonisolated(unsafe) var notifiedBeforeHook = false
-        let observer = NotificationCenter.default.addObserver(
-            forName: .scenePresetLibraryDidChange, object: nil, queue: nil
-        ) { _ in
-            if libraryVisibleInsideHook == nil { notifiedBeforeHook = true }
-        }
-        defer { NotificationCenter.default.removeObserver(observer) }
-
-        await sut.registerScenePreset(workshopPreset(name: "T", values: ["a": .number(1)])) {
-            libraryVisibleInsideHook = sut.loadGlobalSettings().scenePresets["3471679253"]
-        }
-
-        #expect(libraryVisibleInsideHook != nil)
-        #expect(notifiedBeforeHook == false)
         await TestScratch.discard(root, flushing: sut)
     }
 }

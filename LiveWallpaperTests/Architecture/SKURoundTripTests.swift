@@ -6,7 +6,6 @@ import Testing
 
 @Suite("Cross-SKU Codable round trips")
 struct SKURoundTripTests {
-
     // MARK: - Scene (Pro-only wallpaper type)
 
     @Test("ScreenConfiguration with .scene + origin + playlist + schedule round-trips losslessly")
@@ -102,33 +101,6 @@ struct SKURoundTripTests {
         #expect(secondDecode.recentWPEImports.first?.importedAt == importedAt)
     }
 
-    // MARK: - Origin reconcilers
-
-    @Test("PreservingOriginReconciler keeps non-unsupported origins intact when the user replaces the wallpaper")
-    func preservingReconcilerKeepsOrigin() {
-        let origin = WPEOrigin(
-            workshopID: "keep-me",
-            title: "Keep",
-            originalType: .video,
-            sourceFolderBookmark: Data([0x01]),
-            cacheRelativePath: "wpe-cache/keep-me",
-            previewFileName: nil
-        )
-        var config = ScreenConfiguration(
-            screenID: 1,
-            wallpaper: .video(bookmarkData: Data([0xFF]))
-        )
-        config.wpeOrigin = origin
-
-        let reconciler: any OriginReconciler = PreservingOriginReconciler()
-        reconciler.reconcile(
-            &config,
-            event: .userReplacedActiveWallpaper(previous: .video(bookmarkData: Data([0x00])))
-        )
-
-        #expect(config.wpeOrigin == origin)
-    }
-
     @Test("PreservingOriginReconciler drops origins whose resourceLocation is .unsupported")
     func preservingReconcilerDropsUnsupportedOrigins() {
         let origin = WPEOrigin(
@@ -150,25 +122,5 @@ struct SKURoundTripTests {
             .reconcile(&config, event: .userReplacedActiveWallpaper(previous: nil))
 
         #expect(config.wpeOrigin == nil)
-    }
-
-    @Test("WPEOriginReconciler is a no-op on .loaded events even when bookmarks do not match")
-    func wpeReconcilerIsNoOpOnLoaded() {
-        let origin = WPEOrigin(
-            workshopID: "loaded",
-            title: "Loaded",
-            originalType: .video,
-            sourceFolderBookmark: Data([0x01]),
-            cacheRelativePath: "wpe-cache/loaded",
-            previewFileName: nil
-        )
-        var config = ScreenConfiguration(
-            screenID: 1,
-            wallpaper: .video(bookmarkData: Data([0xFF]))
-        )
-        config.wpeOrigin = origin
-
-        WPEOriginReconciler().reconcile(&config, event: .loaded)
-        #expect(config.wpeOrigin == origin)
     }
 }

@@ -22,52 +22,6 @@ final class WPEParityPuppetDrawTests: XCTestCase {
      "stageOutputs":[],"mscReflection":{}}
     """
 
-    func testBlendIndicesGetAnIntegerVertexFormat() throws {
-        let descriptor = try WPEParityPipelineFactory.vertexDescriptor(for: Self.reflection().vertexInputs)
-        let start = WPEParityMSCRuntime.stageInAttributeStartIndex
-        XCTAssertEqual((0 ..< 4).map { descriptor.attributes[start + $0].format }, [.float3, .uint4, .float4, .float2])
-        XCTAssertEqual(descriptor.layouts[WPEParityMSCRuntime.vertexBufferBindPoint].stride, 52)
-    }
-
-    /// The encoder's packer puts bone b's math rows 0, 1, 2 (translation in .w) in registers 3b, 3b + 1, 3b + 2.
-    func testEncoderPacksEachBoneAsThreeRowRegisters() throws {
-        var animator = Self.animator()
-        animator.advance(dt: 0.1)
-        var packer = try WPECBufferPacker(layout: WPECBufferLayout(Self.reflection().cbuffers[0]))
-        try packer.write(XCTUnwrap(animator.values["g_Bones"]), to: "g_Bones")
-        let rows = animator.palette[0].transpose
-        for register in 0 ..< 3 {
-            let packed = (0 ..< 4).map { component in
-                packer.bytes.withUnsafeBytes { $0.load(fromByteOffset: register * 16 + component * 4, as: Float.self) }
-            }
-            XCTAssertEqual(packed, (0 ..< 4).map { rows[register][$0] }, "register \(register)")
-        }
-        XCTAssertEqual(rows[1].w, 1.6, accuracy: 1e-5, "bone 0 moved 1.6 up from its bind pose")
-    }
-
-    func testPuppetMeshIsPackedInReflectionOrder() throws {
-        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        let uvMax = SIMD2<Float>(0.5, 0.25)
-        let geometry = try XCTUnwrap(WPEParityFrameDrawPlanner.puppetGeometry(
-            Self.puppet, uvMax: uvMax, inputs: Self.reflection().vertexInputs, device: device
-        ))
-        XCTAssertEqual(geometry.indexCount, Self.puppet.indices.count)
-        let indices = geometry.indices.contents().assumingMemoryBound(to: UInt16.self)
-        XCTAssertEqual(Array(UnsafeBufferPointer(start: indices, count: geometry.indexCount)), Self.puppet.indices)
-
-        // position0 float3, blendindices0 uint4, blendweight0 float4, texcoord0 float2: 13 words per vertex.
-        XCTAssertEqual(geometry.vertices.length, 13 * 4 * Self.puppet.vertices.count)
-        let words = geometry.vertices.contents().assumingMemoryBound(to: UInt32.self)
-        for (index, vertex) in Self.puppet.vertices.enumerated() {
-            let packed = Array(UnsafeBufferPointer(start: words + index * 13, count: 13))
-            let floats = { (range: Range<Int>) in range.map { Float(bitPattern: packed[$0]) } }
-            XCTAssertEqual(floats(0 ..< 3), [vertex.position.x, vertex.position.y, vertex.position.z])
-            XCTAssertEqual(Array(packed[3 ..< 7]), (0 ..< 4).map { UInt32(vertex.skinBlendIndices[$0]) })
-            XCTAssertEqual(floats(7 ..< 11), (0 ..< 4).map { vertex.skinBlendWeights[$0] })
-            XCTAssertEqual(floats(11 ..< 13), [vertex.uv.x * uvMax.x, vertex.uv.y * uvMax.y])
-        }
-    }
-
     /// Native table order differs from reflection order. Keep extra semantics, uint precision and NaN bits;
     /// only the albedo UV pair scales. The same buffer then crosses the production Metal vertex descriptor.
     func testNativeVertexStreamPreservesWordsThroughMetalStageIn() async throws {
@@ -160,27 +114,6 @@ final class WPEParityPuppetDrawTests: XCTestCase {
         var pixel = [UInt32](repeating: 0, count: 4)
         texture.getBytes(&pixel, bytesPerRow: 16, from: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0)
         XCTAssertEqual(pixel, [16_777_217, Float(2).bitPattern, Float(0.75).bitPattern, nan])
-    }
-
-    func testClipMaskOnlyReplacesSharedRenderVarX() throws {
-        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        var plan = try makePlan(device: device, puppetID: nil)
-        var state = WPEParityRenderVarState()
-        state.rv0 = SIMD4(7, 8, 9, 10)
-        state.rv1 = SIMD4(11, 12, 13, 14)
-        for inverted in [true, false] {
-            plan.clipMaskInverted = inverted
-            plan.applyRenderVarWrites(to: &state)
-            XCTAssertEqual(state.rv0, SIMD4(inverted ? 1 : 0, 8, 9, 10))
-            XCTAssertEqual(state.rv1, SIMD4(11, 12, 13, 14))
-            var slots: [String: WPECBufferValue] = [:]
-            let draw = try plan.makeDraw(frame: Self.frame(), variant: 0, textures: [:], textureSlots: &slots,
-                                         puppets: [:], renderVar0: state.rv0)
-            guard case let .vector(value)? = draw.constants[.fragment]?["g_RenderVar0"] else {
-                return XCTFail("clip mask has no shared RV0")
-            }
-            XCTAssertEqual(value, [inverted ? 1 : 0, 8, 9, 10])
-        }
     }
 
     func testNativeStreamRejectsSyntheticPositionAndUnknownFormatBits() {

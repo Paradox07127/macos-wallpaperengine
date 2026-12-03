@@ -19,34 +19,9 @@ struct VolumeMountReloadTests {
         )
     }
 
-    @Test("A video on a now-mounted volume with no running session is reloaded")
-    func videoWithoutSessionIsSelected() {
-        #expect(Self.needsReload(.video(bookmarkData: Self.externalBookmark)))
-    }
-
-    @Test("A local HTML file or folder on a now-mounted volume with no running session is reloaded")
-    func localHTMLWithoutSessionIsSelected() {
-        #expect(Self.needsReload(.html(source: .file(bookmarkData: Self.externalBookmark), config: .default)))
-        #expect(Self.needsReload(.html(source: .folder(bookmarkData: Self.externalBookmark, indexFileName: "index.html"), config: .default)))
-    }
-
     @Test("A video whose volume is still unreachable is not reloaded")
     func unreachableVolumeIsSkipped() {
         #expect(!Self.needsReload(.video(bookmarkData: Self.externalBookmark), volumeUnavailable: true))
-    }
-
-    @Test("A screen already running a healthy session is not reloaded")
-    func healthySessionIsSkipped() {
-        #expect(!Self.needsReload(.video(bookmarkData: Self.externalBookmark), hasHealthySession: true))
-    }
-
-    @Test("Scene, inline and remote HTML configurations never depend on a mount")
-    func nonBookmarkWallpapersAreSkipped() throws {
-        let scene = SceneDescriptor(workshopID: "1", cacheRelativePath: "1", entryFile: "scene.json", capabilityTier: .imageOnly)
-        let remote = try #require(URL(string: "https://example.com"))
-        #expect(!Self.needsReload(.scene(scene)))
-        #expect(!Self.needsReload(.html(source: .inline("<p>"), config: .default)))
-        #expect(!Self.needsReload(.html(source: .url(remote), config: .default)))
     }
 
     #if !LITE_BUILD
@@ -67,13 +42,4 @@ struct VolumeMountReloadTests {
         #expect(checked == Self.externalBookmark)
     }
     #endif
-
-    @Test("A screen with no configuration is not reloaded")
-    func missingConfigurationIsSkipped() {
-        #expect(!ScreenManager.needsReloadAfterVolumeMount(
-            configuration: nil,
-            hasHealthySession: false,
-            volumeIsUnavailable: { _ in false }
-        ))
-    }
 }

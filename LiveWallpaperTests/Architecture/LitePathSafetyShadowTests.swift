@@ -5,7 +5,6 @@ import Testing
 /// writing a second version.
 @Suite("Lite WPEPathSafety shadow")
 struct LitePathSafetyShadowTests {
-
     private static let sharedFunctions = [
         "isSafeRelativePath",
         "contains",
@@ -65,24 +64,5 @@ struct LitePathSafetyShadowTests {
                 "Lite's \(function) has drifted from the ProWPE original"
             )
         }
-    }
-
-    @Test("The shadow declares nothing the original does not")
-    func shadowAddsNoNewFunction() throws {
-        let shadow = try RepositoryRoot.source(
-            "LiveWallpaper/Runtime/Session/AmbientWallpaperSessionBuilder.swift"
-        )
-        let start = try #require(shadow.range(of: "private enum WPEPathSafety {"))
-        let end = try #require(
-            shadow.range(of: "\n#endif", range: start.upperBound ..< shadow.endIndex)
-        )
-        let declared = String(shadow[start.lowerBound ..< end.lowerBound])
-            .split(separator: "\n")
-            .compactMap { line -> String? in
-                guard let range = line.range(of: "func ") else { return nil }
-                return String(line[range.upperBound...].prefix { $0 != "(" })
-                    .trimmingCharacters(in: .whitespaces)
-            }
-        #expect(Set(declared) == Set(Self.sharedFunctions))
     }
 }

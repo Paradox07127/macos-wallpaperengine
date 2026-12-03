@@ -375,7 +375,6 @@ actor Runtime {
     /// exists (no lease, or every lease paused) ⇒ nothing is being sampled.
     var debugActiveOptions: MonitorRuntimeOptions? { activeOptions }
     var debugActiveSourceCount: Int { sources.count }
-    var debugActiveSourceIDs: [String] { sources.map(\.sourceID) }
     var debugIsTerminated: Bool { lifecycle == .terminated }
     /// Total actor-side lease bookkeeping. It is intentionally identical to the
     /// live lease count: completed generations leave no retired-ID state behind.

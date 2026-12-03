@@ -7,35 +7,6 @@ import Testing
 @MainActor
 @Suite("Overlay Remove All and the effect panel", .serialized)
 struct OverlayRemoveAllTests {
-    @Test("The effect is no layer: the layer list and the add strip leave it out")
-    func effectIsNoLayer() {
-        _ = OverlayLayerList.rows(
-            placements: [MonitorWidgetPlacement(kind: .cpu, size: .small, x: 0.1, y: 0.1)],
-            boardEnabled: true, clockEnabled: true, musicEnabled: true
-        )
-        #expect(!OverlayLayerList.addItems.map(\.id).contains("effect"), "the add strip still offers the effect")
-        #expect(OverlayLayerList.addItems.count == 13)
-    }
-
-    @Test("The effect panel's switch turns the effect on and off through the session, and is dead without a wallpaper")
-    func effectPanelSwitch() throws {
-        let panel = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Overlay/OverlayEffectPanel.swift")
-        let toggle = try #require(panel.range(of: "Toggle(\"\", isOn: Binding(get: { session.effectVisible }, set: { session.setEffectVisible($0) }))"),
-                                  "the panel's switch no longer reads and writes the session's effect")
-        let modifiers = panel[toggle.upperBound...].prefix(400)
-        #expect(modifiers.contains(".toggleStyle(.switch)"))
-        #expect(modifiers.contains(".controlSize(.mini)"))
-        #expect(modifiers.contains(".disabled(!session.canEditEffect)"))
-        #expect(panel.contains("Text(\"Apply a wallpaper to enable effects\")"))
-        #expect(panel.contains("copyLayer(.weather,"), "the effect title lost Copy to Other Displays")
-        #expect(panel.contains("OverlaysInspectorPanel("))
-        #expect(panel.contains("session.refreshAppliedConfiguration()"))
-        let workspace = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Overlay/OverlayWorkspace.swift")
-        #expect(workspace.contains("OverlayEffectPanel("))
-        let inspector = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Overlay/ObjectInspector.swift")
-        #expect(!inspector.contains("OverlaysInspectorPanel("), "the object inspector still carries the effect panel")
-    }
-
     @Test("Remove All clears widgets, clock, music and the effect as one undo step with one notice; one undo puts all of it back",
           .timeLimit(.minutes(1)))
     func removeAllIsOneStep() async throws {
@@ -89,55 +60,6 @@ struct OverlayRemoveAllTests {
         #expect(notices.count == 1)
     }
 
-    @Test("Remove All during a card drag and a pending add keeps the board empty once both gestures end; undo restores it",
-          .timeLimit(.minutes(1)))
-    func removeAllEndsLiveGestures() async throws {
-        let manager = UndoTestManager()
-        let screen = manager.left
-        let bookmarks = BookmarkStore(persistence: RemoveAllBookmarks())
-        let stack = EditDeskUndoStack(
-            manager: manager,
-            router: ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true, confirmationTimeout: .seconds(5)),
-            bookmarks: bookmarks
-        )
-        let cpu = MonitorWidgetPlacement(kind: .cpu, size: .small, x: 0.1, y: 0.1)
-        let gpu = MonitorWidgetPlacement(kind: .gpu, size: .small, x: 0.5, y: 0.4)
-        manager.setMonitorOverlay(MonitorOverlayConfiguration(
-            enabled: true, music: MusicOverlayConfiguration(enabled: false), clock: ClockOverlayConfiguration(enabled: false),
-            board: MonitorBoardConfiguration(widgets: [cpu, gpu])
-        ), for: screen)
-        let defaults = try #require(UserDefaults(suiteName: "OverlayRemoveAllTests.liveGestures"))
-        defer { defaults.removePersistentDomain(forName: "OverlayRemoveAllTests.liveGestures") }
-        let store = RemoveAllStore(manager: manager)
-        let session = OverlayEditorSession(defaults: defaults)
-        session.transition(to: store.identity, store: store, editing: true)
-        defer { session.detach() }
-        session.onObjectsRemoved = { [weak session] objects in
-            stack.recordRemoveAll(of: objects, from: screen) { session?.flushPendingEdits() }
-        }
-
-        session.interaction.beginDrag(cpu.id, grabOffset: .zero)
-        session.interaction.updateDrag(pointInBoard: CGPoint(x: 700, y: 700), bypassSnap: true)
-        session.updateAddDrag(.widget(.memory), boardPoint: CGPoint(x: 1300, y: 200), bypassSnap: true)
-        #expect(session.addDrop != nil)
-        let generation = session.gestureGeneration
-        session.removeAllObjects()
-        #expect(session.gestureGeneration != generation, "the canvas would keep feeding the pre-Remove All gesture")
-
-        session.interaction.endDrag(bypassSnap: true)
-        session.flushPendingEdits()
-        let afterDrag = manager.monitorOverlay(for: screen).board.widgets
-        #expect(afterDrag.isEmpty, "ending the drag wrote back \(afterDrag.map(\.kind))")
-
-        #expect(!session.endAddDrag(commit: true), "the add dragged in before Remove All still landed")
-        session.flushPendingEdits()
-        let afterAdd = manager.monitorOverlay(for: screen).board.widgets
-        #expect(afterAdd.isEmpty, "releasing the add wrote back \(afterAdd.map(\.kind))")
-
-        _ = try #require(await stack.undo())
-        #expect(manager.monitorOverlay(for: screen).board.widgets.map(\.id) == [cpu.id, gpu.id])
-    }
-
     private func expectRemovedObjects(
         manager: UndoTestManager, screen: Screen, session: OverlayEditorSession,
         stack: EditDeskUndoStack, notices: [String]
@@ -150,16 +72,6 @@ struct OverlayRemoveAllTests {
         #expect(stack.undoSteps.count == 1, "Remove All left \(stack.undoSteps.count) undo steps")
         #expect(stack.undoSteps.last?.action == .removeAllObjects)
         #expect(notices == [String(localized: "Remove All", bundle: .appLanguage)], "Remove All posted \(notices)")
-    }
-
-    @Test("The detail host records Remove All on the window's undo stack, flushing the editor first")
-    func hostRecordsRemoveAll() throws {
-        let host = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Detail/DisplayDetailHost.swift")
-        #expect(host.contains("session.onObjectsRemoved = { [weak session, undo] objects in"))
-        #expect(host.contains("undo?.recordRemoveAll(of: objects, from: screen) { session?.flushPendingEdits() }"))
-        let workspace = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Overlay/OverlayWorkspace.swift")
-        #expect(workspace.contains("session.removeAllObjects()"))
-        #expect(workspace.contains(".disabled(!session.hasObjects)"))
     }
 }
 

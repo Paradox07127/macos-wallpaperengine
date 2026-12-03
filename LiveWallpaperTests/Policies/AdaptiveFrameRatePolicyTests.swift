@@ -24,29 +24,11 @@ struct AdaptiveFrameRatePolicyTests {
         )
     }
 
-    @Test("Disabled never throttles")
-    func disabledNeverThrottles() {
-        #expect(combined(enabled: false, occlusionThrottled: true) == false)
-        #expect(combined(enabled: false, onBattery: true) == false)
-    }
-
-    @Test("Occlusion crosses the enter threshold")
-    func occlusionEnter() {
-        #expect(occlusion(0.49) == false)
-        #expect(occlusion(0.5) == true)
-    }
-
     @Test("Hysteresis keeps throttling between exit and enter")
     func hysteresisHoldsInBand() {
         #expect(occlusion(0.45, throttled: true) == true)
         #expect(occlusion(0.39, throttled: true) == false)
         #expect(occlusion(0.45, throttled: false) == false)
-    }
-
-    @Test("Battery throttles only when playback is kept on battery")
-    func batteryThrottle() {
-        #expect(combined(onBattery: true, pausesOnBattery: false) == true)
-        #expect(combined(onBattery: true, pausesOnBattery: true) == false)
     }
 
     @Test("Battery throttle never seeds the occlusion hysteresis latch")

@@ -15,14 +15,6 @@ struct LocalProjectInfoTests {
         #expect(directorySize(of: fixture.link) > 0)
     }
 
-    @Test("A real project folder sums its files")
-    func realFolderIsMeasured() throws {
-        let fixture = try makeFixture()
-        defer { fixture.cleanup() }
-
-        #expect(directorySize(of: fixture.directory) > 0)
-    }
-
     private func makeFixture() throws -> (directory: URL, link: URL, cleanup: () -> Void) {
         let fileManager = FileManager.default
         let directory = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

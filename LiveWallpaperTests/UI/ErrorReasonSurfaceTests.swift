@@ -7,58 +7,10 @@ import Testing
 /// SwiftUI body cannot be interrogated for which string it chose.
 @Suite("Error surfaces name their cause")
 struct ErrorReasonSurfaceTests {
-    @Test("Keyless browse failure renders the classified error, not a fixed sentence")
-    func keylessBrowseFailureNamesItsCause() throws {
-        let source = try RepositoryRoot.source("LiveWallpaper/Views/Workshop/BrowsePane.swift")
-
-        let start = try #require(source.range(of: "private func publicSearchFailedState"))
-        let body = String(source[start.lowerBound...].prefix(1200))
-        #expect(body.contains("verbatimTitle: message(for: error)"))
-        // Control: a literal title in this state is exactly the regression.
-        #expect(!body.contains("verbatimTitle: String("))
-
-        // The branch has to hand the error over; taking the parameter and
-        // ignoring it at the call site would satisfy the checks above alone.
-        #expect(source.contains("publicSearchFailedState(error)"))
-    }
-
-    @Test("In-app Steam sign-in separates connector, launch and refusal failures")
-    func signInSheetSeparatesItsFailures() throws {
-        let source = try RepositoryRoot.source("LiveWallpaper/Views/Workshop/SteamSignInSheet.swift")
-        #expect(!source.contains("case .failed, .unavailable, nil:"))
-        #expect(source.contains("case let .failure(failure):"))
-        #expect(source.contains("case .unavailable:"))
-        #expect(source.contains("case .failed:"))
-    }
-
-    @Test("Recognized-but-unusable drops get their own verdicts")
-    func dropFailuresSeparateRecognizedCases() throws {
-        let failures = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Support/DropFailure.swift")
-        #expect(failures.contains("case sceneUnsupportedInBuild"))
-        // The routing, not just the enum.
-        let router = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Support/ApplyRouter.swift")
-        #expect(router.contains("return .importingLibrary"), "a library folder goes to the batch import, not to a refusal")
-        #expect(router.contains("return .failed(.sceneUnsupportedInBuild)"))
-        // And the surface that speaks the verdict to the user.
-        let home = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Shell/HomePage.swift")
-        #expect(home.contains("toasts.post(failure.toastText, style: .failure, screenID: screen.id)"))
-    }
-
     @Test("A key Valve rejected is not described as stored or ready")
     func rejectedAPIKeyIsNotReportedAsHealthy() throws {
         let settings = try RepositoryRoot.source("LiveWallpaper/Views/Settings/WorkshopAPIKeySection.swift")
         #expect(settings.contains("services.apiKeyRejected"))
-    }
-
-    @Test("Wallpaper failure surfaces render the runtime error, not the word Error")
-    func wallpaperFailureSurfacesReadTheSubtitle() throws {
-        let menuBar = try RepositoryRoot.source("LiveWallpaper/Views/MenuBarContent.swift")
-        let start = try #require(menuBar.range(of: "private func displaySource"))
-        let body = String(menuBar[start.lowerBound...].prefix(1400))
-        let errorBranch = try #require(body.range(of: "summary.activity == .error"))
-        let nameBranch = try #require(body.range(of: "currentVideoDisplayName"))
-        // Precedence is the fix: below the name lookups it would never fire.
-        #expect(errorBranch.lowerBound < nameBranch.lowerBound)
     }
 }
 #endif

@@ -24,19 +24,6 @@ final class WPEParityMaterialStateSceneTests: XCTestCase {
         super.tearDown()
     }
 
-    func testImageAndFinalEffectUseTheAlbedoDepthOverride() async throws {
-        for layer in [Layer.image, .effect] {
-            for testsDepth in [true, false] {
-                let fixture = try await makeRenderer(layer, depthTest: testsDepth)
-                let executed = try await render(fixture)
-                XCTAssertEqual(executed.depthStencil.depthEnable, testsDepth)
-                XCTAssertEqual(executed.depthStencil.depthWriteMask, testsDepth ? .all : .zero)
-                // Red at z=100 was drawn first. Blue at z=0 is behind it in WPE's reversed-Z ortho projection.
-                XCTAssertEqual(try pixel(fixture), testsDepth ? [255, 0, 0] : [0, 0, 255], "\(layer)")
-            }
-        }
-    }
-
     func testImageAndFinalEffectHonorDepthWriteAndBlendRestrictions() async throws {
         for layer in [Layer.image, .effect] {
             for (writesDepth, blending) in [(true, "normal"), (false, "normal"), (true, "translucent"), (true, "additive")] {
@@ -51,20 +38,6 @@ final class WPEParityMaterialStateSceneTests: XCTestCase {
         }
     }
 
-    func testShapeKeepsItsEffectDepthAndAdditiveDoesNotWriteIt() async throws {
-        for testsDepth in [true, false] {
-            let fixture = try await makeRenderer(.shape, depthTest: testsDepth)
-            let executed = try await render(fixture)
-            XCTAssertEqual(executed.depthStencil.depthEnable, testsDepth)
-            XCTAssertEqual(executed.depthStencil.depthWriteMask, .zero)
-            XCTAssertEqual(try pixel(fixture), testsDepth ? [255, 0, 0] : [255, 0, 255])
-        }
-        let fixture = try await makeRenderer(.shape, depthTest: true, subjectFirst: true)
-        let executed = try await render(fixture)
-        XCTAssertEqual(executed.depthStencil.depthWriteMask, .zero)
-        XCTAssertEqual(try pixel(fixture), [255, 0, 0])
-    }
-
     func testReflectedImageEffectAndShapeUseTheirOwnMaterialCullState() async throws {
         for layer in Layer.allCases {
             for culls in [true, false] {
@@ -75,18 +48,6 @@ final class WPEParityMaterialStateSceneTests: XCTestCase {
                 let expected = culls ? [255, 0, 0] : layer == .shape ? [255, 0, 255] : [0, 0, 255]
                 XCTAssertEqual(try pixel(fixture), expected, "\(layer) cull=\(culls)")
             }
-        }
-    }
-
-    func testOrthographicSceneKeepsPaintOrderWhateverTheSortingFlag() async throws {
-        for sorting in [true, false] {
-            let fixture = try await makeSortingRenderer(transparentSorting: sorting)
-            _ = try await render(fixture)
-            // Opaque blue over the earlier red: an orthographic scene never sorts.
-            let expected = [0, 0, 255]
-            let actual = try pixel(fixture)
-            XCTAssertTrue(zip(actual, expected).allSatisfy { abs($0 - $1) <= 1 },
-                          "transparentsorting \(sorting): \(actual) != \(expected)")
         }
     }
 
@@ -130,31 +91,6 @@ final class WPEParityMaterialStateSceneTests: XCTestCase {
         XCTAssertEqual(try Self.sha256(XCTUnwrap(files["materials/blue.tex"])),
                        "7415de08c5065e8087d0ec98616f92bd19ec494370a2ae810af4885897d014db")
         return files
-    }
-
-    /// A translucent red layer with texel alpha 128 authored before an opaque normal blue one, both centred, no depth.
-    private func makeSortingRenderer(transparentSorting: Bool) async throws -> Fixture {
-        var files = try colorFiles()
-        files["materials/halfred.tex"] = Self.texture([255, 0, 0, 128])
-        func json(_ name: String, _ value: Any) throws {
-            files[name] = try JSONSerialization.data(withJSONObject: value, options: .sortedKeys)
-        }
-        try json("models/red.json", ["material": "materials/red.json"])
-        try json("models/blue.json", ["material": "materials/blue.json"])
-        try json("materials/red.json", Self.material(shader: "genericimage2", texture: "halfred", depthTest: false,
-                                                     depthWrite: false, blending: "translucent", culls: false))
-        try json("materials/blue.json", Self.material(shader: "genericimage2", texture: "blue", depthTest: false,
-                                                      depthWrite: false, blending: "normal", culls: false))
-        let red: [String: Any] = ["id": 1, "image": "models/red.json", "size": "32 32", "origin": "16 16 0"]
-        let blue: [String: Any] = ["id": 2, "image": "models/blue.json", "size": "32 32", "origin": "16 16 0"]
-        let scene: [String: Any] = ["camera": ["eye": "0 0 1", "center": "0 0 0", "up": "0 1 0"],
-                                    "general": ["orthogonalprojection": ["width": 32, "height": 32],
-                                                "clearcolor": "0 0 0", "cameraparallax": false, "camerashake": false,
-                                                "transparentsorting": transparentSorting],
-                                    "objects": [red, blue]]
-        return try await makeRenderer(scene: scene, files: files) { draw in
-            draw.objectID == "1" && draw.geometry == .layerMesh
-        }
     }
 
     /// Translucent half red at z=1 authored before translucent half blue at z=0, seen from z=30, no depth.

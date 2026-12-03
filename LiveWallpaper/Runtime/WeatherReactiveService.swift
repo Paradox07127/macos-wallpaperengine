@@ -148,10 +148,6 @@ final class WeatherReactiveService {
         }
     }
 
-    #if DEBUG
-    var isMonitoringForTesting: Bool { updateTask != nil }
-    #endif
-
     // MARK: - Public API
 
     func startMonitoring() {

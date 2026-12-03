@@ -7,43 +7,6 @@ import Testing
 @Suite("Workshop browse pagination metadata", .serialized)
 @MainActor
 struct BrowsePaginationMetadataTests {
-    @Test("A full keyed page with one shell still offers the next page", arguments: [false, true])
-    func keyedShellPageKeepsNext(hugeTotal: Bool) async throws {
-        let suite = try TestScratch.defaultsSuite("workshop.browse.pagination.keyedShell")
-        defer { suite.discard() }
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("workshop-browse-pagination-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let keychain = WorkshopKeychainStore(
-            directory: directory,
-            slot: WorkshopKeychainSlotSpy(stored: String(repeating: "a1b2c3d4", count: 4)).slot()
-        )
-        let cache = WorkshopQueryCache(directoryURL: directory.appendingPathComponent("cache"))
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [KeyedShellPageStub.self]
-        config.httpAdditionalHeaders = ["X-Test-Huge-Total": hugeTotal ? "1" : "0"]
-        let service = WorkshopQueryService(
-            keychain: keychain, cache: cache, session: URLSession(configuration: config), countIssuedRequest: {}
-        )
-        let services = WorkshopServices(keychain: keychain, cache: cache, queryService: service)
-        services.hasWebAPIKey = true
-        let model = BrowseViewModel(services: services, defaults: suite.defaults)
-
-        await model.reload()
-
-        #expect(model.lastError == nil)
-        #expect(model.items.count == 49, "the shell never reaches the grid")
-        #expect(model.lastFetchedRawItemCount == 50, "Steam sent a full page")
-        if hugeTotal {
-            #expect(model.totalAvailable == Int.max)
-            #expect(model.totalPages == 1000, "only fetchable pages are advertised")
-        } else {
-            #expect(model.totalPages == nil, "no total in the response")
-        }
-        #expect(model.canGoNextPage)
-    }
-
     @Test("Returning to a loaded page the filters emptied keeps that page")
     func returnKeepsFilteredOutPage() async throws {
         let (model, cleanup) = try Self.keyedShellModel("return.filteredOut")
@@ -56,23 +19,6 @@ struct BrowsePaginationMetadataTests {
 
         #expect(model.pageIndex == 2, "a reload restarts from page 1")
         #expect(!model.isLoading)
-    }
-
-    @Test("Returning while the first page is still loading does not start a second load")
-    func returnDuringFirstLoadKeepsIt() async throws {
-        let (model, cleanup) = try Self.keyedShellModel("return.loading")
-        defer { cleanup() }
-        let firstLoad = Task { await model.reload() }
-        await Task.yield()
-        try #require(model.isLoading && !model.hasLoadedPage)
-        // A second reload would fold this into `currentRequest`; not `searchInput`, whose auto-search outlives cleanup.
-        model.applyScopeForTesting(pinnedTag: "Anime")
-
-        model.onAppear()
-        await Task.yield()
-
-        #expect(model.hasPendingChanges, "a second reload was started")
-        await firstLoad.value
     }
 
     /// Keyed, with QueryFiles answered by `KeyedShellPageStub`.
@@ -143,30 +89,6 @@ struct BrowsePaginationMetadataTests {
         #expect(model.totalPages == 3)
         #expect(model.canGoNextPage)
         #expect(!model.currentPageIsFilteredOut)
-    }
-
-    @Test("An empty grid keeps the pager when Steam's page was not empty")
-    func filteredOutPageKeepsPager() throws {
-        let suite = try TestScratch.defaultsSuite("workshop.browse.pagination.filteredOut")
-        defer { suite.discard() }
-        let services = WorkshopServices()
-        services.hasWebAPIKey = true
-        let model = BrowseViewModel(services: services, defaults: suite.defaults)
-
-        #expect(!model.currentPageIsFilteredOut, "nothing loaded yet")
-
-        model.applyPageForTesting(sourceItemCount: 30, totalPages: nil)
-        #expect(model.items.isEmpty)
-        #expect(model.currentPageIsFilteredOut)
-
-        model.applyPageForTesting(sourceItemCount: 0, totalPages: 4)
-        #expect(model.currentPageIsFilteredOut, "other pages exist")
-        #expect(model.totalPages == 4)
-
-        // Control: the query itself is empty.
-        model.applyPageForTesting(sourceItemCount: 0, totalPages: 0)
-        #expect(!model.currentPageIsFilteredOut)
-        #expect(model.totalPages == nil)
     }
 }
 

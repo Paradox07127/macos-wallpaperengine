@@ -69,9 +69,5 @@ enum WPEFrameOccupancyMeter {
             Logger.notice(report, category: .wpeRender)
         }
     }
-
-    static func countsForTesting() -> [Int] {
-        state.withLock { $0.counts }
-    }
 }
 #endif

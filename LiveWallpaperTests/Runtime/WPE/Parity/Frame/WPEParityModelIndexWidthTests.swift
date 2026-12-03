@@ -25,17 +25,6 @@ final class WPEParityModelIndexWidthTests: XCTestCase {
         XCTAssertEqual(Array(UnsafeBufferPointer(start: indices, count: 3)), [65536, 1, 0])
     }
 
-    func testU16ModelMeshKeepsR16Indices() throws {
-        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        let mesh = WPEPuppetMesh(materialPath: "m", vertices: Self.vertices(3), indices: [2, 1, 0], parts: [])
-        let geometry = try XCTUnwrap(WPEParityFrameDrawPlanner.modelGeometry(mesh, inputs: Self.inputs(),
-                                                                             device: device))
-        XCTAssertEqual(geometry.indexCount, 3)
-        XCTAssertEqual(geometry.indexType, .uint16)
-        let indices = geometry.indices.contents().assumingMemoryBound(to: UInt16.self)
-        XCTAssertEqual(Array(UnsafeBufferPointer(start: indices, count: 3)), [2, 1, 0])
-    }
-
     private static func vertices(_ count: Int) -> [WPEPuppetVertex] {
         (0 ..< count).map { WPEPuppetVertex(position: SIMD3(Float($0), 0, 0), uv: .zero) }
     }

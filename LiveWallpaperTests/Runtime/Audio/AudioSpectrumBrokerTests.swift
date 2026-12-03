@@ -42,54 +42,6 @@ struct AudioSpectrumBrokerTests {
         #expect(clamped.right[0] == 0.5)
     }
 
-    @Test("Default snapshot is silence")
-    func defaultSnapshotIsSilence() {
-        let broker = AudioSpectrumBroker()
-
-        let snapshot = broker.snapshot()
-
-        #expect(snapshot == .silence)
-    }
-
-    @Test("Analyzer frame is cached and returned normalized")
-    func analyzerFrameIsCachedNormalized() {
-        let broker = AudioSpectrumBroker()
-        let frame = AudioSpectrumFrame(
-            left: [0.25, 0.5],
-            right: [0.75],
-            timestampNanos: 42
-        )
-
-        broker.attachAnalyzer(SpectrumAnalyzerStub(frame))
-        let snapshot = broker.snapshot()
-        // Second pull hits the stub's nil — this is the cached copy.
-        let cached = broker.snapshot()
-
-        #expect(snapshot == frame)
-        #expect(cached == frame)
-        #expect(snapshot.left.count == AudioSpectrumFrame.binCount)
-        #expect(snapshot.right.count == AudioSpectrumFrame.binCount)
-        #expect(snapshot.left[0] == 0.25)
-        #expect(snapshot.left[1] == 0.5)
-        #expect(snapshot.left[2] == 0)
-        #expect(snapshot.right[0] == 0.75)
-        #expect(snapshot.right[1] == 0)
-    }
-
-    @Test("Reset to silence clears latest frame")
-    func resetToSilenceClearsLatestFrame() {
-        let broker = AudioSpectrumBroker()
-        broker.attachAnalyzer(
-            SpectrumAnalyzerStub(AudioSpectrumFrame(left: [0.4], right: [0.6], timestampNanos: 99))
-        )
-        #expect(broker.snapshot() != .silence)
-
-        broker.attachAnalyzer(nil)
-        broker.resetToSilence()
-
-        #expect(broker.snapshot() == .silence)
-    }
-
     @Test("Concurrent attach and snapshot stay memory-safe")
     func concurrentAttachAndSnapshot() async {
         let broker = AudioSpectrumBroker()

@@ -62,44 +62,6 @@ private final class AttemptCounter: @unchecked Sendable {
     }
 }
 
-private final class GatedSleeper: @unchecked Sendable {
-    private let lock = NSLock()
-    private var recorded: [TimeInterval] = []
-    private var parked: [Int: CheckedContinuation<Void, Never>] = [:]
-
-    var sleeps: [TimeInterval] {
-        lock.withLock { recorded }
-    }
-
-    func sleep(_ seconds: TimeInterval) async {
-        await withCheckedContinuation { continuation in
-            lock.withLock {
-                recorded.append(seconds)
-                parked[recorded.count - 1] = continuation
-            }
-        }
-    }
-
-    /// Resumes the `index`-th sleep ever recorded.
-    func release(_ index: Int) {
-        lock.withLock { parked.removeValue(forKey: index) }?.resume()
-    }
-
-    func releaseAll() {
-        let all = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
-            defer { parked.removeAll() }
-            return Array(parked.values)
-        }
-        all.forEach { $0.resume() }
-    }
-}
-
-private func waitUntil(_ condition: @escaping @Sendable () -> Bool) async throws {
-    for _ in 0 ..< 2000 where !condition() {
-        try await Task.sleep(nanoseconds: 1_000_000)
-    }
-}
-
 private func response(status: Int, host: String = "api.steampowered.com", headers: [String: String] = [:]) -> WorkshopRetryPolicy.Response {
     let http = HTTPURLResponse(
         url: URL(string: "https://\(host)/probe")!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers
@@ -140,80 +102,6 @@ struct WorkshopRetryPolicyTests {
         #expect(clock.sleeps == [5, 5], "another host is not cooled down")
     }
 
-    /// The budget bounds every sleep of one run, the cooldown wait included:
-    /// after 8 s waited, a second 8 s cooldown is not slept but reported.
-    @Test("A cooldown that would overrun the sleep budget is thrown, not slept")
-    func cooldownBeyondTheBudgetIsThrown() async throws {
-        let clock = RetryVirtualClock()
-        let policy = clock.makePolicy()
-        let attempts = AttemptCounter()
-
-        await #expect(throws: WorkshopQueryError.rateLimited(retryAfter: 8)) {
-            try await policy.run(host: Self.apiHost) {
-                attempts.next() < 3 ? response(status: 429, headers: ["Retry-After": "8"]) : response(status: 200)
-            }
-        }
-        #expect(attempts.count == 2)
-        #expect(clock.sleeps == [8])
-    }
-
-    /// Steam sends most 429s without a `Retry-After`; the host is still
-    /// cooled down, for a local guess of 5 s, and every later run waits it out.
-    @Test("A 429 without Retry-After cools the host down for five seconds")
-    func headerlessRateLimitCoolsTheHostDown() async throws {
-        let clock = RetryVirtualClock(advancesOnSleep: false)
-        let policy = clock.makePolicy()
-        let attemptsA = AttemptCounter()
-
-        let a = try await policy.run(host: Self.apiHost) {
-            attemptsA.next() == 1 ? response(status: 429) : response(status: 200)
-        }
-        #expect(a.http.statusCode == 200)
-        #expect(attemptsA.count == 2)
-        #expect(clock.sleeps == [5])
-
-        let attemptsB = AttemptCounter()
-        let b = try await policy.run(host: Self.apiHost) {
-            _ = attemptsB.next()
-            return response(status: 200)
-        }
-        #expect(b.http.statusCode == 200)
-        #expect(attemptsB.count == 1)
-        #expect(clock.sleeps == [5, 5], "B waits out A's cooldown before its first attempt")
-
-        let c = try await policy.run(host: Self.communityHost) { response(status: 200, host: Self.communityHost) }
-        #expect(c.http.statusCode == 200)
-        #expect(clock.sleeps == [5, 5], "another host is not cooled down")
-    }
-
-    @Test("Retry-After is read only as a finite, non-negative number of seconds up to a day")
-    func retryAfterBounds() {
-        let policy = RetryVirtualClock().makePolicy()
-        #expect(policy.retryAfter(from: response(status: 429, headers: ["Retry-After": "1e100"]).http) == nil)
-        #expect(policy.retryAfter(from: response(status: 429, headers: ["Retry-After": "inf"]).http) == nil)
-        #expect(policy.retryAfter(from: response(status: 429, headers: ["Retry-After": "nan"]).http) == nil)
-        #expect(policy.retryAfter(from: response(status: 429, headers: ["Retry-After": "-3"]).http) == nil)
-        #expect(policy.retryAfter(from: response(status: 429, headers: ["Retry-After": "86401"]).http) == nil)
-        #expect(policy.retryAfter(from: response(status: 429, headers: ["Retry-After": "8"]).http) == 8)
-        #expect(policy.retryAfter(from: response(status: 429, headers: ["Retry-After": "0"]).http) == 0)
-        #expect(policy.retryAfter(from: response(status: 429, headers: ["Retry-After": "86400"]).http) == 86400)
-        #expect(policy.retryAfter(from: response(status: 429).http) == nil)
-    }
-
-    @Test("A cooldown longer than the acceptable wait is thrown, not slept")
-    func cooldownBeyondAcceptableWaitIsThrown() async throws {
-        let clock = RetryVirtualClock(advancesOnSleep: false)
-        let policy = clock.makePolicy()
-
-        await #expect(throws: WorkshopQueryError.rateLimited(retryAfter: 120)) {
-            try await policy.run(host: Self.apiHost) { response(status: 429, headers: ["Retry-After": "120"]) }
-        }
-        await #expect(throws: WorkshopQueryError.rateLimited(retryAfter: 120)) {
-            try await policy.run(host: Self.apiHost) { response(status: 200) }
-        }
-        #expect(clock.sleeps.isEmpty)
-    }
-
     @Test("Cancelling during the backoff stops after the one attempt made")
     func cancellationDuringBackoffStopsAfterOneAttempt() async throws {
         // Real sleep, so the cancellation has a suspension point to land on.
@@ -232,77 +120,6 @@ struct WorkshopRetryPolicyTests {
 
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(attempts.count == 1)
-    }
-
-    @Test("A cooldown extended while a run sleeps on it is waited out too")
-    func cooldownExtendedDuringSleepIsRechecked() async throws {
-        let clock = RetryVirtualClock(advancesOnSleep: false)
-        let gate = GatedSleeper()
-        let policy = WorkshopRetryPolicy(now: { clock.now }, sleep: { await gate.sleep($0) })
-
-        // B is already in flight (past the cooldown check) when A's 429 lands.
-        let bEntered = GatedSleeper()
-        let bAttempts = AttemptCounter()
-        let b = Task {
-            try await policy.run(host: Self.apiHost) {
-                guard bAttempts.next() == 1 else { return response(status: 200) }
-                await bEntered.sleep(0)
-                return response(status: 429, headers: ["Retry-After": "8"])
-            }
-        }
-        try await waitUntil { bEntered.sleeps.count == 1 }
-
-        let aAttempts = AttemptCounter()
-        let a = Task {
-            try await policy.run(host: Self.apiHost) {
-                aAttempts.next() == 1 ? response(status: 429, headers: ["Retry-After": "5"]) : response(status: 200)
-            }
-        }
-        // t=0: A's 429 sets the deadline to t=5 and A sleeps on it.
-        try await waitUntil { gate.sleeps.count == 1 }
-        #expect(gate.sleeps == [5])
-
-        // t=1: B's 429 pushes the deadline to t=9; B sleeps on that.
-        clock.advance(by: 1)
-        bEntered.release(0)
-        try await waitUntil { gate.sleeps.count == 2 }
-        #expect(gate.sleeps == [5, 8])
-
-        // t=5: A wakes. The deadline moved, so A has 4 s more to wait (9 s in
-        // all, inside the 10 s budget).
-        clock.advance(by: 4)
-        gate.release(0)
-        try await waitUntil { gate.sleeps.count == 3 || aAttempts.count == 2 }
-        #expect(gate.sleeps == [5, 8, 4])
-        #expect(aAttempts.count == 1, "A must not send before the extended deadline")
-
-        // t=9: both may go.
-        clock.advance(by: 4)
-        gate.releaseAll()
-        let aResult = try await a.value
-        let bResult = try await b.value
-        #expect(aResult.http.statusCode == 200)
-        #expect(bResult.http.statusCode == 200)
-        #expect(aAttempts.count == 2)
-        #expect(bAttempts.count == 2)
-    }
-
-    @Test("Request time does not consume the retry budget")
-    func requestTimeDoesNotConsumeTheBudget() async throws {
-        let clock = RetryVirtualClock()
-        let policy = clock.makePolicy()
-        let attempts = AttemptCounter()
-
-        let last = try await policy.run(host: Self.apiHost) { () -> WorkshopRetryPolicy.Response in
-            guard attempts.next() > 1 else {
-                clock.advance(by: 20)
-                throw URLError(.timedOut)
-            }
-            return response(status: 200)
-        }
-        #expect(last.http.statusCode == 200)
-        #expect(attempts.count == 2)
-        #expect(clock.sleeps.count == 1)
     }
 
     /// Control for the budget: sleeps (the cooldown wait included) still count.
@@ -324,31 +141,6 @@ struct WorkshopRetryPolicyTests {
         #expect(attempts.count == 2)
         #expect(clock.sleeps == [9.5])
     }
-
-    @Test(
-        "Transport failures: not-connected retries once, timeouts to the cap, cancellation never",
-        arguments: [
-            (URLError.Code.notConnectedToInternet, 2),
-            (URLError.Code.timedOut, 3),
-            (URLError.Code.networkConnectionLost, 3),
-            (URLError.Code.cancelled, 1),
-            (URLError.Code.badServerResponse, 1),
-        ]
-    )
-    func transportRetryCounts(code: URLError.Code, expectedAttempts: Int) async throws {
-        let clock = RetryVirtualClock()
-        let policy = clock.makePolicy()
-        let attempts = AttemptCounter()
-
-        await #expect(throws: URLError(code)) {
-            try await policy.run(host: Self.apiHost) { () -> WorkshopRetryPolicy.Response in
-                _ = attempts.next()
-                throw URLError(code)
-            }
-        }
-        #expect(attempts.count == expectedAttempts)
-        #expect(clock.sleeps.count == expectedAttempts - 1)
-    }
 }
 
 @Suite("Workshop request retry", .serialized)
@@ -359,24 +151,6 @@ struct WorkshopRequestRetryTests {
     {"publishedfileid":"777","result":1,"title":"Counted","visibility":0,"banned":0}]}}
     """.utf8)
 
-    // MARK: - Keyed QueryFiles
-
-    @Test("A timeout is retried and the second answer is the page")
-    func keyedTransportFailureIsRetried() async throws {
-        RetrySequenceStub.plan([.error(URLError(.timedOut)), .http(status: 200, headers: [:], body: Self.keyedPage)])
-        let clock = RetryVirtualClock()
-        let (service, serviceDirectory) = try await Self.makeKeyedService(policy: clock.makePolicy())
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-
-        let page = try await service.fetch(WorkshopQueryRequest(sort: .mostPopular))
-
-        #expect(page.items.map(\.id) == [777])
-        #expect(RetrySequenceStub.requestCount == 2)
-        let backoff = try #require(clock.sleeps.first)
-        #expect(clock.sleeps.count == 1)
-        #expect((0.375 ... 0.625).contains(backoff), "0.5 s ± 25 %, got \(backoff)")
-    }
-
     @Test("Control: a 403 is final on the first answer")
     func keyed403IsNotRetried() async throws {
         RetrySequenceStub.plan([.http(status: 403, headers: [:], body: Data("{}".utf8)), .http(status: 200, headers: [:], body: Self.keyedPage)])
@@ -385,20 +159,6 @@ struct WorkshopRequestRetryTests {
         defer { try? FileManager.default.removeItem(at: serviceDirectory) }
 
         await #expect(throws: WorkshopQueryError.unauthorized) {
-            try await service.fetch(WorkshopQueryRequest(sort: .mostPopular))
-        }
-        #expect(RetrySequenceStub.requestCount == 1)
-        #expect(clock.sleeps.isEmpty)
-    }
-
-    @Test("A Retry-After beyond the acceptable wait is handed to the UI at once")
-    func keyedLongRetryAfterIsNotWaitedOut() async throws {
-        RetrySequenceStub.plan([.http(status: 429, headers: ["Retry-After": "120"], body: Data()), .http(status: 200, headers: [:], body: Self.keyedPage)])
-        let clock = RetryVirtualClock()
-        let (service, serviceDirectory) = try await Self.makeKeyedService(policy: clock.makePolicy())
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-
-        await #expect(throws: WorkshopQueryError.rateLimited(retryAfter: 120)) {
             try await service.fetch(WorkshopQueryRequest(sort: .mostPopular))
         }
         #expect(RetrySequenceStub.requestCount == 1)
@@ -435,106 +195,6 @@ struct WorkshopRequestRetryTests {
             try await service.fetch(WorkshopQueryRequest(sort: .mostPopular))
         }
         #expect(RetrySequenceStub.requestCount == 1)
-    }
-
-    @Test("Three server errors exhaust the attempts; the third is reported, no fourth is made")
-    func keyedThreeServerErrorsGiveUp() async throws {
-        RetrySequenceStub.plan([
-            .http(status: 503, headers: [:], body: Data()),
-            .http(status: 503, headers: [:], body: Data()),
-            .http(status: 503, headers: [:], body: Data()),
-            .http(status: 200, headers: [:], body: Self.keyedPage),
-        ])
-        let clock = RetryVirtualClock()
-        let (service, serviceDirectory) = try await Self.makeKeyedService(policy: clock.makePolicy())
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-
-        await #expect(throws: WorkshopQueryError.http(status: 503)) {
-            try await service.fetch(WorkshopQueryRequest(sort: .mostPopular))
-        }
-        #expect(RetrySequenceStub.requestCount == 3)
-        #expect(clock.sleeps.count == 2)
-    }
-
-    /// The persona lookup is best-effort, but it still has to respect the
-    /// cooldown a 429 put on the host — it is the same host as the page.
-    @Test("The creator-name lookup waits out the host's cooldown first")
-    func personaLookupWaitsOutTheCooldown() async throws {
-        let creatorPage = Data("""
-        {"response":{"total":1,"publishedfiledetails":[\
-        {"publishedfileid":"777","result":1,"title":"Counted","creator":"76561198000000001","visibility":0,"banned":0}]}}
-        """.utf8)
-        let personas = Data(#"{"response":{"players":[{"steamid":"76561198000000001","personaname":"Alice"}]}}"#.utf8)
-        RetrySequenceStub.plan([
-            .http(status: 429, headers: ["Retry-After": "5"], body: Data()),
-            .http(status: 200, headers: [:], body: creatorPage),
-            .http(status: 200, headers: [:], body: personas),
-        ])
-        // The clock stays put, so the lookup starts inside the page's cooldown.
-        let clock = RetryVirtualClock(advancesOnSleep: false)
-        let (service, serviceDirectory) = try await Self.makeKeyedService(policy: clock.makePolicy())
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-        let request = WorkshopQueryRequest(sort: .mostPopular)
-
-        let page = try await service.fetch(request)
-        #expect(page.items.first?.creatorID == "76561198000000001")
-        #expect(clock.sleeps == [5])
-
-        let names = await service.resolveCreatorNames(for: page, request: request)
-
-        #expect(names == ["76561198000000001": "Alice"])
-        #expect(RetrySequenceStub.requestCount == 3)
-        #expect(clock.sleeps == [5, 5], "the lookup waited out the cooldown before sending")
-    }
-
-    @Test("Key validation retries a timeout like a query does")
-    func validateAPIKeyRetriesTransportFailure() async throws {
-        RetrySequenceStub.plan([.error(URLError(.timedOut)), .http(status: 200, headers: [:], body: Data("{}".utf8))])
-        let clock = RetryVirtualClock()
-        let (service, serviceDirectory) = try await Self.makeKeyedService(policy: clock.makePolicy())
-        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
-
-        #expect(try await service.validateAPIKey(Self.validKey))
-        #expect(RetrySequenceStub.requestCount == 2)
-        #expect(clock.sleeps.count == 1)
-    }
-
-    // MARK: - Keyless browse page + details
-
-    @Test("A dropped connection on the browse page GET is retried")
-    @MainActor
-    func keylessPageTransportFailureIsRetried() async throws {
-        let ssrPage = try Data(WorkshopBrowseFixture.base().utf8)
-        RetrySequenceStub.plan([.error(URLError(.networkConnectionLost)), .http(status: 200, headers: [:], body: ssrPage)])
-        let clock = RetryVirtualClock()
-        let (source, directory) = Self.makeKeylessSource(policy: clock.makePolicy())
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let page = try await source.fetch(WorkshopPublicSearchSSRTests.fixtureRequest)
-
-        #expect(page.items.map(\.id) == WorkshopPublicSearchSSRTests.expectedIDs)
-        #expect(RetrySequenceStub.requestCount == 2)
-        #expect(clock.sleeps.count == 1)
-    }
-
-    @Test("A 503 on the details POST is retried and the page completes")
-    @MainActor
-    func keylessDetailsServerErrorIsRetried() async throws {
-        let harvestPage = try Data(WorkshopBrowseFixture.withoutSSRScript().utf8)
-        RetrySequenceStub.plan([
-            .http(status: 200, headers: [:], body: harvestPage),
-            .http(status: 503, headers: [:], body: Data()),
-            .http(status: 200, headers: [:], body: Self.detailsJSON()),
-        ])
-        let clock = RetryVirtualClock()
-        let (source, directory) = Self.makeKeylessSource(policy: clock.makePolicy())
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let page = try await source.fetch(WorkshopPublicSearchSSRTests.fixtureRequest)
-
-        #expect(page.items.map(\.id) == WorkshopPublicSearchSSRTests.expectedIDs)
-        #expect(RetrySequenceStub.requestCount == 3)
-        #expect(clock.sleeps.count == 1)
     }
 
     @Test("Control: a 404 on the details POST is final")

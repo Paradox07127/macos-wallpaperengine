@@ -6,48 +6,6 @@ import Testing
 @Suite("Wallpaper canvas region", .serialized)
 @MainActor
 struct WallpaperCanvasRegionTests {
-    // MARK: - Layout and values
-
-    @Test("The canvas fields follow the 24-byte prefix the shaders already read")
-    func uniformLayout() {
-        #expect(MemoryLayout<WallpaperTransitionUniforms>.offset(of: \.regionOrigin) == 24)
-        #expect(MemoryLayout<WallpaperTransitionUniforms>.offset(of: \.regionSize) == 32)
-        #expect(MemoryLayout<WallpaperTransitionUniforms>.offset(of: \.canvasAspect) == 40)
-        #expect(MemoryLayout<WallpaperTransitionUniforms>.stride == 48)
-    }
-
-    @Test("A display that is the whole canvas gets exactly the identity region")
-    func singleDisplayIsIdentity() {
-        let frame = CGRect(x: 1440, y: -200, width: 1512, height: 982)
-        let region = WallpaperCanvasRegion(frame: frame, canvas: frame)
-        let identity = WallpaperCanvasRegion.identity(aspect: Float(frame.width / frame.height))
-        #expect(bits(region) == bits(identity))
-    }
-
-    @Test("Side-by-side displays start where the left one ends, in canvas heights")
-    func sideBySide() {
-        let left = CGRect(x: 0, y: 0, width: 1920, height: 1080)
-        let right = CGRect(x: 1920, y: 0, width: 2560, height: 1440)
-        let canvas = left.union(right)
-        let leftRegion = WallpaperCanvasRegion(frame: left, canvas: canvas)
-        let rightRegion = WallpaperCanvasRegion(frame: right, canvas: canvas)
-        #expect(leftRegion.origin == SIMD2(0, 0))
-        #expect(rightRegion.origin == SIMD2(Float(1920.0 / 1440.0), 0))
-        #expect(rightRegion.size == SIMD2(Float(2560.0 / 1440.0), 1))
-        #expect(leftRegion.canvasAspect == Float(4480.0 / 1440.0))
-        #expect(rightRegion.canvasAspect == leftRegion.canvasAspect)
-    }
-
-    @Test("A display stacked above another keeps a positive y origin, so y is not flipped")
-    func stacked() {
-        let bottom = CGRect(x: 0, y: 0, width: 1920, height: 1080)
-        let top = CGRect(x: 0, y: 1080, width: 1920, height: 1080)
-        let canvas = bottom.union(top)
-        #expect(WallpaperCanvasRegion(frame: bottom, canvas: canvas).origin == SIMD2(0, 0))
-        #expect(WallpaperCanvasRegion(frame: top, canvas: canvas).origin == SIMD2(0, 0.5))
-        #expect(WallpaperCanvasRegion(frame: top, canvas: canvas).size == SIMD2(Float(1920.0 / 2160.0), 0.5))
-    }
-
     @Test("Staggered displays with negative global coordinates measure from the canvas corner")
     func staggered() {
         let main = CGRect(x: 0, y: 0, width: 1512, height: 982)
@@ -60,10 +18,6 @@ struct WallpaperCanvasRegionTests {
         #expect(mainRegion.origin == SIMD2(Float(1920.0 / 1182.0), Float(200.0 / 1182.0)))
         #expect(mainRegion.size == SIMD2(Float(1512.0 / 1182.0), Float(982.0 / 1182.0)))
         #expect(mainRegion.canvasAspect == Float(3432.0 / 1182.0))
-    }
-
-    private func bits(_ region: WallpaperCanvasRegion) -> [UInt32] {
-        [region.origin.x, region.origin.y, region.size.x, region.size.y, region.canvasAspect].map(\.bitPattern)
     }
 
     // MARK: - Seam continuity

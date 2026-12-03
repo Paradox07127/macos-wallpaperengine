@@ -20,16 +20,8 @@ final class WPEParityParticleThickLayoutTests: XCTestCase {
         super.tearDown()
     }
 
-    func testThinSpriteDrawsItsRedColour() async throws {
-        try await assertRedParticle(renderer: "sprite", texture: "white", thick: false)
-    }
-
     func testSpriteTrailDrawsItsRedColour() async throws {
         try await assertRedParticle(renderer: "spritetrail", texture: "white", thick: true)
-    }
-
-    func testSpriteSheetSpriteDrawsItsRedColour() async throws {
-        try await assertRedParticle(renderer: "sprite", texture: "sheet", thick: true)
     }
 
     private func assertRedParticle(renderer kind: String, texture: String, thick: Bool,

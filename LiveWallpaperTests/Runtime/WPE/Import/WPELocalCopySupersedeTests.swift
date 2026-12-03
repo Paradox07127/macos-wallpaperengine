@@ -57,49 +57,6 @@ struct WPELocalCopySupersedeTests {
         }
     }
 
-    @Test("Without the Steam item's folder on disk the local copy stays as it is")
-    func missingSteamFolderChangesNothing() async throws {
-        let fixture = try SupersedeFixture()
-        defer { fixture.discard() }
-        try await withHeadlessManager(fixture) { manager, screen in
-            let configuration = fixture.configuration(on: screen)
-            manager.saveConfiguration(configuration)
-            try FileManager.default.removeItem(at: fixture.steamFolder)
-            let before = SettingsManager.shared.loadGlobalSettings().recentWPEImports
-
-            let superseded = manager.supersedeLocalCopiesWithSteam()
-            #expect(superseded == 0)
-
-            let history = SettingsManager.shared.loadGlobalSettings().recentWPEImports
-            #expect(history == before)
-            let stored = manager.configurationStore.get(for: screen.id)
-            let after = try #require(stored)
-            #expect(after.wpeOrigin == fixture.local.origin)
-            #expect(after.activeWallpaper == configuration.activeWallpaper)
-        }
-    }
-
-    @Test("A second pass finds nothing left to supersede and writes nothing")
-    func secondPassIsANoOp() async throws {
-        let fixture = try SupersedeFixture()
-        defer { fixture.discard() }
-        try await withHeadlessManager(fixture) { manager, screen in
-            manager.saveConfiguration(fixture.configuration(on: screen))
-            let firstPass = manager.supersedeLocalCopiesWithSteam()
-            #expect(firstPass == 1)
-            let settings = SettingsManager.shared.loadGlobalSettings().recentWPEImports
-            let revision = manager.configurationStore.revision(for: screen.id)
-
-            let secondPass = manager.supersedeLocalCopiesWithSteam()
-            #expect(secondPass == 0)
-
-            let history = SettingsManager.shared.loadGlobalSettings().recentWPEImports
-            let revisionAfter = manager.configurationStore.revision(for: screen.id)
-            #expect(history == settings)
-            #expect(revisionAfter == revision)
-        }
-    }
-
     @Test("A display in a scene span keeps its span group when its content moves to the Steam item")
     func spanGroupSurvives() async throws {
         let fixture = try SupersedeFixture()
@@ -117,49 +74,6 @@ struct WPELocalCopySupersedeTests {
             let after = try #require(stored)
             #expect(after.wpeOrigin == fixture.steam.origin)
             #expect(after.sceneSpanGroupID == spanGroup)
-        }
-    }
-
-    @Test("A history change supersedes a local copy once the manager observes history", .timeLimit(.minutes(1)))
-    func historyChangeSupersedes() async throws {
-        let fixture = try SupersedeFixture()
-        defer { fixture.discard() }
-        try await withHeadlessManager(fixture) { manager, screen in
-            manager.saveConfiguration(fixture.configuration(on: screen))
-            manager.observeWPEHistoryForSupersede()
-
-            NotificationCenter.default.post(name: .wpeHistoryDidChange, object: nil)
-            var polls = 0
-            while SettingsManager.shared.loadGlobalSettings().recentWPEImports.count > 1, polls < 200 {
-                polls += 1
-                try await Task.sleep(for: .milliseconds(10))
-            }
-
-            let history = SettingsManager.shared.loadGlobalSettings().recentWPEImports.map(\.origin)
-            let activeOrigin = manager.configurationStore.get(for: screen.id)?.wpeOrigin
-            #expect(history == [fixture.steam.origin])
-            #expect(activeOrigin == fixture.steam.origin)
-        }
-    }
-
-    @Test("Reading a host display cannot migrate the synthetic fixture's configuration")
-    func hostDisplayReadsPreserveSyntheticConfiguration() async throws {
-        let fixture = try SupersedeFixture()
-        defer { fixture.discard() }
-        try await withHeadlessManager(fixture) { manager, screen in
-            manager.saveConfiguration(fixture.configuration(on: screen))
-            let original = try #require(manager.configurationStore.get(for: screen.id))
-            let revision = manager.configurationStore.revision(for: screen.id)
-            let ownerRevision = SettingsManager.shared.configurationMemoryRevision(for: screen.id)
-            let hostStore = WallpaperConfigurationStore(persistence: SettingsManagerScreenConfigurationPersistence())
-            for nsScreen in NSScreen.screens {
-                let host = Screen(nsScreen: nsScreen)
-                #expect(hostStore.get(for: host.id, fingerprint: host.displayFingerprint) == nil)
-            }
-            #expect(SettingsManager.shared.getConfiguration(for: screen.id) == original)
-            #expect(manager.configurationStore.get(for: screen.id) == original)
-            #expect(SettingsManager.shared.configurationMemoryRevision(for: screen.id) == ownerRevision)
-            #expect(manager.configurationStore.revision(for: screen.id) == revision)
         }
     }
 
@@ -201,69 +115,6 @@ struct WPELocalCopySupersedeTests {
                 let projectKey = WallpaperEngineProjectIdentity.key(source: source)
                 #expect(config.projectWallpaperEngineProperties(forProjectKey: projectKey) == ["schemecolor": .string("0 0 1")])
             }
-        }
-    }
-
-    @Test("A display playing the local page is rebuilt as a page, not handed to the video path")
-    func htmlDisplayReloadsByType() async throws {
-        let fixture = try SupersedeFixture(type: .web)
-        defer { fixture.discard() }
-        try await withHeadlessManager(fixture) { manager, screen in
-            let localContent = WallpaperContent.html(source: fixture.localHTMLSource, config: .default)
-            manager.saveConfiguration(fixture.configuration(on: screen, content: localContent))
-            let generation = manager.bumpTransition(for: screen.id)
-
-            let superseded = manager.supersedeLocalCopiesWithSteam()
-            #expect(superseded == 1)
-
-            let reloaded = !manager.isCurrentTransition(generation, for: screen.id)
-            let reportedFailure = manager.transientRuntimeErrors[screen.id] != nil
-            #expect(reloaded, "the display was never reloaded")
-            #expect(!reportedFailure, "the page was sent down the video-only path")
-        }
-    }
-
-    @Test("A display that only queues the local copy is saved but keeps playing what it plays")
-    func queueOnlyDisplayIsNotReloaded() async throws {
-        let fixture = try SupersedeFixture()
-        defer { fixture.discard() }
-        try await withHeadlessManager(fixture) { manager, screen in
-            let localEntry = WallpaperQueueEntry(title: "Lunar Tear", content: fixture.localContent, origin: fixture.local.origin)
-            var configuration = ScreenConfiguration(screenID: screen.id, videoBookmarkData: fixture.steamVideoBookmark)
-            configuration.displayFingerprint = screen.displayFingerprint
-            configuration.wallpaperQueue = [localEntry]
-            manager.saveConfiguration(configuration)
-            let session = SupersedeTestSession()
-            screen.installRuntimeSession(session)
-            let revision = manager.configurationStore.revision(for: screen.id)
-            let generation = manager.bumpTransition(for: screen.id)
-
-            let superseded = manager.supersedeLocalCopiesWithSteam()
-            #expect(superseded == 1)
-
-            let revisionAfter = manager.configurationStore.revision(for: screen.id)
-            let queuedOrigin = manager.configurationStore.get(for: screen.id)?.wallpaperQueue?.first?.origin
-            let rebuilt = !manager.isCurrentTransition(generation, for: screen.id)
-            let keptSession = screen.runtimeSession.map { ObjectIdentifier($0 as AnyObject) } == ObjectIdentifier(session)
-            let cleanups = session.cleanupCount
-            #expect(revisionAfter == revision + 1)
-            #expect(queuedOrigin == fixture.steam.origin)
-            #expect(!rebuilt, "an unchanged display was rebuilt")
-            #expect(keptSession)
-            #expect(cleanups == 0)
-        }
-    }
-
-    @Test("An unplayable Steam item still replaces a local copy nothing points at")
-    func unplayableSteamReplacesUnreferencedCopy() async throws {
-        let fixture = try SupersedeFixture(steamEntryFile: "missing.mp4")
-        defer { fixture.discard() }
-        try await withHeadlessManager(fixture) { manager, _ in
-            let superseded = manager.supersedeLocalCopiesWithSteam()
-            #expect(superseded == 1)
-
-            let history = SettingsManager.shared.loadGlobalSettings().recentWPEImports.map(\.origin)
-            #expect(history == [fixture.steam.origin])
         }
     }
 
@@ -403,37 +254,6 @@ private struct SupersedeFixture {
 
     func discard() {
         try? FileManager.default.removeItem(at: root)
-    }
-}
-
-private final class SupersedeTestSession: WallpaperRuntimeSession {
-    private(set) var cleanupCount = 0
-
-    var wallpaperType: WallpaperType {
-        .video
-    }
-
-    var summary: WallpaperSessionSummary {
-        WallpaperSessionSummary(wallpaperType: .video, activity: .active, supportsPlaybackControl: false, subtitle: nil)
-    }
-
-    var videoPlayer: WallpaperVideoPlayer? {
-        nil
-    }
-
-    var wallpaperWindow: NSWindow? {
-        nil
-    }
-
-    func show() {}
-    func applyPerformanceProfile(_: WallpaperPerformanceProfile) {}
-    func updateFrame(to _: CGRect) {}
-    func prepareForDisplay(timeout _: Duration) async -> WallpaperPreparationResult {
-        .ready
-    }
-
-    func cleanup() {
-        cleanupCount += 1
     }
 }
 

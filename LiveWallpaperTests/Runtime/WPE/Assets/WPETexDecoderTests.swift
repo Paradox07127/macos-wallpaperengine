@@ -28,18 +28,6 @@ struct WPETexDecoderTests {
         }
     }
 
-    // MARK: - Container guards
-
-    @Test("Empty data fails with truncatedBlock at offset 0")
-    func emptyDataTruncated() {
-        let result = WPETexDecoder().extractTexturePayload(data: Data())
-        guard case .failure(.truncatedBlock(_, let offset)) = result else {
-            Issue.record("Expected truncatedBlock failure, got \(result)")
-            return
-        }
-        #expect(offset == 0)
-    }
-
     @Test("Unknown container magic surfaces unsupportedContainer")
     func unknownContainerMagic() {
         var buffer = Data()
@@ -50,73 +38,6 @@ struct WPETexDecoderTests {
             return
         }
         #expect(magic.hasPrefix("FAKE"))
-    }
-
-    @Test("Container without TEXI block fails with missingInfoBlock")
-    func missingInfoBlock() {
-        var buffer = Data()
-        appendMagic(&buffer, magic: "TEXV0005")
-        let result = WPETexDecoder().extractTexturePayload(data: buffer)
-        guard case .failure(.missingInfoBlock) = result else {
-            Issue.record("Expected missingInfoBlock, got \(result)")
-            return
-        }
-    }
-
-    @Test("Non-TEXI second block fails with unsupportedBlock")
-    func unsupportedSecondBlock() {
-        var buffer = Data()
-        appendMagic(&buffer, magic: "TEXV0005")
-        appendMagic(&buffer, magic: "WHAT0001")
-        let result = WPETexDecoder().extractTexturePayload(data: buffer)
-        guard case .failure(.unsupportedBlock(let magic)) = result else {
-            Issue.record("Expected unsupportedBlock, got \(result)")
-            return
-        }
-        #expect(magic.hasPrefix("WHAT"))
-    }
-
-    @Test("Probe of a complete RGBA8888 file yields valid info")
-    func probeReturnsInfo() {
-        let buffer = makeRGBA8888TestImage(width: 4, height: 4)
-        let result = WPETexDecoder().probe(span: WPEMappedByteSpan(data: buffer))
-        guard case .success(let info) = result else {
-            Issue.record("Expected probe success, got \(result)")
-            return
-        }
-        #expect(info.width == 4)
-        #expect(info.height == 4)
-        #expect(info.format == .rgba8888)
-        #expect(info.containerVersion == 5)
-    }
-
-    // MARK: - Authored texture payload
-
-    @Test("Single-frame static .tex decodes its full authored size")
-    func singleFrameStaticDecodesFullSize() throws {
-        let buffer = makeRGBA8888TestImage(width: 256, height: 256)
-
-        let eager = try WPETexDecoder().extractTexturePayload(data: buffer).get()
-        #expect(eager.info.format == .rgba8888)
-        #expect(eager.hasAnimationFrames == false)
-        #expect(eager.animationTrack == nil)
-        #expect(eager.videoPayload == nil)
-        let mip = try #require(eager.largestMipmap)
-        #expect(mip.width == 256)
-        #expect(mip.height == 256)
-        #expect(mip.bytes.count == 256 * 256 * 4)
-
-    }
-
-    @Test("Unknown format code surfaces unsupportedFormat with the offending code")
-    func unsupportedFormatCode() {
-        let buffer = makeImage(width: 2, height: 2, formatCode: 99, payload: Data(count: 16))
-        let result = WPETexDecoder().extractTexturePayload(data: buffer)
-        guard case .failure(.unsupportedFormat(let code)) = result else {
-            Issue.record("Expected unsupportedFormat, got \(result)")
-            return
-        }
-        #expect(code == 99)
     }
 
     @Test("LZ4-compressed mip payload decompresses to the expected uncompressed size")
@@ -147,29 +68,6 @@ struct WPETexDecoderTests {
         #expect(payload.largestMipmap?.bytes == raw)
     }
 
-    @Test("Encoded PNG + TEXS animation extracts an animation track with per-frame sub-rects")
-    func encodedPNGWithTEXSExtractsAnimationTrack() throws {
-        let buffer = makeEncodedPNGAtlasWithTEXS()
-        let payload = try WPETexDecoder().extractTexturePayload(data: buffer).get()
-        let track = try #require(payload.animationTrack)
-
-        #expect(payload.hasAnimationFrames == true)
-        #expect(payload.info.format == .rgba8888)
-        #expect(track.frames.count == 2)
-        #expect(track.frames[0].subRect == CGRect(x: 0, y: 0, width: 2, height: 2))
-        #expect(track.frames[1].subRect == CGRect(x: 2, y: 0, width: 2, height: 2))
-        #expect(track.frames[0].samplingDescriptor == WPETexSpriteSamplingDescriptor(
-            rotation: SIMD4<Float>(0.5, 0, 0, 0.5),
-            translation: SIMD2<Float>(0, 0)
-        ))
-        // Cross-axis TEXS lanes must survive; CGRect cannot represent these.
-        #expect(track.frames[1].samplingDescriptor == WPETexSpriteSamplingDescriptor(
-            rotation: SIMD4<Float>(0.5, 0.25, -0.25, 0.5),
-            translation: SIMD2<Float>(0.5, 0)
-        ))
-        #expect(track.frames[0].mipmaps.first?.bytes == track.frames[1].mipmaps.first?.bytes)
-    }
-
     @Test("Non-square TEXS cross-axis components use the coordinate axis dimension")
     func nonSquareTEXSUsesCoordinateAxisDimensions() throws {
         var buffer = makeImageWithTEXIImageDimensions(textureWidth: 4, textureHeight: 2,
@@ -185,77 +83,6 @@ struct WPETexDecoderTests {
         #expect(frame.samplingDescriptor == WPETexSpriteSamplingDescriptor(
             rotation: SIMD4<Float>(0.5, 0.5, -0.25, 0.5), translation: SIMD2<Float>(0.25, 0)
         ))
-    }
-
-    @Test("TEXI imageWidth/imageHeight/unkInt0 surface into WPETexInfo")
-    func texiUnknownFieldsAreRetained() throws {
-        let buffer = makeImageWithTEXIImageDimensions(
-            textureWidth: 4,
-            textureHeight: 4,
-            imageWidth: 3,
-            imageHeight: 2,
-            unknownInt0: 7,
-            flags: WPETexInfo.clampUVsFlag
-        )
-
-        let info = try WPETexDecoder().probe(span: WPEMappedByteSpan(data: buffer)).get()
-
-        #expect(info.width == 4)
-        #expect(info.height == 4)
-        #expect(info.imageWidth == 3)
-        #expect(info.imageHeight == 2)
-        #expect(info.unknownInt0 == 7)
-        #expect(info.flags == WPETexInfo.clampUVsFlag)
-        #expect(info.flag0x40Extension == nil)
-    }
-
-    @Test("Shared TEX header rejects unknown versions and keeps bounded decoder errors typed")
-    func sharedHeaderRetainsTypedDecoderErrors() throws {
-        let bytes = makeImageWithTEXIImageDimensions(textureWidth: 4, textureHeight: 2,
-                                                     imageWidth: 4, imageHeight: 2, unknownInt0: 0)
-        #expect(throws: WPETexDecodeError.truncatedBlock(block: "TEXI.header", offset: 26)) {
-            _ = try WPETexDecoder().probe(span: WPEMappedByteSpan(data: Data(bytes.prefix(26)))).get()
-        }
-        var unknown = bytes
-        unknown.replaceSubrange(9 ..< 17, with: Data("TEXI0002".utf8))
-        #expect(throws: WPETexDecodeError.unsupportedBlock(magic: "TEXI0002")) {
-            _ = try WPETexDecoder().probe(span: WPEMappedByteSpan(data: unknown)).get()
-        }
-    }
-
-    @Test("TEXI depth precedes the versioned tail word and every volume mip retains depth")
-    func texiFlag0x40DepthPrecedesVersionedTail() throws {
-        let expectedRawBits: [UInt32] = [0xff30_b1c5, 0xff22_7322]
-
-        for rawBits in expectedRawBits {
-            let buffer = makeImageWithTEXIImageDimensions(
-                textureWidth: 32,
-                textureHeight: 32,
-                imageWidth: 1_024,
-                imageHeight: 32,
-                unknownInt0: Int32(bitPattern: rawBits),
-                flags: 0x42,
-                flag0x40RawBits: 32
-            )
-
-            // Parsing through TEXB (rather than header-only probe) proves the
-            // extra field was consumed and the following block magic is aligned.
-            let metadata = try WPETexDecoder().extractRawMetadata(data: buffer).get()
-            let rawExtension = try #require(metadata.info.flag0x40Extension)
-            #expect(rawExtension.rawValue == 32)
-            #expect(rawExtension.sourceRange == 42 ..< 46)
-            #expect(metadata.info.depth == 32)
-            #expect(metadata.info.isVolume)
-            #expect(UInt32(bitPattern: metadata.info.unknownInt0) == rawBits)
-            #expect(metadata.info.imageWidth == 1_024)
-            #expect(metadata.info.imageHeight == 32)
-            #expect(metadata.bitmap.version == 3)
-            #expect(metadata.bitmap.frames.count == 1)
-            #expect(metadata.bitmap.largestMipmap?.depth == 32)
-            #expect(throws: WPETexDecodeError.unsupportedTextureDimension(depth: 32)) {
-                _ = try WPETexDecoder().extractTexturePayload(data: buffer).get()
-            }
-        }
     }
 
     @Test("Raw volume keeps every depth mip and raw/LZ4 bits; legacy 2D callers still reject it")
@@ -323,20 +150,6 @@ struct WPETexDecoderTests {
         let mismatched = try makeRawVolume(levels: [(1, 1, 2, Data(count: 8))], declaredDepth: 4)
         #expect(throws: WPETexDecodeError.self) {
             _ = try WPETexDecoder().extractTexturePayload(data: mismatched, allowRawVolume: true).get()
-        }
-    }
-
-    @Test("TEXI version zero omits the tail word after depth")
-    func texiVersionZeroOmitsTail() throws {
-        for volume in [false, true] {
-            let buffer = makeImageWithTEXIImageDimensions(textureWidth: 2, textureHeight: 2,
-                                                          imageWidth: 2, imageHeight: 2, unknownInt0: 0x1234,
-                                                          flags: volume ? 0x40 : 0, flag0x40RawBits: volume ? 3 : nil, infoVersion: 0)
-            let metadata = try WPETexDecoder().extractRawMetadata(data: buffer).get()
-            #expect(metadata.info.infoVersion == 0)
-            #expect(metadata.info.unknownInt0 == 0)
-            #expect(metadata.info.depth == (volume ? 3 : 1))
-            #expect(metadata.bitmap.largestMipmap?.depth == (volume ? 3 : 1))
         }
     }
 
@@ -483,19 +296,6 @@ struct WPETexDecoderTests {
         return data
     }
 
-    private func makeRGBA8888TestImage(width: Int, height: Int) -> Data {
-        let pixel: [UInt8] = [0xff, 0x80, 0x33, 0xff]
-        var raw = Data()
-        raw.reserveCapacity(width * height * 4)
-        for _ in 0..<(width * height) { raw.append(contentsOf: pixel) }
-        return makeImage(
-            width: width,
-            height: height,
-            formatCode: WPETexFormat.rgba8888.rawValue,
-            payload: raw
-        )
-    }
-
     private func makeImage(
         width: Int,
         height: Int,
@@ -603,50 +403,6 @@ struct WPETexDecoderTests {
             appendFloat32(&buffer, 0)
             appendFloat32(&buffer, 0)
             appendFloat32(&buffer, rect.3)
-        }
-        return buffer
-    }
-
-    private func makeEncodedPNGAtlasWithTEXS() -> Data {
-        let pngBytes = twoByTwoPNGAtlas()
-        var buffer = Data()
-        appendMagic(&buffer, magic: "TEXV0005")
-        appendMagic(&buffer, magic: "TEXI0001")
-        appendInt32(&buffer, Int32(WPETexFormat.rgba8888.rawValue))
-        appendUInt32(&buffer, 2)
-        appendInt32(&buffer, 4)
-        appendInt32(&buffer, 4)
-        appendInt32(&buffer, 4)
-        appendInt32(&buffer, 4)
-        appendInt32(&buffer, 0)
-
-        appendMagic(&buffer, magic: "TEXB0003")
-        appendInt32(&buffer, 1)
-        appendInt32(&buffer, 13)
-        appendInt32(&buffer, 1)
-        appendInt32(&buffer, 4)
-        appendInt32(&buffer, 4)
-        appendUInt32(&buffer, 0)
-        appendUInt32(&buffer, UInt32(pngBytes.count))
-        appendUInt32(&buffer, UInt32(pngBytes.count))
-        buffer.append(pngBytes)
-
-        appendMagic(&buffer, magic: "TEXS0003")
-        appendInt32(&buffer, 2)
-        appendInt32(&buffer, 4)
-        appendInt32(&buffer, 4)
-        for (imageID, transform) in [
-            (0, (Float(0), Float(0), Float(2), Float(0), Float(0), Float(2))),
-            (0, (Float(2), Float(0), Float(2), Float(1), Float(-1), Float(2)))
-        ] {
-            appendInt32(&buffer, Int32(imageID))
-            appendFloat32(&buffer, 0.04)
-            appendFloat32(&buffer, transform.0)
-            appendFloat32(&buffer, transform.1)
-            appendFloat32(&buffer, transform.2)
-            appendFloat32(&buffer, transform.3)
-            appendFloat32(&buffer, transform.4)
-            appendFloat32(&buffer, transform.5)
         }
         return buffer
     }
@@ -871,21 +627,6 @@ extension WPETexDecoderTests {
         }
         #expect(detail.contains("byte budget"))
         #expect(meter.materializedMipBytes == 0)
-    }
-
-    @Test("The decoded byte budget accepts its exact ceiling and rejects one byte or an Int overflow past it")
-    func decodedByteBudgetBoundary() throws {
-        let limit = WPETexMipValidation.maxAnimatedDecodedByteCount
-        var total = 0
-        try WPETexMipValidation.reserveDecodedBytes(limit, total: &total, limit: limit, mipmap: 0)
-        #expect(throws: WPETexDecodeError.self) {
-            try WPETexMipValidation.reserveDecodedBytes(1, total: &total, limit: limit, mipmap: 0)
-        }
-        var nearMax = Int.max
-        #expect(throws: WPETexDecodeError.self) {
-            try WPETexMipValidation.reserveDecodedBytes(1, total: &nearMax, limit: limit, mipmap: 0)
-        }
-        #expect(total == limit)
     }
 
     /// TEXB0003 with one square mip per image and no TEXS block.

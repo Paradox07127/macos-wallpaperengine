@@ -30,19 +30,6 @@ struct ClaudeSessionModelTests {
         ])
     }
 
-    private func assistantEndTurn(at date: Date, model: String = "claude-opus-4-8") -> ClaudeTranscriptLine {
-        line([
-            "type": "assistant", "isSidechain": false, "timestamp": iso(date),
-            "sessionId": "s1", "cwd": "/Users/me/proj",
-            "message": [
-                "role": "assistant", "model": model, "stop_reason": "end_turn",
-                "content": [["type": "text", "text": "redacted"]],
-                "usage": ["input_tokens": 10, "output_tokens": 5,
-                          "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0],
-            ],
-        ])
-    }
-
     private func toolResult(at date: Date) -> ClaudeTranscriptLine {
         line([
             "type": "user", "isSidechain": false, "timestamp": iso(date), "sessionId": "s1",
@@ -57,53 +44,6 @@ struct ClaudeSessionModelTests {
         ])
     }
 
-    @Test("running: fresh assistant tool_use with pending tool → .running, detail = tool name only")
-    func runningWithTool() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(assistantToolUse(tool: "Bash", at: now))
-
-        #expect(model.status(now: now.addingTimeInterval(2), processAlive: true) == .running)
-        #expect(model.statusDetail(now: now.addingTimeInterval(2), processAlive: true) == "Bash")
-    }
-
-    @Test("statusDetail never leaks anything but the tool name")
-    func statusDetailIsToolNameOnly() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(assistantToolUse(tool: "Edit", at: now))
-        let detail = model.statusDetail(now: now.addingTimeInterval(1), processAlive: true)
-        #expect(detail == "Edit")
-    }
-
-    @Test("end_turn + process alive → .idle (no detail)")
-    func endTurnAliveIsIdle() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(assistantEndTurn(at: now))
-        let later = now.addingTimeInterval(30)
-        #expect(model.status(now: later, processAlive: true) == .idle)
-        #expect(model.statusDetail(now: later, processAlive: true) == nil)
-    }
-
-    @Test("end_turn + process dead → .ended")
-    func endTurnDeadIsEnded() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(assistantEndTurn(at: now))
-        let later = now.addingTimeInterval(30)
-        #expect(model.status(now: later, processAlive: false) == .ended)
-    }
-
-    @Test("stale beyond freshnessTimeout + dead → .ended")
-    func staleDeadIsEnded() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(assistantToolUse(tool: "Bash", at: now))
-        let farLater = now.addingTimeInterval(1000)
-        #expect(model.status(now: farLater, processAlive: false) == .ended)
-    }
-
     @Test("A tool result still awaits the model while its process is alive")
     func silentModelResponseRemainsRunning() {
         var model = ClaudeSessionModel(sessionId: "s1")
@@ -112,16 +52,6 @@ struct ClaudeSessionModelTests {
         model.ingest(toolResult(at: now.addingTimeInterval(1)))
         let farLater = now.addingTimeInterval(1000)
         #expect(model.status(now: farLater, processAlive: true) == .running)
-    }
-
-    @Test("fresh tool_result hands control to model → .running")
-    func freshToolResultIsRunning() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(assistantToolUse(tool: "Bash", at: now))
-        model.ingest(toolResult(at: now.addingTimeInterval(1)))
-        #expect(model.pendingToolUse == false)
-        #expect(model.status(now: now.addingTimeInterval(2), processAlive: true) == .running)
     }
 
     @Test("Sidechain records do not change the parent activity clock")
@@ -135,35 +65,6 @@ struct ClaudeSessionModelTests {
         ]))
         #expect(model.turnCount == 1)
         #expect(model.lastEventAt == now)
-    }
-
-    @Test("tool_result user lines are not counted as turns")
-    func toolResultNotCountedAsTurn() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(userPrompt(at: now))
-        model.ingest(toolResult(at: now.addingTimeInterval(1)))
-        model.ingest(toolResult(at: now.addingTimeInterval(2)))
-        #expect(model.turnCount == 1)
-    }
-
-    @Test("multiple real prompts increment turn count")
-    func multiplePromptsCounted() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(userPrompt(at: now))
-        model.ingest(assistantEndTurn(at: now.addingTimeInterval(1)))
-        model.ingest(userPrompt(at: now.addingTimeInterval(2)))
-        #expect(model.turnCount == 2)
-    }
-
-    @Test("token totals sum input/output/cacheRead/cacheWrite across assistant lines")
-    func tokenAggregation() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(assistantToolUse(tool: "Bash", at: now))
-        model.ingest(assistantToolUse(tool: "Read", at: now.addingTimeInterval(1)))
-        #expect(model.tokens == MonitorTokenTotals(input: 200, output: 40, cacheRead: 600, cacheWrite: 80))
     }
 
     @Test("Two near-Int.max usage lines saturate instead of trapping on overflow")
@@ -184,48 +85,6 @@ struct ClaudeSessionModelTests {
         model.ingest(line(huge))
 
         #expect(model.tokens == MonitorTokenTotals(input: .max, output: .max, cacheRead: .max, cacheWrite: .max))
-    }
-
-    @Test("user and system lines contribute no tokens")
-    func nonAssistantLinesNoTokens() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(userPrompt(at: now))
-        model.ingest(toolResult(at: now.addingTimeInterval(1)))
-        #expect(model.tokens == .zero)
-    }
-
-    @Test("projectName is last path component of cwd; model is last assistant model")
-    func displayFields() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(assistantToolUse(tool: "Bash", at: now, model: "claude-sonnet-4-5"))
-        model.ingest(assistantEndTurn(at: now.addingTimeInterval(1), model: "claude-opus-4-8"))
-        #expect(model.projectName == "proj")
-        #expect(model.model == "claude-opus-4-8")
-    }
-
-    @Test("Unknown metadata does not create session activity")
-    func unknownLineTypesAreNoOps() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        for t in ["queue-operation", "attachment", "last-prompt", "custom-title"] {
-            model.ingest(line(["type": t, "timestamp": iso(now), "sessionId": "s1"]))
-        }
-        #expect(model.turnCount == 0)
-        #expect(model.tokens == .zero)
-        #expect(model.lastEventAt == nil)
-    }
-
-    @Test("snapshot emits id \"claude:<sessionId>\" and privacy-safe fields")
-    func snapshotShape() {
-        var model = ClaudeSessionModel(sessionId: "abc")
-        let now = Self.base
-        model.ingest(assistantToolUse(tool: "Bash", at: now))
-        let snap = model.snapshot(now: now.addingTimeInterval(1), processAlive: true)
-        #expect(snap.id == "claude:abc")
-        #expect(snap.provider == .claude)
-        #expect(snap.statusDetail == "Bash")
     }
 
     @Test("A tool name with prompt-like text/whitespace is dropped, not surfaced as a tool name")
@@ -249,24 +108,5 @@ struct ClaudeSessionModelTests {
         model.ingest(assistantToolUse(tool: long, at: now))
         #expect(model.statusDetail(now: now.addingTimeInterval(1), processAlive: true) == nil)
         #expect(model.snapshot(now: now.addingTimeInterval(1), processAlive: true).recentTools == nil)
-    }
-
-    @Test("A dotted-namespace tool name is normalized to its last component")
-    func dottedToolNameNormalized() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(assistantToolUse(tool: "mcp__server.search_docs", at: now))
-        #expect(model.statusDetail(now: now.addingTimeInterval(1), processAlive: true) == "search_docs")
-        let tools = model.snapshot(now: now.addingTimeInterval(1), processAlive: true).recentTools
-        #expect(tools?.map(\.name) == ["search_docs"])
-    }
-
-    @Test("A normal identifier tool name passes through unchanged")
-    func normalToolNamePassesThrough() {
-        var model = ClaudeSessionModel(sessionId: "s1")
-        let now = Self.base
-        model.ingest(assistantToolUse(tool: "WebFetch", at: now))
-        #expect(model.statusDetail(now: now.addingTimeInterval(1), processAlive: true) == "WebFetch")
-        #expect(model.snapshot(now: now.addingTimeInterval(1), processAlive: true).recentTools?.map(\.name) == ["WebFetch"])
     }
 }

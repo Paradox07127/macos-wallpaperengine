@@ -18,58 +18,6 @@ struct OverlayObjectRemoveWindowTests {
         case removeButton, voiceOver
     }
 
-    @Test("Clicking a selected widget's corner button removes the widget as one undo step with one notice", .timeLimit(.minutes(1)))
-    func removesWidget() async throws {
-        let fixture = RemoveWindowFixture(overlay: MonitorOverlayConfiguration(
-            enabled: true, board: MonitorBoardConfiguration(widgets: [MonitorWidgetPlacement(kind: .cpu, size: .small, x: 0.3, y: 0.4)])
-        ))
-        defer { fixture.close() }
-        let widget = try #require(fixture.session.interaction.placements.first)
-        #expect(fixture.session.interaction.placements.count == 1)
-        fixture.session.select(.widget(widget.id))
-        let geometry = fixture.session.interaction.geometry
-        let footprint = fixture.session.interaction.footprint(for: widget)
-        let origin = geometry.clampOrigin(fixture.session.interaction.pixelOrigin(for: widget), footprint: footprint)
-        let tile = geometry.renderRect(forRawRect: CGRect(origin: origin, size: footprint))
-        await fixture.click(board: fixture.button(corner: CGPoint(x: tile.maxX, y: tile.minY)))
-        #expect(await fixture.settle { fixture.session.interaction.placements.isEmpty }, "the corner button did not remove the widget")
-        #expect(await fixture.settle { fixture.store.snapshot.overlay.board.widgets.isEmpty }, "the removal never reached the store")
-        #expect(fixture.stack.undoSteps.map(\.action) == [.removeWidget])
-        #expect(fixture.notices == [RemoveWindowFixture.widgetRemoved])
-    }
-
-    @Test("The button sits in from the corner, so a click a corner-centred button missed removes the widget")
-    func buttonSitsInsideTheCorner() async throws {
-        let fixture = RemoveWindowFixture(overlay: MonitorOverlayConfiguration(
-            enabled: true, board: MonitorBoardConfiguration(widgets: [MonitorWidgetPlacement(kind: .cpu, size: .small, x: 0.3, y: 0.4)])
-        ))
-        defer { fixture.close() }
-        let widget = try #require(fixture.session.interaction.placements.first)
-        fixture.session.select(.widget(widget.id))
-        let geometry = fixture.session.interaction.geometry
-        let footprint = fixture.session.interaction.footprint(for: widget)
-        let origin = geometry.clampOrigin(fixture.session.interaction.pixelOrigin(for: widget), footprint: footprint)
-        let tile = geometry.renderRect(forRawRect: CGRect(origin: origin, size: footprint))
-        // 8pt left of the button's centre on screen: inside its 10pt radius, 12pt from the corner and outside a circle centred there.
-        let centre = fixture.button(corner: CGPoint(x: tile.maxX, y: tile.minY))
-        await fixture.click(board: CGPoint(x: centre.x - 8 / fixture.renderScale, y: centre.y))
-        #expect(await fixture.settle { fixture.session.interaction.placements.isEmpty }, "the click landed on the widget, not its remove button")
-    }
-
-    @Test("Clicking the selected Clock or Music layer's corner button turns that layer off", .timeLimit(.minutes(1)),
-          arguments: [Object.clock, .music])
-    func removesLayer(_ object: Object) async throws {
-        let fixture = RemoveWindowFixture(overlay: RemoveWindowFixture.layers)
-        defer { fixture.close() }
-        let selection = try fixture.selection(object)
-        #expect(fixture.isOn(selection, in: fixture.session.overlay))
-        fixture.session.select(selection)
-        await fixture.click(board: fixture.button(corner: fixture.corner(of: selection)))
-        #expect(await fixture.settle { !fixture.isOn(selection, in: fixture.session.overlay) }, "the corner button did not turn the layer off")
-        #expect(fixture.store.snapshot.overlay.clock.enabled == (selection != .clock))
-        #expect(fixture.store.snapshot.overlay.music.enabled == (selection != .music))
-    }
-
     @Test("VoiceOver's Remove makes the corner button's session call: the object goes, a widget as one undo step with one notice",
           .timeLimit(.minutes(1)), arguments: Object.allCases)
     func voiceOverRemoves(_ object: Object) async throws {

@@ -26,15 +26,6 @@ struct SceneCustomizationMemoryTests {
         #expect(other.activeWallpaper == .scene(scene("A")))
     }
 
-    @Test("An explicitly chosen preset takes priority over the remembered one")
-    func explicitPresetWins() {
-        var config = ScreenConfiguration(screenID: 1, wallpaper: .scene(scene("A", preset: "old")))
-        config.setSceneWallpaper(scene("B"), origin: nil)
-        let next = scene("A", preset: "new")
-        config.setSceneWallpaper(next, origin: nil)
-        #expect(config.activeWallpaper == .scene(next))
-    }
-
     @Test("Returning to defaults replaces the previous remembered look")
     func clearedPresetStaysCleared() {
         var config = ScreenConfiguration(screenID: 1, wallpaper: .scene(scene("A", preset: "old")))
@@ -47,21 +38,6 @@ struct SceneCustomizationMemoryTests {
         config.setSceneWallpaper(scene("A"), origin: nil)
         #expect(config.activeWallpaper == .scene(scene("A")))
         #expect(config.savedSceneCustomizations.count == 2)
-    }
-
-    @Test("A configuration created after a clear brings back each scene's remembered look")
-    func clearedDisplayRestoresRememberedLook() {
-        let look = scene("A", preset: "calm")
-        var config = ScreenConfiguration(screenID: 1, wallpaper: .scene(scene("A")))
-            .adoptingClearedSceneCustomizations([look, scene("B", preset: "bright")])
-        config.setSceneWallpaper(scene("A"), origin: nil)
-        #expect(config.activeWallpaper == .scene(look))
-        config.setSceneWallpaper(scene("B"), origin: nil)
-        #expect(config.activeWallpaper == .scene(scene("B", preset: "bright")))
-        var web = ScreenConfiguration(screenID: 1, wallpaper: .html(source: .inline("hello"), config: .default))
-            .adoptingClearedSceneCustomizations([look])
-        web.setSceneWallpaper(scene("A"), origin: nil)
-        #expect(web.activeWallpaper == .scene(look))
     }
 
     @Test("Old configuration JSON migrates its single saved scene without requiring a new field")

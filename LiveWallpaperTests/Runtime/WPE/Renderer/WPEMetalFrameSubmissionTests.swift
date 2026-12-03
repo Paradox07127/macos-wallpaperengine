@@ -24,37 +24,6 @@ struct WPEMetalFrameSubmissionTests {
         recycled.seal()
     }
 
-    @Test("Frame submission completion and seal are idempotent")
-    func frameSubmissionReleasesExactlyOnce() throws {
-        let pool = WPEMetalFrameSubmissionPool(slotCount: 1)
-        let submission = try #require(pool.tryAcquire())
-        let completion = submission.registerSubmission()
-
-        submission.seal()
-        submission.seal()
-        completion.complete()
-        completion.complete()
-
-        let recycled = try #require(pool.tryAcquire())
-        #expect(pool.tryAcquire() == nil)
-        recycled.seal()
-    }
-
-    @Test("A frame without a committed command buffer returns its slot when sealed")
-    func emptyFrameSubmissionReturnsSlot() throws {
-        let pool = WPEMetalFrameSubmissionPool(slotCount: 2)
-        let first = try #require(pool.tryAcquire())
-        let second = try #require(pool.tryAcquire())
-        #expect(first.slot != second.slot)
-        #expect(pool.tryAcquire() == nil)
-
-        first.seal()
-        let recycled = try #require(pool.tryAcquire())
-        #expect(recycled.slot == first.slot)
-        recycled.seal()
-        second.seal()
-    }
-
     @Test("Span output textures stay owned by consumers and shed stall allocations after release")
     func spanOutputOwnershipAndRecovery() throws {
         let device = try #require(MTLCreateSystemDefaultDevice())

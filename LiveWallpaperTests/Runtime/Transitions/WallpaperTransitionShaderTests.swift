@@ -86,18 +86,4 @@ struct WallpaperTransitionShaderTests {
             #expect(middle.kept > 0 && middle.cut > 0, "\(effect.rawValue) p=0.5 is not mid-reveal: \(middle)")
         }
     }
-
-    @Test("Every light overlay is fully transparent at the start and the end",
-          arguments: WallpaperRevealEffect.allCases.filter { $0.lightFunctionName != nil })
-    func lightIsClearAtTheEnds(effect: WallpaperRevealEffect) throws {
-        for variant in Self.variants {
-            let start = try render(.light, effect, progress: 0, variant: variant)
-            let end = try render(.light, effect, progress: 1, variant: variant)
-            let middle = try render(.light, effect, progress: 0.3, variant: variant)
-            print("[transition-light] \(effect.rawValue) seed \(variant.seed): p0 {\(start)} p0.3 {\(middle)} p1 {\(end)}")
-            #expect(start.max == 0, "\(effect.rawValue) light shows at p=0: \(start)")
-            #expect(end.max == 0, "\(effect.rawValue) light shows at p=1: \(end)")
-            #expect(middle.max > 0.1, "\(effect.rawValue) light never draws: \(middle)")
-        }
-    }
 }

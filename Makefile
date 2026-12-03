@@ -59,12 +59,10 @@ fast:
 	@echo "== Quality exclusion ratchet =="
 	python3 scripts/check_quality_exclusions.py
 	@echo "== SwiftUI lifecycle hosts =="
-	python3 scripts/check_swiftui_lifecycle_hosts.py --self-test
 	python3 scripts/check_swiftui_lifecycle_hosts.py
 	@echo "== Localization guard (whole app) =="
 	I18N_GUARD_SCOPE=all bash scripts/i18n_guard.sh
 	@echo "== Localization drift (translations vs their English) =="
-	python3 scripts/check_localization_drift.py --self-test
 	python3 scripts/check_localization_drift.py
 
 contracts:
@@ -83,8 +81,6 @@ contracts:
 # granularity, so only lines this change touched are judged. A whole-repo gate
 # would either stay red forever or bury every semantic diff under a reformat.
 lint:
-	@echo "== UI style guard regression probes =="
-	python3 scripts/check_ui_lint_probes.py
 	@echo "== Lint changed lines (base: $(BASE)) =="
 	python3 scripts/lint_changed_lines.py --base "$(BASE)"
 

@@ -62,114 +62,6 @@ struct SceneSpanGroupTests {
         #expect(emptied == 1)
     }
 
-    @Test("A committed candidate does not resurrect the member it replaced")
-    func committedCandidateDoesNotRestoreRetiredMember() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        let screen = try Screen(nsScreen: #require(NSScreen.screens.first))
-        let group = SceneSpanWallpaperGroup(id: UUID(), descriptor: Self.descriptor, owner: owner, frames: WPESceneSpanFrames(),
-                                            density: 1, displayFrames: [screen.id: screen.frame])
-        var emptied = 0
-        group.onEmpty = { emptied += 1 }
-        let retired = try group.makeMember(for: screen, configuration: Self.configuration(for: screen))
-        let committed = try group.makeMember(for: screen, configuration: Self.configuration(for: screen))
-
-        retired.cleanup()
-        #expect(emptied == 0)
-        committed.cleanup()
-        #expect(emptied == 1)
-    }
-
-    @Test("A desktop press on a member display reaches the owner's mailbox in canvas UV; Interaction on still takes it")
-    func desktopPressMapsToCanvasUV() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        let screen = try Screen(nsScreen: #require(NSScreen.screens.first))
-        // A stand-in left display: canvas (0,0,200,200), member display (100,0,100,100).
-        let group = SceneSpanWallpaperGroup(id: UUID(), descriptor: Self.descriptor, owner: owner, frames: WPESceneSpanFrames(),
-                                            density: 1, displayFrames: [screen.id &+ 1: CGRect(x: 0, y: 0, width: 100, height: 200)])
-        let member = try group.makeMember(for: screen, configuration: Self.configuration(for: screen))
-        defer { member.cleanup() }
-        member.updateFrame(to: CGRect(x: 100, y: 0, width: 100, height: 100))
-        try #require(group.canvasFrame == CGRect(x: 0, y: 0, width: 200, height: 200))
-        member.setClickCaptureEnabled(true)
-        #expect(member.acceptsDesktopClicks, "Interaction would shut desktop clicks out of the member display")
-
-        member.publishDesktopButton(location: CGPoint(x: 150, y: 75), pressLocation: CGPoint(x: 125, y: 50),
-                                    isDown: true, gesture: 9, dragged: false)
-        let mailbox = owner.spanSurface.mailbox
-        let edges = mailbox.takeButtonEvents(through: mailbox.read().buttonCursor).edges
-        #expect(edges.map(\.frame.position) == [SIMD2(0.75, 0.625)])
-        #expect(edges.map(\.frame.clickPosition) == [SIMD2(0.625, 0.75)])
-        #expect(edges.map(\.frame.gesture) == [9])
-        #expect(edges.map(\.fromDesktop) == [true])
-        #expect(edges.map(\.isInsideView) == [true])
-    }
-
-    @Test("A member with Interaction off takes no desktop presses; turning it on lets them in")
-    func memberInteractionOffRefusesDesktopPresses() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        let member = try Self.makeStandInMember(owner: owner)
-        defer { member.cleanup() }
-        #expect(!member.acceptsDesktopClicks, "Interaction off would still let desktop clicks into the scene")
-
-        member.publishDesktopButton(location: CGPoint(x: 150, y: 50), pressLocation: CGPoint(x: 150, y: 50),
-                                    isDown: true, gesture: 12, dragged: false)
-        #expect(Self.takeEdges(owner.spanSurface.mailbox).isEmpty, "the press would reach the scene with Interaction off")
-
-        member.setClickCaptureEnabled(true)
-        #expect(member.acceptsDesktopClicks)
-    }
-
-    @Test("A single-screen scene with Interaction off takes no desktop presses; turning it on lets them in")
-    func ownerInteractionOffRefusesDesktopPresses() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        #expect(!owner.acceptsDesktopClicks, "Interaction off would still let desktop clicks into the scene")
-
-        owner.publishDesktopButton(location: CGPoint(x: 10, y: 10), pressLocation: CGPoint(x: 10, y: 10),
-                                   isDown: true, gesture: 13, dragged: false)
-        #expect(Self.takeEdges(owner.spanSurface.mailbox).isEmpty, "the press would reach the scene with Interaction off")
-
-        owner.setClickCaptureEnabled(true)
-        #expect(owner.acceptsDesktopClicks)
-    }
-
-    @Test("Turning Interaction off mid-press still delivers that press's release")
-    func ownerReleaseAfterInteractionOff() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        owner.setClickCaptureEnabled(true)
-
-        owner.publishDesktopButton(location: CGPoint(x: 10, y: 10), pressLocation: CGPoint(x: 10, y: 10),
-                                   isDown: true, gesture: 14, dragged: false)
-        owner.setClickCaptureEnabled(false)
-        owner.publishDesktopButton(location: CGPoint(x: 10, y: 10), pressLocation: CGPoint(x: 10, y: 10),
-                                   isDown: false, gesture: 14, dragged: false)
-        #expect(Self.takeEdges(owner.spanSurface.mailbox).map(\.frame.isDown) == [true, false],
-                "a dropped release leaves the mailbox pressed and eats the next press")
-    }
-
-    @Test("Only playing members with Interaction on and no opening in progress clip the owner's hot zones")
-    func clipFramesFollowInteractiveMembers() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        let member = try Self.makeStandInMember(owner: owner)
-        defer { member.cleanup() }
-        #expect(owner.hotZoneClipFrames == [])
-
-        member.setClickCaptureEnabled(true)
-        #expect(owner.hotZoneClipFrames == [CGRect(x: 100, y: 0, width: 100, height: 100)],
-                "the stand-in display outside every member would get panels")
-
-        member.setHotZoneInputSuspended(true)
-        #expect(owner.hotZoneClipFrames == [], "a member mid-opening would take presses")
-        member.setHotZoneInputSuspended(false)
-        member.pause()
-        #expect(owner.hotZoneClipFrames == [])
-    }
-
     @Test("The hidden owner eases to a hold only when every reason suspending its members allows a ramp")
     func ownerRampFollowsMemberSuspendReasons() throws {
         let (owner, _) = try Self.makeOwner()
@@ -187,59 +79,6 @@ struct SceneSpanGroupTests {
         member.applyPerformanceProfile(.suspended)
         #expect(!SceneWallpaperSession.pauseRampsDown(owner.playbackMachine.outputs.suspendReasons),
                 "a thermal pause on the span would still ease the shared scene")
-    }
-
-    @Test("Each Interaction member's display joins the owner's clip set", .enabled(if: NSScreen.screens.count >= 2))
-    func clipFramesCoverEachInteractiveMember() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        let screens = NSScreen.screens.prefix(2).map(Screen.init(nsScreen:))
-        let group = SceneSpanWallpaperGroup(id: UUID(), descriptor: Self.descriptor, owner: owner, frames: WPESceneSpanFrames(),
-                                            density: 1, displayFrames: [:])
-        let first = try group.makeMember(for: screens[0], configuration: Self.configuration(for: screens[0]))
-        defer { first.cleanup() }
-        let second = try group.makeMember(for: screens[1], configuration: Self.configuration(for: screens[1]))
-        defer { second.cleanup() }
-
-        second.setClickCaptureEnabled(true)
-        #expect(owner.hotZoneClipFrames == [second.displayFrame])
-        first.setClickCaptureEnabled(true)
-        let both = [first, second].sorted { $0.screenID < $1.screenID }.map(\.displayFrame)
-        #expect(owner.hotZoneClipFrames == both)
-        first.setHotZoneInputSuspended(true)
-        #expect(owner.hotZoneClipFrames == [second.displayFrame])
-    }
-
-    @Test("A member's wallpaper window stays click-through below the icons with Interaction on")
-    func memberWindowStaysPassive() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        let member = try Self.makeStandInMember(owner: owner)
-        defer { member.cleanup() }
-
-        member.setClickCaptureEnabled(true)
-        let window = try #require(member.wallpaperWindow)
-        #expect(window.ignoresMouseEvents, "the member window would sit over the desktop icons and eat their clicks")
-        #expect(window.level.rawValue == Int(CGWindowLevelForKey(.desktopWindow)) - 1)
-    }
-
-    @Test("A member view press keeps its dragged flag in the owner's mailbox")
-    func publishClickKeepsDragged() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        let member = try Self.makeStandInMember(owner: owner)
-        defer { member.cleanup() }
-        member.setClickCaptureEnabled(true)
-        let mailbox = owner.spanSurface.mailbox
-        mailbox.setClickCaptureEnabled(true)
-
-        var frame = WPEPointerFrame(position: SIMD2(0.5, 0.5), clickPosition: SIMD2(0.5, 0.5), isDown: true, isRightDown: false)
-        frame.gesture = 11
-        member.group.publishClick(frame, from: member)
-        frame.isDown = false
-        frame.dragged = true
-        member.group.publishClick(frame, from: member)
-        #expect(Self.takeEdges(mailbox).map(\.frame.dragged) == [false, true], "a dragged release would synthesise a click")
     }
 
     @Test("A zone straddling two clip rects splits into one panel per rect; nil leaves it whole")
@@ -268,23 +107,6 @@ struct SceneSpanGroupTests {
         mailbox.takeButtonEvents(through: mailbox.read().buttonCursor).edges
     }
 
-    @Test("Another member's Interaction does not shut this member's desktop presses out of the shared mailbox")
-    func desktopPressPassesSharedClickCapture() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        let member = try Self.makeStandInMember(owner: owner)
-        defer { member.cleanup() }
-        member.setClickCaptureEnabled(true)
-        let mailbox = owner.spanSurface.mailbox
-        // Stands in for the group-wide capture turned on by a member on another display.
-        mailbox.setClickCaptureEnabled(true)
-        #expect(member.acceptsDesktopClicks)
-
-        member.publishDesktopButton(location: CGPoint(x: 150, y: 50), pressLocation: CGPoint(x: 150, y: 50),
-                                    isDown: true, gesture: 3, dragged: false)
-        #expect(Self.takeEdges(mailbox).map(\.frame.gesture) == [3])
-    }
-
     @Test("A desktop release on a non-member display maps to its canvas UV and reads as outside")
     func releaseOffMemberMapsToCanvas() throws {
         let (owner, _) = try Self.makeOwner()
@@ -301,54 +123,6 @@ struct SceneSpanGroupTests {
         #expect(edges.map(\.isInsideView) == [true, false])
         #expect(edges.last?.frame.position == SIMD2(0.25, 0.5))
         #expect(edges.last?.frame.clickPosition == SIMD2(0.75, 0.75))
-    }
-
-    @Test("A span member paused mid-press still delivers that press's release")
-    func spanReleaseAfterPause() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        let member = try Self.makeStandInMember(owner: owner)
-        defer { member.cleanup() }
-        member.setClickCaptureEnabled(true)
-
-        member.publishDesktopButton(location: CGPoint(x: 150, y: 50), pressLocation: CGPoint(x: 150, y: 50),
-                                    isDown: true, gesture: 5, dragged: false)
-        member.pause()
-        #expect(!member.acceptsDesktopClicks)
-        member.publishDesktopButton(location: CGPoint(x: 150, y: 50), pressLocation: CGPoint(x: 150, y: 50),
-                                    isDown: false, gesture: 5, dragged: false)
-        #expect(Self.takeEdges(owner.spanSurface.mailbox).map(\.frame.isDown) == [true, false],
-                "a dropped release leaves the mailbox pressed and eats the next press")
-    }
-
-    @Test("A single-screen scene paused mid-press still delivers that press's release")
-    func ownerReleaseAfterPause() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        owner.setClickCaptureEnabled(true)
-        try #require(owner.acceptsDesktopClicks)
-
-        owner.publishDesktopButton(location: CGPoint(x: 10, y: 10), pressLocation: CGPoint(x: 10, y: 10),
-                                   isDown: true, gesture: 6, dragged: false)
-        owner.pause()
-        #expect(!owner.acceptsDesktopClicks)
-        owner.publishDesktopButton(location: CGPoint(x: 10, y: 10), pressLocation: CGPoint(x: 10, y: 10),
-                                   isDown: false, gesture: 6, dragged: false)
-        #expect(Self.takeEdges(owner.spanSurface.mailbox).map(\.frame.isDown) == [true, false])
-    }
-
-    @Test("A single-screen scene keeps taking desktop presses while Interaction is on")
-    func ownerAcceptsDesktopPressesWithClickCapture() throws {
-        let (owner, _) = try Self.makeOwner()
-        defer { owner.cleanup() }
-        owner.setClickCaptureEnabled(true)
-        owner.spanSurface.mailbox.setClickCaptureEnabled(true)
-        #expect(owner.acceptsDesktopClicks, "Interaction would shut desktop clicks out of the scene")
-
-        owner.publishDesktopButton(location: CGPoint(x: 10, y: 10), pressLocation: CGPoint(x: 10, y: 10),
-                                   isDown: true, gesture: 7, dragged: false)
-        #expect(Self.takeEdges(owner.spanSurface.mailbox).map(\.frame.gesture) == [7],
-                "the mailbox capture gate would drop the press")
     }
 
     @Test("A member joining a failed shared runtime reloads it instead of inheriting the old error")

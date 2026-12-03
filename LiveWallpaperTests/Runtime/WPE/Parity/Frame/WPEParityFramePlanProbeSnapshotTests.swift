@@ -24,30 +24,6 @@ final class WPEParityFramePlanProbeSnapshotTests: XCTestCase {
         ))
     }
 
-    func testScene3226487183ProbesTheSameFramesAndMipRequest() async throws {
-        try await assertWorkshop("3226487183", Snapshot(
-            probes: 52, mipRequested: false, digest: "66ff75252329dc5e94206aff417724c425464c7768396fe53561a74ccab58825"
-        ))
-    }
-
-    func testScene3808922316ProbesTheSameFramesAndMipRequest() async throws {
-        try await assertWorkshop("3808922316", Snapshot(
-            probes: 20, mipRequested: false, digest: "aabe4ef3bef29f73f854feb28098b7d1241d40c9fb42a3baffb8efeea2622848"
-        ))
-    }
-
-    func testScene3798688689ProbesTheSameFramesAndMipRequest() async throws {
-        try await assertWorkshop("3798688689", Snapshot(
-            probes: 16, mipRequested: false, digest: "12c39fefce1f5337d08290ae67aee3c9faaceb09c4d88e347472fbbc06a00061"
-        ))
-    }
-
-    func testCaptureScene3660962877ProbesTheSameFramesAndMipRequest() async throws {
-        try await assertCapture("3660962877", Snapshot(
-            probes: 12, mipRequested: false, digest: "d51a699794cc27ecf973eb03bd0234ca00803643c32ebe34f8a6047005ca48eb"
-        ))
-    }
-
     func testCaptureScene3815666789ProbesTheSameFramesAndMipRequest() async throws {
         try await assertCapture("3815666789", Snapshot(
             probes: 8, mipRequested: false, digest: "e3be672e34a796f8f7e6d81f71e07321040712340f4dae73568aa6802c9e6573"

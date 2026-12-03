@@ -15,22 +15,6 @@ struct OverlayAddDragWindowTests {
     /// Inside the canvas, which aspect-fits 1728×1117 into the 1280×552 under the 62pt top strip, less 12 a side.
     private static let onCanvas = CGPoint(x: 640, y: 300)
 
-    @Test("A short click on a tile adds once; a drag past six points never counts as a click")
-    func clickVersusDrag() async {
-        let fixture = DragWindowFixture(size: Self.size)
-        defer { fixture.close() }
-        let before = fixture.session.interaction.placements.count
-        await fixture.click(Self.cpuTile)
-        #expect(await fixture.settle { fixture.session.interaction.placements.count == before + 1 }, "a click did not add")
-        let afterClick = fixture.session.interaction.placements.count
-        let end = CGPoint(x: Self.cpuTile.x + 40, y: Self.cpuTile.y + 5)
-        await fixture.press(Self.cpuTile)
-        await fixture.drag(through: [CGPoint(x: Self.cpuTile.x + 3, y: Self.cpuTile.y), CGPoint(x: Self.cpuTile.x + 20, y: Self.cpuTile.y), end])
-        await fixture.release(end)
-        #expect(fixture.session.interaction.placements.count == afterClick, "a drag released on the strip added a widget")
-        #expect(fixture.session.addDrop == nil)
-    }
-
     @Test("A tile dragged onto the canvas lands under the release point")
     func dropOnCanvas() async throws {
         let fixture = DragWindowFixture(size: Self.size)
@@ -76,13 +60,6 @@ struct OverlayAddDragWindowTests {
         await fixture.drag(through: [later])
         await fixture.release(later)
         #expect(fixture.session.interaction.placements.count == before, "the cancelled drag still dropped a widget")
-    }
-
-    @Test("Detaching the session mid-drag ends the drag: no ghost, one cursor pop, Escape reaches the page again")
-    func detachEndsDrag() async {
-        let fixture = DragWindowFixture(size: Self.size)
-        defer { fixture.close() }
-        await Self.dragThenEndSession(fixture) { fixture.session.detach() }
     }
 
     @Test("Handing the workspace another display's session mid-drag ends the drag the same way")

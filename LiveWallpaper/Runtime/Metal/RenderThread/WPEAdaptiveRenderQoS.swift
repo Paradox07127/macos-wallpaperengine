@@ -94,9 +94,6 @@ struct WPEAdaptiveRenderQoS {
         return sorted[min(max(rank, 0), sorted.count - 1)]
     }
 
-    #if DEBUG
-    var boostFramesRemainingForTesting: Int { boostFramesRemaining }
-    #endif
 }
 
 /// Process-only comparison modes; no persistent playback preferences are changed.

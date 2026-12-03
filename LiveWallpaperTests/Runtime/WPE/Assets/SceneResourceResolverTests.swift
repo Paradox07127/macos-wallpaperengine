@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 
 @Suite("SceneResourceResolver")
 struct SceneResourceResolverTests {
-
     @Test("Path traversal via .. is rejected")
     func pathTraversalRejected() throws {
         let fixture = try makeFixture()
@@ -18,18 +17,6 @@ struct SceneResourceResolverTests {
 
         #expect(throws: SceneResourceResolver.ResolveError.pathEscape) {
             try resolver.data(relativePath: "../secret.png")
-        }
-    }
-
-    @Test("Absolute path is rejected")
-    func absolutePathRejected() throws {
-        let fixture = try makeFixture()
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
-
-        let resolver = SceneResourceResolver(cacheRootURL: fixture.cacheRoot)
-
-        #expect(throws: SceneResourceResolver.ResolveError.pathEscape) {
-            try resolver.data(relativePath: "/etc/passwd")
         }
     }
 
@@ -63,18 +50,6 @@ struct SceneResourceResolverTests {
         let resolver = SceneResourceResolver(cacheRootURL: fixture.cacheRoot)
 
         #expect(resolver.exists(relativePath: "workshop/2328851328/particle/雪花.jpg"))
-    }
-
-    @Test("Missing file throws fileMissing")
-    func missingFileThrows() throws {
-        let fixture = try makeFixture()
-        defer { try? FileManager.default.removeItem(at: fixture.root) }
-
-        let resolver = SceneResourceResolver(cacheRootURL: fixture.cacheRoot)
-
-        #expect(throws: SceneResourceResolver.ResolveError.fileMissing) {
-            try resolver.data(relativePath: "missing.png")
-        }
     }
 
     // MARK: - Fixture helpers

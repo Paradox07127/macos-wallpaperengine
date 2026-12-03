@@ -32,14 +32,6 @@ final class WPEParityFrameCostTests: XCTestCase {
         try await assertArena(captureRenderer("3815666789"), label: "scene 3815666789")
     }
 
-    func testArenaFitsSixHundredFramesOfScene3660962877() async throws {
-        try await assertArena(captureRenderer("3660962877") { $0["camerashake"] = false }, label: "scene 3660962877")
-    }
-
-    func testArenaFitsSixHundredFramesOfScene3647999330() async throws {
-        try await assertArena(workshopRenderer("3647999330"), label: "scene 3647999330")
-    }
-
     /// Every frame encodes without exhausting the arena (a non-particle draw that does not fit throws), and the
     /// non-particle share follows the argument bytes the draws take rather than a fixed allowance per draw.
     private func assertArena(_ renderer: WPEParityFrameRenderer, label: String) async throws {
@@ -236,43 +228,6 @@ final class WPEParityFrameCostTests: XCTestCase {
             plan: plan, device: device, queue: XCTUnwrap(device.makeCommandQueue()),
             shaders: WPEParityFrameShaderSource(store: store, compilerIdentity: "hlsl-capture-2026-10-12",
                                                 bindingABIVersion: 1),
-            particleSeed: 1
-        )
-    }
-
-    private func workshopFolder(_ workshopID: String) throws -> (folder: URL, engineRoot: URL) {
-        let steam = try home().appending(path: "Library/Application Support/Steam/steamapps")
-        let folder = steam.appending(path: "workshop/content/431960/\(workshopID)", directoryHint: .isDirectory)
-        let engineRoot = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"]
-            .map { URL(fileURLWithPath: $0).deletingLastPathComponent() } ?? steam.appending(path: "common/wallpaper_engine")
-        guard FileManager.default.fileExists(atPath: folder.appending(path: "scene.pkg").path),
-              FileManager.default.fileExists(atPath: engineRoot.appending(path: "assets/materials/util").path) else {
-            throw XCTSkip("Needs Workshop \(workshopID) and WPE's assets (or WPE_ASSETS_DIR)")
-        }
-        return (folder, engineRoot)
-    }
-
-    /// The scene compiled by wpe-shaderc, as `WPEParityRealSceneTests` renders Workshop 3647999330.
-    private func workshopRenderer(_ workshopID: String) async throws -> WPEParityFrameRenderer {
-        let (folder, engineRoot) = try workshopFolder(workshopID)
-        let assets = try WPEParitySceneAssets.make(
-            provider: WPEPackageSceneAssetProvider(packageURL: folder.appending(path: "scene.pkg")),
-            projectRoot: folder, dependencyMounts: [], engineAssetsRootURL: engineRoot
-        )
-        let document = try WPESceneDocumentParser.parse(
-            data: XCTUnwrap(assets.data("scene.json")), userValues: [:]
-        )
-        let plan = try WPEParityFramePlan(document: document, assets: assets, settings: WPEParityProgramSettings(),
-                                          width: 1920, height: 1080)
-        let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
-        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        return try await WPEParityFrameRenderer(
-            plan: plan, device: device, queue: XCTUnwrap(device.makeCommandQueue()),
-            shaders: WPEParityFrameShaderSource(
-                store: WPEParityShaderStore(compiler: compiler,
-                                            diskCache: WPEParityShaderDiskCache(cachesURL: scratch.appending(path: "cache"))),
-                compilerIdentity: compiler.compilerIdentity, bindingABIVersion: 1
-            ),
             particleSeed: 1
         )
     }

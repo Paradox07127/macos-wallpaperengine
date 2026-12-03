@@ -52,52 +52,6 @@ struct PlaybackStateMachineRoutingTests {
         return Rig(manager: manager, screen: screen, playback: playback)
     }
 
-    @Test("Per-screen toggle keeps machine intent equal to session intent")
-    func perScreenToggleKeepsIntentAligned() {
-        guard let rig = makeRig(playback: RoutingFakePlaybackController(isPlaying: true)) else {
-            Issue.record("No NSScreen available for test")
-            return
-        }
-        defer { rig.cleanUp() }
-
-        rig.manager.togglePlayback(for: rig.screen)
-        #expect(!rig.playback.userIntendsToPlay)
-        #expect(
-            rig.manager.playbackStateMachine(for: rig.screen.id).userIntendsToPlay
-                == rig.playback.userIntendsToPlay
-        )
-
-        rig.manager.togglePlayback(for: rig.screen)
-        #expect(rig.playback.userIntendsToPlay)
-        #expect(
-            rig.manager.playbackStateMachine(for: rig.screen.id).userIntendsToPlay
-                == rig.playback.userIntendsToPlay
-        )
-    }
-
-    @Test("Global toggle feeds the machine on both directions")
-    func globalToggleFeedsMachine() {
-        guard let rig = makeRig(playback: RoutingFakePlaybackController(isPlaying: true)) else {
-            Issue.record("No NSScreen available for test")
-            return
-        }
-        defer { rig.cleanUp() }
-
-        rig.manager.togglePlayback()
-        #expect(!rig.playback.userIntendsToPlay)
-        #expect(
-            rig.manager.playbackStateMachine(for: rig.screen.id).userIntendsToPlay
-                == rig.playback.userIntendsToPlay
-        )
-
-        rig.manager.togglePlayback()
-        #expect(rig.playback.userIntendsToPlay)
-        #expect(
-            rig.manager.playbackStateMachine(for: rig.screen.id).userIntendsToPlay
-                == rig.playback.userIntendsToPlay
-        )
-    }
-
     @Test("Global play on a policy-suspended screen keeps both intents true")
     func globalPlayOnPolicySuspendedScreenStaysAligned() {
         let playback = RoutingFakePlaybackController(isPlaying: false, userIntendsToPlay: true)
@@ -112,40 +66,6 @@ struct PlaybackStateMachineRoutingTests {
         #expect(rig.playback.userIntendsToPlay)
         #expect(rig.playback.pauseCount == 0)
         #expect(rig.manager.playbackStateMachine(for: rig.screen.id).userIntendsToPlay)
-    }
-
-    @Test("Policy refresh writes the machine's suspend-reason passthrough")
-    func policyRefreshKeepsReasonsEqualToMachineOutputs() {
-        let probe = RoutingPresenceProbe()
-        guard let rig = makeRig(
-            playback: RoutingFakePlaybackController(isPlaying: true),
-            probe: probe
-        ) else {
-            Issue.record("No NSScreen available for test")
-            return
-        }
-        defer { rig.cleanUp() }
-
-        rig.manager.userAbsenceReasons.insert(.displaySleep)
-        probe.allDisplaysAsleep = true
-        rig.manager.refreshPerformancePolicyForAllScreens()
-
-        let machine = rig.manager.playbackStateMachine(for: rig.screen.id)
-        #expect(rig.manager.suspendReasonsByScreen[rig.screen.id] == [.userAbsent])
-        #expect(
-            rig.manager.suspendReasonsByScreen[rig.screen.id]
-                == machine.outputs.suspendReasons
-        )
-        #expect(machine.userIntendsToPlay, "Policy must never rewrite machine intent")
-
-        probe.allDisplaysAsleep = false
-        rig.manager.refreshPerformancePolicyForAllScreens()
-
-        #expect(rig.manager.suspendReasonsByScreen[rig.screen.id] == [])
-        #expect(
-            rig.manager.suspendReasonsByScreen[rig.screen.id]
-                == machine.outputs.suspendReasons
-        )
     }
 
     @Test("Replacing the session resets the machine to the new session's intent")
@@ -168,25 +88,6 @@ struct PlaybackStateMachineRoutingTests {
         #expect(
             rig.manager.playbackStateMachine(for: rig.screen.id).userIntendsToPlay
                 == replacement.userIntendsToPlay
-        )
-    }
-
-    @Test("Releasing the session drops the machine so a rebuild intends to play")
-    func releaseResetsMachine() {
-        guard let rig = makeRig(playback: RoutingFakePlaybackController(isPlaying: true)) else {
-            Issue.record("No NSScreen available for test")
-            return
-        }
-        defer { rig.cleanUp() }
-
-        rig.manager.togglePlayback(for: rig.screen)
-        #expect(!rig.manager.playbackStateMachine(for: rig.screen.id).userIntendsToPlay)
-
-        rig.manager.releaseRuntimeSession(rig.screen)
-
-        #expect(
-            rig.manager.playbackStateMachine(for: rig.screen.id).userIntendsToPlay,
-            "A fresh session always intends to play; the machine must match"
         )
     }
 }

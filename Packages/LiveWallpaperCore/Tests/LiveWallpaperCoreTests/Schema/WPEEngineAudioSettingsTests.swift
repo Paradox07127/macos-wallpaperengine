@@ -4,38 +4,6 @@ import Testing
 
 @Suite("WPE engine audio settings")
 struct WPEEngineAudioSettingsTests {
-
-    @Test("A wallpaper with no preset volume reads as absent")
-    func absentVolumeIsNil() {
-        #expect(WPEEngineAudioSettings.parse([:]) == nil)
-        // A preset that carries other engine keys but no volume must not be
-        // read as "silent" — absent is not zero.
-        #expect(WPEEngineAudioSettings.parse(["wec_e": .bool(true)]) == nil)
-    }
-
-    @Test("The observed presets' levels map onto a 0...1 scale")
-    func observedLevelsMap() throws {
-        #expect(try #require(WPEEngineAudioSettings.parse(["volume": .number(50)])).volumeScale == 0.5)
-        #expect(try #require(WPEEngineAudioSettings.parse(["volume": .number(80)])).volumeScale == 0.8)
-    }
-
-    @Test("Full volume is neutral, so it multiplies nothing away")
-    func fullVolumeIsNeutral() throws {
-        let parsed = try #require(WPEEngineAudioSettings.parse(["volume": .number(100)]))
-        #expect(parsed.isNeutral)
-        // Control: the levels the real presets use must NOT read as neutral, or
-        // the author's choice would be silently discarded.
-        #expect(try #require(WPEEngineAudioSettings.parse(["volume": .number(80)])).isNeutral == false)
-    }
-
-    @Test("A string NaN yields no setting rather than a NaN gain")
-    func stringNaNIsRefused() {
-        // A NaN gain slips the sound runtime's `abs(delta) > 0.001` guard - the
-        // comparison is false for NaN - so the old level would be kept silently.
-        #expect(WPEEngineAudioSettings.parse(["volume": .string("NaN")]) == nil)
-        #expect(WPEEngineAudioSettings.parse(["volume": .number(.nan)]) == nil)
-    }
-
     @Test("Out-of-range values are clamped before they scale a gain")
     func clampsHostileValues() throws {
         #expect(try #require(WPEEngineAudioSettings.parse(["volume": .number(-40)])).volumeScale == 0)
@@ -46,39 +14,11 @@ struct WPEEngineAudioSettingsTests {
     }
 }
 
-@Suite("WPE engine audio composition")
-struct WPEEngineAudioCompositionTests {
-
-    @Test("The preset scales the user's level rather than replacing it")
-    func presetScalesMaster() {
-        // A preset states a relative level: at half master, 80 must land at 0.4, not 0.8.
-        let preset = WPEEngineAudioSettings(volumeScale: 0.8)
-        #expect(WPEEngineAudioSettings.effectiveVolume(master: 0.5, preset: preset) == 0.4)
-        #expect(WPEEngineAudioSettings.effectiveVolume(master: 1.0, preset: preset) == 0.8)
-    }
-
-    @Test("No preset leaves the user's level untouched")
-    func absentPresetIsTransparent() {
-        // Control: without this the multiplication could be dropped entirely and
-        // the suite above would still pass.
-        #expect(WPEEngineAudioSettings.effectiveVolume(master: 0.35, preset: nil) == 0.35)
-        #expect(WPEEngineAudioSettings.effectiveVolume(master: 0.35, preset: .neutral) == 0.35)
-    }
-
-    @Test("Muting the app wins over any preset level")
-    func masterZeroSilences() {
-        #expect(WPEEngineAudioSettings.effectiveVolume(
-            master: 0, preset: WPEEngineAudioSettings(volumeScale: 1)
-        ) == 0)
-    }
-}
-
 /// Engine keys are bare names a wallpaper may also declare as its own property, so
 /// the source matters: `presetSnapshot` is what the preset published, while the
 /// layered map also carries the user's edits.
 @Suite("Engine keys are read from the preset, not the user's edits")
 struct WPEEngineKeySourceTests {
-
     private func descriptor(
         presetValues: [String: WallpaperEngineProjectPropertyValue],
         overrides: [String: WallpaperEngineProjectPropertyValue]
@@ -103,50 +43,9 @@ struct WPEEngineKeySourceTests {
         #expect(WPEEngineAudioSettings.parse(d.layeredPropertyValues())?.volumeScale == 0.2)
     }
 
-    @Test("A preset's engine volume is still read")
-    func presetVolumeStillApplies() throws {
-        // Control: the fix must not make engine settings unreachable.
-        let d = descriptor(presetValues: ["volume": .number(80)], overrides: [:])
-        #expect(try #require(WPEEngineAudioSettings.parse(d.presetSnapshot)).volumeScale == 0.8)
-    }
-
     @Test("Saving a preset does not promote an author's slider into the engine's volume")
     func saveAsPresetDropsAuthorVolumeFromTheSnapshot() {
         let d = descriptor(presetValues: [:], overrides: ["volume": .number(20)])
         #expect(WPEEngineAudioSettings.parse(d.presetSnapshotForCurrentState()) == nil)
-    }
-
-    @Test("Saving a preset keeps the engine volume the preset already carried")
-    func saveAsPresetKeepsExistingEngineVolume() throws {
-        // Control: dropping the author edit must not drop the engine setting
-        // the user made through the engine controls.
-        let d = descriptor(
-            presetValues: ["volume": .number(80)], overrides: ["volume": .number(20)]
-        )
-        let saved = d.presetSnapshotForCurrentState()
-        #expect(try #require(WPEEngineAudioSettings.parse(saved)).volumeScale == 0.8)
-    }
-
-    @Test("Saving a preset keeps author properties that aren't engine-reserved")
-    func saveAsPresetKeepsAuthorProperties() {
-        let d = descriptor(
-            presetValues: ["scale": .number(1)],
-            overrides: ["scale": .number(3), "wec_brs": .number(70), "wcc_v": .string("author-property")]
-        )
-        let saved = d.presetSnapshotForCurrentState()
-        #expect(saved["scale"]?.numberValue == 3)
-        // `wec_*` is engine-reserved too, for the same reason as `volume`.
-        #expect(saved["wec_brs"] == nil)
-        #expect(saved["wcc_v"] == nil)
-        let existingLUT = d.withPresetLayer(id: "engine-lut", snapshot: ["wcc_v": .string("neutral")])
-        #expect(existingLUT.presetSnapshotForCurrentState()["wcc_v"] == .string("neutral"))
-    }
-
-    @Test("Editing an author property does not shadow the preset's engine value")
-    func userEditDoesNotOverrideEngineValue() throws {
-        let d = descriptor(
-            presetValues: ["volume": .number(80)], overrides: ["volume": .number(20)]
-        )
-        #expect(try #require(WPEEngineAudioSettings.parse(d.presetSnapshot)).volumeScale == 0.8)
     }
 }

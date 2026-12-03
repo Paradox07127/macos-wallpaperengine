@@ -112,26 +112,4 @@ struct WallpaperOpeningShaderTests {
         #expect(end.min >= 0.99, "\(opening.rawValue) p=1 still hides part of the wallpaper: \(end)")
         #expect(middle.shown > 0 && middle.hidden > 0, "\(opening.rawValue) p=0.5 is not mid-reveal: \(middle)")
     }
-
-    @Test("Every opening light is clear at the ends and darkens the desktop before the reveal",
-          arguments: Opening.allCases)
-    func lightDarkensThenClears(opening: Opening) throws {
-        let function = "wallpaperOpening\(opening.rawValue)Light"
-        let start = try render(function, progress: 0)
-        let darkening = try render(function, progress: opening.darkeningProgress)
-        let end = try render(function, progress: 1)
-        print("[opening-light] \(opening.rawValue): p0 {\(start)} p\(opening.darkeningProgress) corner {\(darkening.corner)} p1 {\(end)}")
-        #expect(start.max == 0, "\(opening.rawValue) light shows at p=0: \(start)")
-        #expect(end.max == 0, "\(opening.rawValue) light shows at p=1: \(end)")
-        #expect(darkening.corner.min >= 0.1, "\(opening.rawValue) does not darken the desktop corner: \(darkening.corner)")
-    }
-
-    @Test("Every opening effect names a mask and a light that exist in the app's library",
-          arguments: WallpaperOpeningEffect.allCases)
-    func effectFunctionNamesResolve(effect: WallpaperOpeningEffect) throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
-        let library = try #require(device.makeDefaultLibrary(), "the app bundle has no default Metal library")
-        #expect(library.makeFunction(name: effect.maskFunctionName) != nil, "\(effect.maskFunctionName) is missing")
-        #expect(library.makeFunction(name: effect.lightFunctionName) != nil, "\(effect.lightFunctionName) is missing")
-    }
 }

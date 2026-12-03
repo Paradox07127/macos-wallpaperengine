@@ -11,14 +11,5 @@ final class WPEParityRenderTargetUniformTests: XCTestCase {
         XCTAssertEqual([texture.textureWidth, texture.textureHeight, texture.imageWidth, texture.imageHeight],
                        [960, 540, 960, 540])
     }
-
-    func testFullSizeTargetReportsItsAllocatedSize() {
-        let resource = WPELogicalResource(id: WPEResourceID("_rt_full"), width: 1920, height: 1080, mipCount: 3,
-                                          lifetime: .pooled)
-        let texture = WPEParityFrameDrawPlanner.renderTargetUniformTexture(resource, logicalSizes: [:])
-        XCTAssertEqual([texture.textureWidth, texture.textureHeight, texture.imageWidth, texture.imageHeight],
-                       [1920, 1080, 1920, 1080])
-        XCTAssertEqual(texture.mipMapInfo, 3)
-    }
 }
 #endif

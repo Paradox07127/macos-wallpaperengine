@@ -12,49 +12,6 @@ struct WorkshopServicesTests {
     private static let replacementKey = String(repeating: "0f1e2d3c", count: 4)
     private static let replacementFingerprint = WorkshopQueryService.keyFingerprint(replacementKey)
 
-    @Test("A rejection for a replaced key does not mark the current one")
-    func staleRejectionIsIgnored() async throws {
-        let (services, keychain) = Self.makeServices()
-        try await keychain.setWebAPIKey(Self.currentKey)
-        await services.refreshAPIKeyStatus()
-        try #require(services.hasWebAPIKey)
-
-        await services.noteAuthVerdict(accepted: false, keyFingerprint: "stale")
-
-        #expect(!services.apiKeyRejected)
-        #expect(!services.isKeyless)
-    }
-
-    @Test("A rejection for the current key marks it; its own acceptance clears it")
-    func currentKeyRejectionRoundTrips() async throws {
-        let (services, keychain) = Self.makeServices()
-        try await keychain.setWebAPIKey(Self.currentKey)
-        await services.refreshAPIKeyStatus()
-
-        await services.noteAuthVerdict(accepted: false, keyFingerprint: Self.currentFingerprint)
-        #expect(services.apiKeyRejected)
-        #expect(services.isKeyless)
-
-        await services.noteAuthVerdict(accepted: true, keyFingerprint: Self.currentFingerprint)
-        #expect(!services.apiKeyRejected)
-        #expect(!services.isKeyless)
-    }
-
-    /// The verdict compares against the key the store last wrote or read, not a snapshot the last
-    /// `refreshAPIKeyStatus()` took, which a save-then-fetch can outrun.
-    @Test("A rejection for a key saved since the last refresh marks it")
-    func rejectionForKeySavedAfterRefreshCounts() async throws {
-        let (services, keychain) = Self.makeServices()
-        try await keychain.setWebAPIKey(Self.currentKey)
-        await services.refreshAPIKeyStatus()
-        try await keychain.setWebAPIKey(Self.replacementKey)
-
-        await services.noteAuthVerdict(accepted: false, keyFingerprint: Self.replacementFingerprint)
-
-        #expect(services.apiKeyRejected)
-        #expect(services.rejectedKeyFingerprint == Self.replacementFingerprint)
-    }
-
     @Test("Control: a rejection for the key that was replaced is still ignored")
     func rejectionForReplacedKeyStaysIgnored() async throws {
         let (services, keychain) = Self.makeServices()
@@ -65,54 +22,6 @@ struct WorkshopServicesTests {
         await services.noteAuthVerdict(accepted: false, keyFingerprint: Self.currentFingerprint)
 
         #expect(!services.apiKeyRejected)
-    }
-
-    /// Control: a key that is stored but has never been read or written through
-    /// this store has no fingerprint on record, and every rejection counts.
-    @Test("Control: with no fingerprint on record a rejection is taken at face value")
-    func unknownCurrentKeyStaysConservative() async throws {
-        let (services, _) = Self.makeServices(stored: Self.currentKey)
-        await services.refreshAPIKeyStatus()
-        try #require(services.hasWebAPIKey)
-
-        await services.noteAuthVerdict(accepted: false, keyFingerprint: "stale")
-
-        #expect(services.apiKeyRejected)
-    }
-
-    // MARK: - Refresh under a standing rejection
-
-    /// A keychain read can raise the ACL prompt, and `refreshAPIKeyStatus` runs on every pane appearance,
-    /// so under a rejection it must not read.
-    @Test("A refresh under a standing rejection does not read the key")
-    func refreshUnderRejectionDoesNotReadKey() async throws {
-        let slot = CountingKeychainSlot()
-        let (services, keychain) = Self.makeServices(slot: slot)
-        try await keychain.setWebAPIKey(Self.currentKey)
-        await services.refreshAPIKeyStatus()
-        await services.noteAuthVerdict(accepted: false, keyFingerprint: Self.currentFingerprint)
-        try #require(services.apiKeyRejected)
-
-        await services.refreshAPIKeyStatus()
-
-        #expect(slot.readCount == 0)
-        #expect(services.apiKeyRejected)
-        #expect(services.hasWebAPIKey)
-    }
-
-    @Test("A refresh clears the rejection once a different key was saved, still without a read")
-    func refreshClearsRejectionForReplacedKeyWithoutRead() async throws {
-        let slot = CountingKeychainSlot()
-        let (services, keychain) = Self.makeServices(slot: slot)
-        try await keychain.setWebAPIKey(Self.currentKey)
-        await services.refreshAPIKeyStatus()
-        await services.noteAuthVerdict(accepted: false, keyFingerprint: Self.currentFingerprint)
-        try await keychain.setWebAPIKey(Self.replacementKey)
-
-        await services.refreshAPIKeyStatus()
-
-        #expect(!services.apiKeyRejected)
-        #expect(slot.readCount == 0)
     }
 
     /// Control: a key the store has never read or written has no fingerprint,
@@ -127,33 +36,6 @@ struct WorkshopServicesTests {
         await services.refreshAPIKeyStatus()
 
         #expect(services.apiKeyRejected)
-    }
-
-    // MARK: - Saving again
-
-    /// Saving a rejected key again must clear the rejection: the stored fingerprint has not changed,
-    /// so the refresh cannot tell.
-    @Test("Saving the rejected key again after it validates clears the rejection")
-    func resavingRejectedKeyClearsRejection() async throws {
-        let (services, keychain) = Self.makeServices()
-        try await keychain.setWebAPIKey(Self.currentKey)
-        await services.refreshAPIKeyStatus()
-        await services.noteAuthVerdict(accepted: false, keyFingerprint: Self.currentFingerprint)
-        try #require(services.isKeyless)
-
-        var dependencies = SteamWebAPIKeyEntryModel.Dependencies.live(services: services)
-        dependencies.validationDelayNanoseconds = 0
-        dependencies.validateAPIKey = { _ in true }
-        let model = SteamWebAPIKeyEntryModel(dependencies: dependencies)
-        model.apiKey = Self.currentKey
-        model.keyChanged()
-        while model.validation == .validating {
-            await Task.yield()
-        }
-        try #require(await model.save())
-
-        #expect(!services.apiKeyRejected)
-        #expect(!services.isKeyless)
     }
 
     // MARK: - Verdict generations

@@ -28,47 +28,6 @@ enum WorkshopBrowseFixture {
         )
     }
 
-    static func keyRequiresApproved() throws -> String {
-        try replacing(
-            #"\\\"num_per_page\\\":30,\\\"page\\\":1,"#,
-            with: #"\\\"num_per_page\\\":30,\\\"page\\\":1,\\\"required_tags\\\":[\\\"Approved\\\"],"#,
-            in: base()
-        )
-    }
-
-    static func keySearchTargetTitleOnly() throws -> String {
-        try replacing(
-            #"\\\"search_text_target\\\":0,\\\"section\\\":\\\"readytouseitems\\\""#,
-            with: #"\\\"search_text_target\\\":1,\\\"section\\\":\\\"readytouseitems\\\""#,
-            in: base()
-        )
-    }
-
-    static func keySectionCollections() throws -> String {
-        try replacing(
-            #"\\\"section\\\":\\\"readytouseitems\\\",\\\"trend_days\\\":7}"#,
-            with: #"\\\"section\\\":\\\"collections\\\",\\\"trend_days\\\":7}"#,
-            in: base()
-        )
-    }
-
-    static func keyChild42() throws -> String {
-        try replacing(
-            #"\\\"childpublishedfileid\\\":\\\"\\\",\\\"excluded_tags\\\""#,
-            with: #"\\\"childpublishedfileid\\\":\\\"42\\\",\\\"excluded_tags\\\""#,
-            in: base()
-        )
-    }
-
-    /// SSR `state.data.current_page` 1 → 2 while the key still says page 1.
-    static func dataCurrentPage2() throws -> String {
-        try replacing(
-            #"\\\"eresult\\\":1,\\\"current_page\\\":1,"#,
-            with: #"\\\"eresult\\\":1,\\\"current_page\\\":2,"#,
-            in: base()
-        )
-    }
-
     /// The captured page's query key excludes three tags; a browse built from today's
     /// Everyone-only default excludes five. Composable, so a variant can carry both changes.
     static func excludingMaturity(in page: String) throws -> String {

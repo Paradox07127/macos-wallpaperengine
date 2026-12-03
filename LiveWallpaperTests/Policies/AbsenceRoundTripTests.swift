@@ -60,40 +60,6 @@ struct AbsenceRoundTripTests {
         rig.manager.refreshPerformancePolicyForAllScreens()
     }
 
-    @Test("Absence suspends the session without rewriting intent")
-    func absenceSuspendsWithoutTouchingIntent() throws {
-        guard let rig = makeRig() else {
-            Issue.record("No NSScreen available for test")
-            return
-        }
-        defer { rig.session.cleanup() }
-
-        beginAbsence(rig)
-
-        #expect(rig.target.applied.last == .suspended, "Absence must actually stop the renderer")
-        #expect(rig.session.userIntendsToPlay, "Absence must never rewrite the user's intent")
-        #expect(!rig.session.isPlaying)
-        #expect(rig.session.summary.activity == .policySuspended)
-        #expect(rig.manager.suspendReasonsByScreen[rig.screen.id] == [.userAbsent])
-    }
-
-    @Test("Clearing the absence restores playback")
-    func clearingAbsenceRestoresPlayback() throws {
-        guard let rig = makeRig() else {
-            Issue.record("No NSScreen available for test")
-            return
-        }
-        defer { rig.session.cleanup() }
-
-        beginAbsence(rig)
-        endAbsence(rig)
-
-        #expect(!rig.manager.isUserAbsent)
-        #expect(rig.target.applied.last == .quality, "Presence must reach the renderer, not just the flag")
-        #expect(rig.session.isPlaying)
-        #expect(rig.session.summary.activity == .active)
-    }
-
     @Test("A manual pause during the absence survives its clearing")
     func manualPauseDuringAbsenceSurvives() throws {
         guard let rig = makeRig() else {
