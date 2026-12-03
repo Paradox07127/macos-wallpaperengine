@@ -143,6 +143,17 @@ struct WPETexDecoder: Sendable {
                 return .success(bridgedPayload)
             }
 
+            if parsed.bitmap.frames.count > 1, let format = parsed.info.format {
+                // The track may materialize every image, so bound them together before inflating the first.
+                var decodedTotal = 0
+                for mip in parsed.bitmap.frames.joined() {
+                    try WPETexMipValidation.reserveDecodedBytes(
+                        WPETexMipValidation.layout(format: format, width: mip.width, height: mip.height,
+                                                   depth: mip.depth).byteCount,
+                        total: &decodedTotal, limit: WPETexMipValidation.maxAnimatedDecodedByteCount, mipmap: mip.index
+                    )
+                }
+            }
             let firstFrameMipmaps = try normalizedTextureMipmaps(
                 parsed.bitmap.mipmaps,
                 info: parsed.info
@@ -771,7 +782,8 @@ struct WPETexDecoder: Sendable {
     }
 
     private func bridgeSingleEncodedImagePayload(_ parsed: ParsedTex) throws -> WPETexTexturePayload {
-        let mipmaps = try rasterizeEncodedMipmaps(parsed, sourceIndex: 0)
+        var decodedTotal = 0
+        let mipmaps = try rasterizeEncodedMipmaps(parsed, sourceIndex: 0, decodedTotal: &decodedTotal)
         guard let base = mipmaps.first else { throw WPETexDecodeError.missingBitmapBlock }
         let bridgedInfo = rgba8888Info(from: parsed.info, width: base.width, height: base.height,
                                        mipmapCount: mipmaps.count)
@@ -788,11 +800,12 @@ struct WPETexDecoder: Sendable {
         let defaultDuration = 1.0 / WPETexAnimationTrack.defaultFrameRate
 
         var rasterizedByImageID: [Int: [WPETexTextureMipmap]] = [:]
+        var decodedTotal = 0
         func atlas(for sourceIndex: Int) throws -> [WPETexTextureMipmap] {
             if let cached = rasterizedByImageID[sourceIndex] {
                 return cached
             }
-            let mipmaps = try rasterizeEncodedMipmaps(parsed, sourceIndex: sourceIndex)
+            let mipmaps = try rasterizeEncodedMipmaps(parsed, sourceIndex: sourceIndex, decodedTotal: &decodedTotal)
             rasterizedByImageID[sourceIndex] = mipmaps
             return mipmaps
         }
@@ -870,7 +883,9 @@ struct WPETexDecoder: Sendable {
 
     /// Encoded images are the only TEX path that goes through ImageIO. Decode every authored mip;
     /// retaining just image 0/level 0 silently changes minification and sprite atlas sampling.
-    private func rasterizeEncodedMipmaps(_ parsed: ParsedTex, sourceIndex: Int) throws -> [WPETexTextureMipmap] {
+    /// `decodedTotal` accumulates RGBA8 bytes across every image of one texture against the shared budget.
+    private func rasterizeEncodedMipmaps(_ parsed: ParsedTex, sourceIndex: Int,
+                                         decodedTotal: inout Int) throws -> [WPETexTextureMipmap] {
         guard parsed.bitmap.frames.indices.contains(sourceIndex) else {
             throw WPETexDecodeError.missingBitmapBlock
         }
@@ -879,6 +894,10 @@ struct WPETexDecoder: Sendable {
                                             decompressedByteCount: mip.decompressedByteCount,
                                             isCompressed: mip.isCompressed, mipmap: mip.index)
             let image = try makeEncodedCGImage(from: bytes, mipmap: mip.index, info: parsed.info)
+            try WPETexMipValidation.reserveDecodedBytes(
+                WPETexMipValidation.layout(format: .rgba8888, width: image.width, height: image.height).byteCount,
+                total: &decodedTotal, limit: WPETexMipValidation.maxAnimatedDecodedByteCount, mipmap: mip.index
+            )
             let rgba = try rasterizeRGBA8(from: image, mipmap: mip.index)
             return WPETexTextureMipmap(index: mip.index, width: rgba.width, height: rgba.height, bytes: rgba.pixels)
         }
@@ -1063,15 +1082,10 @@ enum WPETexConditionalMaterializer {
         let recordsByImage = Dictionary(grouping: bitmap.conditionalRecords, by: \.imageIndex)
         var total = 0
         // Bound the entire materialization before decoding a base mip or allocating a destination.
-        for levels in bitmap.frames {
-            for mip in levels {
-                let count = try WPETexMipValidation.layout(format: format, width: mip.width, height: mip.height).byteCount
-                let (next, overflow) = total.addingReportingOverflow(count)
-                guard !overflow, next <= WPETexMipValidation.maxDecompressedByteCount else {
-                    throw WPETexDecodeError.decodeFailed(mipmap: mip.index, detail: "Conditional texture exceeds decoded byte budget")
-                }
-                total = next
-            }
+        for mip in bitmap.frames.joined() {
+            let count = try WPETexMipValidation.layout(format: format, width: mip.width, height: mip.height).byteCount
+            try WPETexMipValidation.reserveDecodedBytes(count, total: &total, limit: WPETexMipValidation.maxDecompressedByteCount,
+                                                        mipmap: mip.index)
         }
         return try bitmap.frames.enumerated().map { imageIndex, levels in
             let recordsByMip = Dictionary(grouping: recordsByImage[imageIndex] ?? [], by: \.mipIndex)

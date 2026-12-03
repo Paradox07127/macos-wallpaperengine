@@ -6,6 +6,8 @@ import LiveWallpaperProWPE
 enum WPETexMipValidation {
     /// Shared bound for raw, conditional and volume TEX decoding.
     static let maxDecompressedByteCount = 268_435_456
+    /// Ceiling for all images of one animated texture together; sprite-sheet atlases hold several full-size images.
+    static let maxAnimatedDecodedByteCount = 1 << 30
 
     struct Invalid: Error, LocalizedError, Sendable {
         let detail: String
@@ -83,6 +85,15 @@ enum WPETexMipValidation {
             }
             total = next
         }
+    }
+
+    /// Adds one level's decoded size to a running texture total; call it before allocating that level.
+    static func reserveDecodedBytes(_ count: Int, total: inout Int, limit: Int, mipmap: Int) throws {
+        let (next, overflow) = total.addingReportingOverflow(count)
+        guard !overflow, next <= limit else {
+            throw WPETexDecodeError.decodeFailed(mipmap: mipmap, detail: "Texture exceeds decoded byte budget")
+        }
+        total = next
     }
 
     static func decoded(_ mipmaps: [WPETexTextureMipmap], format: WPETexFormat) throws {

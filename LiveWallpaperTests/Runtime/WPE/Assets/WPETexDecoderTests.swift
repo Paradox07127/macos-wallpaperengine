@@ -849,3 +849,63 @@ extension WPETexDecoderTests {
         #expect(throws: (any Error).self) { try WPETexDecoder().extractTexturePayload(data: data).get() }
     }
 }
+
+extension WPETexDecoderTests {
+    // MARK: - Animated decoded byte budget
+
+    @Test("LZ4 animation frames whose decoded total exceeds the budget fail before any frame is inflated")
+    func rawAnimationOverDecodedBudgetFailsBeforeInflating() throws {
+        // Seventeen 4096x4096 RGBA8 frames decode past the animated budget from a file of a few MB.
+        let side = 4096
+        let frame = try lz4RawCompress(Data(count: side * side * 4))
+        let data = makeAnimation(side: side, imageFormatCode: -1, compressed: true,
+                                 decompressedByteCount: side * side * 4, payloads: Array(repeating: frame, count: 17))
+        #expect(data.count < 8 << 20)
+        let meter = WPETexInflateMeter()
+        let result = WPETexDecoder.$inflateMeter.withValue(meter) {
+            WPETexDecoder().extractTexturePayload(data: data)
+        }
+        guard case let .failure(.decodeFailed(_, detail)) = result else {
+            Issue.record("Expected the decoded byte budget failure, got \(String(describing: try? result.get().info))")
+            return
+        }
+        #expect(detail.contains("byte budget"))
+        #expect(meter.materializedMipBytes == 0)
+    }
+
+    @Test("The decoded byte budget accepts its exact ceiling and rejects one byte or an Int overflow past it")
+    func decodedByteBudgetBoundary() throws {
+        let limit = WPETexMipValidation.maxAnimatedDecodedByteCount
+        var total = 0
+        try WPETexMipValidation.reserveDecodedBytes(limit, total: &total, limit: limit, mipmap: 0)
+        #expect(throws: WPETexDecodeError.self) {
+            try WPETexMipValidation.reserveDecodedBytes(1, total: &total, limit: limit, mipmap: 0)
+        }
+        var nearMax = Int.max
+        #expect(throws: WPETexDecodeError.self) {
+            try WPETexMipValidation.reserveDecodedBytes(1, total: &nearMax, limit: limit, mipmap: 0)
+        }
+        #expect(total == limit)
+    }
+
+    /// TEXB0003 with one square mip per image and no TEXS block.
+    private func makeAnimation(side: Int, imageFormatCode: Int32, compressed: Bool, decompressedByteCount: Int,
+                               payloads: [Data]) -> Data {
+        var buffer = Data()
+        appendMagic(&buffer, magic: "TEXV0005")
+        appendMagic(&buffer, magic: "TEXI0001")
+        for value in [Int32(WPETexFormat.rgba8888.rawValue), 0, Int32(side), Int32(side), Int32(side), Int32(side), 0] {
+            appendInt32(&buffer, value)
+        }
+        appendMagic(&buffer, magic: "TEXB0003")
+        appendInt32(&buffer, Int32(payloads.count))
+        appendInt32(&buffer, imageFormatCode)
+        for payload in payloads {
+            for value in [1, side, side, compressed ? 1 : 0, decompressedByteCount, payload.count] {
+                appendUInt32(&buffer, UInt32(value))
+            }
+            buffer.append(payload)
+        }
+        return buffer
+    }
+}
