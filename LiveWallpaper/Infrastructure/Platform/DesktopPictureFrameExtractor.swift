@@ -26,6 +26,7 @@ enum DesktopPictureFrameExtractor {
         screenID: CGDirectDisplayID,
         nsScreen: NSScreen?,
         install: @MainActor (URL, NSScreen) throws -> Void = { url, screen in
+            DesktopPictureRestorer().rememberOriginal(for: screen)
             try NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: [:])
         }
     ) async -> Outcome {
@@ -139,5 +140,48 @@ enum DesktopPictureFrameExtractor {
         for url in previous.dropFirst() {
             try? FileManager.default.removeItem(at: url)
         }
+    }
+}
+
+/// Keeps each display's own desktop picture, keyed by display fingerprint in app-scoped defaults so a crash does not lose it.
+@MainActor
+struct DesktopPictureRestorer {
+    var defaults: UserDefaults = .appScoped()
+    var currentPicture: @MainActor (NSScreen) -> URL? = { NSWorkspace.shared.desktopImageURL(for: $0) }
+    var install: @MainActor (URL, NSScreen) throws -> Void = { url, screen in
+        try NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: [:])
+    }
+
+    var picturesDirectory = DesktopPictureFrameExtractor.picturesDirectory
+
+    /// A picture the user chose after our last capture replaces the remembered one.
+    func rememberOriginal(for screen: NSScreen) {
+        guard let current = currentPicture(screen), !isCapture(current) else { return }
+        defaults.set(current, forKey: key(for: screen))
+    }
+
+    /// Restores only while our capture is still showing; a picture the user chose since, or a deleted original, just drops the record.
+    func restoreOriginal(for screen: NSScreen) {
+        let key = key(for: screen)
+        guard let original = defaults.url(forKey: key) else { return }
+        if let current = currentPicture(screen), isCapture(current),
+           FileManager.default.fileExists(atPath: original.path) {
+            do {
+                try install(original, screen)
+            } catch {
+                // The record stays so the next quit or toggle-off retries.
+                Logger.error("Failed to restore desktop picture: \(error.localizedDescription)", category: .screenManager)
+                return
+            }
+        }
+        defaults.removeObject(forKey: key)
+    }
+
+    private func isCapture(_ url: URL) -> Bool {
+        url.deletingLastPathComponent().standardizedFileURL.path == picturesDirectory.standardizedFileURL.path
+    }
+
+    private func key(for screen: NSScreen) -> String {
+        "desktopPictureOriginal.\(screen.displayFingerprint)"
     }
 }

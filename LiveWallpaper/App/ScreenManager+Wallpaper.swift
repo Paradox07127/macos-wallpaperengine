@@ -453,7 +453,11 @@ extension ScreenManager {
               config.setAsLockScreen != enabled else { return }
         config.setAsLockScreen = enabled
         saveConfiguration(config)
-        if enabled { captureDesktopSnapshotsForLockIfNeeded() }
+        if enabled {
+            captureDesktopSnapshotsForLockIfNeeded()
+        } else if let nsScreen = displayRegistry.findNSScreen(for: screen.id) {
+            DesktopPictureRestorer().restoreOriginal(for: nsScreen)
+        }
     }
 
     /// What the capture actually did, awaited rather than guessed: the caller

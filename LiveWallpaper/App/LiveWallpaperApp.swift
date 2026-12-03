@@ -525,6 +525,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         closeApplicationWindowsForTermination()
         SystemMonitor.shared.shutdown()
         screenManager?.tearDownForTermination()
+        let desktopPictureRestorer = DesktopPictureRestorer()
+        for nsScreen in NSScreen.screens {
+            desktopPictureRestorer.restoreOriginal(for: nsScreen)
+        }
         #if !MAS_BUILD
         let displaySettings = screenManager?.displaySettings
         #endif
