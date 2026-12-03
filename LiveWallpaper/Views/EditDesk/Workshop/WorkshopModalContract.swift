@@ -18,8 +18,26 @@ struct WorkshopModalContent: Equatable {
     }
 
     /// The one gate for starting a download of an item that is not in the library yet.
-    static func canDownload(isBanned: Bool, isDownloadReady: Bool) -> Bool {
-        !isBanned && isDownloadReady
+    static func canDownload(isBanned: Bool, isApplication: Bool, isDownloadReady: Bool) -> Bool {
+        !isBanned && !isApplication && isDownloadReady
+    }
+
+    /// Whether this Mac can run a library copy with `origin`.
+    static func canRun(_ origin: WPEOrigin) -> Bool {
+        origin.resourceLocation != .unsupported && origin.originalType != .application && origin.originalType != .unknown
+    }
+
+    /// The right column's unsupported notice: the library copy when it can't run here, or, with none in the library,
+    /// an item Steam tags as an Application. `installedOrigin` is the library copy's origin; nil shows no notice.
+    static func unsupportedOrigin(item: WorkshopQueryItem, installedOrigin: WPEOrigin?) -> WPEOrigin? {
+        guard let installedOrigin else {
+            guard item.isApplication else { return nil }
+            return WPEOrigin(
+                workshopID: String(item.id), title: item.title, originalType: .application,
+                sourceFolderBookmark: Data(), cacheRelativePath: nil, previewFileName: nil
+            )
+        }
+        return canRun(installedOrigin) ? nil : installedOrigin
     }
 
     /// A library entry stays installed through a later download of the item, such as an update. Only
@@ -315,7 +333,7 @@ struct WorkshopModalButtonRow: Equatable {
     /// the item is in flight. While an apply is queued no display leads, so no button moves under the pointer.
     static func make(
         targets: [ModalDisplayTarget], isInstalled: Bool, canRun: Bool, ticketState: DeferredApplyCoordinator.State?,
-        queuedScreenID: CGDirectDisplayID?, isBanned: Bool, isDownloadReady: Bool, isBusy: Bool
+        queuedScreenID: CGDirectDisplayID?, isBanned: Bool, isApplication: Bool = false, isDownloadReady: Bool, isBusy: Bool
     ) -> WorkshopModalButtonRow {
         let isQueued = ticketState == .waiting || ticketState == .applying
         var targets = targets
@@ -329,7 +347,9 @@ struct WorkshopModalButtonRow: Equatable {
         if ticketState == .applying {
             return row
         }
-        let canDownload = WorkshopModalContent.canDownload(isBanned: isBanned, isDownloadReady: isDownloadReady)
+        let canDownload = WorkshopModalContent.canDownload(
+            isBanned: isBanned, isApplication: isApplication, isDownloadReady: isDownloadReady
+        )
         if isInstalled {
             row.canPress = canRun
         } else if ticketState == .waiting {

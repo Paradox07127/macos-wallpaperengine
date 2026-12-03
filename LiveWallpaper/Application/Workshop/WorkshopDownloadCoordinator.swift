@@ -262,11 +262,17 @@ final class WorkshopDownloadCoordinator {
         return appliesNext()
     }
 
+    /// `isApplication`: Steam tags the item as an Application, so it fails without reaching SteamCMD.
     @discardableResult
     func download(
-        itemID: UInt64, title: String, using doctor: any WorkshopItemDownloading, replacing: WPEHistoryEntry? = nil
+        itemID: UInt64, title: String, using doctor: any WorkshopItemDownloading, replacing: WPEHistoryEntry? = nil,
+        isApplication: Bool = false
     ) -> WorkshopDownloadAttempt? {
         guard !isBusy(itemID) else { return activeDownloads[itemID] }
+        guard !isApplication else {
+            finish(itemID: itemID, title: title, phase: .failed(FallbackReason.unsupportedType.localizedTitle(originalType: .application)))
+            return nil
+        }
         retainRequest(WorkshopDownloadQueue.Request(
             itemID: itemID, title: title, replacesLocalCopy: false, doctor: doctor, approvedReplacement: replacing
         ))

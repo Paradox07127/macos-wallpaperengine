@@ -249,16 +249,20 @@ struct PasteSheet: View {
     private var downloadableRows: [WorkshopPasteQueueModel.QueueRow] {
         guard doctor.isDownloadReady else { return [] }
         return model.rows.filter { row in
-            guard let id = row.publishedFileID else { return false }
+            guard let id = row.publishedFileID, !isApplication(row) else { return false }
             return downloads.phase(for: id) == .idle && !queue.isQueued(id)
         }
     }
 
     // MARK: - Helpers
 
-    /// `nil` hides the button: no id to download, already queued, or SteamCMD is not set up and signed in.
+    private func isApplication(_ row: WorkshopPasteQueueModel.QueueRow) -> Bool {
+        row.metadata.map { WorkshopQueryItem.isApplication(tags: $0.tags) } ?? false
+    }
+
+    /// `nil` hides the button: no id to download, an Application item, already queued, or SteamCMD is not set up and signed in.
     private func downloadAction(for row: WorkshopPasteQueueModel.QueueRow) -> (() -> Void)? {
-        guard let itemID = row.publishedFileID, doctor.isDownloadReady, !queue.isQueued(itemID) else { return nil }
+        guard let itemID = row.publishedFileID, !isApplication(row), doctor.isDownloadReady, !queue.isQueued(itemID) else { return nil }
         let title = row.metadata?.title ?? String(itemID)
         return {
             guard let local = downloads.localCopyToReplace(for: itemID) else {

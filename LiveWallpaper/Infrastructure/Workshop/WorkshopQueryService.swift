@@ -341,6 +341,15 @@ struct WorkshopQueryItem: Identifiable, Sendable, Equatable {
         Self.displayTitle(rawTitle, id: id)
     }
 
+    /// Steam's Application tag: a Windows executable this app never downloads or applies.
+    var isApplication: Bool {
+        Self.isApplication(tags: tags)
+    }
+
+    static func isApplication(tags: [String]) -> Bool {
+        tags.contains { $0.caseInsensitiveCompare("Application") == .orderedSame }
+    }
+
     /// Both browse paths receive untitled items; the id is the only thing that
     /// tells two of them apart on the grid.
     static func displayTitle(_ title: String?, id: UInt64) -> String {

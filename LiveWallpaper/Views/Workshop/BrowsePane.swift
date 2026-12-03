@@ -338,7 +338,7 @@ struct BrowsePane: View {
             inUseBadge: inUseBadges[String(item.id)],
             cardPreferences: cardPreferences,
             reduceMotion: reduceMotion,
-            canDownload: doctor.isDownloadReady,
+            canDownload: doctor.isDownloadReady && !item.isApplication,
             isRevealed: matureReveal?.isRevealed(item.id) ?? false,
             onReveal: matureReveal.map { state in { state.reveal(item.id) } },
             isBookmarked: isBookmarked,
@@ -350,11 +350,13 @@ struct BrowsePane: View {
             onDownload: {
                 let downloads = WorkshopDownloadCoordinator.shared
                 guard let local = downloads.localCopyToReplace(for: item.id) else {
-                    downloads.download(itemID: item.id, title: item.title, using: doctor)
+                    downloads.download(itemID: item.id, title: item.title, using: doctor, isApplication: item.isApplication)
                     return
                 }
                 pendingDestructive = PendingDestructive(.replaceLocalCopy(title: local.origin.title)) {
-                    downloads.download(itemID: item.id, title: item.title, using: doctor, replacing: local)
+                    downloads.download(
+                        itemID: item.id, title: item.title, using: doctor, replacing: local, isApplication: item.isApplication
+                    )
                 }
             }
         )
@@ -642,7 +644,7 @@ struct BrowsePane: View {
         importedAtByWorkshopID = Dictionary(entriesByID.map { ($0.0, $0.1.importedAt) }) { newest, _ in newest }
         // A press applies the first matching entry, so that entry's origin decides.
         unrunnableWorkshopIDs = Set(
-            Dictionary(entriesByID) { first, _ in first }.filter { $0.value.origin.resourceLocation == .unsupported }.keys
+            Dictionary(entriesByID) { first, _ in first }.filter { !WorkshopModalContent.canRun($0.value.origin) }.keys
         )
         viewModel.installedWorkshopIDs = installedWorkshopIDs
     }

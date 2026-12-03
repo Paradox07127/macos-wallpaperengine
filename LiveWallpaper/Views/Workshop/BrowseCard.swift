@@ -241,7 +241,10 @@ struct BrowseCard: View, Equatable {
         )
     }
 
-    private var editDeskStatus: EditDeskTopRow.Status? {
+    var editDeskStatus: EditDeskTopRow.Status? {
+        if item.isApplication {
+            return .unsupported
+        }
         if showsUpdateBadge {
             return .needsUpdate
         }
@@ -460,6 +463,9 @@ struct BrowseCard: View, Equatable {
         if isBookmarked {
             parts.append(String(localized: "Liked", bundle: .appLanguage, comment: "Workshop card VoiceOver: the item is liked."))
         }
+        if item.isApplication {
+            parts.append(String(localized: "Not supported on this Mac", bundle: .appLanguage, comment: "Library card badge: this Mac cannot run the wallpaper's type."))
+        }
         if showsEditDeskInLibraryCheck {
             parts.append(String(localized: "In Library", bundle: .appLanguage, comment: "Workshop card VoiceOver: item is already downloaded to the local library."))
         }
@@ -502,9 +508,9 @@ struct WorkshopCardPreview<Content: View>: View {
 
 /// The Edit Desk card's top edge as one row, so its two ends see each other: the status marks keep the outer
 /// ends, and the resolution badge, then the update badge's caption, then the rating, give way before two badges overlap.
-private struct EditDeskTopRow: View {
+struct EditDeskTopRow: View {
     enum Status {
-        case needsUpdate, inLibrary
+        case unsupported, needsUpdate, inLibrary
     }
 
     struct Like {
@@ -546,6 +552,12 @@ private struct EditDeskTopRow: View {
                     ThumbnailBadge(verbatim: resolution)
                 }
                 switch status {
+                case .unsupported:
+                    if updateCaption {
+                        ThumbnailBadge("Not supported on this Mac", systemImage: "nosign", tint: DesignTokens.Colors.Status.danger, opacity: 0.9)
+                    } else {
+                        ThumbnailBadge(systemImage: "nosign", tint: DesignTokens.Colors.Status.danger, opacity: 0.9)
+                    }
                 case .needsUpdate:
                     if updateCaption {
                         ThumbnailBadge("Needs Update", systemImage: "arrow.down.circle", tint: DesignTokens.Colors.Status.warning, opacity: 0.9)

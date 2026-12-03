@@ -147,7 +147,8 @@ extension WorkshopModalWiring {
                     let title = item?.title ?? String(itemID)
                     WorkshopDownloadCoordinator.shared.retainListedSize(item?.fileSizeBytes, for: itemID)
                     return WorkshopDownloadCoordinator.shared.download(
-                        itemID: itemID, title: title, using: doctor, replacing: replacing
+                        itemID: itemID, title: title, using: doctor, replacing: replacing,
+                        isApplication: item?.isApplication ?? false
                     )
                 },
                 active: { WorkshopDownloadCoordinator.shared.activeAttempt(for: $0) },
@@ -253,7 +254,7 @@ struct WorkshopModalHost: View {
                         ),
                         row: row(for: item),
                         download: presentation(for: item, at: context.date),
-                        unsupportedOrigin: unsupportedInstalledOrigin(for: item),
+                        unsupportedOrigin: unsupportedOrigin(for: item),
                         isRevealed: session.matureReveal.isRevealed(item.id),
                         matureReveal: session.matureReveal,
                         navigation: navigation(for: item),
@@ -358,10 +359,11 @@ struct WorkshopModalHost: View {
         return WorkshopModalButtonRow.make(
             targets: targets(for: item),
             isInstalled: installedExtras(for: item) != nil,
-            canRun: unsupportedInstalledOrigin(for: item) == nil,
+            canRun: unsupportedOrigin(for: item) == nil,
             ticketState: ticket?.state,
             queuedScreenID: ticket?.target.screenID,
             isBanned: item.isBanned,
+            isApplication: item.isApplication,
             isDownloadReady: doctor.isDownloadReady,
             isBusy: downloads.isBusy(item.id)
         )
@@ -389,10 +391,10 @@ struct WorkshopModalHost: View {
         return presentation
     }
 
-    private func unsupportedInstalledOrigin(for item: WorkshopQueryItem) -> WPEOrigin? {
-        guard installedExtras(for: item) != nil, let origin = installedEntry?.origin,
-              origin.resourceLocation == .unsupported else { return nil }
-        return origin
+    private func unsupportedOrigin(for item: WorkshopQueryItem) -> WPEOrigin? {
+        WorkshopModalContent.unsupportedOrigin(
+            item: item, installedOrigin: installedExtras(for: item) == nil ? nil : installedEntry?.origin
+        )
     }
 
     private func ticketScreenName(for item: WorkshopQueryItem) -> String {

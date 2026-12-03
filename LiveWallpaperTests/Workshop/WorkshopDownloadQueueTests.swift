@@ -364,6 +364,34 @@ struct WorkshopDownloadQueueTests {
         }
     }
 
+    @Test("An item Steam tags as an Application is never requested from SteamCMD and adds nothing to the library")
+    func applicationItemIsNeverDownloaded() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ApplicationDownload-\(UUID())", isDirectory: true)
+        let suite = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.ApplicationDownload")
+        let settings = SettingsManager(directory: ConfigurationDirectory(root: root.appendingPathComponent("settings")), defaults: suite.defaults)
+        let downloads = WorkshopDownloadCoordinator(
+            importService: WallpaperEngineImportService(validateVideo: { _ in }, makeBookmark: { try? $0.bookmarkData() }),
+            repositoryCoordinator: WorkshopRepositoryCoordinator(), settings: settings,
+            toasts: WorkshopToastCenter(), cancelSteamCMD: { _ in }
+        )
+        await TestScratch.withCleanup {
+            downloads.cancel(first)
+            downloader.releaseAll()
+            await TestScratch.discard(root, flushing: settings)
+            suite.discard()
+        } operation: {
+            let attempt = downloads.download(itemID: first, title: "Exe", using: downloader, isApplication: true)
+            await settle()
+            #expect(attempt == nil)
+            #expect(downloader.requestedIDs.isEmpty, "SteamCMD was asked for an executable")
+            #expect(
+                downloads.phase(for: first)
+                    == .failed(String(localized: "Executable wallpapers can't be imported", bundle: .appLanguage))
+            )
+            #expect(settings.loadGlobalSettings().recentWPEImports.isEmpty)
+        }
+    }
+
     @Test("A queued row shows Queued instead of a finished phase's action")
     func queuedRowShowsQueued() {
         for phase: WorkshopDownloadCoordinator.DownloadPhase in [.idle, .failed("x"), .succeeded] {

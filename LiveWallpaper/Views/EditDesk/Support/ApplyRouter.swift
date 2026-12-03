@@ -265,6 +265,11 @@ final class ApplyRouter {
             leaveSpanMode()
             outcome = await applyProject(url, to: screen, cancellation: cancellation)
         case let .installedWorkshop(entry):
+            // Neither type runs on macOS, whatever location an older library entry recorded.
+            guard entry.origin.originalType != .application, entry.origin.originalType != .unknown else {
+                outcome = .failed(.sceneProjectUnsupported)
+                break
+            }
             leaveSpanMode()
             let revision = manager.configurationRevision(for: screen)
             outcome = await Self.awaitApplied(

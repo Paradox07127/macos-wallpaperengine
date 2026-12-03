@@ -17,6 +17,8 @@ final class WorkshopSubscriptionSync {
     /// Workshop titles for the missing ids, where the keyless metadata lookup
     /// answered. Absent means the sheet shows the id.
     private(set) var titles: [UInt64: String] = [:]
+    /// Missing ids whose metadata carries Steam's Application tag.
+    private var applicationIDs: Set<UInt64> = []
     /// The failure is "sign in first", which the sheet can offer to fix rather
     /// than only describe.
     private(set) var requiresSignIn = false
@@ -57,6 +59,7 @@ final class WorkshopSubscriptionSync {
         }
         phase = .checking
         titles = [:]
+        applicationIDs = []
         requiresSignIn = false
         requiresLibraryAccess = false
         submitted.removeAll { !isActive($0) }
@@ -139,8 +142,12 @@ final class WorkshopSubscriptionSync {
     func downloadSelected(using doctor: any WorkshopItemDownloading) {
         let itemIDs = downloadableSelection()
         submitted += itemIDs.filter { !submitted.contains($0) }
+        // Fails at once without SteamCMD, so the row shows the reason as a failed download.
+        for itemID in itemIDs where applicationIDs.contains(itemID) {
+            downloads.download(itemID: itemID, title: title(for: itemID), using: doctor, isApplication: true)
+        }
         // download() approves only a local copy, so a Steam holder passed as `replacing:` still refuses.
-        queue.enqueue(itemIDs.map {
+        queue.enqueue(itemIDs.filter { !applicationIDs.contains($0) }.map {
             WorkshopDownloadQueue.Request(itemID: $0, title: title(for: $0), replacesLocalCopy: true, doctor: doctor)
         })
     }
@@ -197,8 +204,13 @@ final class WorkshopSubscriptionSync {
             let chunk = Array(ids[start ..< end])
             start = end
             for (id, result) in await metadataService.fetch(publishedFileIDs: chunk) {
-                guard case let .success(metadata) = result, !metadata.title.isEmpty else { continue }
-                titles[id] = metadata.title
+                guard case let .success(metadata) = result else { continue }
+                if WorkshopQueryItem.isApplication(tags: metadata.tags) {
+                    applicationIDs.insert(id)
+                }
+                if !metadata.title.isEmpty {
+                    titles[id] = metadata.title
+                }
             }
         }
     }
