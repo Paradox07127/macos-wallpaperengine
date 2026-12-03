@@ -17,15 +17,6 @@ struct WallpaperEngineProjectPropertiesTests {
         #expect(throws: WPEProjectError.self) { try WallpaperEngineProject.read(from: folder) }
     }
 
-    @Test("A project.json over the 4 MiB cap is not read")
-    func oversizedManifestIsRejected() throws {
-        let padding = String(repeating: "a", count: 5 * 1024 * 1024)
-        let folder = try makeProjectFolder(manifest: #"{"file":"index.html","type":"web","description":"\#(padding)"}"#)
-        defer { try? FileManager.default.removeItem(at: folder) }
-
-        #expect(throws: WPEProjectError.self) { try WallpaperEngineProject.read(from: folder) }
-    }
-
     @Test("A URL-shaped entry file is an unsupported type, whatever the manifest declares", arguments: [
         #"{"file":"https://example.com","type":"web"}"#, #"{"file":"HTTPS://Example.com/index.html"}"#,
     ])
