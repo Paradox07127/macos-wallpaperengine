@@ -510,6 +510,26 @@ final class WPESoundRuntime: Sendable {
         return queued
     }
 
+    private static func openSceneSound(at url: URL) -> AVAudioFile? {
+        if let audio = try? AVAudioFile(forReading: url) {
+            return audio
+        }
+
+        // Some scenes name their Ogg streams .mp3. Core Audio opens the same
+        // bytes through a temporary .ogg name and retains its own open file.
+        guard url.isFileURL, let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        do {
+            guard try handle.read(upToCount: 4) == Data("OggS".utf8) else { return nil }
+            let alias = FileManager.default.temporaryDirectory.appendingPathComponent("WPESound-\(UUID().uuidString).ogg")
+            try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: url)
+            defer { try? FileManager.default.removeItem(at: alias) }
+            return try AVAudioFile(forReading: alias)
+        } catch {
+            return nil
+        }
+    }
+
     private func scheduleOneSegment(in state: inout State, trackIndex: Int) -> Bool {
         guard state.tracks.indices.contains(trackIndex) else { return false }
         let pathCount = state.tracks[trackIndex].urls.count
@@ -519,7 +539,7 @@ final class WPESoundRuntime: Sendable {
 
         for pathIndex in candidates {
             let url = state.tracks[trackIndex].urls[pathIndex]
-            guard let file = try? AVAudioFile(forReading: url) else { continue }
+            guard let file = Self.openSceneSound(at: url) else { continue }
 
             let epoch = state.tracks[trackIndex].epoch
             let token = state.tracks[trackIndex].token

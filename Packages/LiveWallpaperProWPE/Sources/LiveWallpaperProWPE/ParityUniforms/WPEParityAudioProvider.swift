@@ -23,10 +23,16 @@ public final class WPEParityAudioProvider {
     private let kernelReal: [Float]
     private let kernelImag: [Float]
 
-    public init(sampleRate: Double) {
+    /// Sizes the capture hand-off without constructing an FFT or its convolution kernel.
+    public static func sampleWindow(for sampleRate: Double) -> (fftSize: Int, frameSamples: Int) {
         let fftSize = Int(max(Float(sampleRate) / 44100, 1) * 64 * 30)
-        let analyzedBins = 640
         let frameSamples = Int(Float(fftSize) - Float(10) / Float(30) * Float(fftSize))
+        return (fftSize, frameSamples)
+    }
+
+    public init(sampleRate: Double) {
+        let (fftSize, frameSamples) = Self.sampleWindow(for: sampleRate)
+        let analyzedBins = 640
         (self.fftSize, self.analyzedBins, self.frameSamples) = (fftSize, analyzedBins, frameSamples)
 
         var previous = 0

@@ -48,11 +48,6 @@ public enum WPESceneDocumentParser {
             ?? rawObjects
         try validateIntegerFields(general: general, objects: root["objects"])
         let authoredCameraObjects = parseAuthoredCameraObjects(authoredObjects)
-        // Parsing composes authored transform seeds; only the bounded parity VM executes scripts.
-        let camera = runtimeCameraObjectOverride(
-            rawObjects,
-            base: authoredCamera
-        )
         // Later duplicate ids win, matching the paint-order map below, so a malformed
         // document resolves every field from one source object.
         let objectsByID = indexObjectsByID(rawObjects)
@@ -60,6 +55,9 @@ public enum WPESceneDocumentParser {
             objectsByID
         )
         let objectVisibility = resolvedObjectVisibility(objectsByID)
+        let activeCamera = activeCameraObject(rawObjects, visibility: objectVisibility)
+        // Parsing composes authored transform seeds; only the bounded parity VM executes scripts.
+        let camera = runtimeCameraObjectOverride(activeCamera, objects: objectsByID, base: authoredCamera)
         let (objectParentByID, ownVisibilityByID) = objectHierarchy(from: objectsByID)
         let inheritedAttachments = inheritedGroupAttachments(from: objectsByID)
         var imageObjects: [WPESceneImageObject] = []
@@ -235,7 +233,7 @@ public enum WPESceneDocumentParser {
             staticCamera: authoredCamera,
             authoredCamera: authoredCameraMetadata,
             authoredCameraObjects: authoredCameraObjects,
-            cameraMotion: parseCameraMotion(rawObjects),
+            cameraMotion: parseCameraMotion(activeCamera),
             general: general,
             imageObjects: imageObjects,
             modelDataObjects: modelDataObjects,
@@ -1348,9 +1346,9 @@ public enum WPESceneDocumentParser {
     }
 
     private static func parseCameraMotion(
-        _ objects: [[String: Any]]
+        _ entry: [String: Any]?
     ) -> WPESceneCameraMotion? {
-        guard let entry = activeCameraObject(objects) else { return nil }
+        guard let entry else { return nil }
         let animation = (entry["origin"] as? [String: Any])?["animation"] as? [String: Any]
         let options = animation?["options"] as? [String: Any]
         let parent = options?["parent"] as? [String: Any]
@@ -1382,11 +1380,11 @@ public enum WPESceneDocumentParser {
     }
 
     private static func runtimeCameraObjectOverride(
-        _ rawObjects: [[String: Any]],
+        _ entry: [String: Any]?,
+        objects: [String: [String: Any]],
         base: WPESceneCamera
     ) -> WPESceneCamera {
-        guard let entry = activeCameraObject(rawObjects) else { return base }
-        let objects = indexObjectsByID(rawObjects)
+        guard let entry else { return base }
         // Keep the same parent-left Float32 matrix composition as the live parity transform set. Adding Euler
         // angles or using only a baked origin loses rotated/scaled camera parents (1401891a0.c:85-104).
         func world(_ object: [String: Any], visiting: Set<String>) -> simd_float4x4 {
@@ -1413,9 +1411,8 @@ public enum WPESceneDocumentParser {
     }
 
     /// The same native selection used during live playback, including hidden non-renderable ancestors.
-    private static func activeCameraObject(_ objects: [[String: Any]]) -> [String: Any]? {
-        let visibility = resolvedObjectVisibility(indexObjectsByID(objects))
-        return objects.last {
+    private static func activeCameraObject(_ objects: [[String: Any]], visibility: [String: Bool]) -> [String: Any]? {
+        objects.last {
             $0["camera"] is String && (objectID(in: $0).flatMap { visibility[$0] } ?? (parseBool($0["visible"]) ?? true))
         }
     }

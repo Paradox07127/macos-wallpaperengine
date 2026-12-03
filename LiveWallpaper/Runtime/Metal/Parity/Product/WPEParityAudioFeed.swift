@@ -26,7 +26,7 @@ struct WPEParityAudioFeed {
         }
         guard let provider else { return nil }
         guard samples.left.count == provider.frameSamples else {
-            // Enough audio yet no window means the analyzer's window is shorter than L (fs > 70.6 kHz).
+            // A custom analyzer may expose fewer raw samples than the native capture service.
             if samples.totalSamples >= provider.frameSamples, !loggedShortWindow {
                 loggedShortWindow = true
                 Logger.warning("Parity audio stays silent: \(providerRate) Hz needs \(provider.frameSamples) samples per window",

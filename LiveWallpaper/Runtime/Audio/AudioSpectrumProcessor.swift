@@ -54,6 +54,10 @@ final class AudioSpectrumProcessor: AudioSpectrumAnalyzing, @unchecked Sendable 
     // MARK: - Sample hand-off (audio IO thread produces, snapshot pull consumes)
 
     private let exchange: AudioSpectrumWindowExchange
+    /// Smoothing and stale-frame thresholds follow the visualizer FFT even when a raw PCM consumer needs more.
+    private var analysisHistoryCapacity: Int {
+        configuration.fftSize * 4
+    }
 
     private var lastAnalyzedTotal = 0
     private var lastAnalysisNanos: UInt64 = 0
@@ -65,7 +69,7 @@ final class AudioSpectrumProcessor: AudioSpectrumAnalyzing, @unchecked Sendable 
     var afterWindowCopyForTesting: (() -> Void)?
     #endif
 
-    init(configuration: Configuration = Configuration()) {
+    init(configuration: Configuration = Configuration(), minimumRawSamples: Int = 0) {
         var resolved = configuration
         if resolved.fftSize < 2 || !Self.isPowerOfTwo(resolved.fftSize) {
             resolved.fftSize = 2048
@@ -97,7 +101,7 @@ final class AudioSpectrumProcessor: AudioSpectrumAnalyzing, @unchecked Sendable 
         self.previousLeft = [Float](repeating: 0, count: AudioSpectrumFrame.binCount)
         self.previousRight = [Float](repeating: 0, count: AudioSpectrumFrame.binCount)
         self.bands = Self.logBands(configuration: resolved)
-        self.exchange = AudioSpectrumWindowExchange(windowSize: resolved.fftSize)
+        exchange = AudioSpectrumWindowExchange(windowSize: resolved.fftSize, minimumRawSamples: minimumRawSamples)
     }
 
     private static func logBands(configuration: Configuration) -> [Band] {
@@ -149,12 +153,12 @@ final class AudioSpectrumProcessor: AudioSpectrumAnalyzing, @unchecked Sendable 
     }
 
     func latestSamples(count: Int) -> (left: [Float], right: [Float], sampleRate: Float, totalSamples: Int)? {
-        guard count <= configuration.fftSize else { return nil }
-        var left = [Float](repeating: 0, count: configuration.fftSize)
-        var right = [Float](repeating: 0, count: configuration.fftSize)
+        guard (0 ... exchange.windowSize).contains(count) else { return nil }
+        var left = [Float](repeating: 0, count: count)
+        var right = [Float](repeating: 0, count: count)
         let cursor = exchange.copySealedWindow(into: &left, and: &right)
         guard cursor.totalSamples >= count else { return nil }
-        return (Array(left.suffix(count)), Array(right.suffix(count)), configuration.sampleRate, cursor.totalSamples)
+        return (left, right, configuration.sampleRate, cursor.totalSamples)
     }
 
     private func analyze() -> AudioSpectrumFrame? {
@@ -164,7 +168,7 @@ final class AudioSpectrumProcessor: AudioSpectrumAnalyzing, @unchecked Sendable 
         #endif
         // Drop this frame if the producer ran more than a full history past this window's start; smoothing state is untouched.
         let published = exchange.publishedCursor().totalSamples
-        guard published - (cursor.totalSamples - configuration.fftSize) <= exchange.historyCapacity else {
+        guard published - (cursor.totalSamples - configuration.fftSize) <= analysisHistoryCapacity else {
             return nil
         }
         updateSmoothingIfNeeded(hopSize: cursor.totalSamples - lastAnalyzedTotal)
@@ -182,7 +186,7 @@ final class AudioSpectrumProcessor: AudioSpectrumAnalyzing, @unchecked Sendable 
 
     private func updateSmoothingIfNeeded(hopSize: Int) {
         // Clamp the hop to the retained history: a hop of hundreds of thousands of samples drives both coefficients to ~0 — a spectrum pop on resume.
-        let clamped = Swift.min(hopSize, exchange.historyCapacity)
+        let clamped = Swift.min(hopSize, analysisHistoryCapacity)
         let hop = clamped > 0 ? clamped : configuration.fftSize
         guard hop != lastHopSize else { return }
         lastHopSize = hop

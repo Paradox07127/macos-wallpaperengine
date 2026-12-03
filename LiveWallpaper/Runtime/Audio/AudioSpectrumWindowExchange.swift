@@ -18,7 +18,7 @@ final class AudioSpectrumWindowExchange: @unchecked Sendable {
     }
 
     let windowSize: Int
-    /// Four windows: the hand-off itself needs one; the other three keep the hop clamp and drop thresholds the spectrum was tuned against unchanged.
+    /// Power-of-two ring capacity covering the window shared by all consumers.
     let historyCapacity: Int
 
     private let historyMask: Int
@@ -33,21 +33,24 @@ final class AudioSpectrumWindowExchange: @unchecked Sendable {
     var midCopyHookForTesting: (() -> Void)?
     #endif
 
-    init(windowSize: Int) {
+    init(windowSize: Int, minimumRawSamples: Int = 0) {
         precondition(windowSize > 0 && windowSize & (windowSize - 1) == 0)
-        let capacity = windowSize * 4
-        self.windowSize = windowSize
+        self.windowSize = max(windowSize, minimumRawSamples)
+        var capacity = windowSize * 4
+        while capacity < self.windowSize {
+            capacity *= 2
+        }
         self.historyCapacity = capacity
         self.historyMask = capacity - 1
 
         self.ringLeft = Self.makeZeroedBuffer(capacity)
         self.ringRight = Self.makeZeroedBuffer(capacity)
-        self.stageLeft = Self.makeZeroedBuffer(windowSize)
-        self.stageRight = Self.makeZeroedBuffer(windowSize)
+        stageLeft = Self.makeZeroedBuffer(self.windowSize)
+        stageRight = Self.makeZeroedBuffer(self.windowSize)
         self.sealed = OSAllocatedUnfairLock(
             uncheckedState: Sealed(
-                left: Self.makeZeroedBuffer(windowSize),
-                right: Self.makeZeroedBuffer(windowSize),
+                left: Self.makeZeroedBuffer(self.windowSize),
+                right: Self.makeZeroedBuffer(self.windowSize),
                 cursor: Cursor(totalSamples: 0, timestampNanos: 0)
             )
         )
@@ -157,7 +160,8 @@ final class AudioSpectrumWindowExchange: @unchecked Sendable {
     ) {
         target.withUnsafeMutableBufferPointer { buffer in
             guard let destination = buffer.baseAddress, let origin = source.baseAddress else { return }
-            destination.update(from: origin, count: min(buffer.count, source.count))
+            let count = min(buffer.count, source.count)
+            destination.update(from: origin + (source.count - count), count: count)
         }
     }
 }

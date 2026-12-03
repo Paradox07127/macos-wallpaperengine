@@ -130,8 +130,9 @@ public extension WPEParitySceneState {
             }
         }
         var lastLockFailure: WPEParityModelDataFailure?
-        var removals: [Int] = []
-        var materialUpdates: [Int] = []
+        var firstRemoval: Int?
+        var removalCount = 0
+        var materialUpdates: [(original: Int, compacted: Int)] = []
         var compacted = false
         var mutationFailure: (any Error)?
         do {
@@ -142,7 +143,8 @@ public extension WPEParitySceneState {
                     }
                     if value.remove {
                         guard index < model.shapes.count else { throw WPEParityModelDataFailure.safety("null shape exceeds existing shape range") }
-                        removals.append(index)
+                        firstRemoval = firstRemoval ?? index
+                        removalCount += 1
                         continue
                     }
                 }
@@ -158,7 +160,7 @@ public extension WPEParitySceneState {
                         throw WPEParityModelDataFailure.native(12)
                     }
                     model.shapes[index].material = material
-                    materialUpdates.append(index)
+                    materialUpdates.append((index, index - removalCount))
                     changed = true
                 }
                 var shape = model.shapes[index]
@@ -216,8 +218,16 @@ public extension WPEParitySceneState {
                 }
             }
             compacted = true
-            for index in removals.reversed() {
-                model.shapes.remove(at: index)
+            if var writeIndex = firstRemoval {
+                // Every surviving shape after the first deletion moves once, including an unpatched tail.
+                for readIndex in (writeIndex + 1) ..< model.shapes.count {
+                    if readIndex < patch.shapes.count, patch.shapes[readIndex].remove {
+                        continue
+                    }
+                    model.shapes[writeIndex] = model.shapes[readIndex]
+                    writeIndex += 1
+                }
+                model.shapes.removeLast(removalCount)
                 changed = true
             }
             if let lastLockFailure {
@@ -227,11 +237,8 @@ public extension WPEParitySceneState {
             mutationFailure = error
         }
         // 1401d6400's bVar11 tail observer runs even after a later field's terminal error. It is not a rollback.
-        for originalIndex in materialUpdates {
-            if compacted, removals.contains(originalIndex) {
-                continue
-            }
-            let index = originalIndex - (compacted ? removals.filter { $0 < originalIndex }.count : 0)
+        for update in materialUpdates {
+            let index = compacted ? update.compacted : update.original
             let shape = model.shapes[index]
             model.shapes[index].prepared = nil
             do {

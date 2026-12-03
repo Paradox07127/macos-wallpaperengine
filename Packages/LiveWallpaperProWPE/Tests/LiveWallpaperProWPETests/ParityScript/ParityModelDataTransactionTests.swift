@@ -3,6 +3,45 @@ import Foundation
 import XCTest
 
 final class ParityModelDataTransactionTests: XCTestCase {
+    func testDeferredRemovalsPreserveMaterialObserverIndicesAndUnpatchedTail() throws {
+        var shape = WPEParityModelDataShapePatch()
+        shape.vertices = Self.bytes([Float(0), 0, 0])
+        shape.vertexFormat = 1
+        shape.material = Data("original".utf8)
+        var removal = WPEParityModelDataShapePatch()
+        removal.remove = true
+        var update = WPEParityModelDataShapePatch()
+        update.material = Data("changed".utf8)
+        let document = try Self.document([])
+        for failsBeforeCompaction in [false, true] {
+            var state = WPEParitySceneState(document: document, hdr: false)
+            let token = try state.createModelData(.init(shapes: Array(repeating: shape, count: 5), bounds: nil)) { _, _ in nil }
+            var patches = [removal, update, removal, update]
+            if failsBeforeCompaction {
+                patches += [.init(), removal]
+            }
+            var observed: [Int] = []
+            do {
+                try state.updateModelData(token, patch: .init(shapes: patches, bounds: nil), replacing: true) { _, mutation in
+                    if case let .material(_, index) = mutation {
+                        observed.append(index)
+                    }
+                    return nil
+                }
+                XCTAssertFalse(failsBeforeCompaction)
+            } catch {
+                guard failsBeforeCompaction else { throw error }
+                XCTAssertEqual(error as? WPEParityModelDataFailure, .safety("null shape exceeds existing shape range"))
+            }
+            XCTAssertEqual(observed, failsBeforeCompaction ? [1, 3] : [0, 1])
+            let materials = try XCTUnwrap(state.modelData(token)).shapes.map(\.material)
+            let expected = failsBeforeCompaction
+                ? ["original", "changed", "original", "changed", "original"]
+                : ["changed", "changed", "original"]
+            XCTAssertEqual(materials, expected.map { Data($0.utf8) })
+        }
+    }
+
     /// CPU ownership only: a prepared marker stands for an immutable resource version. Actual Metal allocation,
     /// submitted readers, pixels and buffer retirement require the app's product guard.
     func testMaterialObserverKeepsErrorPrefixAndParsedAppendPreservesRetiredSlots() throws {

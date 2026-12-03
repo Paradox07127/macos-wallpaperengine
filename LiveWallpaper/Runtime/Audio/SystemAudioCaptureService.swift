@@ -2,6 +2,7 @@
 import CoreAudio
 import Foundation
 import LiveWallpaperCore
+import LiveWallpaperProWPE
 
 /// App-wide Core Audio process-tap → spectrum processor → shared broker (WPE-style loopback).
 /// Main-thread lifecycle; IOProc is allocation-free steady-state on a dedicated queue.
@@ -145,9 +146,7 @@ final class SystemAudioCaptureService: @unchecked Sendable {
         }
         aggregateID = newAggregateID
 
-        let processor = AudioSpectrumProcessor(
-            configuration: AudioSpectrumProcessor.Configuration(sampleRate: Float(asbd.mSampleRate))
-        )
+        let processor = AudioSpectrumProcessor(captureSampleRate: asbd.mSampleRate)
         let ioContext = IOContext(processor: processor)
         context = ioContext
         broker.attachAnalyzer(processor)
@@ -402,6 +401,12 @@ final class SystemAudioCaptureService: @unchecked Sendable {
         var address = Self.tapFormatAddress
         var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
         return AudioObjectGetPropertyData(tap, &address, 0, nil, &size, &asbd)
+    }
+}
+extension AudioSpectrumProcessor {
+    convenience init(captureSampleRate: Double) {
+        self.init(configuration: .init(sampleRate: Float(captureSampleRate)),
+                  minimumRawSamples: WPEParityAudioProvider.sampleWindow(for: captureSampleRate).frameSamples)
     }
 }
 #endif

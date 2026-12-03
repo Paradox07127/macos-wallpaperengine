@@ -165,7 +165,8 @@ public final class WPEParityPropertyAnimation {
                                      back: -first.front, front: -first.back, step: first.step))
             }
             guard !keys.isEmpty else { caches = []; break }
-            caches.append((0 ... length).map { Self.sample(frame: $0, keys: keys) })
+            var upperKey = 1
+            caches.append((0 ... length).map { Self.sample(frame: $0, keys: keys, upperKey: &upperKey) })
         }
         samples = caches
         var parsedEvents: [Event] = []
@@ -302,7 +303,7 @@ public final class WPEParityPropertyAnimation {
         return SIMD2(number(raw?["x"]) ?? 0, number(raw?["y"]) ?? 0)
     }
 
-    private static func sample(frame: Int, keys: [Keyframe]) -> Float {
+    private static func sample(frame: Int, keys: [Keyframe], upperKey: inout Int) -> Float {
         guard let first = keys.first, let last = keys.last else { return 0 }
         if frame <= first.frame {
             return first.value
@@ -310,37 +311,37 @@ public final class WPEParityPropertyAnimation {
         if frame >= last.frame {
             return last.value
         }
-        for index in 1 ..< keys.count {
-            let b = keys[index]
-            guard frame <= b.frame else { continue }
-            let a = keys[index - 1]
-            if frame == b.frame {
-                return b.value
-            }
-            if b.step {
-                return a.value
-            }
-            let halfSpan = 0.5 * (Float(b.frame) - Float(a.frame))
-            let x = SIMD4(Float(a.frame), Float(a.frame) + halfSpan * a.front.x,
-                          Float(b.frame) + halfSpan * b.back.x, Float(b.frame))
-            let y = SIMD4(a.value, a.value + a.front.y, b.value + b.back.y, b.value)
-            var u: Float = 0
-            var step: Float = 0.4995
-            for _ in 0 ..< 1000 {
-                let position = cubic(x, u)
-                if abs(position - Float(frame)) < 0.01 {
-                    break
-                }
-                if position > Float(frame) {
-                    u -= step
-                } else {
-                    u += step
-                }
-                step *= 0.5
-            }
-            return cubic(y, min(1, max(0, u)))
+        // The cache is built in frame order. The endpoint checks also handle the synthetic wrap key.
+        while frame > keys[upperKey].frame {
+            upperKey += 1
         }
-        return last.value
+        let a = keys[upperKey - 1]
+        let b = keys[upperKey]
+        if frame == b.frame {
+            return b.value
+        }
+        if b.step {
+            return a.value
+        }
+        let halfSpan = 0.5 * (Float(b.frame) - Float(a.frame))
+        let x = SIMD4(Float(a.frame), Float(a.frame) + halfSpan * a.front.x,
+                      Float(b.frame) + halfSpan * b.back.x, Float(b.frame))
+        let y = SIMD4(a.value, a.value + a.front.y, b.value + b.back.y, b.value)
+        var u: Float = 0
+        var step: Float = 0.4995
+        for _ in 0 ..< 1000 {
+            let position = cubic(x, u)
+            if abs(position - Float(frame)) < 0.01 {
+                break
+            }
+            if position > Float(frame) {
+                u -= step
+            } else {
+                u += step
+            }
+            step *= 0.5
+        }
+        return cubic(y, min(1, max(0, u)))
     }
 
     private static func cubic(_ points: SIMD4<Float>, _ u: Float) -> Float {

@@ -239,6 +239,32 @@ struct WPESoundRuntimeTests {
         runtime.stop()
     }
 
+    @Test("Scene sound schedules Ogg audio stored under an MP3 filename")
+    func schedulesMislabeledOgg() throws {
+        // 40 ms of synthetic mono silence, encoded as Ogg Opus.
+        let silence = try #require(Data(base64Encoded: """
+        T2dnUwACAAAAAAAAAAAuZ5AcAAAAAOOvOAABE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAA
+        AAAAAAAAAC5nkBwBAAAAhbF2dQEuT3B1c1RhZ3MGAAAAZmZtcGVnAQAAABQAAABlbmNvZGVy
+        PUxhdmMgbGlib3B1c09nZ1MABLgIAAAAAAAALmeQHAIAAABV1D2ZAw4QD2gL5ME27MWNjElI
+        QmzQaAfJcifhROpV8fDA0TIpMGgHyXnIyVfAohIj+lkgcA==
+        """, options: .ignoreUnknownCharacters))
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WPESoundOgg-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try silence.write(to: root.appendingPathComponent("sound.mp3"))
+        let runtime = WPESoundRuntime(resolver: WPEMultiRootResourceResolver(primaryRootURL: root, dependencyMounts: []))
+        defer { runtime.stop() }
+        let sound = WPESceneSoundObject(
+            id: "ogg", name: "Sound", soundRelativePaths: ["sound.mp3"],
+            volume: 1, playbackMode: "single", startSilent: true
+        )
+
+        #expect(runtime.prepare(sounds: [sound]) == 1)
+        let track = try #require(runtime.debugTrackSnapshots().first)
+        #expect(track.scheduledSegmentCount == 1)
+    }
+
     @Test("prepare streams a tiny WAV and retains all authored paths for scheduling")
     func prepareStreamsTinyWAVMultiPath() throws {
         let root = FileManager.default.temporaryDirectory
