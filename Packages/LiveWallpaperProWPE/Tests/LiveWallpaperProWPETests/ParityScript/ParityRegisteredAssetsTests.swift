@@ -40,10 +40,10 @@ final class ParityRegisteredAssetsTests: XCTestCase {
                      "materials/\u{1f600}.json", "materials/\u{fffd}-high-\u{fffd}.json"]
         let pathBytes = paths.map { Data($0.utf8) }
         let reads = OSAllocatedUnfairLock(initialState: [String]())
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             reads.withLock { $0.append(path) }
             return path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
             assets: assets, canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64)
         ))
