@@ -668,7 +668,9 @@ struct SystemWallpaperPreparationTests {
 private struct PreparationSceneFixture {
     let root: URL
     /// The script engine reads baseclasses.js from the engine assets only.
-    var engineRoot: URL { root.appendingPathComponent("engine") }
+    var engineRoot: URL {
+        root.appendingPathComponent("engine")
+    }
     let descriptor: SceneDescriptor
 
     func cleanup() {
