@@ -673,6 +673,9 @@ public final class WPEParityScriptEngine {
                 }
             }
         }
+        if wasDown, !input.leftDown {
+            clickShortcutAvailable = false
+        }
         wasDown = input.leftDown
     }
 

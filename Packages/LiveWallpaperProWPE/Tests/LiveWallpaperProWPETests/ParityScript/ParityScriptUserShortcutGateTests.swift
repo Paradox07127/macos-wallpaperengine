@@ -139,6 +139,21 @@ final class ParityScriptUserShortcutGateTests: XCTestCase {
         }, engine.exceptions.joined(separator: "\n"))
     }
 
+    func testReleasingTheButtonWithdrawsAnUnusedShortcutQuota() throws {
+        var launches: [String] = []
+        let (engine, original) = try engine("""
+        export function cursorClick() { engine.openUserShortcut('late'); }
+        """, openUserShortcut: { launches.append($0); return true })
+        var state = original
+        try engine.start(state: &state)
+
+        engine.cursor([], input: .init(leftDown: true), state: &state)
+        engine.cursor([], input: .init(), state: &state)
+        engine.cursor([.init(event: .cursorClick, id: "1")], input: .init(), state: &state)
+
+        XCTAssertEqual(launches, [], "a callback after the release frame still opened a shortcut")
+    }
+
     private func baseClasses() throws -> Data {
         try Data(contentsOf: fixtureDirectory().appendingPathComponent("baseclasses.js"))
     }
