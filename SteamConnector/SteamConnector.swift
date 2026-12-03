@@ -866,13 +866,20 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         let reportsRoot = URL(fileURLWithPath: SteamConnectorEnvironmentProbe.posixHomeDirectory(), isDirectory: true)
             .appendingPathComponent("Library/Logs/DiagnosticReports", isDirectory: true)
         let cutoff = Date().addingTimeInterval(-14 * 24 * 60 * 60)
-        let summaries = [reportsRoot, reportsRoot.appendingPathComponent("Retired", isDirectory: true)]
-            .flatMap { folder in
-                // `Retired` exists only once macOS has rotated reports into it.
-                (try? FileManager.default.contentsOfDirectory(
-                    at: folder, includingPropertiesForKeys: [.contentModificationDateKey]
-                )) ?? []
+        var files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: reportsRoot, includingPropertiesForKeys: [.contentModificationDateKey])
+            // macOS creates Retired when it first rotates reports.
+            if let retired = files.first(where: { $0.lastPathComponent == "Retired" }) {
+                files += try FileManager.default.contentsOfDirectory(at: retired, includingPropertiesForKeys: [.contentModificationDateKey])
             }
+        } catch CocoaError.fileReadNoSuchFile {
+            files = []
+        } catch {
+            reply((try? JSONEncoder().encode(error.localizedDescription)) ?? Data())
+            return
+        }
+        let candidates = files
             .filter { $0.lastPathComponent.hasPrefix("SteamConnector-") && $0.pathExtension == "ips" }
             .compactMap { url -> (url: URL, date: Date)? in
                 guard let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
@@ -880,10 +887,15 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 return (url, date)
             }
             .sorted { $0.date > $1.date }
-            .prefix(3)
-            .compactMap { report in
-                (try? String(contentsOf: report.url, encoding: .utf8)).flatMap(SteamConnectorCrashSummary.parse(ipsText:))
+        var summaries: [SteamConnectorCrashSummary] = []
+        for report in candidates {
+            guard let text = try? String(contentsOf: report.url, encoding: .utf8),
+                  let summary = SteamConnectorCrashSummary.parse(ipsText: text) else { continue }
+            summaries.append(summary)
+            if summaries.count == 3 {
+                break
             }
+        }
         reply((try? JSONEncoder().encode(summaries)) ?? Data())
     }
 

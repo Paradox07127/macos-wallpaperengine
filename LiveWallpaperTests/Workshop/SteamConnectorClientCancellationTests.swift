@@ -405,7 +405,8 @@ struct SteamConnectorClientCancellationTests {
             scratch.defaults.removePersistentDomain(forName: scratch.name)
         }
 
-        #expect(await SteamConnectorClient.discoverAccounts().isEmpty)
+        let accounts = try? await SteamConnectorClient.discoverAccounts().get()
+        #expect(accounts == nil)
         #expect(delegate.connector.invoked.withLock { $0 })
         let failure = try #require(SteamConnectorClient.recentFailures.last { $0.call == "discoverAccounts()" })
         // The listener dropping the peer is what a crashed service looks like from the client side.
@@ -448,7 +449,8 @@ struct SteamConnectorClientCancellationTests {
         let dropping = Delegate(droppedRequests: .max)
         let droppingListener = listen(dropping)
         defer { droppingListener.invalidate() }
-        #expect(await SteamConnectorClient.discoverAccounts().isEmpty)
+        let accounts = try? await SteamConnectorClient.discoverAccounts().get()
+        #expect(accounts == nil)
         try #require(SteamConnectorClient.recentFailures.last?.kind == .interrupted)
 
         let garbled = Delegate()

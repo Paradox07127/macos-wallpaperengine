@@ -165,7 +165,7 @@ protocol SteamConnectorProtocol {
     func terminateActiveSteamCMDForHostExit(with reply: @escaping @Sendable (Data) -> Void)
 
     /// The connector's own crash reports from the last 14 days, newest first, at most 3.
-    /// Replies with a JSON-encoded `[SteamConnectorCrashSummary]`.
+    /// Replies with a JSON array of summaries, or a JSON string with the directory read error.
     func recentCrashReports(with reply: @escaping @Sendable (Data) -> Void)
 }
 

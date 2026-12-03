@@ -198,16 +198,19 @@ final class WorkshopDownloadCoordinator {
         settings: SettingsManager = .shared,
         toasts: WorkshopToastCenter = .shared,
         historyDefaults: UserDefaults? = nil,
-        cancelSteamCMD: @escaping @MainActor (UUID) async -> Void = {
-            _ = await SteamConnectorClient.cancelActiveSteamCMD(operationID: $0.uuidString)
-        },
+        cancelSteamCMD: (@MainActor (UUID) async -> Void)? = nil,
         afterSteamCMDRun: @escaping @MainActor () async -> Void = {}
     ) {
         self.importService = importService
         self.repositoryCoordinator = repositoryCoordinator
         self.settings = settings
         self.toasts = toasts
-        self.cancelSteamCMD = cancelSteamCMD
+        self.cancelSteamCMD = cancelSteamCMD ?? { attempt in
+            if case let .failure(failure) = await SteamConnectorClient.cancelActiveSteamCMD(operationID: attempt.uuidString) {
+                toasts.post(headline: String(localized: "Steam connection", bundle: .appLanguage),
+                            title: "", message: failure.userFacingReason, isSuccess: false)
+            }
+        }
         self.afterSteamCMDRun = afterSteamCMDRun
         self.historyDefaults = historyDefaults
         if let data = historyDefaults?.data(forKey: Self.failedHistoryKey),

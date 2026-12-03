@@ -33,6 +33,7 @@ final class WorkshopSetupController {
     private func beginBinaryDetection() { detectionsInFlight += 1 }
     private func endBinaryDetection() { detectionsInFlight = max(0, detectionsInFlight - 1) }
     private(set) var discoveredAccounts: [SteamAccountSummary] = []
+    private var accountDiscoveryError: String?
     /// Where the connector says Steam already lives. Display only: the sandbox
     /// still needs a user-confirmed panel before it may read anything there.
     private(set) var scannedLibraryPath: String?
@@ -240,10 +241,14 @@ final class WorkshopSetupController {
     func forgetManualBinary() async {
         beginSetupAction()
         beginBinaryDetection()
-        await SteamConnectorClient.clearManualSteamCMDBinary()
+        defer { endBinaryDetection() }
+        let result = await SteamConnectorClient.clearManualSteamCMDBinary()
+        guard case let .success(binding) = result, binding.isBound else {
+            setupError = Self.manualBindFailureMessage(for: result)
+            return
+        }
         hasManualBinding = false
         let found = await doctor.autoDetectBinary()
-        endBinaryDetection()
         if !found { doctor.unbindBinary() }
     }
 
@@ -342,7 +347,7 @@ final class WorkshopSetupController {
 
     var accountDetail: String {
         guard let username = doctor.username else {
-            return discoveredAccounts.isEmpty
+            return accountDiscoveryError == nil && discoveredAccounts.isEmpty
                 ? String(localized: "No Steam sign-in found on this Mac", bundle: .appLanguage, comment: "Steam account step detail when config.vdf lists no accounts.")
                 : String(localized: "No account selected", bundle: .appLanguage, comment: "Steam account step detail when no account is chosen.")
         }
@@ -351,9 +356,19 @@ final class WorkshopSetupController {
 
     /// Accounts from Steam `config.vdf` via the connector (sandbox cannot read that file).
     func loadAccounts() async {
-        discoveredAccounts = await SteamConnectorClient.discoverAccounts()
-        if doctor.username == nil, discoveredAccounts.count == 1 {
-            selectAccount(discoveredAccounts[0])
+        switch await SteamConnectorClient.discoverAccounts() {
+        case let .success(accounts):
+            if let accountDiscoveryError, setupError == accountDiscoveryError {
+                setupError = nil
+            }
+            accountDiscoveryError = nil
+            discoveredAccounts = accounts
+            if doctor.username == nil, accounts.count == 1 {
+                selectAccount(accounts[0])
+            }
+        case let .failure(failure):
+            accountDiscoveryError = failure.userFacingReason
+            setupError = accountDiscoveryError
         }
     }
 

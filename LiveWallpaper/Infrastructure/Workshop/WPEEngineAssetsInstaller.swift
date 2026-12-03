@@ -158,10 +158,18 @@ final class WPEEngineAssetsInstaller {
         task?.cancel()
         task = nil
         // Task.cancel only stops the app-side wait; the SteamCMD child keeps running and holds its serial queue. Scoped to this attempt's id so a late cancel cannot kill the retry.
-        if let cancelled = currentAttempt {
-            Task { await SteamConnectorClient.cancelActiveSteamCMD(operationID: cancelled.uuidString) }
+        if isBusy, let cancelled = currentAttempt {
+            let cancellation = UUID()
+            currentAttempt = cancellation
+            Task {
+                let result = await SteamConnectorClient.cancelActiveSteamCMD(operationID: cancelled.uuidString)
+                guard currentAttempt == cancellation else { return }
+                currentAttempt = nil
+                if case let .failure(failure) = result {
+                    fail(failure.userFacingReason, headline: String(localized: "Steam connection", bundle: .appLanguage))
+                }
+            }
         }
-        currentAttempt = nil
         progress = nil
         progressBytes = nil
         if isBusy {
@@ -190,6 +198,7 @@ final class WPEEngineAssetsInstaller {
         attempt: UUID,
         install: @Sendable (String, String, String, @escaping @Sendable (SteamOperationProgress) -> Void) async -> Result<SteamEngineAssetsResult, SteamConnectorFailure>
     ) async {
+        guard currentAttempt == attempt else { return }
         // A first download adopts an install already on disk; an Update must run SteamCMD.
         if !hasManagedInstall, adoptExistingInstallIfPresent(doctor: doctor, attempt: attempt) {
             return

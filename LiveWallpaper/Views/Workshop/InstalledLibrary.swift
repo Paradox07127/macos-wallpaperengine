@@ -54,8 +54,7 @@ final class InstalledLibraryModel {
         /// True while a download or update of this id is in flight.
         let isMutating: @MainActor (String) -> Bool
         /// Real removal from the shared Steam repository, performed by the connector —
-        /// the app holds no write access. Throws when the mutation gate refuses, which
-        /// must abort the delete instead of being folded into "nothing was freed".
+        /// the app holds no write access. A refused mutation gate or a failed connector call aborts the delete.
         let deleteSharedRepositoryItem: @MainActor (WPEOrigin) async throws -> SteamDeleteResult?
     }
 
@@ -168,7 +167,7 @@ final class InstalledLibraryModel {
                 let shouldPublish = canPublishDelete(ticket)
                 finishDelete(ticket)
                 if shouldPublish {
-                    errorMessage = Self.itemIsMutatingMessage
+                    errorMessage = (error as? SteamConnectorFailure)?.userFacingReason ?? Self.itemIsMutatingMessage
                 }
                 return
             }

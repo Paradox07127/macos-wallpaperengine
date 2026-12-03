@@ -3,8 +3,7 @@ import os
 import Security
 
 class ServiceDelegate: NSObject, NSXPCListenerDelegate {
-    /// nil when no requirement could be built; every connection is then refused for the process's lifetime.
-    private static let callerRequirement: String? = {
+    private static var callerRequirement: String? {
         let log = Logger(subsystem: "com.loomscreen.pro.SteamConnector", category: "connection")
         let hostURL = Bundle.main.bundleURL.resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -56,7 +55,7 @@ class ServiceDelegate: NSObject, NSXPCListenerDelegate {
         }
         log.info("Caller requirement \(mode, privacy: .public): \(requirement, privacy: .public)")
         return requirement
-    }()
+    }
 
     func listener(_: NSXPCListener, shouldAcceptNewConnection newConnection: NSXPCConnection) -> Bool {
         guard let callerRequirement = Self.callerRequirement else { return false }

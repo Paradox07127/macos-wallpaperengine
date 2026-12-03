@@ -18,6 +18,7 @@ struct SteamConnectorFailure: Error, Equatable, Sendable {
         case invalid(hostSignatureStatus: OSStatus)
         /// The connector replied, but with data this build cannot decode.
         case undecodable
+        case crashReportDirectoryUnreadable(String)
         case other
 
         var label: String {
@@ -27,6 +28,7 @@ struct SteamConnectorFailure: Error, Equatable, Sendable {
             case .interrupted: "interrupted"
             case let .invalid(status): "invalid(hostSignatureStatus=\(status))"
             case .undecodable: "undecodable"
+            case .crashReportDirectoryUnreadable: "crashReportDirectoryUnreadable"
             case .other: "other"
             }
         }
@@ -45,6 +47,8 @@ struct SteamConnectorFailure: Error, Equatable, Sendable {
             String(localized: "The request was cancelled before Loomscreen's Steam connector replied.", bundle: .appLanguage, comment: "Steam connector failure when the caller cancelled the request before a reply arrived.")
         case .undecodable:
             String(localized: "Loomscreen's Steam connector sent a reply this version of Loomscreen can't read. Download Loomscreen again and reinstall it.", bundle: .appLanguage, comment: "Steam connector failure when the XPC reply could not be decoded, usually a mismatched app and connector build.")
+        case let .crashReportDirectoryUnreadable(reason):
+            reason
         case .interrupted:
             String(localized: "Loomscreen's Steam connector quit unexpectedly while handling the request (XPC error 4097). Try again. If it keeps happening, use Copy reports under Diagnostics and send the result to the developer.", bundle: .appLanguage, comment: "Steam connector failure when the XPC service process exited mid-request.")
         case let .invalid(status) where status != errSecSuccess:
@@ -63,11 +67,11 @@ struct SteamConnectorFailure: Error, Equatable, Sendable {
 enum SteamConnectorClient {
     private static let serviceName = "com.loomscreen.pro.SteamConnector"
 
-    static func discoverAccounts() async -> [SteamAccountSummary] {
+    static func discoverAccounts() async -> Result<[SteamAccountSummary], SteamConnectorFailure> {
         let reply = await call(retryOnInterrupt: true) { connector, reply in
             connector.discoverAccounts(with: reply)
         }
-        return (try? decode([SteamAccountSummary].self, reply).get()) ?? []
+        return decode([SteamAccountSummary].self, reply)
     }
 
     static func probeCachedLogin(accountName: String) async -> Result<SteamCachedLoginResult, SteamConnectorFailure> {
@@ -91,12 +95,11 @@ enum SteamConnectorClient {
         return decode(SteamCMDManualBindResult.self, reply)
     }
 
-    @discardableResult
-    static func clearManualSteamCMDBinary() async -> SteamCMDManualBindResult? {
+    static func clearManualSteamCMDBinary() async -> Result<SteamCMDManualBindResult, SteamConnectorFailure> {
         let reply = await call { connector, reply in
             connector.clearManualSteamCMDBinary(with: reply)
         }
-        return try? decode(SteamCMDManualBindResult.self, reply).get()
+        return decode(SteamCMDManualBindResult.self, reply)
     }
 
     /// The Mach-O the connector would execute, resolved from its own candidate
@@ -228,20 +231,19 @@ enum SteamConnectorClient {
         return decode(SteamSubscribedItemsResult.self, reply)
     }
 
-    static func deleteWorkshopItem(workshopID: String, libraryPath: String) async -> SteamDeleteResult? {
+    static func deleteWorkshopItem(workshopID: String, libraryPath: String) async throws(SteamConnectorFailure) -> SteamDeleteResult {
         let reply = await call { connector, reply in
             connector.deleteWorkshopItem(workshopID: workshopID, libraryPath: libraryPath, with: reply)
         }
-        return try? decode(SteamDeleteResult.self, reply).get()
+        return try decode(SteamDeleteResult.self, reply).get()
     }
 
-    /// true = something was signalled; false = a different operation (or none) holds the queue; nil = connector unreachable.
-    @discardableResult
-    static func cancelActiveSteamCMD(operationID: String) async -> Bool? {
+    /// A successful reply says whether this operation still had a child or queued job to cancel.
+    static func cancelActiveSteamCMD(operationID: String) async -> Result<Bool, SteamConnectorFailure> {
         let reply = await call { connector, reply in
             connector.cancelActiveSteamCMD(operationID: operationID, with: reply)
         }
-        return try? decode(Bool.self, reply).get()
+        return decode(Bool.self, reply)
     }
 
     static func latestWallpaperEngineBuildID(operationID: String) async -> Result<SteamEngineBuildLookup, SteamConnectorFailure> {
@@ -255,10 +257,14 @@ enum SteamConnectorClient {
         }
     }
 
-    /// nil means the connector was unreachable.
+    /// nil when collection failed or the connector could not deliver a usable reply.
     static func recentCrashReports() async -> [SteamConnectorCrashSummary]? {
         let reply = await call(timeout: 5, retryOnInterrupt: true) { connector, reply in
             connector.recentCrashReports(with: reply)
+        }
+        if case let .success(data) = reply, let reason = try? JSONDecoder().decode(String.self, from: data) {
+            _ = recordFailure(CallFailure(cause: .crashReportDirectoryUnreadable(reason)), call: #function)
+            return nil
         }
         return try? decode([SteamConnectorCrashSummary].self, reply).get()
     }
@@ -286,6 +292,7 @@ enum SteamConnectorClient {
             case timedOut(Int)
             case transport
             case undecodable
+            case crashReportDirectoryUnreadable(String)
         }
 
         let cause: Cause
@@ -311,6 +318,7 @@ enum SteamConnectorClient {
         case .cancelled: kind = .cancelled
         case let .timedOut(seconds): kind = .timedOut(seconds: seconds)
         case .undecodable: kind = .undecodable
+        case let .crashReportDirectoryUnreadable(reason): kind = .crashReportDirectoryUnreadable(reason)
         case .transport where error?.domain == NSCocoaErrorDomain && error?.code == NSXPCConnectionInterrupted:
             // A connector that refuses this app's broken signature reads as 4097 here, not 4099.
             let status = hostSignatureStatus()

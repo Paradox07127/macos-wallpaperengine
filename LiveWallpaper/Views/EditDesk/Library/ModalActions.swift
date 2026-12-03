@@ -139,7 +139,7 @@ final class ModalActions {
                           let workshopID = InstalledLibraryModel.repositoryDeletionItemID(for: origin, steamRoot: steamRoot)
                     else { return nil }
                     return try await WorkshopRepositoryCoordinator.shared.withExclusiveMutation(workshopID: workshopID) {
-                        await SteamConnectorClient.deleteWorkshopItem(
+                        try await SteamConnectorClient.deleteWorkshopItem(
                             workshopID: workshopID, libraryPath: steamRoot.path(percentEncoded: false)
                         )
                     }
