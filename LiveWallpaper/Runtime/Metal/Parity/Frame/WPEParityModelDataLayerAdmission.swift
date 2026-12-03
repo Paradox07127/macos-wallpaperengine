@@ -8,6 +8,9 @@ import Metal
 
 /// Admission into the existing canonical State and frame planner. This type owns no layers or model table.
 enum WPEParityModelDataLayerAdmission {
+    /// Owned-copy budget for all buffers one createModelData/update call converts; it is not tracked across calls.
+    static let maximumScriptBufferBytes = 268_435_456
+
     static func provider(
         plan: WPEParityFramePlan, device: MTLDevice,
         admitShape: @escaping (WPEParitySceneModelData.Shape, WPEParityModelDataMutation)
@@ -15,7 +18,7 @@ enum WPEParityModelDataLayerAdmission {
     ) -> WPEParityScriptModelDataProvider {
         WPEParityScriptModelDataProvider(
             // Same cap as the MDL mesh count: a script can declare length 2^32-1, which the converter would reserve.
-            maximumArrayEntries: 4096, maximumBufferBytes: Int.max,
+            maximumArrayEntries: 4096, maximumBufferBytes: maximumScriptBufferBytes,
             maximumSingleBufferBytes: device.maxBufferLength,
             // Get-or-load by path with no registration lookup (14018c720.c:323-333).
             resolveMaterial: { value, _ in

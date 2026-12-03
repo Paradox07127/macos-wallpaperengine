@@ -10,14 +10,37 @@ final class WPEParitySceneScript {
     /// SceneScript storage lives for this scene only and writes no disk state; pass the same instance through a
     /// resize/replan.
     final class Storage {
+        /// Wallpaper Engine's documented per-wallpaper localStorage limit, over both locations' keys and values.
+        static let quotaBytes = 102_400
         private var values = [[String: String](), [String: String]()]
+        private var usedBytes = 0
 
         var provider: WPEParityScriptEngine.Storage {
             WPEParityScriptEngine.Storage(
                 get: { [self] key, location in values[Self.index(location)][key] },
-                set: { [self] key, text, location in values[Self.index(location)][key] = text },
-                delete: { [self] key, location in values[Self.index(location)].removeValue(forKey: key) != nil },
-                clear: { [self] location in values[Self.index(location)].removeAll(); return true }
+                set: { [self] key, text, location in
+                    let index = Self.index(location)
+                    let previous = values[index][key].map { key.utf8.count + $0.utf8.count } ?? 0
+                    let used = usedBytes - previous + key.utf8.count + text.utf8.count
+                    guard used <= Self.quotaBytes else {
+                        Logger.repeatedWarning("SceneScript: localStorage write of \(key) exceeds the 100 KB quota",
+                                               source: .sceneScript, category: .wpeRender)
+                        return
+                    }
+                    values[index][key] = text
+                    usedBytes = used
+                },
+                delete: { [self] key, location in
+                    guard let text = values[Self.index(location)].removeValue(forKey: key) else { return false }
+                    usedBytes -= key.utf8.count + text.utf8.count
+                    return true
+                },
+                clear: { [self] location in
+                    let index = Self.index(location)
+                    usedBytes -= values[index].reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
+                    values[index].removeAll()
+                    return true
+                }
             )
         }
 
