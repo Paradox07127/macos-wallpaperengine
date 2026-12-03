@@ -41,6 +41,8 @@ public struct ScreenConfiguration: Codable, Equatable, Sendable {
     public var playlistAutoAdvance = true
     /// Only automatic advances stop at the last entry when off; Next and Previous always wrap.
     public var playlistLoops = true
+    /// On = switch at local times that are whole multiples of the interval, counted from midnight.
+    public var playlistAlignsToClock = false
     public var playlistCursorIndex: Int?
     /// Starred primary index in the visible list; nil = legacy pin at 0.
     public var playlistPrimaryIndex: Int?
@@ -86,6 +88,7 @@ public struct ScreenConfiguration: Codable, Equatable, Sendable {
         case playlistRotationMinutes
         case playlistAutoAdvance
         case playlistLoops
+        case playlistAlignsToClock
         case playlistCursorIndex
         case playlistPrimaryIndex
         case setAsLockScreen
@@ -297,6 +300,7 @@ public struct ScreenConfiguration: Codable, Equatable, Sendable {
             savedSceneDescriptor = descriptor
         }
         playlistLoops = try c.decodeIfPresent(Bool.self, forKey: .playlistLoops) ?? true
+        playlistAlignsToClock = try c.decodeIfPresent(Bool.self, forKey: .playlistAlignsToClock) ?? false
         // Without the key, a list of two or more with no interval was manual. Runs last: older video lists exist only in the bookmark fields.
         playlistAutoAdvance = try c.decodeIfPresent(Bool.self, forKey: .playlistAutoAdvance)
             ?? ((playlistRotationMinutes ?? 0) > 0 || effectiveWallpaperQueue.count < 2)
@@ -336,6 +340,7 @@ public struct ScreenConfiguration: Codable, Equatable, Sendable {
         try c.encodeIfPresent(playlistRotationMinutes, forKey: .playlistRotationMinutes)
         try c.encode(playlistAutoAdvance, forKey: .playlistAutoAdvance)
         try c.encode(playlistLoops, forKey: .playlistLoops)
+        try c.encode(playlistAlignsToClock, forKey: .playlistAlignsToClock)
         try c.encodeIfPresent(playlistCursorIndex, forKey: .playlistCursorIndex)
         try c.encodeIfPresent(playlistPrimaryIndex, forKey: .playlistPrimaryIndex)
         try c.encode(setAsLockScreen, forKey: .setAsLockScreen)

@@ -13,17 +13,26 @@ final class WallpaperAutomationCoordinator {
     @ObservationIgnored private let tickStreamFactory: (() -> AsyncStream<Date>)?
     /// Manual-apply times per screen, folded into the task's rotation clock on the next tick.
     @ObservationIgnored private var pendingRotationResets: [CGDirectDisplayID: Date] = [:]
-    private typealias RotationSetting = (mode: WallpaperMode, minutes: Int)
+    private typealias RotationSetting = (mode: WallpaperMode, minutes: Int, alignsToClock: Bool)
     @ObservationIgnored private var lastRotation: [CGDirectDisplayID: Date] = [:]
     @ObservationIgnored private var rotationSettings: [CGDirectDisplayID: RotationSetting] = [:]
-    /// Countdown already elapsed per screen when the user went absent; the next task resumes from it. Any `stop()` drops it.
-    @ObservationIgnored private var frozenRotations: [CGDirectDisplayID: (setting: RotationSetting, elapsed: TimeInterval)] = [:]
+    /// Each screen's rotation clock base and the moment the user went absent; the next task resumes from it. Any `stop()` drops it.
+    @ObservationIgnored private var frozenRotations: [CGDirectDisplayID: (setting: RotationSetting, base: Date, frozenAt: Date)] = [:]
+    @ObservationIgnored private let calendar: @MainActor () -> Calendar
     #if DEBUG
     private(set) var taskStartCountForTesting = 0
     #endif
 
-    init(tickStreamFactory: (() -> AsyncStream<Date>)? = nil) {
+    init(
+        tickStreamFactory: (() -> AsyncStream<Date>)? = nil,
+        calendar: @MainActor @escaping () -> Calendar = {
+            var calendar = Calendar.current
+            calendar.timeZone = .current
+            return calendar
+        }
+    ) {
         self.tickStreamFactory = tickStreamFactory
+        self.calendar = calendar
     }
 
     #if DEBUG
@@ -82,6 +91,7 @@ final class WallpaperAutomationCoordinator {
         frozenRotations = [:]
 
         let generation = taskGeneration
+        let calendarProvider = calendar
         #if DEBUG
         taskStartCountForTesting += 1
         #endif
@@ -95,8 +105,10 @@ final class WallpaperAutomationCoordinator {
             var carried = frozen
             func clockBase(for screenID: CGDirectDisplayID, at time: Date, _ setting: RotationSetting) -> Date {
                 guard let frozen = carried.removeValue(forKey: screenID), frozen.setting == setting else { return time }
-                return time.addingTimeInterval(-frozen.elapsed)
+                // An aligned clock keeps its absolute base, so a moment passed while absent fires once on return.
+                return setting.alignsToClock ? frozen.base : time.addingTimeInterval(frozen.base.timeIntervalSince(frozen.frozenAt))
             }
+            var timeZone = calendarProvider().timeZone
 
             // Real time starts at enable/resume, rather than one minute after the first tick.
             if let self, tickStreamFactory == nil {
@@ -105,7 +117,10 @@ final class WallpaperAutomationCoordinator {
                     guard let config = configurationProvider(screen.id) else { continue }
                     let minutes = config.wallpaperMode == .libraryShuffle
                         ? config.libraryShuffleRotationMinutes : config.effectivePlaylistRotationMinutes
-                    let setting = (mode: config.wallpaperMode, minutes: minutes)
+                    let setting = (
+                        mode: config.wallpaperMode, minutes: minutes,
+                        alignsToClock: config.wallpaperMode == .playlist && config.playlistAlignsToClock
+                    )
                     lastRotation[screen.id] = clockBase(for: screen.id, at: startTime, setting)
                     rotationSettings[screen.id] = setting
                 }
@@ -137,6 +152,9 @@ final class WallpaperAutomationCoordinator {
                     WallpaperSwitchGroup.$current.withValue(group) { scheduleHandler(screen) }
                 }
 
+                let calendar = calendarProvider()
+                let timeZoneChanged = calendar.timeZone != timeZone
+                timeZone = calendar.timeZone
                 let liveIDs = Set(screens.map(\.id))
                 lastRotation = lastRotation.filter { liveIDs.contains($0.key) }
                 rotationSettings = rotationSettings.filter { liveIDs.contains($0.key) }
@@ -153,14 +171,21 @@ final class WallpaperAutomationCoordinator {
                         rotationSettings[screen.id] = nil
                         continue
                     }
+                    let alignsToClock = configuration.wallpaperMode == .playlist && configuration.playlistAlignsToClock
                     if let resetAt = pendingRotationResets.removeValue(forKey: screen.id) {
-                        lastRotation[screen.id] = resetAt
+                        // Aligned: the next switch is the first aligned moment after one full interval from the manual pick.
+                        lastRotation[screen.id] = alignsToClock ? resetAt.addingTimeInterval(Double(rotationMinutes) * 60) : resetAt
                     }
                     let previous = rotationSettings[screen.id]
-                    let setting = (mode: configuration.wallpaperMode, minutes: rotationMinutes)
+                    let setting = (mode: configuration.wallpaperMode, minutes: rotationMinutes, alignsToClock: alignsToClock)
                     rotationSettings[screen.id] = setting
-                    if previous?.mode != configuration.wallpaperMode || previous?.minutes != rotationMinutes {
+                    if previous.map({ $0 != setting }) ?? true {
                         lastRotation[screen.id] = clockBase(for: screen.id, at: now, setting)
+                        continue
+                    }
+                    // Moments aligned in the old zone mean nothing in the new one; wait for the next one in local time.
+                    if alignsToClock, timeZoneChanged {
+                        lastRotation[screen.id] = now
                         continue
                     }
 
@@ -172,7 +197,8 @@ final class WallpaperAutomationCoordinator {
                     if PlaylistPolicy.shouldRotate(
                         now: now,
                         lastRotation: lastTime,
-                        rotationMinutes: rotationMinutes
+                        rotationMinutes: rotationMinutes,
+                        alignedTo: alignsToClock ? calendar : nil
                     ) {
                         lastRotation[screen.id] = now
                         // Advance deadline clock in schedule mode; rotate only in playlist.
@@ -210,11 +236,14 @@ final class WallpaperAutomationCoordinator {
 
     /// Stops like `stop()`, but the next `start` resumes each screen's countdown from where it stood at `now`.
     func suspendForUserAbsence(at now: Date = Date()) {
-        var frozen: [CGDirectDisplayID: (setting: RotationSetting, elapsed: TimeInterval)] = [:]
+        var frozen: [CGDirectDisplayID: (setting: RotationSetting, base: Date, frozenAt: Date)] = [:]
         if automationTask != nil {
             for (screenID, setting) in rotationSettings {
-                guard let base = pendingRotationResets[screenID] ?? lastRotation[screenID] else { continue }
-                frozen[screenID] = (setting, now.timeIntervalSince(base))
+                let pending = pendingRotationResets[screenID].map {
+                    setting.alignsToClock ? $0.addingTimeInterval(Double(setting.minutes) * 60) : $0
+                }
+                guard let base = pending ?? lastRotation[screenID] else { continue }
+                frozen[screenID] = (setting, base, now)
             }
         }
         stop()

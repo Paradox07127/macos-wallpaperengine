@@ -147,14 +147,14 @@ extension ScreenManager {
 
     func updateWallpaperAutomation(
         queue: [WallpaperQueueEntry], slots: [ScheduleSlot], fallback: WallpaperQueueEntry? = nil, mode: WallpaperMode,
-        rotationMinutes: Int?, autoAdvance: Bool, loops: Bool,
+        rotationMinutes: Int?, autoAdvance: Bool, loops: Bool, alignsToClock: Bool = false,
         shuffle: Bool, libraryShuffleRotationMinutes: Int? = nil, libraryShuffleExcludedIDs: [String]? = nil,
         previewedEntryID: WallpaperQueueEntry.ID? = nil, for screen: Screen
     ) {
         guard !isTerminating else { return }
         automationOrchestrator.updateAutomation(
             queue: queue, slots: slots, fallback: fallback, mode: mode, rotationMinutes: rotationMinutes,
-            autoAdvance: autoAdvance, loops: loops,
+            autoAdvance: autoAdvance, loops: loops, alignsToClock: alignsToClock,
             shuffle: shuffle, libraryShuffleRotationMinutes: libraryShuffleRotationMinutes,
             libraryShuffleExcludedIDs: libraryShuffleExcludedIDs, previewedEntryID: previewedEntryID, for: screen
         )

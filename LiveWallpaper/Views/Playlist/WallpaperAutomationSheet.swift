@@ -66,6 +66,7 @@ struct WallpaperAutomationSheet: View {
     @State private var autoAdvance = true
     @State private var rotation = ScreenConfiguration.defaultPlaylistRotationMinutes
     @State private var loops = true
+    @State private var alignsToClock = false
     @State private var libraryRotation = 15
     @State private var shuffle = false
     @State private var excludedIDs: Set<LibraryItem.ID> = []
@@ -127,6 +128,7 @@ struct WallpaperAutomationSheet: View {
         let autoAdvance: Bool
         let rotation: Int
         let loops: Bool
+        let alignsToClock: Bool
         let libraryRotation: Int
         let shuffle: Bool
         let excludedIDs: Set<String>
@@ -147,7 +149,8 @@ struct WallpaperAutomationSheet: View {
     private var draft: Draft {
         Draft(
             mode: mode, queue: queue, slots: slots, fallback: fallback,
-            autoAdvance: autoAdvance, rotation: rotation, loops: loops, libraryRotation: libraryRotation, shuffle: shuffle,
+            autoAdvance: autoAdvance, rotation: rotation, loops: loops, alignsToClock: alignsToClock,
+            libraryRotation: libraryRotation, shuffle: shuffle,
             excludedIDs: excludedIDs
         )
     }
@@ -949,14 +952,21 @@ struct WallpaperAutomationSheet: View {
                             // Centres the rule under SettingRow's 24pt icon.
                             .padding(.leading, 11.5)
                             .accessibilityHidden(true)
-                        SettingRow(icon: "arrow.triangle.2.circlepath", iconColor: DesignTokens.Colors.accent, title: "Rotate") {
-                            Picker("Rotate", selection: $rotation) {
-                                ForEach([1, 5, 15, 30, 60, 120], id: \.self) { value in
-                                    Text("Every \(value) min").tag(value)
+                        VStack(alignment: .leading, spacing: 0) {
+                            SettingRow(icon: "arrow.triangle.2.circlepath", iconColor: DesignTokens.Colors.accent, title: "Rotate") {
+                                Picker("Rotate", selection: $rotation) {
+                                    ForEach([1, 5, 15, 30, 60, 120], id: \.self) { value in
+                                        Text("Every \(value) min").tag(value)
+                                    }
                                 }
+                                .labelsHidden()
+                                .fixedSize()
                             }
-                            .labelsHidden()
-                            .fixedSize()
+                            SettingRow(icon: "clock", iconColor: DesignTokens.Colors.accent, title: "Align to Clock") {
+                                Toggle("Align to Clock", isOn: $alignsToClock)
+                                    .labelsHidden()
+                                    .toggleStyle(.switch)
+                            }
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -1651,6 +1661,7 @@ struct WallpaperAutomationSheet: View {
         autoAdvance = config.playlistAutoAdvance
         rotation = config.playlistRotationMinutes ?? ScreenConfiguration.defaultPlaylistRotationMinutes
         loops = config.playlistLoops
+        alignsToClock = config.playlistAlignsToClock
         libraryRotation = max(1, config.libraryShuffleRotationMinutes)
         shuffle = config.shufflePlaylist
         excludedIDs = Set(config.libraryShuffleExcludedIDs)
@@ -1663,7 +1674,7 @@ struct WallpaperAutomationSheet: View {
     private func save() {
         manager.updateWallpaperAutomation(
             queue: queue, slots: slots, fallback: fallback ?? (mode == .schedule ? derivedFallback : nil), mode: mode,
-            rotationMinutes: rotation, autoAdvance: autoAdvance, loops: loops, shuffle: shuffle,
+            rotationMinutes: rotation, autoAdvance: autoAdvance, loops: loops, alignsToClock: alignsToClock, shuffle: shuffle,
             libraryShuffleRotationMinutes: libraryRotation, libraryShuffleExcludedIDs: excludedIDs.sorted(), previewedEntryID: preview?.entryID, for: screen
         )
         shownBeforeTrial = nil

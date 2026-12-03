@@ -204,7 +204,7 @@ final class WallpaperAutomationOrchestrator {
 
     func updateAutomation(
         queue: [WallpaperQueueEntry], slots: [ScheduleSlot], fallback: WallpaperQueueEntry? = nil, mode: WallpaperMode,
-        rotationMinutes: Int?, autoAdvance: Bool = true, loops: Bool = true,
+        rotationMinutes: Int?, autoAdvance: Bool = true, loops: Bool = true, alignsToClock: Bool = false,
         shuffle: Bool, libraryShuffleRotationMinutes: Int? = nil, libraryShuffleExcludedIDs: [String]? = nil,
         previewedEntryID: WallpaperQueueEntry.ID? = nil, for screen: Screen
     ) {
@@ -234,6 +234,7 @@ final class WallpaperAutomationOrchestrator {
         config.playlistRotationMinutes = rotationMinutes.flatMap { $0 > 0 ? $0 : nil }
         config.playlistAutoAdvance = autoAdvance
         config.playlistLoops = loops
+        config.playlistAlignsToClock = alignsToClock
         config.shufflePlaylist = shuffle
         if let libraryShuffleRotationMinutes {
             config.libraryShuffleRotationMinutes = max(1, libraryShuffleRotationMinutes)

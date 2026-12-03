@@ -483,7 +483,7 @@ extension ScreenManager {
             || config.scheduleSlots != nil
             || config.shufflePlaylist
             || config.playlistRotationMinutes.map { $0 != ScreenConfiguration.defaultPlaylistRotationMinutes } ?? false
-            || !config.playlistAutoAdvance || !config.playlistLoops
+            || !config.playlistAutoAdvance || !config.playlistLoops || config.playlistAlignsToClock
             || config.setAsLockScreen
             || config.wallpaperMode != .playlist
     }
@@ -518,6 +518,7 @@ extension ScreenManager {
         config.playlistRotationMinutes = nil
         config.playlistAutoAdvance = true
         config.playlistLoops = true
+        config.playlistAlignsToClock = false
         config.setAsLockScreen = false
         config.wallpaperMode = .playlist
         config.savedHTMLConfig = Self.resetHTMLConfig(keepingOriginOf: config.savedHTMLConfig)
