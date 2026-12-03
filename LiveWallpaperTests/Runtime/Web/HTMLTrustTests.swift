@@ -678,6 +678,40 @@ struct ThumbnailServiceAdmissionTests {
         #expect(await gate.activeCount == 0)
     }
 
+    @Test("A snapshot that never calls back gives up at the load timeout", .timeLimit(.minutes(1)))
+    func stalledSnapshotTimesOut() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("snapshot-stall-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let page = folder.appendingPathComponent("index.html")
+        try Data("<!doctype html><title>stall</title>".utf8).write(to: page)
+        let recorder = SnapshotCallRecorder()
+        let service = WallpaperThumbnailService(
+            videoGate: PreviewWorkGate(limit: 1),
+            htmlGate: PreviewWorkGate(limit: 1),
+            takeHTMLSnapshot: { _, _ in
+                recorder.calls += 1
+                try? await Task.sleep(for: .seconds(3600))
+                return nil
+            }
+        )
+        var config = HTMLConfig.default
+        config.originKind = .userLocal
+        let request = HTMLSnapshotRequest(
+            source: .folder(bookmarkData: Data(), indexFileName: "index.html"),
+            loadURL: page,
+            cacheKey: "stalled-snapshot",
+            effectiveConfig: config,
+            localReadAccessRoot: folder
+        )
+
+        let image = await service.htmlSnapshotImage(request: request, timeout: 5)
+
+        #expect(image == nil)
+        #expect(recorder.calls == 1, "the load timed out before the snapshot step was reached")
+    }
+
     private static func folderSnapshotRequest(originKind: HTMLOriginKind) -> HTMLSnapshotRequest {
         var config = HTMLConfig.default
         config.originKind = originKind
@@ -730,6 +764,11 @@ struct ThumbnailServiceAdmissionTests {
         })
         #expect(WallpaperThumbnailService.isolatedHTMLSnapshotURL(for: request, configuration: configuration) == nil)
     }
+}
+
+@MainActor
+private final class SnapshotCallRecorder {
+    var calls = 0
 }
 
 @Suite("HTML wallpaper permission boundaries")

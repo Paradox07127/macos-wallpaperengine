@@ -370,6 +370,34 @@ struct FolderURLSchemeHandlerIsolationTests {
         }
     }
 
+    @Test("Distinct missing resources stop being diagnosed after a per-session cap", .timeLimit(.minutes(1)))
+    func missingResourceDiagnosticsAreCapped() async throws {
+        let folder = makeTemporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let handler = FolderURLSchemeHandler()
+        handler.folderURL = folder
+        var listings = 0
+        handler.listDirectoryForDiagnostics = { _ in
+            listings += 1
+            return []
+        }
+        let webView = makeWebView()
+        let tasks = try (0 ..< 100).map { index in
+            let url = try #require(URL(string: "livewallpaper://wallpaper/missing-\(index).js"))
+            var request = URLRequest(url: url)
+            request.mainDocumentURL = URL(string: "livewallpaper://wallpaper/index.html?n=\(handler.currentSessionNonce ?? "")")
+            return FakeURLSchemeTask(request: request)
+        }
+        for task in tasks {
+            handler.webView(webView, start: task)
+        }
+        try await waitUntil(timeout: .seconds(10)) { tasks.allSatisfy { $0.failedError != nil } }
+
+        #expect(tasks.allSatisfy { $0.failedError != nil })
+        #expect(listings <= 32)
+        #expect(handler.reportedMissingResources.count <= 32)
+    }
+
     private func makeWebView() -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()

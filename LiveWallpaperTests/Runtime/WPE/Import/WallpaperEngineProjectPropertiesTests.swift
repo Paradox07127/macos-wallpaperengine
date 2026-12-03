@@ -831,6 +831,49 @@ struct WallpaperEngineProjectPropertiesTests {
         """
     }
 
+    @Test("A project.json symlinked to a device is unreadable", .timeLimit(.minutes(1)))
+    func deviceSymlinkManifestIsUnreadable() throws {
+        let folder = try makeProjectFolder(manifest: "")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let manifest = folder.appendingPathComponent("project.json")
+        try FileManager.default.removeItem(at: manifest)
+        try FileManager.default.createSymbolicLink(atPath: manifest.path, withDestinationPath: "/dev/zero")
+
+        #expect(throws: WPEProjectError.manifestUnreadable) { try WallpaperEngineProject.read(from: folder) }
+    }
+
+    @Test("A project.json over the size cap is unreadable")
+    func oversizedManifestIsUnreadable() throws {
+        let padding = String(repeating: "a", count: 5 * 1024 * 1024)
+        let folder = try makeProjectFolder(manifest: #"{"file":"index.html","type":"web","description":"\#(padding)"}"#)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        #expect(throws: WPEProjectError.manifestUnreadable) { try WallpaperEngineProject.read(from: folder) }
+    }
+
+    @Test("Duplicate top-level manifest keys are rejected", arguments: [
+        #"{"file":"index.html","type":"web","file":"other.html"}"#,
+        #"{"file":"index.html","type":"web","file":"other.html"}"#,
+    ])
+    func duplicateTopLevelKeysAreRejected(manifest: String) throws {
+        let folder = try makeProjectFolder(manifest: manifest)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        #expect(throws: WPEProjectError.self) { try WallpaperEngineProject.read(from: folder) }
+    }
+
+    @Test("Repeated keys below the top level, or inside string values, are not duplicates", arguments: [
+        #"{"file":"index.html","type":"web","general":{"properties":{"a":{"value":1,"value":2}}}}"#,
+        #"{"file":"index.html","type":"web","title":"\"file\": x","description":"{\"type\":1, [\"file\":"}"#,
+        #"{"file":"index.html","type":"web","dependencies":["file","file"],"preset":{"type":1}}"#,
+    ])
+    func nonTopLevelRepeatsAreAccepted(manifest: String) throws {
+        let folder = try makeProjectFolder(manifest: manifest)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        #expect(try WallpaperEngineProject.read(from: folder).entryFile == "index.html")
+    }
+
     private func makeProjectFolder(manifest: String) throws -> URL {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("WPEProjectPropertiesTests-\(UUID().uuidString)", isDirectory: true)

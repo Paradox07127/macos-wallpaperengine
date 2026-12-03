@@ -125,9 +125,21 @@ enum WallpaperEngineWebPropertyBridge {
         """
     }
 
+    /// nil when `project.json` is missing, not a regular file inside `folderURL`, unreadable, or larger than 4 MiB.
+    static func boundedProjectManifestData(inFolder folderURL: URL) -> Data? {
+        let maxBytes = 4 * 1024 * 1024
+        guard let manifestURL = ResourceUtilities.containedRegularFileURL(
+                  folderURL.appendingPathComponent("project.json"), inside: folderURL
+              ),
+              let handle = try? FileHandle(forReadingFrom: manifestURL) else { return nil }
+        defer { try? handle.close() }
+        // read(upToCount:) returns nil at EOF, so an empty file reads as empty data.
+        guard let data = try? handle.read(upToCount: maxBytes + 1) ?? Data(), data.count <= maxBytes else { return nil }
+        return data
+    }
+
     static func parseSchema(forFolder folderURL: URL) -> WallpaperEngineProjectPropertySchema? {
-        let manifestURL = folderURL.appendingPathComponent("project.json")
-        guard let data = try? Data(contentsOf: manifestURL),
+        guard let data = boundedProjectManifestData(inFolder: folderURL),
               let schema = try? WallpaperEngineProjectPropertySchema.parse(data: data),
               !schema.properties.isEmpty else {
             return nil

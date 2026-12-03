@@ -75,8 +75,10 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
         let url: URL
         let package: WallpaperEnginePackage
     }
-    private var reportedMissingResources: Set<String> = []
+    private(set) var reportedMissingResources: Set<String> = []
     private var reportedOggSubstitutions: Set<String> = []
+    /// Lists a missing resource's parent directory for the 404 diagnostic; nil = unreadable.
+    var listDirectoryForDiagnostics: (URL) -> [String]? = { try? FileManager.default.contentsOfDirectory(atPath: $0.path) }
 
     /// Folder swap cancels in-flight tasks so workers cannot read past scope end.
     var folderURL: URL? {
@@ -321,13 +323,15 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
 
     @MainActor
     private func logMissingResource(fileURL: URL, requestURL: URL) {
-        guard reportedMissingResources.insert(fileURL.lastPathComponent).inserted else { return }
+        // Each diagnosis lists the parent directory on main; a page can request unlimited distinct missing names.
+        guard reportedMissingResources.count < 32,
+              reportedMissingResources.insert(fileURL.lastPathComponent).inserted else { return }
 
         let fm = FileManager.default
         let exists = fm.fileExists(atPath: fileURL.path)
         let parent = fileURL.deletingLastPathComponent()
         var siblingPreview = ""
-        if let entries = try? fm.contentsOfDirectory(atPath: parent.path) {
+        if let entries = listDirectoryForDiagnostics(parent) {
             let sorted = entries.sorted()
             let head = sorted.prefix(10)
             let extra = sorted.count > 10 ? " (+\(sorted.count - 10) more)" : ""

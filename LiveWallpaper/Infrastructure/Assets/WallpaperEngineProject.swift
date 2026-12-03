@@ -60,11 +60,12 @@ struct WallpaperEngineProject: Sendable, Equatable {
             throw WPEProjectError.manifestNotFound
         }
 
-        let data: Data
-        do {
-            data = try Data(contentsOf: manifestURL)
-        } catch {
+        guard let data = WallpaperEngineWebPropertyBridge.boundedProjectManifestData(inFolder: folder) else {
             throw WPEProjectError.manifestUnreadable
+        }
+        // Windows keeps the last of duplicate keys while JSONDecoder keeps the first, so the two would read different entries.
+        guard !Self.hasDuplicateTopLevelKey(data) else {
+            throw WPEProjectError.manifestMalformed("Duplicate top-level key")
         }
 
         let decoded: DecodedManifest
@@ -112,6 +113,49 @@ struct WallpaperEngineProject: Sendable, Equatable {
             presetBaseWorkshopID: declaresPreset ? presetBase : nil,
             presetValues: declaresPreset ? (decoded.preset ?? [:]) : nil
         )
+    }
+
+    /// Scans only the outermost object's keys, comparing them after JSON unescaping.
+    private static func hasDuplicateTopLevelKey(_ data: Data) -> Bool {
+        let bytes = [UInt8](data)
+        var keys = Set<String>()
+        var depth = 0
+        var expectingKey = false
+        var index = 0
+        while index < bytes.count {
+            switch bytes[index] {
+            case UInt8(ascii: "\""):
+                let start = index
+                index += 1
+                while index < bytes.count, bytes[index] != UInt8(ascii: "\"") {
+                    index += bytes[index] == UInt8(ascii: "\\") ? 2 : 1
+                }
+                if depth == 1, expectingKey {
+                    let literal = Data(bytes[start ... min(index, bytes.count - 1)])
+                    // An undecodable key makes the whole manifest malformed, which the decoder reports.
+                    guard let key = (try? JSONSerialization.jsonObject(with: literal, options: .fragmentsAllowed)) as? String else {
+                        return false
+                    }
+                    guard keys.insert(key).inserted else { return true }
+                    expectingKey = false
+                }
+            case UInt8(ascii: "{"):
+                depth += 1
+                expectingKey = depth == 1
+            case UInt8(ascii: "["):
+                depth += 1
+            case UInt8(ascii: "}"), UInt8(ascii: "]"):
+                depth -= 1
+            case UInt8(ascii: ","):
+                if depth == 1 {
+                    expectingKey = true
+                }
+            default:
+                break
+            }
+            index += 1
+        }
+        return false
     }
 
     private static func collectDependencyWorkshopIDs(from manifest: DecodedManifest) -> [String] {

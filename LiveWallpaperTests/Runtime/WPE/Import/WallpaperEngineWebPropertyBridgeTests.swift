@@ -46,6 +46,33 @@ struct WallpaperEngineWebPropertyBridgeTests {
         #expect(WallpaperEngineWebPropertyBridge.parseSchema(forFolder: folder) == nil)
     }
 
+    @Test("A project.json symlinked to a device is refused without reading it", .timeLimit(.minutes(1)))
+    func deviceSymlinkManifestIsRefused() throws {
+        let folder = try makeProjectFolder(manifest: "")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let manifest = folder.appendingPathComponent("project.json")
+        try FileManager.default.removeItem(at: manifest)
+        try FileManager.default.createSymbolicLink(atPath: manifest.path, withDestinationPath: "/dev/zero")
+
+        #expect(WallpaperEngineWebPropertyBridge.parseSchema(forFolder: folder) == nil)
+    }
+
+    @Test("A project.json over the size cap is refused")
+    func oversizedManifestIsRefused() throws {
+        let padding = String(repeating: "a", count: 5 * 1024 * 1024)
+        let folder = try makeProjectFolder(manifest: """
+        {
+          "file": "index.html",
+          "type": "Web",
+          "description": "\(padding)",
+          "general": { "properties": { "flag": { "type": "bool", "text": "Flag", "value": true } } }
+        }
+        """)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        #expect(WallpaperEngineWebPropertyBridge.parseSchema(forFolder: folder) == nil)
+    }
+
     @Test("Bootstrap script installs a defineProperty hook on wallpaperPropertyListener")
     func bootstrapInstallsDefinePropertyHook() throws {
         let folder = try makeProjectFolder(manifest: """

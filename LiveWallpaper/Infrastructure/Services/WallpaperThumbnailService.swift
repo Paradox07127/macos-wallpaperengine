@@ -36,10 +36,19 @@ final class WallpaperThumbnailService {
         HTMLSnapshotLeaseState.LeaseID: HTMLSnapshotWaiter
     ] = [:]
 
-    init(videoGate: PreviewWorkGate = .video, htmlGate: PreviewWorkGate = .html) {
+    private let takeHTMLSnapshot: @MainActor (PendingHTMLSnapshot, WKSnapshotConfiguration) async -> NSImage?
+
+    init(
+        videoGate: PreviewWorkGate = .video,
+        htmlGate: PreviewWorkGate = .html,
+        takeHTMLSnapshot: @escaping @MainActor (PendingHTMLSnapshot, WKSnapshotConfiguration) async -> NSImage? = {
+            await $0.takeSnapshot(with: $1)
+        }
+    ) {
         videoRequests = PreviewRequestPool(gate: videoGate)
         formatRequests = PreviewRequestPool(gate: videoGate)
         self.htmlGate = htmlGate
+        self.takeHTMLSnapshot = takeHTMLSnapshot
     }
 
     func cachedThumbnail(forKey key: String) -> NSImage? {
@@ -285,7 +294,20 @@ final class WallpaperThumbnailService {
         snapshotConfig.rect = CGRect(origin: .zero, size: targetSize)
         snapshotConfig.afterScreenUpdates = true
 
-        let image = await pending.takeSnapshot(with: snapshotConfig)
+        // A page that spins after load can withhold the snapshot callback forever; the first outcome wins.
+        let (outcomes, outcome) = AsyncStream.makeStream(of: NSImage?.self, bufferingPolicy: .bufferingOldest(1))
+        let capture = Task { @MainActor [takeHTMLSnapshot] in
+            let image = await takeHTMLSnapshot(pending, snapshotConfig)
+            outcome.yield(image)
+        }
+        let deadline = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(timeout))
+            outcome.yield(nil)
+        }
+        var outcomeIterator = outcomes.makeAsyncIterator()
+        let image = await outcomeIterator.next() ?? nil
+        capture.cancel()
+        deadline.cancel()
         guard !Task.isCancelled else { return nil }
 
         return image
