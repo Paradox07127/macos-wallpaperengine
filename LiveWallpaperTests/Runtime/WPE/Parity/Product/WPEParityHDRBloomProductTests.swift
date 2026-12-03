@@ -286,7 +286,7 @@ final class WPEParityHDRBloomProductTests: XCTestCase {
             "shaders/bloom-input.vert": Data(contentsOf: engine.appendingPathComponent("shaders/passthrough.vert")),
             "shaders/bloom-input.frag": Data(fragment.utf8),
         ]
-        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { files[$0] }, .directory(engine)])
+        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { files[$0] }, .engine(.directory(engine))])
         let json: [String: Any] = [
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": width, "height": height],

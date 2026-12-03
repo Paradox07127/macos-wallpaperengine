@@ -36,7 +36,7 @@ final class WPEParityFramePlanShaderReadTests: XCTestCase {
         let assets = WPEParityProgramAssets(sources: [.lookup(root) { path in
             reads.withLock { $0[path, default: 0] += 1 }
             return sourceFiles[path]
-        }, .directory(engine)])
+        }, .engine(.directory(engine))])
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: scene), userValues: [:])
         let plan = try WPEParityFramePlan(document: document, assets: assets, settings: .init(bloom: false), width: 32, height: 32)
 

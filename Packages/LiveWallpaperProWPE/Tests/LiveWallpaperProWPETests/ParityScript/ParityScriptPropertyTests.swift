@@ -47,9 +47,9 @@ final class ParityScriptPropertyTests: XCTestCase {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
         let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
         let engine = try WPEParityScriptEngine.prepare(
             document: document, state: &state,
             configuration: .init(assets: assets, canvasSize: SIMD2(100, 100), screenResolution: SIMD2(100, 100),
@@ -105,9 +105,9 @@ final class ParityScriptPropertyTests: XCTestCase {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
         let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
         var diagnostics: [String] = []
         let engine = try WPEParityScriptEngine.prepare(
             document: document, state: &state,
@@ -139,9 +139,9 @@ final class ParityScriptPropertyTests: XCTestCase {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
         let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
         func run(_ fieldDefaults: [WPEParitySceneState.ScriptFieldKey: WPEParitySceneState.ScriptValue])
             throws -> WPEParitySceneState {
             var state = WPEParitySceneState(document: document, hdr: false)

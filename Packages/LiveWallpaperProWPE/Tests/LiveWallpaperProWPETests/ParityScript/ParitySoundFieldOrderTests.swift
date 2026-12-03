@@ -10,9 +10,9 @@ final class ParitySoundFieldOrderTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(data: data, userValues: [:])
         var state = WPEParitySceneState(document: document, hdr: false)
         let base = try Data(contentsOf: fixtures.appendingPathComponent("baseclasses.js"))
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixtures) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixtures) { path in
             path == "scripts/jsclasses/baseclasses.js" ? base : nil
-        }])
+        })])
         var messages: [String] = []
         var markers: [[String: Any]] = []
         var diagnostics: [String] = []

@@ -59,9 +59,9 @@ struct WPEParticleRateScriptBindingTests {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
         let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
         var state = WPEParitySceneState(document: doc, hdr: false)
         let engine = try WPEParityScriptEngine.prepare(
             document: doc, state: &state,

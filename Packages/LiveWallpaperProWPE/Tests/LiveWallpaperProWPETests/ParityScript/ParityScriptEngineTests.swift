@@ -846,9 +846,9 @@ final class ParityScriptEngineTests: XCTestCase {
             .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
         let baseClasses = try Data(contentsOf: fixture)
         let resources = try files.mapValues { try JSONSerialization.data(withJSONObject: $0) }
-        return WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        return WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? baseClasses : resources[path]
-        }])
+        })])
     }
 
     private static func scene(_ objects: [[String: Any]],

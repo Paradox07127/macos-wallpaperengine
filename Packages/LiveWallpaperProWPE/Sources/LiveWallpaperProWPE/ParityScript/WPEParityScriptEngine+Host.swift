@@ -106,6 +106,8 @@ extension WPEParityScriptEngine {
 
     func installHost(state: WPEParitySceneState) {
         let host = JSValue(newObjectIn: context)!
+        // Without a prototype, setters a script installs on Object.prototype never see the host being filled in.
+        JSObjectSetPrototype(context.jsGlobalContextRef, host.jsValueRef, JSValueMakeNull(context.jsGlobalContextRef))
         func set(_ key: String, _ value: Any) {
             host.setObject(value, forKeyedSubscript: key as NSString)
         }
@@ -140,8 +142,13 @@ extension WPEParityScriptEngine {
         let log: @convention(block) (Double, String) -> Void = { [weak self] level, message in
             self?.configuration.log(Int(level), message)
         }
-        let shortcut: @convention(block) (String) -> Bool = { [weak self] name in
-            self?.configuration.openUserShortcut(name) ?? false
+        // 0/1 = the shortcut's result; 2 = outside a click callback, 3 = this click already used its one call.
+        let shortcut: @convention(block) (String) -> Double = { [weak self] name in
+            guard let self else { return 0 }
+            guard runningClickCallback else { return 2 }
+            guard clickShortcutAvailable else { return 3 }
+            clickShortcutAvailable = false
+            return configuration.openUserShortcut(name) ? 1 : 0
         }
         let canDestroy: @convention(block) (Double) -> Bool = { [weak self] index in
             guard let self, let index = Self.checkedLayerIndex(index, count: layers.count),

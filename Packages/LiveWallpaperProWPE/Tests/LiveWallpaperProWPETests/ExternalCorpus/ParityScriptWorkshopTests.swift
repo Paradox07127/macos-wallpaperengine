@@ -26,7 +26,7 @@ final class ParityScriptWorkshopTests: XCTestCase {
         let canvas = SIMD2(Float(Self.number(projection?["width"]) ?? 1920),
                            Float(Self.number(projection?["height"]) ?? 1080))
         let assets = WPEParityProgramAssets(sources: [
-            .lookup(package.deletingLastPathComponent(), read), .directory(engineAssets),
+            .lookup(package.deletingLastPathComponent(), read), .engine(.directory(engineAssets)),
         ])
         return Loaded(document: document, assets: assets, canvas: canvas)
     }

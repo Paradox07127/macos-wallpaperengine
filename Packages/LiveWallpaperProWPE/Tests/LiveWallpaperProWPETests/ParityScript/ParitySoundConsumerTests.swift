@@ -66,9 +66,9 @@ final class ParitySoundConsumerTests: XCTestCase {
                                                         userValues: [:])
         var state = WPEParitySceneState(document: document, hdr: false)
         let base = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? base : nil
-        }])
+        })])
         var writes: [(String, String, WPEParityScriptEngine.SoundFields)] = []
         var commands: [(String, WPEParityScriptEngine.SoundCommand, WPEParityScriptEngine.SoundFields)] = []
         var observations: [[String: Any]] = []

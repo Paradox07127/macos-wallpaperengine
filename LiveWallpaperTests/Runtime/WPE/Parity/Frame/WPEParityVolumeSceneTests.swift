@@ -157,7 +157,7 @@ final class WPEParityVolumeSceneTests: XCTestCase {
             "shaders/volume.vert": Data(contentsOf: engine.appending(path: "shaders/passthrough.vert")),
             "shaders/volume.frag": Data(fragment.utf8),
         ]
-        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { files[$0] }, .directory(engine)])
+        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { files[$0] }, .engine(.directory(engine))])
         let scene = Data(#"{"camera":{"eye":"0 0 0","center":"0 0 -1","up":"0 1 0"},"general":{"orthogonalprojection":{"width":4,"height":2},"clearcolor":"0 0 0"},"objects":[{"id":1,"image":"models/volume.json","size":"4 2","origin":"2 1 0"}]}"#.utf8)
         let document = try WPESceneDocumentParser.parse(data: scene, userValues: [:])
         let plan = try WPEParityFramePlan(document: document, assets: assets, settings: .init(bloom: false), width: 4, height: 2)

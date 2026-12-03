@@ -234,7 +234,7 @@ final class WPEParityMaterialStateSceneTests: XCTestCase {
         let engine = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
             ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
         let root = scratch.appending(path: UUID().uuidString)
-        let assets = WPEParityProgramAssets(sources: [.lookup(root) { sourceFiles[$0] }, .directory(engine)])
+        let assets = WPEParityProgramAssets(sources: [.lookup(root) { sourceFiles[$0] }, .engine(.directory(engine))])
         for (path, expected) in Self.originalHashes {
             let data = try XCTUnwrap(assets.data(path), "Required original shader input \(path)")
             XCTAssertEqual(Self.sha256(data), expected, path)

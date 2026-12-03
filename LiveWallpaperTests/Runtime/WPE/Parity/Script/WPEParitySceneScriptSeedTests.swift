@@ -26,9 +26,9 @@ struct WPEParitySceneScriptSeedTests {
             .appendingPathComponent("../../../../../Packages/LiveWallpaperProWPE/Tests/Fixtures/ParityScript/baseclasses.js")
             .standardizedFileURL
         let bytes = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? bytes : nil
-        }])
+        })])
         return try WPEParitySceneScript(document: document, state: WPEParitySceneState(document: document, hdr: false),
                                         assets: assets, canvasSize: SIMD2(100, 100), screenResolution: SIMD2(100, 100),
                                         fieldDefaults: fieldDefaults, host: .init())

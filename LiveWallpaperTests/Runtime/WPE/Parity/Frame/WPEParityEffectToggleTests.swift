@@ -284,7 +284,7 @@ final class WPEParityEffectToggleTests: XCTestCase {
             ]),
             "effects/tail.json": JSONSerialization.data(withJSONObject: ["passes": [["material": "materials/tail.json"]]]),
         ]
-        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { files[$0] }, .directory(wpeAssets)])
+        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { files[$0] }, .engine(.directory(wpeAssets))])
         let json: [String: Any] = [
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": 32, "height": 32], "clearcolor": "0 0 0",
@@ -345,7 +345,7 @@ final class WPEParityEffectToggleTests: XCTestCase {
             files["shaders/effects/blend.\(stage)"] = try Data(contentsOf: stock)
         }
         let snapshot = files
-        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { snapshot[$0] }, .directory(wpeAssets)])
+        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { snapshot[$0] }, .engine(.directory(wpeAssets))])
         let json: [String: Any] = [
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": 64, "height": 16], "clearcolor": "0 0 0",

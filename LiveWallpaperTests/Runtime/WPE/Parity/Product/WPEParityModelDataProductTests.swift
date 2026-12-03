@@ -546,9 +546,9 @@ extension WPEParitySceneDriverTests {
     func testScriptInitFailureLoadsSceneAndReportsScriptDiagnostic() async throws {
         let fixture = try modelDataFixture(script: "export function init(value) { return value; }")
         let assets = fixture.assets
-        let withoutBaseClasses = WPEParityProgramAssets(sources: [.lookup(scratch) { path in
+        let withoutBaseClasses = WPEParityProgramAssets(sources: [.engine(.lookup(scratch) { path in
             path == "scripts/jsclasses/baseclasses.js" ? nil : assets.data(path)
-        }])
+        })])
         let driver = try WPEParitySceneDriver(device: XCTUnwrap(MTLCreateSystemDefaultDevice()))
         defer { driver.cleanup() }
         try await driver.load(document: fixture.document, assets: withoutBaseClasses, settings: .init(bloom: false),

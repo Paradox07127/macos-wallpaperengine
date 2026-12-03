@@ -1,5 +1,5 @@
 /// `host.floats`: 4 lanes per slot in stored units. `G`: 0 frametime, 1 runtime, 2 timeOfDay, 3-4 canvasSize,
-/// 5-6 screenResolution, 7-8 cursor screen, 9-11 cursor world, 12 left button, 13 shortcut gate, 14 dt ms.
+/// 5-6 screenResolution, 7-8 cursor screen, 9-11 cursor world, 12 left button, 14 dt ms.
 enum WPEParityScriptPrelude {
     static let source = #"""
     (function (host) {
@@ -293,9 +293,10 @@ enum WPEParityScriptPrelude {
       isPortrait() { return G[6] > G[5]; }, isLandscape() { return G[5] >= G[6]; },
       openUserShortcut(name) {
         if (!argument(name, 0x200)) return false;
-        if (G[13] === 0) throw new SyntaxError('openUserShortcut needs a user click');
-        G[13] = 0;
-        return host.openUserShortcut(name);
+        const status = host.openUserShortcut(name);
+        if (status === 2) throw new SyntaxError('Cannot execute user command outside of cursor callbacks.');
+        if (status === 3) throw new SyntaxError('Cannot execute more than one user command per cursor click.');
+        return status === 1;
       },
       setTimeout, setInterval, clearTimeout
     };

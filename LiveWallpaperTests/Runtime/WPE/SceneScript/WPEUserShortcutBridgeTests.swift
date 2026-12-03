@@ -69,9 +69,9 @@ struct WPEUserShortcutBridgeTests {
             .appendingPathComponent("../../../../Packages/LiveWallpaperProWPE/Tests/Fixtures/ParityScript/baseclasses.js")
             .standardizedFileURL
         let bytes = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? bytes : nil
-        }])
+        })])
         let engine = try WPEParityScriptEngine.prepare(document: document, state: &state, configuration: .init(
             assets: assets, canvasSize: SIMD2(100, 100), screenResolution: SIMD2(100, 100),
             openUserShortcut: { bridge.requestLaunch($0) }
@@ -110,9 +110,9 @@ struct WPEUserShortcutBridgeTests {
             .appendingPathComponent("../../../../Packages/LiveWallpaperProWPE/Tests/Fixtures/ParityScript/baseclasses.js")
             .standardizedFileURL
         let bytes = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? bytes : nil
-        }])
+        })])
         let log = LaunchLog()
         let engine = try WPEParityScriptEngine.prepare(document: document, state: &state, configuration: .init(
             assets: assets, canvasSize: SIMD2(100, 100), screenResolution: SIMD2(100, 100),

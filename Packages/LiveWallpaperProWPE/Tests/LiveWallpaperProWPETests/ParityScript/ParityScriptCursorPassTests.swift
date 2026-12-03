@@ -3,33 +3,26 @@ import Foundation
 import XCTest
 
 final class ParityScriptCursorPassTests: XCTestCase {
-    func testEmptyCursorPassStillOpensAndClosesTheUserShortcutGateOnButtonEdges() throws {
+    func testEmptyCursorPassStartsAClickWhoseShortcutOnlyACursorCallbackCanUse() throws {
         var launches: [String] = []
         let (engine, original) = try engine("""
-        let frames = 0;
         export function update(v) {
-          frames += 1;
-          if (frames >= 2) {
-            try { engine.openUserShortcut('k'); } catch (e) {}
-          }
+          try { engine.openUserShortcut('update'); } catch (e) { globalThis.lastError = e.message; }
           return v;
         }
+        export function cursorClick() { engine.openUserShortcut('click'); }
         """, openUserShortcut: { launches.append($0); return true })
         var state = original
         try engine.start(state: &state)
 
         engine.cursor([], input: .init(leftDown: true), state: &state)
-        XCTAssertEqual(engine.globals[13], 1, "a press with no cursor events left the openUserShortcut gate closed")
         engine.tick(dt: 1 / 60, state: &state)
+        XCTAssertEqual(launches, [], "update launched a shortcut in the frame of a press")
+        XCTAssertEqual(engine.context.evaluateScript("globalThis.lastError")?.toString(),
+                       "Cannot execute user command outside of cursor callbacks.")
 
-        engine.cursor([], input: .init(leftDown: false), state: &state)
-        XCTAssertEqual(engine.globals[13], 0, "a release with no cursor events left the openUserShortcut gate open")
-        engine.tick(dt: 1 / 60, state: &state)
-        XCTAssertEqual(launches, [], "update launched a shortcut after the button was released")
-
-        engine.cursor([], input: .init(leftDown: true), state: &state)
-        engine.tick(dt: 1 / 60, state: &state)
-        XCTAssertEqual(launches, ["k"], "update could not launch a shortcut in the frame of a new press")
+        engine.cursor([.init(event: .cursorClick, id: "1")], input: .init(leftDown: false), state: &state)
+        XCTAssertEqual(launches, ["click"], "cursorClick could not use the shortcut of a click its press began without events")
         XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
     }
 
@@ -81,9 +74,9 @@ final class ParityScriptCursorPassTests: XCTestCase {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
         let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
             assets: assets, canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64),
             openUserShortcut: openUserShortcut

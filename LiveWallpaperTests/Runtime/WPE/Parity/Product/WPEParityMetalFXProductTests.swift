@@ -446,12 +446,12 @@ extension WPEParitySceneDriverTests {
             // Every candidate admits its image resources after target selection, on @concurrent makePlan.
             // This required data lookup survives prepared-scene reuse; optional autosize albedo probes do not.
             let guardedAssets = try WPEParityProgramAssets(sources: [
-                .lookup(XCTUnwrap(assets.roots.first)) { path in
+                .engine(.lookup(XCTUnwrap(assets.roots.first)) { path in
                     if path == admissionPath {
                         gate.blockOnceIfArmed()
                     }
                     return assets.data(path)
-                },
+                }),
             ])
             try await withMetalFXScale(0.5) {
                 let driver = try WPEParitySceneDriver(device: device, reusePreparedScene: reusePreparedScene)

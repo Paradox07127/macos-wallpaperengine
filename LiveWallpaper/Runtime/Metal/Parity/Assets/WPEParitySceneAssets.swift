@@ -27,7 +27,7 @@ enum WPEParitySceneAssets {
                 wrapped: WPEDirectorySceneAssetProvider(rootURL: root), scopedURL: engineAssetsRootURL,
                 didStartAccessing: engineAssetsRootURL.startAccessingSecurityScopedResource()
             )
-            sources.append(.lookup(root) { try? engine.data(atRelativePath: $0) })
+            sources.append(.engine(.lookup(root) { try? engine.data(atRelativePath: $0) }))
         }
         var assets = WPEParityProgramAssets(sources: sources)
         assets.userValues = userValues

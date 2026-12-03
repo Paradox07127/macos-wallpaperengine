@@ -36,8 +36,8 @@ final class ParityScriptConsoleTests: XCTestCase {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
         let baseClasses = try Data(contentsOf: fixture)
-        return WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        return WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
     }
 }

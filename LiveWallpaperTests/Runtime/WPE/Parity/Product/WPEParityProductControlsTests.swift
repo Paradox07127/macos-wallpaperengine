@@ -182,7 +182,7 @@ final class WPEParityProductControlsTests: XCTestCase {
         let particle = Data(#"{"maxcount":8,"renderer":[],"controlpoint":[{"id":0,"flags":1}],"emitter":[{"name":"sphererandom","controlpoint":0,"rate":1000,"flags":2,"distancemax":0}],"initializer":[{"name":"lifetimerandom","min":10,"max":10}]}"#.utf8)
         let assets = WPEParityProgramAssets(sources: [
             .lookup(scratch) { $0 == "particles/follow.json" ? particle : nil },
-            .directory(fixture.root.appending(path: "wpeassets")), .directory(fixture.wpeAssets),
+            .engine(.directory(fixture.root.appending(path: "wpeassets"))), .engine(.directory(fixture.wpeAssets)),
         ])
         let document = try WPESceneDocumentParser.parse(data: Data(#"""
         {"camera":{"center":"0 0 -1","eye":"0 0 0","up":"0 1 0"},

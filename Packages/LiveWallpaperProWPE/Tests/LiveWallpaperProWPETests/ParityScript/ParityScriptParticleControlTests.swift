@@ -128,7 +128,7 @@ final class ParityScriptParticleControlTests: XCTestCase {
             "particles/zzz.json": Data(zzz.utf8),
             "materials/plain.json": Data(#"{"passes": [{"shader": "genericparticle"}]}"#.utf8),
         ]
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { files[$0] }])
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { files[$0] })])
         final class Log {
             var messages: [String] = []
         }

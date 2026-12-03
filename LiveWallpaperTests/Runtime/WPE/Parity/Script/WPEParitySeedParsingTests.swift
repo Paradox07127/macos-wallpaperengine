@@ -99,9 +99,9 @@ final class WPEParitySeedParsingTests: XCTestCase {
             .appendingPathComponent("../../../../../Packages/LiveWallpaperProWPE/Tests/Fixtures/ParityScript/baseclasses.js")
             .standardizedFileURL
         let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { path in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
             path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
         return try WPEParityScriptEngine.prepare(document: document, state: &state, configuration: .init(
             assets: assets, canvasSize: SIMD2(320, 180), screenResolution: SIMD2(320, 180)
         ), volume: { _, _ in XCTFail("No sound objects") }, command: { _, _, _ in false })

@@ -6,15 +6,18 @@ import os
 /// capture manifest lists every stage's own root (the wallpaper's `shaders/` for workshop effects) ahead of
 /// `wpeassets/shaders`, and includes resolve through that same list.
 public struct WPEParityProgramAssets: WPEShaderSourceProviding {
-    public enum Source: Sendable {
+    public indirect enum Source: Sendable {
         case directory(URL)
         /// Files the caller reads by relative path, such as entries of a `scene.pkg`; the URL is the directory
         /// the lookup stands for (the folder holding the package).
         case lookup(URL, @Sendable (String) -> Data?)
+        /// The engine's own `assets` files; `engineData(_:)` reads only these, so wallpaper content cannot replace them.
+        case engine(Source)
 
         var root: URL {
             switch self {
             case let .directory(url), let .lookup(url, _): url
+            case let .engine(source): source.root
             }
         }
 
@@ -28,6 +31,8 @@ public struct WPEParityProgramAssets: WPEShaderSourceProviding {
                 return try? Data(contentsOf: url, options: .mappedIfSafe)
             case let .lookup(_, read):
                 return read(path)
+            case let .engine(source):
+                return source.data(path)
             }
         }
     }
@@ -71,11 +76,20 @@ public struct WPEParityProgramAssets: WPEShaderSourceProviding {
     }
 
     public init(sceneDirectory: URL, assetRoots: [URL]) {
-        self.init(sources: ([sceneDirectory] + assetRoots).map(Source.directory))
+        self.init(sources: [.directory(sceneDirectory)] + assetRoots.map { .engine(.directory($0)) })
     }
 
     public func data(_ path: String) -> Data? {
         for source in sources {
+            if let data = source.data(path) {
+                return data
+            }
+        }
+        return nil
+    }
+
+    public func engineData(_ path: String) -> Data? {
+        for case let .engine(source) in sources {
             if let data = source.data(path) {
                 return data
             }

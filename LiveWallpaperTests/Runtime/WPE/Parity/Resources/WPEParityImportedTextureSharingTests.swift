@@ -80,7 +80,7 @@ final class WPEParityImportedTextureSharingTests: XCTestCase {
         let engine = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
             ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
         let root = scratch.appending(path: UUID().uuidString)
-        let assets = WPEParityProgramAssets(sources: [.lookup(root) { sourceFiles[$0] }, .directory(engine)])
+        let assets = WPEParityProgramAssets(sources: [.lookup(root) { sourceFiles[$0] }, .engine(.directory(engine))])
         let layer: [String: Any] = ["id": 1, "image": "models/share.json", "size": "32 32", "origin": "16 16 0"]
         let scene: [String: Any] = ["camera": ["eye": "0 0 1", "center": "0 0 0", "up": "0 1 0"],
                                     "general": ["orthogonalprojection": ["width": 32, "height": 32],

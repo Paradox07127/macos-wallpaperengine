@@ -190,7 +190,7 @@ final class ParityScriptExecutionLimitTests: XCTestCase {
             resources["scripts/jsclasses/baseclasses.js"] = try Data(contentsOf: fixture)
         }
         let snapshot = resources
-        let assets = WPEParityProgramAssets(sources: [.lookup(fixture.deletingLastPathComponent()) { snapshot[$0] }])
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { snapshot[$0] })])
         return (document, state, .init(assets: assets, canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64),
                                        executionLimits: limits ?? self.limits))
     }

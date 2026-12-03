@@ -96,7 +96,7 @@ final class WPEParityParticleThickLayoutTests: XCTestCase {
             "materials/white.tex": Self.whiteTexture(),
             "materials/sheet.tex": Self.whiteSheet(),
         ]
-        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { files[$0] }, .directory(engine)])
+        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { files[$0] }, .engine(.directory(engine))])
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: [
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": 64, "height": 64], "clearcolor": "0 0 0"],

@@ -55,7 +55,7 @@ struct SystemWallpaperPreparationTests {
             .write(to: fixture.root.appendingPathComponent("project.json"))
         let source = SystemWallpaperSceneSource(descriptor: fixture.descriptor,
                                                 provider: WPEDirectorySceneAssetProvider(rootURL: fixture.root), projectRoot: fixture.root,
-                                                mounts: [], engineRoot: nil)
+                                                mounts: [], engineRoot: fixture.engineRoot)
         let ids = source.clockCalendarObjectIDs()
         #expect(ids.count == 1)
         let device = try #require(MTLCreateSystemDefaultDevice())
@@ -307,7 +307,7 @@ struct SystemWallpaperPreparationTests {
         let source = SystemWallpaperSceneSource(
             descriptor: fixture.descriptor.withPropertyOverrides(["test": .number(3)]),
             provider: WPEDirectorySceneAssetProvider(rootURL: fixture.root), projectRoot: fixture.root,
-            mounts: [], engineRoot: nil
+            mounts: [], engineRoot: fixture.engineRoot
         )
         try SystemWallpaperSceneBundle.stage(source: SystemWallpaperSceneBundle.freezeParity(source: source), at: bundle)
         let staged = try SystemWallpaperSceneSource.published(at: bundle, shaderPolicy: .compileAllowed)
@@ -493,7 +493,7 @@ struct SystemWallpaperPreparationTests {
         layer.drawableSize = size
         let source = SystemWallpaperSceneSource(descriptor: fixture.descriptor,
                                                 provider: WPEDirectorySceneAssetProvider(rootURL: fixture.root), projectRoot: fixture.root,
-                                                mounts: [], engineRoot: nil)
+                                                mounts: [], engineRoot: fixture.engineRoot)
         let actor = try await SystemWallpaperSceneRuntime.makeActor(source: source, layer: layer, size: size)
         do {
             let pool = try SystemWallpaperFramePool(size: size, device: device)
@@ -530,7 +530,7 @@ struct SystemWallpaperPreparationTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let source = SystemWallpaperSceneSource(descriptor: fixture.descriptor,
                                                 provider: WPEDirectorySceneAssetProvider(rootURL: fixture.root), projectRoot: fixture.root,
-                                                mounts: [], engineRoot: nil)
+                                                mounts: [], engineRoot: fixture.engineRoot)
         let task = Task { @MainActor in
             try await SystemWallpaperScenePreparation.record(source: source,
                                                              url: directory.appendingPathComponent("cancelled.mov"), size: CGSize(width: 64, height: 64),
@@ -602,7 +602,7 @@ struct SystemWallpaperPreparationTests {
             let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
                 .deletingLastPathComponent().deletingLastPathComponent()
             let baseClasses = repository.appendingPathComponent("Packages/LiveWallpaperProWPE/Tests/Fixtures/ParityScript/baseclasses.js")
-            let script = root.appendingPathComponent("scripts/jsclasses/baseclasses.js")
+            let script = root.appendingPathComponent("engine/assets/scripts/jsclasses/baseclasses.js")
             try FileManager.default.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: baseClasses, to: script)
             return PreparationSceneFixture(root: root,
@@ -667,6 +667,8 @@ struct SystemWallpaperPreparationTests {
 
 private struct PreparationSceneFixture {
     let root: URL
+    /// The script engine reads baseclasses.js from the engine assets only.
+    var engineRoot: URL { root.appendingPathComponent("engine") }
     let descriptor: SceneDescriptor
 
     func cleanup() {

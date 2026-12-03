@@ -371,6 +371,10 @@ public final class WPEParityScriptEngine {
     private var clock: Float = 0
     private var preparedFrame = false
     private var wasDown = false
+    /// True only while `cursor` runs a cursorDown, cursorUp or cursorClick callback.
+    var runningClickCallback = false
+    /// Whether the current left-button gesture may still open a user shortcut; a new press restores it.
+    var clickShortcutAvailable = false
     /// While set, the context's exception handler stores exceptions in `context.exception` instead of recording them.
     var capturesExceptionsAsValues = false
     var dispatchCounts = [Int](repeating: 0, count: WPEParityScriptEvent.allCases.count)
@@ -474,7 +478,7 @@ public final class WPEParityScriptEngine {
         (globals[5], globals[6]) = (configuration.screenResolution.x, configuration.screenResolution.y)
         audio = .allocate(capacity: 336)
         audio.initialize(repeating: 0, count: 336)
-        guard let baseClasses = configuration.assets.data("scripts/jsclasses/baseclasses.js") else {
+        guard let baseClasses = configuration.assets.engineData("scripts/jsclasses/baseclasses.js") else {
             throw Failure.missingBaseClasses
         }
         // Never read this handler back to restore it: each Swift read/write round trip wraps it in one more block,
@@ -646,13 +650,13 @@ public final class WPEParityScriptEngine {
         preparedFrame = true
     }
 
-    /// The cursor pass's events of this frame, sent before `tick` (14017fa70.c:473-476). A left press opens the
-    /// openUserShortcut gate for the click it starts; the release closes it after the pass (140189e10.c:102-105).
+    /// The cursor pass's events of this frame, sent before `tick` (14017fa70.c:473-476). openUserShortcut works
+    /// only inside its cursorDown, cursorUp and cursorClick callbacks, once per left-button gesture.
     public func cursor(_ dispatches: [WPEParityCursorTracker.Dispatch], input: Input,
                        state: inout WPEParitySceneState) {
         write(input)
         if input.leftDown, !wasDown {
-            globals[13] = 1
+            clickShortcutAvailable = true
         }
         // Without events no JS runs, so the mirror and flush of `run` are left to the next entry this frame.
         if !dispatches.isEmpty {
@@ -663,12 +667,11 @@ public final class WPEParityScriptEngine {
                     guard !executionLimiter.didTimeOut else { break }
                     guard let target = layers.firstIndex(where: { $0.id == dispatch.id }) else { continue }
                     count(dispatch.event)
+                    runningClickCallback = [.cursorDown, .cursorUp, .cursorClick].contains(dispatch.event)
                     invokeHost("dispatch", withArguments: [dispatch.event.rawValue, target, payload])
+                    runningClickCallback = false
                 }
             }
-        }
-        if !input.leftDown, wasDown {
-            globals[13] = 0
         }
         wasDown = input.leftDown
     }

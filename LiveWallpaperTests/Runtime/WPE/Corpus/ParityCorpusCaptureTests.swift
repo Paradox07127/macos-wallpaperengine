@@ -309,7 +309,7 @@ final class ParityCorpusCaptureTests: XCTestCase {
         ]
         let root = FileManager.default.temporaryDirectory.appending(path: "parity-seed-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
-        let assets = WPEParityProgramAssets(sources: [.lookup(root) { files[$0] }, .directory(engine)])
+        let assets = WPEParityProgramAssets(sources: [.lookup(root) { files[$0] }, .engine(.directory(engine))])
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: [
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": 64, "height": 64], "clearcolor": "0 0 0"],

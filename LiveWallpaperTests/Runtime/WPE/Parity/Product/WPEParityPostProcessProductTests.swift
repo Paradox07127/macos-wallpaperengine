@@ -598,9 +598,9 @@ final class WPEParityPostProcessProductTests: XCTestCase {
             passes[0]["combos"] = combos
             material["passes"] = passes
             let replacement = try JSONSerialization.data(withJSONObject: material)
-            let assets = WPEParityProgramAssets(sources: [.lookup(engine) { name in
+            let assets = WPEParityProgramAssets(sources: [.engine(.lookup(engine) { name in
                 name == path ? replacement : try? Data(contentsOf: engine.appendingPathComponent(name))
-            }])
+            })])
             let source: [String: Any] = [
                 "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
                 "general": ["orthogonalprojection": ["width": 32, "height": 32],
@@ -628,9 +628,9 @@ final class WPEParityPostProcessProductTests: XCTestCase {
     func testColdOffBloomRejectsMissingReachableUtilityBeforePresent() async throws {
         let engine = try engineAssets()
         let path = "shaders/downsample_quarter_bloom.vert"
-        let assets = WPEParityProgramAssets(sources: [.lookup(engine) { name in
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(engine) { name in
             name == path ? nil : try? Data(contentsOf: engine.appendingPathComponent(name))
-        }])
+        })])
         let document = try parse([
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": 32, "height": 32],
@@ -750,7 +750,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
     private func assertAxisSwapCorrection(lut: Data) async throws {
         let engine = try engineAssets()
         let assets = WPEParityProgramAssets(sources: [
-            .lookup(scratch) { $0 == "materials/lut/axis-swap.tex" ? lut : nil }, .directory(engine),
+            .lookup(scratch) { $0 == "materials/lut/axis-swap.tex" ? lut : nil }, .engine(.directory(engine)),
         ])
         let correction = WPEParityColorCorrection(wecE: true, wecCon: 12.5, wccV: "axis-swap", wccAmt: 100)
         let plan = try clearPlan(assets: assets, color: "0 0.5 1", correction: correction)

@@ -46,9 +46,9 @@ final class WPEParityVideoTexturesTests: XCTestCase {
         // Fixed package fixture: this product bridge guard does not depend on installed Steam or captures.
         let root = (0 ..< 6).reduce(URL(fileURLWithPath: #filePath)) { path, _ in path.deletingLastPathComponent() }
         let baseClasses = try Data(contentsOf: root.appending(path: "Packages/LiveWallpaperProWPE/Tests/Fixtures/ParityScript/baseclasses.js"))
-        let assets = WPEParityProgramAssets(sources: [.lookup(root) {
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(root) {
             $0 == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
         var observations: [(String, WPEVideoPlaybackSnapshot, WPEVideoPlaybackSnapshot)] = []
         let script = try WPEParitySceneScript(
             document: document, state: state, assets: assets, canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64),
@@ -120,9 +120,9 @@ final class WPEParityVideoTexturesTests: XCTestCase {
         var state = WPEParitySceneState(document: document, hdr: false)
         let root = (0 ..< 6).reduce(URL(fileURLWithPath: #filePath)) { path, _ in path.deletingLastPathComponent() }
         let baseClasses = try Data(contentsOf: root.appending(path: "Packages/LiveWallpaperProWPE/Tests/Fixtures/ParityScript/baseclasses.js"))
-        let assets = WPEParityProgramAssets(sources: [.lookup(root) {
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(root) {
             $0 == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
         let script = try WPEParitySceneScript(
             document: document, state: state, assets: assets, canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64),
             fieldDefaults: videos.scriptFieldDefaults, host: .init()
@@ -162,9 +162,9 @@ final class WPEParityVideoTexturesTests: XCTestCase {
         var state = WPEParitySceneState(document: document, hdr: false)
         let root = (0 ..< 6).reduce(URL(fileURLWithPath: #filePath)) { path, _ in path.deletingLastPathComponent() }
         let baseClasses = try Data(contentsOf: root.appending(path: "Packages/LiveWallpaperProWPE/Tests/Fixtures/ParityScript/baseclasses.js"))
-        let assets = WPEParityProgramAssets(sources: [.lookup(root) {
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(root) {
             $0 == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
         let script = try WPEParitySceneScript(
             document: document, state: state, assets: assets, canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64),
             fieldDefaults: videos.scriptFieldDefaults, host: .init()
@@ -223,9 +223,9 @@ final class WPEParityVideoTexturesTests: XCTestCase {
         var state = WPEParitySceneState(document: document, hdr: false)
         let root = (0 ..< 6).reduce(URL(fileURLWithPath: #filePath)) { path, _ in path.deletingLastPathComponent() }
         let baseClasses = try Data(contentsOf: root.appending(path: "Packages/LiveWallpaperProWPE/Tests/Fixtures/ParityScript/baseclasses.js"))
-        let assets = WPEParityProgramAssets(sources: [.lookup(root) {
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(root) {
             $0 == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        }])
+        })])
         let script = try WPEParitySceneScript(
             document: document, state: state, assets: assets, canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64),
             fieldDefaults: videos.scriptFieldDefaults, host: .init()
