@@ -764,6 +764,62 @@ struct ThumbnailServiceAdmissionTests {
         })
         #expect(WallpaperThumbnailService.isolatedHTMLSnapshotURL(for: request, configuration: configuration) == nil)
     }
+
+    @Test("A preview grants read access to the selected file alone, or to the selected folder")
+    func previewReadRootFollowsTheSource() {
+        let page = URL(fileURLWithPath: "/a/b/page.html")
+        let folder = URL(fileURLWithPath: "/a/b", isDirectory: true)
+
+        #expect(HTMLSnapshotRequest.localReadAccessRoot(for: .file(bookmarkData: Data()), resolvedURL: page) == page)
+        #expect(
+            HTMLSnapshotRequest.localReadAccessRoot(
+                for: .folder(bookmarkData: Data(), indexFileName: "index.html"), resolvedURL: folder
+            ) == folder
+        )
+    }
+
+    @Test("An isolated single-file snapshot serves that file alone")
+    @MainActor
+    func isolatedSingleFileServesOnlyTheFile() {
+        var config = HTMLConfig.default
+        config.originKind = .workshopImport
+        let page = URL(fileURLWithPath: "/tmp/snapshot-single-\(UUID().uuidString)/page.html")
+        let request = HTMLSnapshotRequest(
+            source: .file(bookmarkData: Data()), loadURL: page, cacheKey: "single",
+            effectiveConfig: config, localReadAccessRoot: nil
+        )
+
+        let configuration = WallpaperThumbnailService.htmlWebViewConfiguration(for: request)
+
+        let handler = configuration.urlSchemeHandler(forURLScheme: FolderURLSchemeHandler.scheme) as? FolderURLSchemeHandler
+        #expect(handler?.folderURL == page, "siblings of the selected file are readable through the snapshot's scheme")
+    }
+
+    @Test("An isolated single-file wallpaper still produces a thumbnail", .timeLimit(.minutes(1)))
+    func isolatedSingleFileSnapshotLoads() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("snapshot-single-file-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let page = folder.appendingPathComponent("page.html")
+        try Data("<!doctype html><title>single</title>".utf8).write(to: page)
+        let service = WallpaperThumbnailService(
+            videoGate: PreviewWorkGate(limit: 1),
+            htmlGate: PreviewWorkGate(limit: 1),
+            takeHTMLSnapshot: { _, _ in NSImage(size: NSSize(width: 1, height: 1)) }
+        )
+        var config = HTMLConfig.default
+        config.originKind = .workshopImport
+        let source = HTMLSource.file(bookmarkData: Data())
+        let request = HTMLSnapshotRequest(
+            source: source, loadURL: page, cacheKey: "single-file-snapshot", effectiveConfig: config,
+            localReadAccessRoot: HTMLSnapshotRequest.localReadAccessRoot(for: source, resolvedURL: page)
+        )
+
+        let image = await service.htmlSnapshotImage(request: request, timeout: 10)
+
+        #expect(image != nil, "the isolated single-file page did not finish loading")
+    }
 }
 
 @MainActor

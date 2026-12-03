@@ -14,6 +14,15 @@ struct HTMLSnapshotRequest: Sendable {
         guard case .url(let url) = source else { return nil }
         return url
     }
+
+    /// `resolvedURL` is the source's bookmark target: the page for `.file`, the folder for `.folder`.
+    static func localReadAccessRoot(for source: HTMLSource, resolvedURL: URL) -> URL? {
+        switch source {
+        case .file: HTMLWallpaperView.readAccessRoot(forFileURL: resolvedURL)
+        case .folder: resolvedURL
+        case .url, .inline: nil
+        }
+    }
 }
 
 @MainActor

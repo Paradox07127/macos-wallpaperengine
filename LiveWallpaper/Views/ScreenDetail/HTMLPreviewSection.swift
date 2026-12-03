@@ -91,9 +91,7 @@ enum HTMLPreviewKey {
                 loadURL: target,
                 cacheKey: cacheKey,
                 effectiveConfig: effectiveConfig,
-                localReadAccessRoot: appendingIndex == nil
-                    ? target.deletingLastPathComponent()
-                    : url
+                localReadAccessRoot: HTMLSnapshotRequest.localReadAccessRoot(for: source, resolvedURL: url)
             )
         )
     }

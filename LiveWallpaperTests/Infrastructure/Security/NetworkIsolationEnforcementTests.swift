@@ -288,6 +288,35 @@ struct NetworkIsolationEnforcementTests {
         #expect(title == "sub-loaded", "a local subresource of the isolated page did not load")
     }
 
+    @Test("A readiness wait started while the load waits for its rule list resolves to that load", .timeLimit(.minutes(1)))
+    func readinessWaitStartedBeforeRulesAttachIsReady() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lw-isolated-ready-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("<!doctype html><meta charset=\"utf-8\"><body style=\"background:#123\"></body>".utf8)
+            .write(to: folder.appendingPathComponent("index.html"))
+        let view = HTMLWallpaperView(frame: NSRect(x: 0, y: 0, width: 320, height: 240), initialEphemeral: true)
+        defer { view.cleanup() }
+        let window = ParkedTestWindow(
+            contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        window.parkOffScreen()
+        defer { window.close() }
+        var config = HTMLConfig.default
+        config.originKind = .workshopImport
+        view.apply(config)
+        let bookmark = try #require(ResourceUtilities.createBookmark(for: folder))
+
+        view.loadSource(.folder(bookmarkData: bookmark, indexFileName: "index.html"))
+        #expect(view.webView.url == nil, "the load did not wait for its rule list, so this test exercises nothing")
+
+        let result = await view.prepareForDisplay(timeout: .seconds(20))
+        #expect(result == .ready)
+    }
+
     /// No public API lists a configuration's rule lists, so the thumbnail path is pinned by shape: added before the web view exists.
     @Test("The thumbnail attaches the isolation rule list before its web view is created")
     func thumbnailAttachesRulesBeforeWebViewExists() throws {

@@ -599,20 +599,32 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         resetFailureCount: Bool,
         allowsPackageBackingWhileSuspended: Bool = false
     ) {
+        preparationGeneration &+= 1
+        completedNavigationGeneration = nil
+        failedPreparationGeneration = nil
+        // Published before parking, so a readiness wait started meanwhile tracks this load instead of the last one.
+        lastSource = source
         if deferUntilIsolationRulesAttached(IsolatedLoad(
             source: source, resetFailureCount: resetFailureCount,
             allowsPackageBackingWhileSuspended: allowsPackageBackingWhileSuspended
         )) { return }
+        startPublishedLoad(
+            source, resetFailureCount: resetFailureCount,
+            allowsPackageBackingWhileSuspended: allowsPackageBackingWhileSuspended
+        )
+    }
+
+    func startPublishedLoad(
+        _ source: HTMLSource,
+        resetFailureCount: Bool,
+        allowsPackageBackingWhileSuspended: Bool
+    ) {
         hibernationState.noteRebuildStarted()
-        preparationGeneration &+= 1
         let navigationGeneration = preparationGeneration
-        completedNavigationGeneration = nil
-        failedPreparationGeneration = nil
         packageBackingTask?.cancel()
         packageBackingTask = nil
         packageBackingGeneration &+= 1
         let packageGeneration = packageBackingGeneration
-        lastSource = source
         wallpaperEngineProjectKey = WallpaperEngineProjectIdentity.key(source: source)
         if resetFailureCount {
             resetNavigationFailureState()
@@ -822,7 +834,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
             == effectivePort(for: current, scheme: rhsScheme)
     }
 
-    static func readAccessRoot(forFileURL url: URL) -> URL {
+    nonisolated static func readAccessRoot(forFileURL url: URL) -> URL {
         url
     }
 

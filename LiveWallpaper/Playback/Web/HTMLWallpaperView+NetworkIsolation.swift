@@ -36,7 +36,7 @@ extension HTMLWallpaperView {
         }
         webView.configuration.userContentController.add(list)
         networkIsolationRuleList = list
-        loadSource(
+        startPublishedLoad(
             load.source,
             resetFailureCount: load.resetFailureCount,
             allowsPackageBackingWhileSuspended: load.allowsPackageBackingWhileSuspended

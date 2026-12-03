@@ -174,7 +174,7 @@ final class WallpaperThumbnailService {
         if request.effectiveConfig.requiresNetworkIsolation {
             let handler = FolderURLSchemeHandler()
             handler.networkIsolationEnabled = true
-            handler.folderURL = request.localReadAccessRoot ?? request.loadURL.deletingLastPathComponent()
+            handler.folderURL = request.localReadAccessRoot ?? HTMLWallpaperView.readAccessRoot(forFileURL: request.loadURL)
             configuration.setURLSchemeHandler(handler, forURLScheme: FolderURLSchemeHandler.scheme)
             configuration.userContentController.addUserScript(WKUserScript(
                 source: HTMLWallpaperRuntimeScript.peerConnectionBlocker(),
@@ -193,10 +193,11 @@ final class WallpaperThumbnailService {
         guard let handler = configuration.urlSchemeHandler(forURLScheme: FolderURLSchemeHandler.scheme)
             as? FolderURLSchemeHandler,
             let nonce = handler.currentSessionNonce else { return nil }
+        // A single file is the handler's root itself, so it is requested as the root path.
         let index = if case let .folder(_, indexFileName) = request.source {
             indexFileName
         } else {
-            request.loadURL.lastPathComponent
+            ""
         }
         let escapedIndex = index.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? index
         return URL(string: "\(FolderURLSchemeHandler.scheme)://\(FolderURLSchemeHandler.host)/\(escapedIndex)?n=\(nonce)")
@@ -268,7 +269,7 @@ final class WallpaperThumbnailService {
             webView.load(URLRequest(url: isolatedURL))
         } else if request.loadURL.isFileURL {
             let readRoot = request.localReadAccessRoot
-                ?? request.loadURL.deletingLastPathComponent()
+                ?? HTMLWallpaperView.readAccessRoot(forFileURL: request.loadURL)
             webView.loadFileURL(request.loadURL, allowingReadAccessTo: readRoot)
         } else {
             webView.load(URLRequest(url: request.loadURL))
