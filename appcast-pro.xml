@@ -7,23 +7,45 @@
     <description>Updates for Loomscreen Pro</description>
     <language>en</language>
     <item>
-      <title>Version 1.0.3</title>
-      <pubDate>Wed, 18 Nov 2026 06:05:46 +0000</pubDate>
-      <sparkle:version>1.0.3</sparkle:version>
-      <sparkle:shortVersionString>1.0.3</sparkle:shortVersionString>
+      <title>Version 1.0.4</title>
+      <pubDate>Thu, 03 Dec 2026 08:27:30 +0000</pubDate>
+      <sparkle:version>1.0.4</sparkle:version>
+      <sparkle:shortVersionString>1.0.4</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <description sparkle:descriptionFormat="html"><![CDATA[
 <p><strong>What's New</strong></p>
 <ul>
-<li>Each display's detail page has a Display section: power, resolution, refresh rate, rotation and HDR.</li>
-<li>Turn a display off without unplugging it (Apple Silicon). It shows as a gray display on the wallpaper shelf; click it to turn the display back on.</li>
-<li>Displays you turned off come back on when you quit Loomscreen, or the next time it starts.</li>
-<li>A resolution, refresh rate or rotation change goes back after 15 seconds unless you keep it.</li>
-<li>The home page background ripples faintly under the pointer and where you click empty space. Turn it off in Settings › Appearance.</li>
+<li>Control wallpapers from Shortcuts or scripts with loomscreen://pause, resume, next and set?id=…. Add display= to target one display.</li>
+<li>Playlists have an Align to Clock option: rotation lands on wall-clock multiples of the interval.</li>
+<li>App rules have a Mute when frontmost option that mutes wallpaper audio while that app is in front.</li>
+<li>Loomscreen puts your own desktop picture back when it quits, and when you turn off lock screen capture.</li>
+<li>Importing a video warns you when this Mac has no hardware decoder for its codec.</li>
+<li>Scene scripts support setParent attachments and dynamic animation layers, and scenes use their authored clear color.</li>
 </ul>
-<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.0.3">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.0.3">完整发布说明</a></small></p>
+<p><strong>Improvements</strong></p>
+<ul>
+<li>The display controls now sit in a header strip above the preview.</li>
+<li>Scene lock screen videos are recorded as HEVC Main10 where the Mac can encode and decode it in hardware.</li>
+<li>A failed lock screen video decode retries with backoff, and poster images decode at a capped size.</li>
+<li>Repair detects a switched-off or translocated wallpaper extension and turns it back on.</li>
+<li>One app's windows that together fill a display now count as full screen.</li>
+<li>Isolated web wallpapers block network loads with a content rule list, and open links only on a real click.</li>
+<li>Wallpaper Engine packages, textures, models, shaders and scripts are read with Windows' size and count limits.</li>
+<li>Workshop Application items are marked unsupported and are not downloaded or applied.</li>
+<li>Steam connector failures show as errors instead of empty results.</li>
+</ul>
+<p><strong>Bug Fixes</strong></p>
+<ul>
+<li>Turning a display off and quitting at the same time can no longer leave the display dark.</li>
+<li>After three launches in a row that never became stable, Loomscreen starts without restoring wallpapers.</li>
+<li>Text objects whose particle field is "None" render as text.</li>
+<li>Sprite sheets keep explicit zero-second frames and advance one frame per engine tick.</li>
+<li>System wallpaper choices follow a display when its display ID changes.</li>
+<li>Quitting works while the keep-or-revert display alert is open.</li>
+</ul>
+<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.0.4">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.0.4">完整发布说明</a></small></p>
       ]]></description>
-      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.0.3/Loomscreen-Pro-1.0.3.dmg" type="application/octet-stream" sparkle:edSignature="ayum2in4DpL5mqjbGFXwuDGO+b+pv+XkmXp/hf+Ud8295FVCmEybyeU4Z+PNA2umMFoHH5A7/1AS2x0huSyuDw==" length="35462191" />
+      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.0.4/Loomscreen-Pro-1.0.4.dmg" type="application/octet-stream" sparkle:edSignature="+n/TrDFY0kWrsBgL8oCo3lfAycw3LbuJRo3NaMAgi107HYM9tqQL0DjgZtrZfeALNh6SwHNsPuAI6mK1+6vqAQ==" length="35473482" />
     </item>
   </channel>
 </rss>
