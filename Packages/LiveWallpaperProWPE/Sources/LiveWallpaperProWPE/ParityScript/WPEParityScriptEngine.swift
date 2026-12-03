@@ -328,6 +328,9 @@ public final class WPEParityScriptEngine {
     /// Rebound like materialFunctionHandler. Arguments: layer ID, kind, the callback's flushed state; returns the
     /// native vfunc+0x80 matrix (images W′, others W), nil = no transform owner for the layer.
     public var transformMatrixHandler: ((String, WPEParityScriptLayerKind, WPEParitySceneState) -> simd_float4x4?)?
+    /// Rebound like materialFunctionHandler. Arguments: layer ID, the callback's flushed state, whose parents and
+    /// attachments the answer must follow; returns the world W children compose with, nil = no transform owner.
+    public var worldMatrixHandler: ((String, WPEParitySceneState) -> simd_float4x4?)?
     /// Rebound like materialFunctionHandler. Runs the body on the image layer's puppet; false = the layer has none.
     public var puppetHandler: ((String, (inout WPEParityPuppetAnimator) -> Void) -> Bool)?
 
@@ -702,6 +705,21 @@ public final class WPEParityScriptEngine {
         }
     }
 
+    /// Runs the addEndedCallback callbacks of each puppet animation layer whose end the frame's object update
+    /// reached. `ended` pairs an image layer ID with `WPEParityPuppetAnimator.Layer.sceneIndex`.
+    public func animationLayersEnded(_ ended: [(objectID: String, index: Int)], state: inout WPEParitySceneState) {
+        let targets = ended.compactMap { entry in
+            layers.firstIndex { $0.id == entry.objectID && $0.kind == .image }.map { ($0, entry.index) }
+        }
+        guard !targets.isEmpty else { return }
+        run(state: &state) {
+            for (layer, index) in targets {
+                guard !executionLimiter.didTimeOut else { break }
+                invokeHost("animationLayerEnded", withArguments: [layer, index])
+            }
+        }
+    }
+
     /// Refresh both sizes before resizeScreen observes them; the payload is the screen size.
     public func resize(canvasSize: SIMD2<Float>, screenResolution: SIMD2<Float>,
                        state: inout WPEParitySceneState) {
@@ -769,7 +787,7 @@ public final class WPEParityScriptEngine {
             count(.destroy)
             invokeHost("destroyAll", withArguments: [])
             guard !executionLimiter.didTimeOut else { return }
-            invokeHost("clearVideoEnded", withArguments: [])
+            invokeHost("clearEndedCallbacks", withArguments: [])
         }
     }
 

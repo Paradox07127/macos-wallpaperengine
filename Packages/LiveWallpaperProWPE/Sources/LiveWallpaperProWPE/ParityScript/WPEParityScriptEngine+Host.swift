@@ -184,8 +184,10 @@ extension WPEParityScriptEngine {
             flushWrites(to: &state.pointee)
             return sort(layers[index].id, position, &state.pointee)
         }
-        // `parentIndex` −1 clears the parent. 1 accepted, 0 rejected, nil when nothing ran.
-        let setParent: @convention(block) (Double, Double) -> NSNumber? = { [weak self] index, parentIndex in
+        // `parentIndex` −1 clears the parent; `key` is an attachment point name, an index into the parent puppet's
+        // points, or null. Answers [1 accepted / 0 rejected], with `adjust` followed by the local origin, angles
+        // (radians) and scale that keep the world; nil when nothing ran.
+        let setParent: @convention(block) (Double, Double, JSValue, Bool) -> NSArray? = { [weak self] index, parentIndex, key, adjust in
             guard let self, let index = Self.checkedLayerIndex(index, count: layers.count) else { return nil }
             guard let state = activeState else {
                 configuration.log(1, "setParent is unsupported outside a scene callback")
@@ -197,7 +199,132 @@ extension WPEParityScriptEngine {
                 parentID = layers[parent].id
             }
             flushWrites(to: &state.pointee)
-            return NSNumber(value: state.pointee.setParent(layers[index].id, to: parentID) ? 1 : 0)
+            let id = layers[index].id
+            var attachment = key.isString ? key.toString() : nil
+            if key.isNumber, let parentID, let point = Int(exactly: key.toDouble()) {
+                _ = puppetHandler?(parentID) { puppet in
+                    attachment = puppet.attachments.indices.contains(point) ? puppet.attachments[point].name : nil
+                }
+            }
+            let before = adjust ? worldMatrix(id, state: state.pointee) : nil
+            let accepted: NSNumber = state.pointee.setParent(id, to: parentID, attachment: attachment) ? 1 : 0
+            guard let before, let object = state.pointee.object(id),
+                  let after = worldMatrix(id, state: state.pointee) else { return [accepted] }
+            let local = WPEParityLayerTransform(id: id, origin: object.origin, angles: object.angles, scale: object.scale).local
+            // `after` is the new parent matrix times the unchanged local, so this local puts the layer back at `before`.
+            let placed = local * after.inverse * before
+            let axes = (0 ..< 3).map { SIMD3(placed[$0].x, placed[$0].y, placed[$0].z) }
+            var scale = SIMD3(simd_length(axes[0]), simd_length(axes[1]), simd_length(axes[2]))
+            if simd_determinant(placed) < 0 {
+                scale.x = -scale.x
+            }
+            let angles = WPEParityPuppetAnimator.angles(of: simd_float4x4(SIMD4(axes[0] / scale.x, 0), SIMD4(axes[1] / scale.y, 0),
+                                                                          SIMD4(axes[2] / scale.z, 0), SIMD4(0, 0, 0, 1)))
+            let origin = placed.columns.3
+            return [accepted] + [origin.x, origin.y, origin.z, angles.x, angles.y, angles.z, scale.x, scale.y, scale.z]
+                .map { NSNumber(value: $0) } as NSArray
+        }
+        // Euler angles (radians) of the current rotation followed by `delta` about the object's own axes.
+        let objectSpaceAngles: @convention(block) (Double, Double, Double, Double, Double, Double) -> NSArray = { x, y, z, dx, dy, dz in
+            func rotation(_ x: Double, _ y: Double, _ z: Double) -> simd_float4x4 {
+                WPEParityLayerTransform(id: "", origin: .zero, angles: SIMD3(Float(x), Float(y), Float(z))).local
+            }
+            let angles = WPEParityPuppetAnimator.angles(of: rotation(x, y, z) * rotation(dx, dy, dz))
+            return [angles.x, angles.y, angles.z].map { NSNumber(value: $0) } as NSArray
+        }
+        // [-1] for a point name the layer's puppet lacks, else [point index, 16 column-major world floats, world
+        // angles in degrees]; nil without a puppet, for an unresolved index, or without a transform owner.
+        let attachment: @convention(block) (Double, JSValue) -> NSArray? = { [weak self] index, key in
+            guard let self, let index = Self.checkedLayerIndex(index, count: layers.count) else { return nil }
+            guard let handler = puppetHandler, let state = activeState else {
+                configuration.log(1, "attachment methods are unsupported without a product puppet consumer in a scene callback")
+                return nil
+            }
+            let id = layers[index].id
+            guard state.pointee.isAlive(id) else { return nil }
+            var point: (index: Int, attachment: WPEPuppetAttachment)?
+            var bones: [simd_float4x4] = []
+            guard handler(id, { puppet in
+                let found = key.isString ? puppet.attachments.firstIndex { $0.name == key.toString() }
+                    : Int(exactly: key.toDouble()).flatMap { puppet.attachments.indices.contains($0) ? $0 : nil }
+                point = found.map { ($0, puppet.attachments[$0]) }
+                bones = puppet.boneWorld
+            }) else { return nil }
+            guard let point else { return key.isString ? [NSNumber(value: -1)] : nil }
+            flushWrites(to: &state.pointee)
+            guard bones.indices.contains(point.attachment.boneIndex),
+                  let world = worldMatrix(id, state: state.pointee) else { return nil }
+            let matrix = world * bones[point.attachment.boneIndex] * point.attachment.matrix
+            let axes = (0 ..< 3).map { simd_normalize(matrix[$0]) }
+            let angles = WPEParityPuppetAnimator.angles(of: simd_float4x4(axes[0], axes[1], axes[2], SIMD4(0, 0, 0, 1)))
+                * WPEParityScriptProperty.radiansToDegrees
+            let columns = [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3]
+            let floats = columns.flatMap { [$0.x, $0.y, $0.z, $0.w] } + [angles.x, angles.y, angles.z]
+            return [NSNumber(value: point.index)] + floats.map { NSNumber(value: $0) } as NSArray
+        }
+        // `json` is the merged layer config; its `animation` is a model animation name or id.
+        let createAnimationLayer: @convention(block) (Double, String, Bool) -> Double = { [weak self] index, json, once in
+            guard let self, let index = Self.checkedLayerIndex(index, count: layers.count), layers[index].kind == .image,
+                  let config = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else { return -1 }
+            guard let handler = puppetHandler else {
+                configuration.log(1, "createAnimationLayer is unsupported without a product puppet consumer")
+                return -1
+            }
+            var created: Int?
+            _ = handler(layers[index].id) { puppet in
+                guard let animation = (config["animation"] as? String).flatMap(puppet.animationID(named:))
+                    ?? config["animation"] as? Int else { return }
+                // Absent members take the authored animationlayers defaults.
+                created = puppet.addLayer(WPESceneAnimationLayer(
+                    id: -1, rate: config["rate"] as? Double ?? 1, visible: config["visible"] as? Bool ?? true,
+                    blend: config["blend"] as? Double ?? 1, animation: animation,
+                    additive: config["additive"] as? Bool ?? false, blendIn: config["blendin"] as? Bool ?? false,
+                    blendOut: config["blendout"] as? Bool ?? false, blendTime: config["blendtime"] as? Double ?? 0.5,
+                    name: config["name"] as? String ?? ""
+                ), once: once, autosort: config["autosort"] as? Bool ?? false)
+            }
+            return Double(created ?? -1)
+        }
+        let destroyAnimationLayer: @convention(block) (Double, Double) -> Bool = { [weak self] index, animationLayer in
+            guard let self, let index = Self.checkedLayerIndex(index, count: layers.count),
+                  let animationLayer = Int(exactly: animationLayer), let handler = puppetHandler else { return false }
+            var removed = false
+            _ = handler(layers[index].id) { removed = $0.removeLayer(at: animationLayer) }
+            return removed
+        }
+        // A script-created layer's field, read when `value` is undefined and written otherwise; nil without the layer.
+        let animationLayerField: @convention(block) (Double, Double, String, JSValue) -> JSValue? = { [weak self] index, animationLayer, name, value in
+            guard let self, let index = Self.checkedLayerIndex(index, count: layers.count),
+                  let animationLayer = Int(exactly: animationLayer), let handler = puppetHandler else { return nil }
+            var result: JSValue?
+            _ = handler(layers[index].id) { puppet in
+                guard let layer = puppet.layers.first(where: { $0.sceneIndex == animationLayer }) else { return }
+                guard value.isUndefined else {
+                    let (flag, number) = (value.toBool(), Float(value.toDouble()))
+                    switch name {
+                    case "visible": puppet.updateLayer(at: animationLayer, enabled: flag)
+                    case "additive": puppet.updateLayer(at: animationLayer, additive: flag)
+                    case "blendin": puppet.updateLayer(at: animationLayer, blendIn: flag)
+                    case "blendout": puppet.updateLayer(at: animationLayer, blendOut: flag)
+                    case "name": puppet.updateLayer(at: animationLayer, name: value.toString())
+                    case "rate": puppet.updateLayer(at: animationLayer, rate: number)
+                    case "blend": puppet.updateLayer(at: animationLayer, blend: number)
+                    default: puppet.updateLayer(at: animationLayer, blendTime: number)
+                    }
+                    return
+                }
+                result = switch name {
+                case "visible": JSValue(bool: layer.enabled, in: context)
+                case "additive": JSValue(bool: layer.additive, in: context)
+                case "blendin": JSValue(bool: layer.blendIn, in: context)
+                case "blendout": JSValue(bool: layer.blendOut, in: context)
+                case "name": JSValue(object: layer.name, in: context)
+                case "rate": JSValue(double: Double(layer.rate), in: context)
+                case "blend": JSValue(double: Double(layer.blend), in: context)
+                default: JSValue(double: Double(layer.blendTime), in: context)
+                }
+            }
+            return result
         }
         let registerAudio: @convention(block) (Double) -> Void = { [weak self] resolution in
             self?.audioResolutions.insert(Int(resolution))
@@ -418,6 +545,11 @@ extension WPEParityScriptEngine {
         set("canDestroyLayer", canDestroy)
         set("sortLayer", sort)
         set("setParent", setParent)
+        set("objectSpaceAngles", objectSpaceAngles)
+        set("attachment", attachment)
+        set("createAnimationLayer", createAnimationLayer)
+        set("destroyAnimationLayer", destroyAnimationLayer)
+        set("animationLayerField", animationLayerField)
         let registerAsset: @convention(block) (Double, String, Bool) -> Bool = { [weak self] binding, path, flag in
             guard let self, let index = Int(exactly: binding), bindings.indices.contains(index), !bindings[index].registeredAssets.contains(where: { $0.path.utf8.elementsEqual(path.utf8) }) else { return false }
             bindings[index].registeredAssets.append(.init(path: path, flag: flag))
@@ -482,6 +614,14 @@ extension WPEParityScriptEngine {
         }
         sendStrings()
         invokeHost("setUserProperties", withArguments: [configuration.userPropertiesJSON])
+    }
+
+    private func worldMatrix(_ id: String, state: WPEParitySceneState) -> simd_float4x4? {
+        guard let matrix = worldMatrixHandler?(id, state) else {
+            configuration.log(1, "adjustTransforms and attachment matrices are unsupported without a product transform owner")
+            return nil
+        }
+        return matrix
     }
 
     private static func fieldInfo(_ field: WPEParityScriptProperty, rel: Int) -> [String: Any] {

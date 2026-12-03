@@ -369,6 +369,8 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
         WPEParityScriptProperty(name: "perspectiveoverridefov", owner: .scene, type: .float),
         // 140199780.c:1284-1300: scene+0x154, no hook; ortho scale multiplies it by the effective zoom.
         WPEParityScriptProperty(name: "zoom", owner: .scene, type: .float),
+        // The renderer reads it at each frame's scene clear.
+        WPEParityScriptProperty(name: "clearcolor", owner: .scene, type: .vec3),
     ]
 
     /// A material constant's instance descriptor (140154480.c:463-514): its onChanged sets pass+0x1f8 |= 3.

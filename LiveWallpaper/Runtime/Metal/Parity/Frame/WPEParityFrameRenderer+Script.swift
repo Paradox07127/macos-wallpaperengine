@@ -75,6 +75,7 @@ extension WPEParityFrameRenderer {
         instance.script = script
         script.engine.materialFunctionHandler = scriptMaterialFunction
         script.engine.transformMatrixHandler = scriptTransformMatrix
+        script.engine.worldMatrixHandler = scriptWorldMatrix
         script.engine.videoTextureHandler = scriptVideoCommand
         script.engine.textureAnimationHandler = scriptTextureAnimation
         script.engine.animationLayerHandler = scriptAnimationLayer

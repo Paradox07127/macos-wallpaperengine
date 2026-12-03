@@ -127,7 +127,12 @@ final class WPEParitySceneScript {
          materialConstants: [WPEParityScriptEngine.ConstantKey: WPEParityScriptEngine.MaterialConstant] = [:],
          resolvedEffectRecords: [WPEParitySceneState.EffectKey: [WPEParityEffectPassRecord]] = [:],
          fieldDefaults: [WPEParitySceneState.ScriptFieldKey: WPEParitySceneState.ScriptValue] = [:], host: Host) throws {
-        let defaults = Self.generalFields(document.paritySeeds).merging(fieldDefaults) { _, value in value }
+        var defaults = Self.generalFields(document.paritySeeds).merging(fieldDefaults) { _, value in value }
+        // The colour the loaded graph clears with, so the renderer's override starts out equal to it.
+        let clearColor = WPEParitySceneState.ScriptFieldKey(objectID: "", name: "clearcolor")
+        if defaults[clearColor] == nil {
+            defaults[clearColor] = .vector(SIMD4(SIMD3<Float>(document.general.clearColor), 0))
+        }
         var properties = (try? JSONSerialization.jsonObject(with: Data(host.userPropertiesJSON.utf8))) as? [String: Any] ?? [:]
         // Taken before the snapshot: a rebind in between stays marked for the first tick instead of being lost.
         _ = host.userShortcuts?.takeChangedKeys()

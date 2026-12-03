@@ -18,10 +18,13 @@ public struct WPEParityPuppetAnimator: Sendable {
 
     public struct Layer: Sendable {
         public let id: Int
-        /// Index in the authored scene layer table; retained even when another layer names a missing animation.
+        /// Index in the authored scene layer table, retained even when another layer names a missing animation;
+        /// script-created layers number on after that table.
         public let sceneIndex: Int
         public let animation: WPEPuppetAnimation
         public let mode: Mode
+        /// Removed by the object update in which it finishes (IImageLayer.playSingleAnimation).
+        public let playsOnce: Bool
         public fileprivate(set) var name: String
         public fileprivate(set) var enabled: Bool
         public fileprivate(set) var rate: Float
@@ -170,8 +173,14 @@ public struct WPEParityPuppetAnimator: Sendable {
     public private(set) var boneLocal: [simd_float4x4] = []
     /// MDLA +f0 curves, reset to one each update and consumed by the native SKINNING_ALPHA vertex path.
     public private(set) var bonesAlpha: [Float] = []
-    /// Authored layer identities whose native ended condition fired in the last object update, in layer order.
+    /// `Layer.sceneIndex` of each layer whose ended condition fired in the last object update, in layer order;
+    /// includes the played-once layers that update removed.
     public private(set) var endedLayers: [Int] = []
+    /// MDAT points children attach to, in model order.
+    public let attachments: [WPEPuppetAttachment]
+    private let animations: [WPEPuppetAnimation]
+    /// Script-created layers take indices after the authored table; removed indices are never reused.
+    private var nextSceneIndex: Int
     private let parents: [Int?]
     private let boneNames: [String]
     private let restLocal: [simd_float4x4]
@@ -190,19 +199,11 @@ public struct WPEParityPuppetAnimator: Sendable {
     /// A layer naming an animation absent from the model still has no evaluable animation.
     public init(model: WPEPuppetModel, layers sceneLayers: [WPESceneAnimationLayer]) {
         layers = sceneLayers.enumerated().compactMap { index, scene in
-            guard let animation = model.animations.first(where: { $0.id == scene.animation }) else {
-                return nil
-            }
-            let frameDuration = 1 / animation.fps
-            let mode = Mode(animation.mode)
-            var layer = Layer(id: scene.id, sceneIndex: index, animation: animation, mode: mode, name: scene.name,
-                              enabled: scene.visible, rate: Float(scene.rate),
-                              blend: Float(scene.blend), additive: scene.additive, blendOut: mode == .single && scene.blendOut,
-                              blendTime: Float(scene.blendTime), frameDuration: frameDuration,
-                              duration: Float(animation.frameCount) * frameDuration, blendIn: scene.blendIn)
-            layer.updateWeight()
-            return layer
+            Self.layer(scene, sceneIndex: index, animations: model.animations, once: false)
         }
+        animations = model.animations
+        attachments = model.attachments
+        nextSceneIndex = sceneLayers.count
         // The MDLS parser keeps a parent only when it precedes the bone, so one forward pass composes worlds.
         parents = model.bones.enumerated().map { index, bone in bone.parentIndex.flatMap { $0 < index ? $0 : nil } }
         boneNames = model.bones.map(\.name)
@@ -226,6 +227,23 @@ public struct WPEParityPuppetAnimator: Sendable {
         evaluate()
     }
 
+    private static func layer(_ scene: WPESceneAnimationLayer, sceneIndex: Int, animations: [WPEPuppetAnimation],
+                              once: Bool) -> Layer? {
+        guard let animation = animations.first(where: { $0.id == scene.animation }) else {
+            return nil
+        }
+        let frameDuration = 1 / animation.fps
+        // A played-once layer stops at its end exactly like a single-mode animation.
+        let mode = once ? .single : Mode(animation.mode)
+        var layer = Layer(id: scene.id, sceneIndex: sceneIndex, animation: animation, mode: mode, playsOnce: once,
+                          name: scene.name, enabled: scene.visible, rate: Float(scene.rate),
+                          blend: Float(scene.blend), additive: scene.additive, blendOut: mode == .single && scene.blendOut,
+                          blendTime: Float(scene.blendTime), frameDuration: frameDuration,
+                          duration: Float(animation.frameCount) * frameDuration, blendIn: scene.blendIn)
+        layer.updateWeight()
+        return layer
+    }
+
     public mutating func advance(dt: Double) {
         endedLayers.removeAll(keepingCapacity: true)
         for index in layers.indices where layers[index].enabled {
@@ -233,7 +251,31 @@ public struct WPEParityPuppetAnimator: Sendable {
                 endedLayers.append(layers[index].sceneIndex)
             }
         }
+        layers.removeAll { $0.playsOnce && $0.finished }
         evaluate()
+    }
+
+    /// The first model animation with this name.
+    public func animationID(named name: String) -> Int? {
+        animations.first { $0.name == name }?.id
+    }
+
+    /// A script-created layer, evaluated from the next object update; nil when the model lacks the animation.
+    /// `autosort` inserts it before the first additive layer instead of after every layer.
+    public mutating func addLayer(_ scene: WPESceneAnimationLayer, once: Bool, autosort: Bool) -> Int? {
+        guard let layer = Self.layer(scene, sceneIndex: nextSceneIndex, animations: animations, once: once) else {
+            return nil
+        }
+        nextSceneIndex += 1
+        layers.insert(layer, at: autosort ? layers.firstIndex(where: \.additive) ?? layers.endIndex : layers.endIndex)
+        return layer.sceneIndex
+    }
+
+    @discardableResult
+    public mutating func removeLayer(at sceneIndex: Int) -> Bool {
+        guard let index = layers.firstIndex(where: { $0.sceneIndex == sceneIndex }) else { return false }
+        layers.remove(at: index)
+        return true
     }
 
     /// The host animation API updates the retained authored layer, then consumers observe the new palette at the

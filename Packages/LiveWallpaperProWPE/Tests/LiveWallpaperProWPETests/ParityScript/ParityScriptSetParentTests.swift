@@ -18,7 +18,7 @@ final class ParityScriptSetParentTests: XCTestCase {
           thisLayer.setParent(undefined);
           ok = ok && thisLayer.getParent() === undefined;
           thisLayer.setParent(b, 'hand');
-          ok = ok && thisLayer.getParent() === undefined;
+          ok = ok && thisLayer.getParent() === b;
           if (ok) thisLayer.color = new Vec3(1, 1, 1);
           thisLayer.setParent(2, false);
           return v;
@@ -41,8 +41,6 @@ final class ParityScriptSetParentTests: XCTestCase {
         XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
         XCTAssertEqual(state.object("1")?.color, .one)
         XCTAssertEqual(state.parentID(of: "1"), "3")
-        XCTAssertTrue(logs.lines.contains("setParent with an attachment or adjustTransforms is unsupported"),
-                      "\(logs.lines)")
     }
 
     func testStateSetParentRejectsSelfAndCycle() throws {

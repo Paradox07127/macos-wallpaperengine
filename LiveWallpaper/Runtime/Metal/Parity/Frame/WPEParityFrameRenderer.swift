@@ -528,16 +528,29 @@ final class WPEParityFrameRenderer {
     /// Answers from the callback's own state on a copy of the layer worlds; `self.state` lags a callback's writes.
     var scriptTransformMatrix: (String, WPEParityScriptLayerKind, WPEParitySceneState) -> simd_float4x4? {
         { [weak self] id, kind, state in
-            guard let self, layers.layers[id] != nil else { return nil }
-            var transforms = layers
-            for (index, objectID) in state.ids.enumerated() {
-                let object = state.objects[index]
-                transforms.setTransform(objectID, origin: object.origin, angles: object.angles, scale: object.scale)
-            }
-            transforms.refreshWorlds { self.instance.puppets[$0]?.boneWorld }
+            guard let transforms = self?.scriptWorlds(state), transforms.layers[id] != nil else { return nil }
             // 1401fd3f0: an image answers its alignment-shifted W′; other objects answer W.
             return kind == .image ? transforms.model(id) : transforms.world(id)
         }
+    }
+
+    var scriptWorldMatrix: (String, WPEParitySceneState) -> simd_float4x4? {
+        { [weak self] id, state in
+            guard let transforms = self?.scriptWorlds(state), transforms.layers[id] != nil else { return nil }
+            return transforms.world(id)
+        }
+    }
+
+    /// The layer worlds a callback's state describes, including parents and attachments it changed.
+    private func scriptWorlds(_ state: WPEParitySceneState) -> WPEParityLayerTransformSet {
+        var transforms = state.membershipGeneration == seenMembership ? layers
+            : plan.modelDataTransforms(state: state, existing: layers)
+        for (index, objectID) in state.ids.enumerated() {
+            let object = state.objects[index]
+            transforms.setTransform(objectID, origin: object.origin, angles: object.angles, scale: object.scale)
+        }
+        transforms.refreshWorlds { self.instance.puppets[$0]?.boneWorld }
+        return transforms
     }
 
     private func executeMaterialFunction(_ key: WPEParitySceneState.EffectKey, name: String) {
@@ -953,6 +966,7 @@ final class WPEParityFrameRenderer {
         }
         instance.script?.engine.materialFunctionHandler = scriptMaterialFunction
         instance.script?.engine.transformMatrixHandler = scriptTransformMatrix
+        instance.script?.engine.worldMatrixHandler = scriptWorldMatrix
         instance.script?.engine.textureAnimationHandler = scriptTextureAnimation
         instance.script?.engine.animationLayerHandler = scriptAnimationLayer
         instance.script?.engine.puppetHandler = scriptPuppet
@@ -1038,6 +1052,10 @@ final class WPEParityFrameRenderer {
                 script.engine.dispatch(.animationEvent, payloadJSON: event.payloadJSON, target: event.objectID, state: &instance.state)
             }
             script.engine.videoEnded(ownerIDs: videos.takeEndedOwnerIDs(), state: &instance.state)
+            let endedLayers = instance.state.commonOrder.flatMap { id in
+                (instance.puppets[id]?.endedLayers ?? []).map { (objectID: id, index: $0) }
+            }
+            script.engine.animationLayersEnded(endedLayers, state: &instance.state)
             // 140171440.c:888-896: the tick after the animations, so update sees this frame's animated values.
             script.tick(dt: instance.clock.frametime, cursor: scriptCursor,
                         world: camera.cursorWorld(normalizedPointer: scriptPointer), leftDown: input.buttonDown, timeOfDay: daytime, state: &instance.state)
@@ -1187,6 +1205,10 @@ final class WPEParityFrameRenderer {
                                             }
                                             return true
                                         }, clearColor: { pass in
+                                            if pass == "scene", case let .vector(color)? = instance.state.scriptField("clearcolor", of: "") {
+                                                return WPEClearColor(red: Double(color.x), green: Double(color.y),
+                                                                     blue: Double(color.z), alpha: 1)
+                                            }
                                             guard let owner = textBackgroundOwners[pass], let color = backgroundColor(of: owner) else { return nil }
                                             return WPEClearColor(red: Double(color.x), green: Double(color.y),
                                                                  blue: Double(color.z), alpha: Double(color.w))

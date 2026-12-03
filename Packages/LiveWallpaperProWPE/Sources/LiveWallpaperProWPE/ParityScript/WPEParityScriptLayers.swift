@@ -104,11 +104,44 @@ enum WPEParityScriptLayers {
       const r = host.animationLayerCommand(owner.layer, owner.index, op, value);
       return r == null ? undefined : r;
     }
-    // Entries whose animation the puppet lacks get no native layer (1401fcc20); the host answers nil for them.
+    // Entries whose animation the puppet lacks get no native layer (1401fcc20), and destroyed or finished
+    // played-once layers have none left; the host answers nil for them.
     function puppetAnimationLayers(layer) {
-      return layer.__animationLayers.filter(w => animationLayerCommand(w, 7) !== undefined);
+      layer.__dynamicLayers = layer.__dynamicLayers.filter(w => animationLayerCommand(w, 7) !== undefined);
+      return layer.__animationLayers.filter(w => animationLayerCommand(w, 7) !== undefined).concat(layer.__dynamicLayers);
     }
-    const AnimationLayerProto = {
+    function findAnimationLayer(layer, key) {
+      const a = argument(key, 8 | 0x200);
+      if (!a) return undefined;
+      const list = puppetAnimationLayers(layer);
+      if (a.type === 8) return list[a.value];
+      let found;
+      if (a.value !== '') for (const w of list) if (w.name === a.value) found = w;
+      return found;
+    }
+    // An animation name or a config object, with `config` members overriding; null when nothing was created.
+    function createAnimationLayer(layer, animation, config, once) {
+      let spec;
+      if (typeof animation === 'string') spec = { animation };
+      else if (animation !== null && typeof animation === 'object') spec = Object.assign({}, animation);
+      else return null;
+      if (config !== null && typeof config === 'object') Object.assign(spec, config);
+      const index = host.createAnimationLayer(layer.__index, _Internal.stringifyConfig(spec), once);
+      if (index < 0) return null;
+      const wrapper = Object.create(DynamicAnimationLayerProto);
+      animationLayerOwners.set(wrapper, { layer: layer.__index, index });
+      layer.__dynamicLayers.push(wrapper);
+      return wrapper;
+    }
+    let animationEndedCallbacks = new WeakMap();
+    function destroyAnimationLayer(layer, key) {
+      const wrapper = animationLayerOwners.has(key) ? key : findAnimationLayer(layer, key);
+      const owner = wrapper && animationLayerOwners.get(wrapper);
+      if (!owner || owner.layer !== layer.__index || !host.destroyAnimationLayer(owner.layer, owner.index)) return false;
+      animationEndedCallbacks.delete(wrapper);
+      return true;
+    }
+    const AnimationLayerMethods = {
       play() { animationLayerCommand(this, 0); },
       pause() { animationLayerCommand(this, 1); },
       stop() { animationLayerCommand(this, 2); },
@@ -118,11 +151,65 @@ enum WPEParityScriptLayers {
       get fps() { return animationLayerCommand(this, 6); },
       get frameCount() { return animationLayerCommand(this, 7); },
       get duration() { return animationLayerCommand(this, 8); },
-      addEndedCallback() { host.log(1, 'addEndedCallback is unsupported without an ended-callback consumer'); }
+      addEndedCallback(callback) {
+        if (typeof callback !== 'function' || !animationLayerLive(this)) return;
+        let list = animationEndedCallbacks.get(this);
+        if (!list) animationEndedCallbacks.set(this, list = []);
+        list.push({ owner: current, callback });
+      }
     };
+    const AnimationLayerProto = Object.create(AnimationLayerMethods);
     for (const f of host.animationLayerFields) {
       Object.defineProperty(AnimationLayerProto, f.name, accessor(o => o.__base, f, animationLayerLive));
     }
+    // Script-created layers own no descriptor slots; their fields read and write the puppet layer directly.
+    const DynamicAnimationLayerProto = Object.create(AnimationLayerMethods);
+    const dynamicFieldMasks = { visible: 2, additive: 2, blendin: 2, blendout: 2, name: 0x200, rate: 4, blend: 4, blendtime: 4 };
+    for (const name of Object.keys(dynamicFieldMasks)) {
+      Object.defineProperty(DynamicAnimationLayerProto, name, {
+        get() {
+          if (!animationLayerLive(this)) return undefined;
+          const owner = animationLayerOwners.get(this);
+          const r = host.animationLayerField(owner.layer, owner.index, name, undefined);
+          return r == null ? undefined : r;
+        },
+        set(value) {
+          const a = argument(value, dynamicFieldMasks[name]);
+          if (!a || !animationLayerLive(this)) return;
+          const owner = animationLayerOwners.get(this);
+          host.animationLayerField(owner.layer, owner.index, name, a.value);
+        },
+        enumerable: true, configurable: true
+      });
+    }
+    // Runs one ended callback in its registering binding's scope.
+    function runEndedCallback(entry) {
+      const b = entry.owner;
+      if (b && b.dead) return;
+      const previous = current;
+      current = b;
+      const previousAliases = b && b.aliases ? b.aliases(b.layer, b.owner, true) : null;
+      try { entry.callback(); } catch (e) { report(b, e); } finally {
+        if (previousAliases) b.aliases(previousAliases[0], previousAliases[1], false);
+        current = previous;
+      }
+    }
+    // The host collects every ended layer of the frame first; a callback may destroy any of them.
+    host.animationLayerEnded = function (index, animationLayer) {
+      const layer = table[index];
+      if (!liveLayer(layer)) return;
+      const wrapper = layer.__animationLayers.concat(layer.__dynamicLayers)
+        .find(w => animationLayerOwners.get(w).index === animationLayer);
+      const list = wrapper && animationEndedCallbacks.get(wrapper);
+      if (!list) return;
+      for (const entry of list.slice()) {
+        if (animationEndedCallbacks.get(wrapper) !== list) return;
+        runEndedCallback(entry);
+      }
+      if (animationEndedCallbacks.get(wrapper) !== list) return;
+      if (animationLayerCommand(wrapper, 7) === undefined) animationEndedCallbacks.delete(wrapper);
+      else animationEndedCallbacks.set(wrapper, list.filter(entry => !(entry.owner && entry.owner.dead)));
+    };
     const materialWrapper = Symbol('materialWrapper');
     function material(fields) {
       if (fields[materialWrapper]) return fields[materialWrapper];
@@ -226,23 +313,42 @@ enum WPEParityScriptLayers {
       }
     };
     Object.defineProperty(EffectProto, 'visible', accessor(e => e.__s, { rel: 0, type: 6, angle: false }));
+    // 1401e00b0: an unresolved or pending parent clears the parent without an error. A string or number second
+    // argument names an attachment point, and adjustTransforms follows it; the host answers the kept local.
+    function setLayerParent(layer, transform, parent, second, third) {
+      if (!liveLayer(layer)) return;
+      const attached = typeof second === 'number' || typeof second === 'string';
+      let target = resolveLayer(parent) || null;
+      if (target && pending.has(target)) target = null;
+      const r = host.setParent(layer.__index, target ? target.__index : -1, attached ? second : null,
+        (attached ? third : second) === true);
+      if (r == null) return;
+      layer.__parent = r[0] === 1 && target ? target.__index : -1;
+      if (r.length === 10 && transform.origin && transform.angles && transform.scale) {
+        write(layer.__base + transform.origin.rel, 2, false, new Vec3(r[1], r[2], r[3]));
+        write(layer.__base + transform.angles.rel, 2, false, new Vec3(r[4], r[5], r[6]));
+        write(layer.__base + transform.scale.rel, 2, false, new Vec3(r[7], r[8], r[9]));
+      }
+      if (r[0] === 0 && target) throw new Error('Invalid parent configuration.');
+    }
+    // The host answer of an attachment point, or undefined for a missing point, puppet or transform owner.
+    function attachmentPoint(layer, key) {
+      if (!liveLayer(layer)) return;
+      const a = argument(key, 8 | 0x200);
+      const r = a ? host.attachment(layer.__index, a.value) : null;
+      return r == null || r.length === 1 ? undefined : r;
+    }
     const LayerProto = {
       getParent() { if (!liveLayer(this)) return; return this.__parent < 0 ? undefined : table[this.__parent]; },
-      // 1401e00b0: an unresolved or pending parent clears the parent without an error.
-      setParent(parent, second, third) {
-        if (!liveLayer(this)) return;
-        if (typeof second === 'number' || typeof second === 'string' || second === true || third === true) {
-          host.log(1, 'setParent with an attachment or adjustTransforms is unsupported');
-          return;
-        }
-        let target = resolveLayer(parent) || null;
-        if (target && pending.has(target)) target = null;
-        const r = host.setParent(this.__index, target ? target.__index : -1);
-        if (r == null) return;
-        this.__parent = r === 1 && target ? target.__index : -1;
-        if (r === 0 && target) throw new Error('Invalid parent configuration.');
-      },
       getChildren() { if (!liveLayer(this)) return; return order.filter(l => l.__parent === this.__index); },
+      getAttachmentIndex(name) {
+        if (!liveLayer(this) || !argument(name, 0x200)) return;
+        const r = host.attachment(this.__index, name);
+        return r == null ? undefined : r[0];
+      },
+      getAttachmentMatrix(key) { const r = attachmentPoint(this, key); return r && new Mat4(r.slice(1, 17)); },
+      getAttachmentOrigin(key) { const r = attachmentPoint(this, key); return r && new Vec3(r[13], r[14], r[15]); },
+      getAttachmentAngles(key) { const r = attachmentPoint(this, key); return r && new Vec3(r[17], r[18], r[19]); },
       getEffect(key) {
         if (!liveLayer(this)) return;
         const a = argument(key, 8 | 0x200);
@@ -297,20 +403,13 @@ enum WPEParityScriptLayers {
       const layer = table[index];
       const list = liveLayer(layer) ? videoEndedCallbacks.get(layer) : undefined;
       if (!list) return;
-      for (const entry of list.slice()) {
-        const b = entry.owner;
-        if (b && b.dead) continue;
-        const previous = current;
-        current = b;
-        const previousAliases = b && b.aliases ? b.aliases(b.layer, b.owner, true) : null;
-        try { entry.callback(); } catch (e) { report(b, e); } finally {
-          if (previousAliases) b.aliases(previousAliases[0], previousAliases[1], false);
-          current = previous;
-        }
-      }
+      for (const entry of list.slice()) runEndedCallback(entry);
       videoEndedCallbacks.set(layer, list.filter(entry => !(entry.owner && entry.owner.dead)));
     };
-    host.clearVideoEnded = function () { videoEndedCallbacks = new WeakMap(); };
+    host.clearEndedCallbacks = function () {
+      videoEndedCallbacks = new WeakMap();
+      animationEndedCallbacks = new WeakMap();
+    };
     // Command numbers are WPEParityScriptEngine.VideoCommand raw values. A missing consumer yields undefined.
     function videoCommand(video, name, command, value) {
       const index = videoOwners.get(video);
@@ -378,6 +477,17 @@ enum WPEParityScriptLayers {
     const protos = host.kinds.map((fields, kind) => {
       const proto = Object.create(LayerProto), instance = {}, video = Object.create(VideoProto);
       const origin = fields.find(f => f.name === 'origin'), angles = fields.find(f => f.name === 'angles');
+      const transform = { origin, angles, scale: fields.find(f => f.name === 'scale') };
+      proto.setParent = function (parent, second, third) { setLayerParent(this, transform, parent, second, third); };
+      proto.rotateObjectSpace = function (delta) {
+        if (!liveLayer(this)) return;
+        const d = argument(delta, 0x20);
+        if (!d || !angles || angles.type !== 2) return;
+        const a = read(this.__base + angles.rel, 2, false), k = TO_RADIANS;
+        const r = host.objectSpaceAngles(a.x, a.y, a.z, Math.fround(d.value.x * k), Math.fround(d.value.y * k),
+          Math.fround(d.value.z * k));
+        write(this.__base + angles.rel, 2, false, new Vec3(r[0], r[1], r[2]));
+      };
       if (kind === host.soundKind) {
         proto.play = function () { if (liveLayer(this)) host.soundCommand(this.__index, 0); };
         proto.stop = function () { if (liveLayer(this)) host.soundCommand(this.__index, 1); };
@@ -408,16 +518,14 @@ enum WPEParityScriptLayers {
         Object.assign(proto, puppetMethods);
         proto.getTextureAnimation = function () { return liveLayer(this) ? getTextureAnimation(this) : undefined; };
         proto.getAnimationLayerCount = function () { return liveLayer(this) ? puppetAnimationLayers(this).length : undefined; };
-        proto.getAnimationLayer = function (key) {
-          if (!liveLayer(this)) return;
-          const a = argument(key, 8 | 0x200);
-          if (!a) return undefined;
-          const list = puppetAnimationLayers(this);
-          if (a.type === 8) return list[a.value];
-          let found;
-          if (a.value !== '') for (const w of list) if (w.name === a.value) found = w;
-          return found;
+        proto.getAnimationLayer = function (key) { return liveLayer(this) ? findAnimationLayer(this, key) : undefined; };
+        proto.createAnimationLayer = function (animation, config) {
+          return liveLayer(this) ? createAnimationLayer(this, animation, config, false) : undefined;
         };
+        proto.playSingleAnimation = function (animation, config) {
+          return liveLayer(this) ? createAnimationLayer(this, animation, config, true) : undefined;
+        };
+        proto.destroyAnimationLayer = function (key) { return liveLayer(this) ? destroyAnimationLayer(this, key) : undefined; };
       }
       proto.lookAt = function (target, up) { orientLayer(this, origin, angles, kind === host.cameraKind, target, up, false); };
       proto.lookAtYaw = function (target, up) { orientLayer(this, origin, angles, kind === host.cameraKind, target, up, true); };
@@ -431,7 +539,7 @@ enum WPEParityScriptLayers {
     host.addLayer = function (index, kind, base, parent, effects, baseMaterials, hasVideo, animationLayers) {
       const p = protos[kind];
       const layer = hidden(Object.create(p.proto), { __base: base, __parent: parent, __effects: [], __video: null,
-        __animationLayers: [] });
+        __animationLayers: [], __dynamicLayers: [] });
       Object.defineProperty(layer, '__index', { value: index });
       if (Object.keys(p.instance).length) Object.defineProperty(layer, 'instance', { value: hidden(Object.create(p.instance), { __base: base }) });
       if (hasVideo && Object.keys(p.video).length) {

@@ -206,6 +206,8 @@ public struct WPEParitySceneState: Sendable {
     private let lightIDs: Set<String>
     private var indexByID: [String: Int]
     private var parents: [Int?]
+    /// The puppet attachment point each object hangs on under its parent, by object index.
+    private var attachments: [Int: String]
     private var passes: [Pass]
     private var passIndexByKey: [WPEParityMaterialPassKey: Int]
     private var effectIndexByKey: [EffectKey: Int]
@@ -305,19 +307,23 @@ public struct WPEParitySceneState: Sendable {
         indexByID[id].flatMap { parents[$0] }.map { ids[$0] }
     }
 
-    /// 1401de750 without adjustTransforms or an attachment. False for a dead or unknown object or parent, and
-    /// for a parent that is the object or below it, which leaves the object parentless.
+    /// Nil for an object that hangs on no attachment point.
+    public func attachment(of id: String) -> String? {
+        indexByID[id].flatMap { attachments[$0] }
+    }
+
+    /// 1401de750 without adjustTransforms; `attachment` names a point of the parent's puppet. False for a dead or
+    /// unknown object or parent, and for a parent that is the object or below it, which leaves the object parentless.
     @discardableResult
-    public mutating func setParent(_ id: String, to parentID: String?) -> Bool {
+    public mutating func setParent(_ id: String, to parentID: String?, attachment: String? = nil) -> Bool {
         guard let index = index(of: id) else { return false }
         var parent: Int?
         if let parentID {
             guard let resolved = self.index(of: parentID) else { return false }
             parent = resolved
         }
-        guard parents[index] != parent else { return true }
         // WPE rejects only itself; a cycle is rejected too because the frame builder would recurse through it.
-        var ancestor = parent
+        var ancestor = parents[index] == parent ? nil : parent
         var steps = 0
         while let current = ancestor, steps <= objects.count {
             if current == index {
@@ -328,8 +334,10 @@ public struct WPEParitySceneState: Sendable {
             steps += 1
         }
         let accepted = parent != nil || parentID == nil
-        guard parents[index] != parent else { return accepted }
+        let attachment = parent == nil ? nil : attachment
+        guard parents[index] != parent || attachments[index] != attachment else { return accepted }
         parents[index] = parent
+        attachments[index] = attachment
         membershipGeneration += 1
         transformGeneration += 1
         visibilityGeneration += 1
@@ -449,6 +457,11 @@ public struct WPEParitySceneState: Sendable {
         self.transparentMembers = transparentMembers
         self.fullscreenMembers = fullscreenMembers
         parents = ids.map { document.objectParentByID[$0].flatMap { indexByID[$0] } }
+        attachments = WPEParityLayerTransform.attachmentNames(document).reduce(into: [:]) { result, entry in
+            if let index = indexByID[entry.key] {
+                result[index] = entry.value
+            }
+        }
         self.hdr = hdr
         var passes: [Pass] = []
         var passIndexByKey: [WPEParityMaterialPassKey: Int] = [:]

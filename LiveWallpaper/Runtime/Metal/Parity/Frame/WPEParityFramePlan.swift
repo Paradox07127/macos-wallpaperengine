@@ -474,10 +474,8 @@ struct WPEParityFramePlan {
             transforms.append(transform)
         }
         for index in transforms.indices where state.index(of: transforms[index].id) != nil {
-            let parentID = state.parentID(of: transforms[index].id)
-            if transforms[index].parentID != parentID {
-                (transforms[index].parentID, transforms[index].attachment) = (parentID, nil)
-            }
+            let id = transforms[index].id
+            (transforms[index].parentID, transforms[index].attachment) = (state.parentID(of: id), state.attachment(of: id))
         }
         return WPEParityLayerTransformSet(camera: existing.camera, layers: transforms,
                                           puppetModels: scene.puppetModels)
