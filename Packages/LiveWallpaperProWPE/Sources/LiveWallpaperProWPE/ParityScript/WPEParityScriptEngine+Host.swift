@@ -608,7 +608,7 @@ extension WPEParityScriptEngine {
         }
         state.pointee = candidate
         let kind: WPEParityScriptLayerKind = config["text"] != nil ? .text
-            : config["particle"] != nil ? .particle : config["sound"] != nil ? .sound : .image
+            : config["particle"]?.namesParticleSystem == true ? .particle : config["sound"] != nil ? .sound : .image
         let start = initialValues.count
         let firstBinding = bindings.filter(\.compiled).count
         let index = addLayer(id: created.id, kind: kind, config: config, state: state.pointee)

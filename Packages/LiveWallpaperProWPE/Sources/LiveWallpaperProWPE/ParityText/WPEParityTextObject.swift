@@ -125,7 +125,8 @@ public struct WPEParityTextObject: Hashable, Sendable {
         } else {
             false
         }
-        return has("text") && !has("image") && !has("model") && !isShapeQuad && !has("sound") && !has("particle")
+        return has("text") && !has("image") && !has("model") && !isShapeQuad && !has("sound")
+            && fields["particle"]?.namesParticleSystem != true
     }
 
     /// bit4 (1401e6f50.c:24-29): composited through effectpassthrough.

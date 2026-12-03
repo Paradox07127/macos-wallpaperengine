@@ -1078,7 +1078,7 @@ public enum WPESceneDocumentParser {
         effectiveVisible: Bool? = nil,
         diagnostics: inout [WPESceneDiagnostic]
     ) -> WPESceneParticleObject? {
-        guard let path = dict["particle"] as? String, !path.isEmpty else {
+        guard declaresParticle(dict), let path = dict["particle"] as? String else {
             let objectName = dict["name"] as? String ?? "?"
             diagnostics.append(.init(
                 severity: .warning,
@@ -1238,18 +1238,34 @@ public enum WPESceneDocumentParser {
         return !(value is NSNull)
     }
 
+    private static func declaresParticle(_ entry: [String: Any]) -> Bool {
+        entry["particle"].flatMap(WPESceneJSONValue.init(jsonValue:))?.namesParticleSystem ?? false
+    }
+
     private static func shapeCandidates(in entry: [String: Any]) -> [WPESceneObjectKind] {
         var kinds: [WPESceneObjectKind] = []
-        if hasValue(entry, "image") || hasValue(entry, "model") { kinds.append(.image) }
+        if hasValue(entry, "image") || hasValue(entry, "model") {
+            kinds.append(.image)
+        }
         // A `shape: "quad"` layer carries no image — it is a bare geometry surface
         // for a DIRECTDRAW effect (e.g. lightshafts light beams). Treat it as an
         // image-kind layer; `parseImageObject` synthesizes a transparent solid
         // base so the effect chain still renders.
-        if isShapeQuadLayer(entry) { kinds.append(.image) }
-        if hasValue(entry, "sound") { kinds.append(.sound) }
-        if hasValue(entry, "particle") { kinds.append(.particle) }
-        if hasValue(entry, "text") { kinds.append(.text) }
-        if hasValue(entry, "light") { kinds.append(.light) }
+        if isShapeQuadLayer(entry) {
+            kinds.append(.image)
+        }
+        if hasValue(entry, "sound") {
+            kinds.append(.sound)
+        }
+        if declaresParticle(entry) {
+            kinds.append(.particle)
+        }
+        if hasValue(entry, "text") {
+            kinds.append(.text)
+        }
+        if hasValue(entry, "light") {
+            kinds.append(.light)
+        }
         return kinds
     }
 
@@ -2235,5 +2251,16 @@ private struct SceneObjectTransform {
             childOrigin: child.origin, childScale: child.scale, childAngles: child.angles
         )
         return SceneObjectTransform(origin: combined.origin, scale: combined.scale, angles: combined.angles)
+    }
+}
+
+extension WPESceneJSONValue {
+    /// True when this `"particle"` field value makes its object a particle (catsout ObjectParser::parse semantics).
+    var namesParticleSystem: Bool {
+        switch self {
+        case .object: true
+        case let .string(path): !path.isEmpty && path != "None"
+        default: false
+        }
     }
 }
