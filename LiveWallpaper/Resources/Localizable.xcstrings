@@ -69739,6 +69739,65 @@
         }
       }
     },
+    "Loomscreen quit unexpectedly several times in a row while starting, so it did not restore your wallpapers. Choose a wallpaper again from the library." : {
+      "comment" : "Message of the alert shown at launch when saved wallpapers were not restored because the app kept quitting during startup.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen wurde beim Starten mehrmals hintereinander unerwartet beendet und hat deshalb Ihre Hintergrundbilder nicht wiederhergestellt. Wählen Sie erneut ein Hintergrundbild aus der Mediathek."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen quit unexpectedly several times in a row while starting, so it did not restore your wallpapers. Choose a wallpaper again from the library."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen se cerró inesperadamente varias veces seguidas al iniciarse, por lo que no restauró tus fondos de pantalla. Vuelve a elegir un fondo de pantalla en la biblioteca."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen a quitté de manière inattendue plusieurs fois de suite au démarrage ; vos fonds d’écran n’ont donc pas été restaurés. Choisissez de nouveau un fond d’écran dans la bibliothèque."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen が起動中に続けて何度も予期せず終了したため、壁紙を復元しませんでした。壁紙ライブラリから壁紙を選び直してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen이 시작하는 동안 여러 번 연속으로 예기치 않게 종료되어 배경화면을 복원하지 않았습니다. 라이브러리에서 배경화면을 다시 선택하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Loomscreen encerrou inesperadamente várias vezes seguidas ao iniciar, por isso não restaurou seus papéis de parede. Escolha um papel de parede novamente na biblioteca."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen 在启动时连续多次意外退出，因此没有恢复你的壁纸。请从壁纸库重新选择壁纸。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen 在啟動時連續多次意外結束，因此沒有回復你的桌布。請從桌布庫重新選擇桌布。"
+          }
+        }
+      }
+    },
     "Loomscreen will download and prepare SteamCMD for this Mac. Your existing installation stays in place. No Terminal commands are needed." : {
       "comment" : "SteamCMD first-run preparation and in-app recovery.",
       "localizations" : {
@@ -82132,7 +82191,7 @@
       }
     },
     "OK" : {
-      "comment" : "Dismiss button on the monitor layout error alert.\nDismiss button on the monitor wallpaper wrong-folder alert.",
+      "comment" : "Dismiss button on the alert shown at launch when saved wallpapers were not restored.\nDismiss button on the monitor layout error alert.\nDismiss button on the monitor wallpaper wrong-folder alert.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -148127,6 +148186,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "僅桌布"
+          }
+        }
+      }
+    },
+    "Wallpapers were not restored" : {
+      "comment" : "Title of the alert shown at launch when saved wallpapers were not restored because the app kept quitting during startup.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hintergrundbilder wurden nicht wiederhergestellt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpapers were not restored"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se restauraron los fondos de pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fonds d’écran n’ont pas été restaurés"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "壁紙を復元しませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배경화면을 복원하지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os papéis de parede não foram restaurados"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未恢复壁纸"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未回復桌布"
           }
         }
       }

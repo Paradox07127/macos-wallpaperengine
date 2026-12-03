@@ -39,12 +39,16 @@ struct AppStartupPlan: Equatable {
     let screenManagerOptions: ScreenManagerStartupOptions
     let showSettingsOnLaunch: Bool
     let startupWindowBuildToRecord: String?
+    let skipsWallpaperRestore: Bool
 
     init(
         runtimeOptions: AppRuntimeOptions,
+        skipsWallpaperRestore: Bool = false,
         startupWindowBuild: String? = nil,
         currentBuild: String? = nil
     ) {
+        self.skipsWallpaperRestore = skipsWallpaperRestore
+        let restoresSavedWallpapers = runtimeOptions.shouldRestoreSavedWallpapers && !skipsWallpaperRestore
         #if LITE_BUILD
         #if MAS_BUILD
         let capabilities = ProductCapabilities(
@@ -55,9 +59,9 @@ struct AppStartupPlan: Equatable {
         let capabilities = ProductCapabilities.lite
         #endif
         screenManagerOptions = ScreenManagerStartupOptions(
-            restoreSavedWallpapers: runtimeOptions.shouldRestoreSavedWallpapers,
+            restoreSavedWallpapers: restoresSavedWallpapers,
             startAutomation: runtimeOptions.shouldStartAutomation,
-            playsOpening: runtimeOptions.shouldRestoreSavedWallpapers,
+            playsOpening: restoresSavedWallpapers,
             memoryPressureWatcher: SystemMemoryPressureWatcher.shared,
             seedsUserAbsenceAtLaunch: !runtimeOptions.isTesting,
             featureCatalog: FeatureCatalog(capabilities: capabilities),
@@ -66,9 +70,9 @@ struct AppStartupPlan: Equatable {
         #else
         let proCapabilities = ProductCapabilities.pro.withWorkshopOnline()
         screenManagerOptions = ScreenManagerStartupOptions(
-            restoreSavedWallpapers: runtimeOptions.shouldRestoreSavedWallpapers,
+            restoreSavedWallpapers: restoresSavedWallpapers,
             startAutomation: runtimeOptions.shouldStartAutomation,
-            playsOpening: runtimeOptions.shouldRestoreSavedWallpapers,
+            playsOpening: restoresSavedWallpapers,
             memoryPressureWatcher: SystemMemoryPressureWatcher.shared,
             seedsUserAbsenceAtLaunch: !runtimeOptions.isTesting,
             featureCatalog: FeatureCatalog(capabilities: proCapabilities)
@@ -184,6 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @ObservationIgnored nonisolated(unsafe) private var showOnboardingObserver: NSObjectProtocol?
     @ObservationIgnored private var globalShortcutManager: GlobalShortcutManager?
     @ObservationIgnored private let lifecycle = ApplicationLifecycleController()
+    @ObservationIgnored private var startupCrashGuard: StartupCrashGuard?
     #if !MAS_BUILD
     @ObservationIgnored let wallpaperExportService = WallpaperExportService()
     @ObservationIgnored private var systemWallpaperSelection: SystemWallpaperSelectionCoordinator?
@@ -206,8 +211,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Logger.info("Tail the runtime log → \(hint)", category: .startup)
         }
 
+        if runtimeOptions.shouldRestoreSavedWallpapers {
+            let crashGuard = StartupCrashGuard(defaults: .appScoped(), threshold: 3)
+            startupCrashGuard = crashGuard
+            lifecycle.schedule(after: .seconds(30)) { crashGuard.markStable() }
+        }
         let startupPlan = AppStartupPlan(
             runtimeOptions: runtimeOptions,
+            skipsWallpaperRestore: startupCrashGuard?.beginLaunch() ?? false,
             startupWindowBuild: UserDefaults.appScoped().string(forKey: AppStartupPlan.startupWindowBuildKey),
             currentBuild: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
         )
@@ -328,6 +339,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         consumePendingReopen(showSettingsOnLaunch: startupPlan.showSettingsOnLaunch)
+        if startupPlan.skipsWallpaperRestore {
+            lifecycle.schedule { [weak self] in
+                self?.presentWallpapersNotRestoredAlert()
+            }
+        }
 
         #if !LITE_BUILD
         if !runtimeOptions.isTesting {
@@ -356,6 +372,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             SparkleUpdaterController.shared.start()
         }
         #endif
+    }
+
+    private func presentWallpapersNotRestoredAlert() {
+        let alert = NSAlert()
+        alert.messageText = String(
+            localized: "Wallpapers were not restored",
+            bundle: .appLanguage,
+            comment: "Title of the alert shown at launch when saved wallpapers were not restored because the app kept quitting during startup."
+        )
+        alert.informativeText = String(
+            localized: "Loomscreen quit unexpectedly several times in a row while starting, so it did not restore your wallpapers. Choose a wallpaper again from the library.",
+            bundle: .appLanguage,
+            comment: "Message of the alert shown at launch when saved wallpapers were not restored because the app kept quitting during startup."
+        )
+        alert.addButton(withTitle: String(
+            localized: "OK",
+            bundle: .appLanguage,
+            comment: "Dismiss button on the alert shown at launch when saved wallpapers were not restored."
+        ))
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 
     deinit {
@@ -478,6 +515,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             break
         }
 
+        startupCrashGuard?.markStable()
         globalShortcutManager?.stop()
         #if !MAS_BUILD
         systemWallpaperSelection?.stop()
