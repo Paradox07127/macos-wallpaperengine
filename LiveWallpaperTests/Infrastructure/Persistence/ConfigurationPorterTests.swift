@@ -574,6 +574,61 @@ struct ConfigurationPorterBookmarkMergeTests {
 
         #expect(summary.bookmarkCount == 3, "a marked entry of the backup is counted twice")
     }
+
+    @Test("The import summary lists the remote web wallpaper hosts of the displays, sorted")
+    func importSummaryListsDisplayRemoteHosts() throws {
+        let bundle = try ConfigurationBundle(screenConfigurations: [
+            ScreenConfiguration(screenID: 1, wallpaper: Self.remote("https://b.example/x")),
+            ScreenConfiguration(screenID: 2, wallpaper: Self.remote("https://a.example/y")),
+            ScreenConfiguration(screenID: 3, wallpaper: .html(source: .folder(bookmarkData: Data([0xF0]), indexFileName: "index.html"), config: .default)),
+        ])
+
+        #expect(ConfigurationPorter.importSummary(for: bundle).remoteURLHosts == ["a.example", "b.example"])
+    }
+
+    @Test("The import summary lists remote hosts carried by schemes, playlists, schedules, fallbacks, saved sources, and bookmarks")
+    func importSummaryListsRemoteHostsOfEveryField() throws {
+        let video = WallpaperContent.video(bookmarkData: Data([0xE0]))
+        func display(_ edit: (inout ScreenConfiguration) -> Void) -> ScreenConfiguration {
+            var configuration = ScreenConfiguration(screenID: 1, wallpaper: video)
+            edit(&configuration)
+            return configuration
+        }
+        let entry = try WallpaperQueueEntry(title: "Remote", content: Self.remote("https://field.example/"))
+        let carriers: [(String, ConfigurationBundle)] = [
+            ("scheme", ConfigurationBundle(screenSchemes: [
+                ScreenScheme(name: "Scheme", configuration: display { $0.activeWallpaper = entry.content }, overlay: .default),
+            ])),
+            ("playlist", ConfigurationBundle(screenConfigurations: [display { $0.wallpaperQueue = [entry] }])),
+            ("schedule slot", ConfigurationBundle(screenConfigurations: [
+                display { $0.scheduleSlots = [ScheduleSlot(startHour: 8, endHour: 9, label: "Morning", wallpaper: entry)] },
+            ])),
+            ("schedule fallback", ConfigurationBundle(screenConfigurations: [display { $0.scheduleFallback = entry }])),
+            ("saved web source", ConfigurationBundle(screenConfigurations: [display { $0.savedHTMLSource = entry.content.htmlSource }])),
+            ("bookmark", ConfigurationBundle(wallpaperBookmarks: [WallpaperBookmark(label: "Remote", content: entry.content)])),
+        ]
+
+        for (field, bundle) in carriers {
+            #expect(ConfigurationPorter.importSummary(for: bundle).remoteURLHosts == ["field.example"], "the \(field) remote host is missing")
+        }
+    }
+
+    @Test("A backup without remote web wallpapers lists no hosts")
+    func importSummaryListsNoHostsWithoutRemoteWallpapers() {
+        let bundle = ConfigurationBundle(
+            screenConfigurations: [
+                ScreenConfiguration(screenID: 1, wallpaper: .video(bookmarkData: Data([0xE1]))),
+                ScreenConfiguration(screenID: 2, wallpaper: .html(source: .inline("<p>Hi</p>"), config: .default)),
+            ],
+            wallpaperBookmarks: [WallpaperBookmark(label: "File", content: .html(source: .file(bookmarkData: Data([0xE2])), config: .default))]
+        )
+
+        #expect(ConfigurationPorter.importSummary(for: bundle).remoteURLHosts.isEmpty)
+    }
+
+    private static func remote(_ address: String) throws -> WallpaperContent {
+        try .html(source: .url(#require(URL(string: address))), config: .default)
+    }
 }
 
 @Suite("SettingsManager: file-store migration from UserDefaults")

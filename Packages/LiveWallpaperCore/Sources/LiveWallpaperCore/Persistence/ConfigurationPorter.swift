@@ -104,6 +104,8 @@ public enum ConfigurationPorter {
         public var workshopBookmarkCount: Int?
         public var schemeCount: Int?
         public var didRestoreGlobalSettings: Bool
+        /// Hosts of the http(s) web wallpapers the backup can load, deduplicated and sorted.
+        public var remoteURLHosts: [String]
 
         public init(
             displayCount: Int? = nil,
@@ -111,7 +113,8 @@ public enum ConfigurationPorter {
             bookmarkCount: Int? = nil,
             workshopBookmarkCount: Int? = nil,
             schemeCount: Int? = nil,
-            didRestoreGlobalSettings: Bool = false
+            didRestoreGlobalSettings: Bool = false,
+            remoteURLHosts: [String] = []
         ) {
             self.displayCount = displayCount
             self.unsupportedDisplayCount = unsupportedDisplayCount
@@ -119,6 +122,7 @@ public enum ConfigurationPorter {
             self.workshopBookmarkCount = workshopBookmarkCount
             self.schemeCount = schemeCount
             self.didRestoreGlobalSettings = didRestoreGlobalSettings
+            self.remoteURLHosts = remoteURLHosts
         }
 
         /// Input entries accepted for merging, including ones already saved; nil means neither section was accepted.

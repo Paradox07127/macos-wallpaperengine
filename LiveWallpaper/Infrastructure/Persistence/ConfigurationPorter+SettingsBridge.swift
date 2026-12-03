@@ -39,13 +39,29 @@ extension ConfigurationPorter {
         let entryMarks = Set((bundle.wallpaperBookmarks ?? []).map { "bookmark:\($0.id)" })
         let otherMarkCount = bundle.libraryBookmarks?.count(where: { !entryMarks.contains($0) })
         let bookmarkCounts = [bundle.wallpaperBookmarks?.count, otherMarkCount].compactMap(\.self)
+        let configurations = (bundle.screenConfigurations ?? []) + (bundle.screenSchemes ?? []).map(\.configuration)
+        var contents: [WallpaperContent] = (bundle.wallpaperBookmarks ?? []).map(\.content)
+        var sources: [HTMLSource] = []
+        for configuration in configurations {
+            contents.append(configuration.activeWallpaper)
+            contents += [configuration.scheduleFallback].compactMap { $0?.content }
+            contents += (configuration.wallpaperQueue ?? []).map(\.content)
+            contents += (configuration.scheduleSlots ?? []).compactMap { $0.wallpaper?.content }
+            sources += [configuration.savedHTMLSource].compactMap(\.self)
+        }
+        sources += contents.compactMap(\.htmlSource)
+        let remoteURLHosts = Set(sources.compactMap { source -> String? in
+            guard case let .url(url) = source, ["http", "https"].contains(url.scheme?.lowercased()) else { return nil }
+            return url.host?.lowercased()
+        }).sorted()
         return ApplySummary(
             displayCount: bundle.screenConfigurations?.count,
             unsupportedDisplayCount: runsScenes ? nil : bundle.screenConfigurations?.count(where: { $0.wallpaperType == .scene }),
             bookmarkCount: bookmarkCounts.isEmpty ? nil : bookmarkCounts.reduce(0, +),
             workshopBookmarkCount: workshopBookmarkCount,
             schemeCount: bundle.screenSchemes?.count,
-            didRestoreGlobalSettings: bundle.globalSettings != nil
+            didRestoreGlobalSettings: bundle.globalSettings != nil,
+            remoteURLHosts: remoteURLHosts
         )
     }
 
