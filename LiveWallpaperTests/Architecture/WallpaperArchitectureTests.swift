@@ -20,6 +20,7 @@ struct AppRuntimeOptionsTests {
         #expect(recovery.screenManagerOptions.restoreSavedWallpapers == false)
         #expect(recovery.screenManagerOptions.startAutomation == false)
     }
+
     @Test("UI testing argument disables live wallpaper startup")
     func uiTestingArgumentDisablesLiveWallpaperStartup() {
         let options = AppRuntimeOptions(

@@ -20,6 +20,7 @@ struct WPETexDecoderTests {
             _ = try WPETexDecoder().extractTexturePayload(data: tooDeep, allowRawVolume: true).get()
         }
     }
+
     private static let officialFlag0x40Fixtures: [(name: String, tailBits: UInt32, sha256: String)] = [
         ("lutx32_daisy.tex", 0xFF30_B1C5, "28151a832fee1ffa0cc18c2081c49639ceaf82a7b60b3063e355fb12c75ae352"),
         ("neutral.tex", 0xFF55_55AA, "967ea45d38c40eda283d440bd80b914587c779ec6fbe1981e761d2443a68fa3b"),

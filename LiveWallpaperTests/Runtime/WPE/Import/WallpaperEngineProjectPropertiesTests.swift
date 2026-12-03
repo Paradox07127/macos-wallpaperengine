@@ -26,6 +26,7 @@ struct WallpaperEngineProjectPropertiesTests {
 
         #expect(try WallpaperEngineProject.read(from: folder).type == .unknown)
     }
+
     @Test("Condition budget and unterminated strings fail without executing author code")
     func conditionBudgetAndMalformedLiteral() {
         for condition in [String(repeating: "true||", count: 10000) + "false",

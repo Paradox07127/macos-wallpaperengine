@@ -225,6 +225,7 @@ struct ConfigurationPorterBookmarkMergeTests {
             #expect(line.contains(host), "\(host) is missing from the confirmation")
         }
     }
+
     @Test("apply counts library marks only after merging them, and not when the unreadable archive refused them")
     func applySummaryLeavesOutRefusedLibraryMarks() throws {
         let source = try RepositoryRoot.source("LiveWallpaper/Infrastructure/Persistence/ConfigurationPorter+SettingsBridge.swift")
