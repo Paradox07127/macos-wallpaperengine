@@ -785,7 +785,7 @@ private final class DownloadFixtureSource: WorkshopItemDownloading {
             let folder = root.appendingPathComponent(String(itemID), isDirectory: true)
             if itemID == 990_000_099 {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try Data(#"{"workshopid":"990000099","type":"application","file":"unused","title":"Dependency"}"#.utf8)
+                try Data(#"{"workshopid":"990000099","type":"application","file":"unused.exe","title":"Dependency"}"#.utf8)
                     .write(to: folder.appendingPathComponent("project.json"))
                 // The dependency arrives; the second read now has a playable local
                 // payload. Validation is the real importer's controlled await.

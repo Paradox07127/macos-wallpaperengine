@@ -113,7 +113,7 @@ private final class DependencyDownloader: WorkshopItemDownloading {
         if itemID == HookFixture.dependencyID {
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try Data(#"{"workshopid":"990000099","type":"application","file":"unused","title":"Dependency"}"#.utf8)
+                try Data(#"{"workshopid":"990000099","type":"application","file":"unused.exe","title":"Dependency"}"#.utf8)
                     .write(to: folder.appendingPathComponent("project.json"))
                 let root = content.appendingPathComponent(String(HookFixture.rootID), isDirectory: true)
                 try Data(#"{"workshopid":"420000042","type":"video","file":"video.mp4","title":"Resolved"}"#.utf8)

@@ -874,6 +874,31 @@ struct WallpaperEngineProjectPropertiesTests {
         #expect(try WallpaperEngineProject.read(from: folder).entryFile == "index.html")
     }
 
+    @Test("A declared type that disagrees with the entry file's extension is rejected", arguments: [
+        #"{"file":"index.html","type":"video"}"#,
+        #"{"file":"x.exe","type":"scene"}"#,
+    ])
+    func mismatchedDeclaredTypeIsRejected(manifest: String) throws {
+        let folder = try makeProjectFolder(manifest: manifest)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        #expect(throws: WPEProjectError.manifestMalformed("Project type does not match its entry file")) {
+            try WallpaperEngineProject.read(from: folder)
+        }
+    }
+
+    @Test("The entry file's extension or URL prefix decides the type", arguments: [
+        (#"{"file":"scene.json"}"#, WPEType.scene),
+        (#"{"file":"SCENE.PKG","type":"Scene"}"#, WPEType.scene),
+        (#"{"file":"https://example.com","type":"web"}"#, WPEType.web),
+    ])
+    func entryFileDecidesType(manifest: String, expected: WPEType) throws {
+        let folder = try makeProjectFolder(manifest: manifest)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        #expect(try WallpaperEngineProject.read(from: folder).type == expected)
+    }
+
     private func makeProjectFolder(manifest: String) throws -> URL {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("WPEProjectPropertiesTests-\(UUID().uuidString)", isDirectory: true)

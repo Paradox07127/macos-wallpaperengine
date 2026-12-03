@@ -90,13 +90,20 @@ struct WallpaperEngineProject: Sendable, Equatable {
 
         // Only an ABSENT `file` is excused. A present-but-unsafe one ("../..", an absolute path) stays malformed for presets too: treating it as "no entry" would launder a path-traversal attempt into a valid object.
         let entryFile: String
+        let type: WPEType
         if let file = Self.trimmed(decoded.file) {
             guard WPEPathSafety.isSafeRelativePath(file) else {
                 throw WPEProjectError.manifestMalformed("Invalid project entry file")
             }
             entryFile = file
+            // Windows ignores `type` and plays by the entry file, so a disagreeing `type` would run something else here.
+            type = Self.typeOfEntryFile(file)
+            if let declared = Self.trimmed(decoded.type), declared.lowercased() != type.rawValue {
+                throw WPEProjectError.manifestMalformed("Project type does not match its entry file")
+            }
         } else if declaresPreset, !decoded.fileKeyPresent {
             entryFile = ""
+            type = WPEType(rawWPEValue: decoded.type)
         } else {
             throw WPEProjectError.manifestMalformed("Invalid project entry file")
         }
@@ -105,7 +112,7 @@ struct WallpaperEngineProject: Sendable, Equatable {
             workshopID: workshopID,
             title: Self.trimmed(decoded.title) ?? workshopID,
             entryFile: entryFile,
-            type: WPEType(rawWPEValue: decoded.type),
+            type: type,
             previewFileName: Self.resolvePreviewFileName(decoded.preview, in: folder),
             propertyCount: decoded.general?.properties?.count ?? 0,
             dependencyWorkshopIDs: Self.collectDependencyWorkshopIDs(from: decoded),
@@ -156,6 +163,22 @@ struct WallpaperEngineProject: Sendable, Equatable {
             index += 1
         }
         return false
+    }
+
+    /// Windows' table at wallpaper64.exe 0x14011e3c0; its image type has no `WPEType` and reads as unknown.
+    private static func typeOfEntryFile(_ file: String) -> WPEType {
+        if ["http://", "https://", "www.", "edge://"].contains(where: file.hasPrefix) {
+            return .web
+        }
+        let fileExtension = (file as NSString).pathExtension
+        // Windows lowercases byte-wise; Unicode lowercasing would let e.g. a Kelvin sign match "k".
+        switch fileExtension.allSatisfy(\.isASCII) ? fileExtension.lowercased() : "" {
+        case "json", "pkg", "gif": return .scene
+        case "html": return .web
+        case "exe": return .application
+        case "mp4", "wmv", "avi", "m4v", "mov", "webm", "mkv": return .video
+        default: return .unknown
+        }
     }
 
     private static func collectDependencyWorkshopIDs(from manifest: DecodedManifest) -> [String] {
