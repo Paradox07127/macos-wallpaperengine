@@ -36,9 +36,11 @@ final class WPEParitySceneScript {
                 },
                 delete: { [self] key, location in
                     let index = Self.index(location)
-                    guard let text = values[index].removeValue(forKey: key) else { return false }
+                    // The dictionary matches canonically equivalent spellings, so refund the stored key's bytes.
+                    guard let stored = values[index].index(forKey: key) else { return false }
+                    let (storedKey, text) = values[index].remove(at: stored)
                     valueBytes[index] -= text.utf8.count
-                    keyBytes[index] -= key.utf8.count
+                    keyBytes[index] -= storedKey.utf8.count
                     return true
                 },
                 clear: { [self] location in

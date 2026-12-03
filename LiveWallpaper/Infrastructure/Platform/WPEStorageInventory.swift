@@ -160,7 +160,7 @@ actor WPEStorageInventoryScanner {
     }
 
     private func manifestTitle(in folder: URL) -> String? {
-        guard let data = try? Data(contentsOf: folder.appendingPathComponent("project.json", isDirectory: false)),
+        guard let data = WallpaperEngineWebPropertyBridge.boundedProjectManifestData(inFolder: folder),
               let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let title = (manifest["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !title.isEmpty else { return nil }

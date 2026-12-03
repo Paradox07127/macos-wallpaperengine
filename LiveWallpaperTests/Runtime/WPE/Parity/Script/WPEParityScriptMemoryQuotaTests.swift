@@ -29,6 +29,17 @@ final class WPEParityScriptMemoryQuotaTests: XCTestCase {
         XCTAssertNil(storage.get(String(repeating: "k", count: 100_001), .screen), "keys past the bound were stored")
     }
 
+    func testDeletingThroughAnotherSpellingOfAKeyDoesNotRefundExtraKeyBytes() {
+        let storage = WPEParitySceneScript.Storage().provider
+        for _ in 0 ..< 1000 {
+            XCTAssertTrue(storage.set("\u{E9}", "", .global))
+            XCTAssertTrue(storage.delete("e\u{301}", .global))
+        }
+
+        XCTAssertFalse(storage.set(String(repeating: "k", count: 100_001), "", .global),
+                       "deleting a composed key by its decomposed spelling pushed the key budget below zero")
+    }
+
     func testModelDataBufferBudgetRejectsDeclaredBytesPast256MiB() throws {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let scene: [String: Any] = ["camera": ["eye": "0 0 1", "center": "0 0 0", "up": "0 1 0"],

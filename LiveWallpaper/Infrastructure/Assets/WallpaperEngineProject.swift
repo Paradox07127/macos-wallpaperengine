@@ -96,9 +96,11 @@ struct WallpaperEngineProject: Sendable, Equatable {
                 throw WPEProjectError.manifestMalformed("Invalid project entry file")
             }
             entryFile = file
+            // The Mac never loads a remote entry, so a URL-shaped `file` is unsupported whatever `type` declares.
+            let isRemoteEntry = ["http://", "https://", "www.", "edge://"].contains { file.lowercased().hasPrefix($0) }
+            type = isRemoteEntry ? .unknown : Self.typeOfEntryFile(file)
             // Windows ignores `type` and plays by the entry file, so a disagreeing `type` would run something else here.
-            type = Self.typeOfEntryFile(file)
-            if let declared = Self.trimmed(decoded.type), declared.lowercased() != type.rawValue {
+            if !isRemoteEntry, let declared = Self.trimmed(decoded.type), declared.lowercased() != type.rawValue {
                 throw WPEProjectError.manifestMalformed("Project type does not match its entry file")
             }
         } else if declaresPreset, !decoded.fileKeyPresent {
@@ -167,9 +169,6 @@ struct WallpaperEngineProject: Sendable, Equatable {
 
     /// Windows' table at wallpaper64.exe 0x14011e3c0; its image type has no `WPEType` and reads as unknown.
     private static func typeOfEntryFile(_ file: String) -> WPEType {
-        if ["http://", "https://", "www.", "edge://"].contains(where: file.hasPrefix) {
-            return .web
-        }
         let fileExtension = (file as NSString).pathExtension
         // Windows lowercases byte-wise; Unicode lowercasing would let e.g. a Kelvin sign match "k".
         switch fileExtension.allSatisfy(\.isASCII) ? fileExtension.lowercased() : "" {
