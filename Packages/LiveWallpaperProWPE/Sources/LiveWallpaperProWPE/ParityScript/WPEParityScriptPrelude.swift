@@ -293,7 +293,7 @@ enum WPEParityScriptPrelude {
       isPortrait() { return G[6] > G[5]; }, isLandscape() { return G[5] >= G[6]; },
       openUserShortcut(name) {
         if (!argument(name, 0x200)) return false;
-        const status = host.openUserShortcut(name);
+        const status = host.openUserShortcut(name, currentEvent);
         if (status === 2) throw new SyntaxError('Cannot execute user command outside of cursor callbacks.');
         if (status === 3) throw new SyntaxError('Cannot execute more than one user command per cursor click.');
         return status === 1;

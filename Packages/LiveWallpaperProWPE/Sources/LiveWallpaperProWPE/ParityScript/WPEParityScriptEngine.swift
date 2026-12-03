@@ -371,7 +371,7 @@ public final class WPEParityScriptEngine {
     private var clock: Float = 0
     private var preparedFrame = false
     private var wasDown = false
-    /// True only while `cursor` runs a cursorDown, cursorUp or cursorClick callback.
+    /// True only while `cursor` dispatches a cursorDown, cursorUp or cursorClick event.
     var runningClickCallback = false
     /// Whether the current left-button gesture may still open a user shortcut; a new press restores it.
     var clickShortcutAvailable = false

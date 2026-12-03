@@ -154,6 +154,63 @@ final class ParityScriptUserShortcutGateTests: XCTestCase {
         XCTAssertEqual(launches, [], "a callback after the release frame still opened a shortcut")
     }
 
+    func testCodeTheCursorDispatchRunsOutsideAClickHandlerCannotOpenAShortcut() throws {
+        // Each hook calls open(); the script exports no cursor handler, so no call may reach the shortcut.
+        let hooks: [(name: String, source: String, reachesDispatch: Bool)] = [
+            ("payload field accessors on Object.prototype", """
+            for (const key of ['world', 'local', 'hitBox', 'worldPosition', 'localPosition']) {
+              Object.defineProperty(Object.prototype, key, { configurable: true, get() { open(); return undefined; },
+                set(value) { open(); own(this, key, value); } });
+            }
+            """, false),
+            ("element setters on Array.prototype", """
+            for (const key of ['0', '1', '2']) {
+              Object.defineProperty(Array.prototype, key, { configurable: true, get() { open(); return undefined; },
+                set(value) { open(); own(this, key, value); } });
+            }
+            """, false),
+            ("a replaced JSON.parse", """
+            const parse = JSON.parse;
+            JSON.parse = function (text, reviver) { open(); return parse(text, reviver); };
+            """, true),
+            ("the missing handler's slot on Array.prototype", """
+            for (const key of ['11', '12', '13']) {
+              Object.defineProperty(Array.prototype, key, { configurable: true, get() { open(); return undefined; } });
+            }
+            """, true),
+            ("a coordinate setter on Vec3.prototype", """
+            Object.defineProperty(Vec3.prototype, 'x', { configurable: true, get() { return undefined; },
+              set(value) { open(); own(this, 'x', value); } });
+            """, true),
+        ]
+        for hook in hooks {
+            var launches: [String] = []
+            let (engine, original) = try engine("""
+            globalThis.hookCalls = 0;
+            function open() {
+              globalThis.hookCalls++;
+              try { engine.openUserShortcut('hook'); } catch (e) {}
+            }
+            function own(object, key, value) {
+              Object.defineProperty(object, key, { value, writable: true, configurable: true, enumerable: true });
+            }
+            \(hook.source)
+            export function update(v) { return v; }
+            """, openUserShortcut: { launches.append($0); return true })
+            var state = original
+            try engine.start(state: &state)
+            let before = engine.context.evaluateScript("globalThis.hookCalls")?.toInt32() ?? 0
+
+            engine.cursor([.init(event: .cursorDown, id: "1")], input: .init(leftDown: true), state: &state)
+
+            let after = engine.context.evaluateScript("globalThis.hookCalls")?.toInt32() ?? 0
+            XCTAssertEqual(launches, [], "\(hook.name) opened a shortcut during a click with no cursor handler")
+            if hook.reachesDispatch {
+                XCTAssertGreaterThan(after, before, "\(hook.name) never ran during the cursor dispatch")
+            }
+        }
+    }
+
     private func baseClasses() throws -> Data {
         try Data(contentsOf: fixtureDirectory().appendingPathComponent("baseclasses.js"))
     }

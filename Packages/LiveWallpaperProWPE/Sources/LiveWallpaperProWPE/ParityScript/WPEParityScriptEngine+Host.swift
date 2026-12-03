@@ -143,9 +143,11 @@ extension WPEParityScriptEngine {
             self?.configuration.log(Int(level), message)
         }
         // 0/1 = the shortcut's result; 2 = outside a click callback, 3 = this click already used its one call.
-        let shortcut: @convention(block) (String) -> Double = { [weak self] name in
+        // `event` is the prelude's id of the callback running now; the dispatch's own JS around it must not qualify.
+        let shortcut: @convention(block) (String, Double) -> Double = { [weak self] name, event in
             guard let self else { return 0 }
-            guard runningClickCallback else { return 2 }
+            guard runningClickCallback, let event = WPEParityScriptEvent(rawValue: Int(event)),
+                  [.cursorDown, .cursorUp, .cursorClick].contains(event) else { return 2 }
             guard clickShortcutAvailable else { return 3 }
             clickShortcutAvailable = false
             return configuration.openUserShortcut(name) ? 1 : 0
