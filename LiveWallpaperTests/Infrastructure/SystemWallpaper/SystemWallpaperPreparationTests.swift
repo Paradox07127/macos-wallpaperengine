@@ -671,6 +671,7 @@ private struct PreparationSceneFixture {
     var engineRoot: URL {
         root.appendingPathComponent("engine")
     }
+
     let descriptor: SceneDescriptor
 
     func cleanup() {
