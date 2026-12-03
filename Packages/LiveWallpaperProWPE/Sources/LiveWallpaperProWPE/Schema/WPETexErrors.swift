@@ -193,9 +193,13 @@ public struct WPETexInfo: Sendable, Equatable {
         self.flag0x40Extension = flag0x40Extension
     }
 
+    /// Wallpaper Engine's per-mip limits; larger TEX files are rejected.
+    public static let maximumDimension = 8192
+    public static let maximumDepth = 128
+
     public var dimensionsLooksValid: Bool {
         width > 0 && height > 0
-            && width <= 16384 && height <= 16384
+            && width <= Self.maximumDimension && height <= Self.maximumDimension
     }
 
     /// TEXI flag bit 0x1 = NoInterpolation: sample with nearest (point) filtering

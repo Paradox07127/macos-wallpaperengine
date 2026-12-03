@@ -710,7 +710,7 @@ struct WPETexDecoder: Sendable {
             throw WPETexDecodeError.decodeFailed(mipmap: mipmap, detail: "ImageIO could not decode encoded mip payload")
         }
         // The PNG/JPEG header is untrusted: ImageIO reports its declared size, which would drive a w*h*4 allocation.
-        // TEXI dims already passed `dimensionsLooksValid` (<= 16_384), so this bound also caps the encoded image.
+        // TEXI dims already passed `dimensionsLooksValid` (<= `WPETexInfo.maximumDimension`), so this bound also caps the encoded image.
         guard image.width <= info.width, image.height <= info.height else {
             throw WPETexDecodeError.invalidDimensions(width: image.width, height: image.height)
         }

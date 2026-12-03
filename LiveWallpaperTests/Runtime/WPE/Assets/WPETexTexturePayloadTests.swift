@@ -157,8 +157,8 @@ struct WPETexTexturePayloadTests {
     func rejectsPNGWithHugeDeclaredDimensions() throws {
         let png = try blankOneBitPNG(width: 20000, height: 20000)
         let tex = makeImage(
-            width: 16384,
-            height: 16384,
+            width: WPETexInfo.maximumDimension,
+            height: WPETexInfo.maximumDimension,
             formatCode: WPETexFormat.rgba8888.rawValue,
             payload: png,
             sourceImageFormatCode: 0

@@ -153,7 +153,7 @@ enum WPEParityTextureLoader {
         -> (image: WPEParityFrameDrawPlanner.Image, shared: SharedImage) {
         let decoder = WPETexDecoder()
         let info = try decoder.probe(span: span).get()
-        if info.isVolume, info.width > 2048 || info.height > 2048 || info.depth > 2048 {
+        if info.isVolume, info.width > 2048 || info.height > 2048 || info.depth > WPETexInfo.maximumDepth {
             throw WPEMetalTextureLoaderError.malformedPayload("Volume dimensions exceed the Metal 3D limit")
         }
         let cacheSource = try compression.map { compression in
@@ -304,7 +304,7 @@ enum WPEParityTextureLoader {
         guard let base = mipmaps.first, min(base.width, base.height) >= minimumCompressedSide else {
             return (nil, .kept(.small))
         }
-        guard base.width <= 16384, base.height <= 16384, (try? WPETexMipValidation.decoded(mipmaps, format: .rgba8888)) != nil,
+        guard base.width <= WPETexInfo.maximumDimension, base.height <= WPETexInfo.maximumDimension, (try? WPETexMipValidation.decoded(mipmaps, format: .rgba8888)) != nil,
               mipmaps.allSatisfy({ $0.bytes.count >= $0.width * $0.height * 4 }) else {
             return (nil, .kept(.failed))
         }
@@ -377,9 +377,9 @@ enum WPEParityTextureLoader {
         try WPETexMipValidation.decoded(mipmaps, format: format)
         // Apple's Metal feature table specifies 2048 for all three volume axes. Reject before calling
         // Metal so malformed files cannot reach a descriptor-validation assertion.
-        let maximumDimension = isVolume ? 2048 : 16384
+        let maximumDimension = isVolume ? 2048 : WPETexInfo.maximumDimension
         guard let base = mipmaps.first, base.width <= maximumDimension, base.height <= maximumDimension,
-              base.depth <= (isVolume ? maximumDimension : 1) else {
+              base.depth <= (isVolume ? WPETexInfo.maximumDepth : 1) else {
             throw WPEMetalTextureLoaderError.malformedPayload("Missing or oversized base mip")
         }
         let layouts = try mipmaps.map { level in

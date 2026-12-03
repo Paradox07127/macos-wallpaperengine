@@ -40,6 +40,19 @@ struct WPEUntrustedNumericBoundsTests {
         #expect(WPEAuthoredInteger.exact(2.0, as: Int.self) == 2)
     }
 
+    // MARK: - WPETexInfo
+
+    @Test("TEX dimensions accept 8192 per axis and reject 8193 like Wallpaper Engine")
+    func texDimensionsMatchWallpaperEngineLimit() {
+        func info(_ width: Int, _ height: Int) -> WPETexInfo {
+            WPETexInfo(containerVersion: 1, infoVersion: 1, width: width, height: height, textureFormatCode: 0,
+                       format: .rgba8888, mipmapCount: 1, flags: 0)
+        }
+        #expect(info(8192, 8192).dimensionsLooksValid)
+        #expect(!info(8193, 1).dimensionsLooksValid)
+        #expect(!info(1, 8193).dimensionsLooksValid)
+    }
+
     // MARK: - WPEValueParser.int
 
     @Test("int saturates an out-of-range JSON number that as? Int rejects")

@@ -1,7 +1,7 @@
 /// Scene- and script-supplied numbers as integers without trapping. nil = not finite, not representable as
 /// `Integer`, outside `range`, or (`exact` only) fractional; callers fail the load or ignore the call.
 public enum WPEAuthoredInteger {
-    /// Scene projection and layer extents in pixels; the TEX decoder caps every texture at 16384 (WPETexErrors).
+    /// Scene projection and layer extents in pixels; textures have their own, lower cap (WPETexInfo.maximumDimension).
     public static let pixelExtent = 0 ... 16384
     /// Native readers keep counts and flag words in 32 bits; a literal of either signedness is accepted.
     public static let native32 = Int(Int32.min) ... Int(UInt32.max)

@@ -359,6 +359,11 @@ final class WPEParityTextureLoaderTests: XCTestCase {
         }
         let oversized = tex(format: 0, images: [[solid(2049, 1, [1, 2, 3, 4])]], flags: 0x40, depth: 1)
         XCTAssertThrowsError(try load(oversized, device)) // Must fail before Metal's 3D descriptor validation.
+        let deep = tex(format: 0, images: [[Mip(width: 1, height: 1, depth: 129, bytes: Data(repeating: 1, count: 4 * 129))]],
+                       flags: 0x40, depth: 129)
+        XCTAssertThrowsError(try load(deep, device)) {
+            guard case .malformedPayload? = $0 as? WPEMetalTextureLoaderError else { return XCTFail("\($0)") }
+        }
         let typeless = tex(format: 23, images: [[solid(1, 1, [0, 0, 0, 0])]])
         XCTAssertThrowsError(try load(typeless, device)) {
             XCTAssertEqual($0 as? WPETexDecodeError, .unsupportedFormat(code: 23))
