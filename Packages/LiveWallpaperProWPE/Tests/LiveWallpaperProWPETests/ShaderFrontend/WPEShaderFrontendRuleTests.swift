@@ -190,7 +190,7 @@ final class WPEShaderFrontendRuleTests: XCTestCase {
 
     func testNestingWithinTheDepthLimitStillEvaluates() throws {
         XCTAssertTrue(try conditionKeeps(String(repeating: "(", count: 31) + "1" + String(repeating: ")", count: 31)))
-        XCTAssertTrue(try conditionKeeps(String(repeating: "!", count: 31) + "1"))
+        XCTAssertTrue(try conditionKeeps(String(repeating: "!", count: 30) + "1"))
     }
 
     func testLongMacroChainReturnsPromptly() throws {
