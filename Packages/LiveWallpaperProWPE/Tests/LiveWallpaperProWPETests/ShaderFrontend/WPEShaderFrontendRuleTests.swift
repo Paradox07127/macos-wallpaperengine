@@ -113,6 +113,30 @@ final class WPEShaderFrontendRuleTests: XCTestCase {
         XCTAssertEqual(try preprocess(source), expected)
     }
 
+    func testMixedNestedConditionalsFollowEveryEnclosingBranch() throws {
+        let lines: [(String, Bool)] = [
+            ("#define A 1", false), ("#if 0", true), ("#ifdef A", true), ("a1", true), ("#elif 1", true),
+            ("a2", true), ("#else", true), ("a3", true), ("#endif", true), ("#elif A", true), ("b1", false),
+            ("#if 0", true), ("c1", true), ("#elif 0", true), ("c2", true), ("#else", true), ("c3", false),
+            ("#ifndef A", true), ("d1", true), ("#else", true), ("d2", false), ("#endif", true), ("#endif", true),
+            ("#else", true), ("e1", true), ("#if 1", true), ("e2", true), ("#endif", true), ("#endif", true),
+            ("f1", false), ("#endif", true), ("g1", false),
+        ]
+        let source = lines.map { $0.0 + "\n" }.joined()
+        let expected = lines.map { line, blanked in (blanked ? blank(line) : line) + "\n" }.joined()
+        XCTAssertEqual(try preprocess(source), expected)
+    }
+
+    func testDeeplyNestedActiveConditionalsReturnPromptly() throws {
+        let depth = 50000
+        let source = Array("#define X\n".utf8) + Array(String(repeating: "#ifdef X\n", count: depth).utf8)
+            + Array("body\n".utf8) + Array(String(repeating: "#endif\n", count: depth).utf8)
+        let start = ContinuousClock.now
+        let output = try WPEShaderPreprocessor.run(source)
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(2))
+        XCTAssertEqual(output.count(where: { $0 == UInt8(ascii: "b") }), 1, "the active innermost body line was blanked")
+    }
+
     func testIfExpressionsUseCPrecedenceAndExpandMacros() {
         func eval(_ expression: String, _ defines: [String: String] = [:]) -> Int {
             var macros: WPEShaderMacros = [:]

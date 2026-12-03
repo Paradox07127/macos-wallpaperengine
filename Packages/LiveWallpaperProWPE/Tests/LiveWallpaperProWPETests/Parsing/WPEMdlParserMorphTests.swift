@@ -24,8 +24,17 @@ struct WPEMdlParserMorphTests {
         #expect(morph.targets.first?.alpha == nil)
     }
 
+    @Test("A position byte count past the section end drops the morph without sizing storage from it")
+    func oversizedPositionCountIsRejected() throws {
+        let data = mdl(flags: 0x1000, vertexCount: 0xFFFF_FFFF, positionBytes: 0xFFFF_FFFC)
+        let start = ContinuousClock.now
+        let model = try WPEMdlParser.parse(data: data)
+        #expect(ContinuousClock.now - start < .seconds(1))
+        #expect(model.meshes.first?.morph == nil)
+    }
+
     /// MDLV0020 with one mesh of three 0x10001 vertices, then MDMP0001 with one target over one vertex.
-    private func mdl(flags: UInt32) -> Data {
+    private func mdl(flags: UInt32, vertexCount: UInt32 = 1, positionBytes: UInt32 = 6) -> Data {
         var data = Data("MDLV0020".utf8)
         data.append(0)
         data.le([0, 1, 1] as [UInt32])
@@ -44,10 +53,10 @@ struct WPEMdlParserMorphTests {
         data.le([0] as [UInt32])
         data.le([1] as [UInt16])
         data.le([10.269853] as [Float])
-        data.le([1] as [UInt32])
+        data.le([vertexCount] as [UInt32])
         data.le([0] as [UInt64])
         data.append(contentsOf: Array("Shape 1706".utf8) + [0])
-        data.le([6] as [UInt32])
+        data.le([positionBytes] as [UInt32])
         data.le([-28174, 16728, 0] as [Int16])
         if flags & 0x1000 != 0 {
             data.le([2] as [UInt32])

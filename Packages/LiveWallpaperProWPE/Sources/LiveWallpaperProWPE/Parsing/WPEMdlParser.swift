@@ -719,12 +719,15 @@ public enum WPEMdlParser {
                 let positionBytes = try Int(reader.readUInt32())
                 vertexCount = min(vertexCount, positionBytes / 6)
                 guard positionBytes == vertexCount * 6 else { throw WPEMdlParserError.invalidHeader }
+                try ensureSectionHolds(byteCount: positionBytes, sectionEnd: sectionEnd, reader: reader)
                 let positions = try (0 ..< vertexCount * 3).map { _ in try Int16(bitPattern: reader.readUInt16()) }
-                let normals = try mesh.flags & 0x400 != 0 ? readMorphBlob(count: vertexCount * 3, reader: &reader) : nil
+                let normals = try mesh.flags & 0x400 != 0
+                    ? readMorphBlob(count: vertexCount * 3, sectionEnd: sectionEnd, reader: &reader) : nil
                 if mesh.flags & 0x800 != 0 {
-                    _ = try readMorphBlob(count: vertexCount * 3, reader: &reader)
+                    _ = try readMorphBlob(count: vertexCount * 3, sectionEnd: sectionEnd, reader: &reader)
                 }
-                let alpha = try mesh.flags & 0x1000 != 0 ? readMorphBlob(count: vertexCount, reader: &reader) : nil
+                let alpha = try mesh.flags & 0x1000 != 0
+                    ? readMorphBlob(count: vertexCount, sectionEnd: sectionEnd, reader: &reader) : nil
                 if mesh.flags & 0x2000 != 0 {
                     // MORPHING_MODIFIERS bone, rule word and two floats.
                     let bone = try reader.readUInt32()
@@ -741,9 +744,18 @@ public enum WPEMdlParser {
     }
 
     /// A u32 byte count that must equal 2 × `count`, then `count` SNORM16 values.
-    private static func readMorphBlob(count: Int, reader: inout WPEMdlBinaryReader) throws -> [Int16] {
+    private static func readMorphBlob(count: Int, sectionEnd: Int, reader: inout WPEMdlBinaryReader) throws -> [Int16] {
         guard try Int(reader.readUInt32()) == count * 2 else { throw WPEMdlParserError.invalidHeader }
+        try ensureSectionHolds(byteCount: count * 2, sectionEnd: sectionEnd, reader: reader)
         return try (0 ..< count).map { _ in try Int16(bitPattern: reader.readUInt16()) }
+    }
+
+    /// `map` over a declared count reserves the whole array up front, so the count must fit the section first.
+    private static func ensureSectionHolds(byteCount: Int, sectionEnd: Int, reader: WPEMdlBinaryReader) throws {
+        let available = sectionEnd - reader.currentOffset
+        guard byteCount <= available else {
+            throw WPEMdlParserError.truncated(offset: reader.currentOffset, requested: byteCount, available: available)
+        }
     }
 
     /// An unsampled version still parses: the feature ladder extrapolates in both directions, and

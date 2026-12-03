@@ -369,6 +369,15 @@ final class ParityParticleEmitterTests: XCTestCase {
         XCTAssertGreaterThan(alive(WPEParityParticleFrameContext(spectrumLeft: loud, spectrumRight: loud)), 0)
     }
 
+    func testMaxCountIsCappedForUntrustedContentButKeepsLargeAuthoredValues() {
+        func maxCount(_ value: Int) -> Int {
+            WPEParityParticleConfig(json: ParityParticleTestSupport.json(#"{"maxcount": \#(value)}"#), is3D: false,
+                                    resolveChild: { _ in nil }).maxCount
+        }
+        XCTAssertLessThanOrEqual(maxCount(2_147_483_647), 1_000_000, "an Int32.max slot capacity is a memory bomb")
+        XCTAssertEqual(maxCount(100_000), 100_000)
+    }
+
     func testAudioProcessingKeysUseNativeDefaultsAndClampTheBandRange() {
         let config = WPEParityParticleConfig(json: ParityParticleTestSupport.json("""
         {"maxcount":1,"emitter":[{"name":"boxrandom","audioprocessingmode":1},

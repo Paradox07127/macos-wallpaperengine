@@ -7,6 +7,8 @@ enum WPEShaderPreprocessor {
     private struct ConditionalFrame {
         var active: Bool
         var taken: Bool
+        /// Whether every enclosing frame is active; only the top frame ever changes, so this stays valid.
+        let outer: Bool
     }
 
     static func run(_ text: [UInt8]) throws -> [UInt8] {
@@ -47,32 +49,28 @@ enum WPEShaderPreprocessor {
                     } else {
                         active && ((defines[rest] != nil) == (name == "ifdef"))
                     }
-                    stack.append(ConditionalFrame(active: cond, taken: cond))
-                    active = stack.allSatisfy(\.active)
+                    stack.append(ConditionalFrame(active: cond, taken: cond, outer: active))
+                    active = cond
                     blank = true
                 case "elif":
                     if let top = stack.last {
-                        let outer = stack.dropLast().allSatisfy(\.active)
-                        if outer, !top.taken, WPEShaderExpression.evaluate(rest, defines: defines) != 0 {
-                            stack[stack.count - 1] = ConditionalFrame(active: true, taken: true)
+                        if top.outer, !top.taken, WPEShaderExpression.evaluate(rest, defines: defines) != 0 {
+                            stack[stack.count - 1].active = true
+                            stack[stack.count - 1].taken = true
                         } else {
                             stack[stack.count - 1].active = false
                         }
-                        active = stack.allSatisfy(\.active)
+                        active = stack[stack.count - 1].active
                     }
                     blank = true
                 case "else":
                     if let top = stack.last {
-                        let outer = stack.dropLast().allSatisfy(\.active)
-                        stack[stack.count - 1].active = outer && !top.taken
-                        active = stack.allSatisfy(\.active)
+                        stack[stack.count - 1].active = top.outer && !top.taken
+                        active = stack[stack.count - 1].active
                     }
                     blank = true
                 case "endif":
-                    if !stack.isEmpty {
-                        stack.removeLast()
-                    }
-                    active = stack.allSatisfy(\.active)
+                    active = stack.popLast()?.outer ?? true
                     blank = true
                 case "require":
                     // Expanded even inside an inactive region, as the engine does; the directive itself is blanked.

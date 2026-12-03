@@ -166,6 +166,9 @@ private struct WPEParityParticleParseContext {
 }
 
 struct WPEParityParticleConfig: Equatable, Sendable {
+    /// Bomb guard on untrusted content: the slot arrays grow toward `maxcount`; real wallpapers stay well below it.
+    static let maxCountLimit = 1_000_000
+
     var maxCount: Int
     var startTime: Float
     var flags: Int
@@ -280,7 +283,7 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         material = materialPath.flatMap(resolveMaterial) ?? material
         let authoredMaxCount = JSON.integer(json["maxcount"], default: 0)
         let authoredFlags = JSON.integer(json["flags"], default: 0)
-        maxCount = max(0, authoredMaxCount ?? 0)
+        maxCount = min(max(0, authoredMaxCount ?? 0), Self.maxCountLimit)
         startTime = JSON.number(json["starttime"]) ?? 0
         // Only the low byte is kept (E 0x1401c56e9).
         flags = (authoredFlags ?? 0) & 0xFF
