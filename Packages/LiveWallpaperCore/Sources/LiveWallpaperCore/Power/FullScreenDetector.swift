@@ -50,9 +50,19 @@ public final class FullScreenDetector {
     /// so anything short of the full area is an ordinary window and belongs to the occlusion rule.
     nonisolated static func windowFillsDisplay(_ intersection: CGRect, display: CGRect) -> Bool {
         guard !intersection.isNull, !intersection.isEmpty else { return false }
+        return areaFillsDisplay(intersection.width * intersection.height, display: display)
+    }
+
+    private nonisolated static func areaFillsDisplay(_ area: CGFloat, display: CGRect) -> Bool {
         let displayArea = display.width * display.height
         guard displayArea > 0 else { return false }
-        return intersection.width * intersection.height >= displayArea * 0.999
+        return area >= displayArea * 0.999
+    }
+
+    /// Browsers can fill a display with two windows of one process (video plus toolbar strip).
+    nonisolated static func windowsFillDisplay(_ windows: [CGRect], display: CGRect, safeArea: CGRect) -> Bool {
+        areaFillsDisplay(unionArea(of: windows.map { $0.intersection(display) }), display: display)
+            || areaFillsDisplay(unionArea(of: windows.map { $0.intersection(safeArea) }), display: safeArea)
     }
 
     /// A full-screen window on a notched display may stop at the safe area (1728×1080 of 1728×1117 ≈ 97%),
@@ -206,6 +216,7 @@ public final class FullScreenDetector {
         // Clipped window rectangles per display, used for the union-area
         // occlusion test after the full-screen pass.
         var windowsByScreen: [CGDirectDisplayID: [CGRect]] = [:]
+        var windowsByOwner: [CGDirectDisplayID: [Int: [CGRect]]] = [:]
         var systemPreviewFrames: [CGRect] = []
 
         // `layer == 0` is what keeps our own surfaces out: wallpapers sit at desktopWindow-1
@@ -252,6 +263,18 @@ public final class FullScreenDetector {
                     result[screenID] = true
                 }
                 windowsByScreen[screenID, default: []].append(intersection)
+                if let pid = info[kCGWindowOwnerPID as String] as? Int {
+                    windowsByOwner[screenID, default: [:]][pid, default: []].append(windowFrame)
+                }
+            }
+        }
+
+        for (screenID, cgScreenFrame) in screenFrames where result[screenID] != true {
+            let safeArea = safeAreaFrames[screenID] ?? cgScreenFrame
+            if windowsByOwner[screenID, default: [:]].values.contains(where: {
+                $0.count > 1 && Self.windowsFillDisplay($0, display: cgScreenFrame, safeArea: safeArea)
+            }) {
+                result[screenID] = true
             }
         }
 
