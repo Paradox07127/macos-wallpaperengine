@@ -377,8 +377,16 @@ extension ScreenManager {
             applicationRuleActive: applicationRules.shouldPause,
             frontmostExcluded: applicationRules.frontmostExcluded
         )
+        setAudioMutedByApplicationRule(applicationRules.shouldMuteAudio)
         refreshAppNapAssertion()
         return profile
+    }
+
+    private func setAudioMutedByApplicationRule(_ muted: Bool) {
+        guard playbackCoordinator.audioMutedByApplicationRule != muted else { return }
+        playbackCoordinator.setAudioMutedByApplicationRule(muted)
+        htmlCoordinator.audioMutedByApplicationRule = muted
+        htmlCoordinator.refreshAudioLeadership()
     }
 
     @discardableResult
@@ -532,6 +540,7 @@ extension ScreenManager {
                 frontmostExcluded: applicationRules.frontmostExcluded
             )
         }
+        setAudioMutedByApplicationRule(applicationRules.shouldMuteAudio)
         refreshAppNapAssertion()
         commitWallpaperSessionState()
     }

@@ -529,7 +529,7 @@ extension PlaybackCoordinator {
                         markSessionStateChanged()
                     }
                     if let configuration {
-                        player.setMuted(configuration.muted)
+                        player.setMuted(configuration.muted || audioMutedByApplicationRule)
                         self.applyConfigurationWhenAssetReady(
                             player: player,
                             screen: liveScreen

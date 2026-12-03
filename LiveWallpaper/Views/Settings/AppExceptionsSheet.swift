@@ -61,6 +61,7 @@ struct AppExceptionsSheet: View {
                 Text("When frontmost").tag(ApplicationPerformanceRule.Trigger.frontmost)
                 Text("While running").tag(ApplicationPerformanceRule.Trigger.running)
                 Text("Never pause").tag(ApplicationPerformanceRule.Trigger.neverPause)
+                Text("Mute when frontmost").tag(ApplicationPerformanceRule.Trigger.muteWhileFrontmost)
             }
             .labelsHidden()
             .fixedSize()

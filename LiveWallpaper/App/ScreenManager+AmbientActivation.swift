@@ -192,10 +192,10 @@ extension ScreenManager {
             }
             candidate = sceneSession
             timeout = Self.longPreparationTimeout
-            afterCommit = {
+            afterCommit = { [weak self] in
                 sceneSession.setClickCaptureEnabled(configuration.sceneClickCaptureEnabled)
                 if let audio = sceneSession.audioController {
-                    audio.setAudioMuted(configuration.muted)
+                    audio.setAudioMuted(configuration.muted || self?.playbackCoordinator.audioMutedByApplicationRule == true)
                     audio.setAudioVolume(configuration.videoVolume)
                 }
             }

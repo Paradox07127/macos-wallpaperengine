@@ -44,9 +44,20 @@ extension PlaybackCoordinator {
         #if !LITE_BUILD
         guard let session = screen.runtimeSession as? any SceneWallpaperRuntime,
               let audio = session.audioController else { return }
-        audio.setAudioMuted(configuration.muted)
+        audio.setAudioMuted(configuration.muted || audioMutedByApplicationRule)
         audio.setAudioVolume(configuration.videoVolume)
         #endif
+    }
+
+    /// Re-applies every connected screen's saved audio on top of the rule mute; HTML is re-applied by its own coordinator.
+    func setAudioMutedByApplicationRule(_ muted: Bool) {
+        guard audioMutedByApplicationRule != muted else { return }
+        audioMutedByApplicationRule = muted
+        syncVideoAudioLeadership()
+        for screen in screensProvider() {
+            guard let configuration = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint) else { continue }
+            applySceneAudioState(configuration: configuration, screen: screen)
+        }
     }
 
     /// A spanning scene owns one audio graph. Any member edits the same track.

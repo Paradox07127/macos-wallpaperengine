@@ -23,6 +23,8 @@ final class HTMLWallpaperCoordinator {
     private let notifyWallpaperSessionChanged: @MainActor () -> Void
     private let originReconciler: any OriginReconciler
     private let prepareSource: SourcePreparer
+    /// Runtime-only override folded into `runtimeConfig`; the stored `muteAudio` stays the user's choice.
+    var audioMutedByApplicationRule = false
 
     init(
         configurationStore: WallpaperConfigurationStore,
@@ -110,6 +112,9 @@ final class HTMLWallpaperCoordinator {
            !isAudioLeader(source: source, userMuted: config.muteAudio, for: screen.id) {
             effectiveConfig.muteAudio = true
             Logger.info("Multi-instance HTML wallpaper: muting screen \(screen.id) (another screen running the same source won the audio-leader election)", category: .screenManager)
+        }
+        if audioMutedByApplicationRule {
+            effectiveConfig.muteAudio = true
         }
 
         return HTMLWallpaperCompatibilityPolicy.runtimeConfig(

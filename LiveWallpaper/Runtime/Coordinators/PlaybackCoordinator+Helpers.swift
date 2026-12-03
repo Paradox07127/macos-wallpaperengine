@@ -37,7 +37,7 @@ extension PlaybackCoordinator {
                   let configuration = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint),
                   configuration.wallpaperType == .video else { continue }
             player.setVolume(configuration.videoVolume)
-            player.setMuted(effectiveMutedStates[screen.id] ?? configuration.muted)
+            player.setMuted(audioMutedByApplicationRule || (effectiveMutedStates[screen.id] ?? configuration.muted))
         }
     }
 
