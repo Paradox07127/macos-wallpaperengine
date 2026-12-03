@@ -417,64 +417,6 @@
         }
       }
     },
-    "Display" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Display"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Display"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pantalla"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Écran"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスプレイ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "디스플레이"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tela"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示器"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示器"
-          }
-        }
-      }
-    },
     "Display Power" : {
       "localizations" : {
         "de" : {
@@ -149980,64 +149922,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉後不顯示於 Dock 和 ⌘Tab，可從選單列開啟。"
-          }
-        }
-      }
-    },
-    "When the app quits normally, it turns this display back on. If the app crashes or is force quit, the display stays off until the app opens again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beim normalen Beenden der App wird dieses Display wieder eingeschaltet. Stürzt die App ab oder wird sie sofort beendet, bleibt das Display aus, bis die App wieder geöffnet wird."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When the app quits normally, it turns this display back on. If the app crashes or is force quit, the display stays off until the app opens again."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al salir de la app con normalidad, esta pantalla vuelve a encenderse. Si la app falla o se fuerza su cierre, la pantalla seguirá apagada hasta que vuelvas a abrir la app."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quand l’app se ferme normalement, elle rallume cet écran. Si l’app plante ou est forcée à quitter, l’écran reste éteint jusqu’à la prochaine ouverture de l’app."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリを通常どおり終了すると、このディスプレイは再びオンになります。アプリがクラッシュしたり強制終了されたりした場合は、次にアプリを開くまでディスプレイはオフのままです。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "앱을 정상적으로 종료하면 이 디스플레이가 다시 켜집니다. 앱이 충돌하거나 강제 종료되면 앱을 다시 열 때까지 디스플레이가 꺼진 상태로 유지됩니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ao encerrar o app normalmente, esta tela volta a ligar. Se o app travar ou for forçado a encerrar, a tela fica desligada até o app ser aberto de novo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正常退出 App 时，这台显示器会自动重新打开。若 App 崩溃或被强制退出，这台显示器将保持关闭，直到下次打开 App。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正常結束 App 時，這台顯示器會自動重新開啟。若 App 當機或被強制結束，這台顯示器將保持關閉，直到下次開啟 App。"
           }
         }
       }

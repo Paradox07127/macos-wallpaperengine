@@ -15,8 +15,7 @@ extension DisplayResolution {
     }
 }
 
-/// The detail's Display section: power, mode, rotation and HDR of the shown display.
-struct DisplaySettingsPage: View {
+struct DisplayControlBar: View {
     let screen: Screen
     let reportFailure: (String) -> Void
 
@@ -44,35 +43,28 @@ struct DisplaySettingsPage: View {
     }
 
     var body: some View {
-        ScrollView {
-            GroupBox {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                    #if !MAS_BUILD
-                    if DisplayPower.isSoftPowerAvailable {
-                        powerRow
-                        Divider()
-                    }
-                    #endif
-                    resolutionRow
-                    Divider()
-                    refreshRateRow
-                    #if !MAS_BUILD
-                    if DisplayRotation.isSettable {
-                        Divider()
-                        rotationRow
-                    }
-                    if let hdr, hdr.isSupported {
-                        Divider()
-                        hdrRow(isOn: hdr.isPreferred)
-                    }
-                    #endif
-                }
+        HStack(spacing: DesignTokens.Spacing.xs) {
+            #if !MAS_BUILD
+            if DisplayPower.isSoftPowerAvailable {
+                powerControl
+                Divider().frame(height: 22)
             }
-            .groupBoxStyle(ContainerGroupBoxStyle())
-            .frame(maxWidth: DesignTokens.Settings.maxContentWidth)
-            .padding(DesignTokens.Spacing.xl)
-            .frame(maxWidth: .infinity)
+            #endif
+            resolutionControl
+            refreshRateControl
+            #if !MAS_BUILD
+            if DisplayRotation.isSettable {
+                rotationControl
+            }
+            if let hdr, hdr.isSupported {
+                hdrControl(isOn: hdr.isPreferred)
+            }
+            #endif
         }
+        .fixedSize()
+        .padding(.horizontal, DesignTokens.Spacing.cardInset)
+        .padding(.vertical, 6)
+        .adaptiveGlassOverMedia(.capsule, scrim: 0.6)
         // A mode, rotation or power change rebuilds every `Screen`, so a new instance means fresh values to read.
         .onChange(of: ObjectIdentifier(screen), initial: true) { reload() }
         .alert(Text("Keep these display settings?"), isPresented: confirmationPresented) {
@@ -92,16 +84,18 @@ struct DisplaySettingsPage: View {
                  comment: "Confirmation before switching a display off. Placeholder is the display's name.")
         }
         #endif
+        .accessibilityElement(children: .contain)
     }
 
-    private var resolutionRow: some View {
+    private var resolutionControl: some View {
         let resolutions = Self.resolutions(in: options)
-        return SettingRow(icon: "display", iconColor: .blue, title: "Resolution") {
+        let current = Self.selection(in: options)
+        return NativeMenuButton {
             Picker("Resolution", selection: Binding(
-                get: { Self.selection(in: options)?.resolution },
+                get: { current?.resolution },
                 set: { next in
                     if let next {
-                        applyMode(Self.mode(for: next, refreshRate: Self.selection(in: options)?.refreshRate ?? 0, in: options))
+                        applyMode(Self.mode(for: next, refreshRate: current?.refreshRate ?? 0, in: options))
                     }
                 }
             )) {
@@ -109,15 +103,19 @@ struct DisplaySettingsPage: View {
                     Text(verbatim: Self.resolutionTitle(resolution, among: resolutions)).tag(Optional(resolution))
                 }
             }
-            .pickerStyle(.menu)
+            .pickerStyle(.inline)
             .labelsHidden()
-            .fixedSize()
+        } label: {
+            PreviewControlLabel(systemImage: "display",
+                                value: current.map { "\($0.resolution.width) × \($0.resolution.height)" } ?? "—")
         }
+        .help(Text("Resolution"))
+        .accessibilityLabel(Text("Resolution"))
     }
 
-    private var refreshRateRow: some View {
+    private var refreshRateControl: some View {
         let current = Self.selection(in: options)
-        return SettingRow(icon: "waveform.path", iconColor: .teal, title: "Refresh Rate") {
+        return NativeMenuButton {
             Picker("Refresh Rate", selection: Binding(
                 get: { current?.refreshRate },
                 set: { next in
@@ -132,34 +130,29 @@ struct DisplaySettingsPage: View {
                     }
                 }
             }
-            .pickerStyle(.menu)
+            .pickerStyle(.inline)
             .labelsHidden()
-            .fixedSize()
+        } label: {
+            PreviewControlLabel(systemImage: "waveform.path", value: current.map { Self.refreshRateTitle($0.refreshRate) } ?? "—")
         }
+        .help(Text("Refresh Rate"))
+        .accessibilityLabel(Text("Refresh Rate"))
     }
 
     #if !MAS_BUILD
-    private var powerRow: some View {
-        SettingRow(
-            icon: "power", iconColor: .red, title: "Display Power",
-            info: "When the app quits normally, it turns this display back on. If the app crashes or is force quit, the display stays off until the app opens again."
-        ) {
-            Toggle("", isOn: Binding(get: { true }, set: { on in
-                if !on {
-                    confirmingTurnOff = true
-                }
-            }))
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.small)
-            .disabled(onlineDisplayCount < 2)
-            .help(onlineDisplayCount < 2 ? Text("The only display that is on can't be turned off.") : Text("Display Power"))
-            .accessibilityLabel(Text("Display Power"))
+    private var powerControl: some View {
+        Button { confirmingTurnOff = true } label: {
+            PreviewControlLabel(systemImage: "power", title: "Power", isActive: true)
         }
+        .buttonStyle(.borderless)
+        .disabled(onlineDisplayCount < 2)
+        .opacity(onlineDisplayCount < 2 ? DesignTokens.Opacity.disabledContent : 1)
+        .help(onlineDisplayCount < 2 ? Text("The only display that is on can't be turned off.") : Text("Display Power"))
+        .accessibilityLabel(Text("Display Power"))
     }
 
-    private var rotationRow: some View {
-        SettingRow(icon: "rotate.right", iconColor: .orange, title: "Rotation") {
+    private var rotationControl: some View {
+        NativeMenuButton {
             Picker("Rotation", selection: Binding(get: { rotation }, set: { next in
                 if let next {
                     applyRotation(next)
@@ -169,20 +162,23 @@ struct DisplaySettingsPage: View {
                     Text(verbatim: "\(rotation.rawValue)°").tag(Optional(rotation))
                 }
             }
-            .pickerStyle(.menu)
+            .pickerStyle(.inline)
             .labelsHidden()
-            .fixedSize()
+        } label: {
+            PreviewControlLabel(systemImage: "rotate.right", value: rotation.map { "\($0.rawValue)°" } ?? "—")
         }
+        .help(Text("Rotation"))
+        .accessibilityLabel(Text("Rotation"))
     }
 
-    private func hdrRow(isOn: Bool) -> some View {
-        SettingRow(icon: "sun.max", iconColor: .yellow, title: "High Dynamic Range") {
-            Toggle("", isOn: Binding(get: { isOn }, set: { setHDR($0) }))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .accessibilityLabel(Text("High Dynamic Range"))
+    private func hdrControl(isOn: Bool) -> some View {
+        Button { setHDR(!isOn) } label: {
+            PreviewControlLabel(systemImage: isOn ? "sun.max.fill" : "sun.max", value: "HDR", isActive: isOn)
         }
+        .buttonStyle(.borderless)
+        .help(Text("High Dynamic Range"))
+        .accessibilityLabel(Text("High Dynamic Range"))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func applyRotation(_ next: DisplayRotation) {

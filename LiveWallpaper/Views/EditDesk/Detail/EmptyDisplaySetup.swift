@@ -2,12 +2,13 @@ import LiveWallpaperCore
 import SwiftUI
 
 /// Setup actions for a display without a configured wallpaper.
-struct EmptyDisplaySetup: View {
+struct EmptyDisplaySetup<Accessory: View>: View {
     let screen: Screen
     let chooseFile: () -> Void
     let applyWebSource: (HTMLSource) -> Void
     /// nil while the wallpaper library is empty.
     var chooseFromLibrary: (() -> Void)?
+    @ViewBuilder let accessory: Accessory
     @State private var showsWebSetup = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -15,6 +16,8 @@ struct EmptyDisplaySetup: View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
                 Spacer(minLength: 24)
+                accessory
+                    .padding(.bottom, DesignTokens.EditDesk.Spacing.s12)
                 if showsWebSetup {
                     HTMLEmptyState(apply: applyWebSource)
                         .frame(width: min(540, proxy.size.width - 64), height: min(380, proxy.size.height - 100))

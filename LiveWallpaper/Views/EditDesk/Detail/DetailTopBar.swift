@@ -32,16 +32,12 @@ struct DetailTopBar: View {
             AdaptiveGlassContainer(spacing: GlassToolbarMetrics.containerSpacing) {
                 HStack(spacing: GlassToolbarMetrics.groupSpacing) {
                     sectionPicker.pageGuideTarget(.detailLayers)
-                    // Kept in place but dimmed on the Display section, so the slots stay put across sections.
                     GlassToolbarGroup { displayActions }.pageGuideTarget(.detailActions)
-                        .disabled(section == .display)
                     GlassToolbarGroup { sharedActions }.pageGuideTarget(.detailShared)
-                        .disabled(section == .display)
                     GlassToolbarGroup {
                         PageGuideButton(context: section == .overlay ? .overlays : .configuration, grouped: true)
-                            .disabled(section == .display)
                         icon("sidebar.right", "Settings") { inspectorVisible.toggle() }
-                            .disabled(section == .display || (section == .wallpaper && !hasWallpaper))
+                            .disabled(section == .wallpaper && !hasWallpaper)
                     }
                 }
             }
@@ -170,11 +166,10 @@ struct DetailTopBar: View {
     }
 
     private var sectionPicker: some View {
-        GlassSegmentedPicker(selection: $section, values: [DetailSection.wallpaper, .overlay, .display], shell: .detail) { item, _ in
+        GlassSegmentedPicker(selection: $section, values: [DetailSection.wallpaper, .overlay], shell: .detail) { item, _ in
             let segment: (symbol: String, name: LocalizedStringKey, id: String) = switch item {
             case .wallpaper: ("photo", "Wallpaper", "detail.wallpaper")
             case .overlay: ("square.3.layers.3d", "Overlays", "detail.overlay")
-            case .display: ("display", "Display", "detail.display")
             }
             Image(systemName: segment.symbol)
                 .imageScale(.large)

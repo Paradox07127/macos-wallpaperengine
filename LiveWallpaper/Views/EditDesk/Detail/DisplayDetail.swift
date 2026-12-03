@@ -13,11 +13,9 @@ struct DetailPreviewFrameKey: PreferenceKey {
     }
 }
 
-/// The top bar's segment selects the wallpaper preview, overlay editing surface or display settings.
 enum DetailSection: Hashable {
     case wallpaper
     case overlay
-    case display
 }
 
 /// Everything the detail shell hands back out; the host owns the side effects.
@@ -149,12 +147,7 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
 
     @ViewBuilder
     private var workspace: some View {
-        if section == .display {
-            if let screen {
-                DisplaySettingsPage(screen: screen, reportFailure: actions.reportDisplayFailure)
-                    .opacity(heroVisible ? 1 : 0)
-            }
-        } else if section == .overlay {
+        if section == .overlay {
             // Measured, not taken from the stage's size: the stage is sized by this page, so it would hold a shrinking window at its old height.
             GeometryReader { proxy in
                 overlayCanvas(proxy.size)
@@ -194,26 +187,35 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                 if let screen {
                                     EmptyDisplaySetup(screen: screen, chooseFile: actions.importFile,
                                                       applyWebSource: actions.applyWebSource,
-                                                      chooseFromLibrary: actions.chooseFromLibrary)
-                                        .background(previewMeasurement)
+                                                      chooseFromLibrary: actions.chooseFromLibrary) {
+                                        displayBar(screen)
+                                    }
+                                    .background(previewMeasurement)
                                 }
                             } else {
                                 // Measured below the notices, so a banner shrinks the hero instead of covering it.
                                 GeometryReader { proxy in
                                     let box = OverlayGeometry.aspectFit(
                                         logicalSize: CGSize(width: 16, height: 9),
-                                        in: CGRect(origin: .zero, size: proxy.size).insetBy(dx: 24, dy: 24)
+                                        in: CGRect(origin: .zero, size: CGSize(width: proxy.size.width,
+                                                                               height: max(0, proxy.size.height - displayBarSpace)))
+                                            .insetBy(dx: 24, dy: 24)
                                     )
-                                    DetailHero(status: hero, image: heroImage, size: box.size, hud: hud,
-                                               playback: actions.playback, webTransform: webTransform)
-                                        .background(previewMeasurement)
-                                        .overlay(alignment: .topTrailing) {
-                                            GlassIconButton("arrow.clockwise", action: actions.recapture)
-                                                .help(Text("Recapture preview"))
-                                                .accessibilityLabel(Text("Recapture preview"))
-                                                .padding(12)
+                                    VStack(spacing: DesignTokens.EditDesk.Spacing.s12) {
+                                        if let screen {
+                                            displayBar(screen)
                                         }
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                        DetailHero(status: hero, image: heroImage, size: box.size, hud: hud,
+                                                   playback: actions.playback, webTransform: webTransform)
+                                            .background(previewMeasurement)
+                                            .overlay(alignment: .topTrailing) {
+                                                GlassIconButton("arrow.clockwise", action: actions.recapture)
+                                                    .help(Text("Recapture preview"))
+                                                    .accessibilityLabel(Text("Recapture preview"))
+                                                    .padding(12)
+                                            }
+                                    }
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 }
                             }
                         }
@@ -227,6 +229,14 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
         }
         // Outside the per-display identity: rebuilt mid-swipe, it would count the rest of the gesture as a second step.
         .background(DetailSwipeNavigator(enabled: heroVisible && automation == nil, navigate: actions.swipe))
+    }
+
+    private func displayBar(_ screen: Screen) -> some View {
+        DisplayControlBar(screen: screen, reportFailure: actions.reportDisplayFailure)
+    }
+
+    private var displayBarSpace: CGFloat {
+        screen == nil ? 0 : 56
     }
 
     private var currentDisplayID: CGDirectDisplayID? {
