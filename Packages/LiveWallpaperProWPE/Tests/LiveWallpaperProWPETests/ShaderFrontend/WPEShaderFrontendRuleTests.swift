@@ -168,6 +168,43 @@ final class WPEShaderFrontendRuleTests: XCTestCase {
         XCTAssertLessThan(ContinuousClock.now - start, .seconds(1))
     }
 
+    private func conditionKeeps(_ expression: String, after prelude: String = "") throws -> Bool {
+        let source = prelude + "#if \(expression)\nkept\n#endif\n"
+        let output = try preprocess(source)
+        XCTAssertTrue(output.hasPrefix(prelude), "a prelude line would have been blanked")
+        return output.hasSuffix("\nkept\n      \n")
+    }
+
+    private func macroChain(_ count: Int) -> String {
+        (1 ..< count).map { "#define M\($0) M\($0 + 1)\n" }.joined() + "#define M\(count) 1\n"
+    }
+
+    func testDeeplyNestedParenthesesAreFalseInsteadOfOverflowingTheStack() throws {
+        XCTAssertFalse(try conditionKeeps(String(repeating: "(", count: 200_000) + "1"))
+    }
+
+    func testDeeplyNestedUnaryOperatorsAreFalseInsteadOfOverflowingTheStack() throws {
+        XCTAssertFalse(try conditionKeeps(String(repeating: "!", count: 200_000) + "1"))
+        XCTAssertFalse(try conditionKeeps(String(repeating: "-", count: 200_000) + "1"))
+    }
+
+    func testNestingWithinTheDepthLimitStillEvaluates() throws {
+        XCTAssertTrue(try conditionKeeps(String(repeating: "(", count: 31) + "1" + String(repeating: ")", count: 31)))
+        XCTAssertTrue(try conditionKeeps(String(repeating: "!", count: 31) + "1"))
+    }
+
+    func testLongMacroChainReturnsPromptly() throws {
+        let start = ContinuousClock.now
+        XCTAssertFalse(try conditionKeeps("M1", after: macroChain(30000)))
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(2))
+    }
+
+    func testMacroChainExpandsUpToSixtyFourLevels() throws {
+        XCTAssertTrue(try conditionKeeps("M1", after: macroChain(10)))
+        XCTAssertTrue(try conditionKeeps("M1", after: macroChain(64)))
+        XCTAssertFalse(try conditionKeeps("M1", after: macroChain(65)))
+    }
+
     func testShaderVersionIsPredefinedAndActiveDefinesStayInText() throws {
         XCTAssertEqual(
             try preprocess("#if SHADERVERSION == 69\nkept\n#endif\n#define M_X a_Position\n"),

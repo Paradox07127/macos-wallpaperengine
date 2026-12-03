@@ -202,15 +202,20 @@ enum WPEShaderExpression {
     ]
     /// Replacement bytes one expression may expand; a chain of distinct doubling macros is exponential otherwise.
     private static let maxExpandedBytes = 1 << 16
+    /// Each level is a tokenize frame plus a copy of `expanding`; real shader macro chains are a few levels deep.
+    private static let maxExpansionDepth = 64
+    /// Each level is one unary frame plus a parse frame per precedence level; past it the expression is false.
+    private static let maxNestingDepth = 32
 
     static func evaluate(_ expression: [UInt8], defines: WPEShaderMacros) -> Int {
         var budget = maxExpandedBytes
         var parser = Parser(tokens: tokenize(expression, defines: defines, expanding: [], budget: &budget))
-        return parser.parse(level: 0, defines: defines)
+        let value = parser.parse(level: 0, defines: defines)
+        return parser.tooDeep ? 0 : value
     }
 
     /// `expanding` holds the macros whose replacement text is being tokenized; they stay plain identifiers,
-    /// as does every macro once `budget` is spent.
+    /// as does every macro once `budget` is spent or `maxExpansionDepth` macros are open.
     static func tokenize(_ s: [UInt8], defines: WPEShaderMacros, expanding: Set<[UInt8]>, budget: inout Int) -> [Token] {
         var tokens: [Token] = []
         let n = s.count
@@ -271,7 +276,8 @@ enum WPEShaderExpression {
                     afterDefined = 2
                     continue
                 }
-                if afterDefined == 0, !expanding.contains(ident), let value = defines[ident], budget >= value.count {
+                if afterDefined == 0, expanding.count < maxExpansionDepth, !expanding.contains(ident),
+                   let value = defines[ident], budget >= value.count {
                     budget -= value.count
                     tokens += tokenize(value, defines: defines, expanding: expanding.union([ident]), budget: &budget)
                 } else {
@@ -340,6 +346,8 @@ enum WPEShaderExpression {
     private struct Parser {
         let tokens: [Token]
         var k = 0
+        var depth = 0
+        var tooDeep = false
 
         init(tokens: [Token]) {
             self.tokens = tokens
@@ -368,6 +376,12 @@ enum WPEShaderExpression {
         }
 
         mutating func unary(defines: WPEShaderMacros) -> Int {
+            guard depth < maxNestingDepth else {
+                tooDeep = true
+                return 0
+            }
+            depth += 1
+            defer { depth -= 1 }
             switch take() {
             case .op("!"): return flag(unary(defines: defines) == 0)
             case .op("~"): return i32(~unary(defines: defines))
