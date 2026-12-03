@@ -129,6 +129,17 @@ struct PersistentUserPauseTests {
         }
     }
 
+    @Test("A URL pause or resume that arrives before the display has a session sets the restored session's intent")
+    func urlCommandBeforeSessionPersistsIntent() {
+        withConfiguredScreen(.video) { manager, screen, _ in
+            screen.resetRuntimeSession()
+            manager.perform(WallpaperURLCommand(action: .pause, display: nil))
+            #expect(persistedPause(manager, screen))
+            manager.perform(WallpaperURLCommand(action: .resume, display: nil))
+            #expect(!persistedPause(manager, screen))
+        }
+    }
+
     @Test("A reconnected display finds its pause by fingerprint, not by display ID")
     func pauseRestoresByFingerprint() throws {
         try withConfiguredScreen { manager, screen, _ in

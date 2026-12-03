@@ -63,8 +63,12 @@ extension ScreenManager {
         }
         switch command.action {
         case .pause, .resume:
-            for screen in targets where screen.playbackController != nil {
-                setPlayback(playing: command.action == .resume, for: screen)
+            for screen in targets {
+                if screen.playbackController != nil {
+                    setPlayback(playing: command.action == .resume, for: screen)
+                } else {
+                    persistUserPause(command.action == .pause, for: screen)
+                }
             }
         case .next:
             for screen in targets {
