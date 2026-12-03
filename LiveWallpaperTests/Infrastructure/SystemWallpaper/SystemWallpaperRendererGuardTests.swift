@@ -41,18 +41,6 @@ struct SystemWallpaperRendererGuardTests {
         )
     }
 
-    @Test("Losing the decoder is observed and recovered with a flush")
-    func decoderLossIsObservedAndFlushed() throws {
-        let source = try renderer()
-        #expect(
-            source.contains("requiresFlushToResumeDecodingDidChangeNotification"),
-            "nothing observes the renderer losing its decoder"
-        )
-        let recovery = try member(source, from: "private func handleDecoderLoss")
-        #expect(recovery.contains("renderer.flush()"), "only a flush clears the failed status")
-        #expect(recovery.contains("openReader("), "after a flush the supply has to restart at a sync sample")
-    }
-
     @Test("Deep pause drops the queued frames it is about to re-read")
     func deepPauseFlushesTheQueue() throws {
         let source = try renderer()

@@ -80,6 +80,7 @@ private final class GridDragHost {
 
     init(size: CGSize) {
         self.size = size
+        let state = ScreenManagerFixtureState()
         manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
             restoreSavedWallpapers: false, startAutomation: false,
             powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
@@ -87,8 +88,17 @@ private final class GridDragHost {
             displayRegistry: FakeDisplayRegistry(screens: [
                 Screen(nsScreen: GridDragLeftScreen()), Screen(nsScreen: GridDragRightScreen()),
             ]),
+            configurationStore: WallpaperConfigurationStore(persistence: state), userPauseState: state,
             featureCatalog: .unconfigured
         ))
+        for screen in manager.screens {
+            let color = screen.id == GridDragDisplays.left ? "red" : "magenta"
+            var configuration = ScreenConfiguration(
+                screenID: screen.id, wallpaper: .html(source: .inline("<body style='background:\(color)'>"), config: .default)
+            )
+            configuration.displayFingerprint = screen.displayFingerprint
+            manager.configurationStore.save(configuration)
+        }
         let blue = NSImage(
             cgImage: ProbeRenderer.solid(ProbeRenderer.thumbnailBlue, size: CGSize(width: 1600, height: 900)),
             size: NSSize(width: 1600, height: 900)

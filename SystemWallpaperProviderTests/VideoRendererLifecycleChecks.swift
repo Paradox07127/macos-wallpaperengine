@@ -186,7 +186,7 @@ private func writeFixtureMovie(to url: URL) async {
         while !input.isReadyForMoreMediaData {
             try? await Task.sleep(for: .milliseconds(5))
         }
-        check(adaptor.append(colorPixelBuffer(red: frame.isMultiple(of: 2)), withPresentationTime: CMTime(value: Int64(frame), timescale: 30)),
+        check(adaptor.append(colorPixelBuffer(red: !frame.isMultiple(of: 2)), withPresentationTime: CMTime(value: Int64(frame), timescale: 30)),
               "fixture movie frame was not appended")
     }
     input.markAsFinished()
@@ -232,11 +232,22 @@ private func colorPixelBuffer(red: Bool) -> CVPixelBuffer {
     return pixel
 }
 
-private func snapshotIsRed(_ surface: IOSurface) -> Bool {
+private func snapshotMatches(_ surface: IOSurface, red: Bool) -> Bool {
     IOSurfaceLock(surface, .readOnly, nil)
     defer { IOSurfaceUnlock(surface, .readOnly, nil) }
     let bytes = IOSurfaceGetBaseAddress(surface).assumingMemoryBound(to: UInt8.self)
-    return bytes[2] > 200 && bytes[0] < 30
+    return red ? bytes[2] > 200 && bytes[0] < 30 : bytes[0] > 200 && bytes[2] < 30
+}
+
+@MainActor private func displaysFrame(_ video: VideoRenderer, red: Bool) async -> Bool {
+    // Renderer readiness precedes the compositor publishing its displayed pixel buffer.
+    for _ in 0 ..< 100 {
+        if let surface = video.snapshot(), snapshotMatches(surface, red: red) {
+            return true
+        }
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    return false
 }
 
 @main struct Probe {
@@ -369,20 +380,12 @@ private func snapshotIsRed(_ surface: IOSurface) -> Bool {
             try? await Task.sleep(for: .milliseconds(20))
         }
         check(rawReady.count == 1, "raw scene frame never became ready")
-        // Renderer readiness precedes the compositor publishing its displayed pixel buffer.
-        var displayed: IOSurface?
-        for _ in 0 ..< 100 where displayed == nil {
-            displayed = video.snapshot()
-            if displayed == nil {
-                try? await Task.sleep(for: .milliseconds(20))
-            }
-        }
-        guard let surface = displayed else { check(false, "displayed scene frame has no snapshot"); return }
-        check(snapshotIsRed(surface), "snapshot does not match the displayed scene frame")
+        let displayedRed = await displaysFrame(video, red: true)
+        check(displayedRed, "snapshot does not match the displayed scene frame")
         video.enqueueRenderedFrame(colorFrame(red: false), first: false, isCurrent: { false }, onFirstFrame: {})
         await video.fixtureDrain()
         guard let unchanged = video.snapshot() else { check(false, "stale frame discarded the displayed snapshot"); return }
-        check(snapshotIsRed(unchanged), "a stale scene task replaced the displayed frame")
+        check(snapshotMatches(unchanged, red: true), "a stale scene task replaced the displayed frame")
         await video.fixtureArmRetry(retriesSpent: 3, baselineIsDisplayedFrame: true, url: movieURL)
         video.fixtureNotify()
         await video.fixtureDrain()
@@ -391,6 +394,11 @@ private func snapshotIsRed(_ surface: IOSurface) -> Bool {
         video.fixtureNotify()
         await video.fixtureDrain()
         check(resetSchedule.delays == [4, 0.5], "a retry that showed a new frame kept its spent attempts: \(resetSchedule.delays)")
+        guard let restart = resetSchedule.last else { check(false, "no pending decode retry"); return }
+        await video.fixtureSetClock(0)
+        await video.fixtureRun(restart)
+        let displayedBlue = await displaysFrame(video, red: false)
+        check(displayedBlue, "decode retry did not replace the stale scene frame with a frame from the movie")
         print("PASS: controlled VideoRenderer lifecycle, decode retry and poster size assertions")
     }
 }

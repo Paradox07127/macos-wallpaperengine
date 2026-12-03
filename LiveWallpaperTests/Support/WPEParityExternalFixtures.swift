@@ -5,7 +5,9 @@ import LiveWallpaperProWPE
 import XCTest
 
 enum WPEParityExternalFixtures {
-    static var isEnabled: Bool { ProcessInfo.processInfo.environment["LIVEWALLPAPER_EXTERNAL_FIXTURES"] == "1" }
+    static var isEnabled: Bool {
+        ProcessInfo.processInfo.environment["LIVEWALLPAPER_EXTERNAL_FIXTURES"] == "1"
+    }
 
     static func requireOptIn() throws {
         try XCTSkipUnless(isEnabled,

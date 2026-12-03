@@ -774,11 +774,10 @@ final class WPEParityParticleSceneTests: XCTestCase {
                                    requiredOriginalInputs: Bool = false,
                                    instanceOverride: [String: Any]? = nil) async throws
         -> (WPEParityFrameRenderer, MTLCommandQueue) {
-        let engineSource: WPEParityProgramAssets.Source
-        if requiredOriginalInputs || WPEParityExternalFixtures.isEnabled {
-            engineSource = try .directory(WPEParityExternalFixtures.engineAssets())
+        let engineSource: WPEParityProgramAssets.Source = if requiredOriginalInputs || WPEParityExternalFixtures.isEnabled {
+            try .directory(WPEParityExternalFixtures.engineAssets())
         } else {
-            engineSource = try WPEParityParticleShaderFixture.source(at: scratch)
+            try WPEParityParticleShaderFixture.source(at: scratch)
         }
         if requiredOriginalInputs {
             for (file, expected) in [
