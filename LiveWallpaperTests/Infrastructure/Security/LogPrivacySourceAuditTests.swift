@@ -22,6 +22,7 @@ struct LogPrivacySourceAuditTests {
             "timeout": 1,
             // Closed, developer-defined video failure codes; no URL or user content.
             "code": 1,
+            "self.decodeRetryCount": 1,
         ],
         "SystemWallpaperProvider/SharedLibraryStore.swift": [
             "WPXLogPrivacy.summary(error)": 2,
