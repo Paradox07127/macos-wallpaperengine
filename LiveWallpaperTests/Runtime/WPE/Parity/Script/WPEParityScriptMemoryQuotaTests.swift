@@ -11,21 +11,21 @@ final class WPEParityScriptMemoryQuotaTests: XCTestCase {
         let storage = WPEParitySceneScript.Storage().provider
         let value = String(repeating: "x", count: 10000)
         for index in 0 ..< 10 {
-            storage.set("k\(index)", value, .global)
+            XCTAssertTrue(storage.set("k\(index)", value, .global))
         }
 
-        storage.set("k10", "x", .global)
+        XCTAssertFalse(storage.set("k10", "x", .global), "a write past the quota reported success")
         XCTAssertNil(storage.get("k10", .global), "a write past 100000 value bytes was stored")
-        storage.set("k1", value + "y", .global)
+        XCTAssertFalse(storage.set("k1", value + "y", .global))
         XCTAssertEqual(storage.get("k1", .global), value, "an overwrite past the quota replaced the value")
-        storage.set("k10", value, .screen)
+        XCTAssertTrue(storage.set("k10", value, .screen))
         XCTAssertEqual(storage.get("k10", .screen), value, "one location was charged for the other")
 
         XCTAssertTrue(storage.delete("k0", .global))
-        storage.set("k10", value, .global)
+        XCTAssertTrue(storage.set("k10", value, .global))
         XCTAssertEqual(storage.get("k10", .global), value)
 
-        storage.set(String(repeating: "k", count: 100_001), "", .screen)
+        XCTAssertFalse(storage.set(String(repeating: "k", count: 100_001), "", .screen))
         XCTAssertNil(storage.get(String(repeating: "k", count: 100_001), .screen), "keys past the bound were stored")
     }
 

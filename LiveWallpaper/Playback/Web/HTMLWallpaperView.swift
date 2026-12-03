@@ -823,7 +823,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
     }
 
     static func readAccessRoot(forFileURL url: URL) -> URL {
-        url.deletingLastPathComponent()
+        url
     }
 
     /// Security-scope containment after symlink resolution (blocks `../` escapes).

@@ -644,11 +644,14 @@ struct AerialThumbnailCacheKeyTests {
 @Suite("HTML wallpaper local file access")
 @MainActor
 struct HTMLWallpaperLocalFileAccessTests {
-    @Test("Single HTML files allow WebKit to read sibling assets")
-    func singleFileReadAccessUsesParentDirectory() {
-        let fileURL = URL(fileURLWithPath: "/tmp/site/index.html")
+    @Test("Single HTML files grant WebKit read access to that file only")
+    func singleFileReadAccessIsTheFileItself() {
+        let fileURL = URL(fileURLWithPath: "/a/b/page.html")
+        let root = HTMLWallpaperView.readAccessRoot(forFileURL: fileURL)
 
-        #expect(HTMLWallpaperView.readAccessRoot(forFileURL: fileURL) == fileURL.deletingLastPathComponent())
+        #expect(root == fileURL)
+        #expect(HTMLWallpaperView.fileURL(fileURL, isContainedIn: root))
+        #expect(!HTMLWallpaperView.fileURL(URL(fileURLWithPath: "/a/b/other.html"), isContainedIn: root))
     }
 }
 

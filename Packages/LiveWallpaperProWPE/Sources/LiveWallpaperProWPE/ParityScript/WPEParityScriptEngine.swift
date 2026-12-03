@@ -108,12 +108,12 @@ public final class WPEParityScriptEngine {
     public struct Storage {
         public enum Location: Sendable { case global, screen }
         public var get: (String, Location) -> String?
-        public var set: (String, String, Location) -> Void
+        public var set: (String, String, Location) -> Bool
         public var delete: (String, Location) -> Bool
         public var clear: (Location) -> Bool
 
         public init(get: @escaping (String, Location) -> String?,
-                    set: @escaping (String, String, Location) -> Void,
+                    set: @escaping (String, String, Location) -> Bool,
                     delete: @escaping (String, Location) -> Bool, clear: @escaping (Location) -> Bool) {
             self.get = get
             self.set = set

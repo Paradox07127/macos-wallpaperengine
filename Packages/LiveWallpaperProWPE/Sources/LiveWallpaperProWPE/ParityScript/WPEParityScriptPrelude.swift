@@ -326,7 +326,7 @@ enum WPEParityScriptPrelude {
         storagePhase(); storageKey(key);
         const text = JSON.stringify(value);
         if (text === undefined) throw new TypeError('Unsupported localStorage value');
-        host.storageSet(key, text, storageScope(location));
+        if (!host.storageSet(key, text, storageScope(location))) throw new Error('LocalStorageSet failed, possibly out of memory.');
       },
       delete(key, location) {
         storagePhase(); storageKey(key);

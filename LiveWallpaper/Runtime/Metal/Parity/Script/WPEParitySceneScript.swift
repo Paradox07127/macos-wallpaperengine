@@ -27,11 +27,12 @@ final class WPEParitySceneScript {
                     guard newValueBytes <= Self.quotaBytes, newKeyBytes <= Self.quotaBytes else {
                         Logger.repeatedWarning("SceneScript: localStorage write exceeds the 100000-byte quota",
                                                source: .sceneScript, category: .wpeRender)
-                        return
+                        return false
                     }
                     values[index][key] = text
                     valueBytes[index] = newValueBytes
                     keyBytes[index] = newKeyBytes
+                    return true
                 },
                 delete: { [self] key, location in
                     let index = Self.index(location)

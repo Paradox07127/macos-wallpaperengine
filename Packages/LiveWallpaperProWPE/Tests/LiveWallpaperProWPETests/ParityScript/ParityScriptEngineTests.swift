@@ -1718,7 +1718,7 @@ final class ParityScriptEngineTests: XCTestCase {
             var values: [WPEParityScriptEngine.Storage.Location: [String: String]] = [:]
             configuration.storage = .init(
                 get: { key, location in values[location]?[key] },
-                set: { key, text, location in values[location, default: [:]][key] = text },
+                set: { key, text, location in values[location, default: [:]][key] = text; return true },
                 delete: { key, location in values[location]?.removeValue(forKey: key) != nil },
                 clear: { location in values[location] = nil; return true }
             )
@@ -1728,6 +1728,27 @@ final class ParityScriptEngineTests: XCTestCase {
         XCTAssertEqual(scene.state.object("1")?.origin, .one)
         XCTAssertEqual(scene.state.object("1")?.brightness, 7)
         XCTAssertEqual(scene.engine.exceptionCount, 0)
+    }
+
+    func testStorageSetRejectedByProviderThrowsOutOfMemoryError() throws {
+        let message = "LocalStorageSet failed, possibly out of memory."
+        for accepted in [false, true] {
+            var scene = try Self.scene([
+                Self.layer(1, "storage", ["alpha": Self.scripted(1, """
+                export function init() {
+                    let caught = 'none';
+                    try { localStorage.set('k', 'v'); } catch (e) { caught = e.message; }
+                    thisLayer.brightness = caught === '\(message)' ? 2 : caught === 'none' ? 3 : 99;
+                }
+                """)]),
+            ], configure: { configuration in
+                configuration.storage = .init(get: { _, _ in nil }, set: { _, _, _ in accepted },
+                                              delete: { _, _ in false }, clear: { _ in true })
+            })
+            try scene.engine.start(state: &scene.state)
+            XCTAssertEqual(scene.state.object("1")?.brightness, accepted ? 3 : 2, "accepted: \(accepted)")
+            XCTAssertEqual(scene.engine.exceptionCount, 0)
+        }
     }
 
     func testMaterialDefaultsWrapperIdentityReadOnlyAndAngleBranches() throws {

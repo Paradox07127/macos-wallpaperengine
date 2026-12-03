@@ -452,8 +452,8 @@ extension WPEParityScriptEngine {
         let storageGet: @convention(block) (String, Double) -> String? = { [weak self] key, location in
             self?.configuration.storage?.get(key, location == 0 ? .global : .screen)
         }
-        let storageSet: @convention(block) (String, String, Double) -> Void = { [weak self] key, value, location in
-            self?.configuration.storage?.set(key, value, location == 0 ? .global : .screen)
+        let storageSet: @convention(block) (String, String, Double) -> Bool = { [weak self] key, value, location in
+            self?.configuration.storage?.set(key, value, location == 0 ? .global : .screen) ?? true
         }
         let storageDelete: @convention(block) (String, Double) -> Bool = { [weak self] key, location in
             self?.configuration.storage?.delete(key, location == 0 ? .global : .screen) ?? false
