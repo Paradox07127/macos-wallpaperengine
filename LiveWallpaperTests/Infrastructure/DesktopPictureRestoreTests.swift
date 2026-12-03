@@ -13,14 +13,16 @@ struct DesktopPictureRestoreTests {
     }
 
     private let workspace = Workspace()
-    private let suiteName = "DesktopPictureRestoreTests.\(UUID().uuidString)"
+    private let suiteName: String
     private let defaults: UserDefaults
     private let restorer: DesktopPictureRestorer
     private let capture = DesktopPictureFrameExtractor.picturesDirectory
         .appendingPathComponent("LiveWallpaper_LockScreen_1_\(UUID().uuidString).png")
 
-    init() throws {
-        defaults = try #require(UserDefaults(suiteName: suiteName))
+    init(function: String = #function) throws {
+        let suite = try TestScratch.defaultsSuite(prefix: "DesktopPictureRestoreTests", function: function)
+        suiteName = suite.name
+        defaults = suite.defaults
         let workspace = workspace
         restorer = DesktopPictureRestorer(
             defaults: defaults,
