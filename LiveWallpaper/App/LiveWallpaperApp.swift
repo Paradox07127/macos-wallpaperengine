@@ -60,7 +60,7 @@ struct AppStartupPlan: Equatable {
         #endif
         screenManagerOptions = ScreenManagerStartupOptions(
             restoreSavedWallpapers: restoresSavedWallpapers,
-            startAutomation: runtimeOptions.shouldStartAutomation,
+            startAutomation: runtimeOptions.shouldStartAutomation && !skipsWallpaperRestore,
             playsOpening: restoresSavedWallpapers,
             memoryPressureWatcher: SystemMemoryPressureWatcher.shared,
             seedsUserAbsenceAtLaunch: !runtimeOptions.isTesting,
@@ -71,7 +71,7 @@ struct AppStartupPlan: Equatable {
         let proCapabilities = ProductCapabilities.pro.withWorkshopOnline()
         screenManagerOptions = ScreenManagerStartupOptions(
             restoreSavedWallpapers: restoresSavedWallpapers,
-            startAutomation: runtimeOptions.shouldStartAutomation,
+            startAutomation: runtimeOptions.shouldStartAutomation && !skipsWallpaperRestore,
             playsOpening: restoresSavedWallpapers,
             memoryPressureWatcher: SystemMemoryPressureWatcher.shared,
             seedsUserAbsenceAtLaunch: !runtimeOptions.isTesting,

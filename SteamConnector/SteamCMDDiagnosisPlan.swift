@@ -238,7 +238,7 @@ enum SteamCMDDiagnosisPlan {
 }
 
 struct SteamCMDSignatureVerdict: Codable, Equatable, Sendable {
-    /// `codesign --verify --strict` completed cleanly. Deliberately not
+    /// `codesign --verify --strict` passed with the Apple-anchored Valve requirement. Deliberately not
     /// `spctl`: for a bare CLI Mach-O it answers `rejected (the code is
     /// valid but does not seem to be an app)`, a refusal to assess rather
     /// than a verdict, so gating on its exit status rejects every good

@@ -339,7 +339,7 @@ final class WPEParitySceneScript {
     /// project.json's `general.properties` with each entry's `value` replaced by the user's, as engine.userProperties
     /// takes it; "{}" without a readable project.json.
     static func userPropertiesJSON(projectRoot: URL, values: [String: WallpaperEngineProjectPropertyValue]) -> String {
-        guard let data = try? Data(contentsOf: projectRoot.appending(path: "project.json")),
+        guard let data = ResourceUtilities.boundedProjectManifestData(inFolder: projectRoot),
               let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let properties = (root["general"] as? [String: Any])?["properties"] as? [String: Any] else { return "{}" }
         return mergedUserProperties(properties, values: values)

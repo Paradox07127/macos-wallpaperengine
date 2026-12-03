@@ -142,7 +142,9 @@ final class WallpaperEngineProjectPropertySchemaCache: @unchecked Sendable {
             return cached
         }
 
-        let data = try Data(contentsOf: manifestURL)
+        guard let data = ResourceUtilities.boundedProjectManifestData(inFolder: folder) else {
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSURLErrorKey: manifestURL])
+        }
         let parsed = try WallpaperEngineProjectPropertySchema.parse(
             data: data,
             preferredLanguages: preferredLanguages,

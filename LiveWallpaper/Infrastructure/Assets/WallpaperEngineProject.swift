@@ -60,7 +60,7 @@ struct WallpaperEngineProject: Sendable, Equatable {
             throw WPEProjectError.manifestNotFound
         }
 
-        guard let data = WallpaperEngineWebPropertyBridge.boundedProjectManifestData(inFolder: folder) else {
+        guard let data = ResourceUtilities.boundedProjectManifestData(inFolder: folder) else {
             throw WPEProjectError.manifestUnreadable
         }
         // Windows keeps the last of duplicate keys while JSONDecoder keeps the first, so the two would read different entries.

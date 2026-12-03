@@ -908,26 +908,18 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 return
             }
             let digest = SteamCMDBinaryDigest.sha256(ofFileAt: path)
-            let verify = Self.spawn(
-                executable: "/usr/bin/codesign",
-                arguments: ["--verify", "--strict", path],
-                deadline: .now() + 30
-            )
-            let display = Self.spawn(
-                executable: "/usr/bin/codesign",
-                arguments: ["-dv", "--verbose=4", path],
-                deadline: .now() + 30
-            )
+            let signature = SteamCMDManagedInstaller.diagnosisVerdict(binaryPath: path) { path, arguments, timeout in
+                let run = Self.spawn(executable: path, arguments: arguments, deadline: .now() + timeout)
+                return (run.output, run.exitCode, run.timedOut)
+            }
             let quarantined = (try? URL(fileURLWithPath: path)
                 .resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties) ?? nil
             send(SteamCMDBinaryInspection(
                 exists: true,
                 sha256: digest,
-                signatureValid: SteamCMDCodeSignatureParser.signatureValid(
-                    verifyExitCode: verify.exitCode, timedOut: verify.timedOut
-                ),
-                teamIdentifier: SteamCMDCodeSignatureParser.teamIdentifier(in: display.output),
-                isHardenedRuntime: SteamCMDCodeSignatureParser.isHardenedRuntime(in: display.output),
+                signatureValid: signature.isValid,
+                teamIdentifier: signature.teamIdentifier,
+                isHardenedRuntime: signature.isHardenedRuntime,
                 isQuarantined: quarantined != nil,
                 unavailableReason: nil
             ))

@@ -31,7 +31,7 @@ func loadWPELocalProjectInfo(for entry: WPEHistoryEntry) async -> LocalProjectIn
         let size = knownSize ?? directorySize(of: folder)
         let freshSize = (knownSize == nil && size > 0) ? size : nil
 
-        guard let data = WallpaperEngineWebPropertyBridge.boundedProjectManifestData(inFolder: folder),
+        guard let data = ResourceUtilities.boundedProjectManifestData(inFolder: folder),
               let manifest = try? JSONDecoder().decode(WPEProjectDisplayManifest.self, from: data)
         else {
             let info = size > 0
@@ -73,7 +73,7 @@ func loadWPEProjectTags(for origin: WPEOrigin) async -> [String] {
             }
         }
 
-        guard let data = WallpaperEngineWebPropertyBridge.boundedProjectManifestData(inFolder: folder),
+        guard let data = ResourceUtilities.boundedProjectManifestData(inFolder: folder),
               let manifest = try? JSONDecoder().decode(WPEProjectDisplayManifest.self, from: data)
         else { return [] }
         return manifest.tags ?? []

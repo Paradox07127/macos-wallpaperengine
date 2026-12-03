@@ -26,7 +26,7 @@ struct SystemWallpaperSceneSource: Sendable {
 
     func descriptorForSystemWallpaper(hidingClockCalendar: Bool) -> SceneDescriptor {
         guard hidingClockCalendar else { return descriptor }
-        let data = try? Data(contentsOf: projectRoot.appendingPathComponent("project.json"))
+        let data = ResourceUtilities.boundedProjectManifestData(inFolder: projectRoot)
         var overrides = descriptor.propertyOverrides
         for (key, hiddenValue) in SystemWallpaperClockPolicy.visibilityOverrides(projectData: data) {
             overrides[key] = .bool(hiddenValue)
@@ -37,7 +37,7 @@ struct SystemWallpaperSceneSource: Sendable {
     func clockCalendarObjectIDs() -> Set<String> {
         guard let data = try? provider.data(atRelativePath: descriptor.entryFile) else { return [] }
         return SystemWallpaperClockPolicy.hiddenObjectIDs(
-            sceneData: data, projectData: try? Data(contentsOf: projectRoot.appendingPathComponent("project.json"))
+            sceneData: data, projectData: ResourceUtilities.boundedProjectManifestData(inFolder: projectRoot)
         )
     }
 
