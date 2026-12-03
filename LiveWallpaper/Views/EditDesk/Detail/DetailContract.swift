@@ -85,6 +85,15 @@ enum DetailFacts {
     /// `fileSize` in bytes; nil leaves it out.
     static func video(format: VideoFormatInfo?, fileSize: Int64?) -> [DetailFact] {
         var facts = (format?.badges ?? []).map { DetailFact(text: $0.displayLabel) }
+        if format?.isHardwareDecodable == false {
+            facts.append(DetailFact(
+                text: String(
+                    localized: "Software decode", bundle: .appLanguage,
+                    comment: "Display detail badge: this Mac has no hardware decoder for the video's codec, so playback uses more power."
+                ),
+                isWarning: true
+            ))
+        }
         if let resolution = format?.resolution {
             facts.append(DetailFact(text: "\(Int(resolution.width))×\(Int(resolution.height))"))
         }

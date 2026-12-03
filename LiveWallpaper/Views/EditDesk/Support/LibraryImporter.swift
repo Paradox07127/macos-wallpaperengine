@@ -1,5 +1,7 @@
+import CoreMedia
 import Foundation
 import LiveWallpaperCore
+import VideoToolbox
 
 /// The wallpaper library's own import: what the user picks joins the library, and no display changes.
 @MainActor
@@ -169,6 +171,25 @@ struct LibraryImporter {
             }
         }
         return outcome
+    }
+
+    static func softwareDecodeNotice(
+        for urls: [URL],
+        hardwareDecodes: @Sendable (CMVideoCodecType) -> Bool = { VTIsHardwareDecodeSupported($0) }
+    ) async -> String? {
+        var names: [String] = []
+        for url in urls where ResourceUtilities.isSupportedVideoURL(url) {
+            // Only a hint after the import already succeeded: a file that can't be probed gets none.
+            guard let format = try? await PlayableVideoLoader.detectFormat(at: url, hardwareDecodes: hardwareDecodes),
+                  !format.isHardwareDecodable else { continue }
+            names.append(url.lastPathComponent)
+        }
+        guard !names.isEmpty else { return nil }
+        let list = names.formatted(.list(type: .and))
+        return String(
+            localized: "No hardware decoding on this Mac, so playback uses more power: \(list)", bundle: .appLanguage,
+            comment: "Toast after the Wallpaper Library's import. Placeholder lists the videos whose codec this Mac can only decode in software."
+        )
     }
 
     private func addVideo(_ url: URL, to outcome: inout Outcome) {

@@ -2160,6 +2160,11 @@ struct HomePage: View {
             let text = [summary, outcome.failureSummary].compactMap(\.self).joined(separator: "\n")
             toasts.post(text, style: outcome.failed == 0 ? .success : .failure)
         }
+        Task {
+            if let notice = await LibraryImporter.softwareDecodeNotice(for: urls) {
+                toasts.post(notice, style: .info, duration: EditDeskToastCenter.resultDuration)
+            }
+        }
     }
 }
 

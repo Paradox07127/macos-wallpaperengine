@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreMedia
 import Foundation
+import VideoToolbox
 
 public protocol PlayableVideoLoading: Sendable {
     func validatePlayableVideo(at url: URL) async throws
@@ -35,7 +36,10 @@ public struct PlayableVideoLoader: PlayableVideoLoading, Sendable {
         }
     }
 
-    public static func detectFormat(at url: URL) async throws -> VideoFormatInfo {
+    public static func detectFormat(
+        at url: URL,
+        hardwareDecodes: @Sendable (CMVideoCodecType) -> Bool = { VTIsHardwareDecodeSupported($0) }
+    ) async throws -> VideoFormatInfo {
         let didStartScope = url.startAccessingSecurityScopedResource()
         defer {
             if didStartScope {
@@ -43,11 +47,14 @@ public struct PlayableVideoLoader: PlayableVideoLoading, Sendable {
             }
         }
 
-        return try await detectFormat(asset: AVURLAsset(url: url))
+        return try await detectFormat(asset: AVURLAsset(url: url), hardwareDecodes: hardwareDecodes)
     }
 
     /// See `validatePlayableVideo(asset:)` for why packaged videos need this.
-    public static func detectFormat(asset: AVURLAsset) async throws -> VideoFormatInfo {
+    public static func detectFormat(
+        asset: AVURLAsset,
+        hardwareDecodes: @Sendable (CMVideoCodecType) -> Bool = { VTIsHardwareDecodeSupported($0) }
+    ) async throws -> VideoFormatInfo {
         let videoTracks = try await asset.loadTracks(withMediaType: .video)
         guard let track = videoTracks.first else {
             return VideoFormatInfo()
@@ -57,7 +64,8 @@ public struct PlayableVideoLoader: PlayableVideoLoading, Sendable {
             .formatDescriptions, .naturalSize, .preferredTransform, .nominalFrameRate
         )
 
-        let codec = descs.first.map { CMFormatDescriptionGetMediaSubType($0).fourCharString }
+        let codecType = descs.first.map { CMFormatDescriptionGetMediaSubType($0) }
+        let codec = codecType.map(\.fourCharString)
         let transfer = descs.first.flatMap { transferFunction(of: $0) }
         let isHDR = transfer.map { $0 == "PQ" || $0 == "HLG" } ?? false
 
@@ -68,7 +76,8 @@ public struct PlayableVideoLoader: PlayableVideoLoading, Sendable {
             codecFourCC: codec,
             isHDR: isHDR,
             resolution: displayResolution.width > 0 ? displayResolution : nil,
-            frameRate: frameRate > 0 ? Double(frameRate) : nil
+            frameRate: frameRate > 0 ? Double(frameRate) : nil,
+            isHardwareDecodable: codecType.map(hardwareDecodes) ?? true
         )
     }
 

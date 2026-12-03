@@ -78495,6 +78495,65 @@
         }
       }
     },
+    "No hardware decoding on this Mac, so playback uses more power: %@" : {
+      "comment" : "Toast after the Wallpaper Library's import. Placeholder lists the videos whose codec this Mac can only decode in software.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Hardware-Decodierung auf diesem Mac, die Wiedergabe braucht mehr Energie: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hardware decoding on this Mac, so playback uses more power: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no puede decodificar por hardware, la reproducción consume más energía: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de décodage matériel sur ce Mac, la lecture consomme plus d’énergie : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacではハードウェアデコードできないため、再生の電力消費が増えます：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에서는 하드웨어 디코딩이 되지 않아 재생 시 전력을 더 사용합니다: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac não decodifica por hardware, a reprodução consome mais energia: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机无法硬件解码，播放会更耗电：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機無法硬體解碼，播放會更耗電：%@"
+          }
+        }
+      }
+    },
     "No items on this page can be shown." : {
       "comment" : "Workshop browse: Steam's page held only items the client drops, so the pager stays visible.",
       "extractionState" : "manual",
@@ -117021,6 +117080,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "雪"
+          }
+        }
+      }
+    },
+    "Software decode" : {
+      "comment" : "Display detail badge: this Mac has no hardware decoder for the video's codec, so playback uses more power.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Software-Decodierung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Software decode"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decodificación por software"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décodage logiciel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ソフトウェアデコード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소프트웨어 디코딩"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decodificação por software"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "软件解码"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "軟體解碼"
           }
         }
       }

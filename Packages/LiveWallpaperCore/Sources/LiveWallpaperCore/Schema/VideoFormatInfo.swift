@@ -6,17 +6,21 @@ public struct VideoFormatInfo: Equatable, Hashable, Sendable {
     public let isHDR: Bool
     public let resolution: CGSize?
     public let frameRate: Double?
+    /// false when this Mac has no hardware decoder for the codec, so playback falls back to software.
+    public let isHardwareDecodable: Bool
 
     public init(
         codecFourCC: String? = nil,
         isHDR: Bool = false,
         resolution: CGSize? = nil,
-        frameRate: Double? = nil
+        frameRate: Double? = nil,
+        isHardwareDecodable: Bool = true
     ) {
         self.codecFourCC = codecFourCC
         self.isHDR = isHDR
         self.resolution = resolution
         self.frameRate = frameRate
+        self.isHardwareDecodable = isHardwareDecodable
     }
 }
 
