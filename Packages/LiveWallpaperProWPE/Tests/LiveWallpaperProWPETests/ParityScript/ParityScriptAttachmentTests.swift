@@ -3,7 +3,6 @@ import Foundation
 import simd
 import XCTest
 
-/// ILayer.setParent with adjustTransforms or a puppet attachment, the attachment queries and rotateObjectSpace.
 final class ParityScriptAttachmentTests: XCTestCase {
     func testAdjustTransformsKeepsTheWorldUnderTheNewParent() throws {
         let scene = try Scene(script: "export function init(v) { thisLayer.setParent(thisScene.getLayer('B'), true); return v; }")
@@ -89,10 +88,6 @@ final class ParityScriptAttachmentTests: XCTestCase {
         Self.assertEqual(rotation, expected)
     }
 
-    // MARK: Scene
-
-    /// A (1) carries the script; B (2) is a rotated, scaled parent; P (3) a puppet whose bone 1 sits 10 along x and
-    /// whose "hand" adds 5 along y and a quarter turn about z; Out (4) receives script results.
     private final class Scene {
         let engine: WPEParityScriptEngine
         let document: WPESceneDocument
@@ -173,7 +168,6 @@ final class ParityScriptAttachmentTests: XCTestCase {
         }
     }
 
-    /// The "hand" point's world when it sits at `origin`: its bind matrix turns a quarter about z.
     private static func attachment(at origin: SIMD3<Float>) -> simd_float4x4 {
         var matrix = simd_float4x4(simd_quatf(angle: .pi / 2, axis: SIMD3(0, 0, 1)))
         matrix.columns.3 = SIMD4(origin, 1)

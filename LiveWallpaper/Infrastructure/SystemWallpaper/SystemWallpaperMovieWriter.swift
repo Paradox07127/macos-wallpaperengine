@@ -16,11 +16,9 @@ final class SystemWallpaperMovieWriter {
     private let receiver: AVAssetWriterInput.PixelBufferReceiver
     private let pool: SystemWallpaperFramePool
 
-    /// The lock-screen extension decodes these files itself, so both directions must be in hardware.
     nonisolated static let hardwareEncodesAndDecodesHEVC10: Bool = {
         guard VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC) else { return false }
         var properties: CFDictionary?
-        // The probe size only selects the encoder; each writer sets its own output size.
         guard VTCopySupportedPropertyDictionaryForEncoder(
             width: 1920, height: 1080, codecType: kCMVideoCodecType_HEVC,
             encoderSpecification: [kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true] as CFDictionary,
@@ -42,10 +40,8 @@ final class SystemWallpaperMovieWriter {
             AVVideoAllowFrameReorderingKey: false,
         ]
         if writesHEVC10 {
-            // The encoder converts the BGRA source to 10-bit 4:2:0 for this profile.
             compression[AVVideoProfileLevelKey] = kVTProfileLevel_HEVC_Main10_AutoLevel as String
             compression[AVVideoQualityKey] = 0.75
-            // [bytes, seconds]: quality picks the rate, capped at the H.264 average bitrate.
             compression[kVTCompressionPropertyKey_DataRateLimits as String] = [bitsPerSecond / 8, 1]
         } else {
             compression[AVVideoAverageBitRateKey] = bitsPerSecond

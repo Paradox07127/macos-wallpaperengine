@@ -6,7 +6,6 @@ public struct ApplicationPerformanceRule: Codable, Equatable, Sendable, Identifi
         case running
         /// Veto auto fullscreen/occlusion/battery while frontmost; safety pauses still win.
         case neverPause
-        /// Keeps playing but silences wallpaper audio while frontmost; the user's own mute setting is left untouched.
         case muteWhileFrontmost
     }
 

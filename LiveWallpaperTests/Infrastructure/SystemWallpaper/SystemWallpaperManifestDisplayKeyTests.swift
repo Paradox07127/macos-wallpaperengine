@@ -11,7 +11,6 @@ struct SystemWallpaperManifestDisplayKeyTests {
     private static let uuidItem = SystemWallpaperManifest.Item(id: "uuid-item", title: "UUID", fileName: "uuid.mp4", addedAt: addedAt)
     private static let legacyItem = SystemWallpaperManifest.Item(id: "legacy-item", title: "Legacy", fileName: "legacy.mp4", addedAt: addedAt)
 
-    /// A display that is attached right now, so CoreGraphics knows its UUID.
     private let displayID = CGMainDisplayID()
 
     private func displayUUID() throws -> String {

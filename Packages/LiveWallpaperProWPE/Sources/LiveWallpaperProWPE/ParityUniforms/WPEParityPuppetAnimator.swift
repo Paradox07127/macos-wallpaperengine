@@ -18,12 +18,10 @@ public struct WPEParityPuppetAnimator: Sendable {
 
     public struct Layer: Sendable {
         public let id: Int
-        /// Index in the authored scene layer table, retained even when another layer names a missing animation;
-        /// script-created layers number on after that table.
+        /// Index in the authored scene layer table; retained even when another layer names a missing animation.
         public let sceneIndex: Int
         public let animation: WPEPuppetAnimation
         public let mode: Mode
-        /// Removed by the object update in which it finishes (IImageLayer.playSingleAnimation).
         public let playsOnce: Bool
         public fileprivate(set) var name: String
         public fileprivate(set) var enabled: Bool
@@ -173,13 +171,9 @@ public struct WPEParityPuppetAnimator: Sendable {
     public private(set) var boneLocal: [simd_float4x4] = []
     /// MDLA +f0 curves, reset to one each update and consumed by the native SKINNING_ALPHA vertex path.
     public private(set) var bonesAlpha: [Float] = []
-    /// `Layer.sceneIndex` of each layer whose ended condition fired in the last object update, in layer order;
-    /// includes the played-once layers that update removed.
     public private(set) var endedLayers: [Int] = []
-    /// MDAT points children attach to, in model order.
     public let attachments: [WPEPuppetAttachment]
     private let animations: [WPEPuppetAnimation]
-    /// Script-created layers take indices after the authored table; removed indices are never reused.
     private var nextSceneIndex: Int
     private let parents: [Int?]
     private let boneNames: [String]
@@ -233,7 +227,6 @@ public struct WPEParityPuppetAnimator: Sendable {
             return nil
         }
         let frameDuration = 1 / animation.fps
-        // A played-once layer stops at its end exactly like a single-mode animation.
         let mode = once ? .single : Mode(animation.mode)
         var layer = Layer(id: scene.id, sceneIndex: sceneIndex, animation: animation, mode: mode, playsOnce: once,
                           name: scene.name, enabled: scene.visible, rate: Float(scene.rate),
@@ -255,13 +248,10 @@ public struct WPEParityPuppetAnimator: Sendable {
         evaluate()
     }
 
-    /// The first model animation with this name.
     public func animationID(named name: String) -> Int? {
         animations.first { $0.name == name }?.id
     }
 
-    /// A script-created layer, evaluated from the next object update; nil when the model lacks the animation.
-    /// `autosort` inserts it before the first additive layer instead of after every layer.
     public mutating func addLayer(_ scene: WPESceneAnimationLayer, once: Bool, autosort: Bool) -> Int? {
         guard let layer = Self.layer(scene, sceneIndex: nextSceneIndex, animations: animations, once: once) else {
             return nil

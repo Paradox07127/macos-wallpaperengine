@@ -46,19 +46,15 @@ struct SystemWallpaperManifest: Codable, Equatable {
         displayID.flatMap(entryKey(for:)).map { clearedDisplays[$0] != nil } ?? false
     }
 
-    /// The key a display's selection or clear is written under: its UUID, or its ID when CoreGraphics has no UUID for it.
     static func displayKey(for displayID: UInt32) -> String {
         guard let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() else { return String(displayID) }
         return CFUUIDCreateString(nil, uuid) as String
     }
 
-    /// The keys the app writes a display's selection or clear under. The ID key too, so an extension process that gets
-    /// no UUID for the display still reads the current choice.
     static func displayKeys(for displayID: UInt32) -> [String] {
         Array(Set([displayKey(for: displayID), String(displayID)]))
     }
 
-    /// The UUID key decides as a whole once it has any entry; otherwise the bare ID that older manifests were keyed by.
     private func entryKey(for displayID: UInt32) -> String? {
         [Self.displayKey(for: displayID), String(displayID)].first { displaySelections[$0] != nil || clearedDisplays[$0] != nil }
     }

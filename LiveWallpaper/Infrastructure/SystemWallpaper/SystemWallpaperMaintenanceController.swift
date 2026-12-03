@@ -10,7 +10,6 @@ final class SystemWallpaperMaintenanceController {
     private(set) var phase: Phase = .idle
     private(set) var report: SystemWallpaperMaintenanceReport?
     private(set) var errorCode: String?
-    /// The last state an inspection saw; a restart report does not look, so it keeps this.
     private(set) var extensionState: SystemWallpaperExtensionState?
     var automaticRecovery: Bool {
         didSet { defaults.set(automaticRecovery, forKey: "SystemWallpaper.AutomaticRecovery") }
@@ -50,8 +49,6 @@ final class SystemWallpaperMaintenanceController {
         phase = result.outcome == .inspected ? .idle : .failed
     }
 
-    /// Plugging, unplugging or closing a lid can leave macOS without our extension; refresh what the helper sees.
-    /// Automatic restarts still follow only `considerAutomaticRecovery`.
     func observeDisplaySetChanges(center: NotificationCenter = .default) {
         _ = center.addObserver(forName: .displaySetDidChange, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in await self?.inspect() }
@@ -117,7 +114,6 @@ final class SystemWallpaperMaintenanceController {
 }
 
 extension Notification.Name {
-    /// Posted on the main thread once a screen-parameter change has settled and the set of displays differs.
     static let displaySetDidChange = Notification.Name("DisplaySetDidChange")
 }
 #endif

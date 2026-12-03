@@ -143,7 +143,6 @@ enum DesktopPictureFrameExtractor {
     }
 }
 
-/// Keeps each display's own desktop picture, keyed by display fingerprint in app-scoped defaults so a crash does not lose it.
 @MainActor
 struct DesktopPictureRestorer {
     var defaults: UserDefaults = .appScoped()
@@ -154,13 +153,11 @@ struct DesktopPictureRestorer {
 
     var picturesDirectory = DesktopPictureFrameExtractor.picturesDirectory
 
-    /// A picture the user chose after our last capture replaces the remembered one.
     func rememberOriginal(for screen: NSScreen) {
         guard let current = currentPicture(screen), !isCapture(current) else { return }
         defaults.set(current, forKey: key(for: screen))
     }
 
-    /// Restores only while our capture is still showing; a picture the user chose since, or a deleted original, just drops the record.
     func restoreOriginal(for screen: NSScreen) {
         let key = key(for: screen)
         guard let original = defaults.url(forKey: key) else { return }
@@ -169,7 +166,6 @@ struct DesktopPictureRestorer {
             do {
                 try install(original, screen)
             } catch {
-                // The record stays so the next quit or toggle-off retries.
                 Logger.error("Failed to restore desktop picture: \(error.localizedDescription)", category: .screenManager)
                 return
             }

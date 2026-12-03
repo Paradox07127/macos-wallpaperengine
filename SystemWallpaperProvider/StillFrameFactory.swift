@@ -35,7 +35,6 @@ enum StillFrameFactory {
         }
     }
 
-    /// Long edge the image needs so an aspect-fill draw into `size` is never upscaled; a 16:9 poster on 16:10 is wider than `size`.
     private static func fillLongEdge(of url: URL, filling size: CGSize) -> Int {
         let fallback = max(2, Int(size.width), Int(size.height))
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
@@ -47,7 +46,6 @@ enum StillFrameFactory {
         return max(fallback, Int((max(width, height) * scale).rounded(.up)))
     }
 
-    /// Decodes with the long edge at most `maxPixelSize` and never above 4096; smaller images are not upscaled.
     static func decodeImage(at url: URL, maxPixelSize: Int) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let options: [CFString: Any] = [

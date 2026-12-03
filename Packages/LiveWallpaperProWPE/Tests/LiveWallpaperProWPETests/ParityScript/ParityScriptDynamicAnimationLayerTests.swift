@@ -2,7 +2,6 @@ import Foundation
 @testable import LiveWallpaperProWPE
 import XCTest
 
-/// IImageLayer createAnimationLayer / playSingleAnimation / destroyAnimationLayer and IAnimationLayer ended callbacks.
 final class ParityScriptDynamicAnimationLayerTests: XCTestCase {
     func testPlaySingleAnimationPlaysOnceThenRemovesItself() throws {
         let scene = try Scene(script: """
@@ -104,9 +103,6 @@ final class ParityScriptDynamicAnimationLayerTests: XCTestCase {
         XCTAssertEqual(blendOut.weight, 0.4, accuracy: 1e-3)
     }
 
-    // MARK: Scene
-
-    /// Image 1 has one authored layer, "idle", on animation 8; animation 7 loops 360 frames and 8 loops 30, at 30 fps.
     private final class Scene {
         let engine: WPEParityScriptEngine
         var state: WPEParitySceneState
@@ -170,7 +166,6 @@ final class ParityScriptDynamicAnimationLayerTests: XCTestCase {
             try engine.start(state: &state)
         }
 
-        /// The product frame order: the object update steps the puppet, then ended callbacks, then update.
         func run(seconds: Double) {
             for _ in 0 ..< Int((seconds * 30).rounded()) {
                 animator.advance(dt: 1.0 / 30)

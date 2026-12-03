@@ -55,11 +55,9 @@ final class VideoRenderer: @unchecked Sendable {
     private var deepPauseResumePosition: CMTime = .zero
     private var decoderLossObserver: (any NSObjectProtocol)?
     private var decodeFailureObserver: (any NSObjectProtocol)?
-    /// Retries spent since a retried pipeline last showed a new frame.
     private var decodeRetryCount = 0
     private var decodeRetryWork: DispatchWorkItem?
     private var retryInFlight = false
-    /// The frame on screen when the last retry rebuilt the pipeline; nil = nothing was displayed.
     private var retryBaselineFrame: IOSurfaceID?
     private let scheduleRetry: @Sendable (DispatchQueue, TimeInterval, DispatchWorkItem) -> Void
     private static let maxDecodeRetries = 5
@@ -125,7 +123,6 @@ final class VideoRenderer: @unchecked Sendable {
         }
     }
 
-    /// Retries after 0.5·2^n s; the failure after `maxDecodeRetries` spent retries is terminal.
     private func handleDecodeFailure() {
         guard !failureReported, decodeRetryWork == nil else { return }
         if retryInFlight, let displayed = displayedSurfaceID, displayed != retryBaselineFrame {
@@ -154,7 +151,6 @@ final class VideoRenderer: @unchecked Sendable {
         scheduleRetry(queue, delay, work)
     }
 
-    /// Each read returns a fresh buffer object, so frames are told apart by their backing surface.
     private var displayedSurfaceID: IOSurfaceID? {
         renderer.displayedPixelBuffer()
             .flatMap { CVPixelBufferGetIOSurface($0)?.takeUnretainedValue() }
@@ -174,16 +170,18 @@ final class VideoRenderer: @unchecked Sendable {
             guard let self, sourceURL != nil, !failureReported,
                   renderer.requiresFlushToResumeDecoding else { return }
             renderer.flush()
-            // A deep-paused renderer has no pipeline to rebuild — its resume already opens a fresh reader.
+            // A flush resets decoder state, so the next buffer has to be a sync
+            // sample (AVSampleBufferVideoRenderer.h:140). Reopening the reader
+            // at the clock's in-asset position gives one: AVAssetReader backs a
+            // non-zero `timeRange.start` up to the preceding sync sample
+            // (measured 2026-08-29). A deep-paused renderer has no pipeline to
+            // rebuild — its resume already opens a fresh reader.
             guard !isDeepPaused else { return }
             rebuildPipelineAtClock()
             wpxLog.info("decoder reclaimed — flushed and rebuilt the pipeline")
         }
     }
 
-    /// Callers flush first. A flush resets decoder state, so the next buffer has
-    /// to be a sync sample (AVSampleBufferVideoRenderer.h:140); AVAssetReader backs
-    /// a non-zero `timeRange.start` up to the preceding sync sample.
     private func rebuildPipelineAtClock() {
         guard let sourceURL else { return }
         renderer.stopRequestingMediaData()

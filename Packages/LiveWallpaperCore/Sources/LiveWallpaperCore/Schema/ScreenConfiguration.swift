@@ -41,7 +41,6 @@ public struct ScreenConfiguration: Codable, Equatable, Sendable {
     public var playlistAutoAdvance = true
     /// Only automatic advances stop at the last entry when off; Next and Previous always wrap.
     public var playlistLoops = true
-    /// On = switch at local times that are whole multiples of the interval, counted from midnight.
     public var playlistAlignsToClock = false
     public var playlistCursorIndex: Int?
     /// Starred primary index in the visible list; nil = legacy pin at 0.

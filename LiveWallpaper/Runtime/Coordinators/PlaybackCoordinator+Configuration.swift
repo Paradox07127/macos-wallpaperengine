@@ -49,7 +49,6 @@ extension PlaybackCoordinator {
         #endif
     }
 
-    /// Re-applies every connected screen's saved audio on top of the rule mute; HTML is re-applied by its own coordinator.
     func setAudioMutedByApplicationRule(_ muted: Bool) {
         guard audioMutedByApplicationRule != muted else { return }
         audioMutedByApplicationRule = muted

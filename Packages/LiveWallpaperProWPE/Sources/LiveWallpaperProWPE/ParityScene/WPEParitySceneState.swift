@@ -206,7 +206,6 @@ public struct WPEParitySceneState: Sendable {
     private let lightIDs: Set<String>
     private var indexByID: [String: Int]
     private var parents: [Int?]
-    /// The puppet attachment point each object hangs on under its parent, by object index.
     private var attachments: [Int: String]
     private var passes: [Pass]
     private var passIndexByKey: [WPEParityMaterialPassKey: Int]
@@ -307,13 +306,10 @@ public struct WPEParitySceneState: Sendable {
         indexByID[id].flatMap { parents[$0] }.map { ids[$0] }
     }
 
-    /// Nil for an object that hangs on no attachment point.
     public func attachment(of id: String) -> String? {
         indexByID[id].flatMap { attachments[$0] }
     }
 
-    /// 1401de750 without adjustTransforms; `attachment` names a point of the parent's puppet. False for a dead or
-    /// unknown object or parent, and for a parent that is the object or below it, which leaves the object parentless.
     @discardableResult
     public mutating func setParent(_ id: String, to parentID: String?, attachment: String? = nil) -> Bool {
         guard let index = index(of: id) else { return false }

@@ -230,7 +230,6 @@ struct WPETexDecoder: Sendable {
             let sourceIndex = parsed.bitmap.frames.indices.contains(requestedID)
                 ? requestedID
                 : min(descriptor.fallbackIndex, max(parsed.bitmap.frames.count - 1, 0))
-            // 14015a590 keeps a TEXS zero as is; only frames without TEXS get the default cadence.
             let duration = frameInfo?.frameTime ?? defaultDuration
             let frameMipmaps = try mipmaps(for: sourceIndex)
             let sourceWidth = frameMipmaps.first?.width ?? info.width

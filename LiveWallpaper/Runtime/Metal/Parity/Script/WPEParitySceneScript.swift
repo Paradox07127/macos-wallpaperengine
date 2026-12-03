@@ -128,7 +128,6 @@ final class WPEParitySceneScript {
          resolvedEffectRecords: [WPEParitySceneState.EffectKey: [WPEParityEffectPassRecord]] = [:],
          fieldDefaults: [WPEParitySceneState.ScriptFieldKey: WPEParitySceneState.ScriptValue] = [:], host: Host) throws {
         var defaults = Self.generalFields(document.paritySeeds).merging(fieldDefaults) { _, value in value }
-        // The colour the loaded graph clears with, so the renderer's override starts out equal to it.
         let clearColor = WPEParitySceneState.ScriptFieldKey(objectID: "", name: "clearcolor")
         if defaults[clearColor] == nil {
             defaults[clearColor] = .vector(SIMD4(SIMD3<Float>(document.general.clearColor), 0))

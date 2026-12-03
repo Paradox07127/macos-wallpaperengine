@@ -179,7 +179,6 @@ struct LibraryImporter {
     ) async -> String? {
         var names: [String] = []
         for url in urls where ResourceUtilities.isSupportedVideoURL(url) {
-            // Only a hint after the import already succeeded: a file that can't be probed gets none.
             guard let format = try? await PlayableVideoLoader.detectFormat(at: url, hardwareDecodes: hardwareDecodes),
                   !format.isHardwareDecodable else { continue }
             names.append(url.lastPathComponent)

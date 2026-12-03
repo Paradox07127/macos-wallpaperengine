@@ -16,7 +16,6 @@ final class WallpaperAutomationCoordinator {
     private typealias RotationSetting = (mode: WallpaperMode, minutes: Int, alignsToClock: Bool)
     @ObservationIgnored private var lastRotation: [CGDirectDisplayID: Date] = [:]
     @ObservationIgnored private var rotationSettings: [CGDirectDisplayID: RotationSetting] = [:]
-    /// Each screen's rotation clock base and the moment the user went absent; the next task resumes from it. Any `stop()` drops it.
     @ObservationIgnored private var frozenRotations: [CGDirectDisplayID: (setting: RotationSetting, base: Date, frozenAt: Date)] = [:]
     @ObservationIgnored private let calendar: @MainActor () -> Calendar
     #if DEBUG
@@ -105,7 +104,6 @@ final class WallpaperAutomationCoordinator {
             var carried = frozen
             func clockBase(for screenID: CGDirectDisplayID, at time: Date, _ setting: RotationSetting) -> Date {
                 guard let frozen = carried.removeValue(forKey: screenID), frozen.setting == setting else { return time }
-                // An aligned clock keeps its absolute base, so a moment passed while absent fires once on return.
                 return setting.alignsToClock ? frozen.base : time.addingTimeInterval(frozen.base.timeIntervalSince(frozen.frozenAt))
             }
             var timeZone = calendarProvider().timeZone
@@ -173,7 +171,6 @@ final class WallpaperAutomationCoordinator {
                     }
                     let alignsToClock = configuration.wallpaperMode == .playlist && configuration.playlistAlignsToClock
                     if let resetAt = pendingRotationResets.removeValue(forKey: screen.id) {
-                        // Aligned: the next switch is the first aligned moment after one full interval from the manual pick.
                         lastRotation[screen.id] = alignsToClock ? resetAt.addingTimeInterval(Double(rotationMinutes) * 60) : resetAt
                     }
                     let previous = rotationSettings[screen.id]
@@ -183,7 +180,6 @@ final class WallpaperAutomationCoordinator {
                         lastRotation[screen.id] = clockBase(for: screen.id, at: now, setting)
                         continue
                     }
-                    // Moments aligned in the old zone mean nothing in the new one; wait for the next one in local time.
                     if alignsToClock, timeZoneChanged {
                         lastRotation[screen.id] = now
                         continue

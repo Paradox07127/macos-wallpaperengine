@@ -23,7 +23,6 @@ final class HTMLWallpaperCoordinator {
     private let notifyWallpaperSessionChanged: @MainActor () -> Void
     private let originReconciler: any OriginReconciler
     private let prepareSource: SourcePreparer
-    /// Runtime-only override folded into `runtimeConfig`; the stored `muteAudio` stays the user's choice.
     var audioMutedByApplicationRule = false
 
     init(

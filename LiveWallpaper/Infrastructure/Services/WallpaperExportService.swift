@@ -35,7 +35,6 @@ final class WallpaperExportService {
         var isProviderRunning: @Sendable (Int32) -> Bool = { pid in
             pid <= 0 || kill(pid, 0) == 0 || errno != ESRCH
         }
-        /// Read once at launch: a translocated app keeps its read-only path until the user moves it and reopens.
         var isTranslocated = SystemWallpaperExtensionState.isTranslocated(Bundle.main.bundlePath)
 
         static func live(hostBundleID: String? = Bundle.main.bundleIdentifier) -> Dependencies {
@@ -313,7 +312,6 @@ final class WallpaperExportService {
         case translocated
     }
 
-    /// A switched-off or translocated extension never beats, so these are judged before the heartbeat.
     var providerIssue: ProviderIssue? {
         if dependencies.isTranslocated || maintenance.extensionState == .translocated {
             return .translocated

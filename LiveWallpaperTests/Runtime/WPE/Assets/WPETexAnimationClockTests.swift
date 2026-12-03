@@ -6,11 +6,8 @@ import LiveWallpaperProWPE
 import Metal
 import XCTest
 
-/// TEXS frame durations as decoded, and the shared sheet playback every draw binding a sheet reads.
 final class WPETexAnimationClockTests: XCTestCase {
     private static let defaultDuration = 1.0 / WPETexAnimationTrack.defaultFrameRate
-
-    // MARK: Decoding
 
     func testRawSheetKeepsExplicitZeroDurations() throws {
         let data = Self.tex(imageFormat: -1, images: [Self.rawPixels], frameTimes: [0, 0.1, 0])
@@ -36,8 +33,6 @@ final class WPETexAnimationClockTests: XCTestCase {
         let track = try XCTUnwrap(WPETexDecoder().extractTexturePayload(data: data).get().animationTrack)
         XCTAssertEqual(track.frames.map(\.duration), [Self.defaultDuration, Self.defaultDuration])
     }
-
-    // MARK: Shared playback
 
     func testAllZeroSheetStepsOneFramePerTick() throws {
         let steps = try Self.steps([0, 0, 0, 0])
@@ -74,7 +69,6 @@ final class WPETexAnimationClockTests: XCTestCase {
         XCTAssertEqual(position.time, Float(0.1))
     }
 
-    /// A petal-style sheet: one 0.1 s frame, then zero-second frames that each show for one tick.
     func testMixedSheetHoldsItsTimedFrameThenStepsThroughZeros() throws {
         let steps = try Self.steps([0.1, 0, 0])
         let clocks = WPEParityFrameDrawPlan.SpriteClocks()
@@ -83,11 +77,8 @@ final class WPETexAnimationClockTests: XCTestCase {
             clocks.tick = tick
             return clocks.frame(of: steps, dt: dt, at: Double(tick) * Double(dt))
         }
-        // Seeded at frame 0; 0.04 and 0.08 stay in it, 0.12 reaches 0.1, then one tick per zero frame.
         XCTAssertEqual(frames, [0, 0, 0, 1, 2, 0, 0])
     }
-
-    // MARK: Fixtures
 
     private static func steps(_ durations: [Double]) throws -> [WPEParityFrameDrawPlan.SpriteStep] {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
@@ -116,8 +107,6 @@ final class WPETexAnimationClockTests: XCTestCase {
         return data as Data
     }
 
-    /// RGBA8888 .tex of `side`×`side` TEXB images (`imageFormat` -1 raw, 13 PNG) and, unless `frameTimes` is nil,
-    /// a TEXS3 block with one whole-image frame of image 0 per time.
     private static func tex(imageFormat: Int32, images: [Data], frameTimes: [Float]?) -> Data {
         var data = Data()
         func magic(_ text: String) {

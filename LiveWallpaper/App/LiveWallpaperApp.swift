@@ -476,7 +476,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    /// Commands from the URL that launched the app arrive before `screenManager` exists.
     private var pendingURLCommands: [WallpaperURLCommand] = []
 
     func application(_: NSApplication, open urls: [URL]) {

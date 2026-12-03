@@ -2,7 +2,6 @@ import Foundation
 @testable import LiveWallpaperProWPE
 import XCTest
 
-/// IScene clearcolor is a script field seeded from `general` and written into the scene state.
 final class ParityScriptSceneClearColorTests: XCTestCase {
     func testScriptReadsTheAuthoredClearColorAndWritesANewOne() throws {
         let script = """

@@ -869,7 +869,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         var files: [URL]
         do {
             files = try FileManager.default.contentsOfDirectory(at: reportsRoot, includingPropertiesForKeys: [.contentModificationDateKey])
-            // macOS creates Retired when it first rotates reports.
+            // `Retired` exists only once macOS has rotated reports into it.
             if let retired = files.first(where: { $0.lastPathComponent == "Retired" }) {
                 files += try FileManager.default.contentsOfDirectory(at: retired, includingPropertiesForKeys: [.contentModificationDateKey])
             }

@@ -50,7 +50,6 @@ final class PlaybackCoordinator {
     let claimOpening: @MainActor (CGDirectDisplayID) -> WallpaperOpeningClaim?
     /// Commits the configuration and parks the screen when it reads a Workshop item being rewritten; nil = not gated, open the file.
     let deferDuringWorkshopMutation: @MainActor (Screen, ScreenConfiguration, @MainActor () -> Bool) -> WallpaperPreparationResult?
-    /// Runtime-only override OR'ed onto each screen's saved `muted`; never persisted. Change it through `setAudioMutedByApplicationRule`.
     var audioMutedByApplicationRule = false
 
     init(

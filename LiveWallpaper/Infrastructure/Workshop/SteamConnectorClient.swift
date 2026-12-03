@@ -238,7 +238,6 @@ enum SteamConnectorClient {
         return try decode(SteamDeleteResult.self, reply).get()
     }
 
-    /// A successful reply says whether this operation still had a child or queued job to cancel.
     static func cancelActiveSteamCMD(operationID: String) async -> Result<Bool, SteamConnectorFailure> {
         let reply = await call { connector, reply in
             connector.cancelActiveSteamCMD(operationID: operationID, with: reply)
@@ -257,7 +256,6 @@ enum SteamConnectorClient {
         }
     }
 
-    /// nil when collection failed or the connector could not deliver a usable reply.
     static func recentCrashReports() async -> [SteamConnectorCrashSummary]? {
         let reply = await call(timeout: 5, retryOnInterrupt: true) { connector, reply in
             connector.recentCrashReports(with: reply)

@@ -541,7 +541,6 @@ final class WPEParityFrameRenderer {
         }
     }
 
-    /// The layer worlds a callback's state describes, including parents and attachments it changed.
     private func scriptWorlds(_ state: WPEParitySceneState) -> WPEParityLayerTransformSet {
         var transforms = state.membershipGeneration == seenMembership ? layers
             : plan.modelDataTransforms(state: state, existing: layers)

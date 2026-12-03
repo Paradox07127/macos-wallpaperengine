@@ -25,8 +25,6 @@ struct PlaylistClockAlignmentTests {
         try PlaylistPolicy.nextAlignedRotation(after: instant(iso), rotationMinutes: minutes, calendar: calendar)
     }
 
-    // MARK: - Aligned moments
-
     @Test("A 15-minute interval lands on the quarter hours")
     func quarterHours() throws {
         #expect(try Self.next(after: "2026-12-03T10:07:30Z", minutes: 15) == Self.instant("2026-12-03T10:15:00Z"))
@@ -42,37 +40,29 @@ struct PlaylistClockAlignmentTests {
 
     @Test("An interval that does not divide the hour counts from local midnight and restarts there")
     func sevenMinutesFromMidnight() throws {
-        // 10:00 is minute 600; the next multiple of 7 is 602.
         #expect(try Self.next(after: "2026-12-03T10:00:00Z", minutes: 7) == Self.instant("2026-12-03T10:02:00Z"))
         #expect(try Self.next(after: "2026-12-03T00:00:00Z", minutes: 7) == Self.instant("2026-12-03T00:07:00Z"))
-        // Minute 1442 would cross midnight, which is itself aligned.
         #expect(try Self.next(after: "2026-12-03T23:58:00Z", minutes: 7) == Self.instant("2026-12-04T00:00:00Z"))
     }
 
     @Test("Aligned moments follow local wall time in another zone")
     func localWallTime() throws {
         let kathmandu = try Self.calendar(#require(TimeZone(identifier: "Asia/Kathmandu")))
-        // 10:07 UTC is 15:52 in Kathmandu (+5:45); the next local hour is 16:00 = 10:15 UTC.
         #expect(try Self.next(after: "2026-12-03T10:07:00Z", minutes: 60, kathmandu) == Self.instant("2026-12-03T10:15:00Z"))
     }
 
     @Test("On the spring-forward day the skipped hour is passed over")
     func springForward() throws {
-        // 01:50 PST; 02:00 does not exist and the clock reads 03:00 PDT at 10:00 UTC.
         #expect(try Self.next(after: "2026-03-08T09:50:00Z", minutes: 15, Self.losAngeles) == Self.instant("2026-03-08T10:00:00Z"))
         #expect(try Self.next(after: "2026-03-08T09:50:00Z", minutes: 60, Self.losAngeles) == Self.instant("2026-03-08T10:00:00Z"))
     }
 
     @Test("On the fall-back day the repeated hour keeps the rhythm")
     func fallBack() throws {
-        // 01:50 PDT; ten minutes later the clock reads 01:00 PST.
         #expect(try Self.next(after: "2026-11-01T08:50:00Z", minutes: 15, Self.losAngeles) == Self.instant("2026-11-01T09:00:00Z"))
-        // 01:20 PST, inside the repeated hour.
         #expect(try Self.next(after: "2026-11-01T09:20:00Z", minutes: 15, Self.losAngeles) == Self.instant("2026-11-01T09:30:00Z"))
         #expect(try Self.next(after: "2026-11-01T09:00:00Z", minutes: 60, Self.losAngeles) == Self.instant("2026-11-01T10:00:00Z"))
     }
-
-    // MARK: - Rotation timeline
 
     @Test("A manual pick waits one interval, then takes the next aligned moment", .timeLimit(.minutes(1)))
     func manualPickWaitsForAlignedMomentAfterOneInterval() async throws {
@@ -99,7 +89,6 @@ struct PlaylistClockAlignmentTests {
         await harness.tick("2026-12-03T10:05:00Z")
         try harness.coordinator.suspendForUserAbsence(at: Self.instant("2026-12-03T10:06:00Z"))
         harness.start()
-        // The tick seam starts each task with its first tick; production seeds the clock at start instead.
         await harness.tick("2026-12-03T10:40:00Z")
         await harness.tick("2026-12-03T10:41:00Z")
         await harness.tick("2026-12-03T10:44:00Z")
@@ -128,7 +117,6 @@ struct PlaylistClockAlignmentTests {
         harness.start()
         await harness.tick("2026-12-03T10:00:30Z")
         harness.timeZone = try #require(TimeZone(secondsFromGMT: 45 * 60))
-        // 11:06 local: the old anchor's next local hour (11:00) has already gone by, but nothing switches retroactively.
         await harness.tick("2026-12-03T10:21:00Z")
         await harness.tick("2026-12-03T11:14:00Z")
         #expect(harness.rotations == 0)
@@ -142,7 +130,6 @@ struct PlaylistClockAlignmentTests {
         var timeZone = TimeZone(identifier: "UTC")!
         private(set) var rotations = 0
         private let configuration: ScreenConfiguration
-        /// Made before each start so ticks yielded before the task first iterates are buffered.
         private let ticks = OSAllocatedUnfairLock(initialState: AsyncStream<Date>.makeStream())
         private(set) var coordinator: WallpaperAutomationCoordinator!
 
@@ -181,7 +168,6 @@ struct PlaylistClockAlignmentTests {
         func tick(_ iso: String) async {
             let now = ISO8601DateFormatter().date(from: iso)!
             ticks.withLock { _ = $0.continuation.yield(now) }
-            // processTick runs synchronously on the main actor, so the handler has run once currentTime moves.
             while coordinator.currentTime != now {
                 await Task.yield()
             }

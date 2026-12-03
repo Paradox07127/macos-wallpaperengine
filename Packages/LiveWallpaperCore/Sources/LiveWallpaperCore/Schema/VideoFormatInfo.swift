@@ -6,7 +6,6 @@ public struct VideoFormatInfo: Equatable, Hashable, Sendable {
     public let isHDR: Bool
     public let resolution: CGSize?
     public let frameRate: Double?
-    /// false when this Mac has no hardware decoder for the codec, so playback falls back to software.
     public let isHardwareDecodable: Bool
 
     public init(

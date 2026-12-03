@@ -184,9 +184,6 @@ extension WPEParityScriptEngine {
             flushWrites(to: &state.pointee)
             return sort(layers[index].id, position, &state.pointee)
         }
-        // `parentIndex` −1 clears the parent; `key` is an attachment point name, an index into the parent puppet's
-        // points, or null. Answers [1 accepted / 0 rejected], with `adjust` followed by the local origin, angles
-        // (radians) and scale that keep the world; nil when nothing ran.
         let setParent: @convention(block) (Double, Double, JSValue, Bool) -> NSArray? = { [weak self] index, parentIndex, key, adjust in
             guard let self, let index = Self.checkedLayerIndex(index, count: layers.count) else { return nil }
             guard let state = activeState else {
@@ -211,7 +208,6 @@ extension WPEParityScriptEngine {
             guard let before, let object = state.pointee.object(id),
                   let after = worldMatrix(id, state: state.pointee) else { return [accepted] }
             let local = WPEParityLayerTransform(id: id, origin: object.origin, angles: object.angles, scale: object.scale).local
-            // `after` is the new parent matrix times the unchanged local, so this local puts the layer back at `before`.
             let placed = local * after.inverse * before
             let axes = (0 ..< 3).map { SIMD3(placed[$0].x, placed[$0].y, placed[$0].z) }
             var scale = SIMD3(simd_length(axes[0]), simd_length(axes[1]), simd_length(axes[2]))
@@ -224,7 +220,6 @@ extension WPEParityScriptEngine {
             return [accepted] + [origin.x, origin.y, origin.z, angles.x, angles.y, angles.z, scale.x, scale.y, scale.z]
                 .map { NSNumber(value: $0) } as NSArray
         }
-        // Euler angles (radians) of the current rotation followed by `delta` about the object's own axes.
         let objectSpaceAngles: @convention(block) (Double, Double, Double, Double, Double, Double) -> NSArray = { x, y, z, dx, dy, dz in
             func rotation(_ x: Double, _ y: Double, _ z: Double) -> simd_float4x4 {
                 WPEParityLayerTransform(id: "", origin: .zero, angles: SIMD3(Float(x), Float(y), Float(z))).local
@@ -232,8 +227,6 @@ extension WPEParityScriptEngine {
             let angles = WPEParityPuppetAnimator.angles(of: rotation(x, y, z) * rotation(dx, dy, dz))
             return [angles.x, angles.y, angles.z].map { NSNumber(value: $0) } as NSArray
         }
-        // [-1] for a point name the layer's puppet lacks, else [point index, 16 column-major world floats, world
-        // angles in degrees]; nil without a puppet, for an unresolved index, or without a transform owner.
         let attachment: @convention(block) (Double, JSValue) -> NSArray? = { [weak self] index, key in
             guard let self, let index = Self.checkedLayerIndex(index, count: layers.count) else { return nil }
             guard let handler = puppetHandler, let state = activeState else {
@@ -262,7 +255,6 @@ extension WPEParityScriptEngine {
             let floats = columns.flatMap { [$0.x, $0.y, $0.z, $0.w] } + [angles.x, angles.y, angles.z]
             return [NSNumber(value: point.index)] + floats.map { NSNumber(value: $0) } as NSArray
         }
-        // `json` is the merged layer config; its `animation` is a model animation name or id.
         let createAnimationLayer: @convention(block) (Double, String, Bool) -> Double = { [weak self] index, json, once in
             guard let self, let index = Self.checkedLayerIndex(index, count: layers.count), layers[index].kind == .image,
                   let config = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else { return -1 }
@@ -274,7 +266,6 @@ extension WPEParityScriptEngine {
             _ = handler(layers[index].id) { puppet in
                 guard let animation = (config["animation"] as? String).flatMap(puppet.animationID(named:))
                     ?? config["animation"] as? Int else { return }
-                // Absent members take the authored animationlayers defaults.
                 created = puppet.addLayer(WPESceneAnimationLayer(
                     id: -1, rate: config["rate"] as? Double ?? 1, visible: config["visible"] as? Bool ?? true,
                     blend: config["blend"] as? Double ?? 1, animation: animation,
@@ -292,7 +283,6 @@ extension WPEParityScriptEngine {
             _ = handler(layers[index].id) { removed = $0.removeLayer(at: animationLayer) }
             return removed
         }
-        // A script-created layer's field, read when `value` is undefined and written otherwise; nil without the layer.
         let animationLayerField: @convention(block) (Double, Double, String, JSValue) -> JSValue? = { [weak self] index, animationLayer, name, value in
             guard let self, let index = Self.checkedLayerIndex(index, count: layers.count),
                   let animationLayer = Int(exactly: animationLayer), let handler = puppetHandler else { return nil }

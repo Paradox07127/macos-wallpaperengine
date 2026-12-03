@@ -59,7 +59,6 @@ public final class FullScreenDetector {
         return area >= displayArea * 0.999
     }
 
-    /// Browsers can fill a display with two windows of one process (video plus toolbar strip).
     nonisolated static func windowsFillDisplay(_ windows: [CGRect], display: CGRect, safeArea: CGRect) -> Bool {
         areaFillsDisplay(unionArea(of: windows.map { $0.intersection(display) }), display: display)
             || areaFillsDisplay(unionArea(of: windows.map { $0.intersection(safeArea) }), display: safeArea)

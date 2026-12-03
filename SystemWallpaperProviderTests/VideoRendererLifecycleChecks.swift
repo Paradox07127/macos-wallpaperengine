@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import os.log
+import Synchronization
 
 let wpxLog = Logger(subsystem: "com.loomscreen.audit", category: "video")
 
@@ -13,7 +14,6 @@ extension VideoRenderer {
                 failureHandler = callback
                 failureReported = false
                 didSignalFirstFrame = true
-                // Retries exhausted, so the next decode failure is terminal.
                 decodeRetryCount = Self.maxDecodeRetries
                 observeDecodeFailures(generation: requestGeneration)
                 continuation.resume()
@@ -21,7 +21,6 @@ extension VideoRenderer {
         }
     }
 
-    /// Arms playback as if a retry had just rebuilt the pipeline, with the current frame or nothing as the baseline.
     func fixtureArmRetry(retriesSpent: Int, baselineIsDisplayedFrame: Bool, url: URL) async {
         await withCheckedContinuation { continuation in
             queue.async { [self] in
@@ -149,19 +148,18 @@ final class FailureLog: @unchecked Sendable { // NSLock protects the cross-queue
     }
 }
 
-final class RetrySchedule: @unchecked Sendable { // NSLock protects the cross-queue schedule log.
-    private let lock = NSLock()
-    private var entries: [(delay: TimeInterval, work: DispatchWorkItem)] = []
+final class RetrySchedule: Sendable {
+    private let entries = Mutex<[(delay: TimeInterval, work: DispatchWorkItem)]>([])
     func record(_ delay: TimeInterval, _ work: DispatchWorkItem) {
-        lock.withLock { entries.append((delay, work)) }
+        entries.withLock { $0.append((delay, work)) }
     }
 
     var delays: [TimeInterval] {
-        lock.withLock { entries.map(\.delay) }
+        entries.withLock { $0.map(\.delay) }
     }
 
     var last: DispatchWorkItem? {
-        lock.withLock { entries.last?.work }
+        entries.withLock { $0.last?.work }
     }
 }
 
@@ -313,7 +311,6 @@ private func snapshotIsRed(_ surface: IOSurface) -> Bool {
         await retrying.fixtureDrain()
         let backoff: [TimeInterval] = [0.5, 1, 2, 4, 8]
         for attempt in backoff.indices {
-            // A burst of failures from one pipeline spends one retry.
             retrying.fixtureNotify()
             retrying.fixtureNotify()
             await retrying.fixtureDrain()

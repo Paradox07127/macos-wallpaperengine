@@ -2255,7 +2255,6 @@ private struct SceneObjectTransform {
 }
 
 extension WPESceneJSONValue {
-    /// True when this `"particle"` field value makes its object a particle (catsout ObjectParser::parse semantics).
     var namesParticleSystem: Bool {
         switch self {
         case .object: true

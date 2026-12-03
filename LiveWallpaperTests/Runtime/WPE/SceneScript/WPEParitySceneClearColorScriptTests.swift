@@ -5,7 +5,6 @@ import LiveWallpaperProWPE
 import Metal
 import XCTest
 
-/// A script's IScene.clearcolor write reaches the scene clear of the frame whose update wrote it.
 final class WPEParitySceneClearColorScriptTests: XCTestCase {
     func testScriptClearColorWriteChangesTheSceneClear() async throws {
         let scratch = FileManager.default.temporaryDirectory.appending(path: "parity-clearcolor-\(UUID().uuidString)")

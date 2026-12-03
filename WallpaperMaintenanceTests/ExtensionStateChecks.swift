@@ -1,39 +1,41 @@
 import Foundation
+import Synchronization
 
 private enum CheckFailure: Error { case failed(String) }
 
-private final class FakePluginRegistry: @unchecked Sendable { // Every read/write of state uses lock.
-    private let lock = NSLock()
-    private var invocations: [(String, [String])] = []
-    private var election: Character
+private final class FakePluginRegistry: Sendable {
+    private struct State {
+        var invocations: [(String, [String])] = []
+        var election: Character
+    }
+
+    private let state: Mutex<State>
     let extensionPath: String
     let enableExitCode: Int32
 
     init(extensionPath: String, election: Character, enableExitCode: Int32 = 0) {
+        state = Mutex(State(election: election))
         self.extensionPath = extensionPath
-        self.election = election
         self.enableExitCode = enableExitCode
     }
 
     func run(_ executable: String, _ arguments: [String]) -> WallpaperMaintenanceEngine.Run {
-        lock.lock()
-        defer { lock.unlock() }
-        invocations.append((executable, arguments))
-        guard executable == "/usr/bin/pluginkit" else { return .init(code: 0, output: "") }
-        if arguments.first == "-e" {
-            if enableExitCode == 0 {
-                election = "+"
+        state.withLock { state in
+            state.invocations.append((executable, arguments))
+            guard executable == "/usr/bin/pluginkit" else { return .init(code: 0, output: "") }
+            if arguments.first == "-e" {
+                if enableExitCode == 0 {
+                    state.election = "+"
+                }
+                return .init(code: enableExitCode, output: "")
             }
-            return .init(code: enableExitCode, output: "")
+            let identifier = arguments.last ?? ""
+            return .init(code: 0, output: "\(state.election)    \(identifier)(1.0)\tUUID\t2026-12-03 05:41:15 +0000\t\(extensionPath)\n")
         }
-        let identifier = arguments.last ?? ""
-        return .init(code: 0, output: "\(election)    \(identifier)(1.0)\tUUID\t2026-12-03 05:41:15 +0000\t\(extensionPath)\n")
     }
 
     func calls() -> [(String, [String])] {
-        lock.lock()
-        defer { lock.unlock() }
-        return invocations
+        state.withLock { $0.invocations }
     }
 }
 

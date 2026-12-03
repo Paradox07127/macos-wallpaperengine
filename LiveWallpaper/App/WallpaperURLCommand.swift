@@ -1,7 +1,6 @@
 import Foundation
 import LiveWallpaperCore
 
-/// A wallpaper command sent by URL from automation; the scheme is not checked, only host and query.
 struct WallpaperURLCommand: Equatable {
     enum Action: Equatable {
         case pause, resume, next
@@ -9,13 +8,11 @@ struct WallpaperURLCommand: Equatable {
     }
 
     enum Display: Equatable {
-        /// One-based position in `ScreenManager.screens`.
         case number(Int)
         case name(String)
     }
 
     let action: Action
-    /// nil = every display.
     let display: Display?
 
     init(action: Action, display: Display?) {

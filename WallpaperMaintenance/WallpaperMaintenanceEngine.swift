@@ -11,7 +11,6 @@ struct WallpaperMaintenanceEngine: Sendable {
     var run: @Sendable (String, [String]) throws -> Run = WallpaperMaintenanceProcess.run
     private static let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
     static let pluginkit = "/usr/bin/pluginkit"
-    /// The only extensions the helper reports on or re-enables; callers cannot name another.
     private static let extensionIDs = ["com.loomscreen": "com.loomscreen.wallpaper", "com.loomscreen.pro": "com.loomscreen.pro.wallpaper"]
 
     func inspect() throws -> Report {
@@ -146,8 +145,6 @@ enum WallpaperMaintenanceProcess {
         }
         let reader = try FileHandle(forReadingFrom: outputURL)
         defer { try? reader.close() }
-        // Only `inspect` reads `output`: pluginkit's single-identifier listing is kept whole, every other command
-        // keeps just lsregister's registration lines.
         guard executable == WallpaperMaintenanceEngine.pluginkit else {
             return try .init(code: process.terminationStatus, output: SystemWallpaperRegistrationPolicy.registrationText(from: reader))
         }
