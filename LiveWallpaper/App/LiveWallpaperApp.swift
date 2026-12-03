@@ -339,6 +339,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         consumePendingReopen(showSettingsOnLaunch: startupPlan.showSettingsOnLaunch)
+        pendingURLCommands.forEach(manager.perform)
+        pendingURLCommands = []
         if startupPlan.skipsWallpaperRestore {
             lifecycle.schedule { [weak self] in
                 self?.presentWallpapersNotRestoredAlert()
@@ -472,6 +474,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showSettings()
         }
         return false
+    }
+
+    /// Commands from the URL that launched the app arrive before `screenManager` exists.
+    private var pendingURLCommands: [WallpaperURLCommand] = []
+
+    func application(_: NSApplication, open urls: [URL]) {
+        let commands = urls.compactMap(WallpaperURLCommand.init(url:))
+        guard let screenManager else {
+            pendingURLCommands += commands
+            return
+        }
+        commands.forEach(screenManager.perform)
     }
 
     func consumePendingReopen(showSettingsOnLaunch: Bool) {
