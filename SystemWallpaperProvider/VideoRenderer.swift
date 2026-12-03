@@ -55,6 +55,14 @@ final class VideoRenderer: @unchecked Sendable {
     private var deepPauseResumePosition: CMTime = .zero
     private var decoderLossObserver: (any NSObjectProtocol)?
     private var decodeFailureObserver: (any NSObjectProtocol)?
+    /// Retries spent since a retried pipeline last showed a new frame.
+    private var decodeRetryCount = 0
+    private var decodeRetryWork: DispatchWorkItem?
+    private var retryInFlight = false
+    /// The frame on screen when the last retry rebuilt the pipeline; nil = nothing was displayed.
+    private var retryBaselineFrame: IOSurfaceID?
+    private let scheduleRetry: @Sendable (DispatchQueue, TimeInterval, DispatchWorkItem) -> Void
+    private static let maxDecodeRetries = 5
 
     var layer: CALayer { displayLayer }
 
@@ -68,7 +76,10 @@ final class VideoRenderer: @unchecked Sendable {
         }
     }
 
-    init() {
+    init(scheduleRetry: @escaping @Sendable (DispatchQueue, TimeInterval, DispatchWorkItem) -> Void = { queue, delay, work in
+        queue.asyncAfter(deadline: .now() + delay, execute: work)
+    }) {
+        self.scheduleRetry = scheduleRetry
         let prepared = Self.makeLayer()
         displayLayer = prepared.layer
         renderer = prepared.renderer
@@ -109,9 +120,53 @@ final class VideoRenderer: @unchecked Sendable {
                 guard let self, requestGeneration == generation,
                       sourceURL != nil, !isDeepPaused,
                       !renderer.requiresFlushToResumeDecoding else { return }
-                reportFailure("video.decoderFailed")
+                handleDecodeFailure()
             }
         }
+    }
+
+    /// Retries after 0.5·2^n s; the failure after `maxDecodeRetries` spent retries is terminal.
+    private func handleDecodeFailure() {
+        guard !failureReported, decodeRetryWork == nil else { return }
+        if retryInFlight, let displayed = displayedSurfaceID, displayed != retryBaselineFrame {
+            decodeRetryCount = 0
+        }
+        retryInFlight = false
+        retryBaselineFrame = nil
+        guard decodeRetryCount < Self.maxDecodeRetries else {
+            reportFailure("video.decoderFailed")
+            return
+        }
+        let delay = 0.5 * pow(2, Double(decodeRetryCount))
+        decodeRetryCount += 1
+        renderer.stopRequestingMediaData()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            decodeRetryWork = nil
+            guard !isDeepPaused, sourceURL != nil else { return }
+            retryInFlight = true
+            retryBaselineFrame = displayedSurfaceID
+            renderer.flush()
+            rebuildPipelineAtClock()
+            wpxLog.info("decode failed — retry \(self.decodeRetryCount, privacy: .public) rebuilt the pipeline")
+        }
+        decodeRetryWork = work
+        scheduleRetry(queue, delay, work)
+    }
+
+    /// Each read returns a fresh buffer object, so frames are told apart by their backing surface.
+    private var displayedSurfaceID: IOSurfaceID? {
+        renderer.displayedPixelBuffer()
+            .flatMap { CVPixelBufferGetIOSurface($0)?.takeUnretainedValue() }
+            .map { IOSurfaceGetID($0) }
+    }
+
+    private func cancelDecodeRetry() {
+        decodeRetryWork?.cancel()
+        decodeRetryWork = nil
+        decodeRetryCount = 0
+        retryInFlight = false
+        retryBaselineFrame = nil
     }
 
     private func handleDecoderLoss() {
@@ -119,21 +174,24 @@ final class VideoRenderer: @unchecked Sendable {
             guard let self, sourceURL != nil, !failureReported,
                   renderer.requiresFlushToResumeDecoding else { return }
             renderer.flush()
-            // A flush resets decoder state, so the next buffer has to be a sync
-            // sample (AVSampleBufferVideoRenderer.h:140). Reopening the reader
-            // at the clock's in-asset position gives one: AVAssetReader backs a
-            // non-zero `timeRange.start` up to the preceding sync sample
-            // (measured 2026-08-29). A deep-paused renderer has no pipeline to
-            // rebuild — its resume already opens a fresh reader.
-            guard !isDeepPaused, let sourceURL else { return }
-            renderer.stopRequestingMediaData()
-            reader?.cancelReading()
-            reader = nil
-            output = nil
-            let inAsset = CMTimeSubtract(timebase.map { CMTimebaseGetTime($0) } ?? .zero, ptsOffset)
-            openReader(url: sourceURL, from: CMTimeCompare(inAsset, .zero) > 0 ? inAsset : .zero)
+            // A deep-paused renderer has no pipeline to rebuild — its resume already opens a fresh reader.
+            guard !isDeepPaused else { return }
+            rebuildPipelineAtClock()
             wpxLog.info("decoder reclaimed — flushed and rebuilt the pipeline")
         }
+    }
+
+    /// Callers flush first. A flush resets decoder state, so the next buffer has
+    /// to be a sync sample (AVSampleBufferVideoRenderer.h:140); AVAssetReader backs
+    /// a non-zero `timeRange.start` up to the preceding sync sample.
+    private func rebuildPipelineAtClock() {
+        guard let sourceURL else { return }
+        renderer.stopRequestingMediaData()
+        reader?.cancelReading()
+        reader = nil
+        output = nil
+        let inAsset = CMTimeSubtract(timebase.map { CMTimebaseGetTime($0) } ?? .zero, ptsOffset)
+        openReader(url: sourceURL, from: CMTimeCompare(inAsset, .zero) > 0 ? inAsset : .zero)
     }
 
     /// The three objects leave the main actor exactly once, into the single
@@ -284,6 +342,7 @@ final class VideoRenderer: @unchecked Sendable {
             reader = nil
             output = nil
             cancelDeepPauseTimer()
+            cancelDecodeRetry()
             // A still-running ease from the previous video must not keep
             // steering the new video's clock.
             cancelRamp()
@@ -402,7 +461,7 @@ final class VideoRenderer: @unchecked Sendable {
         guard status == .failed else { return true }
         // Decoder reclaim also reads `.failed`; `handleDecoderLoss` rebuilds it and is skipped once the latch is set.
         if !requiresFlush {
-            reportFailure("video.decoderFailed")
+            handleDecodeFailure()
         }
         return false
     }
@@ -612,6 +671,7 @@ final class VideoRenderer: @unchecked Sendable {
         firstFrameHandler = nil
         cancelRamp()
         cancelDeepPauseTimer()
+        cancelDecodeRetry()
         renderer.stopRequestingMediaData()
         reader?.cancelReading()
         reader = nil

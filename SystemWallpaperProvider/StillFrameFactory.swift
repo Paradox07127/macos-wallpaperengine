@@ -17,8 +17,7 @@ enum StillFrameFactory {
     /// AVAssetImageGenerator inside the appex, which starves the playback
     /// decoder (contract §5).
     static func makeSampleBuffer(imageURL: URL, size: CGSize) -> CMSampleBuffer? {
-        guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        guard let image = decodeImage(at: imageURL, maxPixelSize: fillLongEdge(of: imageURL, filling: size)) else { return nil }
         return makeSampleBuffer(size: size) { context, width, height in
             // Fill first: the poster is 16:9 and the display may not be, and an
             // unpainted margin would show the uninitialised surface again.
@@ -34,6 +33,29 @@ enum StillFrameFactory {
                 height: drawHeight
             ))
         }
+    }
+
+    /// Long edge the image needs so an aspect-fill draw into `size` is never upscaled; a 16:9 poster on 16:10 is wider than `size`.
+    private static func fillLongEdge(of url: URL, filling size: CGSize) -> Int {
+        let fallback = max(2, Int(size.width), Int(size.height))
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
+              let height = properties[kCGImagePropertyPixelHeight] as? CGFloat,
+              width > 0, height > 0 else { return fallback }
+        let scale = max(size.width / width, size.height / height)
+        return max(fallback, Int((max(width, height) * scale).rounded(.up)))
+    }
+
+    /// Decodes with the long edge at most `maxPixelSize` and never above 4096; smaller images are not upscaled.
+    static func decodeImage(at url: URL, maxPixelSize: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: min(maxPixelSize, 4096),
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
     static func makeSampleBuffer(color: CGColor, size: CGSize) -> CMSampleBuffer? {
@@ -115,8 +137,7 @@ enum StillFrameFactory {
 /// next to every published video.
 enum SnapshotFactory {
     static func makeIOSurface(imageURL: URL) -> IOSurface? {
-        guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        guard let image = StillFrameFactory.decodeImage(at: imageURL, maxPixelSize: 4096) else { return nil }
         return makeIOSurface(image: image)
     }
 

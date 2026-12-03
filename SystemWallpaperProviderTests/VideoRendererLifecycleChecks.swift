@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import os.log
 
 let wpxLog = Logger(subsystem: "com.loomscreen.audit", category: "video")
@@ -12,10 +13,36 @@ extension VideoRenderer {
                 failureHandler = callback
                 failureReported = false
                 didSignalFirstFrame = true
+                // Retries exhausted, so the next decode failure is terminal.
+                decodeRetryCount = Self.maxDecodeRetries
                 observeDecodeFailures(generation: requestGeneration)
                 continuation.resume()
             }
         }
+    }
+
+    /// Arms playback as if a retry had just rebuilt the pipeline, with the current frame or nothing as the baseline.
+    func fixtureArmRetry(retriesSpent: Int, baselineIsDisplayedFrame: Bool, url: URL) async {
+        await withCheckedContinuation { continuation in
+            queue.async { [self] in
+                check(displayedSurfaceID != nil, "fixture needs a displayed frame")
+                decodeRetryWork?.cancel()
+                decodeRetryWork = nil
+                requestGeneration &+= 1
+                sourceURL = url
+                failureReported = false
+                decodeRetryCount = retriesSpent
+                retryInFlight = true
+                retryBaselineFrame = baselineIsDisplayedFrame ? displayedSurfaceID : nil
+                observeDecodeFailures(generation: requestGeneration)
+                continuation.resume()
+            }
+        }
+    }
+
+    func fixtureRun(_ work: DispatchWorkItem) async {
+        queue.async(execute: work)
+        await fixtureDrain()
     }
 
     /// Returns whether the pump continues and whether the terminal latch is now set.
@@ -116,13 +143,77 @@ final class FailureLog: @unchecked Sendable { // NSLock protects the cross-queue
     var count: Int {
         lock.withLock { entries.count }
     }
+
+    var codes: [String] {
+        lock.withLock { entries }
+    }
+}
+
+final class RetrySchedule: @unchecked Sendable { // NSLock protects the cross-queue schedule log.
+    private let lock = NSLock()
+    private var entries: [(delay: TimeInterval, work: DispatchWorkItem)] = []
+    func record(_ delay: TimeInterval, _ work: DispatchWorkItem) {
+        lock.withLock { entries.append((delay, work)) }
+    }
+
+    var delays: [TimeInterval] {
+        lock.withLock { entries.map(\.delay) }
+    }
+
+    var last: DispatchWorkItem? {
+        lock.withLock { entries.last?.work }
+    }
 }
 
 private func check(_ condition: Bool, _ message: String) {
     guard condition else { print("FAIL: \(message)"); exit(1) }
 }
 
+private func writeFixtureMovie(to url: URL) async {
+    let writer: AVAssetWriter
+    do {
+        writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+    } catch {
+        check(false, "fixture movie writer unavailable: \(error)")
+        return
+    }
+    let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+        AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64,
+    ])
+    let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
+    writer.add(input)
+    check(writer.startWriting(), "fixture movie writer did not start")
+    writer.startSession(atSourceTime: .zero)
+    for frame in 0 ..< 30 {
+        while !input.isReadyForMoreMediaData {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        check(adaptor.append(colorPixelBuffer(red: frame.isMultiple(of: 2)), withPresentationTime: CMTime(value: Int64(frame), timescale: 30)),
+              "fixture movie frame was not appended")
+    }
+    input.markAsFinished()
+    await writer.finishWriting()
+    check(writer.status == .completed, "fixture movie did not finish writing")
+}
+
+private func writeFixturePoster(to url: URL, width: Int, height: Int) {
+    let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    context?.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 1))
+    context?.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    guard let image = context?.makeImage(),
+          let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else {
+        check(false, "could not build the fixture poster"); return
+    }
+    CGImageDestinationAddImage(destination, image, nil)
+    check(CGImageDestinationFinalize(destination), "fixture poster was not written")
+}
+
 private func colorFrame(red: Bool) -> CVReadOnlyPixelBuffer {
+    CVReadOnlyPixelBuffer(unsafeBuffer: colorPixelBuffer(red: red))
+}
+
+private func colorPixelBuffer(red: Bool) -> CVPixelBuffer {
     var buffer: CVPixelBuffer?
     let attributes: [CFString: Any] = [kCVPixelBufferIOSurfacePropertiesKey: [:]]
     check(CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_32BGRA, attributes as CFDictionary, &buffer) == kCVReturnSuccess,
@@ -140,7 +231,7 @@ private func colorFrame(red: Bool) -> CVReadOnlyPixelBuffer {
         }
     }
     CVPixelBufferUnlockBaseAddress(pixel, [])
-    return CVReadOnlyPixelBuffer(unsafeBuffer: pixel)
+    return pixel
 }
 
 private func snapshotIsRed(_ surface: IOSurface) -> Bool {
@@ -152,7 +243,8 @@ private func snapshotIsRed(_ surface: IOSurface) -> Bool {
 
 @main struct Probe {
     @MainActor static func main() async {
-        let video = VideoRenderer()
+        let resetSchedule = RetrySchedule()
+        let video = VideoRenderer { _, delay, work in resetSchedule.record(delay, work) }
         let log = FailureLog()
         await video.fixtureArm { log.record($0) }
         video.fixtureNotify()
@@ -208,6 +300,65 @@ private func snapshotIsRed(_ surface: IOSurface) -> Bool {
         let releasedWhilePlaying = await resumed.fixtureDeepPauseWhilePlaying()
         check(!releasedWhilePlaying, "a decoder release fired during playback and froze the frame")
         resumed.stopSync()
+
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("loomscreen-renderer-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let movieURL = scratch.appendingPathComponent("retry.mov")
+        await writeFixtureMovie(to: movieURL)
+        let schedule = RetrySchedule()
+        let retrying = VideoRenderer { _, delay, work in schedule.record(delay, work) }
+        let retryLog = FailureLog()
+        retrying.start(url: movieURL, initialRate: 0, onFailure: { retryLog.record($0) })
+        await retrying.fixtureDrain()
+        let backoff: [TimeInterval] = [0.5, 1, 2, 4, 8]
+        for attempt in backoff.indices {
+            // A burst of failures from one pipeline spends one retry.
+            retrying.fixtureNotify()
+            retrying.fixtureNotify()
+            await retrying.fixtureDrain()
+            check(schedule.delays == Array(backoff.prefix(attempt + 1)), "decode retry \(attempt) scheduled \(schedule.delays)")
+            check(retryLog.count == 0, "a decode failure with retries left was reported as \(retryLog.codes)")
+            guard let work = schedule.last else { check(false, "no decode retry was scheduled"); return }
+            await retrying.fixtureRun(work)
+        }
+        retrying.fixtureNotify()
+        await retrying.fixtureDrain()
+        check(schedule.delays == backoff, "a sixth decode retry was scheduled")
+        check(retryLog.codes == ["video.decoderFailed"], "exhausted decode retries reported \(retryLog.codes)")
+        retrying.stopSync()
+
+        let cancelSchedule = RetrySchedule()
+        let cancelling = VideoRenderer { _, delay, work in cancelSchedule.record(delay, work) }
+        cancelling.start(url: movieURL, initialRate: 0)
+        await cancelling.fixtureDrain()
+        cancelling.fixtureNotify()
+        await cancelling.fixtureDrain()
+        guard let beforeTeardown = cancelSchedule.last else { check(false, "no decode retry before teardown"); return }
+        cancelling.stopSync()
+        check(beforeTeardown.isCancelled, "teardown left a decode retry pending")
+        cancelling.start(url: movieURL, initialRate: 0)
+        await cancelling.fixtureDrain()
+        cancelling.fixtureNotify()
+        await cancelling.fixtureDrain()
+        guard let beforeSwitch = cancelSchedule.last, beforeSwitch !== beforeTeardown else {
+            check(false, "no decode retry before the content switch"); return
+        }
+        check(cancelSchedule.delays == [0.5, 0.5], "a new start inherited spent decode retries: \(cancelSchedule.delays)")
+        cancelling.start(url: movieURL, initialRate: 0)
+        await cancelling.fixtureDrain()
+        check(beforeSwitch.isCancelled, "switching content left the previous decode retry pending")
+        cancelling.stopSync()
+
+        let posterURL = scratch.appendingPathComponent("poster.png")
+        writeFixturePoster(to: posterURL, width: 6000, height: 3375)
+        let fitted = StillFrameFactory.decodeImage(at: posterURL, maxPixelSize: 1920)
+        check(fitted.map { max($0.width, $0.height) <= 1920 } == true, "poster decoded above the target surface size")
+        let capped = SnapshotFactory.makeIOSurface(imageURL: posterURL)
+        check(capped.map { max($0.width, $0.height) <= 4096 } == true, "poster snapshot decoded above the 4096 cap")
+        let cappedForHugeTarget = StillFrameFactory.decodeImage(at: posterURL, maxPixelSize: 8000)
+        check(cappedForHugeTarget.map { max($0.width, $0.height) <= 4096 } == true, "poster decoded above the 4096 cap")
+
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.accessory)
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 64, height: 64), styleMask: .borderless, backing: .buffered, defer: false)
@@ -235,6 +386,14 @@ private func snapshotIsRed(_ surface: IOSurface) -> Bool {
         await video.fixtureDrain()
         guard let unchanged = video.snapshot() else { check(false, "stale frame discarded the displayed snapshot"); return }
         check(snapshotIsRed(unchanged), "a stale scene task replaced the displayed frame")
-        print("PASS: 18 controlled VideoRenderer lifecycle assertions, including raw scene presentation and snapshots")
+        await video.fixtureArmRetry(retriesSpent: 3, baselineIsDisplayedFrame: true, url: movieURL)
+        video.fixtureNotify()
+        await video.fixtureDrain()
+        check(resetSchedule.delays == [4], "a retry that showed no new frame changed the backoff: \(resetSchedule.delays)")
+        await video.fixtureArmRetry(retriesSpent: 3, baselineIsDisplayedFrame: false, url: movieURL)
+        video.fixtureNotify()
+        await video.fixtureDrain()
+        check(resetSchedule.delays == [4, 0.5], "a retry that showed a new frame kept its spent attempts: \(resetSchedule.delays)")
+        print("PASS: controlled VideoRenderer lifecycle, decode retry and poster size assertions")
     }
 }
