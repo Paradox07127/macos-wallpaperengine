@@ -475,7 +475,7 @@ final class WPEParityFrameRenderer {
             let steps = planner.layerSprites(id)
             guard !steps.isEmpty else { return nil }
             return instance.textureAnimations[id, default: WPEParityTextureAnimation()].perform(
-                command, value: value, shared: WPEParityFrameDrawPlan.sharedSprite(steps, at: instance.clock.time),
+                command, value: value, shared: instance.spriteClocks.position(steps, at: instance.clock.time),
                 durations: steps.map { Float($0.duration) }
             )
         }
@@ -1091,6 +1091,7 @@ final class WPEParityFrameRenderer {
         let live = layersMoved ? layers : nil
         let variant = instance.frameIndex % graphs.executors.count
         instance.frameIndex += 1
+        instance.spriteClocks.tick = instance.frameIndex
         let dropped = droppedParticleBatches
         defer {
             videos.finishFrame()
@@ -1217,7 +1218,8 @@ final class WPEParityFrameRenderer {
                                                     guard let operation = graphs.particleDraws[batch.key], let plan = draws[operation] else { continue }
                                                     if let provided = try plan.makeParticleDraw(batch, frame: uniforms, camera: renderCamera, variant: variant,
                                                                                                 textures: textures, arena: arena, textureSlots: &instance.textureSlots,
-                                                                                                renderVars: &instance.renderVars, particles: &instance.particles, layers: live,
+                                                                                                renderVars: &instance.renderVars, particles: &instance.particles,
+                                                                                                spriteClocks: instance.spriteClocks, layers: live,
                                                                                                 mediaTexture: { croppedMediaTexture($0, aspect: $1) },
                                                                                                 userShortcutTexture: { videos.userTexture(for: $0) ?? shortcutIcons?.texture(for: $0) }) {
                                                         // Encode argument tables before the next batch reserves any vertex bytes.
@@ -1242,7 +1244,8 @@ final class WPEParityFrameRenderer {
                                                 let color = drawColor(frameDraw, plan: plan)
                                                 let provided = try plan.makeDraw(frame: uniforms, camera: renderCamera, variant: variant, textures: textures,
                                                                                  textureSlots: &instance.textureSlots, puppets: instance.puppets,
-                                                                                 textureAnimations: instance.textureAnimations, layers: live,
+                                                                                 textureAnimations: instance.textureAnimations,
+                                                                                 spriteClocks: instance.spriteClocks, layers: live,
                                                                                  constants: fade ? fadeConstants : postConstants[operation] ?? materialConstants(operation, plan),
                                                                                  layerColor: color == plan.layerColor?.loaded ? nil : color,
                                                                                  renderVar0: plan.clipMaskInverted == nil ? nil : instance.renderVars.rv0,
@@ -1336,6 +1339,7 @@ final class WPEParitySceneInstance {
     var pushedAnimationLayerFields: [WPEParitySceneState.ScriptFieldKey: WPEParitySceneState.ScriptValue]
     /// Script texture animation of each image layer that asked for one, keyed by object id.
     var textureAnimations: [String: WPEParityTextureAnimation]
+    let spriteClocks = WPEParityFrameDrawPlan.SpriteClocks()
     var particles: WPEParityParticleFrame
     var sceneRNG: WPEParityMT19937
     var cameraQueues: [String: WPEParityCameraQueue]
@@ -1403,7 +1407,7 @@ final class WPEParitySceneInstance {
     }
 
     func copy() -> WPEParitySceneInstance {
-        WPEParitySceneInstance(
+        let copy = WPEParitySceneInstance(
             clock: clock, pointer: pointer, parallax: parallax, cameraPaths: cameraPaths, cameraPose: cameraPose,
             activeCameraID: activeCameraID, audio: audio, textureSlots: textureSlots, renderVars: renderVars,
             puppets: puppets, pushedAnimationLayerFields: pushedAnimationLayerFields,
@@ -1414,6 +1418,8 @@ final class WPEParitySceneInstance {
             seenSoundBoundsFields: seenSoundBoundsFields, seenScriptLighting: seenScriptLighting,
             seenScriptBloom: seenScriptBloom, bloom: bloom
         )
+        copy.spriteClocks.cursors = spriteClocks.cursors
+        return copy
     }
 }
 #endif

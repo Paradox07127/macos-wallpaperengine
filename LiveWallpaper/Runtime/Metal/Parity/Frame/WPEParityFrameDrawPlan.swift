@@ -151,12 +151,13 @@ struct WPEParityFrameDrawPlan {
 
     /// `textureSlots` holds the last TEXS rotation and translation written to each slot, across draws and frames.
     /// `puppets` holds this frame's bone animator of each skinned puppet layer, `textureAnimations` each image
-    /// layer's script sprite state. `constants` replaces the planned ones; a `layerColor` overrides g_Color4,
+    /// layer's script sprite state, `spriteClocks` the renderer's shared sheet playback. `constants` replaces the planned ones; a `layerColor` overrides g_Color4,
     /// g_Color and g_Alpha. Mesh draws only.
     func makeDraw(frame: WPEParityUniformFrame, camera: WPEParityCamera? = nil, variant: Int,
                   textures table: [WPEResourceID: MTLTexture], textureSlots: inout [String: WPECBufferValue],
                   puppets: [String: WPEParityPuppetAnimator],
                   textureAnimations: [String: WPEParityTextureAnimation] = [:],
+                  spriteClocks: SpriteClocks = SpriteClocks(),
                   layers: WPEParityLayerTransformSet? = nil,
                   constants: [WPEHLSLStage: [String: WPECBufferValue]]? = nil,
                   layerColor: SIMD4<Float>? = nil, renderVar0: SIMD4<Float>? = nil,
@@ -184,7 +185,8 @@ struct WPEParityFrameDrawPlan {
                                   uniforms: frameUniforms(parallax: frame.parallax.smoothed, camera: camera,
                                                           layers: layers),
                                   variant: variant, table: table, textureSlots: &textureSlots, puppets: puppets,
-                                  textureAnimations: textureAnimations, constants: constants ?? self.constants,
+                                  textureAnimations: textureAnimations, spriteClocks: spriteClocks,
+                                  constants: constants ?? self.constants,
                                   replacementTextures: replacements)
         if let textRenderVarState, textRenderVars != nil {
             for (index, value) in [textRenderVarState.rv0, textRenderVarState.rv1,
@@ -232,7 +234,7 @@ struct WPEParityFrameDrawPlan {
                           frame: WPEParityUniformFrame, camera: WPEParityCamera, variant: Int,
                           textures table: [WPEResourceID: MTLTexture], arena: WPEParityFrameArena.Frame,
                           textureSlots: inout [String: WPECBufferValue], renderVars: inout WPEParityRenderVarState,
-                          particles: inout WPEParityParticleFrame,
+                          particles: inout WPEParityParticleFrame, spriteClocks: SpriteClocks,
                           layers live: WPEParityLayerTransformSet? = nil,
                           mediaTexture: (WPEMediaSystemTexture, Float?) -> MTLTexture? = { _, _ in nil },
                           userShortcutTexture: (WPEUserImageSlot) -> MTLTexture? = { _ in nil }) throws -> WPEParityDraw? {
@@ -272,7 +274,8 @@ struct WPEParityFrameDrawPlan {
             return nil
         }
         let state = try drawState(frame: frame, uniforms: uniforms, variant: variant, table: table,
-                                  textureSlots: &textureSlots, puppets: [:], textureAnimations: [:], constants: constants,
+                                  textureSlots: &textureSlots, puppets: [:], textureAnimations: [:],
+                                  spriteClocks: spriteClocks, constants: constants,
                                   engineExtras: orientation, replacementTextures: replacements)
         // RV1 (SPRITESHEET only), then the entry's partial RV0.
         if let renderVar1 = particle.renderVar1 {
@@ -307,7 +310,7 @@ struct WPEParityFrameDrawPlan {
     private func drawState(frame: WPEParityUniformFrame, uniforms: WPEParityUniformDraw, variant: Int,
                            table: [WPEResourceID: MTLTexture], textureSlots: inout [String: WPECBufferValue],
                            puppets: [String: WPEParityPuppetAnimator],
-                           textureAnimations: [String: WPEParityTextureAnimation],
+                           textureAnimations: [String: WPEParityTextureAnimation], spriteClocks: SpriteClocks,
                            constants: [WPEHLSLStage: [String: WPECBufferValue]],
                            engineExtras: [String: WPECBufferValue] = [:],
                            replacementTextures: [Int: MTLTexture])
@@ -339,10 +342,12 @@ struct WPEParityFrameDrawPlan {
             }
         }
         for (slot, steps) in sprites where slot < uniforms.textures.count && systemTextures["g_Texture\(slot)"] == nil {
-            let step = if let own, case let .resource(id)? = textures[variant]["g_Texture\(slot)"], id == own.image {
+            let step: SpriteStep? = if let own, case let .resource(id)? = textures[variant]["g_Texture\(slot)"], id == own.image {
                 steps.indices.contains(own.frame) ? steps[own.frame] : steps.first
+            } else if !steps.isEmpty {
+                steps[spriteClocks.frame(of: steps, dt: frame.clock.frametime, at: frame.clock.time)]
             } else {
-                Self.sprite(steps, at: frame.clock.time)
+                nil
             }
             uniforms.textures[slot]?.spriteFrame = step?.frame
             spriteTextures["g_Texture\(slot)"] = step?.texture
@@ -397,8 +402,48 @@ struct WPEParityFrameDrawPlan {
     private static let meshStages: [WPEHLSLStage] = [.vertex, .fragment]
     private static let geometryStages: [WPEHLSLStage] = [.vertex, .geometry, .fragment]
 
-    private static func sprite(_ steps: [SpriteStep], at time: Double) -> SpriteStep? {
-        steps.isEmpty ? nil : steps[sharedSprite(steps, at: time).frame]
+    /// The shared TEXS playback of each sprite sheet, which every draw binding the sheet reads; keyed by the sheet's
+    /// first frame texture.
+    final class SpriteClocks {
+        struct Cursor {
+            var frame: Int
+            var time: Float
+            var tick: Int
+        }
+
+        /// The engine frame draws are being made for.
+        var tick = 0
+        var cursors: [ObjectIdentifier: Cursor] = [:]
+
+        /// Where scripts read the sheet; one no draw has bound yet reports its position at `time`.
+        func position(_ steps: [SpriteStep], at time: Double) -> (frame: Int, time: Float) {
+            guard let first = steps.first, let cursor = cursors[ObjectIdentifier(first.texture)] else {
+                return WPEParityFrameDrawPlan.sharedSprite(steps, at: time)
+            }
+            return (cursor.frame, cursor.time)
+        }
+
+        /// The frame of non-empty `steps` this tick shows. Like WPE's sprite branch at 0x14015b490, only a sheet's first use in a tick adds
+        /// `dt`, steps at most one frame and clamps the carried time to the next frame's duration.
+        func frame(of steps: [SpriteStep], dt: Float, at time: Double) -> Int {
+            let key = ObjectIdentifier(steps[0].texture)
+            // A freed texture's identifier can come back on another sheet, so an out-of-range cursor restarts.
+            guard var cursor = cursors[key], steps.indices.contains(cursor.frame) else {
+                let start = WPEParityFrameDrawPlan.sharedSprite(steps, at: time)
+                cursors[key] = Cursor(frame: start.frame, time: start.time, tick: tick)
+                return start.frame
+            }
+            guard cursor.tick != tick else { return cursor.frame }
+            cursor.tick = tick
+            cursor.time += dt
+            let current = Float(steps[cursor.frame].duration)
+            if cursor.time >= current {
+                cursor.frame = (cursor.frame + 1) % steps.count
+                cursor.time = min(cursor.time - current, Float(steps[cursor.frame].duration))
+            }
+            cursors[key] = cursor
+            return cursor.frame
+        }
     }
 
     /// The frame showing at `time`, looping over the whole sequence, and the seconds into it.

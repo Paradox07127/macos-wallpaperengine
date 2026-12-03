@@ -230,8 +230,8 @@ struct WPETexDecoder: Sendable {
             let sourceIndex = parsed.bitmap.frames.indices.contains(requestedID)
                 ? requestedID
                 : min(descriptor.fallbackIndex, max(parsed.bitmap.frames.count - 1, 0))
-            let frameTime = frameInfo?.frameTime ?? 0
-            let duration = frameTime > 0 ? frameTime : defaultDuration
+            // 14015a590 keeps a TEXS zero as is; only frames without TEXS get the default cadence.
+            let duration = frameInfo?.frameTime ?? defaultDuration
             let frameMipmaps = try mipmaps(for: sourceIndex)
             let sourceWidth = frameMipmaps.first?.width ?? info.width
             let sourceHeight = frameMipmaps.first?.height ?? info.height
@@ -836,11 +836,7 @@ struct WPETexDecoder: Sendable {
                 : min(descriptor.fallbackIndex, max(parsed.bitmap.frames.count - 1, 0))
             let mipmaps = try atlas(for: sourceIndex)
             guard let mip = mipmaps.first else { throw WPETexDecodeError.missingBitmapBlock }
-            let duration: TimeInterval = if let frameInfo = descriptor.frameInfo, frameInfo.frameTime > 0 {
-                frameInfo.frameTime
-            } else {
-                defaultDuration
-            }
+            let duration = descriptor.frameInfo?.frameTime ?? defaultDuration
             let subRect = descriptor.frameInfo?.subRect(
                 textureWidth: mip.width,
                 textureHeight: mip.height
