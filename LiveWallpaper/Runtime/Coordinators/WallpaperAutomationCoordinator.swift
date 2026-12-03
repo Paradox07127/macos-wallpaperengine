@@ -216,8 +216,10 @@ final class WallpaperAutomationCoordinator {
             }
 
             while !Task.isCancelled {
+                let secondsIntoMinute = Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60)
+                let marginPastMinuteForSleepClockDrift = 0.5
                 do {
-                    try await Task.sleep(for: .seconds(60))
+                    try await Task.sleep(for: .seconds(60 - secondsIntoMinute + marginPastMinuteForSleepClockDrift))
                 } catch {
                     return
                 }
