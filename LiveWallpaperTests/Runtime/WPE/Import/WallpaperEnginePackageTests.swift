@@ -190,7 +190,7 @@ struct WallpaperEnginePackageTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let url = root.appendingPathComponent("scene.pkg")
-        let payload = [UInt8](repeating: 0x5a, count: 256)
+        let payload = [UInt8](repeating: 0x5A, count: 256)
         try makePackage(entries: [EntrySpec("a.x0", payload)] + (1 ... 4).map {
             EntrySpec("a.x\($0)", [], offset: 0, dataSize: UInt32(payload.count))
         }).write(to: url)
