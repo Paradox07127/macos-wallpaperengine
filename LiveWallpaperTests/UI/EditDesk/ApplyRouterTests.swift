@@ -10,6 +10,20 @@ struct ApplyRouterTests {
     private let manager = ConfirmingWallpaperApplying()
     private let bookmarks = BookmarkStore(persistence: ApplyBookmarkPersistence())
 
+    @Test("An installed Application or unknown-type item is refused before activation, whatever location it records")
+    func installedExecutableIsNotActivated() async {
+        let router = ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true, confirmationTimeout: .seconds(1))
+        for type: WPEType in [.application, .unknown] {
+            let origin = WPEOrigin(
+                workshopID: "42", title: "Exe", originalType: type, sourceFolderBookmark: Data(),
+                cacheRelativePath: "42", previewFileName: nil
+            )
+            let report = await router.apply(.installedWorkshop(WPEHistoryEntry(origin: origin, importedAt: Date())), to: manager.screen)
+            #expect(report.outcome == .failed(.sceneProjectUnsupported), "\(type)")
+        }
+        #expect(manager.calls.isEmpty, "the router activated an executable")
+    }
+
     private func router(sceneCapable: Bool = true) -> ApplyRouter {
         ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: sceneCapable)
     }

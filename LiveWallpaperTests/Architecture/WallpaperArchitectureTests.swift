@@ -11,6 +11,15 @@ import WebKit
 
 @Suite("AppRuntimeOptions")
 struct AppRuntimeOptionsTests {
+    @Test("A crash-recovery launch starts no automation")
+    func crashRecoveryLaunchStartsNoAutomation() {
+        let options = AppRuntimeOptions(arguments: ["LiveWallpaper"], environment: [:], isXCTestLoaded: false)
+
+        #expect(AppStartupPlan(runtimeOptions: options).screenManagerOptions.startAutomation == true)
+        let recovery = AppStartupPlan(runtimeOptions: options, skipsWallpaperRestore: true)
+        #expect(recovery.screenManagerOptions.restoreSavedWallpapers == false)
+        #expect(recovery.screenManagerOptions.startAutomation == false)
+    }
     @Test("UI testing argument disables live wallpaper startup")
     func uiTestingArgumentDisablesLiveWallpaperStartup() {
         let options = AppRuntimeOptions(

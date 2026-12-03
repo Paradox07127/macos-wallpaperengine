@@ -255,4 +255,35 @@ final class WPEShaderFrontendRuleTests: XCTestCase {
         XCTAssertNil(WPEHLSLRewriter.pruningVertexInputs(hlsl, unusedSemantics: ["BLENDINDICES0"]))
         XCTAssertNil(WPEHLSLRewriter.pruningVertexInputs(hlsl, unusedSemantics: []))
     }
+
+    func testIncludePastSixtyFourLevelsIsNotExpanded() {
+        var files: [String: String] = [:]
+        for level in 1 ... 65 {
+            files["shaders/a\(level).h"] = "#include \"a\(level + 1).h\"\nlevel\(level);\n"
+        }
+        var included = Set<[UInt8]>()
+        let loaded = text(WPEShaderLoader(sources: MemorySources(files: files)).load(Array("#include \"a1.h\"\n".utf8), included: &included))
+        XCTAssertTrue(loaded.contains("level64;"))
+        XCTAssertFalse(loaded.contains("level65;"), "an unbounded include chain would overflow the native stack")
+    }
+
+    func testLightCountsPastTheArrayLengthLimitThrowBeforeGenerating() {
+        func lighting(_ counts: [String: String]) throws -> String {
+            let names = [
+                "LIGHTS_POINT", "LIGHTS_SPOT", "LIGHTS_TUBE", "LIGHTS_DIRECTIONAL", "LIGHTS_SPOT_SHADOW_COOKIE",
+                "LIGHTS_SPOT_SHADOW", "LIGHTS_SPOT_COOKIE", "LIGHTS_DIRECTIONAL_SHADOW", "LIGHTS_POINT_SHADOW",
+            ]
+            let defines = names.map { "#define \($0) \(counts[$0] ?? "0")\n" }.joined()
+            return try preprocess("#define LIGHTING 1\n" + defines + "#require LightingV1\n")
+        }
+        XCTAssertThrowsError(try lighting(["LIGHTS_POINT": "65536"])) { error in
+            XCTAssertEqual(error as? WPEHLSLRewriteError, .arraySizeOutOfRange(name: "LIGHTS_POINT", size: 65536))
+        }
+        let overflowing = 4_611_686_018_427_387_904
+        XCTAssertThrowsError(try lighting(["LIGHTS_DIRECTIONAL_SHADOW": "\(overflowing)"])) { error in
+            XCTAssertEqual(
+                error as? WPEHLSLRewriteError, .arraySizeOutOfRange(name: "LIGHTS_DIRECTIONAL_SHADOW", size: overflowing)
+            )
+        }
+    }
 }

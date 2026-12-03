@@ -217,6 +217,14 @@ struct ConfigurationPorterTests {
 @Suite("ConfigurationPorter: bookmark import merge")
 @MainActor
 struct ConfigurationPorterBookmarkMergeTests {
+    @Test("The import confirmation names every remote website the backup opens")
+    func importConfirmationListsEveryRemoteHost() {
+        let hosts = (1 ... 7).map { "site\($0).example.com" }
+        let line = GeneralSettingsView.remoteWebsitesLine(hosts)
+        for host in hosts {
+            #expect(line.contains(host), "\(host) is missing from the confirmation")
+        }
+    }
     @Test("apply counts library marks only after merging them, and not when the unreadable archive refused them")
     func applySummaryLeavesOutRefusedLibraryMarks() throws {
         let source = try RepositoryRoot.source("LiveWallpaper/Infrastructure/Persistence/ConfigurationPorter+SettingsBridge.swift")

@@ -10,6 +10,16 @@ import UniformTypeIdentifiers
 
 @Suite("WPETexDecoder — container + texture payload")
 struct WPETexDecoderTests {
+    @Test("A raw volume deeper than 128 slices is rejected by the decoder itself")
+    func rawVolumeDepthCeiling() throws {
+        let deepest = try makeRawVolume(levels: [(1, 1, 128, Data(repeating: 1, count: 4 * 128))])
+        let payload = try WPETexDecoder().extractTexturePayload(data: deepest, allowRawVolume: true).get()
+        #expect(payload.mipmaps.map(\.depth) == [128])
+        let tooDeep = try makeRawVolume(levels: [(1, 1, 129, Data(repeating: 1, count: 4 * 129))])
+        #expect(throws: WPETexDecodeError.self) {
+            _ = try WPETexDecoder().extractTexturePayload(data: tooDeep, allowRawVolume: true).get()
+        }
+    }
     private static let officialFlag0x40Fixtures: [(name: String, tailBits: UInt32, sha256: String)] = [
         ("lutx32_daisy.tex", 0xFF30_B1C5, "28151a832fee1ffa0cc18c2081c49639ceaf82a7b60b3063e355fb12c75ae352"),
         ("neutral.tex", 0xFF55_55AA, "967ea45d38c40eda283d440bd80b914587c779ec6fbe1981e761d2443a68fa3b"),

@@ -5,6 +5,36 @@ import LiveWallpaperCore
 
 @Suite("Wallpaper Engine project custom properties")
 struct WallpaperEngineProjectPropertiesTests {
+    @Test("A UTF-16 manifest cannot hide a duplicate top-level key", arguments: [true, false])
+    func utf16DuplicateKeysAreRejected(withByteOrderMark: Bool) throws {
+        let folder = try makeProjectFolder(manifest: "")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let json = #"{"file":"index.html","type":"web","file":"other.html"}"#
+        let bom: [UInt8] = withByteOrderMark ? [0xFF, 0xFE] : []
+        let utf16LE = json.utf16.flatMap { [UInt8($0 & 0xFF), UInt8($0 >> 8)] }
+        try Data(bom + utf16LE).write(to: folder.appendingPathComponent("project.json"))
+
+        #expect(throws: WPEProjectError.self) { try WallpaperEngineProject.read(from: folder) }
+    }
+
+    @Test("A project.json over the 4 MiB cap is not read")
+    func oversizedManifestIsRejected() throws {
+        let padding = String(repeating: "a", count: 5 * 1024 * 1024)
+        let folder = try makeProjectFolder(manifest: #"{"file":"index.html","type":"web","description":"\#(padding)"}"#)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        #expect(throws: WPEProjectError.self) { try WallpaperEngineProject.read(from: folder) }
+    }
+
+    @Test("A URL-shaped entry file is an unsupported type, whatever the manifest declares", arguments: [
+        #"{"file":"https://example.com","type":"web"}"#, #"{"file":"HTTPS://Example.com/index.html"}"#,
+    ])
+    func remoteEntryFileIsUnsupported(manifest: String) throws {
+        let folder = try makeProjectFolder(manifest: manifest)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        #expect(try WallpaperEngineProject.read(from: folder).type == .unknown)
+    }
     @Test("Condition budget and unterminated strings fail without executing author code")
     func conditionBudgetAndMalformedLiteral() {
         for condition in [String(repeating: "true||", count: 10000) + "false",
