@@ -508,7 +508,9 @@ enum SteamCMDManagedInstaller {
         binaryPath: String,
         spawn: (String, [String], TimeInterval) -> (output: String, exitCode: Int32, timedOut: Bool)
     ) -> Result<Void, SteamCMDManagedInstallResult> {
-        let verify = spawn("/usr/bin/codesign", ["--verify", "--strict", binaryPath], 30)
+        // The requirement makes the certificate chain prove the team; the display output alone is forgeable.
+        let requirement = "anchor apple generic and certificate leaf[subject.OU] = \"\(SteamCMDBootstrapPackage.expectedTeamIdentifier)\""
+        let verify = spawn("/usr/bin/codesign", ["--verify", "--strict", "-R=\(requirement)", binaryPath], 30)
         guard SteamCMDCodeSignatureParser.signatureValid(
             verifyExitCode: verify.exitCode, timedOut: verify.timedOut
         ) else {

@@ -345,6 +345,64 @@ struct SteamCMDManagedInstallSignatureTests {
         }
         #expect(result.outcome == .signatureRejected)
     }
+
+    @Test("A team identifier smuggled into another display line is not read as the team")
+    func ignoresTeamIdentifierInsideOtherLines() {
+        let display = "Executable=/x/steamcmd\nIdentifier=TeamIdentifier=MXGJJ98X76\nFormat=Mach-O thin (arm64)\nTeamIdentifier=not set\n"
+        #expect(SteamCMDCodeSignatureParser.teamIdentifier(in: display) != "MXGJJ98X76")
+    }
+
+    @Test("Verification requires an Apple-anchored certificate issued to Valve's team")
+    func verifyCallCarriesTeamRequirement() {
+        var verifyArguments: [String] = []
+        _ = SteamCMDManagedInstaller.verifySignature(binaryPath: "/x/steamcmd") { _, arguments, _ in
+            if arguments.contains("--verify") {
+                verifyArguments = arguments
+                return ("", 0, false)
+            }
+            return (valveOutput, 0, false)
+        }
+        #expect(verifyArguments.contains {
+            $0.hasPrefix("-R=") && $0.contains("anchor apple generic")
+                && $0.contains("certificate leaf[subject.OU] = \"MXGJJ98X76\"")
+        })
+    }
+
+    @Test("An ad-hoc signature whose identifier spells Valve's team is refused by real codesign")
+    func realCodesignRefusesForgedAdHocTeam() throws {
+        let directory = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("forged-team-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let binary = directory.appendingPathComponent("steamcmd")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/echo"), to: binary)
+
+        let spawn: (String, [String], TimeInterval) -> (output: String, exitCode: Int32, timedOut: Bool) = { path, arguments, _ in
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: path)
+            process.arguments = arguments
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+            do { try process.run() } catch { return ("\(error)", -1, false) }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return (String(bytes: data, encoding: .utf8) ?? "", process.terminationStatus, false)
+        }
+        let signing = spawn(
+            "/usr/bin/codesign",
+            ["--force", "--sign", "-", "--identifier", "TeamIdentifier=MXGJJ98X76", binary.path],
+            30
+        )
+        try #require(signing.exitCode == 0, "ad-hoc signing failed: \(signing.output)")
+
+        let outcome = SteamCMDManagedInstaller.verifySignature(binaryPath: binary.path, spawn: spawn)
+        guard case let .failure(result) = outcome else {
+            Issue.record("An ad-hoc binary must not pass as Valve's because its identifier names the team")
+            return
+        }
+        #expect(result.outcome == .signatureRejected)
+    }
 }
 
 @Suite("Managed install unpack containment", .serialized)

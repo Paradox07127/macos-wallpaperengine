@@ -97,6 +97,14 @@ struct SteamAccountsFileTests {
         #expect(SteamAccountsFile.isValidAccountName("ok_name"))
     }
 
+    @Test("A password or guard code with a control character is refused before it reaches steamcmd's console")
+    func consoleSecretsRejectControlCharacters() {
+        #expect(!SteamAccountsFile.isSafeConsoleSecret("pw\nquit"))
+        #expect(!SteamAccountsFile.isSafeConsoleSecret("12\r34"))
+        #expect(!SteamAccountsFile.isSafeConsoleSecret("a\u{7F}b"))
+        #expect(SteamAccountsFile.isSafeConsoleSecret("p@ss wörd!"))
+    }
+
     @Test("A duplicated account name collapses to its first entry")
     func duplicateNamesCollapse() {
         let text = """

@@ -127,7 +127,7 @@ struct WallpaperEngineProject: Sendable, Equatable {
     private static func looksLikeWorkshopID(_ value: String) -> Bool {
         let digits = value.count
         guard (9...20).contains(digits) else { return false }
-        return value.allSatisfy(\.isNumber)
+        return value.allSatisfy { $0.isASCII && $0.isNumber }
     }
 
     private static func detectsWindowsPlugin(in folder: URL) -> Bool {

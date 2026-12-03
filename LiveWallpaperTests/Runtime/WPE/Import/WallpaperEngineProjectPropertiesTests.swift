@@ -245,6 +245,19 @@ struct WallpaperEngineProjectPropertiesTests {
             .contains { $0.key == "dependent" })
     }
 
+    @Test("Dependency workshop IDs accept only ASCII digits")
+    func dependencyWorkshopIDsRequireASCIIDigits() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("wpe-deps-\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let manifest = #"{"title":"T","file":"index.html","type":"web","dependencies":["１２３４５６７８９","٣٣٣٣٣٣٣٣٣","987654321"]}"#
+        try Data(manifest.utf8).write(to: folder.appendingPathComponent("project.json"))
+
+        let project = try WallpaperEngineProject.read(from: folder)
+        #expect(project.dependencyWorkshopIDs == ["987654321"])
+    }
+
     @Test("Parses localized web project properties in Wallpaper Engine order")
     func parsesLocalizedProjectProperties() throws {
         let schema = try WallpaperEngineProjectPropertySchema.parse(

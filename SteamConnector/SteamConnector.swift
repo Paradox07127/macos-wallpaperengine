@@ -1346,7 +1346,9 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
             reply((try? JSONEncoder().encode(result)) ?? Data())
         }
         guard let payload = try? JSONDecoder().decode(SteamCMDLoginRequest.self, from: request),
-              SteamAccountsFile.isValidAccountName(payload.accountName) else {
+              SteamAccountsFile.isValidAccountName(payload.accountName),
+              SteamAccountsFile.isSafeConsoleSecret(payload.password),
+              SteamAccountsFile.isSafeConsoleSecret(payload.guardCode ?? "") else {
             send(.failed(.unavailable))
             return
         }
@@ -1784,9 +1786,11 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 // become a way to execute an arbitrary Mach-O — trust gates run
                 // BEFORE the spawn. A refusal still reports everything learned;
                 // `isUsable` stays false because `launch` is nil.
-                guard signature.isValid,
-                      signature.teamIdentifier == SteamCMDBootstrapPackage.expectedTeamIdentifier,
-                      quarantined == nil else {
+                guard quarantined == nil,
+                      case .success = SteamCMDManagedInstaller.verifySignature(binaryPath: resolved.path, spawn: { path, arguments, timeout in
+                          let run = Self.spawn(executable: path, arguments: arguments, deadline: .now() + timeout)
+                          return (run.output, run.exitCode, run.timedOut)
+                      }) else {
                     if firstRejection == nil {
                         firstRejection = SteamCMDDiagnosis(
                             source: resolved.source,

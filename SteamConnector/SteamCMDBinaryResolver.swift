@@ -56,7 +56,7 @@ enum SteamCMDCodeSignatureParser {
     }
 
     static func teamIdentifier(in text: String) -> String? {
-        firstCapture(in: text, pattern: #"TeamIdentifier=([A-Z0-9]+)"#)
+        firstCapture(in: text, pattern: #"(?m)^TeamIdentifier=([A-Z0-9]+)$"#)
     }
 
     static func isHardenedRuntime(in text: String) -> Bool {

@@ -181,6 +181,12 @@ enum SteamAccountsFile {
             && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }
     }
 
+    /// A password or guard code is written to steamcmd's PTY followed by a newline; a control character in it
+    /// would end the line early and run the rest as a console command.
+    static func isSafeConsoleSecret(_ secret: String) -> Bool {
+        secret.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7F }
+    }
+
     /// Accounts in file order. Malformed or unnamed entries are skipped, never
     /// guessed at. Duplicate names collapse to the first occurrence.
     static func parseAccounts(fromConfigVDF text: String) -> [SteamAccountSummary] {
