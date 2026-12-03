@@ -142,6 +142,41 @@ final class ParityFontChainTests: XCTestCase {
         XCTAssertTrue(bitmap.pixels.contains { $0 != 0 })
     }
 
+    func testBDFFontDataDoesNotOpen() throws {
+        let bdf = """
+        STARTFONT 2.1
+        FONT -Fixture-Block-Medium-R-Normal--8-80-75-75-C-80-ISO10646-1
+        SIZE 8 75 75
+        FONTBOUNDINGBOX 8 8 0 0
+        STARTPROPERTIES 2
+        FONT_ASCENT 8
+        FONT_DESCENT 0
+        ENDPROPERTIES
+        CHARS 1
+        STARTCHAR A
+        ENCODING 65
+        SWIDTH 500 0
+        DWIDTH 8 0
+        BBX 8 8 0 0
+        BITMAP
+        FF
+        FF
+        FF
+        FF
+        FF
+        FF
+        FF
+        FF
+        ENDCHAR
+        ENDFONT
+
+        """
+        let library = try XCTUnwrap(WPEParityFreeTypeLibrary())
+        XCTAssertNil(WPEParityFontFace(library: library, bytes: WPEParityFontBytes(Data(bdf.utf8)), path: nil,
+                                       source: "bdf-fixture", faceIndex: 0, pointSize: 32),
+                     "A BDF bitmap font opened, so a non-TrueType/CFF driver is still registered")
+    }
+
     func testBitmapOnlyColorGlyphKeepsItsRenderedBearingsAndReachesTheColorMesh() throws {
         let data = try XCTUnwrap(Data(base64Encoded: Self.bitmapOnlyFont, options: .ignoreUnknownCharacters))
         let library = try XCTUnwrap(WPEParityFreeTypeLibrary())
