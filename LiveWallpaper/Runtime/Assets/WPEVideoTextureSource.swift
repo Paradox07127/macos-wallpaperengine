@@ -90,9 +90,9 @@ final class WPEVideoTextureSource {
 
     private var pendingRetirements: [PendingFrameRetirement] = []
 
+    #if DEBUG
     var pendingRetirementCountForTesting: Int { pendingRetirements.count }
 
-    #if DEBUG
     /// Total fences ever registered: `pendingRetirements` is empty both after drain and when never fenced.
     private(set) var retirementFencesCreatedForTesting = 0
     #endif
@@ -763,7 +763,9 @@ final class WPEVideoTextureSource {
         guard !forcedBGRAOutput else { return }
         forcedBGRAOutput = true
         lastPlayerLevelPresentationTime = nil
+        #if DEBUG
         bgraFallbackRebuildCountForTesting += 1
+        #endif
         Logger.info(
             "[WPE.video] \(reason) — pinning video output to 32BGRA",
             category: .wpeRender
@@ -785,7 +787,9 @@ final class WPEVideoTextureSource {
         }
     }
 
+    #if DEBUG
     private(set) var bgraFallbackRebuildCountForTesting = 0
+    #endif
 
     private func ensureConversionPipeline() -> MTLRenderPipelineState? {
         if let conversionPipeline { return conversionPipeline }
@@ -856,6 +860,7 @@ final class WPEVideoTextureSource {
         return target
     }
 
+    #if DEBUG
     func ingestForTesting(pixelBuffer: CVPixelBuffer, drivesFrame: Bool = true) {
         publish(pixelBuffer: pixelBuffer)
         if drivesFrame { driveStagedFrameWorkForTesting() }
@@ -875,6 +880,7 @@ final class WPEVideoTextureSource {
         commitStagedFrameWork()
         return true
     }
+    #endif
 
     /// NV12 video-range then full-range, 32BGRA tail; buffers retain the source dimensions.
     static let negotiatedPixelFormats: [OSType] = [

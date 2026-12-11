@@ -104,8 +104,6 @@ struct WPEParityFrameDrawPlan {
                                                               blockOffset: text.blockOffset)
             let model = text.translation.map { WPEParityTextMatrices.direct(layerModel: layerModel, translation: $0) }
                 ?? layerModel
-            // Keep the common draw's V/P: it selects the scene or composite camera before applying the layer's
-            // perspective push (1401e8aa0.c:314-342, 998-1001). Rebuilding the composite here lost that push.
             let layerMatrices = kind == .layer || kind == .lastEffectPass
             var matrices = if layerMatrices {
                 placed.matrices

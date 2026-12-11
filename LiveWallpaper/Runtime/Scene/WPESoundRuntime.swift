@@ -99,14 +99,12 @@ final class WPESoundRuntime: Sendable {
         let token: UInt64
         let id: String
         let player: AVAudioPlayerNode
-        let relativePaths: [String]
         let urls: [URL]
         var scheduler: WPESoundPathScheduler
         /// In-flight segments: files must outlive the node's read; look-ahead depth is observable.
         var scheduledFiles: [AVAudioFile]
         var lastScheduledPathIndex: Int?
         var sceneVolume: Float
-        let name: String
         var visible: Bool
         var enabled: Bool
         var needsReschedule: Bool
@@ -146,8 +144,6 @@ final class WPESoundRuntime: Sendable {
 
     private struct ResolvedSound {
         let id: String
-        let name: String
-        let relativePaths: [String]
         let urls: [URL]
         let volume: Float
         let playbackMode: String
@@ -173,18 +169,14 @@ final class WPESoundRuntime: Sendable {
     @discardableResult
     func prepare(sounds: [WPESceneSoundObject]) -> Int {
         let resolvedSounds = sounds.compactMap { sound -> ResolvedSound? in
-            var relativePaths: [String] = []
             var urls: [URL] = []
             for path in sound.soundRelativePaths {
                 guard let url = try? resolver.resolveExistingFileURL(relativePath: path) else { continue }
-                relativePaths.append(path)
                 urls.append(url)
             }
             guard !urls.isEmpty else { return nil }
             return ResolvedSound(
                 id: sound.id,
-                name: sound.name,
-                relativePaths: relativePaths,
                 urls: urls,
                 volume: Float(sound.volume),
                 playbackMode: sound.playbackMode,
@@ -218,13 +210,11 @@ final class WPESoundRuntime: Sendable {
                     token: token,
                     id: sound.id,
                     player: player,
-                    relativePaths: sound.relativePaths,
                     urls: sound.urls,
                     scheduler: WPESoundPathScheduler(playbackMode: sound.playbackMode, seed: trackSeed),
                     scheduledFiles: [],
                     lastScheduledPathIndex: nil,
                     sceneVolume: sceneVolume,
-                    name: sound.name,
                     visible: sound.visible,
                     enabled: sound.visible && !sound.startSilent,
                     needsReschedule: true,

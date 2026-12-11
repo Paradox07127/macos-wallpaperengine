@@ -168,11 +168,7 @@ extension WPEParityFrameRenderer {
         guard instance.state.membershipGeneration == seenMembership, instance.state.modelDataGeneration == seenModelData,
               instance.state.visibilityGeneration == seenVisibility, instance.state.effectVisibilityGeneration == seenEffects,
               current.effects == instance.state.effectVisibility,
-              changes.allSatisfy({
-                  $0.previous.atlasKey == $0.current.atlasKey
-                      && $0.previous.layout.mesh?.colorAtlasScale == $0.current.layout.mesh?.colorAtlasScale
-                      && $0.previous.fieldParameters?.combos == $0.current.fieldParameters?.combos
-              }) else { return false }
+              changes.allSatisfy(\.keepsAtlasAndCombos) else { return false }
         let post = plan.postConfig(state: instance.state, mipMappedFrameBufferRequested: mipMappedFrameBufferRequested)
         guard post.bloomEnabled == current.post.bloomEnabled,
               post.sceneMipMappedFrameBufferEnabled == current.post.sceneMipMappedFrameBufferEnabled,
@@ -249,10 +245,7 @@ extension WPEParityFrameRenderer {
         let requiresRebuild = prepared.delta.changes.contains { $0.requiresFrameRebuild }
         // Of a text's inputs, only these reach the composed frame and its bindings rather than just its own draws.
         let originalKeepsFrame = !requiresRebuild && prepared.delta.changes.allSatisfy { change in
-            change.previous.layout.fboSize == change.current.layout.fboSize
-                && change.previous.atlasKey == change.current.atlasKey
-                && change.previous.layout.mesh?.colorAtlasScale == change.current.layout.mesh?.colorAtlasScale
-                && change.previous.fieldParameters?.combos == change.current.fieldParameters?.combos
+            change.previous.layout.fboSize == change.current.layout.fboSize && change.keepsAtlasAndCombos
         }
         let directExtentReuse = !originalKeepsFrame && reusesDirectTextExtentLayouts && !requiresRebuild
             && canReuseDirectTextExtents(prepared.delta.changes, in: current)
@@ -401,6 +394,14 @@ extension WPEParityFrameRenderer {
         _ = try installVideoReadyLayout(layout, planner: candidate, cachePrevious: cachePrevious)
         staged = true
         textReplanDiagnostics?.videoDeferredCohorts += 1
+    }
+}
+
+private extension WPEParityTextRelayoutDelta.Change {
+    var keepsAtlasAndCombos: Bool {
+        previous.atlasKey == current.atlasKey
+            && previous.layout.mesh?.colorAtlasScale == current.layout.mesh?.colorAtlasScale
+            && previous.fieldParameters?.combos == current.fieldParameters?.combos
     }
 }
 #endif

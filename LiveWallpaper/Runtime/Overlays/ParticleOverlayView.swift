@@ -111,8 +111,9 @@ final class ParticleOverlayView: NSView {
         appliedTilt = tiltRadians
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        emitter.emitterCells = preset(for: currentEffect, tilt: tiltRadians).cells
-        emitter.emitterSize = preset(for: currentEffect, tilt: tiltRadians).size(bounds)
+        let tilted = preset(for: currentEffect, tilt: tiltRadians)
+        emitter.emitterCells = tilted.cells
+        emitter.emitterSize = tilted.size(bounds)
         CATransaction.commit()
     }
 
@@ -871,8 +872,6 @@ enum ParticleTextures {
         let widthF = CGFloat(w)
         let heightF = CGFloat(h)
 
-        // Base at the bottom, sides bulging, and the notch a cherry petal has at
-        // its tip — the earlier symmetric lozenge read as a pink blob.
         let path = CGMutablePath()
         let midX = widthF / 2
         path.move(to: CGPoint(x: midX, y: 0))
@@ -969,8 +968,6 @@ enum ParticleTextures {
         length: CGFloat, width: CGFloat, color: CGColor, tilt: CGFloat
     ) -> CGImage? {
         let head = max(width * 2.6, 4)
-        // Room for the head glow on every side. Sized to the streak alone, the rotated
-        // glow ran off the canvas and the head came out as a hard little square.
         let w = max(Int(ceil(abs(length * sin(tilt)) + abs(width * cos(tilt)) + head * 2)), 8)
         let h = max(Int(ceil(abs(length * cos(tilt)) + abs(width * sin(tilt)) + head * 2)), 8)
         guard let ctx = makeContext(width: w, height: h) else { return nil }
@@ -1018,8 +1015,6 @@ enum ParticleTextures {
         }
         ctx.restoreGState()
 
-        // Head: a wide soft halo with a hot core inside it. One gradient alone gave
-        // either a dim smudge or a hard dot.
         let at = CGPoint(x: width / 2, y: 0)
         if let halo = color.copy(alpha: 0.45), let gone = color.copy(alpha: 0.0),
            let bloom = CGGradient(

@@ -153,9 +153,7 @@ enum WPEParityModelDataLayerAdmission {
             return nil
         }
         // 1401a38f0.c:21-41: only a nonzero numeric id is explicit.
-        let explicitID = (config["id"] as? NSNumber).flatMap { number in
-            isBool(number) ? nil : UInt64(exactly: number.doubleValue)
-        }.flatMap { $0 > 0 ? $0 : nil }
+        let explicitID = Self.explicitID(config)
         func value(_ key: String) -> Any? {
             let raw = config[key]
             return (raw as? [String: Any]).map { $0["value"] } ?? raw
@@ -208,9 +206,7 @@ enum WPEParityModelDataLayerAdmission {
                 throw WPEParityModelDataFailure.safety("dynamic model layer configuration is outside the admitted literal subset")
             }
             // 1401a38f0.c:21-41: only a nonzero numeric id is explicit; anything else takes the counter.
-            let explicitID = (config["id"] as? NSNumber).flatMap { isBool($0) ? nil : UInt64(exactly: $0.doubleValue) }
-                .flatMap { $0 > 0 ? $0 : nil }
-            guard let id = UInt32(exactly: explicitID ?? state.automaticObjectID()) else {
+            guard let id = UInt32(exactly: explicitID(config) ?? state.automaticObjectID()) else {
                 throw WPEParityModelDataFailure.safety("dynamic model layer requires a UInt32 id")
             }
             config["id"] = NSNumber(value: id)
@@ -234,6 +230,11 @@ enum WPEParityModelDataLayerAdmission {
             Logger.warning("ModelData layer admission: \(error)", category: .wpeRender)
             return nil
         }
+    }
+
+    private static func explicitID(_ config: [String: Any]) -> UInt64? {
+        (config["id"] as? NSNumber).flatMap { isBool($0) ? nil : UInt64(exactly: $0.doubleValue) }
+            .flatMap { $0 > 0 ? $0 : nil }
     }
 
     private static func isBool(_ number: NSNumber) -> Bool {

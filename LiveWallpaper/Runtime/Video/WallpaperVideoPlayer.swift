@@ -93,7 +93,7 @@ final class WallpaperVideoPlayer {
     // MARK: - Public Properties
 
     private(set) var player: AVQueuePlayer?
-    var videoURL: URL?
+    let videoURL: URL?
     /// scene.pkg entry name for in-place package playback (no extraction).
     private(set) var packageEntryName: String?
     private(set) var isMuted: Bool = true
@@ -249,14 +249,8 @@ final class WallpaperVideoPlayer {
         self.assetLoaderOverride = assetLoaderOverride
         
         guard !frame.isEmpty else {
-            let error = NSError(
-                domain: "WallpaperVideoPlayer",
-                code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "Invalid frame provided"]
-            )
             Logger.error("Invalid frame provided: \(frame)", category: .videoPlayer)
-            Logger.error("WallpaperVideoPlayer init error: \(error.localizedDescription)", category: .videoPlayer)
-            reportError(.mediaNotPlayable(url, code: error.code))
+            reportError(.mediaNotPlayable(url, code: 1))
             return
         }
 
@@ -282,13 +276,7 @@ final class WallpaperVideoPlayer {
         }
         if !accessToken {
             guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
-                let error = NSError(
-                    domain: "WallpaperVideoPlayer",
-                    code: 2,
-                    userInfo: [NSLocalizedDescriptionKey: "Failed to access security scoped resource"]
-                )
                 Logger.error("Failed to access security scoped resource: \(url.lastPathComponent)", category: .videoPlayer)
-                Logger.error("WallpaperVideoPlayer init error: \(error.localizedDescription)", category: .videoPlayer)
                 reportError(.fileAccessDenied(url))
                 return
             }

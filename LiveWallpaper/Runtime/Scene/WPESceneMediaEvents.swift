@@ -55,6 +55,16 @@ enum WPESceneMediaEvent: Sendable, Equatable {
     case timelineChanged(WPESceneMediaTimeline)
 }
 
+fileprivate extension WPESceneMediaEvent {
+    var isThumbnailChange: Bool {
+        if case .thumbnailChanged = self { true } else { false }
+    }
+
+    var isTimelineChange: Bool {
+        if case .timelineChanged = self { true } else { false }
+    }
+}
+
 struct WPESceneMediaSnapshot: Sendable, Equatable {
     var state: WPESceneMediaPlaybackState
     var properties: WPESceneMediaProperties?
@@ -381,30 +391,11 @@ final class WPESceneMediaEventDispatcher {
         var events = parity.gate.events(for: snapshot)
         // 140172830:253–272 only seeds an initial thumbnail when image bytes exist.
         if !parity.hasPublished, !snapshot.thumbnail.hasThumbnail {
-            events.removeAll {
-                if case .thumbnailChanged = $0 {
-                    true
-                } else {
-                    false
-                }
-            }
+            events.removeAll(where: \.isThumbnailChange)
         }
-        if artworkChanged, hasRawArtwork,
-           !events.contains(where: {
-               if case .thumbnailChanged = $0 {
-                   true
-               } else {
-                   false
-               }
-           }) {
+        if artworkChanged, hasRawArtwork, !events.contains(where: \.isThumbnailChange) {
             // The legacy palette-only diff cannot distinguish different covers with identical colours.
-            let timeline = events.firstIndex {
-                if case .timelineChanged = $0 {
-                    true
-                } else {
-                    false
-                }
-            } ?? events.count
+            let timeline = events.firstIndex(where: \.isTimelineChange) ?? events.count
             events.insert(.thumbnailChanged(snapshot.thumbnail), at: timeline)
         }
         guard isReplay || artworkChanged || !events.isEmpty else { return false }
