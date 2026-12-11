@@ -223,7 +223,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         subscriptionLogURL: URL? = nil,
         onLine: (@Sendable (String) -> Void)? = nil
     ) -> SteamCMDRun {
-        guard !isCancelled() else { return SteamCMDRun(output: "", timedOut: false) }
+        guard !isCancelled() else { return SteamCMDRun(output: "", timedOut: false, cancellationRequested: true) }
         guard DispatchTime.now().uptimeNanoseconds < deadline.uptimeNanoseconds else {
             return SteamCMDRun(output: "", timedOut: true)
         }
@@ -252,7 +252,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         process.standardOutput = pipe
         process.standardError = pipe
 
-        guard !isCancelled() else { return SteamCMDRun(output: "", timedOut: false) }
+        guard !isCancelled() else { return SteamCMDRun(output: "", timedOut: false, cancellationRequested: true) }
         guard DispatchTime.now().uptimeNanoseconds < deadline.uptimeNanoseconds else {
             return SteamCMDRun(output: "", timedOut: true)
         }
@@ -1577,7 +1577,8 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         }
         process.waitUntilExit()
         activeSteamCMD.clear(pid: process.processIdentifier)
-        guard !isCancelled(), outcome == .success, process.terminationStatus == 0 else {
+        guard !isCancelled() else { return .failed(.cancelled) }
+        guard outcome == .success, process.terminationStatus == 0 else {
             return .failed(outcome == .success ? .failed : outcome, reason: refusalReason)
         }
         flock(profile.fd, LOCK_UN)
@@ -1585,7 +1586,8 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
             accountName: request.accountName, steamCMDPath: binaryPath, realHome: realHome,
             operationID: operationID, isCancelled: isCancelled
         )
-        guard !isCancelled(), cached.outcome == .sessionValid else { return .failed(.failed, reason: cached.failureReason) }
+        guard !isCancelled() else { return .failed(.cancelled) }
+        guard cached.outcome == .sessionValid else { return .failed(.failed, reason: cached.failureReason) }
         return SteamCMDLoginResult(outcome: .success, steamID64: cached.steamID64)
     }
 

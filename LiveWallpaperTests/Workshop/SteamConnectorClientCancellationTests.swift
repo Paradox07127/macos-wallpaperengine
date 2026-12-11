@@ -81,6 +81,28 @@ struct SteamConnectorClientCancellationTests {
         #expect(install[queueGuard.upperBound...].prefix(80).contains("send(.failed(\n                    .timedOut,"))
     }
 
+    @Test("a login cancelled while SteamCMD or its verification runs reports cancelled, not timed out or failed")
+    func loginRunningCancellationOutcome() throws {
+        let source = try RepositoryRoot.source("SteamConnector/SteamConnector.swift")
+        let loginStart = try #require(source.range(of: "    static func runLoginSession("))
+        let loginEnd = try #require(source.range(of: "    func removeManagedSteamCMD("))
+        let login = source[loginStart.lowerBound ..< loginEnd.lowerBound]
+        let exit = try #require(login.range(of: "process.waitUntilExit()\n"))
+        #expect(login[exit.upperBound...].prefix(160).contains("guard !isCancelled() else { return .failed(.cancelled) }"))
+        let verify = try #require(login.range(of: "let cached = runCachedLoginProbe("))
+        #expect(login[verify.upperBound...].contains("guard !isCancelled() else { return .failed(.cancelled) }\n        guard cached.outcome == .sessionValid"))
+    }
+
+    @Test("a SteamCMD child cancelled before it starts is reported as a cancelled run, not a failed one")
+    func spawnCancellationBeforeLaunchIsMarked() throws {
+        let source = try RepositoryRoot.source("SteamConnector/SteamConnector.swift")
+        let spawnStart = try #require(source.range(of: "    private static func spawn("))
+        let launch = try #require(source[spawnStart.upperBound...].range(of: "do { try process.run() }"))
+        let preLaunch = source[spawnStart.upperBound ..< launch.lowerBound]
+        #expect(preLaunch.components(separatedBy: "guard !isCancelled() else {").count == 3)
+        #expect(!preLaunch.contains("guard !isCancelled() else { return SteamCMDRun(output: \"\", timedOut: false) }"))
+    }
+
     @Test("the connector treats an invalidated client connection as an abandoned caller")
     func connectorWiresInvalidation() throws {
         let main = try RepositoryRoot.source("SteamConnector/main.swift")
