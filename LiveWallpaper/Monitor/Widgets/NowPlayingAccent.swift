@@ -101,45 +101,52 @@ enum NowPlayingAccent {
     }
 }
 
-// MARK: - Accent store (per-track cache; misses cached too)
+@MainActor
+extension NowPlayingAccent {
+    static let store = NowPlayingArtworkCache(capacity: 16, cachesMisses: true, derive: dominantColor(in:))
+}
 
 @MainActor
-final class NowPlayingAccentStore {
-    static let shared = NowPlayingAccentStore()
-
-    private let extract: @Sendable (Data) -> NowPlayingAccentColor?
-    private var cache: [String: (digest: SHA256.Digest, color: NowPlayingAccentColor?)] = [:]
+final class NowPlayingArtworkCache<Value: Sendable> {
+    private let capacity: Int
+    private let cachesMisses: Bool
+    private let derive: @Sendable (Data) -> Value?
+    private var cache: [String: (digest: SHA256.Digest, value: Value?)] = [:]
     private var order: [String] = []
-    private var inFlight: [String: (digest: SHA256.Digest, task: Task<NowPlayingAccentColor?, Never>)] = [:]
-    private let capacity = 16
-    /// Test seam: how many times the extractor actually ran (cache hits must not add).
-    private(set) var extractionCount = 0
+    private var inFlight: [String: (digest: SHA256.Digest, task: Task<Value?, Never>)] = [:]
 
-    init(extract: @escaping @Sendable (Data) -> NowPlayingAccentColor? = NowPlayingAccent.dominantColor(in:)) {
-        self.extract = extract
+    init(capacity: Int, cachesMisses: Bool, derive: @escaping @Sendable (Data) -> Value?) {
+        self.capacity = capacity
+        self.cachesMisses = cachesMisses
+        self.derive = derive
     }
 
-    func accent(for key: String, artwork: MonitorNowPlayingArtwork) async -> NowPlayingAccentColor? {
+    func cached(for key: String, digest: SHA256.Digest) -> Value? {
+        guard let hit = cache[key], hit.digest == digest else { return nil }
+        return hit.value
+    }
+
+    func value(for key: String, artwork: MonitorNowPlayingArtwork) async -> Value? {
         let digest = artwork.digest
         if let hit = cache[key], hit.digest == digest {
-            return hit.color
+            return hit.value
         }
         if let pending = inFlight[key], pending.digest == digest {
             return await pending.task.value
         }
-        extractionCount += 1
-        let extract = self.extract
-        let task = Task.detached(priority: .utility) { extract(artwork.data) }
+        let task = Task.detached(priority: .utility) { [derive] in derive(artwork.data) }
         inFlight[key] = (digest, task)
         let value = await task.value
         if inFlight[key]?.digest == digest {
             inFlight[key] = nil
-            store(value, for: key, digest: digest)
+            if value != nil || cachesMisses {
+                store(value, for: key, digest: digest)
+            }
         }
         return value
     }
 
-    private func store(_ value: NowPlayingAccentColor?, for key: String, digest: SHA256.Digest) {
+    private func store(_ value: Value?, for key: String, digest: SHA256.Digest) {
         if cache[key] == nil {
             order.append(key)
         }

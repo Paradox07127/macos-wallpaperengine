@@ -35,17 +35,17 @@ final class NowPlayingAccentTests: XCTestCase {
 
     @MainActor
     func testArtworkDecodeRefreshesBytesForAStableTrack() async throws {
-        let store = NowPlayingArtworkStore()
+        let store = NowPlayingArtworkStore.make()
         let red = try pngData(filledWith: CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1), side: 24)
         let blue = try pngData(filledWith: CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1), side: 48)
-        let firstResult = await store.image(for: "stable-track", artwork: MonitorNowPlayingArtwork(red))
+        let firstResult = await store.value(for: "stable-track", artwork: MonitorNowPlayingArtwork(red))
         let first = try XCTUnwrap(firstResult)
         XCTAssertEqual(first.width, 24)
-        let updatedResult = await store.image(for: "stable-track", artwork: MonitorNowPlayingArtwork(blue))
+        let updatedResult = await store.value(for: "stable-track", artwork: MonitorNowPlayingArtwork(blue))
         let updated = try XCTUnwrap(updatedResult)
         XCTAssertEqual(updated.width, 48, "The same track received a different valid cover payload")
         XCTAssertFalse(first === updated)
-        let cached = await store.image(for: "stable-track", artwork: MonitorNowPlayingArtwork(blue))
+        let cached = await store.value(for: "stable-track", artwork: MonitorNowPlayingArtwork(blue))
         XCTAssertTrue(updated === cached, "Unchanged cover bytes must reuse the decoded image")
     }
 
@@ -73,10 +73,10 @@ final class NowPlayingAccentTests: XCTestCase {
 
     @MainActor
     func testArtworkCacheKeepsNoArtworkBytes() async throws {
-        let store = NowPlayingArtworkStore()
+        let store = NowPlayingArtworkStore.make()
         let red = try pngData(filledWith: CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1), side: 24)
         let probe = ReleaseProbe()
-        let decodedResult = await store.image(for: "track", artwork: MonitorNowPlayingArtwork(probe.data(copying: red)))
+        let decodedResult = await store.value(for: "track", artwork: MonitorNowPlayingArtwork(probe.data(copying: red)))
         let decoded = try XCTUnwrap(decodedResult)
         let artworkReleased = await probe.released()
         XCTAssertTrue(artworkReleased, "The artwork cache retained the raw artwork bytes")

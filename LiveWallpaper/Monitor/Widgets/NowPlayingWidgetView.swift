@@ -225,8 +225,6 @@ struct NowPlayingVisibility: Equatable, Sendable {
     var text: Double
     /// Cover art and the vinyl platter.
     var art: Double
-    /// Transport glyphs and the progress line.
-    var controls: Double
     var textBacking: TextBacking
 
     /// Paused presentation: the cover recedes, the type it labels does not.
@@ -250,7 +248,6 @@ struct NowPlayingVisibility: Equatable, Sendable {
             layer: options.opacity,
             text: options.textBrightness,
             art: dimmed ? pausedArtDim : 1,
-            controls: 1,
             textBacking: backing(
                 layerOpacity: options.opacity,
                 reduceTransparency: reduceTransparency,
@@ -558,7 +555,7 @@ struct NowPlayingWidgetView: View {
             accent = nil
             return
         }
-        let value = await NowPlayingAccentStore.shared.accent(for: trackKey, artwork: artwork)
+        let value = await NowPlayingAccent.store.value(for: trackKey, artwork: artwork)
         // A changed artwork payload cancels the old extraction's presentation.
         guard !Task.isCancelled else { return }
         accent = value
@@ -665,7 +662,7 @@ struct NowPlayingWidgetView: View {
         } label: {
             Image(systemName: Self.symbol(for: button, phase: state.phase))
                 .font(.system(size: side * 0.4, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.95 * visibility.controls))
+                .foregroundStyle(.white.opacity(0.95))
                 // No per-button fill: the pill behind the row is the only scrim. The frame
                 // stays full-size so the target does not shrink with the glyph.
                 .frame(width: side, height: side)
@@ -889,11 +886,7 @@ struct NowPlayingWidgetView: View {
         state: MonitorNowPlayingState, eyebrowSize: CGFloat, titleSize: CGFloat
     ) -> some View {
         let showsProgress = layout.visible.contains(.progress)
-        #if !LITE_BUILD
         let showsBars = audioActive
-        #else
-        let showsBars = false
-        #endif
 
         if showsProgress || showsBars {
             HStack(spacing: eyebrowSize * 0.8) {
@@ -901,7 +894,7 @@ struct NowPlayingWidgetView: View {
                     #if !LITE_BUILD
                     if showsBars {
                         NowPlayingAudioReactiveView(
-                            mode: .bars, accent: accentColor, active: true, options: options
+                            mode: .bars, accent: accentColor, options: options
                         )
                         .frame(height: max(10, titleSize * 0.6))
                     }
@@ -1056,7 +1049,6 @@ struct NowPlayingWidgetView: View {
             NowPlayingAudioReactiveView(
                 mode: .radial(discFraction: 1 / 1.3),
                 accent: accentColor,
-                active: true,
                 options: options
             )
             .frame(width: side * 1.3, height: side * 1.3)
@@ -1113,14 +1105,12 @@ struct NowPlayingWidgetView: View {
         .clipped()  // halo blur must not bleed past the tile
     }
 
-    /// Audio-reactive halo breathing + drifting motes; exists only while the
-    /// audio gates pass (field-driven — silence means no layer at all).
     @ViewBuilder
     private var audioReactiveSlot: some View {
         #if !LITE_BUILD
         if audioActive {
             NowPlayingAudioReactiveView(
-                mode: .aurora, accent: accentColor, active: true, options: options
+                mode: .aurora, accent: accentColor, options: options
             )
         }
         #endif
@@ -1293,48 +1283,11 @@ private extension View {
 
 // MARK: - Artwork (off-main decode, cached by track identity)
 
-@MainActor
-final class NowPlayingArtworkStore {
-    static let shared = NowPlayingArtworkStore()
+enum NowPlayingArtworkStore {
+    @MainActor static let shared = make()
 
-    private var cache: [String: (digest: SHA256.Digest, image: CGImage)] = [:]
-    private var order: [String] = []
-    private var inFlight: [String: (digest: SHA256.Digest, task: Task<CGImage?, Never>)] = [:]
-    private let capacity = 8
-
-    func cached(for key: String, digest: SHA256.Digest) -> CGImage? {
-        guard let hit = cache[key], hit.digest == digest else { return nil }
-        return hit.image
-    }
-
-    func image(for key: String, artwork: MonitorNowPlayingArtwork) async -> CGImage? {
-        let digest = artwork.digest
-        if let hit = cache[key], hit.digest == digest {
-            return hit.image
-        }
-        if let pending = inFlight[key], pending.digest == digest {
-            return await pending.task.value
-        }
-        let task = Task.detached(priority: .utility) { Self.decode(artwork.data) }
-        inFlight[key] = (digest, task)
-        let image = await task.value
-        if inFlight[key]?.digest == digest {
-            inFlight[key] = nil
-            if let image {
-                store(image, for: key, digest: digest)
-            }
-        }
-        return image
-    }
-
-    private func store(_ image: CGImage, for key: String, digest: SHA256.Digest) {
-        if cache[key] == nil {
-            order.append(key)
-        }
-        cache[key] = (digest, image)
-        while order.count > capacity {
-            cache[order.removeFirst()] = nil
-        }
+    @MainActor static func make() -> NowPlayingArtworkCache<CGImage> {
+        NowPlayingArtworkCache(capacity: 8, cachesMisses: false, derive: decode)
     }
 
     /// Downsampled decode: tiles top out around 780 pt wide, so 800 px covers it.
@@ -1380,7 +1333,7 @@ struct NowPlayingArtworkView: View {
         .task(id: artwork.digest) {
             image = NowPlayingArtworkStore.shared.cached(for: cacheKey, digest: artwork.digest)
             if image == nil {
-                let decoded = await NowPlayingArtworkStore.shared.image(for: cacheKey, artwork: artwork)
+                let decoded = await NowPlayingArtworkStore.shared.value(for: cacheKey, artwork: artwork)
                 guard !Task.isCancelled else { return }
                 image = decoded
             }

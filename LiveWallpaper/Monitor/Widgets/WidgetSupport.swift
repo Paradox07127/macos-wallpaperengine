@@ -56,6 +56,14 @@ extension MonitorWidgetContext {
 
 /// One position on the shared time axis. `value == nil` is "no reading at that
 /// instant"; a measured zero is `0`, and the two must never draw the same.
+extension Format {
+    /// The current-rate readout falls back to the peak tag's own "—" when the
+    /// sampler has no reading yet (or the last one failed) — never a fake 0 B/s.
+    nonisolated static func rate(_ bytesPerSec: Double, available: Bool) -> String {
+        available ? rate(bytesPerSec) : Design.noData
+    }
+}
+
 struct MonitorHistoryPoint: Sendable, Equatable {
     var time: Double
     var value: Double?
@@ -144,8 +152,6 @@ struct MonitorHistorySnapshot: Sendable, Equatable {
     var cpuUser: [Double?] = []
     var cpuSystem: [Double?] = []
     var memUsedFraction: [Double?] = []
-    /// Aligned with `memUsedFraction` — curve colors by discrete pressure, not used%.
-    var memPressure: [String] = []
     /// App/wired/compressed fractions of total RAM, aligned with `memUsedFraction`.
     var memAppFraction: [Double?] = []
     var memWiredFraction: [Double?] = []
@@ -304,7 +310,6 @@ final class MonitorHistoryStore: ObservableObject {
         let total = Double(sys.memTotalBytes)
         let breakdown = Self.sampled(sys, "memory") && total > 0 ? sys.memBreakdown : nil
         next.memUsedFraction.append(breakdown.map { _ in Double(sys.memUsedBytes) / total })
-        next.memPressure.append(sys.memPressure)
         next.memAppFraction.append(breakdown.map { Double($0.appBytes) / total })
         next.memWiredFraction.append(breakdown.map { Double($0.wiredBytes) / total })
         next.memCompressedFraction.append(breakdown.map { Double($0.compressedBytes) / total })
@@ -338,7 +343,6 @@ final class MonitorHistoryStore: ObservableObject {
         trim(&next.cpuUser)
         trim(&next.cpuSystem)
         trim(&next.memUsedFraction)
-        trim(&next.memPressure)
         trim(&next.memAppFraction)
         trim(&next.memWiredFraction)
         trim(&next.memCompressedFraction)

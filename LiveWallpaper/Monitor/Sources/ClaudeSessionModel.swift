@@ -20,7 +20,6 @@ struct ClaudeTranscriptLine {
     var isMetadata: Bool
     var model: String?
     var stopReason: String?
-    var toolNames: [String] // names of tool_use content blocks, in order
     var toolUses: [ToolUse] // tool_use blocks with their ids, in order
     var toolResults: [ToolResult] // tool_result blocks (paired back by tool_use_id)
     var usage: Usage? // flattened assistant token usage, if present
@@ -73,7 +72,6 @@ struct ClaudeTranscriptLine {
         model = message?["model"] as? String
         stopReason = message?["stop_reason"] as? String
 
-        var tools: [String] = []
         var toolUses: [ToolUse] = []
         var toolResults: [ToolResult] = []
         var sawToolResult = false
@@ -84,7 +82,6 @@ struct ClaudeTranscriptLine {
                 switch block["type"] as? String {
                 case "tool_use":
                     if let name = block["name"] as? String {
-                        tools.append(name)
                         toolUses.append(ToolUse(name: name, id: block["id"] as? String))
                     }
                 case "text", "thinking":
@@ -98,7 +95,6 @@ struct ClaudeTranscriptLine {
                 }
             }
         }
-        toolNames = tools
         self.toolUses = toolUses
         self.toolResults = toolResults
 
@@ -233,8 +229,8 @@ struct ClaudeSessionModel {
             if !pendingToolUse, line.stopReason != "end_turn" {
                 activity.transition(.responding, at: time)
             }
-            if let tool = line.toolNames.last {
-                lastToolName = AgentSignalDeriver.sanitizedToolName(tool)
+            if let tool = line.toolUses.last {
+                lastToolName = AgentSignalDeriver.sanitizedToolName(tool.name)
             }
             lastInboundAwaitsModel = false
 
@@ -310,7 +306,7 @@ struct ClaudeSessionModel {
     private mutating func applyToolResults(from line: ClaudeTranscriptLine) {
         for result in line.toolResults {
             if let id = result.toolUseID ?? outstandingToolIDs.first {
-                activity.endTool(id: id, at: line.timestamp?.timeIntervalSince1970 ?? 0, ok: !result.isError)
+                activity.endTool(id: id, at: line.timestamp?.timeIntervalSince1970 ?? lastEventAt?.timeIntervalSince1970 ?? 0, ok: !result.isError)
             }
             if let id = result.toolUseID {
                 if let index = recentToolIDs.firstIndex(of: id), recentTools.indices.contains(index) {
@@ -449,6 +445,9 @@ struct ClaudeSessionModel {
             // Older aggregate: it only knew "something was outstanding".
             model.outstandingToolIDs = [Self.synthesizedToolID(0)]
         }
+        model.anonymousToolCounter = model.outstandingToolIDs
+            .compactMap { $0.hasPrefix("anon:") ? UInt64($0.dropFirst("anon:".count)) : nil }
+            .max().map { $0 &+ 1 } ?? 0
         model.outstandingAskIDs = Set(state.outstandingAskIDs ?? [])
         model.lastInboundAwaitsModel = state.lastInboundAwaitsModel ?? false
         return model

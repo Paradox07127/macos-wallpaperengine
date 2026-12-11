@@ -191,11 +191,11 @@ struct CPUWidgetView: View {
 
                     VStack(alignment: .leading, spacing: scale.label * 0.45) {
                         if showComposition {
-                            compositionBar(scale: scale, centeredLegend: false, legendScale: 1)
+                            compositionBar(scale: scale)
                         }
                         HStack(spacing: scale.label * 0.5) {
                             thermalPill(scale: scale)
-                            loadStatus(scale: scale, triple: true)
+                            loadStatus(scale: scale)
                         }
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -261,11 +261,11 @@ struct CPUWidgetView: View {
 
 
     @ViewBuilder
-    private func compositionBar(scale: Design.TypeScale, centeredLegend: Bool, legendScale: CGFloat) -> some View {
+    private func compositionBar(scale: Design.TypeScale) -> some View {
         let user = system?.cpuUser ?? 0
         let sys = system?.cpuSystem ?? 0
         let (userPct, sysPct, idlePct) = Self.compositionPercents(user: user, system: sys)
-        VStack(alignment: centeredLegend ? .center : .leading, spacing: scale.label * 0.4) {
+        VStack(alignment: .leading, spacing: scale.label * 0.4) {
             GeometryReader { g in
                 HStack(spacing: 0) {
                     Rectangle()
@@ -284,20 +284,20 @@ struct CPUWidgetView: View {
             .clipShape(Capsule(style: .continuous))
 
             HStack(spacing: scale.label * 0.9) {
-                compLegendItem("USER", value: userPct, dot: Design.signalAmber, scale: scale, sizeScale: legendScale)
-                compLegendItem("SYS", value: sysPct, dot: Design.signalSteel, scale: scale, sizeScale: legendScale)
-                compLegendItem("IDLE", value: idlePct, dot: Design.oklch(0.4, 0.01, 74), scale: scale, sizeScale: legendScale)
+                compLegendItem("USER", value: userPct, dot: Design.signalAmber, scale: scale)
+                compLegendItem("SYS", value: sysPct, dot: Design.signalSteel, scale: scale)
+                compLegendItem("IDLE", value: idlePct, dot: Design.oklch(0.4, 0.01, 74), scale: scale)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, alignment: centeredLegend ? .center : .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     @ViewBuilder
     private func compLegendItem(_ label: String.LocalizationValue, value: Int, dot: Color,
-                                scale: Design.TypeScale, sizeScale: CGFloat) -> some View {
-        let size = scale.label * sizeScale
+                                scale: Design.TypeScale) -> some View {
+        let size = scale.label
         HStack(spacing: size * 0.4) {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(dot)
@@ -545,8 +545,8 @@ struct CPUWidgetView: View {
     }
 
     @ViewBuilder
-    private func loadStatus(scale: Design.TypeScale, triple: Bool) -> some View {
-        if let text = Self.loadText(system: system, triple: triple) {
+    private func loadStatus(scale: Design.TypeScale) -> some View {
+        if let text = Self.loadText(system: system, triple: true) {
             (Text("load") + Text(verbatim: " \(text)"))
                 .font(Design.subFont(size: scale.label))
                 .monospacedDigit()
@@ -582,20 +582,16 @@ struct CPUWidgetView: View {
 
 private struct HeatCell: View {
     var load: Double
-    var height: CGFloat? = nil
+    var height: CGFloat
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 2, style: .continuous)
-        let base = shape
+        shape
             .fill(Design.track2)
             .overlay(shape.fill(Self.loadColor(load)).opacity(0.32 + min(1, max(0, load)) * 0.62))
             .overlay(shape.strokeBorder(Color.black.opacity(0.3), lineWidth: 1))
             .frame(maxWidth: .infinity)
-        if let height {
-            base.frame(height: height)
-        } else {
-            base.aspectRatio(1, contentMode: .fit)
-        }
+            .frame(height: height)
     }
 
     /// Per-core UTILISATION ramp: green (idle) → amber → red (busy), by rotating the OKLCH hue 150°→30° with load.
@@ -696,13 +692,6 @@ enum MonitorCPUDraft {
             return defaultHistoryWindow(for: placement.size)
         }
         return historyWindowChoices.contains(value) ? value : defaultHistoryWindow(for: placement.size)
-    }
-
-    static func settingHistoryWindow(_ value: Int, on placement: MonitorWidgetPlacement) -> MonitorWidgetPlacement {
-        let clamped = historyWindowChoices.contains(value) ? value : defaultHistoryWindow(for: placement.size)
-        var next = placement
-        next.options[historyWindowKey] = .number(Double(clamped))
-        return next
     }
 
     static func showHeatmap(_ placement: MonitorWidgetPlacement) -> Bool {

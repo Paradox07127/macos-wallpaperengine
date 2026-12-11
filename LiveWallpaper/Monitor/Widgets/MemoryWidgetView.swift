@@ -62,9 +62,9 @@ struct MemoryWidgetView: View {
                     .foregroundStyle(Design.inkFaint)
                 HStack(spacing: 4) {
                     Circle()
-                        .fill(pressureDotColor)
+                        .fill(pressure.dotColor)
                         .frame(width: scale.label * 0.6, height: scale.label * 0.6)
-                        .shadow(color: pressureDotColor.opacity(0.7), radius: 2)
+                        .shadow(color: pressure.dotColor.opacity(0.7), radius: 2)
                     Text(MemoryWidgetView.pressureDisplayKey(pressure))
                         .font(Design.subFont(size: scale.sub * 0.78))
                         .foregroundStyle(pressureHeroColor)
@@ -277,14 +277,6 @@ struct MemoryWidgetView: View {
         }
     }
 
-    private var pressureDotColor: Color {
-        switch pressure {
-        case .normal: return Design.signalSage
-        case .warn: return Design.signalAmber
-        case .critical: return Design.signalCoral
-        }
-    }
-
     /// All four series share `sampleTimes`, so windowing them independently
     /// still leaves them the same length and aligned.
     private func recentSeries(_ series: KeyPath<MonitorHistorySnapshot, [Double?]>) -> [Double] {
@@ -434,6 +426,16 @@ struct MemoryWidgetView: View {
     }
 }
 
+extension MonitorPressure {
+    var dotColor: Color {
+        switch self {
+        case .normal: Design.signalSage
+        case .warn: Design.signalAmber
+        case .critical: Design.signalCoral
+        }
+    }
+}
+
 // MARK: - Pressure chip
 
 /// Discrete pressure state chip (never a %).
@@ -446,9 +448,9 @@ private struct PressureChip: View {
     var body: some View {
         HStack(spacing: 5) {
             Circle()
-                .fill(dotColor)
+                .fill(pressure.dotColor)
                 .frame(width: labelSize * 0.6, height: labelSize * 0.6)
-                .shadow(color: dotColor.opacity(0.7), radius: 3)
+                .shadow(color: pressure.dotColor.opacity(0.7), radius: 3)
             Text("Pressure")
                 .textCase(.uppercase)
                 .font(Design.labelFont(size: labelSize * 0.9))
@@ -460,14 +462,6 @@ private struct PressureChip: View {
         }
         .monitorChip(scale)
         .fixedSize()
-    }
-
-    private var dotColor: Color {
-        switch pressure {
-        case .normal: return Design.signalSage
-        case .warn: return Design.signalAmber
-        case .critical: return Design.signalCoral
-        }
     }
 
     private var valueColor: Color {
@@ -774,19 +768,16 @@ private func memoryPreviewContext(
     snapshot.system = system
 
     var used: [Double] = []
-    var press: [String] = []
     var app: [Double] = [], wired: [Double] = [], compressed: [Double] = []
     for i in 0..<120 {
         let u = 0.40 + Double(i) / 120.0 * 0.08 + (i > 74 && i < 82 ? 0.10 : 0)
         used.append(u)
-        press.append(i > 74 && i < 82 ? "warn" : "normal")
         app.append(u * 0.59)
         wired.append(u * 0.28)
         compressed.append(u * 0.13)
     }
     var history = MonitorHistorySnapshot()
     history.memUsedFraction = used
-    history.memPressure = press
     history.memAppFraction = app
     history.memWiredFraction = wired
     history.memCompressedFraction = compressed

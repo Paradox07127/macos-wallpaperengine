@@ -59,8 +59,7 @@ struct AgentSessionWidgetView: View {
             if !rows.isEmpty {
                 VStack(alignment: .leading, spacing: scale.gap) {
                     ForEach(rows) { session in
-                        AgentSessionCompactRow(session: session, now: now,
-                                               reduceMotion: reduceMotion, scale: scale)
+                        AgentSessionCompactRow(session: session, now: now, scale: scale)
                     }
                     if hiddenCount > 0 {
                         moreWhisper(hiddenCount, scale: scale)
@@ -342,7 +341,6 @@ struct AgentTypeScale {
 private struct AgentSessionCompactRow: View {
     let session: MonitorAgentSessionState
     let now: Double
-    let reduceMotion: Bool
     let scale: AgentTypeScale
 
     private var status: MonitorAgentStatus {
@@ -355,10 +353,6 @@ private struct AgentSessionCompactRow: View {
 
     private var isBlocked: Bool {
         status == .needsInput
-    }
-
-    private var isLive: Bool {
-        status == .running || isBlocked
     }
 
     var body: some View {
@@ -436,7 +430,7 @@ private struct AgentSessionFullRow: View {
             }
         }
         .overlay(alignment: .leading) {
-            AgentSessionRowStyle.accentBar(color: accentColor, isBlocked: isBlocked, scale: scale)
+            AgentSessionRowStyle.accentBar(color: accentColor, scale: scale)
         }
         .clipShape(RoundedRectangle(cornerRadius: AgentSessionRowStyle.radius, style: .continuous))
         .overlay(AgentSessionRowStyle.border(isBlocked: isBlocked))
@@ -530,7 +524,7 @@ private struct AgentSessionFullRow: View {
 
 private enum AgentSessionRowStyle {
     static var radius: CGFloat {
-        max(6, Design.cornerRadiusMin)
+        Design.cornerRadiusMin
     }
 
     static func fill(isBlocked: Bool) -> some View {
@@ -544,7 +538,7 @@ private enum AgentSessionRowStyle {
                                  startPoint: .top, endPoint: .bottom))
     }
 
-    static func accentBar(color: Color, isBlocked _: Bool, scale: AgentTypeScale) -> some View {
+    static func accentBar(color: Color, scale: AgentTypeScale) -> some View {
         RoundedRectangle(cornerRadius: 1.5, style: .continuous)
             .fill(color)
             .frame(width: 2.5)
@@ -662,8 +656,6 @@ private struct AgentSessionWarningChip: View {
 // MARK: - Localizable word literals (catalog keys)
 
 private enum AgentSessionStrings {
-    static let title = "Agent Session"
-
     static var noActiveSessions: LocalizedStringKey {
         "No active sessions"
     }

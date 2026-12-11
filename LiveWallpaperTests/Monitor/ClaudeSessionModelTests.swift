@@ -54,6 +54,18 @@ struct ClaudeSessionModelTests {
         #expect(model.status(now: farLater, processAlive: true) == .running)
     }
 
+    @Test("An id-less tool call after restore stays outstanding next to the restored one")
+    func restoredAnonymousToolKeepsDistinctID() throws {
+        var model = ClaudeSessionModel(sessionId: "s1")
+        let now = Self.base
+        model.ingest(assistantToolUse(tool: "Bash", at: now))
+        var restored = try #require(ClaudeSessionModel.restore(from: model.snapshotState(), sessionId: "s1"))
+        restored.ingest(assistantToolUse(tool: "Read", at: now.addingTimeInterval(1)))
+        #expect(restored.outstandingToolIDs.count == 2)
+        restored.ingest(toolResult(at: now.addingTimeInterval(2)))
+        #expect(restored.pendingToolUse)
+    }
+
     @Test("Sidechain records do not change the parent activity clock")
     func sidechainExcludedFromTurns() {
         var model = ClaudeSessionModel(sessionId: "s1")

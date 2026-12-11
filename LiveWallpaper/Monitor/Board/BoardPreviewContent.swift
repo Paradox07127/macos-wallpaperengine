@@ -105,7 +105,8 @@ struct MonitorBoardPreview: Equatable {
 /// so rather than drawing zeroes that would look like an idle machine.
 struct MonitorPreviewEmptyTile: View {
     let kind: MonitorWidgetKind
-    var cellHeight: CGFloat
+    var message: LocalizedStringKey = MonitorBoardPreviewStrings.noReadings
+    var cellHeight: CGFloat = 150
     var cornerRadius: CGFloat = MonitorBoardGeometry.appleCornerRadius
 
     var body: some View {
@@ -118,7 +119,7 @@ struct MonitorPreviewEmptyTile: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 Text(verbatim: Design.noData)
                     .font(DesignTokens.Typography.hero)
-                Text(MonitorBoardPreviewStrings.noReadings)
+                Text(message)
                     .font(DesignTokens.Typography.body)
                     .fixedSize(horizontal: false, vertical: true)
             }

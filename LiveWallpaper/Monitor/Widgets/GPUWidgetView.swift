@@ -205,8 +205,8 @@ private struct GPUWidgetBody: View {
                 if showLoadBreakdown {
                     legendRow
                 }
-                if let row = sensorRow {
-                    row
+                if let t = sensorTemperature {
+                    sensorRow(t)
                 } else if showLoadBreakdown {
                     computeGapNote
                 }
@@ -256,8 +256,8 @@ private struct GPUWidgetBody: View {
                 if showLoadBreakdown {
                     computeGapNote
                 }
-                if let row = sensorRow {
-                    row
+                if let t = sensorTemperature {
+                    sensorRow(t)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -413,41 +413,37 @@ private struct GPUWidgetBody: View {
             .minimumScaleFactor(0.8)
     }
 
-    private var sensorRow: (some View)? {
-        guard showSensorsPreference else { return Optional<AnyView>.none }
-        let t = tempC
-        guard t != nil else { return Optional<AnyView>.none }
-        return AnyView(
-            HStack(spacing: 10) {
-                // `inkMuted`, not `inkFaint`: this row sits on the darkest end of the panel falloff, where `inkFaint` would read as clipped-off rather than quiet.
-                Text(verbatim: "GPU")
-                    .font(Design.labelFont(size: scale.label))
-                    .tracking(Design.labelTracking(size: scale.label))
-                    .foregroundStyle(Design.inkMuted)
-                if let t {
-                    sensorReading(dotColor: Design.temperatureColor(t),
-                                  glow: true,
-                                  value: MonitorTemperature.valueText(t), unit: MonitorTemperature.symbol)
-                }
-                Spacer(minLength: 0)
-            }
-            .lineLimit(1)
-            .padding(.top, 3)
-            .overlay(alignment: .top) {
-                Rectangle()
-                    .fill(Design.hairline.opacity(0.5))
-                    .frame(height: Design.hairlineWidth)
-            }
-            .help(Text("Readings from the System Management Controller (SMC)"))
-        )
+    private var sensorTemperature: Double? {
+        showSensorsPreference ? tempC : nil
     }
 
-    private func sensorReading(dotColor: Color, glow: Bool, value: String, unit: String) -> some View {
+    private func sensorRow(_ t: Double) -> some View {
+        HStack(spacing: 10) {
+            // `inkMuted`, not `inkFaint`: this row sits on the darkest end of the panel falloff, where `inkFaint` would read as clipped-off rather than quiet.
+            Text(verbatim: "GPU")
+                .font(Design.labelFont(size: scale.label))
+                .tracking(Design.labelTracking(size: scale.label))
+                .foregroundStyle(Design.inkMuted)
+            sensorReading(dotColor: Design.temperatureColor(t),
+                          value: MonitorTemperature.valueText(t), unit: MonitorTemperature.symbol)
+            Spacer(minLength: 0)
+        }
+        .lineLimit(1)
+        .padding(.top, 3)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Design.hairline.opacity(0.5))
+                .frame(height: Design.hairlineWidth)
+        }
+        .help(Text("Readings from the System Management Controller (SMC)"))
+    }
+
+    private func sensorReading(dotColor: Color, value: String, unit: String) -> some View {
         HStack(spacing: 5) {
             Circle()
                 .fill(dotColor)
                 .frame(width: 6, height: 6)
-                .shadow(color: glow ? dotColor.opacity(0.7) : .clear, radius: glow ? 3 : 0)
+                .shadow(color: dotColor.opacity(0.7), radius: 3)
             (Text(verbatim: value)
              + Text(verbatim: unit)
                 .font(Design.labelFont(size: scale.label * 0.7))

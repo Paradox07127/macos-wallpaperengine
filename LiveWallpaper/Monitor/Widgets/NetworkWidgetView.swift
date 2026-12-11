@@ -110,7 +110,7 @@ struct NetworkWidgetView: View {
             HStack(alignment: .firstTextBaseline) {
                 currentPairLabel(scale: scale)
                 Spacer(minLength: 6)
-                Text(verbatim: "\(Self.rateText(rxRate, available: netReadingsAvailable)) · \(Self.rateText(txRate, available: netReadingsAvailable))")
+                Text(verbatim: "\(Format.rate(rxRate, available: netReadingsAvailable)) · \(Format.rate(txRate, available: netReadingsAvailable))")
                     .font(Design.subFont(size: scale.caption))
                     .monospacedDigit()
                     .foregroundStyle(Design.inkPrimary)
@@ -272,11 +272,11 @@ struct NetworkWidgetView: View {
         let size = scale.sub * 1.12
         return VStack(alignment: .leading, spacing: scale.label * 0.35) {
             rateRow(label: "↓", labelColor: Self.rxColor, direction: "Download",
-                    text: Self.rateText(rxRate, available: netReadingsAvailable),
+                    text: Format.rate(rxRate, available: netReadingsAvailable),
                     font: Design.subFont(size: size),
                     unitSize: size * 0.62)
             rateRow(label: "↑", labelColor: Self.txColor, direction: "Upload",
-                    text: Self.rateText(txRate, available: netReadingsAvailable),
+                    text: Format.rate(txRate, available: netReadingsAvailable),
                     font: Design.subFont(size: size),
                     unitSize: size * 0.62)
         }
@@ -397,12 +397,6 @@ struct NetworkWidgetView: View {
 
     nonisolated static func isIPv4(_ address: String) -> Bool {
         address.contains(".") && !address.contains(":")
-    }
-
-    /// The current-rate readout falls back to the peak tag's own "—" when the
-    /// sampler has no reading yet (or the last one failed) — never a fake 0 B/s.
-    nonisolated static func rateText(_ bytesPerSec: Double, available: Bool) -> String {
-        available ? Format.rate(bytesPerSec) : Design.noData
     }
 
     nonisolated static func splitRate(_ text: String) -> (value: String, unit: String) {

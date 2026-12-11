@@ -35,7 +35,7 @@ struct Sparkline: View {
                     context.fill(
                         areaPath(pts, height: size.height),
                         with: .linearGradient(
-                            Gradient(colors: [areaColor().opacity(0.26), areaColor().opacity(0)]),
+                            Gradient(colors: [lastSampleColor.opacity(0.26), lastSampleColor.opacity(0)]),
                             startPoint: CGPoint(x: 0, y: 0),
                             endPoint: CGPoint(x: 0, y: size.height)
                         )
@@ -54,7 +54,7 @@ struct Sparkline: View {
             // A sample with no drawable neighbour is a point. Reaching to the
             // next one would invent the line across the gap that isolated it.
             for pts in runs where pts.count == 1 {
-                context.fill(dotPath(at: pts[0]), with: .color(areaColor()))
+                context.fill(dotPath(at: pts[0]), with: .color(lastSampleColor))
             }
         }
         .overlay {
@@ -70,13 +70,13 @@ struct Sparkline: View {
            let newest = points.last(where: { $0.value != nil }),
            let value = newest.value {
             Circle()
-                .fill(nowColor())
+                .fill(lastSampleColor)
                 .frame(width: 6, height: 6)
                 .position(
                     x: ChartTimeAxis.x(newest.time, in: window, width: size.width),
                     y: y(value, height: size.height, lo: lo, span: span)
                 )
-                .shadow(color: nowColor().opacity(0.6), radius: 3)
+                .shadow(color: lastSampleColor.opacity(0.6), radius: 3)
         }
     }
 
@@ -172,11 +172,7 @@ struct Sparkline: View {
         presentValues.last ?? 0
     }
 
-    private func areaColor() -> Color {
-        bandColored ? Design.loadBandColor(lastFraction) : lineColor
-    }
-
-    private func nowColor() -> Color {
+    private var lastSampleColor: Color {
         bandColored ? Design.loadBandColor(lastFraction) : lineColor
     }
 

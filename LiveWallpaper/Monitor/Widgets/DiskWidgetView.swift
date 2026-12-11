@@ -136,10 +136,10 @@ struct DiskWidgetView: View {
             Spacer(minLength: 4)
 
             HStack(spacing: scale.caption * 0.35) {
-                Text(verbatim: Self.rateText(sys.diskReadBytesPerSec, available: diskReadingsAvailable))
+                Text(verbatim: Format.rate(sys.diskReadBytesPerSec, available: diskReadingsAvailable))
                     .foregroundStyle(Design.inkPrimary)
                 Text(verbatim: "·").foregroundStyle(Design.inkFaint)
-                Text(verbatim: Self.rateText(sys.diskWriteBytesPerSec, available: diskReadingsAvailable))
+                Text(verbatim: Format.rate(sys.diskWriteBytesPerSec, available: diskReadingsAvailable))
                     .foregroundStyle(Design.inkPrimary)
             }
             .font(Design.captionFont(size: scale.caption))
@@ -403,7 +403,7 @@ struct DiskWidgetView: View {
     // MARK: - Static helpers (testable, chrome-free)
 
     static func rateHero(_ bytesPerSec: Double, available: Bool = true, size: CGFloat) -> some View {
-        let text = rateText(bytesPerSec, available: available)
+        let text = Format.rate(bytesPerSec, available: available)
         let parts = text.split(separator: " ", maxSplits: 1)
         let value = String(parts.first ?? "")
         let unit = parts.count > 1 ? String(parts[1]) : ""
@@ -417,12 +417,6 @@ struct DiskWidgetView: View {
                     .foregroundStyle(Design.inkFaint)
             }
         }
-    }
-
-    /// The current-rate readout falls back to the peak tag's own "—" when the
-    /// sampler has no reading yet (or the last one failed) — never a fake 0 B/s.
-    nonisolated static func rateText(_ bytesPerSec: Double, available: Bool) -> String {
-        available ? Format.rate(bytesPerSec) : Design.noData
     }
 
     nonisolated static func breakdownIsCompact(_ raw: String?) -> Bool { raw == "compact" }

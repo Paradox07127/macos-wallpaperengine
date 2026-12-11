@@ -398,17 +398,15 @@ struct NowPlayingAudioReactiveView: View {
 
     let mode: Mode
     let accent: Color
-    let active: Bool
     let options: NowPlayingOptions
 
 
     @State private var engine = NowPlayingAudioEngine()
     @State private var idle = false
 
-    init(mode: Mode, accent: Color, active: Bool, options: NowPlayingOptions) {
+    init(mode: Mode, accent: Color, options: NowPlayingOptions) {
         self.mode = mode
         self.accent = accent
-        self.active = active
         self.options = options
     }
 
@@ -427,7 +425,7 @@ struct NowPlayingAudioReactiveView: View {
     ]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !active || idle)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: idle)) { timeline in
             Canvas { context, size in
                 let now = timeline.date.timeIntervalSinceReferenceDate
                 engine.step(

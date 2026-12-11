@@ -102,11 +102,9 @@ struct CodexSessionModel: Sendable {
         }
     }
 
-    func status(
-        now: Date,
-        processAlive: Bool,
-        freshnessTimeout: TimeInterval = 180
-    ) -> MonitorAgentStatus {
+    static let freshnessTimeout: TimeInterval = 180
+
+    func status(now: Date, processAlive: Bool) -> MonitorAgentStatus {
         guard let lastEventAt else { return .unknown }
         guard activity.turnStartedAt != nil || !activity.tools.isEmpty
             || lastTerminalEventIsTaskComplete || pendingApproval else { return .unknown }
@@ -126,8 +124,8 @@ struct CodexSessionModel: Sendable {
         if age < 15, !lastTerminalEventIsTaskComplete {
             return .running
         }
-        if age >= freshnessTimeout {
-            return processAlive ? .idle : .ended
+        if age >= Self.freshnessTimeout {
+            return .ended
         }
         return .unknown
     }
@@ -321,9 +319,6 @@ struct CodexSessionModel: Sendable {
         let type = (item["type"] as? String ?? "").lowercased()
         let names = ["commandexecution": "shell", "filechange": "file_change", "websearch": "web_search", "mcptoolcall": "mcp"]
         let at = ((payload["completed_at_ms"] as? NSNumber)?.doubleValue).map { $0 / 1000 } ?? timestamp?.timeIntervalSince1970 ?? 0
-        if type == "contextcompaction" {
-            activity.contextTokens = nil; return
-        }
         guard let name = names[type] else { return }
         let start = ((payload["started_at_ms"] as? NSNumber)?.doubleValue).map { $0 / 1000 } ?? at
         let status = (item["status"] as? String ?? "").lowercased()

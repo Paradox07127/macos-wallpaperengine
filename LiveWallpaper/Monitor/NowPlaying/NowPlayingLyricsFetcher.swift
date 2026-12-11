@@ -93,32 +93,26 @@ enum NowPlayingLyrics {
 
     /// Index of the line being sung at `time`, or nil before the first line.
     nonisolated static func activeIndex(lines: [LyricLine], at time: Double) -> Int? {
-        guard let first = lines.first, time >= first.time else { return nil }
-        var low = 0
-        var high = lines.count - 1
-        var found = 0
-        while low <= high {
-            let mid = low + (high - low) / 2
-            if lines[mid].time <= time {
-                found = mid
-                low = mid + 1
-            } else {
-                high = mid - 1
-            }
-        }
-        return found
+        lastStarted(lines, start: \.time, at: time)
     }
 
     /// Same search over one line's word tags; nil when the line has none or the
     /// first word has not started.
     nonisolated static func activeWordIndex(line: LyricLine, at time: Double) -> Int? {
-        guard let words = line.words, let first = words.first, time >= first.time else { return nil }
+        guard let words = line.words else { return nil }
+        return lastStarted(words, start: \.time, at: time)
+    }
+
+    private nonisolated static func lastStarted<Element>(
+        _ items: [Element], start: KeyPath<Element, Double>, at time: Double
+    ) -> Int? {
+        guard let first = items.first, time >= first[keyPath: start] else { return nil }
         var low = 0
-        var high = words.count - 1
+        var high = items.count - 1
         var found = 0
         while low <= high {
             let mid = low + (high - low) / 2
-            if words[mid].time <= time {
+            if items[mid][keyPath: start] <= time {
                 found = mid
                 low = mid + 1
             } else {
