@@ -83,6 +83,8 @@ final class SettingsManager {
     private let globalSettingsStore: AtomicFileStore<GlobalSettings>
     private let wallpaperBookmarksStore: AtomicFileStore<[WallpaperBookmark]>
     private let screenSchemesStore: AtomicFileStore<[ScreenScheme]>
+    private let fileManager: FileManager
+    private var unreadableDomains: Set<SettingsPersistenceDomain> = []
     let bookmarkResolver: SecurityScopedBookmarkResolver
     let bookmarkVolumeIsUnavailable: (Data) -> Bool
     private let loginItemController = LoginItemController()
@@ -154,6 +156,7 @@ final class SettingsManager {
         self.globalSettingsStore = globalSettingsStore
         self.wallpaperBookmarksStore = wallpaperBookmarksStore
         self.screenSchemesStore = screenSchemesStore
+        self.fileManager = fileManager
         self.bookmarkResolver = bookmarkResolver
         self.bookmarkVolumeIsUnavailable = bookmarkVolumeIsUnavailable
         self.persistWPEBookmarkOwnerRefresh = persistWPEBookmarkOwnerRefresh
@@ -289,11 +292,24 @@ final class SettingsManager {
     func loadConfigurations() -> [ScreenConfiguration] {
         if let cached = cachedConfigurations { return cached }
         let library = loadGlobalSettings().scenePresets
-        let configs = (screenConfigStore.read() ?? []).map {
+        let configs = (readFlaggingUnreadable(screenConfigStore, as: .configurations) ?? []).map {
             $0.refreshingScenePresets(in: library)
         }
         cachedConfigurations = configs
         return configs
+    }
+
+    func isArchiveUnreadable(_ domain: SettingsPersistenceDomain) -> Bool {
+        unreadableDomains.contains(domain)
+    }
+
+    private func readFlaggingUnreadable<Value>(_ store: AtomicFileStore<Value>, as domain: SettingsPersistenceDomain) -> Value? {
+        let value = store.read()
+        if value == nil,
+           [store.fileURL, store.backupURL].contains(where: { fileManager.fileExists(atPath: $0.path(percentEncoded: false)) }) {
+            unreadableDomains.insert(domain)
+        }
+        return value
     }
 
     func getConfiguration(for screenID: CGDirectDisplayID) -> ScreenConfiguration? {
@@ -383,12 +399,12 @@ final class SettingsManager {
                 try await actor.writeGlobalSettings(settings, generation: generation)
             }
         }
-        if let bookmarks = cachedWallpaperBookmarks {
+        if let bookmarks = cachedWallpaperBookmarks, !isArchiveUnreadable(.bookmarks) {
             queueWrite(.bookmarks) { actor, generation in
                 try await actor.writeBookmarks(bookmarks, generation: generation)
             }
         }
-        if let schemes = cachedScreenSchemes {
+        if let schemes = cachedScreenSchemes, !isArchiveUnreadable(.schemes) {
             queueWrite(.schemes) { actor, generation in
                 try await actor.writeSchemes(schemes, generation: generation)
             }
@@ -413,7 +429,7 @@ final class SettingsManager {
 
     func loadGlobalSettings() -> GlobalSettings {
         if let cached = cachedGlobalSettings { return cached }
-        let settings = globalSettingsStore.read() ?? GlobalSettings()
+        let settings = readFlaggingUnreadable(globalSettingsStore, as: .globalSettings) ?? GlobalSettings()
         cachedGlobalSettings = settings
         return settings
     }
@@ -729,6 +745,7 @@ final class SettingsManager {
         cachedConfigurations = []
         cachedWallpaperBookmarks = []
         cachedScreenSchemes = []
+        unreadableDomains.removeAll()
 
         persistenceStatus.discardedPriorEditsForReset()
         // Do not cancel older writes: each delete takes a newer generation, so a stale write cannot resurrect the file.
@@ -900,7 +917,7 @@ final class SettingsManager {
 
     func loadWallpaperBookmarks() -> [WallpaperBookmark] {
         if let cached = cachedWallpaperBookmarks { return cached }
-        let bookmarks = wallpaperBookmarksStore.read() ?? []
+        let bookmarks = readFlaggingUnreadable(wallpaperBookmarksStore, as: .bookmarks) ?? []
         cachedWallpaperBookmarks = bookmarks
         return bookmarks
     }
@@ -909,7 +926,9 @@ final class SettingsManager {
     /// can't read the not-yet-flushed disk copy); the write is queued async.
     func saveWallpaperBookmarks(_ bookmarks: [WallpaperBookmark]) {
         cachedWallpaperBookmarks = bookmarks
+        let isRefused = isArchiveUnreadable(.bookmarks)
         queueWrite(.bookmarks) { actor, generation in
+            guard !isRefused else { throw CocoaError(.fileReadCorruptFile) }
             try await actor.writeBookmarks(bookmarks, generation: generation)
         }
     }
@@ -920,14 +939,16 @@ final class SettingsManager {
         if let cached = cachedScreenSchemes {
             return cached
         }
-        let schemes = screenSchemesStore.read() ?? []
+        let schemes = readFlaggingUnreadable(screenSchemesStore, as: .schemes) ?? []
         cachedScreenSchemes = schemes
         return schemes
     }
 
     func saveScreenSchemes(_ schemes: [ScreenScheme]) {
         cachedScreenSchemes = schemes
+        let isRefused = isArchiveUnreadable(.schemes)
         queueWrite(.schemes) { actor, generation in
+            guard !isRefused else { throw CocoaError(.fileReadCorruptFile) }
             try await actor.writeSchemes(schemes, generation: generation)
         }
     }

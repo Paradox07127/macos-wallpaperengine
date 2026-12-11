@@ -140,6 +140,28 @@ struct ConfigurationPorterTests {
         #expect(decoded.wallpaperBookmarks?.isEmpty == true)
     }
 
+    @Test("An export leaves out every section whose file and backup are both unreadable")
+    func exportLeavesOutUnreadableSections() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.ExportUnreadable")
+        defer { scratch.discard() }
+        let root = try makeTempDirectory()
+        let directory = ConfigurationDirectory(root: root)
+        let files: [ConfigurationDirectory.File] = [.screenConfigurations, .globalSettings, .wallpaperBookmarks, .screenSchemes]
+        for file in files {
+            try Data("{ not json".utf8).write(to: directory.url(for: file))
+            try Data("{ not json either".utf8).write(to: directory.url(for: file).appendingPathExtension("bak"))
+        }
+        let manager = SettingsManager(directory: directory, defaults: scratch.defaults)
+
+        let bundle = ConfigurationPorter.currentBundle(from: manager)
+
+        #expect(bundle.screenConfigurations == nil, "an import of this export would replace every display with none")
+        #expect(bundle.globalSettings == nil, "an import of this export would replace the settings with defaults")
+        #expect(bundle.wallpaperBookmarks == nil)
+        #expect(bundle.screenSchemes == nil)
+        await TestScratch.discard(root, flushing: manager)
+    }
+
     @Test("apply merges backup schemes into the current archive instead of replacing it")
     func applyMergesSchemesIntoArchive() {
         let manager = SettingsManager.shared

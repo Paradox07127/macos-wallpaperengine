@@ -68,6 +68,32 @@ struct BookmarkStoreTests {
         #expect(persistence.saveCount == 1)
     }
 
+    @Test("An archive whose backup is also unreadable keeps its bytes through a quit flush and an added bookmark")
+    func unreadableArchiveKeepsItsBytes() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.UnreadableBookmarks")
+        defer { scratch.discard() }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("UnreadableBookmarks-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let archive = ConfigurationDirectory(root: root).url(for: .wallpaperBookmarks)
+        let backup = archive.appendingPathExtension("bak")
+        let archiveBytes = Data("[{ not json".utf8)
+        let backupBytes = Data("[{ not json either".utf8)
+        try archiveBytes.write(to: archive)
+        try backupBytes.write(to: backup)
+        let manager = SettingsManager(directory: ConfigurationDirectory(root: root), defaults: scratch.defaults)
+        let store = BookmarkStore(persistence: SettingsManagerBookmarkPersistence(manager: manager))
+
+        #expect(await manager.flushPendingWrites(), "nothing was edited, yet the flush reported unsaved changes")
+        #expect(try Data(contentsOf: archive) == archiveBytes, "the quit flush wrote over the unreadable archive")
+        store.add(label: "New", content: sampleVideoContent())
+        await manager.waitForPendingWrites()
+
+        #expect(try Data(contentsOf: archive) == archiveBytes, "the first write pushed the unreadable archive aside")
+        #expect(try Data(contentsOf: backup) == backupBytes, "the first write replaced the unreadable backup")
+        #expect(manager.persistenceStatus.phases[.bookmarks]?.error != nil, "the refused write reported no storage error")
+        await TestScratch.discard(root, flushing: manager)
+    }
+
     @Test("removeWPEBookmarks drops all matching workshop shortcuts and persists")
     func removeWPEBookmarksDropsMatchingWorkshopShortcuts() {
         let (store, persistence) = makeStore()

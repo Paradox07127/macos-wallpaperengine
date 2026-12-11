@@ -57,6 +57,32 @@ struct ScreenSchemePersistenceTests {
         await TestScratch.discard(root, flushing: manager, reloaded)
     }
 
+    @Test("An archive whose backup is also unreadable keeps its bytes through a quit flush and an added scheme")
+    func unreadableArchiveKeepsItsBytes() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.UnreadableSchemes")
+        defer { scratch.discard() }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("UnreadableSchemes-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let archive = ConfigurationDirectory(root: root).url(for: .screenSchemes)
+        let backup = archive.appendingPathExtension("bak")
+        let archiveBytes = Data("[{ not json".utf8)
+        let backupBytes = Data("[{ not json either".utf8)
+        try archiveBytes.write(to: archive)
+        try backupBytes.write(to: backup)
+        let manager = SettingsManager(directory: ConfigurationDirectory(root: root), defaults: scratch.defaults)
+        let store = SchemeStore(persistence: SettingsManagerSchemePersistence(manager: manager))
+
+        #expect(await manager.flushPendingWrites(), "nothing was edited, yet the flush reported unsaved changes")
+        #expect(try Data(contentsOf: archive) == archiveBytes, "the quit flush wrote over the unreadable archive")
+        store.add(name: "New", configuration: sampleConfiguration(), overlay: .default)
+        await manager.waitForPendingWrites()
+
+        #expect(try Data(contentsOf: archive) == archiveBytes, "the first write pushed the unreadable archive aside")
+        #expect(try Data(contentsOf: backup) == backupBytes, "the first write replaced the unreadable backup")
+        #expect(manager.persistenceStatus.phases[.schemes]?.error != nil, "the refused write reported no storage error")
+        await TestScratch.discard(root, flushing: manager)
+    }
+
     @Test("Resetting settings clears saved schemes and the shared store")
     func resetClearsSchemes() {
         let store = SchemeStore.shared

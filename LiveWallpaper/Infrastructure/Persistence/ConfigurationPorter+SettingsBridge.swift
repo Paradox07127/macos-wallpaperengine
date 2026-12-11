@@ -3,16 +3,18 @@ import LiveWallpaperCore
 
 @MainActor
 extension ConfigurationPorter {
-    static func currentBundle() -> ConfigurationBundle {
-        let manager = SettingsManager.shared
+    static func currentBundle(from manager: SettingsManager = .shared) -> ConfigurationBundle {
         var global = manager.loadGlobalSettings()
         // Paused displays belong to this machine; a backup never carries them.
         global.pausedDisplayKeys = []
+        let configurations = manager.loadConfigurations()
+        let wallpaperBookmarks = manager.loadWallpaperBookmarks()
+        let screenSchemes = manager.loadScreenSchemes()
         var bundle = ConfigurationBundle(
-            screenConfigurations: manager.loadConfigurations(),
-            globalSettings: global,
-            wallpaperBookmarks: manager.loadWallpaperBookmarks(),
-            screenSchemes: manager.loadScreenSchemes()
+            screenConfigurations: manager.isArchiveUnreadable(.configurations) ? nil : configurations,
+            globalSettings: manager.isArchiveUnreadable(.globalSettings) ? nil : global,
+            wallpaperBookmarks: manager.isArchiveUnreadable(.bookmarks) ? nil : wallpaperBookmarks,
+            screenSchemes: manager.isArchiveUnreadable(.schemes) ? nil : screenSchemes
         )
         bundle.libraryBookmarks = LibraryBookmarkStore.shared.ids
         #if !LITE_BUILD
