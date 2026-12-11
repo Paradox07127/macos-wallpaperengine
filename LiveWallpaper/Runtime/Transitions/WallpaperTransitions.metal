@@ -8,22 +8,7 @@ using namespace metal;
 // Coordinates follow the prototype: uv (0,0) is bottom-left, q is uv with x scaled by the aspect ratio.
 
 [[vertex]] WallpaperTransitionVertexOut wallpaperTransitionVertex(uint vertexID [[vertex_id]]) {
-    float2 corner = float2(float((vertexID << 1) & 2u), float(vertexID & 2u));
-    WallpaperTransitionVertexOut out;
-    out.position = float4(corner * 2.0f - 1.0f, 0.0f, 1.0f);
-    out.uv = corner;
-    return out;
-}
-
-static inline float transitionHash(float2 p) {
-    p = fract(p * float2(123.34f, 456.21f));
-    p += dot(p, p + 45.32f);
-    return fract(p.x * p.y);
-}
-
-static inline float2 transitionHash2(float2 p) {
-    float n = transitionHash(p);
-    return float2(n, transitionHash(p + n));
+    return transitionFullscreenVertex(vertexID);
 }
 
 static inline float transitionValueNoise(float2 p) {
@@ -53,15 +38,6 @@ static inline float transitionSegmentDistance(float2 p, float2 a, float2 b, thre
     float2 ba = b - a;
     h = clamp(dot(pa, ba) / dot(ba, ba), 0.0f, 1.0f);
     return length(pa - ba * h);
-}
-
-static inline float2 transitionAspect(float2 uv, constant WallpaperTransitionUniforms &u) {
-    return float2(uv.x * u.aspect, uv.y);
-}
-
-// Like transitionAspect, but on the canvas shared by every display, in canvas heights.
-static inline float2 transitionCanvasPoint(float2 uv, constant WallpaperTransitionUniforms &u) {
-    return u.regionOrigin + uv * u.regionSize;
 }
 
 // Screen-blends `light` over whatever is below, approximated with one alpha, then scaled by a

@@ -29,26 +29,11 @@ constant float distortionBokehHandoverPixels = 4.0f;
 constant float distortionDustLife = 0.45f;
 
 [[vertex]] WallpaperTransitionVertexOut wallpaperDistortionVertex(uint vertexID [[vertex_id]]) {
-    float2 corner = float2(float((vertexID << 1) & 2u), float(vertexID & 2u));
-    WallpaperTransitionVertexOut out;
-    out.position = float4(corner * 2.0f - 1.0f, 0.0f, 1.0f);
-    out.uv = corner;
-    return out;
+    return transitionFullscreenVertex(vertexID);
 }
 
 static inline float3 distortionSample(texture2d<float> texture, float2 uv) {
     return texture.sample(distortionSampler, float2(uv.x, 1.0f - uv.y)).rgb;
-}
-
-static inline float distortionHash(float2 p) {
-    p = fract(p * float2(123.34f, 456.21f));
-    p += dot(p, p + 45.32f);
-    return fract(p.x * p.y);
-}
-
-static inline float2 distortionHash2(float2 p) {
-    float n = distortionHash(p);
-    return float2(n, distortionHash(p + n));
 }
 
 static inline float3 distortionScreen(float3 base, float3 light) {
@@ -139,7 +124,7 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
     for (int j = -1; j <= 1; j++) {
         for (int i = -1; i <= 1; i++) {
             float2 g = float2(float(i), float(j));
-            float2 r = g + distortionHash2(n + g) - f;
+            float2 r = g + transitionHash2(n + g) - f;
             float d = dot(r, r);
             if (d < nearest) {
                 nearest = d;
@@ -152,7 +137,7 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
     for (int j = -2; j <= 2; j++) {
         for (int i = -2; i <= 2; i++) {
             float2 g = nearestCell + float2(float(i), float(j));
-            float2 r = g + distortionHash2(n + g) - f;
+            float2 r = g + transitionHash2(n + g) - f;
             float2 delta = r - nearestOffset;
             if (dot(delta, delta) > 0.00001f) {
                 border = min(border, dot(0.5f * (nearestOffset + r), normalize(delta)));
@@ -173,10 +158,10 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
 ) {
     uint4 cell = cells.read(uint2(in.position.xy));
     float2 id = float2(cell.xy) - 1.0f;
-    float2 center = (id + distortionHash2(id)) / distortionCrystalScale;
+    float2 center = (id + transitionHash2(id)) / distortionCrystalScale;
     float2 o = distortionAspect(u.origin, u);
     float maxDistance = length(float2(max(o.x, u.aspect - o.x), max(o.y, 1.0f - o.y)));
-    float delay = length(center - o) / maxDistance * 0.66f + distortionHash(id) * 0.12f;
+    float delay = length(center - o) / maxDistance * 0.66f + transitionHash(id) * 0.12f;
     float f = clamp((u.progress - delay) / 0.2f, 0.0f, 1.0f);
     if (f <= 0.0f) {
         return float4(distortionSample(from, in.uv), 1.0f);
@@ -186,7 +171,7 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
     }
     float angle = transitionEaseInOut(f) * M_PI_F;
     float squash = abs(cos(angle));
-    float tilt = distortionHash(id + 3.1f) * M_PI_F;
+    float tilt = transitionHash(id + 3.1f) * M_PI_F;
     float2 axis = float2(cos(tilt), sin(tilt));
     float2 across = float2(-axis.y, axis.x);
     float2 local = distortionAspect(in.uv, u) - center;

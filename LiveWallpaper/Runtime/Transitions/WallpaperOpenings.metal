@@ -7,24 +7,9 @@ using namespace metal;
 // Light fragments return premultiplied colour for a transparent overlay above both the desktop and the
 // new wallpaper; they darken only the still-hidden desktop and are fully clear at progress 0 and 1.
 
-static inline float openingHash(float2 p) {
-    p = fract(p * float2(123.34f, 456.21f));
-    p += dot(p, p + 45.32f);
-    return fract(p.x * p.y);
-}
-
 static inline float openingRoundedBoxDistance(float2 p, float2 halfSize, float radius) {
     float2 q = abs(p) - halfSize + radius;
     return length(max(q, 0.0f)) + min(max(q.x, q.y), 0.0f) - radius;
-}
-
-static inline float2 openingAspect(float2 uv, constant WallpaperTransitionUniforms &u) {
-    return float2(uv.x * u.aspect, uv.y);
-}
-
-// Like openingAspect, but on the canvas shared by every display, in canvas heights.
-static inline float2 openingCanvasPoint(float2 uv, constant WallpaperTransitionUniforms &u) {
-    return u.regionOrigin + uv * u.regionSize;
 }
 
 // Screen-blends `light` over the layers below, approximated with one alpha, after darkening them by `darken`.
@@ -53,7 +38,7 @@ static inline float loomReveal(float2 q, float p) {
     float distance = abs(q.y - loomCenter);
     float row = floor(distance * 80.0f);
     float lag = fmod(row, 2.0f) < 1.0f ? 0.0f : 0.035f;
-    float jitter = (openingHash(float2(row, floor(q.x * 20.0f))) - 0.5f) * 0.02f;
+    float jitter = (transitionHash(float2(row, floor(q.x * 20.0f))) - 0.5f) * 0.02f;
     float edge = loomHalfHeight(p) - lag + jitter;
     float revealed = p > 0.38f ? transitionSmooth(edge + 0.006f, edge - 0.006f, distance) : 0.0f;
     return max(revealed, transitionSmooth(0.93f, 1.0f, p));
@@ -61,12 +46,12 @@ static inline float loomReveal(float2 q, float p) {
 
 [[fragment]] float4 wallpaperOpeningLoomMask(WallpaperTransitionVertexOut in [[stage_in]],
                                              constant WallpaperTransitionUniforms &u [[buffer(0)]]) {
-    return float4(loomReveal(openingCanvasPoint(in.uv, u), u.progress));
+    return float4(loomReveal(transitionCanvasPoint(in.uv, u), u.progress));
 }
 
 [[fragment]] float4 wallpaperOpeningLoomLight(WallpaperTransitionVertexOut in [[stage_in]],
                                               constant WallpaperTransitionUniforms &u [[buffer(0)]]) {
-    float2 q = openingCanvasPoint(in.uv, u);
+    float2 q = transitionCanvasPoint(in.uv, u);
     float p = u.progress;
     float dim = transitionSmooth(0.0f, 0.12f, p) * (1.0f - transitionSmooth(0.55f, 0.8f, p));
     float headX = mix(-0.1f, u.canvasAspect + 0.1f, transitionEaseOut((p - 0.1f) / 0.22f));
@@ -110,12 +95,12 @@ static inline float frameReveal(FrameGeometry g, float p) {
 
 [[fragment]] float4 wallpaperOpeningFrameMask(WallpaperTransitionVertexOut in [[stage_in]],
                                               constant WallpaperTransitionUniforms &u [[buffer(0)]]) {
-    return float4(frameReveal(frameGeometry(openingAspect(in.uv, u), u), u.progress));
+    return float4(frameReveal(frameGeometry(transitionAspect(in.uv, u), u), u.progress));
 }
 
 [[fragment]] float4 wallpaperOpeningFrameLight(WallpaperTransitionVertexOut in [[stage_in]],
                                                constant WallpaperTransitionUniforms &u [[buffer(0)]]) {
-    float2 q = openingAspect(in.uv, u);
+    float2 q = transitionAspect(in.uv, u);
     float p = u.progress;
     FrameGeometry g = frameGeometry(q, u);
     float dim = transitionSmooth(0.0f, 0.1f, p) * 0.55f * (1.0f - transitionSmooth(0.6f, 0.85f, p));
@@ -150,12 +135,12 @@ static inline float dawnReveal(float2 q, constant WallpaperTransitionUniforms &u
 
 [[fragment]] float4 wallpaperOpeningDawnMask(WallpaperTransitionVertexOut in [[stage_in]],
                                              constant WallpaperTransitionUniforms &u [[buffer(0)]]) {
-    return float4(dawnReveal(openingAspect(in.uv, u), u));
+    return float4(dawnReveal(transitionAspect(in.uv, u), u));
 }
 
 [[fragment]] float4 wallpaperOpeningDawnLight(WallpaperTransitionVertexOut in [[stage_in]],
                                               constant WallpaperTransitionUniforms &u [[buffer(0)]]) {
-    float2 q = openingAspect(in.uv, u);
+    float2 q = transitionAspect(in.uv, u);
     float p = u.progress;
     float revealed = dawnReveal(q, u);
     float dark = transitionSmooth(0.0f, 0.22f, p) * (1.0f - transitionSmooth(0.45f, 0.75f, p));
