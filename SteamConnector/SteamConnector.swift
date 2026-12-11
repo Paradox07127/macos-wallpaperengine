@@ -445,7 +445,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         // whatever the caller passes.
         guard SteamAccountsFile.isValidAccountName(accountName) else {
             respond(SteamCachedLoginResult(
-                outcome: .steamCMDUnavailable,
+                outcome: .refused,
                 steamID64: nil,
                 diagnosticTail: ""
             ))
@@ -499,13 +499,13 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         }
         guard SteamLibraryPaths.isSafeWorkshopID(workshopID),
               SteamAccountsFile.isValidAccountName(accountName) else {
-            send(.steamCMDUnavailable)
+            send(.refused)
             return
         }
         // Before the queue, not inside it: a library we would refuse must not
         // hold the serial queue behind a download that cannot happen.
         guard let libraryRoot = SteamLibraryPaths.validatedLibraryRoot(libraryPath) else {
-            send(.steamCMDUnavailable, tail: "Refused Steam library path: \(libraryPath)")
+            send(.refused, tail: "Refused Steam library path: \(libraryPath)")
             return
         }
 
@@ -533,7 +533,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                     send(result.outcome, tail: result.diagnosticTail, path: result.itemPath, executed: result.executedBinaryPath, exitCode: result.exitCode, signal: result.terminationSignal, detail: result.failureDetail)
                 }
             }
-            guard liveness.isLive(enqueuedAt: enqueuedAt), !job.isCancelled else { respond(.timedOut); return }
+            guard liveness.isLive(enqueuedAt: enqueuedAt), !job.isCancelled else { respond(job.isCancelled ? .cancelled : .timedOut); return }
             let workspace: URL
             let steamCMDPath: String
             let workspaceLease: Int32
@@ -562,6 +562,9 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                         throw error
                     }
                 }
+            } catch is CancellationError {
+                respond(job.isCancelled ? .cancelled : .timedOut)
+                return
             } catch {
                 respond(.steamCMDUnavailable, tail: "Could not prepare isolated SteamCMD download: \(error)")
                 return
@@ -603,7 +606,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
             if run.timedOut {
                 respond(.timedOut, tail: out, executed: steamCMDPath, exitCode: run.exitCode, signal: run.terminationSignal); return
             }
-            guard liveness.canContinue, !job.isCancelled, !run.cancellationRequested else { respond(.unrecognized, tail: out, executed: steamCMDPath, exitCode: run.exitCode, signal: run.terminationSignal); return }
+            guard liveness.canContinue, !job.isCancelled, !run.cancellationRequested else { respond(.cancelled, tail: out, executed: steamCMDPath, exitCode: run.exitCode, signal: run.terminationSignal); return }
             if out.contains("FAILED (No cached credentials") || out.contains("Login Failure") {
                 respond(.loginRequired, tail: out, executed: steamCMDPath, exitCode: run.exitCode, signal: run.terminationSignal); return
             }
@@ -710,7 +713,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
             reply((try? JSONEncoder().encode(result)) ?? Data())
         }
         guard SteamAccountsFile.isValidAccountName(accountName) else {
-            respond(.steamCMDUnavailable)
+            respond(.refused)
             return
         }
 
@@ -802,7 +805,6 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         return (.listed, out, ids)
     }
 
-    /// Symlink-guarded the same way `discardStagedWorkshopTree` is.
     private static func discardSubscriptionProbe(_ directory: URL) {
         guard SteamCMDManagedInstaller.firstSymlinkComponent(of: directory) == nil else { return }
         try? SteamLibraryWriter.removeDirectory(directory, under: SteamCMDProfile.root())
@@ -1362,7 +1364,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
               SteamAccountsFile.isValidAccountName(payload.accountName),
               SteamAccountsFile.isSafeConsoleSecret(payload.password),
               SteamAccountsFile.isSafeConsoleSecret(payload.guardCode ?? "") else {
-            send(.failed(.unavailable))
+            send(.failed(.refused))
             return
         }
         // Same serial queue as every other steamcmd run: an interactive login
@@ -1889,13 +1891,13 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
             reply((try? JSONEncoder().encode(result)) ?? Data())
         }
         guard SteamAccountsFile.isValidAccountName(accountName) else {
-            respond(.steamCMDUnavailable)
+            respond(.refused)
             return
         }
         // Before the queue, not inside it: a library we would refuse must not
         // hold the serial queue behind an install that cannot be published.
         guard let libraryRoot = SteamLibraryPaths.validatedLibraryRoot(libraryPath) else {
-            respond(.steamCMDUnavailable, tail: "Refused Steam library path: \(libraryPath)")
+            respond(.refused, tail: "Refused Steam library path: \(libraryPath)")
             return
         }
 
@@ -1907,13 +1909,6 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 respond(.steamCMDUnavailable, tail: Self.noExecutableReason)
                 return
             }
-            // `app_update` sessions are keyed on the AppID, and Wallpaper
-            // Engine's Workshop content hangs off that same AppID: a Workshop
-            // tree left in this profile by the old staging design joins the
-            // session, and `validate` then covers every item its ledger names.
-            // Measured 2026-09-05: 3.6 GiB of stale items on top of the 826 MiB
-            // engine download, reported to the user as one 3.88 GB download.
-            Self.discardStagedWorkshopTree(accountName: accountName)
             // `validate` repairs the previous run's pruned tree, so only the
             // files we removed last time come back down the wire.
             let run = Self.runSteamCMD(
@@ -2000,16 +1995,6 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 respond(.pruneRefused, tail: out, executed: steamCMDPath)
             }
         }
-    }
-
-
-    /// Removes an account profile's leftover Workshop tree. Symlink-guarded the
-    /// same way the managed-install removal is; a failure is not worth failing
-    /// the install over, since the only cost is the wasted transfer.
-    private static func discardStagedWorkshopTree(accountName: String) {
-        guard let tree = try? SteamCMDProfile.stagedWorkshopTree(accountName: accountName),
-              SteamCMDManagedInstaller.firstSymlinkComponent(of: tree) == nil else { return }
-        try? SteamLibraryWriter.removeDirectory(tree, under: SteamCMDProfile.root())
     }
 
     /// Uses the one runner, so a wedged login cannot hold the serial queue: the

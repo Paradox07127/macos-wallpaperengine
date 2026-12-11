@@ -306,7 +306,6 @@ struct SteamCMDLaunchProbe: Codable, Equatable, Sendable {
     }
 }
 
-/// The one thing the user can do about each failure, in English.
 enum SteamCMDDiagnosisRemedy {
     /// Candidate paths that exist on disk. Callable only where `/opt/homebrew`
     /// is readable — the connector — which is why the result travels on the
@@ -318,86 +317,5 @@ enum SteamCMDDiagnosisRemedy {
         candidates
             .map { $0.path(percentEncoded: false) }
             .filter { fileManager.fileExists(atPath: $0) }
-    }
-
-    static func advice(for diagnosis: SteamCMDDiagnosis) -> String? {
-        let unusableExisting = diagnosis.rejectedExistingPaths
-        if let reason = diagnosis.unavailableReason {
-            return "The Steam connector did not finish the check (\(reason)). Run it again."
-        }
-        guard let path = diagnosis.canonicalPath else {
-            let detail = diagnosis.resolutionFailure.map { " (\($0))" } ?? ""
-            // Preserve the existing-copy evidence, but send first installs and
-            // recovery through the same managed-install entry point.
-            if let found = unusableExisting.first {
-                return """
-                SteamCMD is installed at \(found), but Loomscreen could not use it\(detail). \
-                Choose Set up SteamCMD in Workshop settings to let Loomscreen install its \
-                own copy, or choose another existing steamcmd binary yourself.
-                """
-            }
-            return """
-            SteamCMD was not found on this Mac\(detail). Choose Set up SteamCMD in \
-            Workshop settings to let Loomscreen install it, or choose an existing \
-            steamcmd binary yourself.
-            """
-        }
-        // A trust-gate refusal has no launch receipt. Explain the gate before
-        // falling back to the missing-receipt message.
-        if diagnosis.launch == nil || diagnosis.launch?.outcome == .couldNotSpawn {
-            if diagnosis.signature?.isValveSigned != true {
-                return """
-                Loomscreen did not start SteamCMD at \(path) because its Valve signature \
-                could not be verified. Choose Set up SteamCMD in Workshop settings to let \
-                Loomscreen install its own copy.
-                """
-            }
-            if diagnosis.isQuarantined {
-                return """
-                macOS quarantined \(path), and a quarantined command-line binary cannot be \
-                launched at all. Clear it with `xattr -d com.apple.quarantine \(path)`, then \
-                run the check again.
-                """
-            }
-        }
-        guard let launch = diagnosis.launch else {
-            return "Loomscreen did not start SteamCMD at \(path) during this check. Run the check again; you do not need to launch SteamCMD manually first."
-        }
-
-        switch launch.outcome {
-        case .couldNotSpawn:
-            return """
-            \(path) could not be launched: \(condensed(launch.outputTail)). Check that it is \
-            executable with `chmod +x \(path)`.
-            """
-        case .timedOut:
-            return """
-            SteamCMD did not finish its first run within \(Int(launch.timeout)) seconds. It \
-            self-updates on first launch, so this is usually a network problem — run \
-            `\(path) +quit` in Terminal once and let it finish.
-            """
-        case .exitedNonZero:
-            return """
-            SteamCMD exited with status \(launch.exitCode): \(condensed(launch.outputTail)). \
-            Running `\(path) +quit` in Terminal shows the full log.
-            """
-        case .succeeded:
-            guard let signature = diagnosis.signature, !signature.isValveSigned else { return nil }
-            return """
-            SteamCMD runs, but \(path) is not signed by Valve (team \
-            \(signature.teamIdentifier ?? "unknown")). Replace it with a copy from Valve, or \
-            let Loomscreen install its own.
-            """
-        }
-    }
-
-    /// The tail is up to a megabyte and the remedy is one sentence in a label.
-    private static func condensed(_ text: String) -> String {
-        let flattened = text
-            .split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-        return flattened.count <= 200 ? flattened : "…" + String(flattened.suffix(200))
     }
 }

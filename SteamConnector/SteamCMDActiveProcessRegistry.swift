@@ -101,20 +101,12 @@ final class SteamCMDActiveProcessRegistry: Sendable {
         }
     }
 
-    func clear() {
-        state.withLock { $0.removeAll() }
-    }
-
     func clear(pid: pid_t) {
         _ = state.withLock { $0.removeValue(forKey: pid) }
     }
 
     func cancellationRequested(for pid: pid_t) -> Bool {
         state.withLock { $0[pid]?.cancellationRequested ?? false }
-    }
-
-    var cancellationRequested: Bool {
-        state.withLock { $0.values.contains { $0.cancellationRequested } }
     }
 
     /// SIGTERM to the active child — its whole process group when it has one,

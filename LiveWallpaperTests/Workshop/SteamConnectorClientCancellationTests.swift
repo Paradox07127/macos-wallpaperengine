@@ -40,7 +40,7 @@ struct SteamConnectorClientCancellationTests {
         let source = try RepositoryRoot.source("SteamConnector/SteamConnector.swift")
         for (start, end, expectedCalls) in [
             ("    func latestWallpaperEngineBuildID(", "    func installWallpaperEngineAssets(", 1),
-            ("    func installWallpaperEngineAssets(", "    private static func discardStagedWorkshopTree(", 2),
+            ("    func installWallpaperEngineAssets(", "    private static func runCachedLoginProbe(", 2),
         ] {
             let lower = try #require(source.range(of: start))
             let upper = try #require(source.range(of: end, range: lower.upperBound ..< source.endIndex))

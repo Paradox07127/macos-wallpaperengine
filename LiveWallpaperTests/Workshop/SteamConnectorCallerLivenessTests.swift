@@ -56,7 +56,7 @@ struct SteamConnectorCallerLivenessTests {
             }
         )
         #expect(signals == [101])
-        registry.clear()
+        registry.clear(pid: 101)
         let retry = SteamConnectorCallerLiveness(maxQueueWait: 900)
         let retryID = UUID().uuidString
         retry.own(operationID: retryID)

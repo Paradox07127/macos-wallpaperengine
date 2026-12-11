@@ -57,7 +57,7 @@ struct SteamCMDCancelRegistryTests {
         #expect(signals[0].pid == -4242)
         #expect(signals[0].signal == SIGTERM)
 
-        registry.clear()
+        registry.clear(pid: 4242)
         #expect(!registry.terminateActive(operationID: operationID, kill: { pid, sig in
             signals.append((pid, sig))
             return 0
@@ -94,7 +94,7 @@ struct SteamCMDCancelRegistryTests {
         #expect(signalled[0].pid == -313)
         #expect(signalled[0].signal == SIGTERM)
 
-        registry.clear()
+        registry.clear(pid: 313)
         #expect(!registry.terminateActiveForHostExit(kill: { _, _ in
             Issue.record("an empty registry must signal nothing")
             return 0

@@ -167,6 +167,12 @@ struct SteamSignInSheet: View {
                 localized: "SteamCMD could not be launched. Open Settings › Workshop › Steam connection to install it or locate an existing copy.",
                 bundle: .appLanguage, comment: "Steam sign-in diagnostic when the bound SteamCMD binary could not run."
             )
+        case .refused:
+            phase = .form
+            errorText = String(
+                localized: "The account name, password, or Steam Guard code contains characters SteamCMD can't accept.",
+                bundle: .appLanguage, comment: "In-app Steam sign-in failure when the connector rejected the typed credentials before running SteamCMD."
+            )
         case .failed:
             phase = .form
             errorText = login.failureReason.map {

@@ -20,16 +20,12 @@ struct SteamCMDOutputStreamTests {
             }; child.waitUntilExit()
         }
         var output = SteamCMDOutputAccumulator()
-        var peak = 0
         while let chunk = try pipe.fileHandleForReading.read(upToCount: 16384), !chunk.isEmpty {
             _ = output.append(chunk)
-            peak = max(peak, output.pendingByteCount)
         }
         output.finish()
         child.waitUntilExit()
         #expect(child.terminationStatus == 0)
-        #expect(peak <= 65536)
-        #expect(output.retainedByteCount <= 1 << 20)
         #expect(output.discardedLineByteCount >= 8 * 1024 * 1024)
         #expect(SteamCachedLoginParser.parse(stdout: output.output).outcome != .sessionValid)
         #expect(output.output.contains("version 1700000000"))

@@ -63,6 +63,65 @@
         }
       }
     },
+    "%@ could not be launched: %@. Check that it is executable with `chmod +x %@`." : {
+      "comment" : "SteamCMD setup remedy; first and last %@ are the SteamCMD path, the middle one is its raw output. Keep the Terminal command verbatim.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ konnte nicht gestartet werden: %2$@. Stellen Sie mit `chmod +x %3$@` sicher, dass die Datei ausführbar ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ could not be launched: %@. Check that it is executable with `chmod +x %@`."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo iniciar %1$@: %2$@. Comprueba que sea ejecutable con `chmod +x %3$@`."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lancer %1$@ : %2$@. Vérifiez qu’il est exécutable avec `chmod +x %3$@`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ を起動できませんでした: %2$@。`chmod +x %3$@` で実行可能になっているか確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@을(를) 실행할 수 없습니다: %2$@. `chmod +x %3$@`로 실행 권한이 있는지 확인하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível iniciar %1$@: %2$@. Verifique se ele é executável com `chmod +x %3$@`."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法启动 %1$@：%2$@。请使用 `chmod +x %3$@` 确认其具有可执行权限。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法啟動 %1$@：%2$@。請使用 `chmod +x %3$@` 確認其具有可執行權限。"
+          }
+        }
+      }
+    },
     "%@ Hz" : {
       "comment" : "Refresh rate menu item. Placeholder is the rate, e.g. 60 or 59.94.",
       "localizations" : {
@@ -649,6 +708,124 @@
         }
       }
     },
+    "Loomscreen did not start SteamCMD at %@ because its Valve signature could not be verified. Choose Set up SteamCMD in Workshop settings to let Loomscreen install its own copy." : {
+      "comment" : "SteamCMD setup remedy; %@ is the SteamCMD path.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen hat SteamCMD unter %@ nicht gestartet, weil seine Valve-Signatur nicht überprüft werden konnte. Wählen Sie in den Workshop-Einstellungen „SteamCMD einrichten“, damit Loomscreen eine eigene Kopie installiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen did not start SteamCMD at %@ because its Valve signature could not be verified. Choose Set up SteamCMD in Workshop settings to let Loomscreen install its own copy."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen no inició SteamCMD en %@ porque no se pudo verificar su firma de Valve. Elige «Configurar SteamCMD» en los ajustes de Workshop para que Loomscreen instale su propia copia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen n’a pas lancé SteamCMD dans %@, car sa signature Valve n’a pas pu être vérifiée. Choisissez « Configurer SteamCMD » dans les réglages Workshop pour que Loomscreen installe sa propre copie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valve の署名を確認できなかったため、Loomscreen は %@ の SteamCMD を起動しませんでした。ワークショップ設定で「SteamCMD をセットアップ」を選ぶと Loomscreen が専用のコピーをインストールします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valve 서명을 확인할 수 없어 Loomscreen이 %@의 SteamCMD를 시작하지 않았습니다. 창작마당 설정에서 'SteamCMD를 설정하세요'를 선택해 Loomscreen이 자체 사본을 설치하도록 하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Loomscreen não iniciou o SteamCMD em %@ porque a assinatura da Valve não pôde ser verificada. Escolha Configurar SteamCMD nos ajustes do Workshop para que o Loomscreen instale a própria cópia."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由于无法验证 Valve 签名，Loomscreen 未启动位于 %@ 的 SteamCMD。请在创意工坊设置中选择“设置 SteamCMD”，由 Loomscreen 安装专用副本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由於無法驗證 Valve 簽名，Loomscreen 未啟動位於 %@ 的 SteamCMD。請在工作坊設定中選擇「設定 SteamCMD」，由 Loomscreen 安裝專用副本。"
+          }
+        }
+      }
+    },
+    "Loomscreen did not start SteamCMD at %@ during this check. Run the check again; you do not need to launch SteamCMD manually first." : {
+      "comment" : "SteamCMD setup remedy; %@ is the SteamCMD path.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen hat SteamCMD unter %@ bei dieser Prüfung nicht gestartet. Führen Sie die Prüfung erneut aus; SteamCMD muss vorher nicht manuell gestartet werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen did not start SteamCMD at %@ during this check. Run the check again; you do not need to launch SteamCMD manually first."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen no inició SteamCMD en %@ durante esta comprobación. Vuelve a ejecutar la comprobación; no hace falta iniciar SteamCMD manualmente antes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen n’a pas lancé SteamCMD dans %@ pendant cette vérification. Relancez la vérification ; inutile de lancer SteamCMD manuellement au préalable."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このチェック中、Loomscreen は %@ の SteamCMD を起動しませんでした。もう一度チェックを実行してください。事前に SteamCMD を手動で起動する必要はありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이번 검사 중 Loomscreen이 %@의 SteamCMD를 시작하지 않았습니다. 검사를 다시 실행하십시오. SteamCMD를 미리 수동으로 실행할 필요는 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Loomscreen não iniciou o SteamCMD em %@ durante esta verificação. Execute a verificação novamente; não é preciso abrir o SteamCMD manualmente antes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本次检查中 Loomscreen 未启动位于 %@ 的 SteamCMD。请重新运行检查，无需事先手动启动 SteamCMD。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本次檢查中 Loomscreen 未啟動位於 %@ 的 SteamCMD。請重新執行檢查，無需事先手動啟動 SteamCMD。"
+          }
+        }
+      }
+    },
     "Loomscreen's Steam connector could not be started, or macOS closed the connection (XPC error 4099). Quit Loomscreen and open it again." : {
       "comment" : "Steam connector failure when the XPC connection was invalidated while the app's signature is intact.",
       "extractionState" : "manual",
@@ -945,6 +1122,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loomscreen 的 Steam 連接器拒絕了連線，因為 Loomscreen 本身的程式碼簽章驗證失敗（OSStatus %@）。請重新下載並安裝 Loomscreen。"
+          }
+        }
+      }
+    },
+    "Loomscreen's Steam connector refused the request because the account name, Workshop item, or Steam library folder it received isn't valid." : {
+      "comment" : "Steam operation failure when the connector rejected its arguments before running SteamCMD.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Steam-Connector von Loomscreen hat die Anfrage abgelehnt, weil der übergebene Kontoname, das Workshop-Objekt oder der Steam-Bibliotheksordner ungültig ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen's Steam connector refused the request because the account name, Workshop item, or Steam library folder it received isn't valid."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El conector de Steam de Loomscreen rechazó la solicitud porque el nombre de cuenta, el elemento de Workshop o la carpeta de la biblioteca de Steam que recibió no es válido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le connecteur Steam de Loomscreen a refusé la requête, car le nom de compte, l’élément Workshop ou le dossier de bibliothèque Steam reçu n’est pas valide."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受け取ったアカウント名、ワークショップアイテム、または Steam ライブラリフォルダが無効なため、Loomscreen の Steam コネクタはリクエストを拒否しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전달된 계정 이름, 창작마당 항목 또는 Steam 라이브러리 폴더가 유효하지 않아 Loomscreen의 Steam 커넥터가 요청을 거부했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O conector Steam do Loomscreen recusou a solicitação porque o nome da conta, o item do Workshop ou a pasta da biblioteca Steam recebida não é válida."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到的账户名、创意工坊项目或 Steam 库文件夹无效，Loomscreen 的 Steam 连接器已拒绝该请求。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到的帳號名稱、工作坊項目或 Steam 收藏庫資料夾無效，Loomscreen 的 Steam 連接器已拒絕該請求。"
           }
         }
       }
@@ -70499,6 +70735,65 @@
         }
       }
     },
+    "macOS quarantined %@, and a quarantined command-line binary cannot be launched at all. Clear it with `xattr -d com.apple.quarantine %@`, then run the check again." : {
+      "comment" : "SteamCMD setup remedy; both %@ are the SteamCMD path. Keep the Terminal command verbatim.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS hat %1$@ unter Quarantäne gestellt, und ein Befehlszeilenprogramm unter Quarantäne lässt sich überhaupt nicht starten. Entfernen Sie das Attribut mit `xattr -d com.apple.quarantine %2$@` und führen Sie die Prüfung dann erneut aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS quarantined %@, and a quarantined command-line binary cannot be launched at all. Clear it with `xattr -d com.apple.quarantine %@`, then run the check again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS puso %1$@ en cuarentena, y un binario de línea de comandos en cuarentena no se puede iniciar. Quita la cuarentena con `xattr -d com.apple.quarantine %2$@` y vuelve a ejecutar la comprobación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS a mis %1$@ en quarantaine, et un binaire en ligne de commande en quarantaine ne peut pas du tout être lancé. Levez-la avec `xattr -d com.apple.quarantine %2$@`, puis relancez la vérification."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS が %1$@ を隔離しました。隔離されたコマンドラインバイナリは一切起動できません。`xattr -d com.apple.quarantine %2$@` で隔離を解除してから、もう一度チェックを実行してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 %1$@을(를) 격리했으며, 격리된 명령줄 바이너리는 전혀 실행할 수 없습니다. `xattr -d com.apple.quarantine %2$@`로 격리를 해제한 다음 검사를 다시 실행하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS colocou %1$@ em quarentena, e um binário de linha de comando em quarentena não pode ser iniciado. Remova a quarentena com `xattr -d com.apple.quarantine %2$@` e execute a verificação novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 已隔离 %1$@，被隔离的命令行程序完全无法启动。请使用 `xattr -d com.apple.quarantine %2$@` 解除隔离，然后重新运行检查。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 已隔離 %1$@，被隔離的命令列程式完全無法啟動。請使用 `xattr -d com.apple.quarantine %2$@` 解除隔離，然後重新執行檢查。"
+          }
+        }
+      }
+    },
     "macOS returned an unknown location status" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -121519,6 +121814,65 @@
         }
       }
     },
+    "SteamCMD did not finish its first run within %lld seconds. It self-updates on first launch, so this is usually a network problem — run `%@ +quit` in Terminal once and let it finish." : {
+      "comment" : "SteamCMD setup remedy; %lld is seconds, %@ is the SteamCMD path. Keep the Terminal command verbatim.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD hat den ersten Start nicht innerhalb von %1$lld Sekunden abgeschlossen. Beim ersten Start aktualisiert es sich selbst, daher liegt meist ein Netzwerkproblem vor – führen Sie `%2$@ +quit` einmal im Terminal aus und lassen Sie es fertig laufen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD did not finish its first run within %lld seconds. It self-updates on first launch, so this is usually a network problem — run `%@ +quit` in Terminal once and let it finish."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD no terminó su primera ejecución en %1$lld segundos. Se actualiza solo en el primer inicio, así que suele ser un problema de red: ejecuta `%2$@ +quit` una vez en Terminal y deja que termine."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD n’a pas terminé sa première exécution en %1$lld secondes. Il se met à jour au premier lancement : il s’agit donc généralement d’un problème réseau. Exécutez une fois `%2$@ +quit` dans Terminal et laissez-le se terminer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD の初回実行が %1$lld 秒以内に完了しませんでした。初回起動時に自己更新するため、通常はネットワークの問題です。ターミナルで `%2$@ +quit` を一度実行し、完了するまで待ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD의 첫 실행이 %1$lld초 안에 끝나지 않았습니다. 첫 실행 시 자체 업데이트를 하므로 대개 네트워크 문제입니다. 터미널에서 `%2$@ +quit`을(를) 한 번 실행하고 끝날 때까지 기다리십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O SteamCMD não concluiu a primeira execução em %1$lld segundos. Ele se atualiza na primeira abertura, então normalmente é um problema de rede — execute `%2$@ +quit` uma vez no Terminal e deixe terminar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD 未能在 %1$lld 秒内完成首次运行。它会在首次启动时自我更新，因此通常是网络问题——请在“终端”中运行一次 `%2$@ +quit` 并等待其完成。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD 未能在 %1$lld 秒內完成首次執行。它會在首次啟動時自我更新，因此通常是網路問題——請在「終端機」中執行一次 `%2$@ +quit` 並等待其完成。"
+          }
+        }
+      }
+    },
     "SteamCMD did not print the expected Valve identity banner. Use Export diagnostics for the raw output." : {
       "comment" : "SteamCMD diagnostic (Doctor) probe label or result message.",
       "localizations" : {
@@ -121746,6 +122100,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SteamCMD 以狀態碼 %lld 結束。"
+          }
+        }
+      }
+    },
+    "SteamCMD exited with status %lld: %@. Running `%@ +quit` in Terminal shows the full log." : {
+      "comment" : "SteamCMD setup remedy; %lld is the exit status, first %@ its raw output, second the SteamCMD path. Keep the Terminal command verbatim.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD wurde mit dem Status %1$lld beendet: %2$@. Mit `%3$@ +quit` im Terminal sehen Sie das vollständige Protokoll."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD exited with status %lld: %@. Running `%@ +quit` in Terminal shows the full log."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD terminó con el estado %1$lld: %2$@. Ejecuta `%3$@ +quit` en Terminal para ver el registro completo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD s’est arrêté avec le statut %1$lld : %2$@. Exécutez `%3$@ +quit` dans Terminal pour afficher le journal complet."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD はステータス %1$lld で終了しました: %2$@。ターミナルで `%3$@ +quit` を実行すると完全なログを確認できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD가 상태 %1$lld(으)로 종료되었습니다: %2$@. 터미널에서 `%3$@ +quit`을(를) 실행하면 전체 로그를 볼 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O SteamCMD saiu com o status %1$lld: %2$@. Execute `%3$@ +quit` no Terminal para ver o registro completo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD 以状态码 %1$lld 退出：%2$@。在“终端”中运行 `%3$@ +quit` 可查看完整日志。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD 以狀態碼 %1$lld 結束：%2$@。在「終端機」中執行 `%3$@ +quit` 可查看完整記錄。"
           }
         }
       }
@@ -122147,6 +122560,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "工作坊連接器所需的 SteamCMD 安裝檔案，由 App 自動管理。"
+          }
+        }
+      }
+    },
+    "SteamCMD is installed at %@, but Loomscreen could not use it%@. Choose Set up SteamCMD in Workshop settings to let Loomscreen install its own copy, or choose another existing steamcmd binary yourself." : {
+      "comment" : "SteamCMD setup remedy; first %@ is the unusable copy's path, second is an optional parenthesised reason (may be empty).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD ist unter %1$@ installiert, aber Loomscreen konnte es nicht verwenden%2$@. Wählen Sie in den Workshop-Einstellungen „SteamCMD einrichten“, damit Loomscreen eine eigene Kopie installiert, oder wählen Sie selbst eine andere vorhandene steamcmd-Binärdatei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD is installed at %@, but Loomscreen could not use it%@. Choose Set up SteamCMD in Workshop settings to let Loomscreen install its own copy, or choose another existing steamcmd binary yourself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD está instalado en %1$@, pero Loomscreen no pudo usarlo%2$@. Elige «Configurar SteamCMD» en los ajustes de Workshop para que Loomscreen instale su propia copia, o elige tú mismo otro binario steamcmd existente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD est installé dans %1$@, mais Loomscreen n’a pas pu l’utiliser%2$@. Choisissez « Configurer SteamCMD » dans les réglages Workshop pour que Loomscreen installe sa propre copie, ou choisissez vous-même un autre binaire steamcmd existant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD は %1$@ にインストールされていますが、Loomscreen は使用できませんでした%2$@。ワークショップ設定で「SteamCMD をセットアップ」を選ぶと Loomscreen が専用のコピーをインストールします。または、既存の別の steamcmd バイナリを自分で選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD가 %1$@에 설치되어 있지만 Loomscreen에서 사용할 수 없습니다%2$@. 창작마당 설정에서 'SteamCMD를 설정하세요'를 선택해 Loomscreen이 자체 사본을 설치하도록 하거나, 다른 기존 steamcmd 바이너리를 직접 선택하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O SteamCMD está instalado em %1$@, mas o Loomscreen não conseguiu usá-lo%2$@. Escolha Configurar SteamCMD nos ajustes do Workshop para que o Loomscreen instale a própria cópia, ou escolha você mesmo outro binário steamcmd existente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD 已安装在 %1$@，但 Loomscreen 无法使用它%2$@。请在创意工坊设置中选择“设置 SteamCMD”，由 Loomscreen 安装专用副本；或自行选择另一个已有的 steamcmd 程序。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD 已安裝在 %1$@，但 Loomscreen 無法使用它%2$@。請在工作坊設定中選擇「設定 SteamCMD」，由 Loomscreen 安裝專用副本；或自行選擇另一個現有的 steamcmd 程式。"
           }
         }
       }
@@ -122735,6 +123207,65 @@
         }
       }
     },
+    "SteamCMD runs, but %@ is not signed by Valve (team %@). Replace it with a copy from Valve, or let Loomscreen install its own." : {
+      "comment" : "SteamCMD setup remedy; first %@ is the SteamCMD path, second its code-signing team identifier.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD läuft, aber %1$@ ist nicht von Valve signiert (Team %2$@). Ersetzen Sie es durch eine Kopie von Valve oder lassen Sie Loomscreen eine eigene installieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD runs, but %@ is not signed by Valve (team %@). Replace it with a copy from Valve, or let Loomscreen install its own."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD se ejecuta, pero %1$@ no está firmado por Valve (equipo %2$@). Sustitúyelo por una copia de Valve o deja que Loomscreen instale la suya."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD fonctionne, mais %1$@ n’est pas signé par Valve (équipe %2$@). Remplacez-le par une copie de Valve ou laissez Loomscreen installer la sienne."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD は動作しますが、%1$@ には Valve の署名がありません（チーム %2$@）。Valve 提供のコピーに置き換えるか、Loomscreen に専用のコピーをインストールさせてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD는 실행되지만 %1$@은(는) Valve가 서명하지 않았습니다(팀 %2$@). Valve의 사본으로 교체하거나 Loomscreen이 자체 사본을 설치하도록 하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O SteamCMD funciona, mas %1$@ não é assinado pela Valve (equipe %2$@). Substitua-o por uma cópia da Valve ou deixe o Loomscreen instalar a própria."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD 可以运行，但 %1$@ 未经 Valve 签名（团队 %2$@）。请替换为 Valve 提供的副本，或让 Loomscreen 安装专用副本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD 可以執行，但 %1$@ 未經 Valve 簽署（團隊 %2$@）。請替換為 Valve 提供的副本，或讓 Loomscreen 安裝專用副本。"
+          }
+        }
+      }
+    },
     "SteamCMD saved the item to its private profile instead of your Steam library." : {
       "comment" : "Workshop download failure: SteamCMD ignored the requested install folder. Followed by SteamCMD's raw output.",
       "localizations" : {
@@ -123144,6 +123675,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SteamCMD 已安裝。"
+          }
+        }
+      }
+    },
+    "SteamCMD was not found on this Mac%@. Choose Set up SteamCMD in Workshop settings to let Loomscreen install it, or choose an existing steamcmd binary yourself." : {
+      "comment" : "SteamCMD setup remedy; %@ is an optional parenthesised reason (may be empty).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD wurde auf diesem Mac nicht gefunden%@. Wählen Sie in den Workshop-Einstellungen „SteamCMD einrichten“, damit Loomscreen es installiert, oder wählen Sie selbst eine vorhandene steamcmd-Binärdatei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD was not found on this Mac%@. Choose Set up SteamCMD in Workshop settings to let Loomscreen install it, or choose an existing steamcmd binary yourself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró SteamCMD en este Mac%@. Elige «Configurar SteamCMD» en los ajustes de Workshop para que Loomscreen lo instale, o elige tú mismo un binario steamcmd existente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SteamCMD est introuvable sur ce Mac%@. Choisissez « Configurer SteamCMD » dans les réglages Workshop pour que Loomscreen l’installe, ou choisissez vous-même un binaire steamcmd existant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac に SteamCMD が見つかりませんでした%@。ワークショップ設定で「SteamCMD をセットアップ」を選ぶと Loomscreen がインストールします。または、既存の steamcmd バイナリを自分で選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에서 SteamCMD를 찾을 수 없습니다%@. 창작마당 설정에서 'SteamCMD를 설정하세요'를 선택해 Loomscreen이 설치하도록 하거나, 기존 steamcmd 바이너리를 직접 선택하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O SteamCMD não foi encontrado neste Mac%@. Escolha Configurar SteamCMD nos ajustes do Workshop para que o Loomscreen o instale, ou escolha você mesmo um binário steamcmd existente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在本机上未找到 SteamCMD%@。请在创意工坊设置中选择“设置 SteamCMD”，由 Loomscreen 安装；或自行选择已有的 steamcmd 程序。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這台 Mac 上找不到 SteamCMD%@。請在工作坊設定中選擇「設定 SteamCMD」，由 Loomscreen 安裝；或自行選擇現有的 steamcmd 程式。"
           }
         }
       }
@@ -127071,6 +127661,65 @@
         }
       }
     },
+    "The account name, password, or Steam Guard code contains characters SteamCMD can't accept." : {
+      "comment" : "In-app Steam sign-in failure when the connector rejected the typed credentials before running SteamCMD.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontoname, Passwort oder Steam Guard-Code enthält Zeichen, die SteamCMD nicht annehmen kann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The account name, password, or Steam Guard code contains characters SteamCMD can't accept."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El nombre de cuenta, la contraseña o el código de Steam Guard contiene caracteres que SteamCMD no admite."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nom de compte, le mot de passe ou le code Steam Guard contient des caractères que SteamCMD n’accepte pas."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アカウント名、パスワード、または Steam Guard コードに SteamCMD が受け付けない文字が含まれています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "계정 이름, 비밀번호 또는 Steam Guard 코드에 SteamCMD가 허용하지 않는 문자가 포함되어 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O nome da conta, a senha ou o código do Steam Guard contém caracteres que o SteamCMD não aceita."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "账户名、密码或 Steam Guard 验证码包含 SteamCMD 无法接受的字符。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "帳號名稱、密碼或 Steam Guard 驗證碼包含 SteamCMD 無法接受的字元。"
+          }
+        }
+      }
+    },
     "The archive contains a symbolic link that escapes the install directory: %@" : {
       "comment" : "Managed SteamCMD install error. Placeholder is the symlink path.",
       "extractionState" : "manual",
@@ -130820,6 +131469,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "狀態膠囊顯示系統負載。桌布停止時，先檢查顯示器狀態及「設定 › 效能」的自動暫停規則。關閉視窗後桌布仍會執行，可從選單列再次開啟。"
+          }
+        }
+      }
+    },
+    "The Steam connector did not finish the check (%@). Run it again." : {
+      "comment" : "SteamCMD setup remedy when the connector reached no verdict; %@ is its reason.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Steam-Connector hat die Prüfung nicht abgeschlossen (%@). Führen Sie sie erneut aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Steam connector did not finish the check (%@). Run it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El conector de Steam no terminó la comprobación (%@). Vuelve a ejecutarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le connecteur Steam n’a pas terminé la vérification (%@). Relancez-la."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam コネクタがチェックを完了できませんでした（%@）。もう一度実行してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam 커넥터가 검사를 완료하지 못했습니다(%@). 다시 실행하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O conector Steam não concluiu a verificação (%@). Execute-a novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam 连接器未能完成检查（%@）。请重新运行。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steam 連接器未能完成檢查（%@）。請重新執行。"
           }
         }
       }

@@ -978,6 +978,13 @@ final class SteamCMDDoctorService {
         )
     }
 
+    static var connectorRefusedMessage: String {
+        String(
+            localized: "Loomscreen's Steam connector refused the request because the account name, Workshop item, or Steam library folder it received isn't valid.",
+            bundle: .appLanguage, comment: "Steam operation failure when the connector rejected its arguments before running SteamCMD."
+        )
+    }
+
     func applyCachedLoginOutcome(
         _ result: SteamCachedLoginResult,
         username: String,
@@ -1061,6 +1068,8 @@ final class SteamCMDDoctorService {
                 ),
                 command: nil
             ))
+        case .refused:
+            setProbe(.cachedLogin, status: .red(message: Self.connectorRefusedMessage, command: nil))
         case .unrecognized:
             // Never green on output nobody has seen before — that is how the old
             // Doctor produced confident-but-wrong results.
@@ -1247,6 +1256,10 @@ final class SteamCMDDoctorService {
                 localized: "SteamCMD could not be launched. Open Settings › Workshop › Steam connection to install it or locate an existing copy.",
                 bundle: .appLanguage, comment: "Steam sign-in diagnostic when the bound SteamCMD binary could not run."
             ))
+        case .refused:
+            return .failed(reason: Self.connectorRefusedMessage)
+        case .cancelled:
+            return .failed(reason: String(localized: "Download cancelled.", bundle: .appLanguage, comment: "SteamCMD diagnostic (Doctor) probe label or result message."))
         case .unrecognized:
             return .failed(reason: Self.unrecognizedDownloadReason(result, redactedTail: redacted(result.diagnosticTail)))
         }

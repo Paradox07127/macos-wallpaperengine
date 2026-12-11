@@ -393,6 +393,8 @@ struct SteamWorkshopDownloadResult: Codable, Equatable, Sendable {
         case timedOut
         case steamCMDUnavailable
         case unrecognized
+        case refused
+        case cancelled
     }
 
     /// Why SteamCMD's reported completion was not accepted; the app words it for the user.
@@ -425,6 +427,7 @@ struct SteamSubscribedItemsResult: Codable, Equatable, Sendable {
         case steamCMDUnavailable
         case timedOut
         case unrecognized
+        case refused
     }
 
     let outcome: Outcome
@@ -469,6 +472,7 @@ struct SteamEngineAssetsResult: Codable, Equatable, Sendable {
         case steamCMDUnavailable
         case timedOut
         case unrecognized
+        case refused
     }
     let outcome: Outcome
     /// Where the pruned `assets/` tree ended up, on success.
@@ -555,6 +559,7 @@ struct SteamCMDLoginResult: Codable, Equatable, Sendable {
         /// steamcmd gave up for a reason we do not classify further.
         case failed
         case unavailable
+        case refused
     }
     let outcome: Outcome
     let steamID64: String?
@@ -764,10 +769,6 @@ struct SteamCMDDiagnosis: Codable, Equatable, Sendable {
         guard unavailableReason == nil, let launch else { return false }
         return launch.arguments == SteamCMDDiagnosisProbe.arguments && launch.outcome == .succeeded
     }
-
-    /// Computed rather than carried as its own field: a remedy that travels
-    /// separately can disagree with the facts it is supposed to explain.
-    var remedy: String? { SteamCMDDiagnosisRemedy.advice(for: self) }
 
     /// A definitive local failure can be recovered through the managed installer.
     /// A busy connector or a timeout needs a retry, not another installation.

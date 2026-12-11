@@ -57,10 +57,6 @@ struct SteamCMDOutputFramer {
     private var dropping = false
     private var previousWasCR = false
     private(set) var discardedByteCount = 0
-    var pendingByteCount: Int {
-        pending.count
-    }
-
     var partialLine: String? {
         dropping ? nil : Self.text(pending)
     }
@@ -151,14 +147,6 @@ struct SteamCMDOutputAccumulator {
     private var framer = SteamCMDOutputFramer()
     private var tail = SteamCMDOutputTail(maxBytes: 1 << 20)
     private var summary = SteamCMDOutputSemanticSummary()
-    var pendingByteCount: Int {
-        framer.pendingByteCount
-    }
-
-    var retainedByteCount: Int {
-        tail.retainedByteCount
-    }
-
     var discardedLineByteCount: Int {
         framer.discardedByteCount
     }
@@ -193,9 +181,6 @@ struct SteamCMDOutputAccumulator {
 struct SteamCMDLoginOutputAccumulator {
     private var framer = SteamCMDOutputFramer()
     private var completedEvent: SteamCMDLoginOutputClassifier.Event?
-    var retainedByteCount: Int {
-        framer.pendingByteCount
-    }
 
     mutating func append(_ chunk: Data) {
         consume(framer.append(chunk))

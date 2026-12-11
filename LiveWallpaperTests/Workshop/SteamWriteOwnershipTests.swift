@@ -35,11 +35,6 @@ struct SteamWriteOwnershipTests {
         // Control: the engine-assets install must still validate — prune deletes files only `validate` can restore.
         let assetsBody = try #require(Self.functionBody(of: "installWallpaperEngineAssets", in: connector))
         #expect(assetsBody.contains("\"+app_update\", SteamLibraryPaths.wallpaperEngineAppID, \"validate\""))
-        // …and it must clear any stale Workshop tree BEFORE running, or that
-        // tree joins the AppID's update session and `validate` re-fetches it.
-        let discard = try #require(assetsBody.range(of: "discardStagedWorkshopTree(accountName:"))
-        let update = try #require(assetsBody.range(of: "\"+app_update\""))
-        #expect(discard.lowerBound < update.lowerBound)
         #expect(assetsBody.contains("publishContent"))
         #expect(!assetsBody.contains("\"+force_install_dir\""))
     }

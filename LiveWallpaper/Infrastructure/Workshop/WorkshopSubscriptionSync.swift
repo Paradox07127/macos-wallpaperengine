@@ -119,6 +119,8 @@ final class WorkshopSubscriptionSync {
                 localized: "Reading your subscriptions took too long and was stopped.",
                 bundle: .appLanguage, comment: "Subscription sync error when the SteamCMD run timed out."
             ))
+        case .refused:
+            fail(SteamCMDDoctorService.connectorRefusedMessage)
         case .unrecognized:
             fail(result.diagnosticTail)
         }

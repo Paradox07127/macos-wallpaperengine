@@ -109,14 +109,6 @@ enum SteamCMDProfile {
             .appendingPathComponent("Library/Application Support/Steam", isDirectory: true)
     }
 
-    /// The Workshop tree inside an account's profile. Nothing writes here any
-    /// more — items download straight into the shared library — so this names
-    /// what the old staging design left behind, for removal.
-    static func stagedWorkshopTree(accountName: String, realHome: String = SteamConnectorEnvironmentProbe.posixHomeDirectory()) throws -> URL {
-        try sessionDirectory(accountName: accountName, realHome: realHome)
-            .appendingPathComponent("Library/Application Support/Steam/steamapps/workshop", isDirectory: true)
-    }
-
     /// A throwaway `force_install_dir` for the subscription probe, outside the
     /// shared library; the UUID leaf keeps concurrent probes apart.
     static func subscriptionProbeDirectory(accountName: String, id: UUID = UUID(), realHome: String = SteamConnectorEnvironmentProbe.posixHomeDirectory()) throws -> URL {

@@ -270,6 +270,8 @@ final class WPEEngineAssetsInstaller {
             fail(String(localized: "Couldn't reach Steam while installing Wallpaper Engine.", bundle: .appLanguage, comment: "Engine-assets install failed because Steam could not be reached."))
         case .unrecognized:
             fail(String(localized: "Steam returned an unrecognized response while installing Wallpaper Engine.", bundle: .appLanguage, comment: "Engine-assets install failed with unparsed SteamCMD output."))
+        case .refused:
+            fail(SteamCMDDoctorService.connectorRefusedMessage)
         }
     }
 

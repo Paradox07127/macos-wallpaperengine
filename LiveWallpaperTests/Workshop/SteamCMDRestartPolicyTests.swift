@@ -171,11 +171,11 @@ struct SteamWorkshopDownloadCompletionTests {
         let registry = SteamCMDActiveProcessRegistry()
         registry.register(pid: 123, hasOwnGroup: false, operationID: "first", kill: { _, _ in 0 })
         #expect(!registry.terminateActive(operationID: "stale", kill: { _, _ in 0 }))
-        #expect(!registry.cancellationRequested)
+        #expect(!registry.cancellationRequested(for: 123))
         #expect(registry.terminateActive(operationID: "first", kill: { _, _ in 0 }))
-        #expect(registry.cancellationRequested)
-        registry.clear()
+        #expect(registry.cancellationRequested(for: 123))
+        registry.clear(pid: 123)
         registry.register(pid: 124, hasOwnGroup: false, operationID: "next", kill: { _, _ in 0 })
-        #expect(!registry.cancellationRequested)
+        #expect(!registry.cancellationRequested(for: 124))
     }
 }

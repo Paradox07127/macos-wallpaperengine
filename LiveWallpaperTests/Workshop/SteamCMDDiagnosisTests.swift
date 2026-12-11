@@ -15,7 +15,7 @@ struct SteamCMDDiagnosisRemedyTests {
             isQuarantined: true, launch: nil, unavailableReason: nil
         ).remedy
         #expect(advice?.contains("Valve") == true)
-        #expect(advice?.contains("Set up SteamCMD") == true)
+        #expect(advice?.contains(String(localized: "Set up SteamCMD", bundle: .appLanguage)) == true)
         #expect(advice?.contains("xattr") == false)
     }
 }
@@ -66,7 +66,7 @@ struct SteamCMDHomebrewDiscoveryTests {
             SteamCMDDiagnosis.self, from: Data(legacy.utf8)
         )
         #expect(decoded.rejectedExistingPaths.isEmpty)
-        #expect(decoded.remedy?.contains("Set up SteamCMD") == true)
+        #expect(decoded.remedy?.contains(String(localized: "Set up SteamCMD", bundle: .appLanguage)) == true)
     }
 }
 

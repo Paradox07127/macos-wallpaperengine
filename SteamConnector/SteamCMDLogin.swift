@@ -15,6 +15,7 @@ enum SteamCachedLoginOutcome: String, Codable, Sendable {
     case timedOut
     case steamCMDUnavailable
     case unrecognized
+    case refused
 }
 
 /// Maps SteamCMD's cached-login output to a verdict.
