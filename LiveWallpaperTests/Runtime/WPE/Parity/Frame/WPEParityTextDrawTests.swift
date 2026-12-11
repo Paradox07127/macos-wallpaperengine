@@ -1112,12 +1112,6 @@ final class WPEParityTextDrawTests: XCTestCase {
     func testDirectTextExtentReuseMatchesFullLayoutAndRollsBackWithTransformParents() async throws {
         let fixedInput = WPEParityFrameInput(cursor: SIMD2(Float(Self.width) * 0.5, Float(Self.height) * 0.5),
                                              date: Date(timeIntervalSince1970: 1_700_000_000))
-        let flag = WPEParityFrameRenderer.directTextExtentReuseEnvironmentKey
-        XCTAssertTrue(WPEParityFrameRenderer.resolveDirectTextExtentReuse(environment: [:]))
-        XCTAssertTrue(WPEParityFrameRenderer.resolveDirectTextExtentReuse(environment: [flag: "YES"]))
-        XCTAssertFalse(WPEParityFrameRenderer.resolveDirectTextExtentReuse(explicit: false, environment: [flag: "1"]))
-        XCTAssertTrue(WPEParityFrameRenderer.resolveDirectTextExtentReuse(explicit: true, environment: [flag: "false"]))
-        XCTAssertTrue(WPEParityFrameRenderer.resolveDirectTextExtentReuse(environment: [flag: "true"]))
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         try XCTSkipUnless(device.supportsTextureSampleCount(4), "This paired resolve guard requires actual 4x MSAA support")
         func assertSamplesAndResolve(_ fixture: Fixture, samples: Int) throws {
@@ -1167,59 +1161,40 @@ final class WPEParityTextDrawTests: XCTestCase {
             json["objects"] = objects
             let scene = try JSONSerialization.data(withJSONObject: json)
             let settings = WPEParityProgramSettings(msaaSampleCount: samples)
-            let slow = try await makeSyntheticRenderer(effect: false, scene: scene, settings: settings,
-                                                       reuseDirectTextExtents: false)
-            let fast = try await makeSyntheticRenderer(effect: false, scene: scene, settings: settings,
-                                                       reuseDirectTextExtents: true)
-            XCTAssertFalse(slow.renderer.reusesDirectTextExtentLayouts)
-            XCTAssertTrue(fast.renderer.reusesDirectTextExtentLayouts)
-            for fixture in [slow, fast] {
-                try await encode(fixture.renderer, label: "direct extent initial", input: fixedInput)
-                try assertSamplesAndResolve(fixture, samples: samples)
-                try assertFullTextReference(fixture)
-                if samples > 1 {
-                    XCTAssertEqual(fixture.plan.scene.models["9"]?.meshes.count, 1, "A real MDL must enable MSAA")
-                    let modelOperation = try XCTUnwrap(fixture.renderer.frames[0].draws.first { _, draw in
-                        guard case let .scene(draw) = draw else { return false }
-                        return draw.objectID == "9" && draw.geometry == .modelMesh
-                    }?.key)
-                    XCTAssertTrue(fixture.renderer.lastFrameDraws.contains { $0.operation == modelOperation },
-                                  "The model must actually draw, rather than only toggle the MSAA flag")
-                    let pixels = try readBack(fixture.renderer.backbuffer, fixture)
-                    XCTAssertTrue(stride(from: 0, to: pixels.count, by: 4).contains { pixels[$0 + 2] > pixels[$0] },
-                                  "The resolved pixels must include the blue model")
-                }
+            let fixture = try await makeSyntheticRenderer(effect: false, scene: scene, settings: settings)
+            let renderer = fixture.renderer
+            try await encode(renderer, label: "direct extent initial", input: fixedInput)
+            try assertSamplesAndResolve(fixture, samples: samples)
+            try assertFullTextReference(fixture)
+            if samples > 1 {
+                XCTAssertEqual(fixture.plan.scene.models["9"]?.meshes.count, 1, "A real MDL must enable MSAA")
+                let modelOperation = try XCTUnwrap(renderer.frames[0].draws.first { _, draw in
+                    guard case let .scene(draw) = draw else { return false }
+                    return draw.objectID == "9" && draw.geometry == .modelMesh
+                }?.key)
+                XCTAssertTrue(renderer.lastFrameDraws.contains { $0.operation == modelOperation },
+                              "The model must actually draw, rather than only toggle the MSAA flag")
+                let pixels = try readBack(renderer.backbuffer, fixture)
+                XCTAssertTrue(stride(from: 0, to: pixels.count, by: 4).contains { pixels[$0 + 2] > pixels[$0] },
+                              "The resolved pixels must include the blue model")
             }
-            let initial = try readBack(fast.renderer.backbuffer, fast)
-            XCTAssertEqual(initial, try readBack(slow.renderer.backbuffer, slow))
+            let initial = try readBack(renderer.backbuffer, fixture)
             XCTAssertTrue(stride(from: 0, to: initial.count, by: 4).contains { initial[$0] > 0 })
             for caption in ["Hello", "WWW", "Hi"] {
-                let previous = try XCTUnwrap(fast.renderer.texts[Self.textID]).layout.fboSize
-                for fixture in [slow, fast] {
-                    fixture.renderer.instance.state.setScriptField("text", of: Self.textID, to: .string(caption), invalidating: .textLayout)
-                    try await encode(fixture.renderer, label: "direct extent \(caption)", input: fixedInput)
-                    try assertFullTextReference(fixture)
-                    try assertSamplesAndResolve(fixture, samples: samples)
-                }
-                let text = try XCTUnwrap(fast.renderer.texts[Self.textID])
+                let previous = try XCTUnwrap(renderer.texts[Self.textID]).layout.fboSize
+                renderer.instance.state.setScriptField("text", of: Self.textID, to: .string(caption), invalidating: .textLayout)
+                try await encode(renderer, label: "direct extent \(caption)", input: fixedInput)
+                try assertFullTextReference(fixture)
+                try assertSamplesAndResolve(fixture, samples: samples)
+                let text = try XCTUnwrap(renderer.texts[Self.textID])
                 XCTAssertNotEqual(text.layout.fboSize, previous, "Must exercise an actual extent change")
-                XCTAssertEqual(try readBack(fast.renderer.backbuffer, fast), try readBack(slow.renderer.backbuffer, slow))
-                let operation = try XCTUnwrap(fast.renderer.frames[0].draws.first { _, draw in
+                let operation = try XCTUnwrap(renderer.frames[0].draws.first { _, draw in
                     guard case let .scene(draw) = draw else { return false }
                     return draw.objectID == Self.textID && draw.geometry == .textGlyphs(.mono)
                 }?.key)
-                let actual = try XCTUnwrap(fast.renderer.uniforms(operation))
-                let reference = try XCTUnwrap(slow.renderer.uniforms(operation))
+                let actual = try XCTUnwrap(renderer.uniforms(operation))
                 XCTAssertEqual(actual.effectPass?.size, SIMD2(Float(text.layout.fboSize.x), Float(text.layout.fboSize.y)))
-                XCTAssertEqual(actual.matrices.model, reference.matrices.model)
-                XCTAssertEqual(actual.matrices.view, reference.matrices.view)
-                XCTAssertEqual(actual.matrices.projection, reference.matrices.projection)
-                XCTAssertEqual(actual.effectPass?.effectTextureProjection, reference.effectPass?.effectTextureProjection)
-                let emitted = try textDraw(fast.renderer, geometry: .textGlyphs(.mono))
-                let expected = try textDraw(slow.renderer, geometry: .textGlyphs(.mono))
-                for stage in [WPEHLSLStage.vertex, .fragment] {
-                    assertTextBufferValues(emitted.values(for: stage), expected.values(for: stage))
-                }
+                let emitted = try textDraw(renderer, geometry: .textGlyphs(.mono))
                 let atlas = try XCTUnwrap(emitted.textures["g_Texture0"])
                 let textureUniform = try XCTUnwrap(actual.textures.first ?? nil)
                 XCTAssertEqual(textureUniform.textureWidth, UInt32(atlas.width))
@@ -1230,43 +1205,35 @@ final class WPEParityTextDrawTests: XCTestCase {
                     let ndc = SIMD2(clip.x, clip.y) / clip.w
                     return SIMD2((ndc.x + 1) * 0.5 * Float(Self.width), (1 - ndc.y) * 0.5 * Float(Self.height))
                 }
-                _ = try assertTextInk(in: fast.renderer.backbuffer, points: points, fixture: fast)
+                _ = try assertTextInk(in: renderer.backbuffer, points: points, fixture: fixture)
             }
-            XCTAssertEqual(try readBack(fast.renderer.backbuffer, fast), initial, "Returning to Hi restores exact pixels")
+            XCTAssertEqual(try readBack(renderer.backbuffer, fixture), initial, "Returning to Hi restores exact pixels")
 
             enum Injected: Error { case beforeAccept }
-            let before = fast.renderer.textPreparationState
-            let beforePixels = try readBack(fast.renderer.backbuffer, fast)
-            fast.renderer.textPreparationCheckpoint = { _ in throw Injected.beforeAccept }
-            for fixture in [slow, fast] {
-                fixture.renderer.instance.state.setScriptField("text", of: Self.textID, to: .string("MMMM"), invalidating: .textLayout)
-            }
-            XCTAssertThrowsError(try fast.renderer.encodeFrame(elapsed: 1.0 / 60, input: fixedInput)) { XCTAssertTrue($0 is Injected) }
-            let rejected = fast.renderer.textPreparationState
+            let before = renderer.textPreparationState
+            let beforePixels = try readBack(renderer.backbuffer, fixture)
+            renderer.textPreparationCheckpoint = { _ in throw Injected.beforeAccept }
+            renderer.instance.state.setScriptField("text", of: Self.textID, to: .string("MMMM"), invalidating: .textLayout)
+            XCTAssertThrowsError(try renderer.encodeFrame(elapsed: 1.0 / 60, input: fixedInput)) { XCTAssertTrue($0 is Injected) }
+            let rejected = renderer.textPreparationState
             XCTAssertEqual(rejected.texts, before.texts)
             XCTAssertEqual(rejected.frames, before.frames)
             XCTAssertEqual(rejected.layers.layers, before.layers.layers)
             XCTAssertEqual(rejected.targets.mapValues(ObjectIdentifier.init), before.targets.mapValues(ObjectIdentifier.init))
             XCTAssertEqual(rejected.atlases.textures.mapValues(ObjectIdentifier.init), before.atlases.textures.mapValues(ObjectIdentifier.init))
             XCTAssertEqual(textGeometryIdentities(rejected), textGeometryIdentities(before))
-            XCTAssertEqual(try readBack(fast.renderer.backbuffer, fast), beforePixels)
-            fast.renderer.textPreparationCheckpoint = nil
-            try await encode(slow.renderer, label: "reference after failed candidate", input: fixedInput)
-            try await encode(fast.renderer, label: "retry direct extent", input: fixedInput)
-            XCTAssertEqual(fast.renderer.textPreparationState.pendingRequests, 0)
-            XCTAssertEqual(try readBack(fast.renderer.backbuffer, fast), try readBack(slow.renderer.backbuffer, slow))
-            try assertFullTextReference(fast)
-            try assertSamplesAndResolve(fast, samples: samples)
-            try assertSamplesAndResolve(slow, samples: samples)
+            XCTAssertEqual(try readBack(renderer.backbuffer, fixture), beforePixels)
+            renderer.textPreparationCheckpoint = nil
+            try await encode(renderer, label: "retry direct extent", input: fixedInput)
+            XCTAssertEqual(renderer.textPreparationState.pendingRequests, 0)
+            try assertFullTextReference(fixture)
+            try assertSamplesAndResolve(fixture, samples: samples)
             if parented {
-                for fixture in [slow, fast] {
-                    XCTAssertTrue(fixture.renderer.instance.state.setParent(Self.textID, to: nil))
-                    fixture.renderer.instance.state.setScriptField("text", of: Self.textID, to: .string("Hello"), invalidating: .textLayout)
-                    try await encode(fixture.renderer, label: "pending parent generation slow control", input: fixedInput)
-                    try assertFullTextReference(fixture)
-                    try assertSamplesAndResolve(fixture, samples: samples)
-                }
-                XCTAssertEqual(try readBack(fast.renderer.backbuffer, fast), try readBack(slow.renderer.backbuffer, slow))
+                XCTAssertTrue(renderer.instance.state.setParent(Self.textID, to: nil))
+                renderer.instance.state.setScriptField("text", of: Self.textID, to: .string("Hello"), invalidating: .textLayout)
+                try await encode(renderer, label: "pending parent generation", input: fixedInput)
+                try assertFullTextReference(fixture)
+                try assertSamplesAndResolve(fixture, samples: samples)
             }
         }
     }
@@ -1275,28 +1242,16 @@ final class WPEParityTextDrawTests: XCTestCase {
         let fixedInput = WPEParityFrameInput(cursor: SIMD2(Float(Self.width) * 0.5, Float(Self.height) * 0.5),
                                              date: Date(timeIntervalSince1970: 1_700_000_000))
         for composite in [false, true] {
-            let slow: Fixture, fast: Fixture
-            if composite {
-                slow = try await makeCompositeTextRenderer(effect: false, reuseDirectTextExtents: false)
-                fast = try await makeCompositeTextRenderer(effect: false, reuseDirectTextExtents: true)
-            } else {
-                slow = try await makeSyntheticRenderer(effect: true, reuseDirectTextExtents: false)
-                fast = try await makeSyntheticRenderer(effect: true, reuseDirectTextExtents: true)
-            }
-            for fixture in [slow, fast] {
-                try await encode(fixture.renderer, label: "extent fallback initial", input: fixedInput)
-            }
+            let fixture = try await composite ? makeCompositeTextRenderer(effect: false) : makeSyntheticRenderer(effect: true)
+            try await encode(fixture.renderer, label: "extent fallback initial", input: fixedInput)
             for caption in ["Hello", "", "Hi"] {
-                for fixture in [slow, fast] {
-                    fixture.renderer.instance.state.setScriptField("text", of: Self.textID, to: .string(caption), invalidating: .textLayout)
-                    try await encode(fixture.renderer, label: "extent fallback \(caption.debugDescription)", input: fixedInput)
-                    try assertFullTextReference(fixture)
-                }
-                XCTAssertEqual(try readBack(fast.renderer.backbuffer, fast), try readBack(slow.renderer.backbuffer, slow))
-                XCTAssertTrue(fast.renderer.skipped.isEmpty)
+                fixture.renderer.instance.state.setScriptField("text", of: Self.textID, to: .string(caption), invalidating: .textLayout)
+                try await encode(fixture.renderer, label: "extent fallback \(caption.debugDescription)", input: fixedInput)
+                try assertFullTextReference(fixture)
+                XCTAssertTrue(fixture.renderer.skipped.isEmpty)
             }
         }
-        let direct = try await makeSyntheticRenderer(effect: false, reuseDirectTextExtents: true)
+        let direct = try await makeSyntheticRenderer(effect: false)
         try await encode(direct.renderer, label: "empty direct initial", input: fixedInput)
         direct.renderer.instance.state.setScriptField("text", of: Self.textID, to: .string(""), invalidating: .textLayout)
         try await encode(direct.renderer, label: "empty direct slow control", input: fixedInput)
@@ -2013,7 +1968,7 @@ final class WPEParityTextDrawTests: XCTestCase {
         try data.write(to: scratch.appending(path: "models/text-msaa.mdl"))
     }
 
-    private func makeCompositeTextRenderer(effect: Bool, reuseDirectTextExtents: Bool? = nil) async throws -> Fixture {
+    private func makeCompositeTextRenderer(effect: Bool) async throws -> Fixture {
         let scene = try Self.syntheticScene(effect: effect)
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: scene) as? [String: Any])
         var general = try XCTUnwrap(json["general"] as? [String: Any])
@@ -2031,8 +1986,7 @@ final class WPEParityTextDrawTests: XCTestCase {
                           "passes": [["constantshadervalues": ["alpha": 0]]]]]],
         ]
         json["objects"] = objects
-        return try await makeSyntheticRenderer(effect: effect, scene: JSONSerialization.data(withJSONObject: json),
-                                               reuseDirectTextExtents: reuseDirectTextExtents)
+        return try await makeSyntheticRenderer(effect: effect, scene: JSONSerialization.data(withJSONObject: json))
     }
 
     /// Keep the parent world's nontrivial chain while diagnosing the actual final publication, after its child drew.
@@ -2103,8 +2057,7 @@ final class WPEParityTextDrawTests: XCTestCase {
 
     private func makeSyntheticRenderer(effect: Bool, scene: Data? = nil,
                                        settings: WPEParityProgramSettings = .init(), scripted: Bool = false,
-                                       alignment: WPEParityCameraAlignment = .noCrop,
-                                       reuseDirectTextExtents: Bool? = nil) async throws -> Fixture {
+                                       alignment: WPEParityCameraAlignment = .noCrop) async throws -> Fixture {
         let wpeAssets = try wpeAssets()
         let document = try Self.parse(scene ?? Self.syntheticScene(effect: effect))
         // The tint effect keeps its material and shaders in its own folder.
@@ -2123,7 +2076,7 @@ final class WPEParityTextDrawTests: XCTestCase {
             plan: plan, device: device, queue: queue,
             shaders: WPEParityFrameShaderSource(store: store, compilerIdentity: compiler.compilerIdentity,
                                                 bindingABIVersion: 1),
-            particleSeed: 1, reuseDirectTextExtentLayouts: reuseDirectTextExtents
+            particleSeed: 1
         )
         if scripted {
             try renderer.attachScript(WPEParitySceneScript(

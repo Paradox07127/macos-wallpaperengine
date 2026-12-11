@@ -30,9 +30,6 @@ final class ParityReleasePreparationTests: XCTestCase {
         let prewarmOnly: Bool?
         let runtimeFrames: Int?
         let runtimeWarmupFrames: Int?
-        let expectedDirectTextExtentReuse: Bool?
-        let interleavedTextExtentRuntime: Bool?
-        let interleavedStartWithOptimized: Bool?
         let seed: UInt32
         let shadowQuality: Int32
         let propertyOverridesByScene: [String: [String: WallpaperEngineProjectPropertyValue]]?
@@ -212,178 +209,6 @@ final class ParityReleasePreparationTests: XCTestCase {
         }
     }
 
-    /// Two real renderers coexist, so nearby alternating blocks can distinguish a mode effect from trial drift.
-    /// All async loads precede synchronous warmup/measurement; this is a benchmark, not desktop frame pacing.
-    func testInterleavedTextExtentRuntime() async throws {
-        guard let configURL = TestScratch.externalFixtureURL(pathKey: "WPE_PARITY_RELEASE_RUNTIME_CONFIG") else {
-            throw XCTSkip("Opt in with external fixtures and WPE_PARITY_RELEASE_RUNTIME_CONFIG")
-        }
-        let bytes = try Data(contentsOf: configURL)
-        let config = try JSONDecoder().decode(Config.self, from: bytes)
-        guard config.interleavedTextExtentRuntime == true else {
-            throw XCTSkip("Set interleavedTextExtentRuntime in the explicit Release runtime config")
-        }
-        let output = try XCTUnwrap(TestScratch.externalFixtureURL(pathKey: "WPE_PARITY_RELEASE_RUNTIME_OUTPUT"))
-        let count = config.runtimeFrames ?? 1200
-        let warmup = config.runtimeWarmupFrames ?? 600
-        let blockSize = 100
-        _ = try XCTUnwrap((200 ... 6000).contains(count) && count % (blockSize * 2) == 0
-            && (0 ... 6000).contains(warmup) && warmup % (blockSize * 2) == 0
-            && config.prewarmOnly != true
-            && config.resolution.count == 2 && config.resolution.allSatisfy { (1 ... 16384).contains($0) }
-            && !config.scenes.isEmpty && Set(config.scenes).count == config.scenes.count ? true : nil,
-            "Interleaving requires even bounded 100-frame rounds and distinct real scenes")
-        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        let work = FileManager.default.temporaryDirectory.appending(path: "parity-release-interleaved-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: work) }
-        let compiler = try WPEParityHelperShaderCompiler(
-            helper: URL(fileURLWithPath: config.compilerPaths.helper),
-            dxcompiler: URL(fileURLWithPath: config.compilerPaths.dxcompiler),
-            metalIRConverter: URL(fileURLWithPath: config.compilerPaths.metalIRConverter), workDirectory: work
-        )
-        let diskCache = WPEParityShaderDiskCache(cachesURL: URL(fileURLWithPath: config.shaderCacheRoot))
-        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        var rows: [[String: Any]] = []
-        for id in config.scenes {
-            _ = try XCTUnwrap(!id.isEmpty && id.allSatisfy(\.isNumber) ? true : nil, "Workshop ID must be numeric")
-            try await rows.append(interleavedRuntime(id: id, config: config, count: count, warmup: warmup,
-                                                     blockSize: blockSize, device: device, compiler: compiler, diskCache: diskCache))
-            let receipt: [String: Any] = [
-                "phase": "same-process-interleaved-text-extent", "pid": ProcessInfo.processInfo.processIdentifier,
-                "configuration": "Release (!DEBUG); verify -O in root build log",
-                "compilerIdentity": compiler.compilerIdentity,
-                "configSHA256": SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
-                "startWithOptimized": config.interleavedStartWithOptimized ?? false,
-                "cpuScope": "RUSAGE_SELF per synchronous 100-frame block; includes serial completion/helper overhead and all process threads",
-                "gpuScope": "actual completed scene command buffers, serialized across both arms; no display/present workload",
-                "memoryScope": "global process/device endpoints with TWO coexisting renderers; not per-arm or production wallpaper RSS",
-                "scenes": rows,
-            ]
-            try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys])
-                .write(to: output.appending(path: "interleaved-text-runtime.json"), options: .atomic)
-        }
-        XCTAssertEqual(rows.count, config.scenes.count)
-    }
-
-    private func interleavedRuntime(id: String, config: Config, count: Int, warmup: Int, blockSize: Int,
-                                    device: MTLDevice, compiler: WPEParityHelperShaderCompiler,
-                                    diskCache: WPEParityShaderDiskCache) async throws -> [String: Any] {
-        let scene = try sceneInputs(id: id, config: config, device: device)
-        let startsOptimized = config.interleavedStartWithOptimized ?? false
-        let initialOrder = startsOptimized ? [1, 0] : [0, 1]
-        var loading: [WPEParitySceneDriver?] = [nil, nil]
-        defer { for driver in loading {
-            driver?.cleanup()
-        } }
-        for arm in initialOrder {
-            let driver = try WPEParitySceneDriver(device: device)
-            loading[arm] = driver
-            driver.setAudioMuted(true)
-            try await driver.load(document: scene.document, assets: scene.assets, settings: scene.settings,
-                                  drawableSize: CGSize(width: config.resolution[0], height: config.resolution[1]),
-                                  pixelFormat: WPEDisplayHDROutput.drawablePixelFormat(hdrOutputEnabled: false),
-                                  compiler: compiler, diskCache: diskCache, requireCompleteShaders: true,
-                                  renderScaleOverride: 1, textureCompression: nil, workshopID: id,
-                                  scriptHost: scene.host, particleSeed: config.seed,
-                                  reuseDirectTextExtentLayouts: arm == 1)
-            _ = try XCTUnwrap(driver.didLoad && driver.loadDiagnostics == nil && driver.shaderErrorSummary.count == 0 ? true : nil,
-                              "Both interleaved arms must load without skipped shaders")
-        }
-        let drivers = try loading.map { try XCTUnwrap($0) }
-        let renderers = try drivers.map { try XCTUnwrap($0.renderer) }
-        for arm in 0 ..< 2 {
-            XCTAssertEqual(renderers[arm].reusesDirectTextExtentLayouts, arm == 1)
-            _ = try XCTUnwrap(renderers[arm].videoSourceCount == 0 ? true : nil, "No actual decoder in this benchmark")
-        }
-        let input = WPEParityFrameInput(cursor: SIMD2(Float(config.resolution[0]) * 0.5, Float(config.resolution[1]) * 0.5),
-                                        date: Date(timeIntervalSince1970: 1_700_000_000))
-        func order(_ round: Int) -> [Int] {
-            round.isMultiple(of: 2) ? initialOrder : Array(initialOrder.reversed())
-        }
-        var thermal: Set<String> = [Self.thermalState()]
-        for round in 0 ..< warmup / blockSize {
-            for arm in order(round) {
-                for _ in 0 ..< blockSize {
-                    _ = try runtimeFrame(renderers[arm], input: input)
-                }
-                thermal.insert(Self.thermalState())
-            }
-        }
-        let beforePixels = try renderers.map { try Self.backbufferHash($0.backbuffer, device: device) }
-        _ = try XCTUnwrap(beforePixels[0] == beforePixels[1] ? true : nil, "Warmup arm pixels must match before timing")
-        let dropped = renderers.map(\.droppedParticleBatches)
-        let beforeMemory = try Self.memorySnapshot(device)
-        var samples = [[FrameSample](), [FrameSample]()]
-        for arm in 0 ..< 2 {
-            samples[arm].reserveCapacity(count)
-        }
-        var blockCPU = [0.0, 0.0], blockWall = [0.0, 0.0]
-        var blocks: [[String: Any]] = []
-        blocks.reserveCapacity(count / blockSize * 2)
-        for round in 0 ..< count / blockSize {
-            for (position, arm) in order(round).enumerated() {
-                let thermalBefore = Self.thermalState()
-                let cpuStart = try Self.cpuSeconds()
-                let wallStart = ProcessInfo.processInfo.systemUptime
-                for _ in 0 ..< blockSize {
-                    try samples[arm].append(runtimeFrame(renderers[arm], input: input))
-                }
-                let wall = ProcessInfo.processInfo.systemUptime - wallStart
-                let cpu = try Self.cpuSeconds() - cpuStart
-                let thermalAfter = Self.thermalState()
-                blockCPU[arm] += cpu
-                blockWall[arm] += wall
-                thermal.formUnion([thermalBefore, thermalAfter])
-                blocks.append(["round": round, "position": position, "arm": arm == 0 ? "baseline" : "optimized",
-                               "frameStart": round * blockSize, "frameCount": blockSize,
-                               "blockSelfCPUSeconds": cpu, "blockWallSeconds": wall,
-                               "thermalBefore": thermalBefore, "thermalAfter": thermalAfter])
-            }
-        }
-        let afterMemory = try Self.memorySnapshot(device)
-        let afterPixels = try renderers.map { try Self.backbufferHash($0.backbuffer, device: device) }
-        _ = try XCTUnwrap(afterPixels[0] == afterPixels[1] ? true : nil, "Final interleaved arm pixels must match")
-        let draws = samples.map { $0.map(\.draws) }
-        _ = try XCTUnwrap(draws[0] == draws[1] && draws[0].reduce(0, +) > 0 ? true : nil,
-                          "Every frame's actual draw count must match")
-        var arms: [[String: Any]] = []
-        for arm in 0 ..< 2 {
-            let renderer = renderers[arm]
-            _ = try XCTUnwrap(renderer.droppedParticleBatches == dropped[arm] ? true : nil, "No dropped particle batch")
-            let shader = try XCTUnwrap(drivers[arm].diagnostics?.shaderCache)
-            _ = try XCTUnwrap(shader.compilations == 0 && shader.compilationFailures == 0 ? true : nil,
-                              "Prewarm both interleaved loads before a formal run")
-            let drawBytes = try JSONEncoder().encode(draws[arm])
-            arms.append([
-                "arm": arm == 0 ? "baseline" : "optimized", "reusesDirectTextExtentLayouts": renderer.reusesDirectTextExtentLayouts,
-                "warmupFrames": warmup, "measuredAttempts": count, "successfulSceneCommandBuffers": samples[arm].count,
-                "skippedFrames": 0, "failedCommandBuffers": 0, "videoSourceCount": renderer.videoSourceCount,
-                "batchSelfCPUSeconds": blockCPU[arm], "batchWallSeconds": blockWall[arm],
-                "encodeSelfCPUSeconds": Self.distribution(samples[arm].map(\.encodeCPU)),
-                "encodeWallSeconds": Self.distribution(samples[arm].map(\.encodeWall)),
-                "sceneCommandBufferGPUSeconds": Self.distribution(samples[arm].map(\.gpu)),
-                "frameEncodeSelfCPUSeconds": samples[arm].map(\.encodeCPU), "frameEncodeWallSeconds": samples[arm].map(\.encodeWall),
-                "frameCommandBufferGPUSeconds": samples[arm].map(\.gpu), "frameDrawCounts": draws[arm],
-                "encodedDrawSequenceSHA256": SHA256.hash(data: drawBytes).map { String(format: "%02x", $0) }.joined(),
-                "warmupBackbufferSHA256": beforePixels[arm], "finalBackbufferSHA256": afterPixels[arm],
-                "shaderCache": ["requests": shader.requests, "diskHits": shader.diskHits, "memoryHits": shader.memoryHits,
-                                "compilations": shader.compilations, "compilationFailures": shader.compilationFailures],
-            ])
-        }
-        return [
-            "workshopID": id, "scenePackageSHA256": scene.packageSHA.map { $0 as Any } ?? NSNull(),
-            "programSettings": String(describing: scene.settings), "particleSeed": config.seed, "replayRandomSeed": config.seed,
-            "elapsedPerFrameSeconds": 1.0 / 60, "dateEpochSeconds": 1_700_000_000, "blockSize": blockSize,
-            "startWithOptimized": startsOptimized, "initialLoadOrder": initialOrder.map { $0 == 0 ? "baseline" : "optimized" },
-            "backbufferSize": [renderers[0].backbuffer.width, renderers[0].backbuffer.height],
-            "pixelFormat": renderers[0].backbuffer.pixelFormat.rawValue, "textureCompression": false,
-            "thermalStates": thermal.sorted(), "thermalScope": "warmup block ends and measured block entry/exit, not continuous duration",
-            "coexistingMemoryBefore": beforeMemory, "coexistingMemoryAfter": afterMemory,
-            "memoryScope": "global endpoints with two retained renderers; cannot assign bytes to an individual arm",
-            "blocks": blocks, "arms": arms,
-        ]
-    }
-
     private struct FrameSample {
         let encodeWall: Double
         let encodeCPU: Double
@@ -404,10 +229,6 @@ final class ParityReleasePreparationTests: XCTestCase {
                               renderScaleOverride: 1, textureCompression: nil, workshopID: id,
                               scriptHost: scene.host, particleSeed: config.seed)
         let renderer = try XCTUnwrap(driver.renderer)
-        if let expected = config.expectedDirectTextExtentReuse {
-            XCTAssertEqual(renderer.reusesDirectTextExtentLayouts, expected,
-                           "The measured renderer must use the requested extent-layout arm")
-        }
         _ = try XCTUnwrap(renderer.videoSourceCount == 0 ? true : nil,
                           "Release fixed-frame comparison rejects actual video owners; use the separate Debug frozen-video capture")
         let input = WPEParityFrameInput(cursor: SIMD2(Float(renderer.backbuffer.width) * 0.5,
@@ -456,7 +277,6 @@ final class ParityReleasePreparationTests: XCTestCase {
             "encodedDrawCounts": Self.distribution(draws.map(Double.init)),
             "encodedDrawSequenceSHA256": SHA256.hash(data: drawBytes).map { String(format: "%02x", $0) }.joined(),
             "thermalStates": thermal.sorted(),
-            "reusesDirectTextExtentLayouts": renderer.reusesDirectTextExtentLayouts,
             "cpuAtlasCacheAfterWarmup": atlasBefore, "cpuAtlasCacheAfterMeasuredFrames": atlasAfter,
             "memoryBefore": beforeMemory, "memoryAfter": afterMemory,
             "backbufferSize": [renderer.backbuffer.width, renderer.backbuffer.height],

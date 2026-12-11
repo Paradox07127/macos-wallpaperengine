@@ -65,7 +65,7 @@ public enum WPESceneDocumentParser {
 
         for (index, entry) in rawObjects.enumerated() {
             let authoredEntry = authoredObjects.indices.contains(index) ? authoredObjects[index] : entry
-            let resolution = objectKindResolution(for: entry)
+            let kind = objectKind(for: entry)
             let entryID = objectID(in: entry)
             if let entryID {
                 objectPaintOrder[entryID] = index
@@ -74,12 +74,12 @@ public enum WPESceneDocumentParser {
                 ?? localTransform(in: entry)
             let effectiveVisible = entryID.flatMap { objectVisibility[$0] }
 
-            if resolution.primary == .image,
+            if kind == .image,
                !hasValue(entry, "image"),
                let object = parseModelDataObject(entry, transform: transform,
                                                  effectiveVisible: effectiveVisible) {
                 modelDataObjects.append(object)
-            } else if resolution.primary == .image,
+            } else if kind == .image,
                       let object = parseImageObject(
                           entry,
                           transform: transform,
@@ -94,17 +94,17 @@ public enum WPESceneDocumentParser {
                 }
                 imageObjects.append(object)
             }
-            if resolution.primary != .image,
-               resolution.primary != .particle,
-               resolution.primary != .text,
-               resolution.primary != .sound,
+            if kind != .image,
+               kind != .particle,
+               kind != .text,
+               kind != .sound,
                let object = parseTransformHostObject(
                    entry,
                    transform: transform
                ) {
                 transformHostObjects.append(object)
             }
-            if resolution.primary == .particle,
+            if kind == .particle,
                let object = parseParticleObject(
                    entry,
                    transform: transform,
@@ -113,7 +113,7 @@ public enum WPESceneDocumentParser {
                ) {
                 particleObjects.append(object)
             }
-            if resolution.primary == .text,
+            if kind == .text,
                let object = parseTextObject(
                    entry,
                    transform: transform,
@@ -125,7 +125,7 @@ public enum WPESceneDocumentParser {
                ) {
                 textObjects.append(object)
             }
-            if resolution.primary == .sound,
+            if kind == .sound,
                let object = parseSoundObject(
                    entry,
                    authored: authoredEntry,
@@ -133,7 +133,7 @@ public enum WPESceneDocumentParser {
                ) {
                 soundObjects.append(object)
             }
-            if resolution.primary == .light,
+            if kind == .light,
                let object = parseLightObject(
                    entry,
                    authored: authoredEntry,
@@ -311,7 +311,7 @@ public enum WPESceneDocumentParser {
             if let cached = memo[groupID] { return cached }
             guard !stack.contains(groupID),
                   let group = objectsByID[groupID],
-                  objectKindResolution(for: group).primary == .unknown else {
+                  objectKind(for: group) == .unknown else {
                 return nil
             }
             let resolved: (name: String, parentID: String)?
@@ -329,7 +329,7 @@ public enum WPESceneDocumentParser {
 
         var result: [String: (name: String, parentID: String)] = [:]
         for (id, object) in objectsByID {
-            guard objectKindResolution(for: object).primary == .image,
+            guard objectKind(for: object) == .image,
                   nonEmptyString(object["attachment"]) == nil,
                   nonEmptyString(object["anchor"]) == nil,
                   let parent = parentID(in: object) else { continue }
@@ -1055,19 +1055,12 @@ public enum WPESceneDocumentParser {
         )
     }
 
-    private static func objectKindResolution(for entry: [String: Any]) -> WPESceneObjectKindResolution {
-        let candidates = shapeCandidates(in: entry)
+    private static func objectKind(for entry: [String: Any]) -> WPESceneObjectKind {
         if let explicit = (entry["type"] as? String)?.lowercased(), !explicit.isEmpty {
-            return WPESceneObjectKindResolution(
-                primary: objectKind(explicitType: explicit),
-                candidates: candidates,
-                explicitType: explicit
-            )
+            return objectKind(explicitType: explicit)
         }
-        if candidates.contains(.image) {
-            return WPESceneObjectKindResolution(primary: .image, candidates: candidates, explicitType: nil)
-        }
-        return WPESceneObjectKindResolution(primary: candidates.first ?? .unknown, candidates: candidates, explicitType: nil)
+        let candidates = shapeCandidates(in: entry)
+        return candidates.contains(.image) ? .image : candidates.first ?? .unknown
     }
 
     private static func objectKind(explicitType: String) -> WPESceneObjectKind {
@@ -1337,7 +1330,7 @@ public enum WPESceneDocumentParser {
     /// Parses an already admitted literal createLayer object through the same numeric model/TRS path.
     /// A layer configuration is not a scene document and has no camera/general envelope of its own.
     public static func parseModelDataLayerConfiguration(_ object: [String: Any]) -> WPESceneModelDataObject? {
-        guard objectKindResolution(for: object).primary == .image, !hasValue(object, "image") else { return nil }
+        guard objectKind(for: object) == .image, !hasValue(object, "image") else { return nil }
         let transform = localTransform(in: object)
         return parseModelDataObject(object, transform: transform, effectiveVisible: nil)
     }

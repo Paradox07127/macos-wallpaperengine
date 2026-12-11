@@ -4,20 +4,6 @@ import LiveWallpaperProWPE
 import Metal
 
 extension WPEParityFrameRenderer {
-    static let directTextExtentReuseEnvironmentKey = "LOOMSCREEN_PARITY_REUSE_DIRECT_TEXT_EXTENTS"
-
-    static func resolveDirectTextExtentReuse(explicit: Bool? = nil,
-                                             environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
-        if let explicit {
-            return explicit
-        }
-        switch environment[directTextExtentReuseEnvironmentKey]?.lowercased() {
-        case "1", "true": return true
-        case "0", "false": return false
-        default: return true
-        }
-    }
-
     #if DEBUG
     /// Value snapshots for the real Metal preparation guard, never an additional resource owner/cache.
     struct TextPreparationSnapshot {
@@ -182,7 +168,7 @@ extension WPEParityFrameRenderer {
         let originalKeepsFrame = !requiresRebuild && prepared.delta.changes.allSatisfy { change in
             change.previous.layout.fboSize == change.current.layout.fboSize && change.keepsAtlasAndCombos
         }
-        let directExtentReuse = !originalKeepsFrame && reusesDirectTextExtentLayouts && !requiresRebuild
+        let directExtentReuse = !originalKeepsFrame && !requiresRebuild
             && canReuseDirectTextExtents(prepared.delta.changes, in: current)
         let keepsFrame = originalKeepsFrame || directExtentReuse
         var kept = current.draws

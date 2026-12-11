@@ -456,8 +456,7 @@ final class WPEParitySceneDriver {
         soundResolver: WPEMultiRootResourceResolver? = nil, audioPreset: WPEEngineAudioSettings? = nil,
         workshopID: String? = nil, scriptHost: WPEParitySceneScript.Host = .init(),
         userShortcutIcons: WPEUserShortcutIconStore? = nil,
-        particleSeed: UInt32 = WPEParityParticleScene.productSeed(),
-        reuseDirectTextExtentLayouts: Bool? = nil
+        particleSeed: UInt32 = WPEParityParticleScene.productSeed()
     ) async throws {
         #if DEBUG
         if Self.remainingForcedLoadFailuresForTesting > 0 {
@@ -523,7 +522,7 @@ final class WPEParitySceneDriver {
             let renderer = try await WPEParityFrameRenderer(
                 plan: plan, device: device, queue: executor.commandQueue, shaders: shaders,
                 particleSeed: particleSeed, workshopID: workshopID, userPropertiesJSON: scriptHost.userPropertiesJSON,
-                textureCompression: textureCompression, reuseDirectTextExtentLayouts: reuseDirectTextExtentLayouts
+                textureCompression: textureCompression
             )
             recordResources(renderer, .candidate)
             guard generation == loadGeneration else { throw CancellationError() }
@@ -691,8 +690,7 @@ final class WPEParitySceneDriver {
                 let renderer = try await WPEParityFrameRenderer(
                     plan: plan, device: device, queue: executor.commandQueue, shaders: planSource.shaders,
                     workshopID: planSource.workshopID, continuing: previous,
-                    userPropertiesJSON: scriptUserProperties, textureCompression: planSource.textureCompression,
-                    reuseDirectTextExtentLayouts: previous.reusesDirectTextExtentLayouts
+                    userPropertiesJSON: scriptUserProperties, textureCompression: planSource.textureCompression
                 )
                 recordResources(renderer, .candidate)
                 guard generation == loadGeneration, revision == planRevision, self.renderer === previous else { return false }

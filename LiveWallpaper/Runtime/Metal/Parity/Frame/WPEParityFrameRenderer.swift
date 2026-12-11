@@ -623,8 +623,6 @@ final class WPEParityFrameRenderer {
         },
         atlases: planner.textAtlases.atlases
     )
-    /// CPU frame-layout reuse for admitted direct glyph extent changes. Resolved once at construction.
-    let reusesDirectTextExtentLayouts: Bool
 
     /// Requests remain ordered until the CPU/GPU cohort is accepted; repeated objects are meaningful.
     var textRequests: [WPEParityTextPipeline.RelayoutRequest] = []
@@ -644,9 +642,7 @@ final class WPEParityFrameRenderer {
                                  particleSeed: UInt32 = WPEParityParticleScene.productSeed(), particleArenaBytes: Int? = nil,
                                  workshopID: String? = nil, continuing previous: WPEParityFrameRenderer? = nil,
                                  userPropertiesJSON: String = "{}",
-                                 textureCompression: WPEParityTextureCompression? = .resolve(),
-                                 reuseDirectTextExtentLayouts: Bool? = nil) async throws {
-        reusesDirectTextExtentLayouts = Self.resolveDirectTextExtentReuse(explicit: reuseDirectTextExtentLayouts)
+                                 textureCompression: WPEParityTextureCompression? = .resolve()) async throws {
         let factory = WPEParityPipelineFactory(device: device)
         let encoder = WPEParityDrawEncoder(factory: factory)
         var planner = try WPEParityFrameDrawPlanner(device: device, factory: factory, plan: plan,

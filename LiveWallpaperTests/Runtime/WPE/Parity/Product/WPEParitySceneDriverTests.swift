@@ -206,9 +206,8 @@ final class WPEParitySceneDriverTests: XCTestCase {
         defer { driver.cleanup() }
         try await driver.load(document: document, assets: assets, settings: Self.settings, drawableSize: Self.size,
                               pixelFormat: .rgba8Unorm_srgb, compiler: compiler,
-                              diskCache: WPEParityShaderDiskCache(cachesURL: scratch), reuseDirectTextExtentLayouts: false)
+                              diskCache: WPEParityShaderDiskCache(cachesURL: scratch))
         XCTAssertTrue(driver.didLoad)
-        XCTAssertFalse(try XCTUnwrap(driver.renderer).reusesDirectTextExtentLayouts)
         XCTAssertNil(driver.loadDiagnostics)
         XCTAssertEqual(driver.shaderErrorSummary.count, 0, "\(driver.shaderErrorSummary.entries)")
 
@@ -241,8 +240,6 @@ final class WPEParitySceneDriverTests: XCTestCase {
         let replanned = await driver.replan()
         XCTAssertTrue(replanned)
         XCTAssertFalse(driver.needsReplan)
-        XCTAssertFalse(try XCTUnwrap(driver.renderer).reusesDirectTextExtentLayouts,
-                       "A real resize must retain the explicit reference path chosen at load")
         XCTAssertNotEqual(try ObjectIdentifier(XCTUnwrap(driver.renderer)), rendererAID)
         XCTAssertNotEqual(try ObjectIdentifier(XCTUnwrap(driver.renderer).backbuffer), backbufferAID)
         XCTAssertEqual(try XCTUnwrap(driver.renderer).backbuffer.width, 1280)

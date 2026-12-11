@@ -628,65 +628,61 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
         let fixture = try await makeFixture(scripted: false, video: videoTEX(Self.writeVideo()),
                                             hiddenVideoEffect: true, textExtentWitness: true)
         defer { try? FileManager.default.removeItem(at: fixture.root) }
-        // Independent owners cover both the always-full path and the actual default-on product setting.
-        for reuse in [Bool?.some(false), nil] {
-            let dispatcher = WPESceneMediaEventDispatcher(source: MediaInputSource())
-            let driver = try WPEParitySceneDriver(device: fixture.device)
-            defer { dispatcher.stop(); driver.cleanup() }
-            let layer = makeLayer(device: fixture.device)
-            try await driver.load(document: fixture.document, assets: fixture.assets, settings: Self.settings,
-                                  drawableSize: Self.size, pixelFormat: .bgra8Unorm_srgb,
-                                  compiler: fixture.compiler, diskCache: fixture.cache,
-                                  scriptHost: .init(media: dispatcher.mailbox), reuseDirectTextExtentLayouts: reuse)
-            let renderer = try XCTUnwrap(driver.renderer)
-            XCTAssertEqual(renderer.reusesDirectTextExtentLayouts, reuse ?? true)
-            XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
-            XCTAssertTrue(renderer.fallbackTextures.isEmpty, "\(renderer.fallbackTextures)")
-            let initial = try await present(driver, layer: layer)
-            let before = try XCTUnwrap(renderer.texts["4"])
-            XCTAssertEqual(before.object.text, "I")
-            let initialInk = textWitnessColumns(initial)
-            XCTAssertFalse(initialInk.isEmpty, "The original font must actually draw before activation")
-            XCTAssertEqual(renderer.videoSourceCount, 0)
+        let dispatcher = WPESceneMediaEventDispatcher(source: MediaInputSource())
+        let driver = try WPEParitySceneDriver(device: fixture.device)
+        defer { dispatcher.stop(); driver.cleanup() }
+        let layer = makeLayer(device: fixture.device)
+        try await driver.load(document: fixture.document, assets: fixture.assets, settings: Self.settings,
+                              drawableSize: Self.size, pixelFormat: .bgra8Unorm_srgb,
+                              compiler: fixture.compiler, diskCache: fixture.cache,
+                              scriptHost: .init(media: dispatcher.mailbox))
+        let renderer = try XCTUnwrap(driver.renderer)
+        XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
+        XCTAssertTrue(renderer.fallbackTextures.isEmpty, "\(renderer.fallbackTextures)")
+        let initial = try await present(driver, layer: layer)
+        let before = try XCTUnwrap(renderer.texts["4"])
+        XCTAssertEqual(before.object.text, "I")
+        let initialInk = textWitnessColumns(initial)
+        XCTAssertFalse(initialInk.isEmpty, "The original font must actually draw before activation")
+        XCTAssertEqual(renderer.videoSourceCount, 0)
 
-            // Both canonical mutations reach applyScriptText/selectGraphs in the very same render tick.
-            XCTAssertTrue(renderer.instance.state.setEffect("10", of: "1", visible: true))
-            renderer.instance.state.setScriptField("text", of: "4", to: .string("MMMM"), invalidating: .textLayout)
-            XCTAssertNil(driver.renderAndPresentFrame(layer: layer, timestamp: CACurrentMediaTime(), pointer: SIMD2(0.5, 0.5)))
-            XCTAssertNil(driver.runtimeFailure)
-            _ = try XCTUnwrap(driver.pendingVideoAdmissionID, "The text cohort must not block first video admission")
-            XCTAssertEqual(renderer.videoSourceCount, 0, "Preparation must remain lazy")
-            XCTAssertEqual(try XCTUnwrap(renderer.texts["4"]), before,
-                           "An unprepared video must not publish a partial text/atlas cohort")
-            XCTAssertEqual(try readBack(XCTUnwrap(layer.lastTexture)), initial, "Admission keeps the committed frame")
-            let accepted = try await driver.preparePendingVideos()
-            XCTAssertTrue(accepted)
-            XCTAssertNil(driver.runtimeFailure)
-            XCTAssertEqual(renderer.videoSourceCount, 1)
+        // Both canonical mutations reach applyScriptText/selectGraphs in the very same render tick.
+        XCTAssertTrue(renderer.instance.state.setEffect("10", of: "1", visible: true))
+        renderer.instance.state.setScriptField("text", of: "4", to: .string("MMMM"), invalidating: .textLayout)
+        XCTAssertNil(driver.renderAndPresentFrame(layer: layer, timestamp: CACurrentMediaTime(), pointer: SIMD2(0.5, 0.5)))
+        XCTAssertNil(driver.runtimeFailure)
+        _ = try XCTUnwrap(driver.pendingVideoAdmissionID, "The text cohort must not block first video admission")
+        XCTAssertEqual(renderer.videoSourceCount, 0, "Preparation must remain lazy")
+        XCTAssertEqual(try XCTUnwrap(renderer.texts["4"]), before,
+                       "An unprepared video must not publish a partial text/atlas cohort")
+        XCTAssertEqual(try readBack(XCTUnwrap(layer.lastTexture)), initial, "Admission keeps the committed frame")
+        let accepted = try await driver.preparePendingVideos()
+        XCTAssertTrue(accepted)
+        XCTAssertNil(driver.runtimeFailure)
+        XCTAssertEqual(renderer.videoSourceCount, 1)
 
-            var decodedGrayValues: Set<UInt8> = []
-            let offset: Int = (16 * 80 + 16) * 4
-            let deadline = Date().addingTimeInterval(6)
-            while Date() < deadline, decodedGrayValues.count < 2 {
-                let pixels = try await present(driver, layer: layer)
-                let text = try XCTUnwrap(renderer.texts["4"])
-                XCTAssertEqual(text.object.text, "MMMM")
-                XCTAssertNotEqual(text.layout.fboSize, before.layout.fboSize, "The witness must really change extent")
-                XCTAssertGreaterThan(textWitnessColumns(pixels).count, initialInk.count,
-                                     "The presented frame must contain the wider glyphs, not just updated CPU fields")
-                try assertTextWitnessDraw(renderer)
-                let pixel = Array(pixels[offset ..< offset + 3])
-                if pixel[1] > 10, pixel[1] < 250, abs(Int(pixel[0]) - Int(pixel[1])) <= 2,
-                   abs(Int(pixel[2]) - Int(pixel[1])) <= 2 {
-                    decodedGrayValues.insert(pixel[1])
-                }
-                XCTAssertNil(driver.runtimeFailure)
-                try await Task.sleep(for: .milliseconds(20))
+        var decodedGrayValues: Set<UInt8> = []
+        let offset: Int = (16 * 80 + 16) * 4
+        let deadline = Date().addingTimeInterval(6)
+        while Date() < deadline, decodedGrayValues.count < 2 {
+            let pixels = try await present(driver, layer: layer)
+            let text = try XCTUnwrap(renderer.texts["4"])
+            XCTAssertEqual(text.object.text, "MMMM")
+            XCTAssertNotEqual(text.layout.fboSize, before.layout.fboSize, "The witness must really change extent")
+            XCTAssertGreaterThan(textWitnessColumns(pixels).count, initialInk.count,
+                                 "The presented frame must contain the wider glyphs, not just updated CPU fields")
+            try assertTextWitnessDraw(renderer)
+            let pixel = Array(pixels[offset ..< offset + 3])
+            if pixel[1] > 10, pixel[1] < 250, abs(Int(pixel[0]) - Int(pixel[1])) <= 2,
+               abs(Int(pixel[2]) - Int(pixel[1])) <= 2 {
+                decodedGrayValues.insert(pixel[1])
             }
-            XCTAssertGreaterThan(decodedGrayValues.count, 1, "Real admitted H264 frames must change at the effect pixel")
-            XCTAssertEqual(renderer.videoSourceCount, 1, "The same stream must not create duplicate owners")
             XCTAssertNil(driver.runtimeFailure)
+            try await Task.sleep(for: .milliseconds(20))
         }
+        XCTAssertGreaterThan(decodedGrayValues.count, 1, "Real admitted H264 frames must change at the effect pixel")
+        XCTAssertEqual(renderer.videoSourceCount, 1, "The same stream must not create duplicate owners")
+        XCTAssertNil(driver.runtimeFailure)
     }
 
     func testLateEffectVideoAdmissionDropsOnlyNewPlayersOnHideCancellationAndCleanup() async throws {

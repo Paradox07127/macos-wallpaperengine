@@ -4,7 +4,6 @@ import Foundation
 import LiveWallpaperCore
 import XCTest
 
-/// The product builder always selects parity, including upgrades from every historical renderer selection.
 @MainActor
 final class WPEParityProductPathTests: XCTestCase {
     private static let workshopID = "3815666789"
@@ -18,34 +17,28 @@ final class WPEParityProductPathTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        UserDefaults.appScoped().removeObject(forKey: "loomscreen.wallpapers.parityRenderer.v1")
-        UserDefaults.appScoped().removeObject(forKey: "loomscreen.wallpapers.parityRendererMode.v1")
         try? FileManager.default.removeItem(at: scratch)
         try await super.tearDown()
     }
 
-    func testHistoricalRendererSelectionsAllLoadAndPresentThroughParity() async throws {
+    func testSceneLoadsAndPresentsThroughParity() async throws {
         if case let .failure(reason) = WPEParityShaderToolchain.makeCompiler() {
             throw XCTSkip("\(reason)")
         }
         let scene = try installScene()
-        for mode in ["off", "listed", "all"] {
-            UserDefaults.appScoped().set(mode, forKey: "loomscreen.wallpapers.parityRendererMode.v1")
-            UserDefaults.appScoped().set(["unrelated-scene"], forKey: "loomscreen.wallpapers.parityRenderer.v1")
-            let session = try XCTUnwrap(makeSession(scene))
-            let result = await session.prepareForDisplay(timeout: .seconds(120))
-            XCTAssertEqual(result, .ready, "historical \(mode): \(String(describing: session.loadError))")
-            let state = await session.spanRenderActor.rendererStateSnapshot()
-            let snapshot = try XCTUnwrap(state)
-            XCTAssertNotNil(snapshot.parity)
-            XCTAssertTrue(snapshot.isLoaded)
-            XCTAssertTrue(snapshot.hasPresentedFrame)
-            XCTAssertEqual(snapshot.completedPresentGeneration, snapshot.currentLoadGeneration)
-            XCTAssertNil(snapshot.failedPresentGeneration)
-            XCTAssertEqual(snapshot.shaderErrorCount, 0, "\(snapshot.shaderErrors)")
-            XCTAssertEqual(snapshot.descriptor?.workshopID, Self.workshopID)
-            session.cleanup()
-        }
+        let session = try XCTUnwrap(makeSession(scene))
+        defer { session.cleanup() }
+        let result = await session.prepareForDisplay(timeout: .seconds(120))
+        XCTAssertEqual(result, .ready, String(describing: session.loadError))
+        let state = await session.spanRenderActor.rendererStateSnapshot()
+        let snapshot = try XCTUnwrap(state)
+        XCTAssertNotNil(snapshot.parity)
+        XCTAssertTrue(snapshot.isLoaded)
+        XCTAssertTrue(snapshot.hasPresentedFrame)
+        XCTAssertEqual(snapshot.completedPresentGeneration, snapshot.currentLoadGeneration)
+        XCTAssertNil(snapshot.failedPresentGeneration)
+        XCTAssertEqual(snapshot.shaderErrorCount, 0, "\(snapshot.shaderErrors)")
+        XCTAssertEqual(snapshot.descriptor?.workshopID, Self.workshopID)
     }
 
     func testRejectedPresetCreatesAnExplicitlyFailedCandidate() async throws {

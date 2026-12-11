@@ -69,14 +69,13 @@ enum NowPlayingAudioLayer {
     /// (bass, the `lowBandCount` band), 8–31 (mid) and 32–63 (treble).
     nonisolated static func instantDrives(
         left: [Float], right: [Float]
-    ) -> (bass: Float, mid: Float, treb: Float) {
+    ) -> (bass: Float, treb: Float) {
         let count = min(left.count, right.count)
-        guard count > 0 else { return (0, 0, 0) }
+        guard count > 0 else { return (0, 0) }
         let bassEnd = max(1, min(lowBandCount, count))
         let midEnd = max(bassEnd, count / 2)
         return (
             lowBandEnergy(left: left, right: right),
-            meanEnergy(left: left, right: right, in: bassEnd..<midEnd),
             meanEnergy(left: left, right: right, in: midEnd..<count)
         )
     }

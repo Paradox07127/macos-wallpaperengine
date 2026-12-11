@@ -27,7 +27,7 @@ struct SavedLibraryModelTests {
     private func inputs(_ bookmarks: [WallpaperBookmark] = [], aerials: [AerialAsset] = []) -> SavedLibraryModel.Inputs {
         var inputs = SavedLibraryModel.Inputs()
         inputs.bookmarks = { bookmarks }
-        inputs.aerials = { .init(assets: aerials, isAuthorized: true, lastScanError: nil, isScanning: false) }
+        inputs.aerials = { .init(assets: aerials, isAuthorized: true, isScanning: false) }
         return inputs
     }
 
