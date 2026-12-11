@@ -6,7 +6,6 @@ struct MonitorOverlaySection: View {
     let screenManager: ScreenManager
     let editBoard: @MainActor ((inout MonitorBoardConfiguration) -> Void) -> Void
 
-
     private var overlay: MonitorOverlayConfiguration {
         screenManager.monitorOverlay(for: screen)
     }
@@ -30,6 +29,24 @@ struct MonitorOverlaySection: View {
     }
 
     private var layerRow: some View {
+        OverlayLevelRow(
+            selection: Binding(
+                get: { overlay.level },
+                set: { screenManager.setMonitorOverlayLevel($0, for: screen) }
+            ),
+            isEnabled: overlay.enabled,
+            a11yLabel: Text("Overlay layer")
+        )
+    }
+}
+
+/// Desktop / On Top choice shared by the monitor, clock and music overlays.
+struct OverlayLevelRow: View {
+    let selection: Binding<MonitorOverlayLevel>
+    let isEnabled: Bool
+    let a11yLabel: Text
+
+    var body: some View {
         SettingRow(
             icon: "square.stack.3d.up",
             iconColor: .blue,
@@ -37,10 +54,7 @@ struct MonitorOverlaySection: View {
             info: "Desktop: below windows. On Top: above windows."
         ) {
             GlassSegmentedPicker(
-                selection: Binding(
-                    get: { overlay.level },
-                    set: { screenManager.setMonitorOverlayLevel($0, for: screen) }
-                ),
+                selection: selection,
                 values: [.desktop, .front],
                 shell: .flat,
                 title: { (level: MonitorOverlayLevel) in
@@ -48,12 +62,11 @@ struct MonitorOverlaySection: View {
                 }
             )
             .frame(width: 180)
-            .disabled(!overlay.enabled)
+            .disabled(!isEnabled)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text("Overlay layer"))
+            .accessibilityLabel(a11yLabel)
         }
     }
-
 }
 
 /// Controls preview contents without changing the desktop overlay.

@@ -788,12 +788,7 @@ struct DisplayDetailHost: View {
 
     /// Also the stage's on-screen type line, so both pages name a wallpaper's kind the same way.
     static func kindLine(_ content: WallpaperContent?) -> String {
-        switch content {
-        case .video: String(localized: "Video", bundle: .appLanguage)
-        case .html: String(localized: "Web", bundle: .appLanguage)
-        case .scene: String(localized: "Scene", bundle: .appLanguage)
-        case nil: ""
-        }
+        content?.wallpaperType.localizedTitle ?? ""
     }
 
     // MARK: Actions

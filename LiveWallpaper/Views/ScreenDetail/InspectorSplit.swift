@@ -47,9 +47,9 @@ struct InspectorSplit<Main: View, Inspector: View>: View {
                                 width: fullWidth,
                                 minWidth: minWidth,
                                 maxWidth: maxWidthCap(available: available),
-                                onPreviewWidthChange: { liveWidth = Double(clampLive($0, available: available)) },
+                                onPreviewWidthChange: { liveWidth = Double(clamp($0, available: available)) },
                                 onCommitWidth: {
-                                    storedWidth = Double(clampCommit($0, available: available))
+                                    storedWidth = Double(clamp($0, available: available))
                                     liveWidth = nil
                                 },
                                 closeThreshold: dragToCloseEnabled ? closeArmWidth : nil,
@@ -76,25 +76,16 @@ struct InspectorSplit<Main: View, Inspector: View>: View {
     /// Release below this width collapses the panel.
     private var closeArmWidth: CGFloat { max(48, minWidth - 56) }
 
-    private var dragLowerBound: CGFloat { minWidth }
-
     private func maxWidthCap(available: CGFloat) -> CGFloat {
         let room = available - mainFloor
         return min(maxWidth, max(minWidth, room))
     }
 
-    private func clampLive(_ candidate: CGFloat, available: CGFloat) -> CGFloat {
-        min(max(candidate, dragLowerBound), maxWidthCap(available: available))
-    }
-
-    private func clampCommit(_ candidate: CGFloat, available: CGFloat) -> CGFloat {
+    private func clamp(_ candidate: CGFloat, available: CGFloat) -> CGFloat {
         min(max(candidate, minWidth), maxWidthCap(available: available))
     }
 
     private func resolvedWidth(available: CGFloat) -> CGFloat {
-        if let liveWidth {
-            return min(max(CGFloat(liveWidth), minWidth), maxWidthCap(available: available))
-        }
-        return min(max(CGFloat(storedWidth), minWidth), maxWidthCap(available: available))
+        clamp(CGFloat(liveWidth ?? storedWidth), available: available)
     }
 }

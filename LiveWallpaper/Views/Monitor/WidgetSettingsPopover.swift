@@ -85,28 +85,24 @@ struct WidgetSettingsPopover: View {
 
     // MARK: - Size
 
-    @ViewBuilder
     private var sizePicker: some View {
-        let allowed = placement.kind.allowedSizes
-        if allowed.count > 1 {
-            optionRow("Size", icon: "arrow.up.left.and.arrow.down.right", first: true) {
-                GlassSegmentedPicker(
-                    selection: Binding(
-                        get: { placement.size },
-                        set: { newSize in
-                            var next = placement
-                            next.size = newSize
-                            onUpdate(next)
-                        }
-                    ),
-                    values: allowed,
-                    shell: .flat,
-                    title: { Self.sizeLabel($0) }
-                )
-                .frame(width: 170)
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(Text("Widget size"))
-            }
+        optionRow("Size", icon: "arrow.up.left.and.arrow.down.right", first: true) {
+            GlassSegmentedPicker(
+                selection: Binding(
+                    get: { placement.size },
+                    set: { newSize in
+                        var next = placement
+                        next.size = newSize
+                        onUpdate(next)
+                    }
+                ),
+                values: placement.kind.allowedSizes,
+                shell: .flat,
+                title: { Self.sizeLabel($0) }
+            )
+            .frame(width: 170)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text("Widget size"))
         }
     }
 
@@ -354,7 +350,7 @@ struct WidgetSettingsPopover: View {
                     get: { MonitorWidgetDraft.historyWindowTag(placement, clearValue: defaultWindow) },
                     set: { onUpdate(MonitorWidgetDraft.settingHistoryWindow(tag: $0, clearValue: defaultWindow, on: placement)) }
                 ),
-                values: [30, 60, 120],
+                values: MonitorWidgetDraft.historyWindowChoices,
                 shell: .flat,
                 segmentName: { Text("\($0) seconds", comment: "VoiceOver name of a history window choice in widget settings. Placeholder is a number of seconds.") },
                 label: { seconds, isSelected in

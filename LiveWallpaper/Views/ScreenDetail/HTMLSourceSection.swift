@@ -280,9 +280,6 @@ struct HTMLTransformControls: View {
         _ keyPath: WritableKeyPath<HTMLConfig, Value>,
         value: Value
     ) {
-        var next = config
-        next[keyPath: keyPath] = value
-        config = next
-        screenManager.updateHTMLConfig(next, for: screen)
+        $config.writingThrough(keyPath) { screenManager.updateHTMLConfig($0, for: screen) }.wrappedValue = value
     }
 }

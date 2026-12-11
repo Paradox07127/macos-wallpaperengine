@@ -272,7 +272,7 @@ enum SchemeDetailRows {
 
     /// The rows under the preview.
     static func facts(for scheme: ScreenScheme, now: Date, locale: Locale) -> [WallpaperFact] {
-        var facts = [WallpaperFact(kind: .type, value: typeName(scheme.configuration.wallpaperType))]
+        var facts = [WallpaperFact(kind: .type, value: scheme.configuration.wallpaperType.localizedTitle)]
         if let source = scheme.sourceDisplayName, !source.isEmpty {
             facts.append(WallpaperFact(kind: .capturedFrom, value: source))
         }
@@ -300,7 +300,7 @@ enum SchemeDetailRows {
         if case let .html(.url(url), _) = configuration.activeWallpaper {
             rows.append(Row(key: .webAddress, label: WallpaperFact.Kind.webAddress.label, value: url.absoluteString))
         }
-        rows.append(Row(key: .type, label: WallpaperFact.Kind.type.label, value: typeName(configuration.wallpaperType)))
+        rows.append(Row(key: .type, label: WallpaperFact.Kind.type.label, value: configuration.wallpaperType.localizedTitle))
         return rows
     }
 
@@ -443,14 +443,6 @@ enum SchemeDetailRows {
     /// Read from the bookmark's own bytes: resolving it would reach the disk on every redraw.
     private static func bookmarkName(_ data: Data) -> String? {
         URL.resourceValues(forKeys: [.nameKey], fromBookmarkData: data)?.name
-    }
-
-    private static func typeName(_ type: WallpaperType) -> String {
-        switch type {
-        case .video: String(localized: "Video", bundle: .appLanguage)
-        case .html: String(localized: "Web", bundle: .appLanguage)
-        case .scene: String(localized: "Scene", bundle: .appLanguage)
-        }
     }
 
     private static func scalingRow(_ mode: VideoFitMode) -> Row {

@@ -148,17 +148,8 @@ struct HTMLOptionsInspector: View {
         _ keyPath: WritableKeyPath<HTMLConfig, Value>,
         normalize: @escaping (Value) -> Value = { $0 }
     ) -> Binding<Value> {
-        Binding(
-            get: { config[keyPath: keyPath] },
-            set: { rawValue in
-                let newValue = normalize(rawValue)
-                guard config[keyPath: keyPath] != newValue else { return }
-                var next = config
-                next[keyPath: keyPath] = newValue
-                config = next
-                screenManager.updateHTMLConfig(next, for: screen)
-            }
-        )
+        let field = $config.writingThrough(keyPath) { screenManager.updateHTMLConfig($0, for: screen) }
+        return Binding(get: { field.wrappedValue }, set: { field.wrappedValue = normalize($0) })
     }
 
     // MARK: - Helpers

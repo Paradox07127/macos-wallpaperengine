@@ -161,3 +161,113 @@ struct HTMLRenderingDiagnosticsGrid: View {
         .minimumScaleFactor(0.8)
     }
 }
+
+@MainActor
+struct HTMLRenderingDiagnostics {
+    let measurementText: String
+    let pointSizeText: String
+    let backingPixelSizeText: String
+    let scaleText: String
+    let viewportText: String
+    let devicePixelRatioText: String
+    let modeText: String
+
+    init(screen: Screen, source: HTMLSource?, config: HTMLConfig) {
+        let geometry = Self.currentGeometry(for: screen)
+        let scaleX = geometry.pointSize.width > 0
+            ? geometry.backingPixelSize.width / geometry.pointSize.width
+            : screen.nsScreen.backingScaleFactor
+        let scaleY = geometry.pointSize.height > 0
+            ? geometry.backingPixelSize.height / geometry.pointSize.height
+            : screen.nsScreen.backingScaleFactor
+        let usesPhysicalPixels = Self.effectivePhysicalPixelLayout(source: source, config: config)
+        let viewportSize = usesPhysicalPixels ? geometry.backingPixelSize : geometry.pointSize
+
+        // Localized here rather than at the label: the overlay renders these
+        // verbatim because its other cells are raw measurements.
+        measurementText = geometry.usesLiveView
+            ? String(localized: "Live view", bundle: .appLanguage, comment: "Web rendering diagnostics: what was measured.")
+            : String(localized: "Screen frame", bundle: .appLanguage, comment: "Web rendering diagnostics: what was measured.")
+        pointSizeText = Self.pointSizeText(geometry.pointSize)
+        backingPixelSizeText = Self.pixelSizeText(geometry.backingPixelSize)
+        scaleText = Self.scalePairText(x: scaleX, y: scaleY, suffix: true)
+        viewportText = Self.cssViewportText(viewportSize)
+        devicePixelRatioText = String(
+            format: String(localized: "%@ (native)", bundle: .appLanguage, comment: "Web rendering diagnostics: a device pixel ratio that matches the display's own."),
+            Self.scalePairText(x: scaleX, y: scaleY, suffix: false)
+        )
+        modeText = if usesPhysicalPixels {
+            if config.physicalPixelLayout {
+                String(localized: "Physical pixels", bundle: .appLanguage, comment: "Web rendering diagnostics: canvas sizing mode.")
+            } else {
+                String(localized: "Physical pixels (auto)", bundle: .appLanguage, comment: "Web rendering diagnostics: canvas sizing mode chosen automatically.")
+            }
+        } else {
+            String(localized: "CSS points", bundle: .appLanguage, comment: "Web rendering diagnostics: canvas sizing mode.")
+        }
+    }
+
+    private static func currentGeometry(for screen: Screen) -> (
+        pointSize: CGSize,
+        backingPixelSize: CGSize,
+        usesLiveView: Bool
+    ) {
+        if let contentView = screen.activeWallpaperWindow?.contentView {
+            let bounds = contentView.bounds
+            if bounds.width > 0, bounds.height > 0 {
+                return (bounds.size, contentView.convertToBacking(bounds).size, true)
+            }
+        }
+
+        let pointSize = screen.frame.size
+        let scale = screen.nsScreen.backingScaleFactor
+        return (
+            pointSize,
+            CGSize(width: pointSize.width * scale, height: pointSize.height * scale),
+            false
+        )
+    }
+
+    private static func effectivePhysicalPixelLayout(source: HTMLSource?, config: HTMLConfig) -> Bool {
+        guard !config.physicalPixelLayout, let source else {
+            return config.physicalPixelLayout
+        }
+        return HTMLWallpaperCompatibilityPolicy.shouldAutoEnablePhysicalPixelLayout(source)
+    }
+
+    private static func pointSizeText(_ size: CGSize) -> String {
+        "\(pointLengthText(size.width))×\(pointLengthText(size.height)) pt"
+    }
+
+    private static func pixelSizeText(_ size: CGSize) -> String {
+        "\(Int(size.width.rounded()))×\(Int(size.height.rounded())) px"
+    }
+
+    private static func cssViewportText(_ size: CGSize) -> String {
+        "\(Int(size.width.rounded()))×\(Int(size.height.rounded())) CSS px"
+    }
+
+    private static func scalePairText(x: CGFloat, y: CGFloat, suffix: Bool) -> String {
+        let xText = scaleValueText(x)
+        let text: String = if abs(x - y) < 0.005 {
+            xText
+        } else {
+            "\(xText) / \(scaleValueText(y))"
+        }
+        return suffix ? "\(text)×" : text
+    }
+
+    private static func pointLengthText(_ value: CGFloat) -> String {
+        if abs(value.rounded() - value) < 0.05 {
+            return "\(Int(value.rounded()))"
+        }
+        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), Double(value))
+    }
+
+    private static func scaleValueText(_ value: CGFloat) -> String {
+        if abs(value.rounded() - value) < 0.005 {
+            return "\(Int(value.rounded()))"
+        }
+        return String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), Double(value))
+    }
+}

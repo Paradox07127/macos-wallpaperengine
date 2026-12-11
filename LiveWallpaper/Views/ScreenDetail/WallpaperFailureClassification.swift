@@ -243,10 +243,8 @@ struct WallpaperFailureRecoveryActions: View {
 
     #if !LITE_BUILD
     private func openWorkshop(workshopID: String) {
-        var components = URLComponents(string: "https://steamcommunity.com/sharedfiles/filedetails/")
-        components?.queryItems = [URLQueryItem(name: "id", value: workshopID)]
-        guard let url = components?.url else { return }
-        NSWorkspace.shared.open(url)
+        guard let itemID = UInt64(workshopID) else { return }
+        NSWorkspace.shared.open(WorkshopCommunityURL.item(itemID: itemID))
     }
     #endif
 }

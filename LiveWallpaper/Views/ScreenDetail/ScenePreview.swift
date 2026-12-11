@@ -4,21 +4,6 @@ import ImageIO
 import LiveWallpaperCore
 import SwiftUI
 
-/// `.pane` is the default because the expensive mistake is silent: decoding too
-/// much only wastes work, decoding too little visibly softens.
-enum WPEPreviewSize {
-    /// Gallery tiles: 220 pt square, `resizeAspectFill` from 16:9, 2×.
-    case tile
-    case pane
-
-    var maxPixelSize: Int {
-        switch self {
-        case .tile: 800
-        case .pane: 2560
-        }
-    }
-}
-
 /// `@unchecked Sendable`: every stored value is immutable, and `CGImageSource`
 /// reads are free-threaded.
 final class WPEPreviewDecodedImage: @unchecked Sendable {
@@ -119,7 +104,8 @@ enum WPEPreviewImageDecodeBudget {
     static let maxFrameCount = 120
     static let maxDecodedPixelBytes = 96 * 1024 * 1024
     static let minFrameDelay: TimeInterval = 0.033
-    static let defaultMaxPixelSize = WPEPreviewSize.pane.maxPixelSize
+    /// Pane-sized on purpose: decoding too much only wastes work, decoding too little visibly softens.
+    static let defaultMaxPixelSize = 2560
     nonisolated(unsafe) static let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
 
     static func acceptsFile(at url: URL) -> Bool {

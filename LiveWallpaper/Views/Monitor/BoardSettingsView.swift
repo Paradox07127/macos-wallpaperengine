@@ -73,7 +73,7 @@ struct BoardSettingsView: View {
                 step: 1,
                 onEditingChanged: { editing in
                     if !editing {
-                        commit { $0.refreshIntervalSeconds = draft.refreshIntervalSeconds }
+                        editBoard { $0.refreshIntervalSeconds = draft.refreshIntervalSeconds }
                     }
                 }
             )
@@ -123,10 +123,6 @@ struct BoardSettingsView: View {
         }
     }
 
-
-
-
-
     // MARK: - Layout management (reset / import / export)
 
     private var layoutManagementRow: some View {
@@ -172,17 +168,17 @@ struct BoardSettingsView: View {
     // MARK: - Draft mutations (persist through ScreenManager)
 
     private func setMouseInteraction(_ enabled: Bool) {
-        commit { $0.mouseInteractionEnabled = enabled }
+        editBoard { $0.mouseInteractionEnabled = enabled }
     }
 
     private func setReduceMotion(_ choice: ReduceMotionChoice) {
-        commit { $0.reduceMotionOverride = choice.override }
+        editBoard { $0.reduceMotionOverride = choice.override }
     }
 
     // MARK: - Layout reset / import / export
 
     private func resetLayout() {
-        commit { $0.widgets = MonitorBoardConfiguration.defaultSystemPlacements() }
+        editBoard { $0.widgets = MonitorBoardConfiguration.defaultSystemPlacements() }
     }
 
     private func exportLayout() {
@@ -211,7 +207,7 @@ struct BoardSettingsView: View {
         layoutImporter.load(url) { result in
             switch result {
             case let .success(next):
-                commit { $0 = next }
+                editBoard { $0 = next }
             case let .failure(error):
                 presentLayoutError(error, isImport: true)
             }
@@ -231,10 +227,6 @@ struct BoardSettingsView: View {
         } else {
             alert.runModal()
         }
-    }
-
-    private func commit(_ edit: (inout MonitorBoardConfiguration) -> Void) {
-        editBoard(edit)
     }
 
     // MARK: - Loading

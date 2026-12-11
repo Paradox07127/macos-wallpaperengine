@@ -52,7 +52,7 @@ struct AttemptSceneProperties: View {
             let result = await WPESceneProjectSchemaLoader.load(descriptor: descriptor, wpeOrigin: attempt.origin)
             guard !Task.isCancelled else { return }
             schema = result.schema
-            resolved = result.schema != nil || result.isExpectedAbsence
+            resolved = result.answersSettings
             failure = resolved ? nil : result.failure ?? WallpaperFailureCause(code: "schema.read", reason: result.log)
         }
         .sheet(item: $report) { value in
@@ -76,6 +76,13 @@ struct AttemptSceneProperties: View {
         WallpaperFailureSnapshot(id: attempt.id, title: attempt.title, workshopID: attempt.origin?.workshopID,
                                  displayName: screen.name, stage: .settings, cause: cause,
                                  previousWallpaper: attempt.failure?.previousWallpaper, timestamp: Date(), diagnostics: "")
+    }
+}
+
+extension WPESceneProjectSchemaLoader.Outcome {
+    /// False when the read failed (unreadable project, denied bookmark): that is no answer about the scene's options.
+    var answersSettings: Bool {
+        schema != nil || isExpectedAbsence
     }
 }
 #endif

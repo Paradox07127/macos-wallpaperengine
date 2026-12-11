@@ -63,10 +63,13 @@ enum ScheduleDialGeometry {
 
 /// Numbers also identify sections when colors repeat.
 enum ScheduleDialStyle {
-    static let palette: [Color] = DesignTokens.ScheduleDial.palette
-
     static func number(_ slot: ScheduleSlot, in slots: [ScheduleSlot]) -> Int {
         (slots.sorted { $0.startMinute < $1.startMinute }.firstIndex { $0.id == slot.id } ?? 0) + 1
+    }
+
+    static func color(_ slot: ScheduleSlot, in slots: [ScheduleSlot]) -> Color {
+        let palette = DesignTokens.ScheduleDial.palette
+        return palette[(number(slot, in: slots) - 1) % palette.count]
     }
 }
 
@@ -75,7 +78,6 @@ struct ScheduleDial: View {
 
     let slots: [ScheduleSlot]
     let now: Date
-    var palette: [Color] = ScheduleDialStyle.palette
     @Binding var selectedID: UUID?
     /// Slot ID, new start minute and new end minute (1440 = ends at midnight).
     let onRetimed: (UUID, Int, Int) -> Void
@@ -96,10 +98,6 @@ struct ScheduleDial: View {
         copy.startMinute = drag.start
         copy.endMinute = drag.end
         return copy
-    }
-
-    private func color(_ slot: ScheduleSlot) -> Color {
-        palette.isEmpty ? .accentColor : palette[(ScheduleDialStyle.number(slot, in: slots) - 1) % palette.count]
     }
 
     private var nowHour: Double {
@@ -198,7 +196,7 @@ struct ScheduleDial: View {
 
     private func section(_ slot: ScheduleSlot, radius: Double, center: CGPoint) -> some View {
         let visible = shown(slot)
-        let tint = color(slot)
+        let tint = ScheduleDialStyle.color(slot, in: slots)
         let selected = selectedID == slot.id
         let lip = Metrics.ringWidth / 2 - 1.5
         return ZStack {

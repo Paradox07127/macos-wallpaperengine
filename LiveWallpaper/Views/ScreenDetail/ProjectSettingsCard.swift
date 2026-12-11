@@ -12,7 +12,7 @@ struct WPEProjectCustomSettingsCard: View {
 
     @Environment(ScreenManager.self) private var screenManager
     @AppStorage("Inspector.WPEProjectCustomSettingsExpanded", store: .appScoped()) private var isExpanded = true
-    @AppStorage("Web.Interaction.Acknowledged", store: .appScoped()) private var webInteractionAcknowledged = false
+    @AppStorage(webInteractionAcknowledgedKey, store: .appScoped()) private var webInteractionAcknowledged = false
     @State private var pendingEnable = false
     @State private var translator = WPEPropertyLabelTranslator()
 
@@ -34,14 +34,9 @@ struct WPEProjectCustomSettingsCard: View {
         .wpePropertyLabelTranslation(translator)
         .onAppear { translator.enqueue(schema: schema) }
         .onChange(of: schema) { _, next in translator.enqueue(schema: next) }
-        .alert("Enable Wallpaper Interaction?", isPresented: $pendingEnable) {
-            Button("Cancel", role: .cancel) {}
-            Button("Enable") {
-                webInteractionAcknowledged = true
-                enableInteraction()
-            }
-        } message: {
-            Text("Clicks and scrolls go to the web page instead of desktop icons and the desktop context menu on this display. Turn off Interaction to restore desktop clicks.")
+        .webInteractionConfirmation(isPresented: $pendingEnable) {
+            webInteractionAcknowledged = true
+            enableInteraction()
         }
     }
 
@@ -271,9 +266,7 @@ struct WPEProjectCustomSettingsCard: View {
     }
 
     private func apply(_ next: HTMLConfig) {
-        guard config != next else { return }
-        config = next
-        screenManager.updateHTMLConfig(next, for: screen)
+        $config.writingThrough(\.self) { screenManager.updateHTMLConfig($0, for: screen) }.wrappedValue = next
     }
 
     private func enableInteraction() {

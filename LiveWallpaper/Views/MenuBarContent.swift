@@ -3,6 +3,16 @@ import LiveWallpaperCore
 import os
 import SwiftUI
 
+extension WallpaperType {
+    var localizedTitle: String {
+        switch self {
+        case .video: String(localized: "Video", bundle: .appLanguage)
+        case .html: String(localized: "Web", bundle: .appLanguage)
+        case .scene: String(localized: "Scene", bundle: .appLanguage)
+        }
+    }
+}
+
 struct MenuBarContent: View {
     private static let signposter = OSSignposter(
         subsystem: Bundle.main.bundleIdentifier ?? "com.loomscreen.pro",
@@ -320,7 +330,7 @@ struct MenuBarContent: View {
     ) -> AttributedString {
         let source = displaySource(for: screen, summary: summary)
 
-        guard let typeText = wallpaperTypeText(for: summary.wallpaperType) else {
+        guard let typeText = summary.wallpaperType?.localizedTitle else {
             return AttributedString(source.isEmpty
                 ? String(localized: "Not configured", bundle: .appLanguage)
                 : source)
@@ -350,7 +360,7 @@ struct MenuBarContent: View {
     ) -> String {
         let source = displaySource(for: screen, summary: summary)
 
-        guard let typeText = wallpaperTypeText(for: summary.wallpaperType) else {
+        guard let typeText = summary.wallpaperType?.localizedTitle else {
             return source.isEmpty
                 ? String(localized: "Not configured", bundle: .appLanguage)
                 : source
@@ -404,19 +414,6 @@ struct MenuBarContent: View {
         }
 
         return ""
-    }
-
-    private func wallpaperTypeText(for type: WallpaperType?) -> String? {
-        switch type {
-        case .video:
-            String(localized: "Video", bundle: .appLanguage)
-        case .html:
-            String(localized: "Web", bundle: .appLanguage)
-        case .scene:
-            String(localized: "Scene", bundle: .appLanguage)
-        case nil:
-            nil
-        }
     }
 
     private func displayVisualState(for activity: WallpaperSessionActivity) -> DisplayVisualState {

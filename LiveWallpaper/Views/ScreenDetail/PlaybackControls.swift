@@ -26,7 +26,7 @@ struct PlaybackControls: View {
     /// Hot-zone input: the scene's buttons take their clicks; the rest of the desktop is unaffected.
     @Binding var sceneClickCaptureEnabled: Bool
 
-    @AppStorage("Web.Interaction.Acknowledged", store: .appScoped()) private var webInteractionAcknowledged = false
+    @AppStorage(webInteractionAcknowledgedKey, store: .appScoped()) private var webInteractionAcknowledged = false
     /// The wallpaper type whose Interaction switch waits on first-use confirmation; nil when none does.
     @State private var pendingInteraction: WallpaperType?
     /// HTML-only: mute path for WKWebView media (`AVPlayer.muted` is a no-op here).
@@ -93,8 +93,7 @@ struct PlaybackControls: View {
         }
         .buttonStyle(.borderless)
         .htmlOriginTrustDialog(pending: $pendingTrustOrigin, source: webSource)
-        .alert(
-            "Enable Wallpaper Interaction?",
+        .webInteractionConfirmation(
             isPresented: Binding(
                 get: { pendingInteraction != nil },
                 set: { presented in
@@ -102,32 +101,23 @@ struct PlaybackControls: View {
                         pendingInteraction = nil
                     }
                 }
-            ),
-            presenting: pendingInteraction
-        ) { _ in
-            Button("Cancel", role: .cancel) {}
-            Button("Enable") {
-                if let htmlConfig {
-                    webInteractionAcknowledged = true
-                    htmlConfigBinding(htmlConfig, keyPath: \.allowMouseInteraction).wrappedValue = true
-                }
+            )
+        ) {
+            if let htmlConfig {
+                webInteractionAcknowledged = true
+                htmlConfigBinding(htmlConfig, keyPath: \.allowMouseInteraction).wrappedValue = true
             }
-        } message: { _ in
-            Text("Clicks and scrolls go to the web page instead of desktop icons and the desktop context menu on this display. Turn off Interaction to restore desktop clicks.")
         }
     }
 
-    @ViewBuilder
     private var resetPlaybackAccessory: some View {
-        if showsResetPlayback {
-            Button(action: onResetPlayback) {
-                Image(systemName: "arrow.counterclockwise")
-                    .font(DesignTokens.Typography.caption)
-            }
-            .buttonStyle(.borderless)
-            .help(Text("Reset playback to display defaults"))
-            .accessibilityLabel(Text("Reset playback"))
+        Button(action: onResetPlayback) {
+            Image(systemName: "arrow.counterclockwise")
+                .font(DesignTokens.Typography.caption)
         }
+        .buttonStyle(.borderless)
+        .help(Text("Reset playback to display defaults"))
+        .accessibilityLabel(Text("Reset playback"))
     }
 
     // MARK: - Row layout
@@ -650,125 +640,21 @@ struct PlaybackControls: View {
         _ htmlConfig: Binding<HTMLConfig>,
         keyPath: WritableKeyPath<HTMLConfig, Value>
     ) -> Binding<Value> {
-        Binding(
-            get: { htmlConfig.wrappedValue[keyPath: keyPath] },
-            set: { newValue in
-                guard htmlConfig.wrappedValue[keyPath: keyPath] != newValue else { return }
-                var next = htmlConfig.wrappedValue
-                next[keyPath: keyPath] = newValue
-                htmlConfig.wrappedValue = next
-                screenManager.updateHTMLConfig(next, for: screen)
-            }
-        )
+        htmlConfig.writingThrough(keyPath) { screenManager.updateHTMLConfig($0, for: screen) }
     }
 }
 
-@MainActor
-struct HTMLRenderingDiagnostics {
-    let measurementText: String
-    let pointSizeText: String
-    let backingPixelSizeText: String
-    let scaleText: String
-    let viewportText: String
-    let devicePixelRatioText: String
-    let modeText: String
+/// Set once the user has confirmed that web Interaction takes desktop clicks.
+let webInteractionAcknowledgedKey = "Web.Interaction.Acknowledged"
 
-    init(screen: Screen, source: HTMLSource?, config: HTMLConfig) {
-        let geometry = Self.currentGeometry(for: screen)
-        let scaleX = geometry.pointSize.width > 0
-            ? geometry.backingPixelSize.width / geometry.pointSize.width
-            : screen.nsScreen.backingScaleFactor
-        let scaleY = geometry.pointSize.height > 0
-            ? geometry.backingPixelSize.height / geometry.pointSize.height
-            : screen.nsScreen.backingScaleFactor
-        let usesPhysicalPixels = Self.effectivePhysicalPixelLayout(source: source, config: config)
-        let viewportSize = usesPhysicalPixels ? geometry.backingPixelSize : geometry.pointSize
-
-        // Localized here rather than at the label: the overlay renders these
-        // verbatim because its other cells are raw measurements.
-        measurementText = geometry.usesLiveView
-            ? String(localized: "Live view", bundle: .appLanguage, comment: "Web rendering diagnostics: what was measured.")
-            : String(localized: "Screen frame", bundle: .appLanguage, comment: "Web rendering diagnostics: what was measured.")
-        pointSizeText = Self.pointSizeText(geometry.pointSize)
-        backingPixelSizeText = Self.pixelSizeText(geometry.backingPixelSize)
-        scaleText = Self.scalePairText(x: scaleX, y: scaleY, suffix: true)
-        viewportText = Self.cssViewportText(viewportSize)
-        devicePixelRatioText = String(
-            format: String(localized: "%@ (native)", bundle: .appLanguage, comment: "Web rendering diagnostics: a device pixel ratio that matches the display's own."),
-            Self.scalePairText(x: scaleX, y: scaleY, suffix: false)
-        )
-        modeText = if usesPhysicalPixels {
-            if config.physicalPixelLayout {
-                String(localized: "Physical pixels", bundle: .appLanguage, comment: "Web rendering diagnostics: canvas sizing mode.")
-            } else {
-                String(localized: "Physical pixels (auto)", bundle: .appLanguage, comment: "Web rendering diagnostics: canvas sizing mode chosen automatically.")
-            }
-        } else {
-            String(localized: "CSS points", bundle: .appLanguage, comment: "Web rendering diagnostics: canvas sizing mode.")
+extension View {
+    /// First-use confirmation before a web wallpaper's Interaction switch turns on.
+    func webInteractionConfirmation(isPresented: Binding<Bool>, onEnable: @escaping () -> Void) -> some View {
+        alert("Enable Wallpaper Interaction?", isPresented: isPresented) {
+            Button("Cancel", role: .cancel) {}
+            Button("Enable", action: onEnable)
+        } message: {
+            Text("Clicks and scrolls go to the web page instead of desktop icons and the desktop context menu on this display. Turn off Interaction to restore desktop clicks.")
         }
-    }
-
-    private static func currentGeometry(for screen: Screen) -> (
-        pointSize: CGSize,
-        backingPixelSize: CGSize,
-        usesLiveView: Bool
-    ) {
-        if let contentView = screen.activeWallpaperWindow?.contentView {
-            let bounds = contentView.bounds
-            if bounds.width > 0, bounds.height > 0 {
-                return (bounds.size, contentView.convertToBacking(bounds).size, true)
-            }
-        }
-
-        let pointSize = screen.frame.size
-        let scale = screen.nsScreen.backingScaleFactor
-        return (
-            pointSize,
-            CGSize(width: pointSize.width * scale, height: pointSize.height * scale),
-            false
-        )
-    }
-
-    private static func effectivePhysicalPixelLayout(source: HTMLSource?, config: HTMLConfig) -> Bool {
-        guard !config.physicalPixelLayout, let source else {
-            return config.physicalPixelLayout
-        }
-        return HTMLWallpaperCompatibilityPolicy.shouldAutoEnablePhysicalPixelLayout(source)
-    }
-
-    private static func pointSizeText(_ size: CGSize) -> String {
-        "\(pointLengthText(size.width))×\(pointLengthText(size.height)) pt"
-    }
-
-    private static func pixelSizeText(_ size: CGSize) -> String {
-        "\(Int(size.width.rounded()))×\(Int(size.height.rounded())) px"
-    }
-
-    private static func cssViewportText(_ size: CGSize) -> String {
-        "\(Int(size.width.rounded()))×\(Int(size.height.rounded())) CSS px"
-    }
-
-    private static func scalePairText(x: CGFloat, y: CGFloat, suffix: Bool) -> String {
-        let xText = scaleValueText(x)
-        let text: String = if abs(x - y) < 0.005 {
-            xText
-        } else {
-            "\(xText) / \(scaleValueText(y))"
-        }
-        return suffix ? "\(text)×" : text
-    }
-
-    private static func pointLengthText(_ value: CGFloat) -> String {
-        if abs(value.rounded() - value) < 0.05 {
-            return "\(Int(value.rounded()))"
-        }
-        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), Double(value))
-    }
-
-    private static func scaleValueText(_ value: CGFloat) -> String {
-        if abs(value.rounded() - value) < 0.005 {
-            return "\(Int(value.rounded()))"
-        }
-        return String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), Double(value))
     }
 }

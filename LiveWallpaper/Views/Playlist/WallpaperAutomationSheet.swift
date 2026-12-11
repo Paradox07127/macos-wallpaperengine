@@ -1155,13 +1155,8 @@ struct WallpaperAutomationSheet: View {
         .disabled(SchedulePolicy.findFreeRange(in: slots, minMinutes: 30) == nil)
     }
 
-    private func slotColor(_ slot: ScheduleSlot) -> Color {
-        let palette = Self.slotPalette
-        return palette.isEmpty ? DesignTokens.Colors.accent : palette[(ScheduleDialStyle.number(slot, in: slots) - 1) % palette.count]
-    }
-
     private func slotRow(_ slot: ScheduleSlot) -> some View {
-        let color = slotColor(slot)
+        let color = ScheduleDialStyle.color(slot, in: slots)
         let selected = slot.id == selectedSlotID
         return Button {
             selectedSlotID = slot.id
@@ -1340,7 +1335,7 @@ struct WallpaperAutomationSheet: View {
             } label: {
                 HStack(spacing: DesignTokens.Spacing.sm) {
                     Circle()
-                        .fill(slotColor(slot))
+                        .fill(ScheduleDialStyle.color(slot, in: slots))
                         .frame(width: 8, height: 8)
                     Text("Slot Details")
                     Spacer()
@@ -1407,7 +1402,7 @@ struct WallpaperAutomationSheet: View {
 
     private func dial(now: Date) -> some View {
         ScheduleDial(
-            slots: slots, now: now, palette: Self.slotPalette, selectedID: $selectedSlotID,
+            slots: slots, now: now, selectedID: $selectedSlotID,
             onRetimed: { id, start, end in
                 if let retimed = Self.retimed(slots, id: id, start: start, end: end) {
                     slots = retimed
@@ -1455,8 +1450,6 @@ struct WallpaperAutomationSheet: View {
             Label("Custom", systemImage: "slider.horizontal.below.rectangle")
         }
     }
-
-    private static let slotPalette = ScheduleDialStyle.palette
 
     private func libraryPicker(for target: PickTarget, width: CGFloat) -> some View {
         AutomationLibraryPicker(

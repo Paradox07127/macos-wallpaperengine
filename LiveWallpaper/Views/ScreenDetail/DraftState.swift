@@ -6,19 +6,12 @@ struct DraftState: Sendable, Equatable {
     var selectedFitMode: VideoFitMode
     var selectedVideoDisplayMode: VideoDisplayMode
     var selectedWallpaperType: WallpaperType
-    var selectedWallpaperMode: WallpaperMode
     var selectedParticleEffect: ParticleEffect
     var effectConfig: VideoEffectConfig
     var htmlSource: HTMLSource?
     var htmlConfig: HTMLConfig
     var wpeOrigin: WPEOrigin?
     var setAsLockScreen: Bool
-    var playlistBookmarks: [Data]
-    var shufflePlaylist: Bool
-    var playlistRotationMinutes: Int?
-    var playlistAutoAdvance: Bool
-    var playlistLoops: Bool
-    var scheduleSlots: [ScheduleSlot]
     var videoMuted: Bool
     var videoVolume: Double
     var videoColorSpace: VideoColorSpace
@@ -38,19 +31,12 @@ struct DraftState: Sendable, Equatable {
         selectedFitMode: .aspectFill,
         selectedVideoDisplayMode: .perDisplay,
         selectedWallpaperType: .video,
-        selectedWallpaperMode: .playlist,
         selectedParticleEffect: .none,
         effectConfig: .default,
         htmlSource: nil,
         htmlConfig: .default,
         wpeOrigin: nil,
         setAsLockScreen: false,
-        playlistBookmarks: [],
-        shufflePlaylist: false,
-        playlistRotationMinutes: nil,
-        playlistAutoAdvance: true,
-        playlistLoops: true,
-        scheduleSlots: [],
         videoMuted: true,
         videoVolume: 1.0,
         videoColorSpace: .auto,
@@ -93,19 +79,12 @@ struct DraftState: Sendable, Equatable {
             selectedFitMode: config.fitMode,
             selectedVideoDisplayMode: config.videoDisplayMode,
             selectedWallpaperType: config.wallpaperType,
-            selectedWallpaperMode: config.wallpaperMode,
             selectedParticleEffect: .none,
             effectConfig: config.effectConfig,
             htmlSource: config.htmlSource,
             htmlConfig: config.htmlConfig ?? .default,
             wpeOrigin: config.wpeOrigin,
             setAsLockScreen: config.setAsLockScreen,
-            playlistBookmarks: config.playlistBookmarks ?? [],
-            shufflePlaylist: config.shufflePlaylist,
-            playlistRotationMinutes: config.playlistRotationMinutes,
-            playlistAutoAdvance: config.playlistAutoAdvance,
-            playlistLoops: config.playlistLoops,
-            scheduleSlots: config.scheduleSlots ?? [],
             videoMuted: config.muted,
             videoVolume: config.videoVolume,
             videoColorSpace: config.videoColorSpace,

@@ -122,7 +122,7 @@ struct HTMLEmptyState: View {
     private var chooseLocalButton: some View {
         Button {
             HTMLLocalSourcePicker.pick { source in
-                use(source)
+                apply(source)
             }
         } label: {
             Label("Choose Local File", systemImage: "folder")
@@ -135,11 +135,7 @@ struct HTMLEmptyState: View {
 
     private func commitURL() {
         guard let parsed = parsedURL else { return }
-        use(parsed)
-    }
-
-    private func use(_ source: HTMLSource) {
-        apply(source)
+        apply(parsed)
     }
 
     private func pasteFromClipboard() {

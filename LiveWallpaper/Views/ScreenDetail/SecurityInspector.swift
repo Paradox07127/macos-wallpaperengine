@@ -165,14 +165,24 @@ struct SecurityInspector: View {
     private func htmlConfigBinding<Value: Equatable>(
         _ keyPath: WritableKeyPath<HTMLConfig, Value>
     ) -> Binding<Value> {
-        Binding(
-            get: { htmlConfig[keyPath: keyPath] },
+        $htmlConfig.writingThrough(keyPath) { screenManager.updateHTMLConfig($0, for: screen) }
+    }
+}
+
+extension Binding<HTMLConfig> {
+    /// Drops writes that change nothing; each real change lands here and reaches `commit` exactly once.
+    func writingThrough<Field: Equatable>(
+        _ keyPath: WritableKeyPath<HTMLConfig, Field>,
+        commit: @escaping (HTMLConfig) -> Void
+    ) -> Binding<Field> {
+        Binding<Field>(
+            get: { wrappedValue[keyPath: keyPath] },
             set: { newValue in
-                guard htmlConfig[keyPath: keyPath] != newValue else { return }
-                var next = htmlConfig
+                guard wrappedValue[keyPath: keyPath] != newValue else { return }
+                var next = wrappedValue
                 next[keyPath: keyPath] = newValue
-                htmlConfig = next
-                screenManager.updateHTMLConfig(next, for: screen)
+                wrappedValue = next
+                commit(next)
             }
         )
     }

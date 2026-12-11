@@ -28,10 +28,6 @@ struct MusicOverlaySection: View {
         music.enabled
     }
 
-    private var isEditable: Bool {
-        isOn
-    }
-
     private var options: NowPlayingOptions {
         NowPlayingOptions(music.options)
     }
@@ -94,28 +90,14 @@ struct MusicOverlaySection: View {
     }
 
     private var layerRow: some View {
-        SettingRow(
-            icon: "square.stack.3d.up",
-            iconColor: .blue,
-            title: "Layer",
-            info: "Desktop: below windows. On Top: above windows."
-        ) {
-            GlassSegmentedPicker(
-                selection: Binding(
-                    get: { music.level },
-                    set: { screenManager.setMusicOverlayLevel($0, for: screen) }
-                ),
-                values: [.desktop, .front],
-                shell: .flat,
-                title: { (level: MonitorOverlayLevel) in
-                    level == .desktop ? "Desktop" : "On Top"
-                }
-            )
-            .frame(width: 180)
-            .disabled(!isOn)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text("Music layer"))
-        }
+        OverlayLevelRow(
+            selection: Binding(
+                get: { music.level },
+                set: { screenManager.setMusicOverlayLevel($0, for: screen) }
+            ),
+            isEnabled: isOn,
+            a11yLabel: Text("Music layer")
+        )
     }
 
     private var styleRow: some View {
@@ -218,7 +200,7 @@ struct MusicOverlaySection: View {
                         format: Self.percent
                     ) { value in updateOptions { $0.textBrightness = value } }
                 }
-                .disabled(!isEditable)
+                .disabled(!isOn)
             }
         }
         .groupBoxStyle(ContainerGroupBoxStyle())
@@ -298,7 +280,7 @@ struct MusicOverlaySection: View {
                     Divider()
                     marqueeRow
                 }
-                .disabled(!isEditable)
+                .disabled(!isOn)
             }
         }
         .groupBoxStyle(ContainerGroupBoxStyle())
@@ -405,7 +387,7 @@ struct MusicOverlaySection: View {
                         format: Self.multiplier
                     ) { value in updateOptions { $0.artworkScale = value } }
                 }
-                .disabled(!isEditable)
+                .disabled(!isOn)
             }
         }
         .groupBoxStyle(ContainerGroupBoxStyle())
@@ -464,7 +446,7 @@ struct MusicOverlaySection: View {
                     Divider()
                     lyricsLinesRow
                 }
-                .disabled(!isEditable)
+                .disabled(!isOn)
             }
         }
         .groupBoxStyle(ContainerGroupBoxStyle())
@@ -512,7 +494,7 @@ struct MusicOverlaySection: View {
                     )
                     MusicPlaybackPermissionCaption()
                 }
-                .disabled(!isEditable)
+                .disabled(!isOn)
             }
         }
         .groupBoxStyle(ContainerGroupBoxStyle())
@@ -574,7 +556,7 @@ struct MusicOverlaySection: View {
                     }
                     .disabled(!options.audioReactive)
                 }
-                .disabled(!isEditable)
+                .disabled(!isOn)
             }
         }
         .groupBoxStyle(ContainerGroupBoxStyle())

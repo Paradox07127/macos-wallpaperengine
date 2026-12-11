@@ -23,14 +23,7 @@ struct ClockOverlaySection: View {
                 VStack(spacing: 8) {
                     styleRow
                     Divider()
-                    SettingRow(icon: "square.stack.3d.up", iconColor: .blue, title: "Layer",
-                               info: "Desktop: below windows. On Top: above windows.") {
-                        GlassSegmentedPicker(selection: binding(\.level), values: [.desktop, .front], shell: .flat,
-                                             title: { (level: MonitorOverlayLevel) in level == .desktop ? "Desktop" : "On Top" })
-                            .frame(width: 180)
-                            .disabled(!clock.enabled)
-                            .accessibilityLabel(Text("Clock layer"))
-                    }
+                    OverlayLevelRow(selection: binding(\.level), isEnabled: clock.enabled, a11yLabel: Text("Clock layer"))
                     Divider()
                     widthRow
                     Text("Drag the clock in the preview to move it.")

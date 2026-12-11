@@ -191,15 +191,13 @@ struct DetailInspectorPanel: View {
             wpeOrigin: draft.wpeOrigin
         )
         guard !Task.isCancelled else { return }
-        if outcome.schema != nil || outcome.isExpectedAbsence {
+        if outcome.answersSettings {
             Logger.info("WPESceneCustomSettings: \(outcome.log)", category: .screenManager)
         } else {
             Logger.warning("WPESceneCustomSettings: \(outcome.log)", category: .screenManager)
         }
         wpeSceneCustomSettingsSchema = outcome.schema
-        // A read that failed (unreadable project, denied bookmark) is not an
-        // answer about the scene, so the notice must stay away.
-        wpeSceneCustomSettingsResolved = outcome.schema != nil || outcome.isExpectedAbsence
+        wpeSceneCustomSettingsResolved = outcome.answersSettings
         wpeSceneSettingsFailure = wpeSceneCustomSettingsResolved ? nil : outcome.failure?.reason ?? LogPrivacyRedactor.scrub(outcome.log)
     }
 
