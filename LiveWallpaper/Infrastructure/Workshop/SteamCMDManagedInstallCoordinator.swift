@@ -126,39 +126,44 @@ final class SteamCMDManagedInstallCoordinator {
     private static func message(for outcome: SteamCMDManagedInstallResult.Outcome) -> String {
         switch outcome {
         case .installed:
-            return String(
+            String(
                 localized: "SteamCMD was installed.",
                 bundle: .appLanguage, comment: "Managed SteamCMD install outcome (not normally shown as an error)."
             )
         case .tarballRejected:
-            return String(
+            String(
                 localized: "The downloaded SteamCMD archive didn't match its published checksum, so it was discarded.",
                 bundle: .appLanguage, comment: "Managed SteamCMD install failure: the connector's own re-hash disagreed."
             )
         case .extractionFailed:
-            return String(
+            String(
                 localized: "The SteamCMD archive couldn't be unpacked.",
                 bundle: .appLanguage, comment: "Managed SteamCMD install failure: extraction failed."
             )
         case .binaryNotFound:
-            return String(
+            String(
                 localized: "The unpacked files didn't contain the SteamCMD program.",
                 bundle: .appLanguage, comment: "Managed SteamCMD install failure: no executable in the payload."
             )
         case .signatureRejected:
-            return String(
+            String(
                 localized: "The unpacked program isn't signed by Valve, so it was not installed.",
                 bundle: .appLanguage, comment: "Managed SteamCMD install failure: code signature check failed."
             )
         case .selfUpdateFailed:
-            return String(
+            String(
                 localized: "SteamCMD was installed but its first run didn't finish.",
                 bundle: .appLanguage, comment: "Managed SteamCMD install failure: the first +quit run did not complete."
             )
         case .unavailable:
-            return String(
+            String(
                 localized: "SteamCMD can't be installed automatically right now.",
                 bundle: .appLanguage, comment: "Managed SteamCMD install failure: the connector refused the request."
+            )
+        case .timedOut:
+            String(
+                localized: "The SteamCMD install timed out.",
+                bundle: .appLanguage, comment: "Managed SteamCMD install failure: the request waited too long behind another SteamCMD operation."
             )
         }
     }

@@ -65,7 +65,20 @@ struct SteamConnectorClientCancellationTests {
         #expect(assets.contains("guard !run.cancellationRequested else { respond(.cancelled, tail: out, executed: steamCMDPath); return }"))
         let signIn = try body(from: "    func signInSteamAccount(", to: "    static func runLoginSession(")
         let queueGuard = try #require(signIn.range(of: "guard liveness.isLive(enqueuedAt: enqueuedAt) else {"))
-        #expect(signIn[queueGuard.upperBound...].prefix(60).contains("send(.failed(.timedOut))"))
+        #expect(signIn[queueGuard.upperBound...].prefix(60).contains("send(.failed(.timedOutInQueue))"))
+    }
+
+    @Test("a login cancelled before SteamCMD starts reports cancelled, and an install that expired in the queue reports timed out")
+    func loginSpawnCancellationAndInstallQueueExpiryOutcomes() throws {
+        let source = try RepositoryRoot.source("SteamConnector/SteamConnector.swift")
+        let loginStart = try #require(source.range(of: "    static func runLoginSession("))
+        let login = source[loginStart.lowerBound...]
+        let spawnGuard = try #require(login.range(of: "guard !isCancelled() else {\n            close(slave)\n"))
+        #expect(login[spawnGuard.upperBound...].prefix(60).contains("return .failed(.cancelled)"))
+        let installStart = try #require(source.range(of: "    func installManagedSteamCMD("))
+        let install = source[installStart.lowerBound...]
+        let queueGuard = try #require(install.range(of: "guard liveness.isLive(enqueuedAt: enqueuedAt) else {"))
+        #expect(install[queueGuard.upperBound...].prefix(80).contains("send(.failed(\n                    .timedOut,"))
     }
 
     @Test("the connector treats an invalidated client connection as an abandoned caller")

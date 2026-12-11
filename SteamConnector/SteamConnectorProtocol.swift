@@ -300,6 +300,7 @@ struct SteamCMDManagedInstallResult: Codable, Equatable, Sendable, Error {
         /// Unpacked and signed, but the first `+quit` run did not finish.
         case selfUpdateFailed
         case unavailable
+        case timedOut
     }
     let outcome: Outcome
     /// Canonical Mach-O path on success.
@@ -545,10 +546,12 @@ struct SteamCMDLoginResult: Codable, Equatable, Sendable {
         case noConnection
         /// steamcmd was still waiting when the budget ran out.
         case timedOut
+        case timedOutInQueue
         /// steamcmd gave up for a reason we do not classify further.
         case failed
         case unavailable
         case refused
+        case cancelled
     }
     let outcome: Outcome
     let steamID64: String?

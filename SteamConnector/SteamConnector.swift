@@ -1159,7 +1159,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         Self.steamCMDQueue.async {
             guard liveness.isLive(enqueuedAt: enqueuedAt) else {
                 send(.failed(
-                    .unavailable, "install expired while queued behind another SteamCMD operation",
+                    .timedOut, "install expired while queued behind another SteamCMD operation",
                     code: .installExpiredInQueue
                 ))
                 return
@@ -1377,7 +1377,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         let enqueuedAt = Date()
         Self.steamCMDQueue.async {
             guard liveness.isLive(enqueuedAt: enqueuedAt) else {
-                send(.failed(.timedOut))
+                send(.failed(.timedOutInQueue))
                 return
             }
             guard let binaryPath = Self.resolvedExecutablePath() else {
@@ -1433,7 +1433,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         process.standardError = slaveHandle
         guard !isCancelled() else {
             close(slave)
-            return .failed(.unavailable)
+            return .failed(.cancelled)
         }
         do {
             try process.run()

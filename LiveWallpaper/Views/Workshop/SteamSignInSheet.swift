@@ -161,6 +161,15 @@ struct SteamSignInSheet: View {
         case .timedOut:
             phase = .form
             errorText = String(localized: "Steam didn't confirm the sign-in in time. If Steam Guard asked on your phone, approve it and try again.", bundle: .appLanguage, comment: "In-app Steam sign-in failure.")
+        case .timedOutInQueue:
+            phase = .form
+            errorText = String(
+                localized: "Another SteamCMD operation was running, so the sign-in expired. Try again.",
+                bundle: .appLanguage, comment: "In-app Steam sign-in failure when the request waited too long behind another SteamCMD operation."
+            )
+        case .cancelled:
+            phase = .form
+            errorText = String(localized: "The sign-in was cancelled.", bundle: .appLanguage, comment: "In-app Steam sign-in failure when the sign-in was cancelled before SteamCMD started.")
         case .unavailable:
             phase = .form
             errorText = String(
