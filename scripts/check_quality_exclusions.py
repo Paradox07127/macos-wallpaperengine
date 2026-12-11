@@ -67,8 +67,8 @@ def parse_manifest(path: Path, today: dt.date, errors: list[str]) -> list[Compon
     if document.get("schema_version") != 1:
         errors.append("exclusions manifest schema_version must be 1")
     raw_components = document.get("components")
-    if not isinstance(raw_components, list) or not raw_components:
-        errors.append("exclusions manifest must define a non-empty components array")
+    if not isinstance(raw_components, list):
+        errors.append("exclusions manifest must define a components array")
         return []
 
     components: list[Component] = []

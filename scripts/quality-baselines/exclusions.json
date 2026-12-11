@@ -1,33 +1,4 @@
 {
   "schema_version": 1,
-  "components": [
-    {
-      "id": "html-wallpaper-runtime",
-      "owner": "video-web-runtime",
-      "reason": "Existing WebKit runtime debt is isolated until a dedicated cleanup can retain navigation, trust, and lifecycle behavior.",
-      "expires_on": "2027-01-31",
-      "paths": [
-        "LiveWallpaper/Playback/Web/HTMLWallpaperView.swift"
-      ],
-      "convergence_goal": "Consolidate WebKit navigation, audio and lifecycle ownership after characterization; reduce the complete view family to the historical cap."
-    },
-    {
-      "id": "screen-manager",
-      "owner": "app-runtime",
-      "reason": "The ownership split preserved existing violations; cleanup follows lifecycle characterization so formatting cannot obscure state changes.",
-      "expires_on": "2027-01-31",
-      "paths": [
-        "LiveWallpaper/App/ScreenManager.swift",
-        "LiveWallpaper/App/ScreenManagerTypes.swift",
-        "LiveWallpaper/App/ScreenManager+Observers.swift",
-        "LiveWallpaper/App/ScreenManager+Screens.swift",
-        "LiveWallpaper/App/ScreenManager+Wallpaper.swift",
-        "LiveWallpaper/App/ScreenManager+Overlays.swift",
-        "LiveWallpaper/App/ScreenManager+AmbientActivation.swift",
-        "LiveWallpaper/App/ScreenManager+SourceAccess.swift",
-        "LiveWallpaper/App/ScreenManager+Automation.swift"
-      ],
-      "convergence_goal": "Extract independently owned lifecycle/overlay state with transaction and recovery characterization; reduce the complete manager family to the historical cap."
-    }
-  ]
+  "components": []
 }

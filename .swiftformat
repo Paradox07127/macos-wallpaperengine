@@ -1,13 +1,8 @@
 # SwiftFormat — starter config (P0). Conservative first adoption.
-# The god-files slated for structural refactor are EXCLUDED so cosmetic
-# reformatting does not collide with the upcoming splits.
-# AF-10: every Swift path in --exclude is owned and time-bounded by
-# scripts/quality-baselines/exclusions.json. scripts/check_quality_exclusions.py
-# enforces exact SwiftLint/SwiftFormat/manifest parity and component LoC caps.
 
 --swiftversion 6.0
 
---exclude build,archived,cache,trace,tools,**/DerivedSources,**/DerivedData,Packages/**/.build,LiveWallpaper/App/ScreenManager.swift,LiveWallpaper/App/ScreenManagerTypes.swift,LiveWallpaper/App/ScreenManager+Observers.swift,LiveWallpaper/App/ScreenManager+Screens.swift,LiveWallpaper/App/ScreenManager+Wallpaper.swift,LiveWallpaper/App/ScreenManager+Overlays.swift,LiveWallpaper/App/ScreenManager+AmbientActivation.swift,LiveWallpaper/App/ScreenManager+SourceAccess.swift,LiveWallpaper/App/ScreenManager+Automation.swift,LiveWallpaper/Playback/Web/HTMLWallpaperView.swift
+--exclude build,archived,cache,trace,tools,**/DerivedSources,**/DerivedData,Packages/**/.build
 
 # This codebase writes `#if !LITE_BUILD` bodies flush left: 277 of the 305 files
 # that open with one do (measured 2026-08-31). SwiftFormat's default wants them

@@ -1,8 +1,5 @@
 {
   "schema_version": 1,
   "metric": "physical_lines",
-  "component_max_loc": {
-    "html-wallpaper-runtime": 1351,
-    "screen-manager": 2583
-  }
+  "component_max_loc": {}
 }
