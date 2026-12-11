@@ -8,16 +8,23 @@ struct ConfigurationDocument: FileDocument {
     static let writableContentTypes: [UTType] = [ConfigurationBundle.contentType]
 
     private let encodedPayload: Data
+    let unreadableSections: Set<SettingsPersistenceDomain>
 
-    init(encodedPayload: Data) {
+    init(encodedPayload: Data, unreadableSections: Set<SettingsPersistenceDomain>) {
         self.encodedPayload = encodedPayload
+        self.unreadableSections = unreadableSections
     }
 
     @MainActor
-    static func snapshot() throws -> ConfigurationDocument {
-        let bundle = ConfigurationPorter.currentBundle()
+    static func snapshot(from manager: SettingsManager = .shared) throws -> ConfigurationDocument {
+        let bundle = ConfigurationPorter.currentBundle(from: manager)
         let data = try ConfigurationPorter.encode(bundle)
-        return ConfigurationDocument(encodedPayload: data)
+        var unreadable: Set<SettingsPersistenceDomain> = []
+        if bundle.screenConfigurations == nil { unreadable.insert(.configurations) }
+        if bundle.globalSettings == nil { unreadable.insert(.globalSettings) }
+        if bundle.wallpaperBookmarks == nil { unreadable.insert(.bookmarks) }
+        if bundle.screenSchemes == nil { unreadable.insert(.schemes) }
+        return ConfigurationDocument(encodedPayload: data, unreadableSections: unreadable)
     }
 
     init(configuration: ReadConfiguration) throws {
@@ -25,6 +32,7 @@ struct ConfigurationDocument: FileDocument {
             throw CocoaError(.fileReadCorruptFile)
         }
         self.encodedPayload = data
+        unreadableSections = []
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {

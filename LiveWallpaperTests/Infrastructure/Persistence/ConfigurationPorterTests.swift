@@ -162,6 +162,22 @@ struct ConfigurationPorterTests {
         await TestScratch.discard(root, flushing: manager)
     }
 
+    @Test("An export reports the bookmarks section it left out because the archive is unreadable")
+    func exportReportsUnreadableBookmarks() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.ExportReportsUnreadable")
+        defer { scratch.discard() }
+        let root = try makeTempDirectory()
+        let directory = ConfigurationDirectory(root: root)
+        try Data("{ not json".utf8).write(to: directory.url(for: .wallpaperBookmarks))
+        try Data("{ not json either".utf8).write(to: directory.url(for: .wallpaperBookmarks).appendingPathExtension("bak"))
+        let manager = SettingsManager(directory: directory, defaults: scratch.defaults)
+
+        let document = try ConfigurationDocument.snapshot(from: manager)
+
+        #expect(document.unreadableSections == [.bookmarks], "the user is not told which sections the export left out")
+        await TestScratch.discard(root, flushing: manager)
+    }
+
     @Test("apply merges backup schemes into the current archive instead of replacing it")
     func applyMergesSchemesIntoArchive() {
         let manager = SettingsManager.shared

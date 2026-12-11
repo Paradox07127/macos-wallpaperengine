@@ -69,6 +69,7 @@ struct GeneralSettingsView: View {
     @State var importFeedback: String?
     @State var importErrorMessage: String?
     @State var exportErrorMessage: String?
+    @State private var exportSkippedNotice: String?
     @State private var diagnosticsExportErrorMessage: String?
 
     @State var isPresentingExporter = false
@@ -144,6 +145,7 @@ struct GeneralSettingsView: View {
             }
             .errorAlert("Import Failed", message: $importErrorMessage)
             .errorAlert("Export Failed", message: $exportErrorMessage)
+            .errorAlert("Configuration Exported", message: $exportSkippedNotice)
             .errorAlert("Diagnostics Export Failed", message: $diagnosticsExportErrorMessage)
             .alert(
                 "Login Item",
@@ -185,10 +187,18 @@ struct GeneralSettingsView: View {
                 contentType: ConfigurationBundle.contentType,
                 defaultFilename: ConfigurationPorter.suggestedExportFileName()
             ) { result in
+                let skippedCount = exportDocument?.unreadableSections.count ?? 0
                 exportDocument = nil
                 switch result {
                 case .success:
                     Logger.info("Configuration export completed", category: .settings)
+                    if skippedCount > 0 {
+                        exportSkippedNotice = String(
+                            localized: "\(skippedCount) sections weren't exported because their saved files are damaged.",
+                            bundle: .appLanguage, locale: AppLanguagePreference.current.locale,
+                            comment: "Export alert message: how many backup sections were left out because their saved files can't be read. xcstrings provides a pluralized variant."
+                        )
+                    }
                 case let .failure(error):
                     exportErrorMessage = error.localizedDescription
                 }
