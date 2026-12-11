@@ -503,7 +503,7 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
             bytesRemaining -= chunk.count
             await delivery.deliver(chunk: chunk)
         }
-        // Known size: short read = truncated resource, not EOF.
+        // Known size: short read = truncated package, not EOF.
         if bytesRemaining > 0 {
             throw makeError(.cannotParseResponse, "Resource truncated by \(bytesRemaining) bytes")
         }

@@ -40,7 +40,6 @@ struct MonitorOverlaySection: View {
     }
 }
 
-/// Desktop / On Top choice shared by the monitor, clock and music overlays.
 struct OverlayLevelRow: View {
     let selection: Binding<MonitorOverlayLevel>
     let isEnabled: Bool

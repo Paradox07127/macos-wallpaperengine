@@ -145,8 +145,6 @@ final class WallpaperCoverStore {
         try? fileManager.removeItem(at: root.appendingPathComponent(fileName, isDirectory: false))
     }
 
-    /// Skipped while either archive is on disk but neither copy decodes: it then loads as no entries,
-    /// and every cover it names would look orphaned.
     func removeOrphans(keeping liveFileNames: Set<String>) {
         guard !isUnreadable(bookmarkArchive), !isUnreadable(schemeArchive),
               let names = try? fileManager.contentsOfDirectory(atPath: root.path) else { return }

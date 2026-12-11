@@ -500,7 +500,7 @@ public struct WPESceneTextObject: Equatable, Sendable, Identifiable {
     public let parallaxDepth: SIMD2<Double>
     /// Editor-measured text FBO size: layout OUTPUT, not input. Nothing in the render path may read it (glyphs at pointsize×300/72 on `origin`; see `WPETextLayoutEngine`). Kept only because SceneScript `layer.size` reports it.
     public let boxSize: SIMD2<Double>?
-    /// Transparent margin in scene pixels around the glyph block. Does not shift the text anchor.
+    /// Transparent margin in scene pixels around the glyph block. Does not shift the text anchor; the authored `size` box is an editor artifact and is not parsed.
     public let padding: Double
     /// Copies the scene region behind the text into the offscreen surface before
     /// glyph drawing. This is also an offscreen-rendering discriminator in WPE.

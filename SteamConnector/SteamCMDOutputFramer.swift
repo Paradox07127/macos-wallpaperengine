@@ -252,7 +252,8 @@ struct SteamCMDLoginOutputAccumulator {
 /// Bounded retention for a child process's output — a ring buffer, not an
 /// ever-growing `Data`: SteamCMD can emit hundreds of megabytes on a bad
 /// day, and "accumulate everything, take the last 500 characters" is the
-/// wrong place to be generous with memory.
+/// wrong place to be generous with memory. Ported from the retired in-app
+/// process runner when the spawn moved into the connector.
 struct SteamCMDOutputTail: Sendable {
     let maxBytes: Int
 

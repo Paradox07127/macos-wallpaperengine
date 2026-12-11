@@ -123,7 +123,7 @@ final class AudioSpectrumWindowExchange: @unchecked Sendable {
         }
     }
 
-    /// Before the first full window the wrapped start lands on slots still holding their initial zeros.
+    /// Before the first full window the wrapped start lands on slots still holding their initial zeros — the same left-padding the consumer used to synthesize.
     private func stageNewestWindow(
         from ring: UnsafeMutableBufferPointer<Float>,
         into stage: UnsafeMutableBufferPointer<Float>

@@ -12,7 +12,8 @@ enum DisplayKind: Equatable {
     case external
 }
 
-/// Pure presentation helpers for the Edit Desk stage's display badge and name row.
+/// Pure presentation helpers for the Edit Desk stage's display badge and name row
+/// (design handoff SCREENS.md S1: "类型角标" / "名称行").
 enum ScreenPresentation {
     /// Verbatim glyphs, not translated — same rule as `VideoFormatBadge.displayLabel`.
     /// `systemName`: macOS's own name for a renamed display, standing in for EXTERNAL; nil when it was not renamed.

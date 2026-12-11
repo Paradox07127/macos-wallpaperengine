@@ -66,7 +66,6 @@ final class WPEInteractiveMTKView: MTKView {
         super.init(coder: coder)
     }
 
-    /// Top-left-origin normalized UV of a window-coordinate point, matching the scene's UV convention.
     private func uv(atWindowLocation location: CGPoint) -> SIMD2<Double> {
         guard bounds.width > 0, bounds.height > 0 else {
             pointerIsInsideView = false

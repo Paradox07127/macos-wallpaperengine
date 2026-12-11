@@ -131,7 +131,9 @@ final class NowPlayingController: ObservableObject {
         static let wouldRequireUserConsent: OSStatus = -1744
         /// The target app is not running — says nothing about permission.
         static let procNotFound: OSStatus = -600
-        /// `errOSASyntaxError`: our own script failed to compile — says nothing about permission.
+        /// `errOSASyntaxError`: our own script text failed to compile. Reporting
+        /// this as `notPermitted` used to latch the player as denied for the
+        /// rest of the launch over a bug that has nothing to do with consent.
         static let scriptCompileFailed: OSStatus = -2740
     }
 

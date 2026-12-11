@@ -2,8 +2,9 @@
 import LiveWallpaperCore
 import SwiftUI
 
-/// Browse-only Workshop; installed items belong to the wallpaper library. The long-lived state (browse
-/// model, deferred applies, mature reveals, deep links) lives in `WorkshopSession` at the root; this page owns only its sheets.
+/// SCREENS S8: browse-only Workshop. "Installed" is gone — the wallpaper library owns it now. The
+/// long-lived state (browse model, deferred applies, mature reveals, deep links) lives in
+/// `WorkshopSession` at the root; this page owns only its sheets.
 struct WorkshopPage: View {
     let router: EditDeskRouter
     let session: WorkshopSession
@@ -77,7 +78,7 @@ struct WorkshopPage: View {
                 showDisplay: { router.showDetail($0) }
             )
         }
-        // The transparent title bar is part of the top bar.
+        // SCREENS.md measures from the window's top edge; the transparent title bar is part of the top bar.
         .ignoresSafeArea()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { stageSize = $0 }
         .task { await session.prepareDownloads() }

@@ -548,7 +548,6 @@ public final class WPEParityScriptEngine {
 
     deinit {
         context.exceptionHandler = nil
-        // After `grow` the slot buffers belong to their typed arrays; before it, to the engine.
         if capacity == 0 {
             floats.deallocate()
             integers.deallocate()

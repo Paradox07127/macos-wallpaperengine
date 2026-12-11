@@ -335,7 +335,6 @@ func sortedPreflightFeatureFlags(_ flags: Set<WPESceneFeatureFlag>) -> [WPEScene
     flags.sorted { $0.rawValue < $1.rawValue }
 }
 
-/// `mountOrigin` nil: a fresh import, whose dependencies are looked up without a saved origin.
 @MainActor
 func sceneDescriptor(
     document: WPESceneDocument,

@@ -170,7 +170,7 @@ enum StatusCapsuleModel {
         return (source.iconName, FormatUtils.formatFractionAsPercent(level))
     }
 
-    /// The TEMP bar fills in four fixed steps, one per thermal state.
+    /// SCREENS S1: TEMP bar fills in four fixed steps, one per thermal state.
     static func thermalBarFraction(_ state: ProcessInfo.ThermalState) -> Double {
         switch state {
         case .nominal: return 0.25
@@ -504,7 +504,8 @@ struct StatusCapsule: View {
     }
 }
 
-/// The coordinator owns the monitor tokens; `dismantleNSView` drops them when SwiftUI tears the view down.
+/// Follows `ShortcutsView`'s `KeyCaptureMonitor`: the coordinator owns the token so `deinit`
+/// can drop it from a nonisolated context, and SwiftUI's teardown drops it too.
 private struct StatusPanelDismissMonitor: NSViewRepresentable {
     let isExpanded: Bool
     let panelFrame: CGRect

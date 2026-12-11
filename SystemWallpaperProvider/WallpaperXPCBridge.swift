@@ -80,8 +80,12 @@ final class WallpaperXPCBridge: @unchecked Sendable {
         }
     }
 
-    /// Re-evaluates `PlaybackPolicy` on thermal, Low Power Mode and power-source changes, which
-    /// nothing else triggers. Lives as long as the process, so it never removes its observers.
+    /// `PlaybackPolicy` reads thermal state, Low Power Mode and AC/battery on
+    /// every evaluation, but the only things that triggered an evaluation were
+    /// the Agent's `update` and the app's Darwin note — so unplugging the power
+    /// or heating the machine up left a running wallpaper on its old rate until
+    /// something unrelated happened. Lives as long as the bridge (= the
+    /// process), so no removal path is needed.
     private final class PowerConditionObserver {
         private let registry: SurfaceRegistry
         private let store: SharedLibraryStore
@@ -285,7 +289,11 @@ final class WallpaperXPCBridge: @unchecked Sendable {
         handlersLock.withLock { handlers[ObjectIdentifier(connection)] = handler }
 
         let proxyInterface = NSXPCInterface(with: WallpaperExtensionProxyXPCProtocol.self)
-        // `id`-typed proxy arguments: NSXPC silently drops a message carrying a class not allowlisted here.
+        // The proxy side was never allowlisted. Its `id`-typed arguments and
+        // replies mean NSXPC silently drops any message carrying a class it
+        // was not told about — today only `invalidateSnapshots` is used and it
+        // carries just an NSError, but the next use of
+        // `updateSettingsViewModels` would fail with no error anywhere.
         Self.applyProxyAllowlist(allowed, to: proxyInterface)
         connection.remoteObjectInterface = proxyInterface
 

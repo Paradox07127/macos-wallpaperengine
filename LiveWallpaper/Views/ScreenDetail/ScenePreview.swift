@@ -104,7 +104,6 @@ enum WPEPreviewImageDecodeBudget {
     static let maxFrameCount = 120
     static let maxDecodedPixelBytes = 96 * 1024 * 1024
     static let minFrameDelay: TimeInterval = 0.033
-    /// Pane-sized on purpose: decoding too much only wastes work, decoding too little visibly softens.
     static let defaultMaxPixelSize = 2560
     nonisolated(unsafe) static let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
 

@@ -5,12 +5,12 @@ import SwiftUI
 
 /// Pure float-layer geometry and wording — kept static so tests drive it without a window.
 enum FloatLayerGeometry {
-    /// The strip rides at top 14.
+    /// SCREENS S5: the strip rides at top 14. `ModalGeometry` reads it to keep the panel clear of it.
     static let panelTop: CGFloat = 14
     static let panelHeight: CGFloat = 104
     static let thumbnailHeight: CGFloat = 84
 
-    /// The design quotes 150×84 and 130×84; deriving the width from the aspect ratio instead lands
+    /// SCREENS S5 quotes 150×84 and 130×84; deriving the width from the aspect ratio instead lands
     /// 1pt and 4pt off those, and is what keeps a portrait or ultrawide display from stretching.
     static func thumbnailWidth(aspect: CGFloat) -> CGFloat {
         min(max((thumbnailHeight * aspect).rounded(), 60), 150)
@@ -22,7 +22,7 @@ enum FloatLayerGeometry {
         min(windowWidth - 48, CGFloat(count) * 160 + captionWidth + 40)
     }
 
-    /// The caption box's floor; the design draws it at 70, and zh/ja fit inside that.
+    /// The caption box's floor; SCREENS S5 draws it at 70, and zh/ja fit inside that.
     static let captionMinWidth: CGFloat = 70
 
     static let captionKey = "Drag to a display\nto apply"
@@ -54,7 +54,7 @@ enum FloatLayerGeometry {
     }
 }
 
-/// The drop strip a library drag brings in over the modal or the grid. It reports where each
+/// SCREENS S5: the drop strip a library drag brings in over the modal or the grid. It reports where each
 /// thumbnail landed and never hit-tests the drag itself — `LibraryDragController` owns the hit test and the apply.
 struct DisplayFloatLayer: View {
     let targets: [ModalDisplayTarget]

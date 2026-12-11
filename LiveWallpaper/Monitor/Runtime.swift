@@ -461,7 +461,7 @@ actor Runtime {
             if let seconds = entry.sampleIntervalSeconds {
                 merged.sampleIntervalSeconds = min(merged.sampleIntervalSeconds ?? seconds, seconds)
             }
-            // Union over system-metrics leases only; a single nil among them disables narrowing.
+            // Union, and a single nil disables narrowing for the whole lease.
             guard entry.system else { continue }
             if let demand = entry.sampleDemand, !sawNilDemand {
                 merged.sampleDemand = merged.sampleDemand.map { $0.union(demand) } ?? demand

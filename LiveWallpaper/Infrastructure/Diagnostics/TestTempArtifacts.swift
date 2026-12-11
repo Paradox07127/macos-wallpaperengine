@@ -118,7 +118,6 @@ enum TestTempArtifacts {
         for url in candidates(fileManager: fm) {
             try? fm.removeItem(at: url)
         }
-        // Rescanning counts only what actually went; other processes may grow tmp meanwhile, hence the floor.
         let after = scan(fileManager: fm).totalBytes
         return before > after ? before - after : 0
     }

@@ -164,7 +164,7 @@ struct WPEPresentUniforms {
     /// Present crops (`cover`) or insets (`contain`/`center`) the scene whenever the two
     /// aspect ratios differ, so a pointer that skips this transform is off by up to half
     /// the cropped extent — zero at the centre, worst at the edges. It is the identity
-    /// when the aspects match.
+    /// when the aspects match, which is why only non-16:9 displays saw it.
     ///
     /// Returns nil when the pointer sits on a letterbox margin, i.e. outside the scene.
     func scenePointer(fromDrawablePointer pointer: SIMD2<Double>) -> SIMD2<Double>? {

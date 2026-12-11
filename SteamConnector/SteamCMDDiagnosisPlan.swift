@@ -77,8 +77,16 @@ enum SteamCMDBinarySource: String, Codable, Sendable {
     case notFound
 }
 
-/// A SteamCMD location the user pointed at, remembered on this side of the XPC boundary. A candidate,
-/// not an override: it re-clears every gate on every run and falls through on failure.
+/// A SteamCMD location the user pointed at, remembered on this side of the
+/// XPC boundary — deliberately reopens a hole closed 2026-08-13 at the
+/// user's 2026-08-14 direction (`autoDetectCandidates` only covers package
+/// managers, so closing it left no recourse). Given up: a path isn't an
+/// inode, so a file swapped between our checks and `posix_spawn` runs
+/// unchecked (no `fexecve`). Kept: the record lives under the connector's
+/// own root in the real home, write-once via XPC; it re-enters
+/// `resolvedExecutablePath` and re-clears every gate — signature,
+/// quarantine, execution fence — on **every** run; and it's a candidate, not
+/// an override, going first with a fall-through on failure.
 enum SteamCMDManualBinding {
     static func recordURL(home: URL = URL(fileURLWithPath: NSHomeDirectory())) -> URL {
         home
@@ -107,7 +115,6 @@ enum SteamCMDManualBinding {
         try Data(path.utf8).write(to: record, options: .atomic)
     }
 
-    /// An absent record is already cleared, not a failure.
     static func clear(home: URL = URL(fileURLWithPath: NSHomeDirectory())) throws {
         do {
             try FileManager.default.removeItem(at: recordURL(home: home))

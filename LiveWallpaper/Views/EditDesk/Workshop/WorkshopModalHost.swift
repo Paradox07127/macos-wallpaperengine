@@ -200,7 +200,7 @@ extension WorkshopModalWiring {
     }
 }
 
-/// The item modal over the Workshop grid: resolves the opened item and its neighbours on the page,
+/// SCREENS.md S8b over the Workshop grid: resolves the opened item and its neighbours on the page,
 /// turns a display press into an apply or a queued one, and hands `WorkshopModal` everything it draws.
 struct WorkshopModalHost: View {
     @Binding var presentedItemID: UInt64?

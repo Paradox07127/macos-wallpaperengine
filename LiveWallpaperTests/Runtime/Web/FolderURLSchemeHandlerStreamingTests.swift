@@ -83,7 +83,6 @@ struct FolderURLSchemeHandlerStreamingTests {
 }
 
 private final class RecordingSchemeTask: NSObject, WKURLSchemeTask, @unchecked Sendable {
-    // Mutated only from the handler's main-actor delivery hops; the test reads it after polling on the main actor.
     let request: URLRequest
     private(set) var receivedResponse: URLResponse?
     private(set) var receivedData: [Data] = []

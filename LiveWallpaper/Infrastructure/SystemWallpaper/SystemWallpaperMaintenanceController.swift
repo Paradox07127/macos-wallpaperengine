@@ -50,7 +50,6 @@ final class SystemWallpaperMaintenanceController {
         phase = result.outcome == .inspected ? .idle : .failed
     }
 
-    /// Idempotent: the shared-root watch retries its start after a failed open or a stop.
     func observeDisplaySetChanges(center: NotificationCenter = .default) {
         guard displaySetObserver == nil else { return }
         displaySetObserver = center.addObserver(forName: .displaySetDidChange, object: nil, queue: .main) { [weak self] _ in

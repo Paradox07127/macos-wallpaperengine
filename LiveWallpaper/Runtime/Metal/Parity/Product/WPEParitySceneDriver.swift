@@ -926,8 +926,8 @@ final class WPEParitySceneDriver {
     }
 
     /// The span producer's frame: renders as `renderAndPresentFrame` does, then copies the backbuffer into a pooled
-    /// output texture that `frames` publishes once the copy completes. Returns the committed copy command buffer,
-    /// or nil when nothing was published.
+    /// output texture that `frames` publishes once the copy completes, as `renderAndPublishSpanFrame` of the old
+    /// renderer. Returns the committed copy command buffer, or nil when nothing was published.
     @discardableResult
     func renderAndPublishSpanFrame(to frames: WPESceneSpanFrames, timestamp: CFTimeInterval,
                                    pointer: SIMD2<Double>, buttonDown: Bool = false,

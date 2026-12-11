@@ -148,7 +148,6 @@ public struct WPEParityProgramAssets: WPEShaderSourceProviding {
         Self.memoized(declaredSlots, key: RewriteKey(shader: shader, defines: defines), compute: scan)
     }
 
-    /// `compute` runs outside the lock, so concurrent misses may both compute; the first stored value wins.
     private static func memoized<Key: Hashable & Sendable, Value: Sendable>(
         _ lock: OSAllocatedUnfairLock<[Key: Value]>, key: Key, compute: () -> Value
     ) -> Value {

@@ -4,7 +4,6 @@ import Testing
 
 @Suite("Steam connector request handling")
 struct SteamConnectorRequestHandlingTests {
-    /// `SteamConnector.swift` is only compiled into the XPC target, so its handlers are pinned at source level.
     private static func connectorFunctionBody(of name: String) throws -> String {
         let source = try String(
             contentsOf: RepositoryRoot.url("SteamConnector/SteamConnector.swift"), encoding: .utf8

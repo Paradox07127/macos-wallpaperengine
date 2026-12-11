@@ -243,7 +243,7 @@ final class DisplayShellLayer {
             width: StageLayerStyle.width(display?.badgeText ?? "", size: 12, mono: true) + 14,
             height: StageGeometry.badgeHeight
         )
-        // The name row sits 8pt under the stand + base (external) or the keyboard line (MacBook).
+        // SCREENS S1: the name row sits 8pt under the stand + base (external) or the keyboard line (MacBook).
         let nameY = layer.bounds.height
             + (isBuiltin ? StageGeometry.builtinStandDrop : StageGeometry.externalStandDrop)
             + StageGeometry.nameRowGap

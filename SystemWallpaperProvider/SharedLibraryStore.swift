@@ -3,8 +3,9 @@ import os.log
 
 let wpxLog = Logger(subsystem: "com.loomscreen.wallpaper", category: "extension")
 
-/// Appex-side access to the host app's shared directory, through the appex's sandbox temporary-exception.
-/// Videos are read-only; the heartbeat and, on a system-side removal, the manifest are written.
+/// Appex-side access to the host app's shared directory. Read-only for the
+/// manifest/videos, write for the heartbeat (via the appex's sandbox
+/// temporary-exception; the main app's entitlements stay untouched).
 struct SharedLibraryStore: Sendable {
     let hostBundleID: String
     var rootOverride: URL?

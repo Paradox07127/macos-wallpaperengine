@@ -849,9 +849,6 @@ public struct WPEParityProgramScene: Sendable {
         (number(value) ?? 0) != 0
     }
 
-    /// 140209360.c:26-49: an autosize model, not a projectlayer, takes its albedo's TEXI image size; a missing
-    /// or "error" albedo is the 6×6 placeholder (1400ec220.c:164-165, 223-226). A sprite sheet (TEXI flags & 4)
-    /// would take its TEXS frame size, which the package does not parse, so it keeps the authored size.
     private static func autosizeAlbedoSize(model: WPESceneJSONValue?, material: WPEParityProgramMaterial?,
                                            assets: WPEParityProgramAssets) -> SIMD2<Int>? {
         let albedo = !flag(model?["fullscreen"]) && flag(model?["autosize"]) && !flag(model?["projectlayer"])

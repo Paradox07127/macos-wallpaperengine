@@ -22,8 +22,6 @@ enum LibraryBookmarkStorageErrorToast {
         )
     }
 
-    /// Keeps one failure toast up while a store reports a storage error, and returns the toast now showing.
-    /// Closing the toast acknowledges the error, so the next failed save raises a new one.
     static func syncStorageError(
         hasError: Bool,
         isArchiveUnreadable: Bool,

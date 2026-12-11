@@ -170,7 +170,6 @@ struct SecurityInspector: View {
 }
 
 extension Binding<HTMLConfig> {
-    /// Drops writes that change nothing; each real change lands here and reaches `commit` exactly once.
     func writingThrough<Field: Equatable>(
         _ keyPath: WritableKeyPath<HTMLConfig, Field>,
         commit: @escaping (HTMLConfig) -> Void

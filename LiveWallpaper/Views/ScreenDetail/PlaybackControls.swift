@@ -644,11 +644,9 @@ struct PlaybackControls: View {
     }
 }
 
-/// Set once the user has confirmed that web Interaction takes desktop clicks.
 let webInteractionAcknowledgedKey = "Web.Interaction.Acknowledged"
 
 extension View {
-    /// First-use confirmation before a web wallpaper's Interaction switch turns on.
     func webInteractionConfirmation(isPresented: Binding<Bool>, onEnable: @escaping () -> Void) -> some View {
         alert("Enable Wallpaper Interaction?", isPresented: isPresented) {
             Button("Cancel", role: .cancel) {}

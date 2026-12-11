@@ -46,7 +46,7 @@ struct SchemesPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .coordinateSpace(name: EditDeskCoordinateSpace.name)
-        // The transparent title bar is part of the top bar.
+        // SCREENS.md measures from the window's top edge; the transparent title bar is part of the top bar.
         .ignoresSafeArea()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { stageSize = $0 }
         .onChange(of: reduceMotion, initial: true) { drag.reduceMotion = reduceMotion }

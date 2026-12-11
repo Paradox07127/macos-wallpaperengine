@@ -1,7 +1,7 @@
 import LiveWallpaperCore
 import SwiftUI
 
-/// The home-page swipe hints. Opacity and offset are functions of `progress`, so they
+/// The home-page swipe hints (SCREENS S1/S2). Opacity and offset are functions of `progress`, so they
 /// cross-fade and drift with the finger; the shelf hint rides on the shelf and also leaves after a dwell there.
 struct HomeHints: View {
     /// Read per frame in `body` rather than handed in, so a moving gesture invalidates this view

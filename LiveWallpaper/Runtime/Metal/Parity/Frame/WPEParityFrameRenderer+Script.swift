@@ -78,7 +78,6 @@ extension WPEParityFrameRenderer {
         try script.start(state: &instance.state)
     }
 
-    /// The callbacks that capture this renderer's draw targets; a resized renderer rebinds them on adoption.
     func wireScriptHandlers(_ engine: WPEParityScriptEngine) {
         engine.materialFunctionHandler = scriptMaterialFunction
         engine.transformMatrixHandler = scriptTransformMatrix

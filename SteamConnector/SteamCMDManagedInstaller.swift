@@ -98,7 +98,14 @@ enum SteamCMDManifest {
     }
 }
 
-/// One retry for a package download that failed in transit. Scoped to the transport only: a digest disagreeing
+/// SteamCMD signals "my self-update replaced the binary — relaunch me" by
+/// exiting 42 (a fresh install does it twice before its first clean exit,
+/// measured 2026-08-28; the rewritten binary must re-pass signature/
+/// quarantine gates before each relaunch). One retry for a package download
+/// that failed in transit: the managed install pulls four packages, ~25 MB
+/// total, over a single `URLSession` download with no retry, so one dropped
+/// connection failed the whole install ("Could not download …", re-running
+/// as the only recourse). Scoped to the transport only: a digest disagreeing
 /// with the manifest is `.tarballRejected` and is *not* retried — the bytes
 /// arrived intact but weren't the published ones, an integrity signal, not a
 /// transient one.

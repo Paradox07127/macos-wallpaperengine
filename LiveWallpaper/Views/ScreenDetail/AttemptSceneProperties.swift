@@ -80,7 +80,6 @@ struct AttemptSceneProperties: View {
 }
 
 extension WPESceneProjectSchemaLoader.Outcome {
-    /// False when the read failed (unreadable project, denied bookmark): that is no answer about the scene's options.
     var answersSettings: Bool {
         schema != nil || isExpectedAbsence
     }

@@ -267,7 +267,7 @@ struct EditDeskRipples: View {
     }
 }
 
-/// The shelf band darkens from transparent to scrim over the bottom 30%. Outside the
+/// SCREENS S2: the shelf band darkens from transparent to scrim over the bottom 30%. Outside the
 /// stage so the chip row can sit over it and still be under the cards.
 struct EditDeskShelfScrim: View {
     /// Read per frame in `body` rather than handed in, so a moving gesture invalidates this view

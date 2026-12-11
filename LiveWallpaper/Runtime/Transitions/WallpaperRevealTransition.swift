@@ -62,7 +62,6 @@ struct WallpaperTransitionEnvironment {
     var distortionRenderer: @MainActor () -> (any WallpaperDistortionRendering)? = { WallpaperDistortionRenderer.shared }
 }
 
-/// Owns the mask layer and optional light window of a masked transition and redraws both from clock ticks.
 @MainActor
 final class WallpaperMaskProgressDriver {
     let shaders: WallpaperMaskShaders
@@ -73,7 +72,6 @@ final class WallpaperMaskProgressDriver {
     private(set) var maskLayer: CAMetalLayer?
     private(set) var lightWindow: NSWindow?
     private var lightLayer: CAMetalLayer?
-    /// Runs when a GPU command fails after its draw was encoded, only while the mask is attached.
     var onAsyncFailure: @MainActor () -> Void = {}
 
     init(
@@ -102,8 +100,6 @@ final class WallpaperMaskProgressDriver {
         renderer.prepare(shaders)
     }
 
-    /// Draws the first frame of every pass before publishing any; false publishes nothing.
-    /// Call inside the caller's CATransaction so the mask lands with the attach.
     func attach(to host: CALayer, backingScale: CGFloat, lightFrame: NSRect, lightLevel: NSWindow.Level) -> Bool {
         let mask = WallpaperRevealTransition.makeMaskLayer(device: renderer.device, host: host, backingScale: backingScale)
         guard draw(.mask, in: mask) else { return false }
@@ -123,7 +119,6 @@ final class WallpaperMaskProgressDriver {
         return true
     }
 
-    /// false once a pass fails to encode or progress reaches 1; the owner then finishes.
     func advance(to time: CFTimeInterval) -> Bool {
         let start = startTime ?? time
         startTime = start
@@ -148,7 +143,6 @@ final class WallpaperMaskProgressDriver {
 
     private func draw(_ pass: WallpaperTransitionRenderer.Pass, in layer: CAMetalLayer) -> Bool {
         renderer.draw(pass, shaders: shaders, uniforms: uniforms, in: layer) { [weak self] in
-            // Completion runs later on MainActor; a detached driver ignores it.
             guard let self, maskLayer != nil else { return }
             onAsyncFailure()
         }

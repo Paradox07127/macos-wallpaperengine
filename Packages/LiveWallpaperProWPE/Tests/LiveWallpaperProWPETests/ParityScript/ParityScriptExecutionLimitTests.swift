@@ -47,10 +47,8 @@ final class ParityScriptExecutionLimitTests: XCTestCase {
             malloc_zone_statistics(nil, &statistics)
             return statistics.size_in_use - before
         }
-        // JSContext churn alone retains some memory; the engine must retain nothing beyond it.
         let contextGrowth = growth { _ = JSContext() }
         let engineGrowth = growth { _ = try? WPEParityScriptEngine(document: document, state: state, configuration: config) }
-        // Four one-element buffers occupy at least 64 malloc bytes per leaked construction.
         XCTAssertLessThan(engineGrowth - contextGrowth, attempts * 32)
     }
 

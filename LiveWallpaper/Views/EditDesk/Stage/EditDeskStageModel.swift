@@ -3,7 +3,7 @@ import LiveWallpaperCore
 import Observation
 
 /// One display on the stage. `frame` is `NSScreen.frame` (global, y-up); every other
-/// rect in this contract is in window points with a top-left origin.
+/// rect in this contract is in window points with a top-left origin, as in SCREENS.md.
 struct StageDisplay: Identifiable, Equatable {
     typealias ID = CGDirectDisplayID
 

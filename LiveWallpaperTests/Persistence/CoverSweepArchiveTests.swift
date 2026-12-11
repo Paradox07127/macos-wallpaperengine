@@ -7,7 +7,6 @@ import Testing
 @MainActor
 @Suite("Cover sweep against the bookmark and scheme archives", .serialized)
 struct CoverSweepArchiveTests {
-    /// Opens the library over a settings manager and cover store sharing `root`; true when the cover outlived the sweep.
     private func coverSurvivesOpeningLibrary(root: URL, corrupting files: [ConfigurationDirectory.File]) async throws -> Bool {
         let directory = ConfigurationDirectory(root: root)
         let defaults = try TestScratch.defaultsSuite(prefix: "CoverSweepArchiveTests")

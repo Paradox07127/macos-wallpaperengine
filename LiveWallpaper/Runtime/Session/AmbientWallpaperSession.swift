@@ -21,7 +21,9 @@ final class AmbientWallpaperSession: WallpaperRuntimeSession, WallpaperPlaybackC
     private(set) var loadFailureCause: WallpaperFailureCause?
     /// The HTML preparation generation that raised `runtimeError`; nil when no HTML page raised it.
     private var runtimeErrorGeneration: UInt64?
-    /// Manual pause is not an absence, so it gets its own much longer dwell than the view's absence constant.
+    /// Manual pause is not an absence: the user may unpause any moment, so it
+    /// gets its own much longer dwell instead of reusing the view's absence
+    /// constant. Matches `SceneWallpaperSession.userPauseHibernationDelay`.
     private let userPauseHibernationDelay: Duration
     private let pauseDwell = AbsenceDwell()
     /// The two eligibility inputs are folded before reaching the view, so an

@@ -1,7 +1,7 @@
 import LiveWallpaperCore
 import SwiftUI
 
-/// Traffic lights are the system's own, this just reserves their space
+/// SCREENS S1: traffic lights are the system's own, this just reserves their space
 /// (x 16 + 3×12pt dots + 2×8pt gaps).
 struct TopBar<Trailing: View>: View {
     @Binding var page: EditDeskRouter.Page

@@ -21,7 +21,6 @@ enum GlobalSettingsCommit {
         var adaptiveFrameRateEnabled: Bool
         var weatherLocation: WeatherLocationPreference
 
-        /// Field names double as the `GlobalSettings` keys the General page writes.
         static let settingsKeys = Set(
             Mirror(reflecting: GeneralPageFields(settings: GlobalSettings())).children.compactMap(\.label)
         )

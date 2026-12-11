@@ -67,7 +67,6 @@ struct VideoBookmarkScopedAccessTests {
     func refreshedBookmarkWithoutScopeAppliesWithoutStopping() throws {
         let outcome = try reapplyRefreshedBookmark(grantsAccess: false)
 
-        // The first start is the resolver's own refresh, which stops only what it started.
         #expect(outcome.events == ["start", "start", "beforeCommit", "applyPolicy"])
         #expect(outcome.savedBookmark == outcome.refreshedBookmark, "the refreshed bookmark was not persisted")
     }
@@ -86,7 +85,6 @@ private final class ScopeEventLog {
     var events: [String] = []
 }
 
-/// Immutable; every event lands in a MainActor-isolated log.
 private final class ScopeSpyURL: NSURL, @unchecked Sendable {
     private let grantsAccess: Bool
     private let log: ScopeEventLog

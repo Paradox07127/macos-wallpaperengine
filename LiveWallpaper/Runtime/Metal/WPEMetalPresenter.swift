@@ -7,7 +7,6 @@ import MetalKit
 import os
 
 extension UserDefaults {
-    /// The shared suite wins over the process-scoped one; false when neither holds the key.
     static func diagnosticsFlag(_ key: String) -> Bool {
         for suite in [UserDefaults.appSuite, UserDefaults.appScoped()] where suite.object(forKey: key) != nil {
             return suite.bool(forKey: key)

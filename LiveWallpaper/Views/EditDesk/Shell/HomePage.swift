@@ -488,7 +488,7 @@ struct HomePage: View {
         }
         // Here, over both: a grid tile's drag is hit-tested against a strip `LibraryModalHost` draws.
         .coordinateSpace(name: EditDeskCoordinateSpace.name)
-        // The transparent title bar is part of the top bar.
+        // SCREENS.md measures from the window's top edge; the transparent title bar is part of the top bar.
         .ignoresSafeArea()
         .onAppear {
             if modalActions == nil, let library {
@@ -1843,7 +1843,7 @@ struct HomePage: View {
         }
     }
 
-    /// Reads like `视频 · 4K · 1:32`, `网页 · 域名`, `场景`, `Aerial · 地点`.
+    /// GAP_ANALYSIS §6: `视频 · 4K · 1:32`, `网页 · 域名`, `场景`, `Aerial · 地点`.
     private func metaLine(for item: LibraryItem) -> String {
         var parts = [item.kind.localizedName]
         switch item.source {
@@ -1984,7 +1984,6 @@ struct HomePage: View {
         await apply(intent, to: screen, card: cardID, cancellation: cancellation)
     }
 
-    /// `appliedText`: the success toast for this display; nil when another toast already announces it.
     static func postReport(
         _ report: ApplyReport, screenID: CGDirectDisplayID, appliedText: String?, undoStepID: UUID?,
         to toasts: EditDeskToastCenter
@@ -2056,7 +2055,7 @@ struct HomePage: View {
                 stage.shake(display: screen.id)
             }
         default:
-            // An import is not a rejection: the batch import reports its progress and result on its own card.
+            // Not a rejection: the batch import reports its progress and result on its own card.
             break
         }
         switch report.outcome {

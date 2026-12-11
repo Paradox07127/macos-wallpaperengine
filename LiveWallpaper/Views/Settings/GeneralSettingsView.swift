@@ -21,7 +21,7 @@ struct GeneralSettingsView: View {
     }
 
     @Environment(ScreenManager.self) var screenManager
-    /// nil until the Edit Desk window creates its undo history
+    /// The Edit Desk's undo history; nil in the old settings window.
     @Environment(EditDeskUndoStack.self) var undo: EditDeskUndoStack?
     @AppStorage(AppLanguagePreference.storageKey, store: .appScoped()) var appLanguageRawValue = AppLanguagePreference.system.rawValue
     #if !MAS_BUILD
@@ -368,7 +368,6 @@ struct GeneralSettingsView: View {
         return SettingsManager.shared.loadGlobalSettings()
     }
 
-    /// Re-seeds every field `init` reads, since `@State` keeps its first value after the settings are replaced.
     func adopt(_ settings: GlobalSettings) {
         globalPauseOnBattery = settings.globalPauseOnBattery
         startOnLogin = settings.startOnLogin

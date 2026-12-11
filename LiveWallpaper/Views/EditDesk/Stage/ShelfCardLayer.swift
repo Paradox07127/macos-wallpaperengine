@@ -49,7 +49,7 @@ final class ShelfCardLayer {
     private static let rowShadowPath = RoundedRectangle(
         cornerRadius: DesignTokens.EditDesk.Corner.shelfCard, style: .continuous
     ).path(in: CGRect(origin: .zero, size: StageGeometry.cardSize)).cgPath
-    /// Contact shadow cast onto the card behind. The design only gives the wide float shadow,
+    /// Contact shadow cast onto the card behind. SCREENS S2 only gives the wide float shadow,
     /// which on a single plane leaves the overlap looking pasted on.
     private static let contactShadowOffset: CGFloat = 9
     private var badgeWidth: CGFloat = 0

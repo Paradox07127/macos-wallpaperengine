@@ -95,7 +95,6 @@ struct SystemWallpaperExtensionHealthTests {
         let blocker = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Data().write(to: blocker)
         defer { try? FileManager.default.removeItem(at: blocker) }
-        // A regular file where a parent directory should be: the shared root can never be created or opened.
         let service = WallpaperExportService(dependencies: Self.dependencies(root: blocker.appendingPathComponent("shared")),
                                              maintenance: controller)
         service.startObservingSharedRoot()
