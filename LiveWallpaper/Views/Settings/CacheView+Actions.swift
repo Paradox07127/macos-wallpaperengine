@@ -21,7 +21,7 @@ extension WPECacheManagementView {
         let externalRoots = [
             exportService.videosDirectory,
             WPEEngineAssetsLibrary.shared.resolveAuthorizedRoot(),
-            (try? doctorService.resolveWorkdirURL())?.appendingPathComponent("steamapps/workshop/content/431960", isDirectory: true),
+            (try? doctorService.resolveWorkdirURL()).map { SteamLibraryPaths.workshopContentRoot(steamRoot: $0) },
         ].compactMap(\.self)
         let protectedRoots = locations.filter {
             [.steamProfiles, .credentials, .application, .configuration, .preferences, .webData, .steamTools, .systemMetadata].contains($0.kind)

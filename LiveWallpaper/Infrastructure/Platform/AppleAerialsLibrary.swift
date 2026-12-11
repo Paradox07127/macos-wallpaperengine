@@ -486,14 +486,9 @@ extension AppleAerialsLibrary {
 // MARK: - Default Locations
 
 extension AppleAerialsLibrary {
-    /// Real `/Users/<name>` via getpwuid — sandbox `NSHomeDirectory` is the container.
-    nonisolated static func realHomeDirectory() -> URL {
-        SystemWallpaperPaths.realHomeDirectory
-    }
-
     /// macOS 26/27 (Tahoe) per-user aerials store; also the grant panel's directory hint.
     nonisolated static func suggestedDirectoryToGrant() -> URL {
-        realHomeDirectory()
+        SystemWallpaperPaths.realHomeDirectory
             .appendingPathComponent("Library/Application Support/com.apple.wallpaper/aerials", isDirectory: true)
     }
 
@@ -501,7 +496,7 @@ extension AppleAerialsLibrary {
     nonisolated static func defaultReadableDirectory(fileManager: FileManager = .default) -> URL? {
         let candidates = [
             // macOS 26/27 (Tahoe): per-user store (videos + manifest + thumbnails).
-            realHomeDirectory()
+            SystemWallpaperPaths.realHomeDirectory
                 .appendingPathComponent("Library/Application Support/com.apple.wallpaper/aerials", isDirectory: true),
             // macOS 14/15 (Sonoma/Sequoia): system-wide idle assets.
             URL(fileURLWithPath: "/Library/Application Support/com.apple.idleassetsd", isDirectory: true),

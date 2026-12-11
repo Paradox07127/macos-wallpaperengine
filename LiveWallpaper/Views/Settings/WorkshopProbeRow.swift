@@ -91,14 +91,14 @@ struct WorkshopProbeRow: View {
             if let command = commandFromStatus {
                 if needsAccountConnection {
                     DisclosureGroup {
-                        TerminalCommandPanel(command: command, redactedPreview: false, onCopied: onCopied)
+                        TerminalCommandPanel(command: command, onCopied: onCopied)
                     } label: {
                         Text("Use Terminal instead")
                             .font(DesignTokens.Typography.caption)
                             .foregroundStyle(.secondary)
                     }
                 } else {
-                    TerminalCommandPanel(command: command, redactedPreview: false, onCopied: onCopied)
+                    TerminalCommandPanel(command: command, onCopied: onCopied)
                 }
             }
 

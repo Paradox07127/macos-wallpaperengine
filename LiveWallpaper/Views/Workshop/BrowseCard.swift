@@ -171,7 +171,6 @@ struct BrowseCard: View, Equatable {
             AnimatedGIFThumbnail(
                 url: item.previewImageURL,
                 playbackMode: .hoverToPlay,
-                showsPlayingBadge: false,
                 isBlurred: shouldBlur,
                 isHovered: $isHovered
             )

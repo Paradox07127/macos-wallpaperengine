@@ -11,9 +11,6 @@ enum GIFPlaybackMode {
 struct AnimatedGIFThumbnail: View {
     let url: URL?
     var playbackMode: GIFPlaybackMode = .hoverToPlay
-    /// Off for tiles that draw their own bottom band — the badge sits in the
-    /// same corner and would end up buried under it.
-    var showsPlayingBadge: Bool = true
     /// Decode budget. Grid tiles never need the 1920×1080 poster Steam stores;
     /// the detail hero does.
     var previewSize: WorkshopPreviewSize = .tile
@@ -63,7 +60,6 @@ struct AnimatedGIFThumbnail: View {
     init(
         url: URL?,
         playbackMode: GIFPlaybackMode = .hoverToPlay,
-        showsPlayingBadge: Bool = true,
         previewSize: WorkshopPreviewSize = .tile,
         isBlurred: Bool = false,
         contentMode: ContentMode = .fill,
@@ -86,7 +82,6 @@ struct AnimatedGIFThumbnail: View {
         }
         self.url = url
         self.playbackMode = playbackMode
-        self.showsPlayingBadge = showsPlayingBadge
         self.previewSize = previewSize
         self.isBlurred = isBlurred
         self.contentMode = contentMode
@@ -105,14 +100,6 @@ struct AnimatedGIFThumbnail: View {
                 matureCover
             }
         }
-        .overlay(alignment: .bottomLeading) {
-            if controller.isAnimating, !isBlurred, showsPlayingBadge {
-                playingBadge
-                    .padding(DesignTokens.Spacing.sm)
-                    .transition(.opacity)
-            }
-        }
-        .animation(DesignTokens.motion(reduceMotion, .easeInOut(duration: 0.15)), value: controller.isAnimating)
         .clipped()
         .background {
             // Static and missing previews have no playback lifecycle to observe.
@@ -204,10 +191,6 @@ struct AnimatedGIFThumbnail: View {
             .accessibilityIdentifier("workshop.thumbnail.retry")
         }
         .padding(DesignTokens.Spacing.sm)
-    }
-
-    private var playingBadge: some View {
-        ThumbnailBadge("Playing", systemImage: "play.fill", opacity: 0.7)
     }
 
     private func load() async {

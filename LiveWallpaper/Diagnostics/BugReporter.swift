@@ -119,7 +119,7 @@ enum BugReporter {
         let colon = text(": ", "：")
         let wallpapers = snapshot.activeWallpapers.isEmpty
             ? text("(none)", "（无）")
-            : scrubbedWallpaperNames(snapshot.activeWallpapers).joined(separator: text(", ", "、"))
+            : snapshot.activeWallpapers.map { LogPrivacyRedactor.scrub(LogPrivacyRedactor.sanitizedTitle($0)) }.joined(separator: text(", ", "、"))
         var sections = [
             "<details><summary>\(text("Diagnostic snapshot — auto-generated, please review before posting", "诊断信息 — 自动生成，提交前请自行过目"))</summary>",
         ]
@@ -153,7 +153,7 @@ enum BugReporter {
         if !extensionProcessLines.isEmpty {
             sections.append(
                 "- **\(text("System wallpaper extension processes", "系统壁纸扩展进程"))**\(text(":", "："))\n"
-                    + bulletList(extensionProcessLines)
+                    + extensionProcessLines.map { "  - \($0)" }.joined(separator: "\n")
             )
         }
         sections.append("</details>")
@@ -183,14 +183,6 @@ enum BugReporter {
         } ?? []
         guard lines.isEmpty else { return lines }
         return [form == .simplifiedChinese ? "没有在运行" : "none running"]
-    }
-
-    private static func bulletList(_ lines: [String]) -> String {
-        lines.map { "  - \($0)" }.joined(separator: "\n")
-    }
-
-    private static func scrubbedWallpaperNames(_ names: [String]) -> [String] {
-        names.map { LogPrivacyRedactor.scrub(LogPrivacyRedactor.sanitizedTitle($0)) }
     }
 
     private static func formatDisplays(

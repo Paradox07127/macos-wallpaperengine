@@ -5,19 +5,12 @@ import SwiftUI
 
 struct TerminalCommandPanel: View {
     let command: String
-    let redactedPreview: Bool
-    let onCopied: () -> Void
-
-    init(command: String, redactedPreview: Bool = false, onCopied: @escaping () -> Void = {}) {
-        self.command = command
-        self.redactedPreview = redactedPreview
-        self.onCopied = onCopied
-    }
+    var onCopied: () -> Void = {}
 
     var body: some View {
         HStack(alignment: .center, spacing: DesignTokens.Spacing.md) {
             ScrollView(.horizontal, showsIndicators: false) {
-                Text(previewCommand)
+                Text(command)
                     .font(DesignTokens.Typography.codeCaption)
                     .foregroundStyle(.primary)
                     .padding(.vertical, DesignTokens.Spacing.xxs)
@@ -53,17 +46,6 @@ struct TerminalCommandPanel: View {
             RoundedRectangle(cornerRadius: DesignTokens.Corner.sm, style: .continuous)
                 .strokeBorder(Color.primary.opacity(DesignTokens.Card.strokeOpacity), lineWidth: DesignTokens.Card.strokeWidth)
         }
-    }
-
-    private var previewCommand: String {
-        guard redactedPreview else { return command }
-        var parts = command.components(separatedBy: " ")
-        if let loginIndex = parts.firstIndex(of: "+login"),
-           loginIndex + 1 < parts.count,
-           !parts[loginIndex + 1].hasPrefix("+") {
-            parts[loginIndex + 1] = "<username>"
-        }
-        return parts.joined(separator: " ")
     }
 
     private func copyToClipboard() {

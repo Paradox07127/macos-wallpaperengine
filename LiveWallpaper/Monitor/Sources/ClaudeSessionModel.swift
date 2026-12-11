@@ -329,10 +329,12 @@ struct ClaudeSessionModel {
 
     // MARK: - Classification
 
-    func status(now: Date, processAlive: Bool, freshnessTimeout: TimeInterval = 180) -> MonitorAgentStatus {
+    static let freshnessTimeout: TimeInterval = 180
+
+    func status(now: Date, processAlive: Bool) -> MonitorAgentStatus {
         let age = lastEventAt.map { now.timeIntervalSince($0) } ?? .greatestFiniteMagnitude
         let isFresh = age < 15
-        let isVeryStale = age >= freshnessTimeout
+        let isVeryStale = age >= Self.freshnessTimeout
 
         // Blocked on a human: an unanswered AskUserQuestion call while the process is alive.
         if !outstandingAskIDs.isEmpty && processAlive {
@@ -362,8 +364,8 @@ struct ClaudeSessionModel {
 
     /// Short, privacy-safe detail string. Only ever a tool name — never any
     /// prompt or output text (hard privacy invariant).
-    func statusDetail(now: Date, processAlive: Bool, freshnessTimeout: TimeInterval = 180) -> String? {
-        guard status(now: now, processAlive: processAlive, freshnessTimeout: freshnessTimeout) == .running else { return nil }
+    func statusDetail(now: Date, processAlive: Bool) -> String? {
+        guard status(now: now, processAlive: processAlive) == .running else { return nil }
         return pendingToolUse ? lastToolName : nil
     }
 
@@ -371,8 +373,8 @@ struct ClaudeSessionModel {
         MonitorWorktree.name(fromCwd: cwd)
     }
 
-    func snapshot(now: Date, processAlive: Bool, freshnessTimeout: TimeInterval = 180) -> MonitorAgentSessionState {
-        let currentStatus = status(now: now, processAlive: processAlive, freshnessTimeout: freshnessTimeout)
+    func snapshot(now: Date, processAlive: Bool) -> MonitorAgentSessionState {
+        let currentStatus = status(now: now, processAlive: processAlive)
         let tools = AgentSignalDeriver.trimmedTools(recentTools)
         let warning = AgentSignalDeriver.warning(
             recentTools: recentTools,
@@ -386,7 +388,7 @@ struct ClaudeSessionModel {
             provider: .claude,
             projectName: projectName ?? sessionId,
             status: currentStatus,
-            statusDetail: statusDetail(now: now, processAlive: processAlive, freshnessTimeout: freshnessTimeout),
+            statusDetail: statusDetail(now: now, processAlive: processAlive),
             model: model,
             gitBranch: gitBranch,
             startedAt: startedAt?.timeIntervalSince1970,

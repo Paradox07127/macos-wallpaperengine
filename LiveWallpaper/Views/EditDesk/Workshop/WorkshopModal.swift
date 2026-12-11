@@ -109,7 +109,6 @@ struct WorkshopModal: View {
             AnimatedGIFThumbnail(
                 url: item.previewImageURL,
                 playbackMode: .autoPlay,
-                showsPlayingBadge: false,
                 previewSize: .hero,
                 isBlurred: shouldBlurPreview,
                 contentMode: .fit,

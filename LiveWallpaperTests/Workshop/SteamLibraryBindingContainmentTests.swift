@@ -22,7 +22,7 @@ struct SteamLibraryBindingContainmentTests {
 
         // The real profile lives under the POSIX home, which the sandbox never
         // rewrites — that is exactly what makes the two distinguishable.
-        let shared = AppleAerialsLibrary.realHomeDirectory()
+        let shared = SystemWallpaperPaths.realHomeDirectory
             .appendingPathComponent("Library/Application Support/Steam", isDirectory: true)
         #expect(!WPEEngineAssetsLibrary.isContainerInternal(shared))
     }

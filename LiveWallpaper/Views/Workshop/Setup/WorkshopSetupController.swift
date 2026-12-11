@@ -130,7 +130,7 @@ final class WorkshopSetupController {
 
     static var managedInstallRoot: String {
         SteamCMDManagedInstaller.canonicalInstallRoot(
-            home: AppleAerialsLibrary.realHomeDirectory()
+            home: SystemWallpaperPaths.realHomeDirectory
         ).path(percentEncoded: false)
     }
 
@@ -295,7 +295,7 @@ final class WorkshopSetupController {
     /// Where Steam keeps its profile if it is in the standard place. Reading anything
     /// under it still needs a user-confirmed panel for the bookmark.
     private func scanForSteamLibrary() {
-        let candidate = AppleAerialsLibrary.realHomeDirectory()
+        let candidate = SystemWallpaperPaths.realHomeDirectory
             .appendingPathComponent("Library/Application Support/Steam", isDirectory: true)
         scannedLibraryPath = FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false))
             ? candidate.path(percentEncoded: false)
@@ -313,7 +313,7 @@ final class WorkshopSetupController {
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
         // Not `homeDirectoryForCurrentUser` — sandbox maps that to the container, which also has a `Steam` folder we must not bind.
-        let applicationSupport = AppleAerialsLibrary.realHomeDirectory()
+        let applicationSupport = SystemWallpaperPaths.realHomeDirectory
             .appendingPathComponent("Library/Application Support", isDirectory: true)
         if useScanned, let scannedLibraryPath {
             panel.directoryURL = URL(fileURLWithPath: scannedLibraryPath, isDirectory: true)

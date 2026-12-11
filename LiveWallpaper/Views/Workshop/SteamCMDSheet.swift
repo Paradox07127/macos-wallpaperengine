@@ -107,7 +107,7 @@ struct SteamCMDSetupSheet: View {
     /// real home, so the displayed path must be built from `realHomeDirectory()`.
     private var installLocationDisplayPath: String {
         let root = SteamCMDManagedInstaller.canonicalInstallRoot(
-            home: AppleAerialsLibrary.realHomeDirectory()
+            home: SystemWallpaperPaths.realHomeDirectory
         ).path(percentEncoded: false)
         return (root as NSString).abbreviatingWithTildeInPath
     }
