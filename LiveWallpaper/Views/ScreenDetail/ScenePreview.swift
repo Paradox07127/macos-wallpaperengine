@@ -105,7 +105,7 @@ enum WPEPreviewImageDecodeBudget {
     static let maxDecodedPixelBytes = 96 * 1024 * 1024
     static let minFrameDelay: TimeInterval = 0.033
     static let defaultMaxPixelSize = 2560
-    nonisolated(unsafe) static let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+    nonisolated(unsafe) static let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary // immutable after creation; CFDictionary just lacks the Sendable annotation
 
     static func acceptsFile(at url: URL) -> Bool {
         guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),

@@ -6,10 +6,10 @@ import MetalPerformanceShaders
 import os
 
 /// Reads the renderer's offscreen `MTLTexture` back into an `NSImage` on a utility-QoS queue.
-/// `@unchecked Sendable` because every owned closure is pure or hops onto the main actor explicitly.
-final class WPEMetalTextureSnapshotter: @unchecked Sendable {
+final class WPEMetalTextureSnapshotter: Sendable {
     static let shared = WPEMetalTextureSnapshotter()
 
+    /// MTLTexture lacks the Sendable annotation; producers vend it after its GPU writes complete and readback only reads it.
     struct SnapshotSource: @unchecked Sendable {
         let texture: MTLTexture
         let colorTransfer: WPEPresentColorTransfer

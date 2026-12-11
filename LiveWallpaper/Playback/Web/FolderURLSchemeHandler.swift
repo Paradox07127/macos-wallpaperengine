@@ -598,6 +598,7 @@ private struct ActiveTask {
 }
 
 /// Main-thread task bridge; drops late chunks after `markStopped()`.
+/// `task` is only used from the @MainActor methods, and `isLive` is MainActor-isolated.
 private final class SchemeTaskDelivery: @unchecked Sendable {
     private let task: any WKURLSchemeTask
     @MainActor private var isLive: Bool = true

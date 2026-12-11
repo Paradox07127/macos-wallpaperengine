@@ -107,6 +107,7 @@ struct WallpaperEngineProjectPropertySchema: Equatable, Sendable {
     }
 }
 
+/// `entries` and `recency` are read and written only under `lock`.
 final class WallpaperEngineProjectPropertySchemaCache: @unchecked Sendable {
     static let shared = WallpaperEngineProjectPropertySchemaCache()
 

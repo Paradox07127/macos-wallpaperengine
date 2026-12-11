@@ -22,8 +22,9 @@ final class WallpaperXPCHandler: NSObject, WallpaperExtensionNumberDownloadXPCPr
     /// isn't an option either, since the connection already owns this
     /// handler via `exportedObject`, closing a cycle. Not `@Sendable`: it
     /// captures `NSXPCConnection` (Apple doesn't mark it Sendable) — safe
-    /// since it's documented thread-safe (NSXPCConnection.h) and the only
-    /// caller, `invalidateAgentSnapshots()`, runs on `Self.queue`.
+    /// since it's documented thread-safe (NSXPCConnection.h) and its
+    /// callers run on `Self.queue`.
+    /// `nonisolated(unsafe)`: set once in `accept(connection:)` before `resume()`, then only read on `Self.queue`.
     nonisolated(unsafe) var agentProxyProvider: (() -> WallpaperExtensionProxyXPCProtocol?)?
 
     static let queue = DispatchQueue(label: "com.loomscreen.wallpaper.lifecycle")
@@ -292,6 +293,7 @@ final class WallpaperXPCHandler: NSObject, WallpaperExtensionNumberDownloadXPCPr
     }
 
     func snapshot(id: Any?, reply: @escaping @Sendable (Any?, Error?) -> Void) {
+        // Opaque XPC value: handed to the lifecycle queue and read only there.
         nonisolated(unsafe) let id = id
         Self.queue.async { [self] in
             let uuid = MirrorProbe.firstUUID(in: id)
@@ -350,6 +352,7 @@ final class WallpaperXPCHandler: NSObject, WallpaperExtensionNumberDownloadXPCPr
     /// (SettingsProvider): if a future macOS does route a removal here, it has
     /// to delete rather than reply success and strand the files on disk.
     func removeChoiceRequest(request: Any?, reply: @escaping @Sendable (Error?) -> Void) {
+        // Opaque XPC value: handed to the lifecycle queue and read only there.
         nonisolated(unsafe) let request = request
         Self.queue.async { [self] in
             guard let choiceID = MirrorProbe.identifierFromDescription(request) else {
@@ -617,6 +620,7 @@ final class WallpaperXPCHandler: NSObject, WallpaperExtensionNumberDownloadXPCPr
 
     /// XPC replies must run exactly once; the first-frame callback and the
     /// timeout race by design.
+    /// `pending` is swapped out under `lock`; the body runs outside it.
     private final class ReplyOnce: @unchecked Sendable {
         private let lock = NSLock()
         private var pending: ((Error?) -> Void)?

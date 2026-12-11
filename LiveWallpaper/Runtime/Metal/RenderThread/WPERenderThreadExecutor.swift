@@ -2,9 +2,7 @@ import Foundation
 
 /// `SerialExecutor` that runs actor jobs on a `WPERenderThread`; pairing an actor's
 /// `unownedExecutor` with this makes its isolation domain *be* the render thread (SE-0392).
-/// `@unchecked Sendable`: holds only an immutable reference to the (Sendable) render thread.
-final class WPERenderThreadExecutor: SerialExecutor, @unchecked Sendable {
-
+final class WPERenderThreadExecutor: SerialExecutor, Sendable {
     private let thread: WPERenderThread
 
     init(thread: WPERenderThread) {

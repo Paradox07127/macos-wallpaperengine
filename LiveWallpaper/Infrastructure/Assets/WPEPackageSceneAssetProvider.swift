@@ -4,6 +4,7 @@ import LiveWallpaperCore
 import LiveWallpaperProWPE
 
 /// Reads packed scene assets in place with serialized seeks and mapped staging for large entries.
+/// `@unchecked Sendable`: `lock` serializes every `handle` seek and guards the staging `var`s and `mappedPackageData`.
 final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Sendable {
     /// Entries above 64 MiB are staged and mapped to bound resident memory.
     private static let mmapThreshold: UInt64 = 64 * 1024 * 1024

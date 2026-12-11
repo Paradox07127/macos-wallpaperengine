@@ -96,9 +96,11 @@ final class WeatherReactiveService {
 
     @ObservationIgnored private let locationProvider: WeatherLocationProviding
     @ObservationIgnored private let fetchForecast: @Sendable (URL) async throws -> Data
+    /// Written only on the main actor; `deinit` is the only other access.
     @ObservationIgnored nonisolated(unsafe) private var updateTask: Task<Void, Never>?
     /// Separate from `updateTask` so an explicit `refresh()` can supersede
     /// the in-flight fetch without tearing down the hourly poll cycle.
+    /// Written only on the main actor; `deinit` is the only other access.
     @ObservationIgnored nonisolated(unsafe) private var fetchTask: Task<Void, Never>?
     /// `nonisolated(unsafe)`: only mutated from MainActor code, but deinit
     /// (released on an arbitrary queue) also touches it, which Swift 6 can't prove safe.

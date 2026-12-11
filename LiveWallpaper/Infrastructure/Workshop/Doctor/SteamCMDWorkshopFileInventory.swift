@@ -24,6 +24,7 @@ enum SteamCMDWorkshopDirectoryIdentity: Equatable, Sendable {
     }
 }
 
+/// Its only state is a `let` FileManager, which is thread-safe without a delegate but not annotated Sendable.
 final class SteamCMDWorkshopFileInventory: @unchecked Sendable {
     private let fileManager: FileManager
 

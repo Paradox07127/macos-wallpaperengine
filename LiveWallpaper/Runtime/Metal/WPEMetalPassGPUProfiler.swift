@@ -10,6 +10,7 @@ import os
 /// render passes by GPU cost (CSV in Caches/WPEPassGPUProfile/) to pick pass-merge
 /// candidates. Apple GPUs only expose stage-boundary sampling and TBDR overlaps
 /// vertex/fragment stages across passes — durations rank cost but must NOT be summed into a frame time (see the CSV header note).
+/// `@unchecked Sendable`: every `var`, including each `Session`'s, is read and written only under `lock`.
 final class WPEMetalPassGPUProfiler: @unchecked Sendable {
     private struct Stat {
         var count = 0
@@ -248,7 +249,7 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable {
     }
 }
 #else
-final class WPEMetalPassGPUProfiler: @unchecked Sendable {
+final class WPEMetalPassGPUProfiler: Sendable {
     static func makeIfEnabled(device _: MTLDevice) -> WPEMetalPassGPUProfiler? {
         nil
     }

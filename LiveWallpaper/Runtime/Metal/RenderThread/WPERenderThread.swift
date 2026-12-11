@@ -15,7 +15,8 @@ struct WPERenderThreadShutdownQoS: Sendable {
 }
 
 /// Persistent serial render thread with a live run loop for display-link callbacks.
-/// Initialization handoff and mutable lifecycle state are synchronized before cross-thread access.
+/// `@unchecked Sendable`: the `let`s are set before `init` returns, `lifecycle` is guarded by its own
+/// condition, and the `var`s are touched only on the render thread (asserted at each entry point).
 final class WPERenderThread: @unchecked Sendable {
 
     enum State {

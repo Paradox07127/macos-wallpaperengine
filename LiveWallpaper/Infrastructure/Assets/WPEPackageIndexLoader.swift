@@ -3,7 +3,7 @@ import os
 
 /// FileHandle is blocking I/O and must not occupy the cooperative executor; parse on this utility queue, not a detached Swift task.
 enum WPEPackageIndexLoader {
-    struct PreparedPackage: @unchecked Sendable {
+    struct PreparedPackage: Sendable {
         let package: WallpaperEnginePackage
         let handle: FileHandle
     }

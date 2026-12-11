@@ -969,6 +969,7 @@ final class WPEVideoTextureSource {
 
 
 /// The completed handler must capture only this flag — never the source, cache, or wrappers (that crashed after invalidate tore the pool down).
+/// `completed` is read and written only under `lock`.
 private final class WPEFrameFenceFlag: @unchecked Sendable {
     private let lock = NSLock()
     private var completed = false

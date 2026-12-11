@@ -6,6 +6,8 @@ import LiveWallpaperProWPE
 
 /// App-wide Core Audio process-tap → spectrum processor → shared broker (WPE-style loopback).
 /// Main-thread lifecycle; IOProc is allocation-free steady-state on a dedicated queue.
+/// `@unchecked Sendable`: stored state is touched only on the main actor (callers go through the @MainActor
+/// `SystemAudioCaptureServing`, the format listener runs on `.main`); the IOProc reaches only `IOContext`.
 final class SystemAudioCaptureService: @unchecked Sendable {
     enum CaptureError: Error, CustomStringConvertible {
         case tapCreationFailed(OSStatus)
@@ -32,6 +34,7 @@ final class SystemAudioCaptureService: @unchecked Sendable {
     }
 
     /// Captured by IOProc (not `self`) so HAL cannot pin the service during teardown.
+    /// The scratch buffers are touched only by the IOProc on the serial `ioQueue`; `processor` is a `let`.
     private final class IOContext: @unchecked Sendable {
         let processor: AudioSpectrumProcessor
         var scratchLeft: [Float] = []

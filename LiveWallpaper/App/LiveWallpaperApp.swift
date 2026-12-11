@@ -184,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var settingsWindowControllerForTesting: NSWindowController? { settingsWindowController }
     @ObservationIgnored private var settingsOwnsSystemMonitorLease = false
     @ObservationIgnored private var hasPendingReopen = false
+    /// Both observers are written only on the main actor; `deinit` reads them after the last reference is gone.
     @ObservationIgnored nonisolated(unsafe) private var dockVisibilityObserver: NSObjectProtocol?
     @ObservationIgnored nonisolated(unsafe) private var showOnboardingObserver: NSObjectProtocol?
     @ObservationIgnored private var globalShortcutManager: GlobalShortcutManager?

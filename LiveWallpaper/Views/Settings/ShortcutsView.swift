@@ -469,6 +469,7 @@ private struct KeyCaptureMonitor: NSViewRepresentable {
     final class Coordinator {
         let onCapture: (GlobalShortcutBinding) -> Void
         /// deinit runs nonisolated even on a @MainActor class, and must remove the monitor synchronously there.
+        /// Written only on the main actor; `deinit` reads it after the last reference is gone.
         private nonisolated(unsafe) var localMonitor: Any?
 
         init(onCapture: @escaping (GlobalShortcutBinding) -> Void) {

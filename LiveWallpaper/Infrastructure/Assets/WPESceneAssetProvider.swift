@@ -24,7 +24,7 @@ extension WPESceneAssetProvider {
     }
 }
 
-final class WPESecurityScopedSceneAssetProvider: WPESceneAssetProvider, @unchecked Sendable {
+final class WPESecurityScopedSceneAssetProvider: WPESceneAssetProvider, Sendable {
     private let wrapped: any WPESceneAssetProvider
     private let scopedURL: URL
     private let didStartAccessing: Bool

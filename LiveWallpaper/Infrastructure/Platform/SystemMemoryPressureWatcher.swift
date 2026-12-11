@@ -40,7 +40,7 @@ protocol MemoryPressureSourceLifecycle: AnyObject, Sendable {
     func cancel()
 }
 
-private final class DispatchMemoryPressureSourceLifecycle: MemoryPressureSourceLifecycle, @unchecked Sendable {
+private final class DispatchMemoryPressureSourceLifecycle: MemoryPressureSourceLifecycle, Sendable {
     private let source: DispatchSourceMemoryPressure
 
     init() {

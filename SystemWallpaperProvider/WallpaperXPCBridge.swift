@@ -8,9 +8,8 @@ import os.log
 /// (CAContext) and `VideoRenderer` (a layer selector) hold the other private calls. If the runtime layout check fails we accept no connection, so the
 /// extension quietly disappears from the wallpaper panel rather than crashing
 /// inside WallpaperAgent.
-/// `@unchecked Sendable`: the only mutable state is `handlers`, and every read
-/// and write of it goes through `handlersLock`. The store/settings/registry
-/// references are immutable after init.
+/// `@unchecked Sendable`: `handlers` is only touched under `handlersLock` and the three
+/// observers only under `observerLock`; every other stored property is a `let`.
 final class WallpaperXPCBridge: @unchecked Sendable {
     private let store: SharedLibraryStore
     private let registry: SurfaceRegistry

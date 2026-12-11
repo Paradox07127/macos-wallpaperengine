@@ -19,8 +19,7 @@ enum WorkshopPreviewSize: String, Sendable {
     }
 }
 
-/// Workshop preview still/animation. `@unchecked Sendable`: read-only images.
-enum WorkshopPreviewAsset: @unchecked Sendable {
+enum WorkshopPreviewAsset: Sendable {
     case staticImage(CGImage)
     case animatedGIF(WorkshopAnimatedGIF)
 
@@ -78,7 +77,7 @@ struct WorkshopAnimatedGIF: @unchecked Sendable {
 
 extension WorkshopAnimatedGIF {
     /// kCGImageSourceShouldCache: false is load-bearing: the 64-bit default (true) would keep every decoded frame inside the source.
-    nonisolated(unsafe) private static let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+    private nonisolated(unsafe) static let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary // immutable after creation; CFDictionary just lacks the Sendable annotation
 
     static func make(
         from data: Data,

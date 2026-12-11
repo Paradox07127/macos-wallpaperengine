@@ -2,6 +2,7 @@ import Foundation
 
 /// Mirrors `Logger` output into a rotated file at `~/Library/Logs/LiveWallpaper/runtime.log`.
 /// Only notice+ is admitted, so `notice` means "shows up in a user's bug report".
+/// `@unchecked Sendable`: `lock` guards `writeHandle`, `cachedSize` and the formatter; `fileURL` is only set in init.
 public final class LogFileSink: @unchecked Sendable {
     public static let shared = LogFileSink()
 

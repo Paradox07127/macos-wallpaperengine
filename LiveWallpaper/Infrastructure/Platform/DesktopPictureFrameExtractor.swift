@@ -38,6 +38,7 @@ enum DesktopPictureFrameExtractor {
         imageGenerator.requestedTimeToleranceAfter = CMTime(seconds: 1, preferredTimescale: 600)
 
         let currentTime = player.currentTime()
+        // A fresh local generator: the one `frame` call below is its only user, so it never has two concurrent callers.
         nonisolated(unsafe) let generator = imageGenerator
 
         return await applyFrame(

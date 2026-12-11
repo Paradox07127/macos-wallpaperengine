@@ -1100,6 +1100,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         timeout: TimeInterval = 600
     ) -> Bool {
         let semaphore = DispatchSemaphore(value: 0)
+        // Written before `semaphore.signal()` and read only after a successful wait, which orders the two.
         nonisolated(unsafe) var succeeded = false
         let task = URLSession.shared.downloadTask(with: url) { temporary, response, _ in
             defer { semaphore.signal() }
@@ -1125,6 +1126,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
 
     private static func fetchString(from url: URL, maximumBytes: Int) -> String? {
         let semaphore = DispatchSemaphore(value: 0)
+        // Written before `semaphore.signal()` and read only after a successful wait, which orders the two.
         nonisolated(unsafe) var result: String?
         let task = URLSession.shared.dataTask(with: url) { data, response, _ in
             defer { semaphore.signal() }

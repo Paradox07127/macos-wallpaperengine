@@ -33,9 +33,8 @@ final class WorkshopPreviewImageLoader {
         var waiters = 0
     }
 
-    /// Both the normal and cancelled path release the same waiter and on cancellation both can run. @unchecked Sendable so the cancellation handler can hop back to the main actor.
     @MainActor
-    private final class WaiterRelease: @unchecked Sendable {
+    private final class WaiterRelease {
         private var released = false
         func callOnce(_ body: () -> Void) {
             guard !released else { return }

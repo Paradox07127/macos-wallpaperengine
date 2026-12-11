@@ -7,6 +7,7 @@ import QuartzCore
 
 /// Cross-thread status only; command buffers and drawable acquisition stay on
 /// the presenter's dedicated actor. A successful frame from an old load is not ready.
+/// `@unchecked Sendable`: `presented` is read and written only under `lock`.
 final class WPESceneSpanPresentationState: @unchecked Sendable {
     /// Everything that changes what a present would put on screen.
     struct Key: Equatable, Sendable {
