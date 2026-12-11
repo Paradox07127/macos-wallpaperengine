@@ -1,4 +1,5 @@
 #include <metal_stdlib>
+#include "WallpaperTransitionShared.h"
 
 using namespace metal;
 
@@ -14,11 +15,6 @@ struct WallpaperDistortionUniforms {
     float2 origin;
 };
 
-struct WallpaperDistortionVertexOut {
-    float4 position [[position]];
-    float2 uv;
-};
-
 constexpr sampler distortionSampler(coord::normalized, address::clamp_to_edge, filter::linear);
 
 // Voronoi lattice density: cells per unit of screen height.
@@ -32,9 +28,9 @@ constant float distortionBokehHandoverPixels = 4.0f;
 // Progress a dust particle stays visible after its block starts dissolving.
 constant float distortionDustLife = 0.45f;
 
-[[vertex]] WallpaperDistortionVertexOut wallpaperDistortionVertex(uint vertexID [[vertex_id]]) {
+[[vertex]] WallpaperTransitionVertexOut wallpaperDistortionVertex(uint vertexID [[vertex_id]]) {
     float2 corner = float2(float((vertexID << 1) & 2u), float(vertexID & 2u));
-    WallpaperDistortionVertexOut out;
+    WallpaperTransitionVertexOut out;
     out.position = float4(corner * 2.0f - 1.0f, 0.0f, 1.0f);
     out.uv = corner;
     return out;
@@ -42,17 +38,6 @@ constant float distortionDustLife = 0.45f;
 
 static inline float3 distortionSample(texture2d<float> texture, float2 uv) {
     return texture.sample(distortionSampler, float2(uv.x, 1.0f - uv.y)).rgb;
-}
-
-// Must stay custom: callers pass edge0 > edge1, which metal::smoothstep leaves undefined.
-static inline float distortionSmooth(float a, float b, float x) {
-    float t = clamp((x - a) / (b - a), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
-
-static inline float distortionEaseInOut(float x) {
-    float t = clamp(x, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
 }
 
 static inline float distortionHash(float2 p) {
@@ -77,7 +62,7 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
 // MARK: - Ripple
 
 [[fragment]] float4 wallpaperDistortionRipple(
-    WallpaperDistortionVertexOut in [[stage_in]],
+    WallpaperTransitionVertexOut in [[stage_in]],
     constant WallpaperDistortionUniforms &u [[buffer(0)]],
     texture2d<float> from [[texture(0)]],
     texture2d<float> to [[texture(1)]]
@@ -89,16 +74,16 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
     float r = length(dv);
     float2 dir = r > 0.0001f ? dv / r : float2(0.0f);
     float maxRadius = length(float2(max(o.x, u.aspect - o.x), max(o.y, 1.0f - o.y))) + 0.2f;
-    float radius = (0.6f * distortionEaseInOut(p) + 0.4f * p) * maxRadius;
+    float radius = (0.6f * transitionEaseInOut(p) + 0.4f * p) * maxRadius;
     float x = (r - radius) / 0.09f;
     float band = exp(-x * x * 1.5f);
     // The front starts at the origin at full amplitude; fading it in keeps progress 0 exactly `from`.
-    float start = distortionSmooth(0.0f, 0.04f, p);
+    float start = transitionSmooth(0.0f, 0.04f, p);
     float disp = -sin(x * 2.2f) * band * 0.035f * (1.0f - p * 0.7f);
     disp += sin((radius - r) * 45.0f) * exp(-(radius - r) * 7.0f) * 0.006f * step(r, radius) * (1.0f - p);
     disp *= start;
     float2 shifted = in.uv + float2(dir.x / u.aspect, dir.y) * disp;
-    float m = max(distortionSmooth(radius + 0.01f, radius - 0.01f, r) * start, distortionSmooth(0.92f, 1.0f, p));
+    float m = max(transitionSmooth(radius + 0.01f, radius - 0.01f, r) * start, transitionSmooth(0.92f, 1.0f, p));
     float3 color = mix(distortionSample(from, shifted), distortionSample(to, shifted), m);
     float glint = band * (0.5f + 0.5f * cos(x * 2.2f)) * 0.22f * (1.0f - p) * start;
     return float4(distortionScreen(color, float3(0.85f, 0.95f, 1.0f) * glint), 1.0f);
@@ -107,7 +92,7 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
 // MARK: - Blinds
 
 [[fragment]] float4 wallpaperDistortionBlinds(
-    WallpaperDistortionVertexOut in [[stage_in]],
+    WallpaperTransitionVertexOut in [[stage_in]],
     constant WallpaperDistortionUniforms &u [[buffer(0)]],
     texture2d<float> from [[texture(0)]],
     texture2d<float> to [[texture(1)]]
@@ -124,7 +109,7 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
     if (f >= 1.0f) {
         return float4(distortionSample(to, uv), 1.0f);
     }
-    float angle = distortionEaseInOut(f) * M_PI_F;
+    float angle = transitionEaseInOut(f) * M_PI_F;
     float c = cos(angle);
     float width = abs(c);
     float sx = local / max(width, 0.02f);
@@ -142,7 +127,7 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
 
 // Once per transition: rg = Voronoi cell id + 1, b = edge shading 0...255 (0 on a cell border).
 [[fragment]] uint4 wallpaperDistortionCrystalCells(
-    WallpaperDistortionVertexOut in [[stage_in]],
+    WallpaperTransitionVertexOut in [[stage_in]],
     constant WallpaperDistortionUniforms &u [[buffer(0)]]
 ) {
     float2 x = distortionAspect(in.uv, u) * distortionCrystalScale;
@@ -175,12 +160,12 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
         }
     }
     float2 id = n + nearestCell;
-    float shade = distortionSmooth(0.0f, 0.008f, border / distortionCrystalScale);
+    float shade = transitionSmooth(0.0f, 0.008f, border / distortionCrystalScale);
     return uint4(uint(id.x + 1.0f), uint(id.y + 1.0f), uint(rint(shade * 255.0f)), 0u);
 }
 
 [[fragment]] float4 wallpaperDistortionCrystal(
-    WallpaperDistortionVertexOut in [[stage_in]],
+    WallpaperTransitionVertexOut in [[stage_in]],
     constant WallpaperDistortionUniforms &u [[buffer(0)]],
     texture2d<float> from [[texture(0)]],
     texture2d<float> to [[texture(1)]],
@@ -199,7 +184,7 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
     if (f >= 1.0f) {
         return float4(distortionSample(to, in.uv), 1.0f);
     }
-    float angle = distortionEaseInOut(f) * M_PI_F;
+    float angle = transitionEaseInOut(f) * M_PI_F;
     float squash = abs(cos(angle));
     float tilt = distortionHash(id + 3.1f) * M_PI_F;
     float2 axis = float2(cos(tilt), sin(tilt));
@@ -226,7 +211,7 @@ static inline float distortionBokehAmount(float p) {
 }
 
 static inline float distortionBokehFocus(float p) {
-    return distortionEaseInOut((p - 0.35f) / 0.3f);
+    return transitionEaseInOut((p - 0.35f) / 0.3f);
 }
 
 static inline float3 distortionMix(texture2d<float> from, texture2d<float> to, float2 uv, float k) {
@@ -241,7 +226,7 @@ static inline float3 distortionMix(texture2d<float> from, texture2d<float> to, f
 
 // Half resolution: one bilinear tap averages each 2x2 block of the mixed inputs.
 [[fragment]] float4 wallpaperDistortionBokehMix(
-    WallpaperDistortionVertexOut in [[stage_in]],
+    WallpaperTransitionVertexOut in [[stage_in]],
     constant WallpaperDistortionUniforms &u [[buffer(0)]],
     texture2d<float> from [[texture(0)]],
     texture2d<float> to [[texture(1)]]
@@ -251,7 +236,7 @@ static inline float3 distortionMix(texture2d<float> from, texture2d<float> to, f
 
 // Half resolution, reading the mix pass; its output is the composite's texture(2).
 [[fragment]] float4 wallpaperDistortionBokehBlur(
-    WallpaperDistortionVertexOut in [[stage_in]],
+    WallpaperTransitionVertexOut in [[stage_in]],
     constant WallpaperDistortionUniforms &u [[buffer(0)]],
     texture2d<float> mixed [[texture(0)]]
 ) {
@@ -272,7 +257,7 @@ static inline float3 distortionMix(texture2d<float> from, texture2d<float> to, f
 }
 
 [[fragment]] float4 wallpaperDistortionBokeh(
-    WallpaperDistortionVertexOut in [[stage_in]],
+    WallpaperTransitionVertexOut in [[stage_in]],
     constant WallpaperDistortionUniforms &u [[buffer(0)]],
     texture2d<float> from [[texture(0)]],
     texture2d<float> to [[texture(1)]],
@@ -296,7 +281,7 @@ static inline float3 distortionMix(texture2d<float> from, texture2d<float> to, f
         float d = length(q - distortionAspect(center, u));
         if (d < radius) {
             float3 light = distortionMix(from, to, center, k);
-            float disc = distortionSmooth(radius, radius - 0.004f, d) * (0.18f + 0.25f * distortionSmooth(radius * 0.7f, radius, d));
+            float disc = transitionSmooth(radius, radius - 0.004f, d) * (0.18f + 0.25f * transitionSmooth(radius * 0.7f, radius, d));
             color = distortionScreen(color, light * disc * b * (0.4f + dot(light, distortionLuma)));
         }
     }
@@ -320,7 +305,7 @@ struct WallpaperDistortionDustVertexOut {
 
 // Each block's own particle shows `from` until the block starts, then `to`.
 [[fragment]] float4 wallpaperDistortionDust(
-    WallpaperDistortionVertexOut in [[stage_in]],
+    WallpaperTransitionVertexOut in [[stage_in]],
     constant WallpaperDistortionUniforms &u [[buffer(0)]],
     texture2d<float> from [[texture(0)]],
     texture2d<float> to [[texture(1)]],
@@ -370,5 +355,5 @@ struct WallpaperDistortionDustVertexOut {
 }
 
 [[fragment]] float4 wallpaperDistortionDustSpeck(WallpaperDistortionDustVertexOut in [[stage_in]]) {
-    return float4(in.color, in.alpha * distortionSmooth(in.radius, in.radius * 0.5f, length(in.offset)));
+    return float4(in.color, in.alpha * transitionSmooth(in.radius, in.radius * 0.5f, length(in.offset)));
 }
