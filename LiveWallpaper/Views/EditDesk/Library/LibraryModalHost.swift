@@ -2,8 +2,6 @@ import CoreGraphics
 import LiveWallpaperCore
 import SwiftUI
 
-/// S4 + S5 over the home page: opens the modal for one library item, and draws the float strip and
-/// ghost of `drag`, whether the modal's preview or a grid tile started it.
 struct LibraryModalHost: View {
     let library: SavedLibraryModel
     let stage: EditDeskStageModel

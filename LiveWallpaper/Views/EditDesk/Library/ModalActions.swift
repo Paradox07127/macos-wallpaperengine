@@ -272,14 +272,6 @@ final class ModalActions {
         )
     }
 
-    /// The modal's title-row buttons for `item`: the context menu's rows that neither apply nor update.
-    func headerActions(
-        for item: LibraryItem, requestRename: @escaping @MainActor () -> Void,
-        requestDelete: @escaping @MainActor () -> Void
-    ) -> [ModalHeaderAction] {
-        actions(for: item).headerActions(requestRename: requestRename, requestDelete: requestDelete)
-    }
-
     #if !LITE_BUILD
     /// An installed Workshop item's transfer, pending update, or Installed status; nil without a Steam page. Read in the host's body, so the modal follows every byte count.
     func downloadStatus(for item: LibraryItem) -> WorkshopDownloadPresentation? {
@@ -383,9 +375,8 @@ final class ModalActions {
         #if !LITE_BUILD
         if steamID(for: item) != nil {
             actions.openInSteam = { [self] in
-                guard let current = inputs.item(id), let steamID = steamID(for: current),
-                      let url = URL(string: "https://steamcommunity.com/sharedfiles/filedetails/?id=\(steamID)") else { return }
-                NSWorkspace.shared.open(url)
+                guard let current = inputs.item(id), let steamID = steamID(for: current) else { return }
+                NSWorkspace.shared.open(WorkshopCommunityURL.item(itemID: steamID))
             }
         }
         if case let .workshop(entry) = item.source {

@@ -9,10 +9,8 @@ enum StageGeometry {
 
     static let designWindow = CGSize(width: 1280, height: 820)
     static let minimumWindow = CGSize(width: 1040, height: 700)
-    static let topBarHeight: CGFloat = 56
+    static let topBarHeight = DesignTokens.EditDesk.Spacing.topBar
     static let progressRange: ClosedRange<Double> = 0 ... 2
-
-    // MARK: Arrangement (S1)
 
     /// Points of `NSScreen.frame` per stage point before the cap applies.
     static let nominalDisplayScale: CGFloat = 1 / 4
@@ -117,9 +115,6 @@ enum StageGeometry {
     static let bandFade: CGFloat = 48
     /// Cards accept clicks only this close to the half-open rest state.
     static let cardTapMinimumProgress: Double = 0.95
-    /// Seeded with the release velocity, so a flick lands fast and a slow drag settles slowly. The
-    /// ~1% overshoot reads as an elastic detent; the 0.175-state bounce of the rubber-band version
-    /// read as "the swipe went past and came back".
     static let snapSpring = SpringParameters(response: 0.38, dampingFraction: 0.83)
     static let rowSpring = SpringParameters(response: 0.36, dampingFraction: 0.85)
     /// Share of the flight to the grid by which a card has lost the shelf's 3D pose.
@@ -141,7 +136,6 @@ enum StageGeometry {
     /// SwiftUI-style spring expressed in `CASpringAnimation` terms (mass fixed at 1).
     struct SpringParameters: Equatable, Sendable {
         var response: Double
-        /// MOTION_SPEC lists only the response; the snap value stands in where it is silent.
         var dampingFraction: Double = 0.82
 
         var mass: Double {
@@ -444,8 +438,6 @@ enum StageGeometry {
         )
     }
 
-    // MARK: Name row (S1)
-
     /// The dot, the display name and the status, centred as one group under the shell. All three
     /// rects are in the shell layer's own coordinates.
     struct NameRowLayout: Equatable {
@@ -485,8 +477,6 @@ enum StageGeometry {
             )
         )
     }
-
-    // MARK: Playback controls (S1)
 
     /// Where the home page's transport sits in a display's content. `buttons` are in the container's own
     /// coordinates, in order; their union is the slot the chrome's buttons centre on.
@@ -874,9 +864,6 @@ enum StageGeometry {
 
     /// Grabbable footprint: the card's own corners run through the very matrix `ShelfCardLayer`
     /// builds, so the hit area can never drift from what is drawn.
-    /// Edges of the card as the hover it is settling into leaves them — never the interpolated
-    /// frame, which would move the target under the pointer and re-trigger the hover that started
-    /// it. `hovered` applies what `ShelfCardLayer` draws at `hover == 1`.
     /// The pose a card has at `hover` ∈ 0…1. `ShelfCardLayer` draws this and `hitRect` measures it,
     /// so the hover lean exists once: a second copy drifts apart at p > 1, where `gridMix` cancels
     /// the lean but leaves the hit rect claiming the full turn.

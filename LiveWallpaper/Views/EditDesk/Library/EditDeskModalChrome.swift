@@ -78,12 +78,7 @@ struct EditDeskModalChrome<Panel: View>: View {
         }
         .padding(.top, ModalGeometry.topPadding)
         .frame(width: frame.width, height: frame.height)
-        .background {
-            ZStack {
-                DesignTokens.Colors.pageBackground
-            }
-            .clipShape(panelShape)
-        }
+        .background(DesignTokens.Colors.pageBackground, in: panelShape)
         .overlay(panelShape.strokeBorder(DesignTokens.EditDesk.Colors.strokePanel, lineWidth: 1))
         .compositingGroup()
         .shadow(

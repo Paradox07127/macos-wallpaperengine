@@ -634,7 +634,6 @@ final class SavedLibraryModel {
     }
 
     func refresh() {
-        filePaths = [:]
         let previous = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let snapshot = Self.catalogSnapshot(inputs: inputs)
         filePaths = snapshot.filePaths

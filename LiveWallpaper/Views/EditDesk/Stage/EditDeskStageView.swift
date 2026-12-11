@@ -5,7 +5,7 @@ import QuartzCore
 import SwiftUI
 
 @MainActor
-final class EditDeskStageView: NSView, EditDeskStageEngine {
+final class EditDeskStageView: NSView {
     let model: EditDeskStageModel
     private(set) var displayLayers: [StageDisplay.ID: DisplayShellLayer] = [:]
     private(set) var cardLayers: [StageCard.ID: ShelfCardLayer] = [:]
@@ -108,7 +108,6 @@ final class EditDeskStageView: NSView, EditDeskStageEngine {
     @MainActor
     private struct TileFlight {
         var home: CGRect
-        var destination: CGRect
         var spring = StageSpring(value: 0, target: 1, parameters: StageSpring.fly)
         var x: StageSpring
         var y: StageSpring
@@ -118,7 +117,6 @@ final class EditDeskStageView: NSView, EditDeskStageEngine {
 
         init(home: CGRect, destination: CGRect, continuation: CheckedContinuation<Void, Never>?) {
             self.home = home
-            self.destination = destination
             self.continuation = continuation
             x = StageSpring(value: home.minX, target: destination.minX, parameters: StageSpring.fly)
             y = StageSpring(value: home.minY, target: destination.minY, parameters: StageSpring.fly)
@@ -320,8 +318,6 @@ final class EditDeskStageView: NSView, EditDeskStageEngine {
             }
         }
         if cardIDsChanged {
-            // Identity, not count: swapping ten cards for ten others left the window equal, so the
-            // reconcile bailed out after the old layers were already gone and the shelf went blank.
             let focusedID = focusedCardIndex.map { cards[$0].id }
             cardIndexByID = Dictionary(nextCards.enumerated().map { ($0.element.id, $0.offset) },
                                        uniquingKeysWith: { first, _ in first })
@@ -545,8 +541,6 @@ final class EditDeskStageView: NSView, EditDeskStageEngine {
             resolveHover()
         }
         let hovered = hoveredIndex
-        // Was `progress.value == 1`: the settle tail and a gesture frozen a hair off the state
-        // both read as "not the shelf" and dropped the wave mid-motion.
         let wave = !model.interactionBlocked && flights.isEmpty
             && !model.reduceMotion && abs(progress.value - 1) < StageGeometry.waveProgressBand
         if wave, !style.isCentred, let centre = slotPosition(atX: pointer?.x) ?? hovered.map(CGFloat.init) {
@@ -956,7 +950,6 @@ final class EditDeskStageView: NSView, EditDeskStageEngine {
     func updateFlightDestination(display: StageDisplay.ID, to rectInWindow: CGRect) {
         guard flights[display] != nil else { return }
         withoutActions {
-            flights[display]?.destination = rectInWindow
             if flights[display]?.spring.target == 1 {
                 flights[display]?.retarget(rectInWindow)
             }
@@ -1108,9 +1101,6 @@ final class EditDeskStageView: NSView, EditDeskStageEngine {
             stopDisplayLink()
             return
         }
-        #if DEBUG
-        debugFrameDriverRequests += 1
-        #endif
         guard displayLink == nil, let screen = window?.screen else { return }
         let target = DisplayLinkTarget(view: self)
         let link = screen.displayLink(target: target, selector: #selector(DisplayLinkTarget.step(_:)))
@@ -2221,10 +2211,6 @@ final class EditDeskStageView: NSView, EditDeskStageEngine {
     }
 
     #if DEBUG
-    /// Counts the calls made while something was still animating; off-screen there is no link to
-    /// observe, so this is the only way a test can see a render asking for frames.
-    private(set) var debugFrameDriverRequests = 0
-
     /// Every `shake(display:)`, in order; the shake itself leaves nothing a test can read once it settles.
     private(set) var debugShakenDisplays: [StageDisplay.ID] = []
 

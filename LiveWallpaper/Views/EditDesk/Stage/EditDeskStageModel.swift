@@ -261,7 +261,6 @@ struct StagePlaybackOverlay: Equatable {
     let canChangeEntry: Bool
 }
 
-/// The two entry points drawn inside an empty display; dropping onto the shell is the third.
 enum EmptyScreenAction: Equatable, Sendable {
     case chooseFile
     case pasteURL
@@ -291,25 +290,6 @@ enum StageEvent: Equatable, Sendable {
     case playbackTapped(StageDisplay.ID, StagePlaybackAction)
     case clearWallpaperTapped(StageDisplay.ID)
     case snapped(Int)
-}
-
-/// The stage view adopts this; `EditDeskStageModel` forwards its commands here once attached.
-@MainActor
-protocol EditDeskStageEngine: AnyObject {
-    func setProgress(_ progress: Double, animated: Bool)
-    func flyTile(display: StageDisplay.ID, to rectInWindow: CGRect) async
-    /// Retargets a flight already in the air; the hero it is flying to moves with the window.
-    func updateFlightDestination(display: StageDisplay.ID, to rectInWindow: CGRect)
-    func setTileConcealed(display: StageDisplay.ID, _ concealed: Bool)
-    /// True while a display's detail page covers the window: the stage draws nothing under it.
-    func setDetailCovering(_ covering: Bool)
-    func returnTile(display: StageDisplay.ID) async
-    func crossfadeCover(display: StageDisplay.ID, to image: CGImage, duration: TimeInterval)
-    func shake(card: StageCard.ID)
-    /// A rejected Finder drop has no card to shake, so the display it landed on shakes instead.
-    func shake(display: StageDisplay.ID)
-    /// Esc, one level at a time; false when there is nothing to leave.
-    func escape() -> Bool
 }
 
 /// Boundary between the SwiftUI chrome and the CALayer stage. SwiftUI writes the inputs,
@@ -396,7 +376,7 @@ final class EditDeskStageModel {
 
     /// Set by the stage view on attach. Without one, commands land on the outputs directly
     /// so previews and tests see the rest state they asked for.
-    @ObservationIgnored weak var engine: (any EditDeskStageEngine)?
+    @ObservationIgnored weak var engine: EditDeskStageView?
 
     init() {
         let (stream, continuation) = AsyncStream.makeStream(of: StageEvent.self, bufferingPolicy: .unbounded)

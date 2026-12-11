@@ -3,10 +3,6 @@ import Foundation
 import LiveWallpaperCore
 import SwiftUI
 
-// Seam between the modal shell (`WallpaperModal`), the float layer (`DisplayFloatLayer`) and the
-// wiring (`ModalActions`). Values only: the wiring fills them, the views consume them. Owned by the
-// integration; neither side adds members without going through it.
-
 /// One library item as the modal shows it. Strings arrive localized; missing parts are omitted.
 struct WallpaperModalContent: Equatable {
     let itemID: String
@@ -193,7 +189,6 @@ struct ModalHeaderAction: Identifiable {
     }
 }
 
-/// `InstalledInspector`'s update state, so the library modal loses nothing the old page showed.
 struct InstalledItemExtras: Equatable {
     enum UpdateState: Equatable {
         case unknown

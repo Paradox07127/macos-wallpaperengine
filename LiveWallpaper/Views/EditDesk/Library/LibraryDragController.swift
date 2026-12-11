@@ -16,18 +16,6 @@ final class LibraryDragController {
         let applyTo: @MainActor (CGDirectDisplayID) -> Void
         /// nil where the payload cannot go to every display at once: the strip shows no All Displays tile and none is hit.
         let applyToAllDisplays: (@MainActor () -> Void)?
-
-        init(item: LibraryItem?, image: CGImage?, applyTo: @escaping @MainActor (CGDirectDisplayID) -> Void,
-             applyToAllDisplays: (@MainActor () -> Void)?) {
-            self.item = item
-            self.image = image
-            self.applyTo = applyTo
-            self.applyToAllDisplays = applyToAllDisplays
-        }
-
-        init(item: LibraryItem, image: CGImage?, actions: WallpaperModalActions) {
-            self.init(item: item, image: image, applyTo: actions.applyTo, applyToAllDisplays: actions.applyToAllDisplays)
-        }
     }
 
     /// nil while no drag shows.
@@ -151,6 +139,12 @@ final class LibraryDragController {
         NSEvent.removeMonitor(escapeMonitor)
         self.escapeMonitor = nil
         NSCursor.pop()
+    }
+}
+
+extension LibraryDragController.Payload {
+    init(item: LibraryItem, image: CGImage?, actions: WallpaperModalActions) {
+        self.init(item: item, image: image, applyTo: actions.applyTo, applyToAllDisplays: actions.applyToAllDisplays)
     }
 }
 
