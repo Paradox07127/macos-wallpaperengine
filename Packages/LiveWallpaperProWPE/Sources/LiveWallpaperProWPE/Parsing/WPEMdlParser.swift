@@ -23,10 +23,6 @@ public struct WPEPuppetModel: Equatable, Sendable {
         self.animations = animations
         self.attachments = attachments
     }
-
-    public var clipMaskName: String? {
-        meshes.lazy.compactMap(\.clipMaskName).first
-    }
 }
 
 public struct WPEMdlParseAudit: Equatable, Sendable {
@@ -1833,19 +1829,7 @@ private struct WPEMdlBinaryReader {
     }
 
     mutating func readCString() throws -> String {
-        let start = offset
-        while offset < data.count, data[offset] != 0 {
-            offset += 1
-        }
-        guard offset < data.count else {
-            throw WPEMdlParserError.unterminatedString(offset: start)
-        }
-        let bytes = data[start..<offset]
-        offset += 1
-        guard let string = String(bytes: bytes, encoding: .utf8) else {
-            throw WPEMdlParserError.invalidString(offset: start)
-        }
-        return string
+        try readCString(sectionEnd: data.count)
     }
 
     /// Section-bounded `readCString`. A terminator past `sectionEnd` fails on `unterminatedString` instead of scanning (and UTF-8 decoding) the rest of the file.

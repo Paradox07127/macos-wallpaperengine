@@ -169,17 +169,7 @@ public struct WPEParityProgramScene: Sendable {
                 materials[MaterialKey(objectID: image.id, effectID: nil, source: albedoSource)] = material
             }
             let fullscreen = Self.flag(model?["fullscreen"])
-            // 140209360.c:26-49: an autosize model, not a projectlayer, takes its albedo's TEXI image size; a missing
-            // or "error" albedo is the 6×6 placeholder (1400ec220.c:164-165, 223-226). A sprite sheet (TEXI flags & 4)
-            // would take its TEXS frame size, which the package does not parse, so it keeps the authored size.
-            let albedo = !fullscreen && Self.flag(model?["autosize"]) && !Self.flag(model?["projectlayer"])
-                ? material?.textures[0].flatMap { $0.hasPrefix("_rt_") ? nil : $0 } : nil
-            let albedoSize: SIMD2<Int>? = albedo.flatMap { name in
-                name == "error" || assets.data("materials/\(name).tex") == nil ? SIMD2(6, 6)
-                    : assets.textureHeader(named: name).flatMap {
-                        $0.flags & 4 != 0 ? nil : SIMD2(Int($0.imageWidth), Int($0.imageHeight))
-                    }
-            }
+            let albedoSize = Self.autosizeAlbedoSize(model: model, material: material, assets: assets)
             imageSizes[image.id] = albedoSize.map { SIMD2<Float>($0) }
             // catsout WPSceneParser.cpp binds a fullscreen layer's FBOs to the screen.
             let objectWidth = fullscreen ? width
@@ -208,9 +198,7 @@ public struct WPEParityProgramScene: Sendable {
             var kind = WPEParitySceneObject.Kind.image
             var frameReads: [String: [WPEResourceID]] = [:]
             if let materialPath, let material {
-                frameReads[materialPath] = WPEParityAuthoredPass.frameReads(
-                    WPEParityProgramBuilder.resolvedFrameTextureNames(material, engineFlags: flags, assets: assets)
-                )
+                frameReads[materialPath] = Self.frameReads(material, engineFlags: flags, assets: assets)
             }
             if image.isShapeQuad {
                 kind = .shape(WPEParitySceneShape(points: Self.shapePoints(effects.first, objectID: image.id,
@@ -224,10 +212,7 @@ public struct WPEParityProgramScene: Sendable {
                         : WPEParityProgramMaterial(path: mesh.materialPath, assets: assets)
                     if let meshMaterial {
                         materials[MaterialKey(objectID: image.id, effectID: nil, source: source)] = meshMaterial
-                        frameReads[mesh.materialPath] = WPEParityAuthoredPass.frameReads(
-                            WPEParityProgramBuilder.resolvedFrameTextureNames(meshMaterial, engineFlags: flags,
-                                                                              assets: assets)
-                        )
+                        frameReads[mesh.materialPath] = Self.frameReads(meshMaterial, engineFlags: flags, assets: assets)
                     }
                     meshes.append(WPEParitySceneModelMesh(
                         material: meshMaterial == nil ? nil : source,
@@ -245,7 +230,7 @@ public struct WPEParityProgramScene: Sendable {
             // joins unless a sub-mesh blends normal or A2C (140224c70.c:61, 258-262).
             let transparentMember = switch kind {
             case .image:
-                ![.normal, .alphaToCoverage].contains(baseBlend) || passthrough && !image.copyBackground
+                Self.isTransparentMember(baseBlend: baseBlend, passthrough: passthrough, copyBackground: image.copyBackground)
             case let .model(sceneModel):
                 modelFile != nil && sceneModel.meshes.allSatisfy { ![.normal, .alphaToCoverage].contains($0.blend) }
             default:
@@ -521,22 +506,12 @@ public struct WPEParityProgramScene: Sendable {
         let material = materialPath.flatMap { WPEParityProgramMaterial(path: $0, assets: assets) }
         let source = materialPath.map { WPEParitySceneMaterialSource(materialPath: $0) }
         let fullscreen = Self.flag(model["fullscreen"])
-        // 140209360.c:26-49, as the loaded image path above.
-        let albedo = !fullscreen && Self.flag(model["autosize"]) && !Self.flag(model["projectlayer"])
-            ? material?.textures[0].flatMap { $0.hasPrefix("_rt_") ? nil : $0 } : nil
-        let albedoSize: SIMD2<Int>? = albedo.flatMap { name in
-            name == "error" || assets.data("materials/\(name).tex") == nil ? SIMD2(6, 6)
-                : assets.textureHeader(named: name).flatMap {
-                    $0.flags & 4 != 0 ? nil : SIMD2(Int($0.imageWidth), Int($0.imageHeight))
-                }
-        }
+        let albedoSize = Self.autosizeAlbedoSize(model: model, material: material, assets: assets)
         let size = fullscreen ? SIMD2(scene.width, scene.height)
             : albedoSize ?? configSize ?? SIMD2(scene.width, scene.height)
         var frameReads: [String: [WPEResourceID]] = [:]
         if let materialPath, let material {
-            frameReads[materialPath] = WPEParityAuthoredPass.frameReads(
-                WPEParityProgramBuilder.resolvedFrameTextureNames(material, engineFlags: engineFlags, assets: assets)
-            )
+            frameReads[materialPath] = Self.frameReads(material, engineFlags: engineFlags, assets: assets)
         }
         let baseBlend = material.map { WPEParitySceneBlend($0.blending) } ?? .translucent
         let passthrough = Self.flag(model["passthrough"]) || image.passthrough
@@ -548,7 +523,8 @@ public struct WPEParityProgramScene: Sendable {
             materialFog: material.map { Self.programHasFog($0, assets: assets) } ?? false,
             colorBlendMode: image.colorBlendMode, passthrough: passthrough, copyBackground: image.copyBackground,
             fullscreen: fullscreen, materialFrameReads: frameReads,
-            transparentMember: ![.normal, .alphaToCoverage].contains(baseBlend) || passthrough && !image.copyBackground
+            transparentMember: Self.isTransparentMember(baseBlend: baseBlend, passthrough: passthrough,
+                                                        copyBackground: image.copyBackground)
         )
     }
 
@@ -586,9 +562,7 @@ public struct WPEParityProgramScene: Sendable {
 
     public func modelDataFrameReads(materialPath: String) -> [WPEResourceID] {
         guard let material = WPEParityProgramMaterial(path: materialPath, assets: assets) else { return [] }
-        return WPEParityAuthoredPass.frameReads(
-            WPEParityProgramBuilder.resolvedFrameTextureNames(material, engineFlags: engineFlags, assets: assets)
-        )
+        return Self.frameReads(material, engineFlags: engineFlags, assets: assets)
     }
 
     /// The scene material pass whose constants `draw` uses; nil for engine materials, which the scene cannot set.
@@ -873,6 +847,33 @@ public struct WPEParityProgramScene: Sendable {
 
     static func flag(_ value: WPESceneJSONValue?) -> Bool {
         (number(value) ?? 0) != 0
+    }
+
+    /// 140209360.c:26-49: an autosize model, not a projectlayer, takes its albedo's TEXI image size; a missing
+    /// or "error" albedo is the 6×6 placeholder (1400ec220.c:164-165, 223-226). A sprite sheet (TEXI flags & 4)
+    /// would take its TEXS frame size, which the package does not parse, so it keeps the authored size.
+    private static func autosizeAlbedoSize(model: WPESceneJSONValue?, material: WPEParityProgramMaterial?,
+                                           assets: WPEParityProgramAssets) -> SIMD2<Int>? {
+        let albedo = !flag(model?["fullscreen"]) && flag(model?["autosize"]) && !flag(model?["projectlayer"])
+            ? material?.textures[0].flatMap { $0.hasPrefix("_rt_") ? nil : $0 } : nil
+        return albedo.flatMap { name in
+            name == "error" || assets.data("materials/\(name).tex") == nil ? SIMD2(6, 6)
+                : assets.textureHeader(named: name).flatMap {
+                    $0.flags & 4 != 0 ? nil : SIMD2(Int($0.imageWidth), Int($0.imageHeight))
+                }
+        }
+    }
+
+    private static func frameReads(_ material: WPEParityProgramMaterial, engineFlags: WPEEngineComboFlags,
+                                   assets: WPEParityProgramAssets) -> [WPEResourceID] {
+        WPEParityAuthoredPass.frameReads(
+            WPEParityProgramBuilder.resolvedFrameTextureNames(material, engineFlags: engineFlags, assets: assets)
+        )
+    }
+
+    private static func isTransparentMember(baseBlend: WPEParitySceneBlend, passthrough: Bool,
+                                            copyBackground: Bool) -> Bool {
+        ![.normal, .alphaToCoverage].contains(baseBlend) || passthrough && !copyBackground
     }
 }
 

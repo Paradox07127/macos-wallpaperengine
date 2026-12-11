@@ -4,10 +4,8 @@ import XCTest
 
 final class WPEHLSLRewriterCaptureTests: XCTestCase {
     func testShaderFrontendReproducesEveryCaptureByteForByte() throws {
-        guard let dir = ProcessInfo.processInfo.environment["WPE_HLSL_CAPTURE_DIR"], !dir.isEmpty else {
-            throw CorpusFixtures.MissingInput("Set WPE_HLSL_CAPTURE_DIR to the hlsl-capture fixture directory (the one holding manifest.json)")
-        }
-        let fixture = try WPEHLSLCaptureFixture(root: URL(fileURLWithPath: dir))
+        let dir = try CorpusFixtures.url("WPE_HLSL_CAPTURE_DIR")
+        let fixture = try WPEHLSLCaptureFixture(root: dir)
         var exact = 0
         var mismatches: [String] = []
         for entry in fixture.entries {

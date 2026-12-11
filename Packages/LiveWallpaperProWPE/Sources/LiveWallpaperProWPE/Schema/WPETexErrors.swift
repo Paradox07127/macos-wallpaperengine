@@ -374,11 +374,6 @@ public struct WPETexSpriteSamplingDescriptor: Sendable, Equatable {
         self.rotation = rotation
         self.translation = translation
     }
-
-    public static let identity = WPETexSpriteSamplingDescriptor(
-        rotation: SIMD4<Float>(1, 0, 0, 1),
-        translation: SIMD2<Float>(0, 0)
-    )
 }
 
 public struct WPETexAnimationFrame: Sendable, Equatable {

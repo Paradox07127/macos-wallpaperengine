@@ -5,14 +5,12 @@ import XCTest
 
 extension ParityProgramBindingTests {
     func testRealSceneEffectPassBindsSceneConstantsAndTextures() throws {
-        guard let directory = ProcessInfo.processInfo.environment["WPE_HLSL_CAPTURE_DIR"], !directory.isEmpty else {
-            throw CorpusFixtures.MissingInput("Set WPE_HLSL_CAPTURE_DIR to the capture directory containing scene-sources/")
-        }
+        let directory = try CorpusFixtures.url("WPE_HLSL_CAPTURE_DIR")
         let wpeAssets = try CorpusFixtures.url("WPE_ASSETS_DIR")
         guard FileManager.default.fileExists(atPath: wpeAssets.appendingPathComponent("materials/util").path) else {
             throw CorpusFixtures.MissingInput("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (materials/util)")
         }
-        let fixture = try ParityProgramCaptureFixture(root: URL(fileURLWithPath: directory), wpeAssets: wpeAssets)
+        let fixture = try ParityProgramCaptureFixture(root: directory, wpeAssets: wpeAssets)
         let assets = WPEParityProgramAssets(
             sceneDirectory: fixture.root.appendingPathComponent("scene-sources/3815666789"),
             assetRoots: fixture.assetRoots

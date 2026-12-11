@@ -39,10 +39,8 @@ extension ParityCameraFixture {
     }
 
     static func captured(_ sceneID: String) throws -> WPESceneDocument {
-        guard let directory = ProcessInfo.processInfo.environment["WPE_HLSL_CAPTURE_DIR"] else {
-            throw CorpusFixtures.MissingInput("Set WPE_HLSL_CAPTURE_DIR to the capture directory containing scene-sources/")
-        }
-        let url = URL(fileURLWithPath: directory).appendingPathComponent("scene-sources/\(sceneID)/scene.json")
+        let directory = try CorpusFixtures.url("WPE_HLSL_CAPTURE_DIR")
+        let url = directory.appendingPathComponent("scene-sources/\(sceneID)/scene.json")
         return try WPESceneDocumentParser.parse(data: Data(contentsOf: url), userValues: [:])
     }
 }

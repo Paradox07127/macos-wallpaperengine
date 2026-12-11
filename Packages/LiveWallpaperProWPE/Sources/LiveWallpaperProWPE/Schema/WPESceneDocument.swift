@@ -20,7 +20,6 @@ public struct WPESceneDocument: Equatable, Sendable {
     /// `var` so the renderer can append synthetic image layers from `textObjects` before the graph is built; nothing else mutates a parsed document.
     public var imageObjects: [WPESceneImageObject]
     public let modelDataObjects: [WPESceneModelDataObject]
-    public let scriptHostObjects: [WPESceneScriptHostObject]
     public let transformHostObjects: [WPESceneTransformHostObject]
     public let particleObjects: [WPESceneParticleObject]
     public let textObjects: [WPESceneTextObject]
@@ -46,7 +45,6 @@ public struct WPESceneDocument: Equatable, Sendable {
         general: WPESceneGeneral,
         imageObjects: [WPESceneImageObject],
         modelDataObjects: [WPESceneModelDataObject] = [],
-        scriptHostObjects: [WPESceneScriptHostObject] = [],
         transformHostObjects: [WPESceneTransformHostObject] = [],
         particleObjects: [WPESceneParticleObject] = [],
         textObjects: [WPESceneTextObject] = [],
@@ -69,7 +67,6 @@ public struct WPESceneDocument: Equatable, Sendable {
         self.general = general
         self.imageObjects = imageObjects
         self.modelDataObjects = modelDataObjects
-        self.scriptHostObjects = scriptHostObjects
         self.transformHostObjects = transformHostObjects
         self.particleObjects = particleObjects
         self.textObjects = textObjects
@@ -137,26 +134,6 @@ public struct WPESceneTransformHostObject: Equatable, Sendable, Identifiable {
         self.scaleScript = scaleScript
         self.anglesScript = anglesScript
         self.parallaxDepth = parallaxDepth
-    }
-}
-
-/// Non-rendered SceneScript host (`solid:true` controllers). Must run with layer scripts but produces no draw passes.
-public struct WPESceneScriptHostObject: Equatable, Sendable, Identifiable {
-    public let id: String
-    public let name: String
-    public let visibleScript: String
-    public let scriptProperties: [String: WPESceneScriptPropertyValue]
-
-    public init(
-        id: String,
-        name: String,
-        visibleScript: String,
-        scriptProperties: [String: WPESceneScriptPropertyValue] = [:]
-    ) {
-        self.id = id
-        self.name = name
-        self.visibleScript = visibleScript
-        self.scriptProperties = scriptProperties
     }
 }
 
@@ -523,7 +500,7 @@ public struct WPESceneTextObject: Equatable, Sendable, Identifiable {
     public let parallaxDepth: SIMD2<Double>
     /// Editor-measured text FBO size: layout OUTPUT, not input. Nothing in the render path may read it (glyphs at pointsize×300/72 on `origin`; see `WPETextLayoutEngine`). Kept only because SceneScript `layer.size` reports it.
     public let boxSize: SIMD2<Double>?
-    /// Transparent margin in scene pixels around the glyph block. Does not shift the text anchor; the authored `size` box is an editor artifact and is not parsed.
+    /// Transparent margin in scene pixels around the glyph block. Does not shift the text anchor.
     public let padding: Double
     /// Copies the scene region behind the text into the offscreen surface before
     /// glyph drawing. This is also an offscreen-rendering discriminator in WPE.

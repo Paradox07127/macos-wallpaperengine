@@ -62,7 +62,6 @@ public enum WPESceneDocumentParser {
         let inheritedAttachments = inheritedGroupAttachments(from: objectsByID)
         var imageObjects: [WPESceneImageObject] = []
         var modelDataObjects: [WPESceneModelDataObject] = []
-        var scriptHostObjects: [WPESceneScriptHostObject] = []
         var transformHostObjects: [WPESceneTransformHostObject] = []
         var particleObjects: [WPESceneParticleObject] = []
         var textObjects: [WPESceneTextObject] = []
@@ -106,10 +105,6 @@ public enum WPESceneDocumentParser {
                     throw WPESceneDocumentError.malformedField("objects[\(index)].size")
                 }
                 imageObjects.append(object)
-            } else if !hasValue(entry, "image"),
-                      !hasValue(entry, "model"),
-                      let object = parseScriptHostObject(entry, diagnostics: &diagnostics) {
-                scriptHostObjects.append(object)
             }
             if resolution.primary != .image,
                resolution.primary != .particle,
@@ -164,22 +159,6 @@ public enum WPESceneDocumentParser {
                 lightObjects.append(object)
             }
 
-            var unsupportedKinds = resolution.candidates.filter {
-                $0 != .image && $0 != .unknown && $0 != .particle && $0 != .text
-                    && $0 != .sound && $0 != .light
-            }
-            if resolution.primary != .image
-                && resolution.primary != .particle
-                && resolution.primary != .text
-                && resolution.primary != .sound
-                && resolution.primary != .light
-                && resolution.primary != .unknown
-                && !unsupportedKinds.contains(resolution.primary) {
-                unsupportedKinds.append(resolution.primary)
-            }
-            for kind in unsupportedKinds {
-                diagnostics.append(.init(severity: .info, message: "\(kind.displayName) object \(objectName) is unsupported by the current renderer"))
-            }
             if resolution.primary == .particle {
                 diagnostics.append(.init(severity: .info, message: "Particle object \(objectName) parsed; rendered by the Metal particle simulator"))
             }
@@ -237,7 +216,6 @@ public enum WPESceneDocumentParser {
             general: general,
             imageObjects: imageObjects,
             modelDataObjects: modelDataObjects,
-            scriptHostObjects: scriptHostObjects,
             transformHostObjects: transformHostObjects,
             particleObjects: particleObjects,
             textObjects: textObjects,
@@ -364,30 +342,6 @@ public enum WPESceneDocumentParser {
             solid: parseBool(dict["solid"]) ?? false,
             dependencies: parseDependencyIDs(dict["dependencies"]),
             fieldBindings: fieldBindings
-        )
-    }
-
-    private static func parseScriptHostObject(
-        _ dict: [String: Any],
-        diagnostics: inout [WPESceneDiagnostic]
-    ) -> WPESceneScriptHostObject? {
-        guard let visibleDict = dict["visible"] as? [String: Any],
-              let script = visibleDict["script"] as? String, !script.isEmpty else {
-            return nil
-        }
-        let id = objectID(in: dict)
-            ?? (dict["name"] as? String)
-            ?? "script-host-\(abs(script.hashValue))"
-        let name = (dict["name"] as? String) ?? id
-        diagnostics.append(.init(
-            severity: .info,
-            message: "Object \(name) has a visible-script but no renderable image; runs as a SceneScript host"
-        ))
-        return WPESceneScriptHostObject(
-            id: id,
-            name: name,
-            visibleScript: script,
-            scriptProperties: scriptPropertyValues(visibleDict["scriptproperties"])
         )
     }
 

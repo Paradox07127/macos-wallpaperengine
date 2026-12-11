@@ -98,33 +98,18 @@ public struct WPEParityProgramAssets: WPEShaderSourceProviding {
     }
 
     public func json(_ path: String) -> WPESceneJSONValue? {
-        if let stored = parsedJSON.withLock({ $0[path] }) {
-            return stored
-        }
-        let computed: WPESceneJSONValue? = if let data = data(path),
-                                              let object = try? JSONSerialization.jsonObject(with: data) {
-            WPESceneJSONValue(jsonValue: object)
-        } else {
-            nil
-        }
-        return parsedJSON.withLock { memo in
-            let first = memo[path] ?? computed
-            memo[path] = first
-            return first
+        Self.memoized(parsedJSON, key: path) {
+            if let data = data(path), let object = try? JSONSerialization.jsonObject(with: data) {
+                WPESceneJSONValue(jsonValue: object)
+            } else {
+                nil
+            }
         }
     }
 
     func memoizedTextureHeader(_ name: String,
                                _ read: () -> WPEParityProgramTextureHeader?) -> WPEParityProgramTextureHeader? {
-        if let stored = textureHeaders.withLock({ $0[name] }) {
-            return stored
-        }
-        let computed = read()
-        return textureHeaders.withLock { memo in
-            let first = memo[name] ?? computed
-            memo[name] = first
-            return first
-        }
+        Self.memoized(textureHeaders, key: name, compute: read)
     }
 
     public func shaderSource(named name: String) -> [UInt8]? {
@@ -132,59 +117,46 @@ public struct WPEParityProgramAssets: WPEShaderSourceProviding {
     }
 
     func shaderDeclarations(_ shader: String) -> ShaderDeclarations {
-        if let stored = declarations.withLock({ $0[shader] }) {
-            return stored
-        }
-        let sources = expandedSources(shader)
-        var stages: [WPEHLSLStage: String] = [.vertex: sources.vertex, .fragment: sources.fragment]
-        stages[.geometry] = sources.geometry
-        let computed = ShaderDeclarations(
-            uniforms: stages.mapValues(WPEParityProgramConstants.uniforms),
-            annotations: WPEShaderAnnotationCombos(vertexSource: sources.vertex, fragmentSource: sources.fragment)
-        )
-        return declarations.withLock { memo in
-            let first = memo[shader] ?? computed
-            memo[shader] = first
-            return first
+        Self.memoized(declarations, key: shader) {
+            let sources = expandedSources(shader)
+            var stages: [WPEHLSLStage: String] = [.vertex: sources.vertex, .fragment: sources.fragment]
+            stages[.geometry] = sources.geometry
+            return ShaderDeclarations(
+                uniforms: stages.mapValues(WPEParityProgramConstants.uniforms),
+                annotations: WPEShaderAnnotationCombos(vertexSource: sources.vertex, fragmentSource: sources.fragment)
+            )
         }
     }
 
     func expandedSources(_ shader: String)
         -> (names: WPEHLSLProgramSources, vertex: String, geometry: String?, fragment: String) {
-        if let stored = expanded.withLock({ $0[shader] }) {
-            return stored
-        }
-        let computed = WPEParityProgramResolver.expandedSources(shader: shader, sources: self)
-        return expanded.withLock { memo in
-            let first = memo[shader] ?? computed
-            memo[shader] = first
-            return first
+        Self.memoized(expanded, key: shader) {
+            WPEParityProgramResolver.expandedSources(shader: shader, sources: self)
         }
     }
 
     /// `defines` is the full define list the rewrite consumes; `rewrite` runs only for an unseen pair.
     func rewritten(_ shader: String, defines: [WPEShaderDefine],
                    _ rewrite: () throws -> WPEHLSLProgram) throws -> WPEHLSLProgram {
-        let key = RewriteKey(shader: shader, defines: defines)
-        if let stored = rewrites.withLock({ $0[key] }) {
-            return try stored.get()
-        }
-        let computed = Result(catching: rewrite)
-        return try rewrites.withLock { memo in
-            let first = memo[key] ?? computed
-            memo[key] = first
-            return first
+        try Self.memoized(rewrites, key: RewriteKey(shader: shader, defines: defines)) {
+            Result(catching: rewrite)
         }.get()
     }
 
     /// `defines` is the full define list the program compiles with; `scan` runs only for an unseen pair.
     func declaredSamplerSlots(_ shader: String, defines: [WPEShaderDefine], _ scan: () -> Set<Int32>) -> Set<Int32> {
-        let key = RewriteKey(shader: shader, defines: defines)
-        if let stored = declaredSlots.withLock({ $0[key] }) {
+        Self.memoized(declaredSlots, key: RewriteKey(shader: shader, defines: defines), compute: scan)
+    }
+
+    /// `compute` runs outside the lock, so concurrent misses may both compute; the first stored value wins.
+    private static func memoized<Key: Hashable & Sendable, Value: Sendable>(
+        _ lock: OSAllocatedUnfairLock<[Key: Value]>, key: Key, compute: () -> Value
+    ) -> Value {
+        if let stored = lock.withLock({ $0[key] }) {
             return stored
         }
-        let computed = scan()
-        return declaredSlots.withLock { memo in
+        let computed = compute()
+        return lock.withLock { memo in
             let first = memo[key] ?? computed
             memo[key] = first
             return first

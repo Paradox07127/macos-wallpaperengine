@@ -4,14 +4,12 @@ import XCTest
 
 final class ParityProgramCaptureTests: XCTestCase {
     private func fixture() throws -> ParityProgramCaptureFixture {
-        guard let directory = ProcessInfo.processInfo.environment["WPE_HLSL_CAPTURE_DIR"], !directory.isEmpty else {
-            throw CorpusFixtures.MissingInput("Set WPE_HLSL_CAPTURE_DIR to the capture directory containing dxs-pairs.json and scene-sources/")
-        }
+        let directory = try CorpusFixtures.url("WPE_HLSL_CAPTURE_DIR")
         let assets = try CorpusFixtures.url("WPE_ASSETS_DIR")
         guard FileManager.default.fileExists(atPath: assets.appendingPathComponent("materials/util").path) else {
             throw CorpusFixtures.MissingInput("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (materials/util, models/util)")
         }
-        return try ParityProgramCaptureFixture(root: URL(fileURLWithPath: directory), wpeAssets: assets)
+        return try ParityProgramCaptureFixture(root: directory, wpeAssets: assets)
     }
 
     /// `.mdl` model draws, which take the generic4 material inside the model file.

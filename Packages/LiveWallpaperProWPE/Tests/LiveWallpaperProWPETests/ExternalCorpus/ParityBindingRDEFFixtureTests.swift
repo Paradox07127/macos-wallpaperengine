@@ -43,11 +43,8 @@ final class ParityBindingRDEFFixtureTests: XCTestCase {
     }
 
     func testCapturedRDEFLayouts() throws {
-        guard let directory = ProcessInfo.processInfo.environment["WPE_HLSL_CAPTURE_DIR"],
-              !directory.isEmpty else {
-            throw CorpusFixtures.MissingInput("Set WPE_HLSL_CAPTURE_DIR to the HLSL capture directory containing dxs-pairs.json.")
-        }
-        let url = URL(fileURLWithPath: directory).appendingPathComponent("dxs-pairs.json")
+        let directory = try CorpusFixtures.url("WPE_HLSL_CAPTURE_DIR")
+        let url = directory.appendingPathComponent("dxs-pairs.json")
         let captures = try JSONDecoder().decode([Capture].self, from: Data(contentsOf: url))
         XCTAssertFalse(captures.isEmpty)
         var layouts = 0

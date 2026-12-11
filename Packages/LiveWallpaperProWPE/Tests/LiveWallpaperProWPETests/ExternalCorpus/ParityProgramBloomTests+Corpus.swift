@@ -54,10 +54,8 @@ extension ParityProgramBloomTests {
     private func fixturePost(_ sceneID: String, hdr: Bool,
                              userValues: [String: WallpaperEngineProjectPropertyValue] = [:]) throws
         -> WPEParityPostProcessConfig {
-        guard let directory = ProcessInfo.processInfo.environment["WPE_HLSL_CAPTURE_DIR"], !directory.isEmpty else {
-            throw CorpusFixtures.MissingInput("Set WPE_HLSL_CAPTURE_DIR to the capture directory containing scene-sources/")
-        }
-        let sceneDirectory = URL(fileURLWithPath: directory).appendingPathComponent("scene-sources/\(sceneID)")
+        let directory = try CorpusFixtures.url("WPE_HLSL_CAPTURE_DIR")
+        let sceneDirectory = directory.appendingPathComponent("scene-sources/\(sceneID)")
         let data = try Data(contentsOf: sceneDirectory.appendingPathComponent("scene.json"))
         return try post(data, directory: sceneDirectory, hdr: hdr, userValues: userValues)
     }

@@ -4,10 +4,8 @@ import XCTest
 
 final class ParityCombosCaptureTests: XCTestCase {
     func testEveryCapture() throws {
-        guard let directory = ProcessInfo.processInfo.environment["WPE_HLSL_CAPTURE_DIR"], !directory.isEmpty else {
-            throw CorpusFixtures.MissingInput("Set WPE_HLSL_CAPTURE_DIR to the capture directory containing manifest.json and r3/jsrc.tsv")
-        }
-        let fixture = try ParityCombosCaptureFixture(root: URL(fileURLWithPath: directory))
+        let directory = try CorpusFixtures.url("WPE_HLSL_CAPTURE_DIR")
+        let fixture = try ParityCombosCaptureFixture(root: directory)
         var matched = 0
         var mismatches: [String] = []
         for input in fixture.inputs {
