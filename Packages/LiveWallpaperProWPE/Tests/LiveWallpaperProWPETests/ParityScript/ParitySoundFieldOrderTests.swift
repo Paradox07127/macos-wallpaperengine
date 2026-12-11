@@ -9,11 +9,7 @@ final class ParitySoundFieldOrderTests: XCTestCase {
         let data = try Data(contentsOf: fixtures.appendingPathComponent("cold-sound-field-order-v2/scene.json"))
         let document = try WPESceneDocumentParser.parse(data: data, userValues: [:])
         var state = WPEParitySceneState(document: document, hdr: false)
-        let base = try Data(contentsOf: fixtures.appendingPathComponent("baseclasses.js"))
-        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixtures) { path in
-            path == "scripts/jsclasses/baseclasses.js" ? base : nil
-        })])
-        var messages: [String] = []
+        let assets = try ParityScriptTestScene.fixedAssets()
         var markers: [[String: Any]] = []
         var diagnostics: [String] = []
         let engine = try WPEParityScriptEngine.prepare(document: document, state: &state, configuration: .init(
@@ -22,7 +18,6 @@ final class ParitySoundFieldOrderTests: XCTestCase {
                 let prefix = "AUDIT_SS_01A13310 "
                 if message.hasPrefix(prefix), let data = message.dropFirst(prefix.count).data(using: .utf8),
                    let row = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                    messages.append(message)
                     markers.append(row)
                 }
             }
@@ -50,6 +45,5 @@ final class ParitySoundFieldOrderTests: XCTestCase {
         XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
         // Retain all original general markers without claiming native general early-init ordering here.
         XCTAssertFalse(diagnostics.contains { $0.contains("general.bloom script is unsupported") })
-        print("cold-order actual JSC markers (Sound subset qualified only):\n" + messages.joined(separator: "\n"))
     }
 }

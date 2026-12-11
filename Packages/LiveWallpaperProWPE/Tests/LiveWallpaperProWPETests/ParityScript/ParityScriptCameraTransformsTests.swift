@@ -29,7 +29,7 @@ final class ParityScriptCameraTransformsTests: XCTestCase {
         var state = WPEParitySceneState(document: document, hdr: false)
         var logs: [String] = []
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
-            assets: Self.assets(), canvasSize: SIMD2(3840, 2160), screenResolution: SIMD2(3840, 2160),
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(3840, 2160), screenResolution: SIMD2(3840, 2160),
             userPropertiesJSON: #"{"trainshake":{"type":"bool","value":true}}"#, fieldDefaults: Self.rootDefaults,
             log: { _, message in logs.append(message) }
         ))
@@ -61,7 +61,7 @@ final class ParityScriptCameraTransformsTests: XCTestCase {
         ])
         var state = WPEParitySceneState(document: document, hdr: false)
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
-            assets: Self.assets(), canvasSize: SIMD2(256, 128), screenResolution: SIMD2(256, 128),
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(256, 128), screenResolution: SIMD2(256, 128),
             fieldDefaults: Self.rootDefaults
         ))
         try engine.start(state: &state)
@@ -79,14 +79,5 @@ final class ParityScriptCameraTransformsTests: XCTestCase {
         try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: [
             "camera": ["eye": "0 0 0", "center": "0 0 -1", "up": "0 1 0"], "general": general, "objects": objects,
         ]), userValues: [:])
-    }
-
-    private static func assets() throws -> WPEParityProgramAssets {
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
-        let baseClasses = try Data(contentsOf: fixture)
-        return WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
-            path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        })])
     }
 }

@@ -153,12 +153,7 @@ final class ParityScriptAnimationTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: json),
                                                         userValues: [:])
         let state = WPEParitySceneState(document: document, hdr: false, constants: constants)
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
-        let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
-            path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        })])
+        let assets = try ParityScriptTestScene.fixedAssets()
         let animations = WPEParitySceneAnimations(document: document, state: state,
                                                   constantComponents: constants.mapValues { $0.mapValues(\.count) })
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(

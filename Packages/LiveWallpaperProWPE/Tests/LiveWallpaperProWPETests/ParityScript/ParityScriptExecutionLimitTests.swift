@@ -29,6 +29,31 @@ final class ParityScriptExecutionLimitTests: XCTestCase {
         }
     }
 
+    func testConstructionThatThrowsBeforeLayoutReleasesItsSlotBuffers() throws {
+        let (document, state, _) = try fixture("")
+        let config = WPEParityScriptEngine.Configuration(assets: WPEParityProgramAssets(sources: []),
+                                                         canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64))
+        XCTAssertThrowsError(try WPEParityScriptEngine(document: document, state: state, configuration: config)) {
+            XCTAssertEqual($0 as? WPEParityScriptEngine.Failure, .missingBaseClasses)
+        }
+        let attempts = 1500
+        func growth(_ body: () -> Void) -> Int {
+            var statistics = malloc_statistics_t()
+            malloc_zone_statistics(nil, &statistics)
+            let before = statistics.size_in_use
+            for _ in 0 ..< attempts {
+                autoreleasepool(invoking: body)
+            }
+            malloc_zone_statistics(nil, &statistics)
+            return statistics.size_in_use - before
+        }
+        // JSContext churn alone retains some memory; the engine must retain nothing beyond it.
+        let contextGrowth = growth { _ = JSContext() }
+        let engineGrowth = growth { _ = try? WPEParityScriptEngine(document: document, state: state, configuration: config) }
+        // Four one-element buffers occupy at least 64 malloc bytes per leaked construction.
+        XCTAssertLessThan(engineGrowth - contextGrowth, attempts * 32)
+    }
+
     func testInitTimesOutAndCannotBeCaughtOrRestarted() throws {
         let (document, original, config) = try fixture("""
         export function init(v) { try { while(true) {} } catch(e) { thisLayer.alpha = 0.9; } return v; }

@@ -90,12 +90,7 @@ final class ParityRegisteredAssetsTests: XCTestCase {
                                      "general": ["orthogonalprojection": ["width": 64, "height": 64]], "objects": objects]
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: source), userValues: [:])
         var state = WPEParitySceneState(document: document, hdr: false)
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
-        let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
-            path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        })])
+        let assets = try ParityScriptTestScene.fixedAssets()
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
             assets: assets, canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64)
         ))
@@ -139,12 +134,7 @@ final class ParityRegisteredAssetsTests: XCTestCase {
                                      "general": ["orthogonalprojection": ["width": 64, "height": 64]], "objects": objects]
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: source), userValues: [:])
         var state = WPEParitySceneState(document: document, hdr: false)
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
-        let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
-            path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        })])
+        let assets = try ParityScriptTestScene.fixedAssets()
         var recorded: [String] = []
         let provider = WPEParityScriptModelDataProvider(
             maximumArrayEntries: 64, maximumBufferBytes: 4096,
@@ -184,12 +174,7 @@ final class ParityRegisteredAssetsTests: XCTestCase {
         ]
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: source), userValues: [:])
         let state = WPEParitySceneState(document: document, hdr: false)
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
-        let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
-            path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        })])
+        let assets = try ParityScriptTestScene.fixedAssets()
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
             assets: assets, canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64)
         ))

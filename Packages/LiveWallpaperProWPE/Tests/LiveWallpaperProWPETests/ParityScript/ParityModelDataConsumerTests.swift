@@ -74,12 +74,7 @@ final class ParityModelDataConsumerTests: XCTestCase {
         """#
         let document = try Self.document(script)
         var state = WPEParitySceneState(document: document, hdr: false)
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
-        let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
-            path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        })])
+        let assets = try ParityScriptTestScene.fixedAssets()
         var serialized: [[String: Any]] = []
         var paths: [String] = []
         let provider = WPEParityScriptModelDataProvider(
@@ -168,12 +163,7 @@ final class ParityModelDataConsumerTests: XCTestCase {
         """#
         let document = try Self.document(script)
         var state = WPEParitySceneState(document: document, hdr: false)
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
-        let baseClasses = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
-            path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        })])
+        let assets = try ParityScriptTestScene.fixedAssets()
         let provider = WPEParityScriptModelDataProvider(
             maximumArrayEntries: 16, maximumBufferBytes: 4096,
             resolveMaterial: { value, _ in try Data(XCTUnwrap(value.toString()).utf8) },

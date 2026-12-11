@@ -65,10 +65,7 @@ final class ParitySoundConsumerTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: json),
                                                         userValues: [:])
         var state = WPEParitySceneState(document: document, hdr: false)
-        let base = try Data(contentsOf: fixture)
-        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
-            path == "scripts/jsclasses/baseclasses.js" ? base : nil
-        })])
+        let assets = try ParityScriptTestScene.fixedAssets()
         var writes: [(String, String, WPEParityScriptEngine.SoundFields)] = []
         var commands: [(String, WPEParityScriptEngine.SoundCommand, WPEParityScriptEngine.SoundFields)] = []
         var observations: [[String: Any]] = []
@@ -150,9 +147,8 @@ final class ParitySoundConsumerTests: XCTestCase {
                 XCTAssertEqual(error["name"] as? String, "TypeError")
                 XCTAssertEqual(error["instanceofError"] as? Bool, true)
                 let message = try XCTUnwrap(error["message"] as? String)
-                XCTAssertFalse(message.isEmpty)
                 // JavaScriptCore supplies this message; it is not manually matched to V8's wording.
-                print("sound globals JSC \(event): \(message)")
+                XCTAssertFalse(message.isEmpty)
             } else if event.hasPrefix("init.this") || event.hasPrefix("update.this") {
                 XCTAssertEqual(detail["outcome"] as? String, "return")
                 if event.hasSuffix("volume") {

@@ -41,7 +41,7 @@ final class ParityScriptEngineTests: XCTestCase {
         let untrusted: [WPEParitySceneState.ScriptFieldKey: WPEParitySceneState.ScriptValue] =
             Dictionary(uniqueKeysWithValues: names.map { (.init(objectID: "", name: $0), .vector(SIMD4(999, 0, 0, 0))) })
         let engine = try WPEParityScriptEngine.prepare(document: before, state: &state, configuration: .init(
-            assets: Self.fixedAssets(), canvasSize: SIMD2(32, 32), screenResolution: SIMD2(32, 32), fieldDefaults: untrusted
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(32, 32), screenResolution: SIMD2(32, 32), fieldDefaults: untrusted
         ), volume: { _, _ in XCTFail("No sound object") }, command: { _, _, _ in false })
         XCTAssertEqual(Set(engine.bindings.map(\.path)), Set(names))
         XCTAssertEqual(engine.bindings.count, names.count)
@@ -152,7 +152,7 @@ final class ParityScriptEngineTests: XCTestCase {
         let untrusted: [WPEParitySceneState.ScriptFieldKey: WPEParitySceneState.ScriptValue] =
             Dictionary(uniqueKeysWithValues: names.map { (.init(objectID: "", name: $0), .vector(SIMD4(999, 0, 0, 0))) })
         let engine = try WPEParityScriptEngine.prepare(document: before, state: &state, configuration: .init(
-            assets: Self.fixedAssets(), canvasSize: SIMD2(32, 32), screenResolution: SIMD2(32, 32), fieldDefaults: untrusted
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(32, 32), screenResolution: SIMD2(32, 32), fieldDefaults: untrusted
         ), volume: { _, _ in XCTFail("No sound object") }, command: { _, _, _ in false })
         XCTAssertEqual(Set(engine.bindings.map(\.path)), Set(names))
         XCTAssertEqual(engine.bindings.count, 4)
@@ -251,7 +251,7 @@ final class ParityScriptEngineTests: XCTestCase {
         let untrusted: [WPEParitySceneState.ScriptFieldKey: WPEParitySceneState.ScriptValue] =
             Dictionary(uniqueKeysWithValues: names.map { (.init(objectID: "", name: $0), .vector(SIMD4(999, 0, 0, 0))) })
         let engine = try WPEParityScriptEngine.prepare(document: before, state: &state, configuration: .init(
-            assets: Self.fixedAssets(), canvasSize: SIMD2(32, 32), screenResolution: SIMD2(32, 32), fieldDefaults: untrusted
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(32, 32), screenResolution: SIMD2(32, 32), fieldDefaults: untrusted
         ), volume: { _, _ in XCTFail("No sound object") }, command: { _, _, _ in false })
         XCTAssertEqual(engine.bindings.map(\.path), names)
         XCTAssertTrue(engine.bindings.allSatisfy(\.compiled))
@@ -342,7 +342,7 @@ final class ParityScriptEngineTests: XCTestCase {
             """
             return try WPESceneDocumentParser.parse(data: Data(source.utf8), userValues: [:])
         }
-        let assets = try Self.fixedAssets()
+        let assets = try ParityScriptTestScene.fixedAssets()
         let untrusted: [WPEParitySceneState.ScriptFieldKey: WPEParitySceneState.ScriptValue] = [
             .init(objectID: "", name: "bloomhdriterations"): .integer(999),
             .init(objectID: "", name: "bloomtint"): .vector(SIMD4(repeating: 999)),
@@ -446,7 +446,7 @@ final class ParityScriptEngineTests: XCTestCase {
         let untrusted: [WPEParitySceneState.ScriptFieldKey: WPEParitySceneState.ScriptValue] =
             Dictionary(uniqueKeysWithValues: fields.map { (.init(objectID: "", name: $0.name), .vector(SIMD4(999, 0, 0, 0))) })
         let engine = try WPEParityScriptEngine.prepare(document: before, state: &state, configuration: .init(
-            assets: Self.fixedAssets(), canvasSize: SIMD2(32, 32), screenResolution: SIMD2(32, 32), fieldDefaults: untrusted
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(32, 32), screenResolution: SIMD2(32, 32), fieldDefaults: untrusted
         ), volume: { _, _ in XCTFail("No sound object") }, command: { _, _, _ in false })
         XCTAssertEqual(engine.bindings.map(\.path), fields.map(\.name))
         XCTAssertTrue(engine.bindings.allSatisfy(\.compiled))
@@ -507,7 +507,7 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testGeneralBloomStrictJSONSeedsAndBindingsReachCanonicalState() throws {
-        let assets = try Self.fixedAssets()
+        let assets = try ParityScriptTestScene.fixedAssets()
         func document(_ general: [String: Any]) throws -> WPESceneDocument {
             var generalJSON: [String: Any] = ["orthogonalprojection": ["width": 200, "height": 100]]
             generalJSON.merge(general) { _, new in new }
@@ -588,7 +588,7 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testSceneCameraFadeReadsLoadedFlagAndAcceptsOnlyBoolWrites() throws {
-        let assets = try Self.fixedAssets()
+        let assets = try ParityScriptTestScene.fixedAssets()
         func document(_ general: [String: Any]) throws -> WPESceneDocument {
             var generalJSON: [String: Any] = ["orthogonalprojection": ["width": 200, "height": 100]]
             generalJSON.merge(general) { _, new in new }
@@ -670,7 +670,7 @@ final class ParityScriptEngineTests: XCTestCase {
         var state = WPEParitySceneState(document: document, hdr: false)
         var logs: [String] = []
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
-            assets: Self.fixedAssets(), canvasSize: SIMD2(200, 100), screenResolution: SIMD2(200, 100),
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(200, 100), screenResolution: SIMD2(200, 100),
             log: { _, message in logs.append(message) }
         ))
         try engine.start(state: &state)
@@ -696,7 +696,7 @@ final class ParityScriptEngineTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(data: Data(json.utf8), userValues: [:])
         var state = WPEParitySceneState(document: document, hdr: false)
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
-            assets: Self.fixedAssets(), canvasSize: SIMD2(200, 100), screenResolution: SIMD2(200, 100)
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(200, 100), screenResolution: SIMD2(200, 100)
         ))
         try engine.start(state: &state)
         XCTAssertEqual(state.scriptField("queuemode", of: "1"), .string("sequential"))
@@ -718,7 +718,7 @@ final class ParityScriptEngineTests: XCTestCase {
         var state = WPEParitySceneState(document: document, hdr: false)
         let transforms = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(200, 100))
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
-            assets: Self.fixedAssets(), canvasSize: SIMD2(200, 100), screenResolution: SIMD2(200, 100)
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(200, 100), screenResolution: SIMD2(200, 100)
         ))
         try engine.start(state: &state)
         XCTAssertEqual(state.scriptField("controlpoint", of: "1"), .vector(SIMD4(4, 5, 6, 0)))
@@ -745,7 +745,7 @@ final class ParityScriptEngineTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(data: Data(json.utf8), userValues: [:])
         var state = WPEParitySceneState(document: document, hdr: false)
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
-            assets: Self.fixedAssets(),
+            assets: ParityScriptTestScene.fixedAssets(),
             canvasSize: SIMD2(200, 100), screenResolution: SIMD2(200, 100)
         ))
         try engine.start(state: &state)
@@ -767,7 +767,7 @@ final class ParityScriptEngineTests: XCTestCase {
                                                         userValues: ["flag": .bool(false), "depth": .string("0.5")])
         var state = WPEParitySceneState(document: document, hdr: false)
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
-            assets: Self.fixedAssets(),
+            assets: ParityScriptTestScene.fixedAssets(),
             canvasSize: SIMD2(200, 100), screenResolution: SIMD2(200, 100)
         ))
         try engine.start(state: &state)
@@ -786,7 +786,7 @@ final class ParityScriptEngineTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(data: Data(json.utf8), userValues: ["flag": .bool(false)])
         var state = WPEParitySceneState(document: document, hdr: false)
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
-            assets: Self.fixedAssets(),
+            assets: ParityScriptTestScene.fixedAssets(),
             canvasSize: SIMD2(200, 100), screenResolution: SIMD2(200, 100)
         ))
         try engine.start(state: &state)
@@ -803,7 +803,7 @@ final class ParityScriptEngineTests: XCTestCase {
             property["script"] = script
             return property
         }
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             ["id": 1, "image": "models/a.json", "alpha": animated("fade", script: """
             let n = 0, pulse;
             export function init(value) {
@@ -815,7 +815,7 @@ final class ParityScriptEngineTests: XCTestCase {
             export function update(value) { if (++n === 1) pulse.pause(); }
             """)],
             ["id": 2, "image": "models/b.json", "alpha": animated("pulse")],
-        ], assets: Self.fixedAssets())
+        ], assets: ParityScriptTestScene.fixedAssets())
         var animations = WPEParitySceneAnimations(document: scene.document, state: scene.state, constantComponents: [:])
         var lookups: [String] = []
         scene.engine.propertyAnimationLookup = { [animations] objectID, pass, name in
@@ -833,53 +833,6 @@ final class ParityScriptEngineTests: XCTestCase {
         XCTAssertEqual(scene.state.object("1")?.alpha ?? 1, 0, accuracy: 2e-3)
     }
 
-    private struct Scene {
-        let document: WPESceneDocument
-        var state: WPEParitySceneState
-        let engine: WPEParityScriptEngine
-    }
-
-    private static func fixedAssets(files: [String: Any] = [:]) throws -> WPEParityProgramAssets {
-        // Fixed shipped helper, SHA256 708e6636167f0456eebf3ba05274d7b7763d17dfbd44c2711dc3d6d98f0cb294.
-        // Kept outside the test target's source directory; these guards need no installed Steam assets.
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
-        let baseClasses = try Data(contentsOf: fixture)
-        let resources = try files.mapValues { try JSONSerialization.data(withJSONObject: $0) }
-        return WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
-            path == "scripts/jsclasses/baseclasses.js" ? baseClasses : resources[path]
-        })])
-    }
-
-    private static func scene(_ objects: [[String: Any]],
-                              constants: [WPEParityMaterialPassKey: [String: [Double]]] = [:],
-                              angleConstants: Set<WPEParityScriptEngine.ConstantKey> = [],
-                              general: [String: Any] = [:],
-                              assets: WPEParityProgramAssets? = nil,
-                              resolveEffectResources: Bool = false,
-                              configure: (inout WPEParityScriptEngine.Configuration) -> Void = { _ in }) throws -> Scene {
-        var generalJSON: [String: Any] = ["orthogonalprojection": ["width": 1920, "height": 1080]]
-        generalJSON.merge(general) { _, new in new }
-        let json: [String: Any] = ["camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"], "general": generalJSON,
-                                   "objects": objects]
-        let document = try WPESceneDocumentParser.parse(
-            data: JSONSerialization.data(withJSONObject: json), userValues: [:]
-        )
-        let state = WPEParitySceneState(document: document, hdr: false, constants: constants)
-        var configuration = try WPEParityScriptEngine.Configuration(
-            assets: assets ?? fixedAssets(),
-            canvasSize: SIMD2(1920, 1080), screenResolution: SIMD2(1920, 1080), angleConstants: angleConstants
-        )
-        if resolveEffectResources {
-            configuration.resolvedEffectRecords = WPEParityProgramScene(
-                document: document, assets: configuration.assets, settings: .init()
-            ).resolvedEffectRecords
-        }
-        configure(&configuration)
-        return try Scene(document: document, state: state,
-                         engine: WPEParityScriptEngine(document: document, state: state, configuration: configuration))
-    }
-
     private static func layer(_ id: Int, _ name: String, _ fields: [String: Any] = [:]) -> [String: Any] {
         ["id": id, "name": name, "image": "models/\(name).json", "size": "100 100"].merging(fields) { _, new in new }
     }
@@ -890,7 +843,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     /// Wrapper metadata is authored JS state. A forged offset into spare typed-array capacity is not a native slot.
     func testForgedWrapperBaseCannotFlushAnUnregisteredSlot() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             export function update(value) {
                 const base = thisLayer.__base;
@@ -901,7 +854,7 @@ final class ParityScriptEngineTests: XCTestCase {
                 return 0.75;
             }
             """)]),
-        ], assets: Self.fixedAssets())
+        ], assets: ParityScriptTestScene.fixedAssets())
         try scene.engine.start(state: &scene.state)
         for _ in 0 ..< 2 {
             scene.engine.tick(dt: 0.01, state: &scene.state)
@@ -914,7 +867,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     /// update writes the frame number into alpha; after N ticks the state reads N.
     func testUpdateWritesTheFrameNumberIntoAlphaEveryTick() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             let frame = 0;
             export function update(value) { frame += 1; return frame; }
@@ -931,11 +884,11 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testMirrorSkipsUnchangedFieldSlotsAndReadsExternalFieldWrites() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             ["id": 1, "name": "T", "text": "Hi", "alpha": Self.scripted(1, """
             export function update(value) { return thisLayer.pointsize / 100; }
             """)],
-        ], assets: Self.fixedAssets())
+        ], assets: ParityScriptTestScene.fixedAssets())
         try scene.engine.start(state: &scene.state)
         scene.engine.tick(dt: 1 / 60, state: &scene.state)
         let objectEntries = scene.engine.refresh.filter { entry in
@@ -954,12 +907,12 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testScriptReadsANativeObjectWriteOnTheNextRun() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["origin": "10 0 0"]),
             Self.layer(2, "B", ["alpha": Self.scripted(1, """
             export function update(value) { return thisScene.getLayer('A').origin.x / 100; }
             """)]),
-        ], assets: Self.fixedAssets())
+        ], assets: ParityScriptTestScene.fixedAssets())
         try scene.engine.start(state: &scene.state)
         scene.engine.tick(dt: 1 / 60, state: &scene.state)
         XCTAssertEqual(scene.state.object("2")?.alpha, 0.1)
@@ -970,7 +923,7 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testMirrorRestoresAScriptNegativeZeroThatStateKeptAsZero() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["origin": "0 0 0", "alpha": Self.scripted(1, """
             let frame = 0;
             export function update(value) {
@@ -979,7 +932,7 @@ final class ParityScriptEngineTests: XCTestCase {
                 return Object.is(thisLayer.origin.x, -0) ? 0.25 : 0.5;
             }
             """)]),
-        ], assets: Self.fixedAssets())
+        ], assets: ParityScriptTestScene.fixedAssets())
         try scene.engine.start(state: &scene.state)
         scene.engine.tick(dt: 1 / 60, state: &scene.state)
         XCTAssertEqual(scene.state.object("1")?.origin.x.sign, .plus)
@@ -989,7 +942,7 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testFractionalWrapperBaseCannotWriteIntoAnotherLane() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["origin": "0 0 0", "alpha": Self.scripted(1, """
             let frame = 0;
             export function update(value) {
@@ -1004,7 +957,7 @@ final class ParityScriptEngineTests: XCTestCase {
                 return thisLayer.origin.y === 0 ? 0.25 : 0.5;
             }
             """)]),
-        ], assets: Self.fixedAssets())
+        ], assets: ParityScriptTestScene.fixedAssets())
         try scene.engine.start(state: &scene.state)
         scene.engine.tick(dt: 1 / 60, state: &scene.state)
         scene.engine.tick(dt: 1 / 60, state: &scene.state)
@@ -1015,10 +968,10 @@ final class ParityScriptEngineTests: XCTestCase {
 
     func testMirrorSkipsObjectsWhoseStateDidNotChange() throws {
         let passthrough = Self.scripted(1, "export function update(value) { return value; }")
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": passthrough]),
             Self.layer(2, "B", ["alpha": passthrough]),
-        ], assets: Self.fixedAssets())
+        ], assets: ParityScriptTestScene.fixedAssets())
         try scene.engine.start(state: &scene.state)
         let entriesOfB = scene.engine.refresh.filter { entry in
             guard case let .object(_, objectID, _) = entry else { return false }
@@ -1035,7 +988,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     func testReplayRandomSeedCoversModuleInitAndSharedUpdateStreamIncludingZero() throws {
         func replay(_ seed: UInt32?) throws -> [Float] {
-            var scene = try Self.scene([
+            var scene = try ParityScriptTestScene([
                 Self.layer(1, "A", ["alpha": Self.scripted(0, """
                 const moduleValue = Math.random();
                 export function init(value) { shared.replayValue = Math.random(); return moduleValue; }
@@ -1051,7 +1004,7 @@ final class ParityScriptEngineTests: XCTestCase {
                   return Function.prototype.toString.call(Math.random).includes('[native code]') ? 1 : 0;
                 }
                 """)]),
-            ], assets: Self.fixedAssets(), configure: { $0.randomSeed = seed })
+            ], assets: ParityScriptTestScene.fixedAssets(), configure: { $0.randomSeed = seed })
             try scene.engine.start(state: &scene.state)
             XCTAssertEqual(scene.state.object("3")?.alpha, seed == nil ? 1 : 0,
                            "A normal host must leave the native random function unchanged")
@@ -1074,14 +1027,14 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testDateEpochMakesDateNowFollowEngineRuntime() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(0, """
             export function update(value) { return (Date.now() - 1e12) / 1000; }
             """)]),
             Self.layer(2, "B", ["alpha": Self.scripted(0, """
             export function update(value) { return new Date(2000, 0, 1).getFullYear(); }
             """)]),
-        ], assets: Self.fixedAssets(), configure: { $0.dateEpochMillis = 1e12 })
+        ], assets: ParityScriptTestScene.fixedAssets(), configure: { $0.dateEpochMillis = 1e12 })
         try scene.engine.start(state: &scene.state)
         for _ in 0 ..< 4 {
             scene.engine.tick(dt: 0.25, state: &scene.state)
@@ -1092,11 +1045,11 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testDateReadsTheWallClockWithoutAnEpoch() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(0, """
             export function update(value) { return Date.now() / 1000 - \(Date().timeIntervalSince1970); }
             """)]),
-        ], assets: Self.fixedAssets())
+        ], assets: ParityScriptTestScene.fixedAssets())
         try scene.engine.start(state: &scene.state)
         scene.engine.tick(dt: 1 / 60, state: &scene.state)
         XCTAssertEqual(scene.state.object("1")?.alpha ?? .infinity, 0, accuracy: 10)
@@ -1105,7 +1058,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     /// engine.setTimeout / setInterval return a function that cancels the timer, as Workshop 3326873240 calls it.
     func testTimersReturnACancelFunction() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             let ticks = 0;
             let stop;
@@ -1123,7 +1076,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     /// Module scope already reads the loaded layer values.
     func testModuleScopeReadsTheLoadedState() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["origin": "200 200 0", "alpha": Self.scripted(1, """
             const original = thisLayer.origin.x;
             export function update(value) { return original / 100; }
@@ -1141,7 +1094,7 @@ final class ParityScriptEngineTests: XCTestCase {
             "c0": [["frame": 0, "value": 0], ["frame": 10, "value": 1]],
             "options": ["fps": 10, "length": 10, "mode": "loop"],
         ]
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": ["value": 1, "animation": animation, "script": """
             export function update(value) { thisLayer.brightness = value; return value * 0.5; }
             """]]),
@@ -1162,7 +1115,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     /// getLayerCount leaves out a pending destroy, getLayerIndex misses with −1, destroyLayer runs after the tick.
     func testLayerCountIndexAndDeferredDestroy() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             let requested = false;
             export function update(value) {
@@ -1199,7 +1152,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     /// A JS-only facade cannot count as a created product layer: resources/state must be provided synchronously.
     func testCreateLayerRequiresAProductTransaction() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             export function init(value) {
                 thisLayer.brightness = thisScene.createLayer({ image: 'models/x.json', name: 'x' }) === null ? 7 : 9;
@@ -1264,7 +1217,7 @@ final class ParityScriptEngineTests: XCTestCase {
             let configJSON = try rawJSON ?? XCTUnwrap(String(bytes: encoded, encoding: .utf8))
             var attempts = 0
             var diagnostics: [String] = []
-            var scene = try Self.scene(objects, assets: Self.fixedAssets(), configure: { configuration in
+            var scene = try ParityScriptTestScene(objects, assets: ParityScriptTestScene.fixedAssets(), configure: { configuration in
                 configuration.createLayer = { _, candidate in
                     attempts += 1
                     if append {
@@ -1316,7 +1269,7 @@ final class ParityScriptEngineTests: XCTestCase {
         let configJSON = try XCTUnwrap(String(bytes: configData, encoding: .utf8))
         var attempts = 0
         var diagnostics: [String] = []
-        var scene = try Self.scene(objects, assets: Self.fixedAssets(), configure: { configuration in
+        var scene = try ParityScriptTestScene(objects, assets: ParityScriptTestScene.fixedAssets(), configure: { configuration in
             configuration.createLayer = { _, candidate in
                 attempts += 1
                 candidate = prepared
@@ -1340,7 +1293,7 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testCreateAndDestroyEveryTickKeepsTheRefreshMirrorBounded() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             export function update(value) {
                 const created = thisScene.createLayer({ image: 'models/B.json', name: 'created' });
@@ -1350,7 +1303,7 @@ final class ParityScriptEngineTests: XCTestCase {
             }
             """)]),
             Self.layer(2, "B"),
-        ], assets: Self.fixedAssets(), configure: { configuration in
+        ], assets: ParityScriptTestScene.fixedAssets(), configure: { configuration in
             configuration.createLayer = { _, candidate in
                 guard let number = try? candidate.appendImageLayer(cloning: "2", id: nil, configure: { _ in })
                 else { return nil }
@@ -1373,7 +1326,7 @@ final class ParityScriptEngineTests: XCTestCase {
     func testVideoPauseUsesTheCachedWrapperAndRejectsBorrowedReceivers() throws {
         var paused: [String] = []
         var diagnostics: [String] = []
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             export function init(value) {
                 const video = thisLayer.getVideoTexture();
@@ -1388,7 +1341,7 @@ final class ParityScriptEngineTests: XCTestCase {
             }
             """)]),
             Self.layer(2, "static"),
-        ], assets: Self.fixedAssets(), configure: { configuration in
+        ], assets: ParityScriptTestScene.fixedAssets(), configure: { configuration in
             configuration.fieldDefaults[.init(objectID: "1", name: "video.duration")] = .vector(SIMD4(1, 0, 0, 0))
             configuration.pauseVideoTexture = { paused.append($0); return true }
             configuration.log = { _, message in diagnostics.append(message) }
@@ -1403,7 +1356,7 @@ final class ParityScriptEngineTests: XCTestCase {
     func testVideoTextureCommandsReachTheHandlerAndRejectBorrowedReceivers() throws {
         var calls: [String] = []
         var diagnostics: [String] = []
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             export function init(value) {
                 const video = thisLayer.getVideoTexture();
@@ -1420,7 +1373,7 @@ final class ParityScriptEngineTests: XCTestCase {
                 return value;
             }
             """)]),
-        ], assets: Self.fixedAssets(), configure: { configuration in
+        ], assets: ParityScriptTestScene.fixedAssets(), configure: { configuration in
             configuration.fieldDefaults[.init(objectID: "1", name: "video.duration")] = .vector(SIMD4(1, 0, 0, 0))
             configuration.log = { _, message in diagnostics.append(message) }
         })
@@ -1443,11 +1396,11 @@ final class ParityScriptEngineTests: XCTestCase {
         for accepted: Bool? in [nil, false] {
             var attempts = 0
             var diagnostics: [String] = []
-            var scene = try Self.scene([
+            var scene = try ParityScriptTestScene([
                 Self.layer(1, "A", ["alpha": Self.scripted(1, """
                 export function init() { return thisLayer.getVideoTexture().pause() === undefined ? 1 : 99; }
                 """)]),
-            ], assets: Self.fixedAssets(), configure: { configuration in
+            ], assets: ParityScriptTestScene.fixedAssets(), configure: { configuration in
                 configuration.fieldDefaults[.init(objectID: "1", name: "video.duration")] = .vector(SIMD4(1, 0, 0, 0))
                 if let accepted {
                     configuration.pauseVideoTexture = { _ in attempts += 1; return accepted }
@@ -1464,7 +1417,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     func testVideoEndedCallbacksRunOncePerReportedEndAndAThrowingCallbackDoesNotStopTheOthers() throws {
         var diagnostics: [String] = []
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             let ended = 0;
             export function init(value) {
@@ -1478,7 +1431,7 @@ final class ParityScriptEngineTests: XCTestCase {
             export function update(value) { thisLayer.origin = new Vec3(ended, 0, 0); return value; }
             """)]),
             Self.layer(2, "B"),
-        ], assets: Self.fixedAssets(), configure: { configuration in
+        ], assets: ParityScriptTestScene.fixedAssets(), configure: { configuration in
             configuration.fieldDefaults[.init(objectID: "1", name: "video.duration")] = .vector(SIMD4(1, 0, 0, 0))
             configuration.log = { _, message in diagnostics.append(message) }
         })
@@ -1513,7 +1466,7 @@ final class ParityScriptEngineTests: XCTestCase {
         }
         XCTAssertNil(WPEParityScriptEngine.checkedLayerIndex(0, count: 0))
 
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             export function init(value) {
                 let rejected = 0;
@@ -1527,7 +1480,7 @@ final class ParityScriptEngineTests: XCTestCase {
             }
             """)]),
             Self.layer(2, "B"),
-        ], assets: Self.fixedAssets())
+        ], assets: ParityScriptTestScene.fixedAssets())
         try scene.engine.start(state: &scene.state)
         XCTAssertEqual(scene.state.object("1")?.color, SIMD3(6, 1, 0))
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
@@ -1536,7 +1489,7 @@ final class ParityScriptEngineTests: XCTestCase {
     /// Script `Vec3(0,0,90)` on angles lands as radians; setMaterialProperty multiplies π/180 for an angle constant only.
     func testAnglesAndSetMaterialPropertyConvertDegrees() throws {
         let pass = WPEParityMaterialPassKey(objectID: "1", effectID: "5")
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", [
                 "angles": Self.scripted("0 0 0", """
                 export function update(value) {
@@ -1587,7 +1540,7 @@ final class ParityScriptEngineTests: XCTestCase {
                                                                              "export function \(event)(value) { return \(expression); }")]))
             }
         }
-        var scene = try Self.scene(objects)
+        var scene = try ParityScriptTestScene(objects)
         try scene.engine.start(state: &scene.state)
         scene.engine.tick(dt: 0.01, state: &scene.state)
         let descriptors = WPEParityScriptProperty.base + [WPEParityScriptProperty.visible] + WPEParityScriptProperty.image
@@ -1602,7 +1555,7 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testDirectWritesInt32AndByteBoolUseNativeTypes() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["sortorder": 16_777_217, "alpha": Self.scripted(1, """
             export function init(value) {
                 thisLayer.brightness = thisLayer.sortorder === 16777217 ? 1 : 99;
@@ -1635,9 +1588,9 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testModuleScopeWriteSurvivesStart() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": 1, "brightness": Self.scripted(1, "thisLayer.alpha = 0.25;")]),
-        ], assets: Self.fixedAssets())
+        ], assets: ParityScriptTestScene.fixedAssets())
         try scene.engine.start(state: &scene.state)
         XCTAssertEqual(scene.state.object("1")?.alpha, 0.25)
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
@@ -1645,7 +1598,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     /// Bounded timers, no callback-internal cancellation or Windows crash policy.
     func testPerScriptTimerSnapshotsCancellationAndEventExceptionMask() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "timers", ["alpha": Self.scripted(1, """
             let scope = 0, depth = 0, clearWitness = 0, intervals = 0;
             const surface = typeof engine.clearInterval === 'undefined' && typeof globalThis.setTimeout === 'undefined'
@@ -1693,7 +1646,7 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testStoragePhaseStrictKeysScopeAndSerializedIsolation() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "storage", ["alpha": Self.scripted(1, """
             let phase = false;
             try { localStorage.set('module-key', 1); } catch(e) { phase = true; }
@@ -1733,7 +1686,7 @@ final class ParityScriptEngineTests: XCTestCase {
     func testStorageSetRejectedByProviderThrowsOutOfMemoryError() throws {
         let message = "LocalStorageSet failed, possibly out of memory."
         for accepted in [false, true] {
-            var scene = try Self.scene([
+            var scene = try ParityScriptTestScene([
                 Self.layer(1, "storage", ["alpha": Self.scripted(1, """
                 export function init() {
                     let caught = 'none';
@@ -1753,7 +1706,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     func testMaterialDefaultsWrapperIdentityReadOnlyAndAngleBranches() throws {
         let pass = WPEParityMaterialPassKey(objectID: "1", effectID: "5")
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", [
                 "angles": Self.scripted("0 0 0", "export function update() { return 90; }"),
                 "alpha": Self.scripted(1, """
@@ -1794,7 +1747,7 @@ final class ParityScriptEngineTests: XCTestCase {
                              ]], [:]]]],
             ]),
         ], constants: [pass: ["v2": [0, 0], "v4": [0, 0, 0, 0], "extra": [7]],
-                       .init(objectID: "1", effectID: "5", pass: 1): [:]], assets: Self.fixedAssets(files: [
+                       .init(objectID: "1", effectID: "5", pass: 1): [:]], assets: ParityScriptTestScene.fixedAssets(files: [
             "effects/x.json": ["passes": [["material": "materials/first.json"], ["material": "materials/empty.json"]]],
             "materials/first.json": ["passes": [["shader": "probe"]]],
             "materials/empty.json": ["passes": [["shader": "empty"]]],
@@ -1828,7 +1781,7 @@ final class ParityScriptEngineTests: XCTestCase {
         var diagnostics: [String] = []
         let first = WPEParityMaterialPassKey(objectID: "1", effectID: "5", pass: 0)
         let later = WPEParityMaterialPassKey(objectID: "1", effectID: "5", pass: 3)
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             export function init() {
                 const effect = thisLayer.getEffect(0);
@@ -1844,7 +1797,7 @@ final class ParityScriptEngineTests: XCTestCase {
                                "passes": [[:], ["constantshadervalues": ["phantom": Self.scripted(2, "export function init() { return 99; }")]],
                                           [:], ["constantshadervalues": ["Color": 3]], [:], [:],
                                           ["constantshadervalues": ["beyond": 4]]]]]]),
-        ], constants: [first: [:], later: ["Color": [3]]], assets: Self.fixedAssets(files: [
+        ], constants: [first: [:], later: ["Color": [3]]], assets: ParityScriptTestScene.fixedAssets(files: [
             "effects/records.json": ["passes": [
                 ["material": "materials/empty.json"], ["command": "copy"],
                 ["material": "materials/skipped.json", "conditions": [["ON": 1]]],
@@ -1875,7 +1828,7 @@ final class ParityScriptEngineTests: XCTestCase {
         let first = WPEParityMaterialPassKey(objectID: "1", effectID: "5", pass: 0)
         let second = WPEParityMaterialPassKey(objectID: "1", effectID: "5", pass: 3)
         let last = WPEParityMaterialPassKey(objectID: "1", effectID: "5", pass: 4)
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             export function init() {
                 const effect = thisLayer.getEffect(0);
@@ -1912,7 +1865,7 @@ final class ParityScriptEngineTests: XCTestCase {
                 """)]], ["constantshadervalues": ["Value": 5]],
             ]]]]),
         ], constants: [first: ["Value": [1]], second: ["Value": [3]], last: ["Value": [5]]],
-        assets: Self.fixedAssets(files: [
+        assets: ParityScriptTestScene.fixedAssets(files: [
             "effects/query.json": ["passes": [
                 ["material": "materials/shared.json"], ["command": "copy"],
                 ["material": "materials/skipped.json", "conditions": [["ON": 1]]],
@@ -1938,7 +1891,7 @@ final class ParityScriptEngineTests: XCTestCase {
     func testUnresolvedAndMaterialBearingCommandQueriesDoNotSkipToEarlierPass() throws {
         var diagnostics: [String] = []
         let first = WPEParityMaterialPassKey(objectID: "1", effectID: "5", pass: 0)
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             export function init() {
                 const effect = thisLayer.getEffect(0), first = effect.getMaterial(0);
@@ -1953,7 +1906,7 @@ final class ParityScriptEngineTests: XCTestCase {
             """), "effects": [["id": 5, "file": "effects/unresolved.json", "passes": [
                 ["constantshadervalues": ["Value": 1]], [:], [:],
             ]]]]),
-        ], constants: [first: ["Value": [1]]], assets: Self.fixedAssets(files: [
+        ], constants: [first: ["Value": [1]]], assets: ParityScriptTestScene.fixedAssets(files: [
             "effects/unresolved.json": ["passes": [
                 ["material": "materials/first.json"], ["material": "materials/missing.json"],
                 ["command": "copy", "material": "materials/first.json"],
@@ -1977,7 +1930,7 @@ final class ParityScriptEngineTests: XCTestCase {
             var diagnostics: [String] = []
             let first = WPEParityMaterialPassKey(objectID: "1", effectID: "5", pass: 0)
             let absent = WPEParityMaterialPassKey(objectID: "1", effectID: "5", pass: 1)
-            var scene = try Self.scene([
+            var scene = try ParityScriptTestScene([
                 Self.layer(1, "A", ["alpha": Self.scripted(1, """
                 export function init() {
                     const effect = thisLayer.getEffect(0), first = effect.getMaterial(0);
@@ -1991,7 +1944,7 @@ final class ParityScriptEngineTests: XCTestCase {
                     ["constantshadervalues": ["Value": 1]],
                     ["constantshadervalues": ["phantom": Self.scripted(2, "export function init() { return 99; }")]],
                 ]]]]),
-            ], constants: [first: ["Value": [1]]], assets: Self.fixedAssets(files: [
+            ], constants: [first: ["Value": [1]]], assets: ParityScriptTestScene.fixedAssets(files: [
                 // The real asset resolves both keys, but the caller's supplied state contains only the first.
                 "effects/malformed.json": ["passes": [
                     ["material": "materials/first.json"], ["material": "materials/second.json"],
@@ -2028,7 +1981,7 @@ final class ParityScriptEngineTests: XCTestCase {
         let foreign = WPEParityMaterialPassKey(objectID: "2", effectID: "5", pass: 1)
         for useForeignOwner in [true, false] {
             var diagnostics: [String] = []
-            var scene = try Self.scene([
+            var scene = try ParityScriptTestScene([
                 Self.layer(1, "A", ["alpha": Self.scripted(1, """
                 export function init() {
                     const effect = thisLayer.getEffect(0), first = effect.getMaterial(0), wrong = effect.getMaterial(1);
@@ -2045,7 +1998,7 @@ final class ParityScriptEngineTests: XCTestCase {
                     [:], ["constantshadervalues": ["Value": 33]],
                 ]]]]),
             ], constants: [first: ["Value": [1]], second: ["Value": [2]], foreign: ["Value": [33]]],
-            assets: Self.fixedAssets(files: [
+            assets: ParityScriptTestScene.fixedAssets(files: [
                 "effects/owners.json": ["passes": [
                     ["material": "materials/shared.json"], ["material": "materials/shared.json"],
                 ]],
@@ -2077,7 +2030,7 @@ final class ParityScriptEngineTests: XCTestCase {
         var diagnostics: [String] = []
         let first = WPEParityMaterialPassKey(objectID: "1", effectID: "5", pass: 0)
         let empty = WPEParityMaterialPassKey(objectID: "1", effectID: "5", pass: 1)
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             export function init() {
                 const effect = thisLayer.getEffect(0), first = effect.getMaterial(0), empty = effect.getMaterial(1);
@@ -2092,7 +2045,7 @@ final class ParityScriptEngineTests: XCTestCase {
             """), "effects": [["id": 5, "file": "effects/legacy.json", "passes": [
                 ["constantshadervalues": ["Value": 1]], [:],
             ]]]]),
-        ], constants: [first: ["Value": [1]], empty: [:]], assets: Self.fixedAssets(files: [
+        ], constants: [first: ["Value": [1]], empty: [:]], assets: ParityScriptTestScene.fixedAssets(files: [
             "effects/legacy.json": ["passes": [
                 ["material": "materials/first.json"], ["material": "materials/empty.json"],
             ]],
@@ -2115,7 +2068,7 @@ final class ParityScriptEngineTests: XCTestCase {
     func testMissingBaseMaterialDoesNotCreateTypedConstantBindings() throws {
         var diagnostics: [String] = []
         let base = WPEParityMaterialPassKey(objectID: "1")
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", [
                 "alpha": Self.scripted(1, """
                 export function init(value) {
@@ -2132,7 +2085,7 @@ final class ParityScriptEngineTests: XCTestCase {
                     ["constantshadervalues": ["absent": Self.scripted(3, "export function init() { return 99; }")]],
                 ]]],
             ]),
-        ], assets: Self.fixedAssets(files: [
+        ], assets: ParityScriptTestScene.fixedAssets(files: [
             "models/A.json": ["material": "materials/missing.json"],
             "effects/missing-material.json": ["passes": [["material": "materials/missing.json"]]],
         ]), resolveEffectResources: true, configure: { configuration in
@@ -2151,7 +2104,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     func testLayerQueriesReuseSceneWrappersAndReadLiveNames() throws {
         var diagnostics: [String] = []
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "Shared", ["alpha": Self.scripted(1, """
             export function init() {
                 const second = thisScene.getLayer(1), third = thisScene.getLayer(2);
@@ -2171,7 +2124,7 @@ final class ParityScriptEngineTests: XCTestCase {
             """)]),
             Self.layer(2, "Shared"),
             Self.layer(3, "Other"),
-        ], assets: Self.fixedAssets(), configure: { configuration in
+        ], assets: ParityScriptTestScene.fixedAssets(), configure: { configuration in
             configuration.log = { _, message in diagnostics.append(message) }
         })
         try scene.engine.start(state: &scene.state)
@@ -2188,7 +2141,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     func testNameMissWithoutLeadingDigitResolvesNullSilently() throws {
         var diagnostics: [String] = []
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "clock", ["alpha": Self.scripted(1, """
             let frames = 0;
             export function update() {
@@ -2199,7 +2152,7 @@ final class ParityScriptEngineTests: XCTestCase {
             }
             """)]),
             Self.layer(2, "Other"),
-        ], assets: Self.fixedAssets(), configure: { configuration in
+        ], assets: ParityScriptTestScene.fixedAssets(), configure: { configuration in
             configuration.log = { _, message in diagnostics.append(message) }
         })
         try scene.engine.start(state: &scene.state)
@@ -2216,7 +2169,7 @@ final class ParityScriptEngineTests: XCTestCase {
     /// the product's converter. Small decimals rule out Float32 rounding; +/-2^32 rule out reject/clamp.
     func testLayerIndexNumericProtocolMatchesWindowsWithoutChangingMaterialCoercion() throws {
         var diagnostics: [String] = []
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "Witness"),
             Self.layer(2, "Driver", ["alpha": Self.scripted(1, """
             export function init() {
@@ -2275,7 +2228,7 @@ final class ParityScriptEngineTests: XCTestCase {
                 thisLayer.brightness = 7;
             }
             """)]),
-        ], assets: Self.fixedAssets(), configure: { configuration in
+        ], assets: ParityScriptTestScene.fixedAssets(), configure: { configuration in
             configuration.log = { _, message in diagnostics.append(message) }
         })
         try scene.engine.start(state: &scene.state)
@@ -2287,7 +2240,7 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testGeneralLowercaseWrapperFieldMirrorAndAnimationTypedReturn() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
             export function animationEvent(event, value) {
                 thisLayer.brightness = event.factor;
@@ -2316,7 +2269,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     /// Native block-align is strict Bool with a layout hook; background brightness is Float without that hook.
     func testTextBlockAlignAndBackgroundBrightnessDefaultsTypedWritesAndDirtyBoundary() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             ["id": 1, "name": "Default text", "text": "Audit", "alpha": Self.scripted(1, """
             if (thisLayer.blockalign !== false || thisLayer.backgroundbrightness !== 1)
                 throw Error('text factory defaults');
@@ -2341,7 +2294,7 @@ final class ParityScriptEngineTests: XCTestCase {
                  return value;
              }
              """)],
-        ], assets: Self.fixedAssets())
+        ], assets: ParityScriptTestScene.fixedAssets())
         try scene.engine.start(state: &scene.state)
         let initialLayout = scene.state.generation(.textLayout)
         let initialFields = scene.state.scriptFieldsGeneration
@@ -2368,7 +2321,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     /// Reads the real native text defaults, including padding32 and the font identifier missing from the old slots.
     func testNativeTextDefaultsAndStringFieldMirror() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             ["id": 1, "name": "Text", "text": "Audit", "alpha": Self.scripted(1, """
             export function init() {
                 thisLayer.color = new Vec3(thisLayer.pointsize, thisLayer.padding.x, thisLayer.padding.y);
@@ -2389,7 +2342,7 @@ final class ParityScriptEngineTests: XCTestCase {
     }
 
     func testParticleMetadataKeepsAuthoredColorAndUnspecifiedControlPointSentinel() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             ["id": 1, "name": "particles", "particle": "particles/probe.json", "instanceoverride": [
                 "color": "255 0 0", "controlpoint0": "2 3 4", "alpha": Self.scripted(1, """
                 export function init(value) {
@@ -2415,7 +2368,7 @@ final class ParityScriptEngineTests: XCTestCase {
 
     /// A compile failure keeps its binding with no exports; the scene's other scripts still run.
     func testCompileFailureKeepsTheBindingSilent() throws {
-        var scene = try Self.scene([
+        var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, "export function update(value) { return ; ) }")]),
             Self.layer(2, "B", ["alpha": Self.scripted(1, "export function update(value) { return 0.5; }")]),
         ])

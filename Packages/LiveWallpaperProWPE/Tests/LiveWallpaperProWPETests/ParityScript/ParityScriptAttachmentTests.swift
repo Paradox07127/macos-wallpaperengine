@@ -124,12 +124,7 @@ final class ParityScriptAttachmentTests: XCTestCase {
                                            WPEPuppetBone(index: 1, parentIndex: 0, rawMatrix: bone)],
                                    attachments: [WPEPuppetAttachment(name: "hand", boneIndex: 1, bindMatrix: hand)])
             puppet = WPEParityPuppetAnimator(model: model, layers: [])
-            let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
-            let baseClasses = try Data(contentsOf: fixture)
-            let assets = WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
-                path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-            })])
+            let assets = try ParityScriptTestScene.fixedAssets()
             engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
                 assets: assets, canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64)
             ))

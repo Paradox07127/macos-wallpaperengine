@@ -60,7 +60,6 @@ final class ParityTextPlannerTests: XCTestCase {
         let glyph = try XCTUnwrap(first.layout.mesh?.mono.glyphKeys.first)
         let initialPixels = try XCTUnwrap(planner.atlases[first.atlasKey]).mono.pixels
         var keys: Set<String> = [first.atlasKey]
-        var observations: [[String: Int]] = []
         for size: Float in [40, 48, 56, 64, 72, 80, 88, 96] {
             var changed = original
             changed.pointSize = size
@@ -72,11 +71,6 @@ final class ParityTextPlannerTests: XCTestCase {
             for key in keys.subtracting([first.atlasKey, planned.atlasKey]) {
                 XCTAssertEqual(planner.atlases[key]?.mono.entry(forKey: glyph)?.references, 0)
             }
-            let bytes = planner.atlases.values.reduce(0) { total, instance in
-                total + instance.mono.pixels.count + (instance.mono.companionPixels?.count ?? 0)
-                    + instance.colorGroups.values.reduce(0) { $0 + $1.pixels.count + ($1.companionPixels?.count ?? 0) }
-            }
-            observations.append(["pointSize": Int(size), "cpuAtlasGroups": keys.count, "logicalCPUPixelBytes": bytes])
         }
         let restored = try planner.plan(original, effectCount: 0)
         XCTAssertEqual(restored.layout, first.layout)
@@ -89,9 +83,6 @@ final class ParityTextPlannerTests: XCTestCase {
         XCTAssertNotNil(candidate.atlases[candidate.atlasKey])
         XCTAssertNil(planner.atlases[candidate.atlasKey], "Unaccepted preparation must not enter the active cache")
         XCTAssertEqual(planner.atlases[first.atlasKey]?.mono.entry(forKey: glyph)?.references, 2)
-        let receipt = try JSONSerialization.data(withJSONObject: observations, options: [.sortedKeys])
-        let receiptText = try XCTUnwrap(String(bytes: receipt, encoding: .utf8))
-        print("text atlas CPU-cache baseline: \(receiptText)")
     }
 
     func testReplanningSameAtlasReleasesOldGlyphsIncludingEmptyText() throws {

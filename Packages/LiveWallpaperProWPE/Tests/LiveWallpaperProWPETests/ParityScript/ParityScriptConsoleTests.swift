@@ -24,20 +24,11 @@ final class ParityScriptConsoleTests: XCTestCase {
         var state = WPEParitySceneState(document: document, hdr: false)
         var logs: [String] = []
         let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
-            assets: Self.assets(), canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64),
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64),
             log: { level, message in logs.append("\(level) \(message)") }
         ))
         try engine.start(state: &state)
         XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
         XCTAssertEqual(logs, ["0 a 1 [object Object]", "0 b true", "0 c null", "1 d undefined", "2 e 1,2"])
-    }
-
-    private static func assets() throws -> WPEParityProgramAssets {
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("Fixtures/ParityScript/baseclasses.js")
-        let baseClasses = try Data(contentsOf: fixture)
-        return WPEParityProgramAssets(sources: [.engine(.lookup(fixture.deletingLastPathComponent()) { path in
-            path == "scripts/jsclasses/baseclasses.js" ? baseClasses : nil
-        })])
     }
 }
