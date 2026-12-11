@@ -26,7 +26,7 @@ extension ScreenManager {
         let generation = bumpTransition(for: screen.id)
         let expected = screen.runtimeSession
         let attemptID: UUID?
-        if case .scene(let descriptor) = definition {
+        if case let .scene(descriptor) = definition {
             let current = wallpaperLoads.attempt(for: screen)
             // Rebuilding the scene that is already on screen (a property change) must not swap the detail page to the attempt views.
             let rebuildsRunningScene = screen.runtimeSession?.wallpaperType == .scene
@@ -49,7 +49,7 @@ extension ScreenManager {
         var effectiveCommitConfiguration = configuration
 
         switch definition {
-        case .html(let source, let htmlConfig):
+        case let .html(source, htmlConfig):
             let effectiveSource = ambientSessionBuilder.refreshingHTMLSource(
                 source,
                 onBookmarkRefresh: { [weak self] original, refreshed in
@@ -92,10 +92,10 @@ extension ScreenManager {
                 if let origin = configuration.wpeOrigin,
                    origin.sourceFolderBookmark == original,
                    let updated = configuration.replacingWPEOriginBookmark(
-                    workshopID: origin.workshopID,
-                    matching: original,
-                    with: refreshed
-                ) {
+                       workshopID: origin.workshopID,
+                       matching: original,
+                       with: refreshed
+                   ) {
                     effectiveCommitConfiguration = updated
                 } else if let updated = configuration.replacingHTMLBookmark(
                     matching: original,
@@ -120,7 +120,7 @@ extension ScreenManager {
                 _ = session.applyHTMLConfig(effectiveConfig)
             }
             Logger.notice("Preparing HTML wallpaper for screen \(screen.id) — \(LogPrivacyRedactor.sanitizedTitle(effectiveSource.displayName)) [leader=\(isLeader)]", category: .screenManager)
-        case .scene(let descriptor):
+        case let .scene(descriptor):
             #if !LITE_BUILD
             let runtimeOrigin: WPEOrigin? = if !descriptor.dependencyWorkshopIDs.isEmpty,
                                                let origin = configuration.wpeOrigin {
@@ -171,10 +171,10 @@ extension ScreenManager {
                let finalRuntimeOrigin,
                originalOrigin.sourceFolderBookmark != finalRuntimeOrigin.sourceFolderBookmark,
                let updated = configuration.replacingWPEOriginBookmark(
-                workshopID: originalOrigin.workshopID,
-                matching: originalOrigin.sourceFolderBookmark,
-                with: finalRuntimeOrigin.sourceFolderBookmark
-            ) {
+                   workshopID: originalOrigin.workshopID,
+                   matching: originalOrigin.sourceFolderBookmark,
+                   with: finalRuntimeOrigin.sourceFolderBookmark
+               ) {
                 effectiveCommitConfiguration = updated
             }
             sceneSession.frameRateController?.setFrameRateCeiling(

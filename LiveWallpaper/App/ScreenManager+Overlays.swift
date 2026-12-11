@@ -45,7 +45,7 @@ extension ScreenManager {
     private func scheduleMonitorOverlayReconcile() {
         Task { @MainActor [weak self] in
             guard let self, !self.isTerminating else { return }
-            self.reconcileMonitorOverlays()
+            reconcileMonitorOverlays()
         }
     }
 

@@ -4,8 +4,8 @@ import WebKit
 
 @MainActor
 final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
-
     // MARK: - Properties
+
     let webView: HTMLWebView
     private let folderHandler: FolderURLSchemeHandler
     private let bookmarkResolver: SecurityScopedBookmarkResolver
@@ -41,6 +41,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
     lazy var reloadScheduler = HTMLReloadScheduler { [weak self] in
         self?.reloadCurrentSource()
     }
+
     var isCleaningUp = false
     /// Matches `SceneWallpaperSession`'s absence dwell so both wallpaper kinds
     /// release at the same point in an absence.
@@ -54,6 +55,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
     var mediaPlaybackSuspended: Bool {
         mediaLifecycleState.desiredSuspended
     }
+
     /// Local `.file`/`.folder` read root; nil for remote/inline so navigation
     /// policy can deny `file://` from untrusted content.
     private var currentLocalReadAccessRoot: URL?
@@ -70,10 +72,10 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         view.layer?.backgroundColor = NSColor.clear.cgColor
         return view
     }()
+
     /// Drops stale `takeSnapshot` replies after a later resume/suspend flip.
     var snapshotGeneration: UInt64 = 0
-    /// `nonisolated(unsafe)`: only mutated from MainActor code, but deinit (released on an
-    /// arbitrary queue) also removes the observer, which Swift 6 can't prove safe.
+    /// Written only on MainActor; the nonisolated deinit reads it after the last reference is gone, so no write can overlap.
     nonisolated(unsafe) var thermalObserver: NSObjectProtocol?
     /// Set by the page calling `wallpaperRegisterAudioListener`; cleared on every navigation.
     var audioSpectrumListenerActive = false
@@ -113,11 +115,11 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
 
         let handler = FolderURLSchemeHandler()
         configuration.setURLSchemeHandler(handler, forURLScheme: FolderURLSchemeHandler.scheme)
-        self.folderHandler = handler
+        folderHandler = handler
         self.bookmarkResolver = bookmarkResolver
         self.onBookmarkRefresh = onBookmarkRefresh
-        self.currentDataStoreIsEphemeral = initialEphemeral
-        self.pendingEphemeral = initialEphemeral
+        currentDataStoreIsEphemeral = initialEphemeral
+        pendingEphemeral = initialEphemeral
 
         webView = HTMLWebView(frame: NSRect(origin: .zero, size: frameRect.size), configuration: configuration)
 
@@ -131,7 +133,8 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         startObservingThermalState()
     }
 
-    required init?(coder: NSCoder) {
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
@@ -446,9 +449,9 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
 
         let needsDocumentStartReload = previous != nil && (
             previous?.physicalPixelLayout != config.physicalPixelLayout
-            || previous?.cspEnforcementEnabled != config.cspEnforcementEnabled
-            || previous?.requiresNetworkIsolation != config.requiresNetworkIsolation
-            || previous?.aggressiveSuspend != config.aggressiveSuspend
+                || previous?.cspEnforcementEnabled != config.cspEnforcementEnabled
+                || previous?.requiresNetworkIsolation != config.requiresNetworkIsolation
+                || previous?.aggressiveSuspend != config.aggressiveSuspend
         )
         lastAppliedConfig = config
 
@@ -565,7 +568,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
                schema: schema,
                previousOverrides: previousProjectOverrides,
                overrides: currentProjectOverrides
-        ) {
+           ) {
             statements.append(script)
         }
 
@@ -654,7 +657,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
                 webView.loadFileURL(url, allowingReadAccessTo: readRoot),
                 generation: navigationGeneration
             )
-        case .folder(_, let indexFileName):
+        case let .folder(_, indexFileName):
             guard let folderURL = resolvedLocalURL else { return }
             activeSecurityScopedURL = folderURL
             currentLocalReadAccessRoot = folderURL
@@ -725,16 +728,16 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
                 guard !Task.isCancelled,
                       let self,
                       !self.isCleaningUp,
-                      self.packageBackingGeneration == packageGeneration,
-                      self.folderHandler.folderURL == folderURL else { return }
-                self.packageBackingTask = nil
-                self.folderHandler.setPackageBacking(backing)
-                self.navigationGenerationState.registerHostNavigation(
-                    self.webView.load(request),
+                      packageBackingGeneration == packageGeneration,
+                      folderHandler.folderURL == folderURL else { return }
+                packageBackingTask = nil
+                folderHandler.setPackageBacking(backing)
+                navigationGenerationState.registerHostNavigation(
+                    webView.load(request),
                     generation: navigationGeneration
                 )
             }
-        case .url(let url):
+        case let .url(url):
             guard HTMLWallpaperView.isAllowedRemoteURL(url) else { return }
             currentLocalReadAccessRoot = nil
             currentRemoteSourceOrigin = url
@@ -742,7 +745,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
                 webView.load(URLRequest(url: url)),
                 generation: navigationGeneration
             )
-        case .inline(let html):
+        case let .inline(html):
             currentLocalReadAccessRoot = nil
             currentRemoteSourceOrigin = nil
             navigationGenerationState.registerHostNavigation(
@@ -937,9 +940,9 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         guard let original = source.localBookmarkData else { return nil }
         let resolved: SecurityScopedBookmarkResolver.Resolved
         switch bookmarkResolver.resolve(original, target: .transient) {
-        case .success(let value):
+        case let .success(value):
             resolved = value
-        case .failure(let failure):
+        case let .failure(failure):
             Logger.warning(
                 "HTMLWallpaperView: bookmark resolution failed — \(failure.localizedDescription)",
                 category: .screenManager
@@ -949,8 +952,8 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         let effectiveSource: HTMLSource
         if resolved.didRefresh,
            let refreshed = source.replacingLocalBookmark(
-            matching: original,
-            with: resolved.bookmarkData
+               matching: original,
+               with: resolved.bookmarkData
            ) {
             effectiveSource = refreshed
             onBookmarkRefresh(original, resolved.bookmarkData)
@@ -964,7 +967,6 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         }
         return ResolvedLocalSource(source: effectiveSource, url: url)
     }
-
 }
 
 extension HTMLWallpaperView: WallpaperPerformanceConfigurable {}
@@ -975,7 +977,7 @@ extension HTMLWallpaperView: WallpaperResourceCleanable {}
 
 extension HTMLWallpaperView: WKNavigationDelegate {
     func webView(
-        _ webView: WKWebView,
+        _: WKWebView,
         didStartProvisionalNavigation navigation: WKNavigation!
     ) {
         navigationGenerationState.registerWebKitNavigationIfNeeded(
@@ -986,7 +988,7 @@ extension HTMLWallpaperView: WKNavigationDelegate {
 
     /// The old document (and its audio listener) is gone only once the new one commits; a
     /// provisional load that fails leaves the old page — and its pump — running.
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    func webView(_: WKWebView, didCommit _: WKNavigation!) {
         dropAudioSpectrumListeners()
     }
 
@@ -1015,7 +1017,7 @@ extension HTMLWallpaperView: WKNavigationDelegate {
             decisionHandler(.allow)
         case .cancel:
             decisionHandler(.cancel)
-        case .openExternally(let url):
+        case let .openExternally(url):
             NSWorkspace.shared.open(url)
             decisionHandler(.cancel)
         }
@@ -1173,12 +1175,12 @@ extension HTMLWallpaperView: WKNavigationDelegate {
         }
         reportError(
             .webNavigationFailed(
-            webView.url ?? Self.aboutBlank,
-            code: nil,
-            description: String(
-                localized: "The web renderer process crashed repeatedly.",
-                bundle: .appLanguage, comment: "Runtime error detail shown when an HTML wallpaper's WebKit content process keeps crashing and the retry budget is exhausted."
-            )
+                webView.url ?? Self.aboutBlank,
+                code: nil,
+                description: String(
+                    localized: "The web renderer process crashed repeatedly.",
+                    bundle: .appLanguage, comment: "Runtime error detail shown when an HTML wallpaper's WebKit content process keeps crashing and the retry budget is exhausted."
+                )
             ),
             cause: WebFailureCause.rendererCrashed()
         )
@@ -1213,23 +1215,23 @@ extension HTMLWallpaperView: WKNavigationDelegate {
 // MARK: - WKUIDelegate
 
 extension HTMLWallpaperView: WKUIDelegate {
-    // Wallpapers never need camera, microphone, or website geolocation access.
-    // Omitting the media callback makes WebKit fall back to a permission prompt.
     func webView(
-        _ webView: WKWebView,
-        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
-        initiatedByFrame frame: WKFrameInfo,
-        type: WKMediaCaptureType,
+        _: WKWebView,
+        requestMediaCapturePermissionFor _: WKSecurityOrigin,
+        initiatedByFrame _: WKFrameInfo,
+        type _: WKMediaCaptureType,
         decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
     ) {
+        // Wallpapers never need camera, microphone, or website geolocation access.
+        // Omitting the media callback makes WebKit fall back to a permission prompt.
         decisionHandler(.deny)
     }
 
     @available(macOS 27.0, *)
     func webView(
-        _ webView: WKWebView,
-        requestGeolocationPermissionFor origin: WKSecurityOrigin,
-        initiatedByFrame frame: WKFrameInfo,
+        _: WKWebView,
+        requestGeolocationPermissionFor _: WKSecurityOrigin,
+        initiatedByFrame _: WKFrameInfo,
         decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
     ) {
         decisionHandler(.deny)
@@ -1237,10 +1239,10 @@ extension HTMLWallpaperView: WKUIDelegate {
 
     /// `window.open` has no user-gesture guarantee — always refuse.
     func webView(
-        _ webView: WKWebView,
-        createWebViewWith configuration: WKWebViewConfiguration,
+        _: WKWebView,
+        createWebViewWith _: WKWebViewConfiguration,
         for navigationAction: WKNavigationAction,
-        windowFeatures: WKWindowFeatures
+        windowFeatures _: WKWindowFeatures
     ) -> WKWebView? {
         // scheme+host only — full URLs may carry tokens into persistent logs.
         let target = navigationAction.request.url

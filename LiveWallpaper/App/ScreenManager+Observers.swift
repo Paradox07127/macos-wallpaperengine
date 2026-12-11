@@ -1,8 +1,8 @@
-import SwiftUI
 import Combine
 import LiveWallpaperCore
 import Observation
 import QuartzCore
+import SwiftUI
 
 extension ScreenManager {
     func setupPowerMonitoring() {
@@ -11,11 +11,11 @@ extension ScreenManager {
                 self?.handlePowerStateChange()
             }
             .store(in: &cleanupTasks)
-        
+
         _ = powerMonitor.currentPowerSource
         handlePowerStateChange()
     }
-    
+
     func setupScreenObservers() {
         // Without a launch baseline the first parameter change cannot tell a refresh-rate change apart from a new display.
         lastScreenSignatures = ScreenConfigurationSignature.currentLayout()
@@ -44,7 +44,7 @@ extension ScreenManager {
                     "Thermal state changed to \(ProcessInfo.processInfo.thermalState); refreshing wallpaper performance policy",
                     category: .powerMonitor
                 )
-                self.refreshPerformancePolicyForAllScreens()
+                refreshPerformancePolicyForAllScreens()
             }
             .store(in: &cleanupTasks)
 
@@ -56,7 +56,7 @@ extension ScreenManager {
                     "Power state changed (Low Power Mode: \(ProcessInfo.processInfo.isLowPowerModeEnabled)); refreshing wallpaper performance policy",
                     category: .powerMonitor
                 )
-                self.refreshPerformancePolicyForAllScreens()
+                refreshPerformancePolicyForAllScreens()
             }
             .store(in: &cleanupTasks)
 
@@ -64,7 +64,7 @@ extension ScreenManager {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 guard let self else { return }
-                self.refreshPerformancePolicyForAllScreens()
+                refreshPerformancePolicyForAllScreens()
             }
             .store(in: &cleanupTasks)
 
@@ -74,10 +74,10 @@ extension ScreenManager {
         )
         .receive(on: DispatchQueue.main)
         .sink { [weak self] _ in
-            guard let self else { return }
-            guard SettingsManager.shared.loadGlobalSettings()
-                .applicationPerformanceRules.contains(where: { $0.trigger == .running }) else { return }
-            self.refreshPerformancePolicyForAllScreens()
+            guard let self,
+                  SettingsManager.shared.loadGlobalSettings()
+                      .applicationPerformanceRules.contains(where: { $0.trigger == .running }) else { return }
+            refreshPerformancePolicyForAllScreens()
         }
         .store(in: &cleanupTasks)
 
@@ -196,13 +196,13 @@ extension ScreenManager {
                     try? await Task.sleep(for: interval)
                     guard let self, !Task.isCancelled, !self.isTerminating else { return }
                     // Revalidation can clear the absence from inside the refresh (it bypasses setUserAbsence), so the timer must clean up after itself or it can never restart.
-                    guard self.isUserAbsent else {
-                        self.absenceRevalidationTimer = nil
+                    guard isUserAbsent else {
+                        absenceRevalidationTimer = nil
                         return
                     }
-                    self.refreshPerformancePolicyForAllScreens()
-                    if !self.isUserAbsent {
-                        self.absenceRevalidationTimer = nil
+                    refreshPerformancePolicyForAllScreens()
+                    if !isUserAbsent {
+                        absenceRevalidationTimer = nil
                         return
                     }
                 }
@@ -274,7 +274,7 @@ extension ScreenManager {
         current: [CGDirectDisplayID: ScreenConfigurationSignature] = ScreenConfigurationSignature.currentLayout()
     ) {
         guard !isTerminating else { return }
-        if current == lastScreenSignatures && !screens.isEmpty {
+        if current == lastScreenSignatures, !screens.isEmpty {
             Logger.debug("Screen parameters unchanged — skipping refresh", category: .screenManager)
             return
         }
@@ -306,12 +306,11 @@ extension ScreenManager {
         Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(100))
             guard let self, !self.isTerminating else { return }
-            self.updateAllWindowFrames()
+            updateAllWindowFrames()
             try? await Task.sleep(for: .milliseconds(500))
-            guard !self.isTerminating else { return }
-            self.updateAllWindowFrames()
+            guard !isTerminating else { return }
+            updateAllWindowFrames()
         }
-
     }
 
     func updateAllWindowFrames() {
@@ -330,7 +329,7 @@ extension ScreenManager {
         playbackCoordinator.refreshVideoAudioLeadership()
         reconcileMonitorOverlays()
     }
-    
+
     func setupFullScreenDetection() {
         observeFullScreenChanges()
         fullScreenDetector.checkNow()
@@ -351,9 +350,9 @@ extension ScreenManager {
             Task { @MainActor [weak self] in
                 guard let self,
                       !self.isTerminating,
-                      self.fullScreenTrackingGeneration == generation else { return }
-                self.handleFullScreenChange()
-                self.observeFullScreenChanges()
+                      fullScreenTrackingGeneration == generation else { return }
+                handleFullScreenChange()
+                observeFullScreenChanges()
             }
         }
     }
@@ -521,9 +520,9 @@ extension ScreenManager {
         )
     }
 
-    // Only scene renderers consume the throttle tier (`applyAdaptiveFrameRate`); video and
-    // HTML have no frame-rate knob, so for them it must fall back to suspend.
     static func respondsToThermalThrottle(_ session: (any WallpaperRuntimeSession)?) -> Bool {
+        // Only scene renderers consume the throttle tier (`applyAdaptiveFrameRate`); video and
+        // HTML have no frame-rate knob, so for them it must fall back to suspend.
         !(session is VideoWallpaperSession
             || (session as? AmbientWallpaperSession)?.wallpaperType == .html)
     }
@@ -623,7 +622,7 @@ extension ScreenManager {
             effectsCoordinator.applyCapturePolicyToEnvironmentOverlays(sharing)
         }
     }
-    
+
     private func handleSystemSleep() {
         Logger.info("System sleep detected", category: .lifecycle)
         setUserAbsence(.systemSleep, present: true)
@@ -637,9 +636,7 @@ extension ScreenManager {
     }
 
     func captureDesktopSnapshotsForLockIfNeeded() {
-        guard featureCatalog.isEnabled(.lockScreenSnapshots) else { return }
-        guard !isTerminating else { return }
-        guard userPresenceProbe.screenLockState() == .unlocked else { return }
+        guard featureCatalog.isEnabled(.lockScreenSnapshots), !isTerminating, userPresenceProbe.screenLockState() == .unlocked else { return }
         let globalSettings = SettingsManager.shared.loadGlobalSettings()
         guard globalSettings.preservePlaybackOnLock else { return }
 
@@ -649,18 +646,17 @@ extension ScreenManager {
         }
 
         for screen in screens {
-            guard native?.ownsDisplay(screen.id, now: Date()) != true else { continue }
-            guard let config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint),
+            guard native?.ownsDisplay(screen.id, now: Date()) != true,
+                  let config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint),
                   LockScreenSnapshotCoordinator.shouldCapture(
-                    globallyEnabled: wallpapersGloballyEnabled,
-                    userPaused: !(screen.playbackController?.userIntendsToPlay ?? true),
-                    suspended: !(suspendReasonsByScreen[screen.id] ?? []).isEmpty,
-                    userAbsent: isUserAbsent,
-                    wallpaperType: config.wallpaperType,
-                    setAsLockScreen: config.setAsLockScreen
+                      globallyEnabled: wallpapersGloballyEnabled,
+                      userPaused: !(screen.playbackController?.userIntendsToPlay ?? true),
+                      suspended: !(suspendReasonsByScreen[screen.id] ?? []).isEmpty,
+                      userAbsent: isUserAbsent,
+                      wallpaperType: config.wallpaperType,
+                      setAsLockScreen: config.setAsLockScreen
                   ) else { continue }
             Task { await extractLockScreenFrame(for: screen) }
         }
     }
-    
 }

@@ -1,7 +1,7 @@
-import SwiftUI
 import Combine
 import LiveWallpaperCore
 import Observation
+import SwiftUI
 
 enum WallpaperSessionRestoreIntent: Equatable {
     /// Restore persisted config; tear down live session if it cannot describe a runtime.
@@ -42,7 +42,6 @@ extension ScreenManager {
                 Logger.info("Cleaning up removed screen \(screenID)", category: .screenManager)
                 releaseRuntimeSession(screen)
             }
-
         }
 
         // A recycled/repurposed CGDirectDisplayID (same ID, different physical panel) reports a new displayFingerprint.
@@ -238,7 +237,6 @@ extension ScreenManager {
         }
         notifyWallpaperSessionChanged()
     }
-    
 
     func pruneInvalidConfigurationsIfNeeded() {
         guard !isTerminating else { return }
@@ -246,8 +244,7 @@ extension ScreenManager {
     }
 
     func loadConfigurationForScreen(_ screen: Screen) {
-        guard !isTerminating else { return }
-        guard let config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint) else { return }
+        guard !isTerminating, let config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint) else { return }
         primeBookmarkDisplayNames(from: config)
         restoreWallpaperSession(for: screen, configuration: config, preservingState: false)
     }
@@ -306,7 +303,7 @@ extension ScreenManager {
                 beforeCommit: beforeCommit
             )
             return nil
-        case .html(let source, let htmlConfig):
+        case let .html(source, htmlConfig):
             return activateAmbientWallpaper(
                 .html(source, htmlConfig),
                 for: screen,
@@ -314,7 +311,7 @@ extension ScreenManager {
                 beforeCommit: beforeCommit,
                 completion: sceneCompletion
             )
-        case .scene(let descriptor):
+        case let .scene(descriptor):
             return activateAmbientWallpaper(
                 .scene(descriptor),
                 for: screen,
@@ -339,13 +336,12 @@ extension ScreenManager {
             intent: .proposal,
             beforeCommit: { [weak self] in
                 guard let self else { return false }
-                self.saveConfiguration(configuration)
+                saveConfiguration(configuration)
                 onCommit()
                 return true
             }
         )
     }
-
 
     func saveConfiguration(_ configuration: ScreenConfiguration) {
         guard !isTerminating else { return }
@@ -383,8 +379,8 @@ extension ScreenManager {
     }
 
     func updateVideoDisplayMode(_ mode: VideoDisplayMode, for screen: Screen) {
-        guard !isTerminating else { return }
-        guard var sourceConfiguration = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint),
+        guard !isTerminating,
+              var sourceConfiguration = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint),
               sourceConfiguration.wallpaperType == .video,
               sourceConfiguration.hasConfiguredVideoSource else { return }
 
@@ -462,7 +458,7 @@ extension ScreenManager {
         guard !isTerminating else { return }
         playbackCoordinator.applyFrameRateLimit(frameRateLimit, to: screen)
     }
-    
+
     func getConfiguration(for screen: Screen) -> ScreenConfiguration? {
         // The store is not observable; this read is what invalidates callers when the configuration commits.
         _ = screen.configurationRevision
@@ -511,7 +507,7 @@ extension ScreenManager {
         config = Self.resettingDisplayControls(config)
         config.savedHTMLConfig = Self.resetHTMLConfig(keepingOriginOf: config.savedHTMLConfig)
         config.resetSavedHTMLPlayback(to: displayDefaults, createIfMissing: true)
-        if case .html(let source, let current) = config.activeWallpaper {
+        if case let .html(source, current) = config.activeWallpaper {
             config.activeWallpaper = .html(source: source, config: Self.resetHTMLConfig(keepingOriginOf: current))
             config.resetPlayback(to: displayDefaults)
         }
@@ -583,7 +579,7 @@ extension ScreenManager {
         }
         Logger.info("\(logPrefix): copied configuration from screen \(source.id) → \(target.id)", category: .screenManager)
     }
-    
+
     func reloadAllScreens() {
         guard !isTerminating else { return }
         Logger.notice("Reloading all screens", category: .screenManager)

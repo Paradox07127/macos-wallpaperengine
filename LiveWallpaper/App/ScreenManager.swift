@@ -1,7 +1,7 @@
-import SwiftUI
 import Combine
 import LiveWallpaperCore
 import Observation
+import SwiftUI
 
 @MainActor @Observable
 final class ScreenManager {
@@ -69,6 +69,7 @@ final class ScreenManager {
         case systemSleep
         case sessionInactive
     }
+
     /// Reasons the user is not watching the desktop.
     @ObservationIgnored var userAbsenceReasons: Set<UserAbsenceReason> = []
     @ObservationIgnored let userPresenceProbe: any UserPresenceProbing
@@ -121,6 +122,7 @@ final class ScreenManager {
         userPauseState.loadGlobalSettings().pausedDisplayKeys
             .contains(Self.userPauseKey(screenID: screenID, fingerprint: fingerprint))
     }
+
     var isUnderMemoryPressure: Bool { memoryPressureLevel != .normal }
     @ObservationIgnored lazy var playbackCoordinator = PlaybackCoordinator(
         configurationStore: configurationStore,
@@ -134,33 +136,33 @@ final class ScreenManager {
         },
         prepareVideoEffects: { [weak self] player, screen, config in
             guard let self else { return false }
-            return await self.effectsCoordinator.prepareVideoEffects(
+            return await effectsCoordinator.prepareVideoEffects(
                 for: player,
                 screen: screen,
                 config: config
             )
         },
         effectsWorkRevision: { [weak self] screenID, player in
-            guard let self, self.effectsCoordinatorWasInitialized else {
+            guard let self, effectsCoordinatorWasInitialized else {
                 return nil
             }
-            return self.effectsCoordinator.workRevision(
+            return effectsCoordinator.workRevision(
                 for: screenID,
                 player: player
             )
         },
         effectsWorkIsActive: { [weak self] screenID, player in
-            guard let self, self.effectsCoordinatorWasInitialized else {
+            guard let self, effectsCoordinatorWasInitialized else {
                 return false
             }
-            return self.effectsCoordinator.hasActiveWork(
+            return effectsCoordinator.hasActiveWork(
                 for: screenID,
                 player: player
             )
         },
         retireVideoEffectsWork: { [weak self] screenID, player in
-            guard let self, self.effectsCoordinatorWasInitialized else { return }
-            self.effectsCoordinator.retireWork(
+            guard let self, effectsCoordinatorWasInitialized else { return }
+            effectsCoordinator.retireWork(
                 for: screenID,
                 player: player
             )
@@ -198,7 +200,7 @@ final class ScreenManager {
         },
         isRuntimeInstallationAllowed: { [weak self] in
             guard let self else { return false }
-            return !self.isTerminating
+            return !isTerminating
         },
         claimOpening: { [weak self] id in
             self?.openingBatch?.claim(id)
@@ -235,7 +237,7 @@ final class ScreenManager {
         },
         isLifecycleActive: { [weak self] in
             guard let self else { return false }
-            return !self.isTerminating
+            return !isTerminating
         }
     )
     #endif
@@ -244,9 +246,9 @@ final class ScreenManager {
         bookmarkDisplayNameCache: bookmarkDisplayNameCache,
         releaseRuntimeSession: { [weak self] screenID in
             guard let self,
-                  let screen = self.screens.first(where: { $0.id == screenID }) else { return }
+                  let screen = screens.first(where: { $0.id == screenID }) else { return }
             Logger.warning("Removing invalid resource configuration for screen \(screenID)", category: .settings)
-            self.releaseRuntimeSession(screen)
+            releaseRuntimeSession(screen)
         },
         notifyWallpaperSessionChanged: { [weak self] in
             self?.notifyWallpaperSessionChanged()
@@ -262,6 +264,7 @@ final class ScreenManager {
     @ObservationIgnored var transitionRegistry: PlaybackTransitionRegistry {
         playbackCoordinator.transition
     }
+
     @ObservationIgnored lazy var automationOrchestrator = WallpaperAutomationOrchestrator(
         configurationStore: configurationStore,
         automationCoordinator: automationCoordinator,
@@ -285,7 +288,7 @@ final class ScreenManager {
         },
         prepareAutomation: { [weak self] screen, config, source, intended in
             guard let self else { return .cancelled }
-            return await self.prepareAutomationWallpaper(config, for: screen, source: source, isStillIntended: intended)
+            return await prepareAutomationWallpaper(config, for: screen, source: source, isStillIntended: intended)
         },
         automationAllowed: { [weak self] in
             self?.wallpapersGloballyEnabled == true && self?.isTerminating == false
@@ -321,7 +324,7 @@ final class ScreenManager {
         originReconciler: originReconciler,
         prepareSource: { [weak self] source, bookmarkID, wpeOrigin in
             guard let self else { return source }
-            return self.ambientSessionBuilder.refreshingHTMLSource(
+            return ambientSessionBuilder.refreshingHTMLSource(
                 source,
                 onBookmarkRefresh: { [weak self] original, refreshed in
                     self?.persistRuntimeHTMLBookmarkRefresh(
@@ -359,7 +362,7 @@ final class ScreenManager {
             },
             isScreenSuspended: { [weak self] screenID in
                 guard let self else { return true }
-                return !(self.suspendReasonsByScreen[screenID] ?? []).isEmpty
+                return !(suspendReasonsByScreen[screenID] ?? []).isEmpty
             },
             weatherWidgetPlaced: { [weak self] in
                 self?.hasEnabledWeatherWidget ?? false
@@ -369,6 +372,7 @@ final class ScreenManager {
             }
         )
     }()
+
     var weatherService: WeatherReactiveService {
         let coordinator = effectsCoordinator
         // Ignore mutations while AppKit is terminating (SwiftUI may still reevaluate).
@@ -377,9 +381,11 @@ final class ScreenManager {
         }
         return coordinator.weatherService
     }
+
     @ObservationIgnored lazy var lockScreenSnapshotCoordinator = LockScreenSnapshotCoordinator { [weak self] in
         self?.captureDesktopSnapshotsForLockIfNeeded()
     }
+
     /// Bumped each time `observeFullScreenChanges()` registers a new observer.
     @ObservationIgnored var fullScreenTrackingGeneration: UInt64 = 0
     /// Per-display latch for the *occlusion* arm of the adaptive frame-rate throttle so the policy can apply hysteresis (avoids flapping as window coverage hovers near the enter/exit thresholds).
@@ -394,6 +400,7 @@ final class ScreenManager {
     #endif
 
     // MARK: - Initialization
+
     init(startupOptions: ScreenManagerStartupOptions) {
         configurationStore = startupOptions.configurationStore ?? WallpaperConfigurationStore()
         userPauseState = startupOptions.userPauseState ?? SettingsManager.shared
@@ -436,8 +443,8 @@ final class ScreenManager {
                     self?.syncSystemWallpaperSelection()
                 }
                 self?.automationOrchestrator.refreshMonitoringIfActive()
-                guard let self, self.effectsCoordinatorWasInitialized else { return }
-                self.effectsCoordinator.reconcileEnvironmentOverlays()
+                guard let self, effectsCoordinatorWasInitialized else { return }
+                effectsCoordinator.reconcileEnvironmentOverlays()
             }
             .store(in: &cleanupTasks)
 
@@ -472,6 +479,7 @@ final class ScreenManager {
     }
 
     // MARK: - Public Interface
+
     func reloadWallpaperForScreen(_ screen: Screen) {
         guard !isTerminating else { return }
         Logger.info("Manually reloading wallpaper for screen \(screen.id)", category: .screenManager)
@@ -485,7 +493,7 @@ final class ScreenManager {
         // Keep live session until replacement reaches first-frame readiness.
         restoreWallpaperSession(for: screen, configuration: configuration, preservingState: false)
     }
-    
+
     // MARK: - Helper Methods
 
     @ObservationIgnored var refreshRateCache: [CGDirectDisplayID: Int] = [:]
@@ -501,5 +509,4 @@ final class ScreenManager {
         refreshRateCache[screenID] = rate
         return rate
     }
-    
 }

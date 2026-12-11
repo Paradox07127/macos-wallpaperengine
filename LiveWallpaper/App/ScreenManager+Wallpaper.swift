@@ -1,7 +1,7 @@
-import SwiftUI
 import Combine
 import LiveWallpaperCore
 import Observation
+import SwiftUI
 
 #if !LITE_BUILD
 import LiveWallpaperProWPE
@@ -62,8 +62,8 @@ extension ScreenManager {
             intent: .proposal,
             beforeCommit: { [weak self] in
                 guard let self else { return false }
-                self.saveConfiguration(configuration)
-                self.persistUserPause(false, for: screen)
+                saveConfiguration(configuration)
+                persistUserPause(false, for: screen)
                 return true
             },
             sceneCompletion: completion
@@ -184,11 +184,11 @@ extension ScreenManager {
             guard let self, let screen, !self.isTerminating else { return }
             // Transactional scene rebuild so a failed reload keeps the last frame.
             if screen.runtimeSession?.wallpaperType == .scene,
-               let configuration = self.configurationStore.get(
+               let configuration = configurationStore.get(
                    for: screen.id,
                    fingerprint: screen.displayFingerprint
                ) {
-                self.restoreWallpaperSession(
+                restoreWallpaperSession(
                     for: screen,
                     configuration: configuration,
                     preservingState: false
@@ -196,8 +196,8 @@ extension ScreenManager {
                 return
             }
             await screen.runtimeSession?.retry()
-            guard !self.isTerminating else { return }
-            self.commitWallpaperSessionState()
+            guard !isTerminating else { return }
+            commitWallpaperSessionState()
         }
     }
 
@@ -215,7 +215,7 @@ extension ScreenManager {
             session.onRuntimeErrorChange = { [weak self, weak session] in
                 notify()
                 guard let self, let session else { return }
-                self.captureActiveSceneFailure(session)
+                captureActiveSceneFailure(session)
             }
             // A static scene reports idle after load: re-fold the App Nap
             // assertion on the renderer's own transitions, not only on policy events.
@@ -248,7 +248,7 @@ extension ScreenManager {
     func currentVideoDisplayName(for screen: Screen) -> String? {
         guard let config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint) else { return nil }
         let cursor = config.playlistCursorIndex ?? 0
-        let combined = [config.savedVideoBookmarkData].compactMap { $0 } + (config.playlistBookmarks ?? [])
+        let combined = [config.savedVideoBookmarkData].compactMap(\.self) + (config.playlistBookmarks ?? [])
         guard cursor < combined.count else {
             return config.savedVideoBookmarkData.flatMap { bookmarkDisplayName(for: $0) }
         }
@@ -440,12 +440,12 @@ extension ScreenManager {
         // panels down when it is off.
         reconcileMonitorOverlays()
     }
-    
+
     // MARK: - On-lock Desktop Picture Capture
 
     func updateSetAsDesktopPicture(_ enabled: Bool, for screen: Screen) {
-        guard !isTerminating else { return }
-        guard var config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint),
+        guard !isTerminating,
+              var config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint),
               config.setAsLockScreen != enabled else { return }
         config.setAsLockScreen = enabled
         saveConfiguration(config)
@@ -460,8 +460,7 @@ extension ScreenManager {
     /// shows a confirmation and needs it to be true.
     @discardableResult
     func extractLockScreenFrame(for screen: Screen) async -> DesktopPictureFrameExtractor.Outcome {
-        guard !isTerminating else { return .noFrameAvailable }
-        guard let player = screen.videoPlayer?.player else { return .noFrameAvailable }
+        guard !isTerminating, let player = screen.videoPlayer?.player else { return .noFrameAvailable }
 
         let outcome = await DesktopPictureFrameExtractor.applyCurrentFrame(
             from: player,
@@ -553,8 +552,8 @@ extension ScreenManager {
     func reloadHTMLWallpapers(servedFrom origin: TrustedHTMLOrigin) {
         for screen in screens {
             guard let configuration = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint),
-                  case .html(let source, let config) = configuration.activeWallpaper,
-                  case .url(let url) = source,
+                  case let .html(source, config) = configuration.activeWallpaper,
+                  case let .url(url) = source,
                   TrustedHTMLOrigin(url: url) == origin else { continue }
             // A replacement that fails to load keeps the live page, so scripts that just lost trust stop here.
             if config.allowJavaScript,
@@ -565,7 +564,7 @@ extension ScreenManager {
             // A pick of other content still preparing here is left to commit: its commit re-checks trust, and a rebuild would cancel it.
             // Checked after the teardown, which has already cancelled any preparation on this display.
             if let preparing = transitionRegistry.runtimePreparation(for: screen.id) {
-                let preparesOrigin = if case .html(.url(let preparingURL), _) = preparing.proposedConfiguration?.activeWallpaper {
+                let preparesOrigin = if case let .html(.url(preparingURL), _) = preparing.proposedConfiguration?.activeWallpaper {
                     TrustedHTMLOrigin(url: preparingURL) == origin
                 } else {
                     false

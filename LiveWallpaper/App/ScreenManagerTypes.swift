@@ -28,7 +28,7 @@ struct WallpaperSessionSummaryCache: Equatable {
 
 struct WallpaperSessionState: Equatable {
     var version: UInt64 = 0
-    var summaryCache: WallpaperSessionSummaryCache = WallpaperSessionSummaryCache()
+    var summaryCache: WallpaperSessionSummaryCache = .init()
     var isAnyPlaying: Bool = false
 }
 
@@ -36,10 +36,10 @@ struct ScreenManagerStartupOptions: Equatable {
     var restoreSavedWallpapers: Bool = true
     var startAutomation: Bool = true
     var playsOpening: Bool = false
-    var powerMonitor: (any PowerMonitoring)? = nil
-    var fullScreenDetector: (any FullScreenDetecting)? = nil
-    var playableVideoLoader: (any PlayableVideoLoading)? = nil
-    var displayRegistry: (any DisplayRegistering)? = nil
+    var powerMonitor: (any PowerMonitoring)?
+    var fullScreenDetector: (any FullScreenDetecting)?
+    var playableVideoLoader: (any PlayableVideoLoading)?
+    var displayRegistry: (any DisplayRegistering)?
     /// Tests/previews remain inert unless they explicitly inject a watcher. The
     /// production app startup plan supplies the single app-lifetime authority.
     var memoryPressureWatcher: any MemoryPressureWatching = InactiveMemoryPressureWatcher.shared

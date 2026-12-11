@@ -18,9 +18,9 @@ extension ScreenManager {
             if let origin = configuration.wpeOrigin,
                origin.sourceFolderBookmark == original,
                let updated = configuration.replacingWPEOriginBookmark(
-                workshopID: origin.workshopID,
-                matching: original,
-                with: refreshed
+                   workshopID: origin.workshopID,
+                   matching: original,
+                   with: refreshed
                ) {
                 saveConfiguration(updated)
                 wpeWorkshopIDs.insert(origin.workshopID)

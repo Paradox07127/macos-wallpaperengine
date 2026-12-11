@@ -1,7 +1,7 @@
-import SwiftUI
 import Combine
 import LiveWallpaperCore
 import Observation
+import SwiftUI
 
 extension ScreenManager {
     #if !LITE_BUILD
@@ -23,7 +23,7 @@ extension ScreenManager {
             if !preservingUserPause { self?.persistUserPause(false, for: screen) }
         }
         if wallpaperLoads.attempt(for: screen)?.id == id, wallpaperLoads.attempt(for: screen)?.phase == .importing {
-            if case .rejected(let reason) = outcome {
+            if case let .rejected(reason) = outcome {
                 failWallpaperAttempt(id, for: screen, cause: WallpaperFailureCause(code: "import.rejected", reason: reason, canRetry: false), stage: .importing)
             } else { wallpaperLoads.clear(for: screen, matching: id) }
         }
@@ -82,6 +82,7 @@ extension ScreenManager {
         }
         return true
     }
+
     private func clearActiveWPEWallpaper(
         matchingOrigin: (WPEOrigin) -> Bool,
         matchingScene: (SceneDescriptor) -> Bool
@@ -93,11 +94,10 @@ extension ScreenManager {
                     beginExplicitWallpaperSelection(for: screen)
                 }
                 guard let config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint) else { continue }
-                let matchesScene: Bool
-                if case .scene(let descriptor) = config.activeWallpaper {
-                    matchesScene = matchingScene(descriptor)
+                let matchesScene: Bool = if case let .scene(descriptor) = config.activeWallpaper {
+                    matchingScene(descriptor)
                 } else {
-                    matchesScene = false
+                    false
                 }
                 guard matchesScene || config.wpeOrigin.map(matchingOrigin) == true else { continue }
                 clearWallpaperOfType(config.activeWallpaper.wallpaperType, for: screen) { entry in
