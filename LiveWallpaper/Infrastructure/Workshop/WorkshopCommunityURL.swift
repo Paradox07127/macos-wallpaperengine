@@ -1,7 +1,6 @@
 #if !LITE_BUILD
 import Foundation
 
-/// Steam Community pages the detail inspector links out to. Shapes are the detail page's own anchors (see WorkshopCommunityURLTests).
 enum WorkshopCommunityURL {
     private static let host = "steamcommunity.com"
 

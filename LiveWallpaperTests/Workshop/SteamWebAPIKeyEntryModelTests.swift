@@ -23,7 +23,7 @@ struct SteamWebAPIKeyEntryModelTests {
         let model = SteamWebAPIKeyEntryModel(
             dependencies: .init(
                 validationDelayNanoseconds: 0,
-                validateAPIKey: { _ in true },
+                validateAPIKey: { _ in },
                 saveAPIKey: { try await probe.save($0) },
                 deleteAPIKey: {},
                 refreshAPIKeyStatus: {}
@@ -53,7 +53,7 @@ struct SteamWebAPIKeyEntryModelTests {
         let model = SteamWebAPIKeyEntryModel(
             dependencies: .init(
                 validationDelayNanoseconds: 0,
-                validateAPIKey: { _ in true },
+                validateAPIKey: { _ in },
                 saveAPIKey: { _ in
                     try await Task.sleep(nanoseconds: 50_000_000)
                     throw ExpectedFailure()

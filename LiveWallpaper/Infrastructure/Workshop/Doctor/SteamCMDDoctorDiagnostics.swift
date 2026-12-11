@@ -152,17 +152,10 @@ extension SteamCMDDoctorService {
     }
 
     private func sanitizeForExport(_ value: String?) -> String {
-        guard var output = value, !output.isEmpty else { return "" }
+        guard let value, !value.isEmpty else { return "" }
         let paths = [workdirDisplayPath, binaryDisplayPath, lastAutoDetectDiagnosis?.canonicalPath].compactMap(\.self)
             + (lastAutoDetectDiagnosis?.rejectedExistingPaths ?? [])
-        for path in paths.sorted(by: { $0.count > $1.count }) where !path.isEmpty {
-            output = output.replacingOccurrences(of: path, with: "<path>")
-        }
-        output = WorkshopDiagnosticRedactor.redact(output)
-        if let username, !username.isEmpty {
-            output = output.replacingOccurrences(of: username, with: "<steam_username>")
-        }
-        return output
+        return redact(value, paths: paths, placeholder: "<path>")
     }
 }
 #endif

@@ -305,7 +305,7 @@ struct EditDeskRoot: View {
                 ),
                 undo: undo
             ),
-            confirmReadiness: { await doctor.autoConfirmDownloadReadinessIfNeeded() },
+            confirmReadiness: { await doctor.autoConfigureIfNeeded() },
             ingestDownloads: { await WorkshopFolderImportCoordinator.shared.ingestExistingDownloads(using: doctor) }
         )
     }

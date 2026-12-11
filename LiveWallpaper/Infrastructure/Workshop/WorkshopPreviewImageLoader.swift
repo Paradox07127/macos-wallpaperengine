@@ -10,8 +10,7 @@ final class WorkshopPreviewImageLoader {
 
     static let shared = WorkshopPreviewImageLoader()
 
-    /// Sync with WorkshopAnimatedGIF.maxBytes.
-    nonisolated static let maxBytes = 32 * 1024 * 1024
+    nonisolated static let maxBytes = WorkshopAnimatedGIF.maxBytes
     /// Tile poster long-edge 800px: 16:9 -> 800x450x4 approx 1.44 MB; 48 MB approx 33 posters so the cost limit binds for tiles.
     nonisolated static let cacheCountLimit = 40
     nonisolated static let cacheCostLimit = 48 * 1024 * 1024

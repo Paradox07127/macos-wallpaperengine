@@ -1,6 +1,5 @@
 #if !LITE_BUILD
 import AppKit
-import Combine
 import Foundation
 import Observation
 
@@ -19,10 +18,7 @@ final class WorkshopPasteQueueModel {
         /// URL to open in Steam, regardless of fetch outcome — constructed
         /// from the validated id alone.
         var steamURL: URL? {
-            if let id = publishedFileID {
-                return URL(string: "https://steamcommunity.com/sharedfiles/filedetails/?id=\(id)")
-            }
-            return nil
+            publishedFileID.map { WorkshopCommunityURL.item(itemID: $0) }
         }
     }
 

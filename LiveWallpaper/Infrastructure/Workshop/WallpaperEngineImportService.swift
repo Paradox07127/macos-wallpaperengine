@@ -188,15 +188,8 @@ final class WallpaperEngineImportService {
         let components = canonical.split(separator: "/", omittingEmptySubsequences: true)
         guard let id = components.last,
               UInt64(id) != nil,
-              components.count >= 5 else {
-            return .userLocal
-        }
-        let tail = components.suffix(5)
-        let tailArray = Array(tail)
-        guard tailArray[0] == "steamapps",
-              tailArray[1] == "workshop",
-              tailArray[2] == "content",
-              tailArray[3] == "431960" else {
+              components.count >= 5,
+              components.suffix(5).dropLast().map(String.init) == SteamLibraryPaths.workshopContentComponents else {
             return .userLocal
         }
         return .workshopImport

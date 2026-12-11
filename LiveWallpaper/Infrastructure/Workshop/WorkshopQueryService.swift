@@ -549,7 +549,7 @@ actor WorkshopQueryService {
         }
     }
 
-    func validateAPIKey(_ key: String) async throws -> Bool {
+    func validateAPIKey(_ key: String) async throws {
         guard Self.isValidAPIKeyShape(key) else {
             throw WorkshopQueryError.unauthorized
         }
@@ -563,7 +563,6 @@ actor WorkshopQueryService {
         switch http.statusCode {
         case 200:
             if Self.bodyContainsDisabledKeyHint(data) { throw WorkshopQueryError.keyDisabled }
-            return true
         case 401:
             throw WorkshopQueryError.unauthorized
         case 403:
@@ -889,8 +888,6 @@ actor WorkshopQueryService {
             .compactMap { $0.displayName }
             .filter { !$0.isEmpty }
 
-        let communityURL = URL(string: "https://steamcommunity.com/sharedfiles/filedetails/?id=\(id)")!
-
         return WorkshopQueryItem(
             id: id,
             rawTitle: rawTitle,
@@ -914,7 +911,7 @@ actor WorkshopQueryService {
             tags: tags,
             visibility: SteamWorkshopMetadata.Visibility(rawCode: payload.visibility?.value),
             isBanned: payload.banned?.value ?? false,
-            steamCommunityURL: communityURL
+            steamCommunityURL: WorkshopCommunityURL.item(itemID: id)
         )
     }
 

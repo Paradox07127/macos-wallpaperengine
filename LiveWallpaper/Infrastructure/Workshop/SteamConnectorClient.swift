@@ -429,13 +429,9 @@ enum SteamConnectorClient {
     /// Sticky: a wait cancelled by termination has already returned, yet the child it started may still be running.
     private static var didUseConnector = false
 
-    static var hasUsedConnector: Bool {
-        didUseConnector
-    }
-
     /// The app is quitting: SIGTERM whatever SteamCMD child is running. The connection-invalidation path in the connector covers a crash on its own; this makes Cmd+Q and Sparkle's quit deterministic instead of a race with launchd reaping the service.
     static func terminateActiveSteamCMDForHostExit() async {
-        guard hasUsedConnector else { return }
+        guard didUseConnector else { return }
         _ = await call(timeout: 1) { connector, reply in
             connector.terminateActiveSteamCMDForHostExit(with: reply)
         }

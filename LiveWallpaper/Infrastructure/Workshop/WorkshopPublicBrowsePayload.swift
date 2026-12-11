@@ -131,7 +131,7 @@ enum WorkshopPublicBrowsePayload {
                 .filter { !$0.isEmpty },
             visibility: visibility,
             isBanned: false,
-            steamCommunityURL: URL(string: "https://steamcommunity.com/sharedfiles/filedetails/?id=\(id)")!
+            steamCommunityURL: WorkshopCommunityURL.item(itemID: id)
         )
     }
 

@@ -109,10 +109,7 @@ actor WPEStorageInventoryScanner {
         complete: inout Bool
     ) -> ([WPEStorageInventory.ProjectEntry], URL?) {
         guard let steamRoot else { return ([], nil) }
-        let root = steamRoot.appendingPathComponent(
-            "steamapps/workshop/content/\(SteamCMDDoctorService.wallpaperEngineAppID)",
-            isDirectory: true
-        )
+        let root = SteamLibraryPaths.workshopContentRoot(steamRoot: steamRoot)
         let children: [URL]
         do {
             children = try fileManager.contentsOfDirectory(

@@ -14,7 +14,7 @@ struct WorkshopQueryServiceBoundedFetchTests {
         }
         let service = Self.makeService()
         await #expect(throws: WorkshopQueryError.responseParseFailure) {
-            _ = try await service.validateAPIKey(Self.validKey)
+            try await service.validateAPIKey(Self.validKey)
         }
     }
 
@@ -24,7 +24,7 @@ struct WorkshopQueryServiceBoundedFetchTests {
         WorkshopQueryURLProtocolStub.plan = { _ in .http(status: 200, headers: [:], body: oversized) }
         let service = Self.makeService()
         await #expect(throws: WorkshopQueryError.responseParseFailure) {
-            _ = try await service.validateAPIKey(Self.validKey)
+            try await service.validateAPIKey(Self.validKey)
         }
     }
 

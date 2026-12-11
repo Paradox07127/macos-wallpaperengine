@@ -183,12 +183,11 @@ final class SteamCMDDoctorService {
 
     private static let identityFailureExplainers: [DoctorProbeKind] =
         [.codeSignature, .gatekeeperQuarantine]
-    nonisolated static let wallpaperEngineAppID: UInt32 = 431960
     @ObservationIgnored let operationCoordinator: SteamCMDDoctorOperationCoordinator
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored let fileManager: FileManager
     @ObservationIgnored private let bookmarkResolver: SecurityScopedBookmarkResolver
-    @ObservationIgnored private let workshopFileInventory: any SteamCMDWorkshopFileInventoryServing
+    @ObservationIgnored private let workshopFileInventory: SteamCMDWorkshopFileInventory
 
     typealias WorkshopDownloadOperation = @MainActor @Sendable (
         String, String, String, @escaping @Sendable (SteamOperationProgress) -> Void
@@ -265,7 +264,6 @@ final class SteamCMDDoctorService {
         defaults: UserDefaults = .appScoped(),
         fileManager: FileManager = .default,
         bookmarkResolver: SecurityScopedBookmarkResolver = .shared,
-        workshopFileInventory: (any SteamCMDWorkshopFileInventoryServing)? = nil,
         operationCoordinator: SteamCMDDoctorOperationCoordinator = .shared,
         diagnoseBinary: @escaping @MainActor @Sendable () async -> Result<SteamCMDDiagnosis, SteamConnectorFailure> = { await SteamConnectorClient.diagnoseSteamCMD() },
         downloadOperation: @escaping WorkshopDownloadOperation = { @Sendable item, account, library, progress in
@@ -280,8 +278,7 @@ final class SteamCMDDoctorService {
         self.defaults = defaults
         self.fileManager = fileManager
         self.bookmarkResolver = bookmarkResolver
-        self.workshopFileInventory = workshopFileInventory
-            ?? SteamCMDWorkshopFileInventory(fileManager: fileManager)
+        workshopFileInventory = SteamCMDWorkshopFileInventory(fileManager: fileManager)
         self.probes = Dictionary(uniqueKeysWithValues: DoctorProbeKind.allCases.map { kind in
             (kind, DoctorProbeReport(id: kind, status: .notRun, lastRun: .distantPast))
         })
@@ -419,10 +416,6 @@ final class SteamCMDDoctorService {
             await runProbe(kind)
         }
         await autoConfigureWorkdirIfNeeded()
-    }
-
-    func autoConfirmDownloadReadinessIfNeeded() async {
-        await autoConfigureIfNeeded()
     }
 
     private func autoConfigureWorkdirIfNeeded() async {
@@ -1296,8 +1289,7 @@ final class SteamCMDDoctorService {
             guard !Task.isCancelled,
                   let candidate = inventory.projectFolders(
                       under: steamRoot,
-                      anchoredTo: steamRoot,
-                      skipping: []
+                      anchoredTo: steamRoot
                   ).first(where: { $0.url.lastPathComponent == workshopID }),
                   !Task.isCancelled
             else { return nil as URL? }
@@ -1317,21 +1309,17 @@ final class SteamCMDDoctorService {
     }
 
     func enumerateDownloadedItemFolders(_ body: @MainActor (URL) async -> Void) async {
-        var seen = Set<String>()
         let inventory = workshopFileInventory
 
         if let access = try? beginWorkdirAccess() {
             defer { access.end() }
             let workdir = access.url
-            let snapshotSeen = seen
             let projects = await Task.detached(priority: .utility) {
                 inventory.projectFolders(
                     under: workdir,
-                    anchoredTo: workdir,
-                    skipping: snapshotSeen
+                    anchoredTo: workdir
                 )
             }.value
-            var consumedIDs: [String] = []
             for candidate in projects {
                 let project = await Task.detached(priority: .utility) {
                     inventory.revalidatedURL(
@@ -1340,10 +1328,8 @@ final class SteamCMDDoctorService {
                     )
                 }.value
                 guard let project else { continue }
-                consumedIDs.append(project.lastPathComponent)
                 await body(project)
             }
-            seen.formUnion(consumedIDs)
         }
     }
 
@@ -1717,11 +1703,15 @@ final class SteamCMDDoctorService {
     }
 
     func redacted(_ raw: String) -> String {
-        var prepared = raw
-        if let workdirDisplayPath, !workdirDisplayPath.isEmpty {
-            prepared = prepared.replacingOccurrences(of: workdirDisplayPath, with: "<workdir>")
+        redact(raw, paths: [workdirDisplayPath].compactMap(\.self), placeholder: "<workdir>")
+    }
+
+    func redact(_ raw: String, paths: [String], placeholder: String) -> String {
+        var output = raw
+        for path in paths.sorted(by: { $0.count > $1.count }) where !path.isEmpty {
+            output = output.replacingOccurrences(of: path, with: placeholder)
         }
-        var output = WorkshopDiagnosticRedactor.redact(prepared)
+        output = WorkshopDiagnosticRedactor.redact(output)
         if let username, !username.isEmpty {
             output = output.replacingOccurrences(of: username, with: "<steam_username>")
         }

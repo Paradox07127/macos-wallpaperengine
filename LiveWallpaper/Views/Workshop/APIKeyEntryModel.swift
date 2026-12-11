@@ -16,7 +16,7 @@ final class SteamWebAPIKeyEntryModel {
 
     struct Dependencies: Sendable {
         var validationDelayNanoseconds: UInt64 = 250_000_000
-        var validateAPIKey: @Sendable (String) async throws -> Bool
+        var validateAPIKey: @Sendable (String) async throws -> Void
         var saveAPIKey: @Sendable (String) async throws -> Void
         var deleteAPIKey: @Sendable () async throws -> Void
         var refreshAPIKeyStatus: @MainActor @Sendable () async -> Void
@@ -97,17 +97,13 @@ final class SteamWebAPIKeyEntryModel {
                 if Task.isCancelled {
                     return
                 }
-                let ok = try await validateAPIKey(trimmed)
+                try await validateAPIKey(trimmed)
                 if Task.isCancelled {
                     return
                 }
                 guard stillEditing(trimmed) else { return }
-                if ok {
-                    validation = .valid
-                    validatedAPIKey = trimmed
-                } else {
-                    validation = .error(Self.message(for: .unauthorized))
-                }
+                validation = .valid
+                validatedAPIKey = trimmed
             } catch is CancellationError {
                 return
             } catch let error as WorkshopQueryError {

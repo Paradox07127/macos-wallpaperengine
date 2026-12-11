@@ -408,30 +408,18 @@ final class WPEEngineAssetsInstaller {
         do {
             try await operationCoordinator.withOperation(.assetsMutation) { [weak self] _ in
                 guard let self else { return }
-                try await commitRemove(attempt: attempt)
+                await commitRemove(attempt: attempt)
             }
         } catch {
             guard currentAttempt == attempt else { return }
             task = nil
             currentAttempt = nil
             // A superseded attempt is not a failure and has nothing to report.
-            if error is CancellationError {
-                phase = .idle
-                return
-            }
-            // Every other exit from this actor calls fail; returning the phase to idle here would make a refused removal look like it had never been asked for.
-            let message = String(
-                localized: "Couldn't unlink the Wallpaper Engine assets.",
-                bundle: .appLanguage, comment: "Engine-assets removal failed for an unclassified reason."
-            )
-            fail(message, headline: String(
-                localized: "Unlink failed",
-                bundle: .appLanguage, comment: "Engine-assets removal failure toast headline."
-            ))
+            phase = .idle
         }
     }
 
-    private func commitRemove(attempt: UUID) async throws {
+    private func commitRemove(attempt: UUID) async {
         guard currentAttempt == attempt else { return }
         // Unlink bookmark/marker only; Steam owns the install files.
         SettingsManager.shared.clearWPEEngineAssetsBookmark()

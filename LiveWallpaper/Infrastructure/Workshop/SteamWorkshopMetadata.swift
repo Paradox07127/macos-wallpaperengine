@@ -236,7 +236,6 @@ final class SteamWorkshopMetadataService {
             }
         }
 
-        let communityURL = URL(string: "https://steamcommunity.com/sharedfiles/filedetails/?id=\(id)")!
         let creatorID = payload.creator?.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return .success(SteamWorkshopMetadata(
@@ -252,7 +251,7 @@ final class SteamWorkshopMetadataService {
             visibility: visibility,
             isBanned: (payload.banned ?? 0) != 0,
             appID: appID,
-            steamCommunityURL: communityURL,
+            steamCommunityURL: WorkshopCommunityURL.item(itemID: id),
             tags: payload.tags?.compactMap(\.tag) ?? [],
             subscriptionCount: payload.lifetime_subscriptions ?? payload.subscriptions,
             viewCount: payload.views,
