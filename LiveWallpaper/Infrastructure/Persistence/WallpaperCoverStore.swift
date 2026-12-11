@@ -25,6 +25,8 @@ final class WallpaperCoverStore {
 
     private let root: URL
     private let fileManager: FileManager
+    private let bookmarkArchive: AtomicFileStore<[WallpaperBookmark]>
+    private let schemeArchive: AtomicFileStore<[ScreenScheme]>
 
     init(
         directory: ConfigurationDirectory = ConfigurationDirectory(),
@@ -33,6 +35,8 @@ final class WallpaperCoverStore {
     ) {
         root = directory.root.appendingPathComponent("Covers", isDirectory: true)
         self.fileManager = fileManager
+        bookmarkArchive = AtomicFileStore(fileURL: directory.url(for: .wallpaperBookmarks), fileManager: fileManager)
+        schemeArchive = AtomicFileStore(fileURL: directory.url(for: .screenSchemes), fileManager: fileManager)
         self.readGate = readGate
         reads = PreviewRequestPool(gate: readGate)
     }
@@ -141,11 +145,19 @@ final class WallpaperCoverStore {
         try? fileManager.removeItem(at: root.appendingPathComponent(fileName, isDirectory: false))
     }
 
+    /// Skipped while either archive is on disk but neither copy decodes: it then loads as no entries,
+    /// and every cover it names would look orphaned.
     func removeOrphans(keeping liveFileNames: Set<String>) {
-        guard let names = try? fileManager.contentsOfDirectory(atPath: root.path) else { return }
+        guard !isUnreadable(bookmarkArchive), !isUnreadable(schemeArchive),
+              let names = try? fileManager.contentsOfDirectory(atPath: root.path) else { return }
         for name in names where !liveFileNames.contains(name) {
             remove(named: name)
         }
+    }
+
+    private func isUnreadable(_ archive: AtomicFileStore<some Codable>) -> Bool {
+        archive.read() == nil
+            && [archive.fileURL, archive.backupURL].contains { fileManager.fileExists(atPath: $0.path(percentEncoded: false)) }
     }
 
     /// What the orphan sweep keeps: the covers bookmarks and schemes name, and each listed Workshop import's own.
