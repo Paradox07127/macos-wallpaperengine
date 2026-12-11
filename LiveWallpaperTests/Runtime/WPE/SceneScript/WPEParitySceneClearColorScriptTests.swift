@@ -48,6 +48,33 @@ final class WPEParitySceneClearColorScriptTests: XCTestCase {
         XCTAssertEqual(firstPixels, [[0, 0, 255, 255], [255, 0, 0, 255]])
     }
 
+    func testUnclearedSceneWithNothingVisibleStartsFromOpaqueBlack() async throws {
+        let scratch = FileManager.default.temporaryDirectory.appending(path: "parity-noclear-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let json: [String: Any] = [
+            "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
+            "general": ["orthogonalprojection": ["width": 4, "height": 2], "clearenabled": false],
+            "objects": [["id": 1, "name": "holder", "origin": "0 0 0", "solid": true]],
+        ]
+        let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: json), userValues: [:])
+        let assets = WPEParityProgramAssets(sources: [.engine(.lookup(scratch) { _ in nil })])
+        let plan = try WPEParityFramePlan(document: document, assets: assets, settings: .init(bloom: false), width: 4, height: 2)
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
+        let store = WPEParityShaderStore(compiler: compiler, diskCache: .init(cachesURL: scratch.appending(path: "cache")))
+        let renderer = try await WPEParityFrameRenderer(plan: plan, device: device, queue: queue,
+                                                        shaders: .init(store: store, compilerIdentity: compiler.compilerIdentity,
+                                                                       bindingABIVersion: 1))
+        guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 60) else {
+            return XCTFail("frame skipped")
+        }
+        await buffer.completed()
+        XCTAssertNil(buffer.error)
+        XCTAssertEqual([renderer.backbuffer.width, renderer.backbuffer.height], [4, 2])
+        XCTAssertEqual(try pixels(renderer.backbuffer, queue: queue), Array(repeating: [0, 0, 0, 255], count: 4).flatMap(\.self))
+    }
+
     private func pixels(_ texture: MTLTexture, queue: MTLCommandQueue) throws -> [UInt8] {
         let output = try XCTUnwrap(queue.device.makeBuffer(length: 512, options: .storageModeShared))
         let buffer = try XCTUnwrap(queue.makeCommandBuffer())

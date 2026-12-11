@@ -70,7 +70,9 @@ public enum WPEParityFrameComposer {
         var byID = Dictionary(uniqueKeysWithValues: resources.map { ($0.id, $0) })
         for resource in postFrame.resources {
             if let existing = byID[resource.id] {
-                guard existing == resource else { throw .conflictingResource(resource.id) }
+                guard existing == resource || resource.id == WPEParitySceneResource.backbuffer else {
+                    throw .conflictingResource(resource.id)
+                }
                 continue
             }
             byID[resource.id] = resource

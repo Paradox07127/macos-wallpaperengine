@@ -144,11 +144,13 @@ private struct WPEParitySceneEmitter {
         sceneDepth = multisampled ? Resource.multisampledDepth : Resource.backbufferDepth
         let format = scene.backbufferFormat
         compositeFormat = format == "rgba16float" ? format : Resource.colorFormat
-        register(Resource.backbuffer, scene.width, scene.height, format: format, lifetime: .output)
+        let bootstrap = scene.clearEnabled ? nil : WPEClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+        register(Resource.backbuffer, scene.width, scene.height, format: format, lifetime: .output, initialClear: bootstrap)
         register(Resource.backbufferDepth, scene.width, scene.height, format: Resource.depthFormat)
         register(Resource.fullFrameBuffer, scene.width, scene.height, format: format)
         if multisampled {
-            register(Resource.multisampled, scene.width, scene.height, format: format, samples: scene.msaaSamples)
+            register(Resource.multisampled, scene.width, scene.height, format: format, samples: scene.msaaSamples,
+                     initialClear: bootstrap)
             register(Resource.multisampledDepth, scene.width, scene.height, format: Resource.depthFormat,
                      samples: scene.msaaSamples)
         }

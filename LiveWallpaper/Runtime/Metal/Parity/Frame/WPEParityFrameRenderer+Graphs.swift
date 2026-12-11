@@ -580,7 +580,8 @@ extension WPEParityFrameRenderer {
             // Script functions can use persistent FBOs without any graph draw/read lifetime. They must be
             // allocated before module-global/init execution, while ordinary graph transients remain unchanged.
             let graph = executor.graph
-            let prepared = Set(graph.lifetimes.keys).union(frame.resources.filter { $0.lifetime == .persistent }.map(\.id))
+            let prepared = Set(graph.lifetimes.keys)
+                .union(frame.resources.filter { [.persistent, .output].contains($0.lifetime) }.map(\.id))
             for id in prepared where executor.transientTextures[id] == nil {
                 guard let resource = frame.resources.first(where: { $0.id == id }), resource.lifetime != .imported else { continue }
                 if let texture = targets[id], Self.matches(texture, resource: resource) {
