@@ -47,11 +47,12 @@ final class ParityScriptExecutionLimitTests: XCTestCase {
             malloc_zone_statistics(nil, &statistics)
             return statistics.size_in_use - before
         }
-        let leastExcess = (0 ..< 3).map { _ in
+        var leastExcess = Int.max
+        for _ in 0 ..< 3 {
             let contextGrowth = growth { _ = JSContext() }
             let engineGrowth = growth { _ = try? WPEParityScriptEngine(document: document, state: state, configuration: config) }
-            return engineGrowth - contextGrowth
-        }.min()!
+            leastExcess = min(leastExcess, engineGrowth - contextGrowth)
+        }
         XCTAssertLessThan(leastExcess, attempts * 32)
     }
 
