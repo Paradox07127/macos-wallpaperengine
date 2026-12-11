@@ -145,17 +145,15 @@ final class WallpaperEngineImportService {
     ) async -> ImportResult {
         let pkgURL = folderURL.appendingPathComponent(project.packageFileName(in: folderURL, fileManager: fileManager))
         if fileManager.fileExists(atPath: pkgURL.path) {
-            return await importPackagedWeb(
-                project: project,
-                folderURL: folderURL,
-                pkgURL: pkgURL,
-                sourceBookmark: sourceBookmark
-            )
-        }
-
-        guard let indexURL = WPEPathSafety.resourceURL(root: folderURL, relativePath: project.entryFile),
-              fileManager.fileExists(atPath: indexURL.path) else {
-            return .rejected(reason: String(localized: "Missing web entry \(project.entryFile)", bundle: .appLanguage, comment: "Wallpaper Engine import rejection reason; appears inside the invalid-package alert."))
+            guard let provider = try? await WPEPackageSceneAssetProvider.open(packageURL: pkgURL),
+                  provider.exists(atRelativePath: project.entryFile) else {
+                return .rejected(reason: String(localized: "Missing web entry \(project.entryFile) in package", bundle: .appLanguage, comment: "Wallpaper Engine import rejection reason; appears inside the invalid-package alert."))
+            }
+        } else {
+            guard let indexURL = WPEPathSafety.resourceURL(root: folderURL, relativePath: project.entryFile),
+                  fileManager.fileExists(atPath: indexURL.path) else {
+                return .rejected(reason: String(localized: "Missing web entry \(project.entryFile)", bundle: .appLanguage, comment: "Wallpaper Engine import rejection reason; appears inside the invalid-package alert."))
+            }
         }
 
         guard let folderBookmark = makeBookmark(folderURL) else {
@@ -173,7 +171,7 @@ final class WallpaperEngineImportService {
         let content = WallpaperContent.html(
             source: .folder(bookmarkData: folderBookmark, indexFileName: project.entryFile),
             config: HTMLConfig(
-                physicalPixelLayout: defaultHTMLPhysicalPixelLayout(
+                physicalPixelLayout: HTMLWallpaperCompatibilityPolicy.shouldAutoEnablePhysicalPixelLayout(
                     folderURL: folderURL,
                     indexFileName: project.entryFile
                 ),
@@ -181,41 +179,6 @@ final class WallpaperEngineImportService {
             )
         )
         return .ready(content, origin: origin)
-    }
-
-    private func importPackagedWeb(
-        project: WallpaperEngineProject,
-        folderURL: URL,
-        pkgURL: URL,
-        sourceBookmark: Data
-    ) async -> ImportResult {
-        if let provider = try? await WPEPackageSceneAssetProvider.open(packageURL: pkgURL),
-           provider.exists(atRelativePath: project.entryFile) {
-            guard let folderBookmark = makeBookmark(folderURL) else {
-                return .rejected(reason: String(localized: "macOS didn't grant access to this item. Choose it again, or move it into a folder you own.", bundle: .appLanguage, comment: "Wallpaper Engine import rejection reason; appears inside the invalid-package alert."))
-            }
-            let originKind = WallpaperEngineImportService.originKind(forSourceFolder: folderURL)
-            let origin = makeOrigin(
-                project: project,
-                sourceBookmark: sourceBookmark,
-                cacheRelativePath: nil,
-                resourceLocation: .sourceFolder,
-                originKind: originKind
-            )
-            let content = WallpaperContent.html(
-                source: .folder(bookmarkData: folderBookmark, indexFileName: project.entryFile),
-                config: HTMLConfig(
-                    physicalPixelLayout: defaultHTMLPhysicalPixelLayout(
-                        folderURL: folderURL,
-                        indexFileName: project.entryFile
-                    ),
-                    originKind: originKind
-                )
-            )
-            return .ready(content, origin: origin)
-        }
-
-        return .rejected(reason: String(localized: "Missing web entry \(project.entryFile) in package", bundle: .appLanguage, comment: "Wallpaper Engine import rejection reason; appears inside the invalid-package alert."))
     }
 
 
@@ -270,113 +233,35 @@ final class WallpaperEngineImportService {
         let pkgURL = folderURL.appendingPathComponent(project.packageFileName(in: folderURL, fileManager: fileManager))
         let packaged = fileManager.fileExists(atPath: pkgURL.path)
         do {
+            let provider: any WPESceneAssetProvider
+            let assetStorage: SceneAssetStorage
             if packaged {
-                return try await finishScenePackageBackedImport(project: project, pkgURL: pkgURL, sourceBookmark: sourceBookmark)
+                provider = try await WPEPackageSceneAssetProvider.open(packageURL: pkgURL)
+                assetStorage = .packageSource(fileName: pkgURL.lastPathComponent)
+            } else {
+                provider = WPEDirectorySceneAssetProvider(rootURL: folderURL)
+                assetStorage = .sourceDirectory
             }
-            return try await finishSceneSourceDirectoryImport(project: project, folderURL: folderURL, sourceBookmark: sourceBookmark)
+            let document = try WPESceneDocumentParser.parse(data: provider.data(atRelativePath: project.entryFile))
+            let descriptor = sceneDescriptor(document: document, provider: provider, assetStorage: assetStorage,
+                                             project: project, mountOrigin: nil,
+                                             cacheRelativePath: cacheRelativePath(for: project))
+            let origin = makeOrigin(
+                project: project,
+                sourceBookmark: sourceBookmark,
+                cacheRelativePath: cacheRelativePath(for: project),
+                resourceLocation: .cache
+            )
+            if descriptor.capabilityTier == .unsupported {
+                return .unsupported(origin: origin)
+            }
+            return .ready(.scene(descriptor), origin: origin)
         } catch {
             let origin = makeOrigin(project: project, sourceBookmark: sourceBookmark, cacheRelativePath: cacheRelativePath(for: project), resourceLocation: .cache)
             let descriptor = SceneDescriptor(workshopID: project.workshopID, cacheRelativePath: cacheRelativePath(for: project), entryFile: project.entryFile, capabilityTier: .imageOnly, assetStorage: packaged ? .packageSource(fileName: pkgURL.lastPathComponent) : .sourceDirectory, dependencyWorkshopIDs: project.dependencyWorkshopIDs)
             return .sceneFailure(cause: SceneFailureCause.make(error), origin: origin, descriptor: descriptor)
         }
     }
-
-    private func finishScenePackageBackedImport(
-        project: WallpaperEngineProject,
-        pkgURL: URL,
-        sourceBookmark: Data
-    ) async throws -> ImportResult {
-        let provider = try await WPEPackageSceneAssetProvider.open(packageURL: pkgURL)
-        let sceneData = try provider.data(atRelativePath: project.entryFile)
-        let document = try WPESceneDocumentParser.parse(data: sceneData)
-
-        let dependencyMounts = WPEDependencyMountResolver().mounts(
-            dependencyWorkshopIDs: project.dependencyWorkshopIDs,
-            origin: nil
-        )
-        let engineRoot = WPEEngineAssetsLibrary.shared.resolveAuthorizedRoot()
-        let tier = WPESceneCapabilityClassifier().capabilityTier(
-            for: document,
-            primaryProvider: provider,
-            dependencyMounts: dependencyMounts,
-            engineAssetsRootURL: engineRoot
-        )
-        let preflight = WPEScenePreflight.classify(
-            document: document,
-            project: project,
-            scenePackageEntries: provider.entryNames
-        )
-        let descriptor = SceneDescriptor(
-            workshopID: project.workshopID,
-            cacheRelativePath: cacheRelativePath(for: project),
-            entryFile: project.entryFile,
-            capabilityTier: tier,
-            assetStorage: .packageSource(fileName: pkgURL.lastPathComponent),
-            dependencyWorkshopIDs: project.dependencyWorkshopIDs,
-            preflightTier: preflight.tier,
-            preflightFeatureFlags: sortedPreflightFeatureFlags(preflight.featureFlags)
-        )
-        let origin = makeOrigin(
-            project: project,
-            sourceBookmark: sourceBookmark,
-            cacheRelativePath: cacheRelativePath(for: project),
-            resourceLocation: .cache
-        )
-
-        if tier == .unsupported {
-            return .unsupported(origin: origin)
-        }
-        return .ready(.scene(descriptor), origin: origin)
-    }
-
-    private func finishSceneSourceDirectoryImport(
-        project: WallpaperEngineProject,
-        folderURL: URL,
-        sourceBookmark: Data
-    ) async throws -> ImportResult {
-        let provider = WPEDirectorySceneAssetProvider(rootURL: folderURL)
-        let sceneData = try provider.data(atRelativePath: project.entryFile)
-        let document = try WPESceneDocumentParser.parse(data: sceneData)
-
-        let dependencyMounts = WPEDependencyMountResolver().mounts(
-            dependencyWorkshopIDs: project.dependencyWorkshopIDs,
-            origin: nil
-        )
-        let engineRoot = WPEEngineAssetsLibrary.shared.resolveAuthorizedRoot()
-        let tier = WPESceneCapabilityClassifier().capabilityTier(
-            for: document,
-            primaryProvider: provider,
-            dependencyMounts: dependencyMounts,
-            engineAssetsRootURL: engineRoot
-        )
-        let preflight = WPEScenePreflight.classify(
-            document: document,
-            project: project,
-            scenePackageEntries: provider.entryNames
-        )
-        let descriptor = SceneDescriptor(
-            workshopID: project.workshopID,
-            cacheRelativePath: cacheRelativePath(for: project),
-            entryFile: project.entryFile,
-            capabilityTier: tier,
-            assetStorage: .sourceDirectory,
-            dependencyWorkshopIDs: project.dependencyWorkshopIDs,
-            preflightTier: preflight.tier,
-            preflightFeatureFlags: sortedPreflightFeatureFlags(preflight.featureFlags)
-        )
-        let origin = makeOrigin(
-            project: project,
-            sourceBookmark: sourceBookmark,
-            cacheRelativePath: cacheRelativePath(for: project),
-            resourceLocation: .cache
-        )
-
-        if tier == .unsupported {
-            return .unsupported(origin: origin)
-        }
-        return .ready(.scene(descriptor), origin: origin)
-    }
-
 
     private func makeOrigin(
         project: WallpaperEngineProject,
@@ -450,10 +335,36 @@ func sortedPreflightFeatureFlags(_ flags: Set<WPESceneFeatureFlag>) -> [WPEScene
     flags.sorted { $0.rawValue < $1.rawValue }
 }
 
-func defaultHTMLPhysicalPixelLayout(folderURL: URL, indexFileName: String) -> Bool {
-    HTMLWallpaperCompatibilityPolicy.shouldAutoEnablePhysicalPixelLayout(
-        folderURL: folderURL,
-        indexFileName: indexFileName
+/// `mountOrigin` nil: a fresh import, whose dependencies are looked up without a saved origin.
+@MainActor
+func sceneDescriptor(
+    document: WPESceneDocument,
+    provider: any WPESceneAssetProvider,
+    assetStorage: SceneAssetStorage,
+    project: WallpaperEngineProject,
+    mountOrigin: WPEOrigin?,
+    cacheRelativePath: String
+) -> SceneDescriptor {
+    let dependencyMounts = WPEDependencyMountResolver().mounts(
+        dependencyWorkshopIDs: project.dependencyWorkshopIDs,
+        origin: mountOrigin
+    )
+    let tier = WPESceneCapabilityClassifier().capabilityTier(
+        for: document,
+        primaryProvider: provider,
+        dependencyMounts: dependencyMounts,
+        engineAssetsRootURL: WPEEngineAssetsLibrary.shared.resolveAuthorizedRoot()
+    )
+    let preflight = WPEScenePreflight.classify(document: document, project: project, scenePackageEntries: provider.entryNames)
+    return SceneDescriptor(
+        workshopID: project.workshopID,
+        cacheRelativePath: cacheRelativePath,
+        entryFile: project.entryFile,
+        capabilityTier: tier,
+        assetStorage: assetStorage,
+        dependencyWorkshopIDs: project.dependencyWorkshopIDs,
+        preflightTier: preflight.tier,
+        preflightFeatureFlags: sortedPreflightFeatureFlags(preflight.featureFlags)
     )
 }
 #endif

@@ -103,7 +103,7 @@ struct WPECachedContentResolver {
             return .html(
                 source: .folder(bookmarkData: bookmark, indexFileName: entryFile),
                 config: HTMLConfig(
-                    physicalPixelLayout: defaultHTMLPhysicalPixelLayout(
+                    physicalPixelLayout: HTMLWallpaperCompatibilityPolicy.shouldAutoEnablePhysicalPixelLayout(
                         folderURL: folderURL,
                         indexFileName: entryFile
                     ),
@@ -166,7 +166,7 @@ struct WPECachedContentResolver {
             return .html(
                 source: .folder(bookmarkData: bookmark, indexFileName: entryFile),
                 config: HTMLConfig(
-                    physicalPixelLayout: defaultHTMLPhysicalPixelLayout(
+                    physicalPixelLayout: HTMLWallpaperCompatibilityPolicy.shouldAutoEnablePhysicalPixelLayout(
                         folderURL: cacheURL,
                         indexFileName: entryFile
                     ),
@@ -265,17 +265,6 @@ struct WPECachedContentResolver {
             return nil
         }
 
-        let dependencyMounts = WPEDependencyMountResolver().mounts(
-            dependencyWorkshopIDs: origin.dependencyWorkshopIDs,
-            origin: origin
-        )
-        let engineRoot = WPEEngineAssetsLibrary.shared.resolveAuthorizedRoot()
-        let tier = WPESceneCapabilityClassifier().capabilityTier(
-            for: document,
-            primaryProvider: provider,
-            dependencyMounts: dependencyMounts,
-            engineAssetsRootURL: engineRoot
-        )
         let synthesizedProject = WallpaperEngineProject(
             workshopID: origin.workshopID,
             title: origin.title,
@@ -286,21 +275,9 @@ struct WPECachedContentResolver {
             dependencyWorkshopIDs: origin.dependencyWorkshopIDs,
             requiresWindowsPlugin: origin.requiresWindowsPlugin
         )
-        let preflight = WPEScenePreflight.classify(
-            document: document,
-            project: synthesizedProject,
-            scenePackageEntries: provider.entryNames
-        )
-        return .scene(SceneDescriptor(
-            workshopID: origin.workshopID,
-            cacheRelativePath: cacheRelativePath,
-            entryFile: entryFile,
-            capabilityTier: tier,
-            assetStorage: assetStorage,
-            dependencyWorkshopIDs: origin.dependencyWorkshopIDs,
-            preflightTier: preflight.tier,
-            preflightFeatureFlags: sortedPreflightFeatureFlags(preflight.featureFlags)
-        ))
+        return .scene(sceneDescriptor(document: document, provider: provider, assetStorage: assetStorage,
+                                      project: synthesizedProject, mountOrigin: origin,
+                                      cacheRelativePath: cacheRelativePath))
     }
 
 }

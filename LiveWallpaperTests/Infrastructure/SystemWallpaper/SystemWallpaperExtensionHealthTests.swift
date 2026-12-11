@@ -82,6 +82,32 @@ struct SystemWallpaperExtensionHealthTests {
         #expect(controller.report?.extensionState == .enabled)
     }
 
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func unopenableSharedRootDoesNotStackDisplaySetObservers() async throws {
+        let name = "SystemWallpaperExtensionHealthTests.unopenableSharedRootDoesNotStackDisplaySetObservers"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        var inspections = 0
+        let controller = SystemWallpaperMaintenanceController(defaults: defaults, perform: { _ in
+            inspections += 1
+            return .init(outcome: .inspected, extensionState: .enabled)
+        })
+        let blocker = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data().write(to: blocker)
+        defer { try? FileManager.default.removeItem(at: blocker) }
+        // A regular file where a parent directory should be: the shared root can never be created or opened.
+        let service = WallpaperExportService(dependencies: Self.dependencies(root: blocker.appendingPathComponent("shared")),
+                                             maintenance: controller)
+        service.startObservingSharedRoot()
+        service.startObservingSharedRoot()
+        service.startObservingSharedRoot()
+        NotificationCenter.default.post(name: .displaySetDidChange, object: nil)
+        for _ in 0 ..< 50 {
+            await Task.yield()
+        }
+        #expect(inspections == 1, "every retried start would add another display-set observer")
+    }
+
     private static func dependencies(root: URL) -> WallpaperExportService.Dependencies {
         .init(sharedRoot: root, resolver: WallpaperExportService.Dependencies.live().resolver, now: Date.init,
               makeThumbnailJPEG: { _ in nil })

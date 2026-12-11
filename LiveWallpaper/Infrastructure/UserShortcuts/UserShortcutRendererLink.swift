@@ -31,10 +31,6 @@ final class UserShortcutRendererLink {
         }
     }
 
-    var registrationCount: Int {
-        registrations.count
-    }
-
     func attach(
         _ bridge: WPEUserShortcutScriptBridge,
         icons: WPEUserShortcutIconStore,

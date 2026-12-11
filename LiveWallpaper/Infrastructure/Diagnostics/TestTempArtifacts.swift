@@ -23,32 +23,22 @@ enum TestTempArtifacts {
         "LWNavPolicy-",
         "LWSchemeTest-",
         "LWView-",
-        "LiveWallpaper-local-access-",
-        "LiveWallpaper-local-video-",
         "LiveWallpaperSchemeTests-",
         "TailCursorStoreTests-",
-        "ProtocolizedDependencies-",
         "SceneResourceResolverTests-",
         "SettingsManagerMigrationTests-",
         "SettingsManagerUnwritable-",
-        "UsageBackfill-",
-        "UsageOversized-",
-        "UsageStream-",
         "UserShortcutBindingStoreTests-",
         "UserShortcutRendererLinkTests-",
-        "WPEDelete-",
         "WPEDependencyMountResolverTests-",
         "WPEMultiRootResourceResolverTests-",
         "WPEProjectPropertiesTests-",
         "WPESceneCapabilityClassifierTests-",
         "WPEWebPropertyBridgeTests-",
-        "claude-ratelimit-",
         "inplace-",
-        "lw-empty-",
         "lw-steamcmd-",
         "workshop-query-cache-",
         "wpe-match-test-",
-        "wpe-oracle-",
         "wpe-pacing-",
         "wpe-preview-",
         "wpe-source-video-",
@@ -57,6 +47,13 @@ enum TestTempArtifacts {
     ]
 
     static let retiredPrefixes: [String] = [
+        "LiveWallpaper-local-access-",
+        "LiveWallpaper-local-video-",
+        "ProtocolizedDependencies-",
+        "UsageBackfill-",
+        "UsageOversized-",
+        "UsageStream-",
+        "WPEDelete-",
         "WPEMetalDiagnostics-",
         "WPEMetalRotatedQuad-",
         "WPEMetalSceneDependency-",
@@ -65,7 +62,9 @@ enum TestTempArtifacts {
         "WPERenderGraphBuilderTests-",
         "WPERenderPipelineBuilderSpriteSheetTests-",
         "WPERenderPipelineBuilderTests-",
+        "claude-ratelimit-",
         "custom-shader-store-",
+        "lw-empty-",
         "msdf-e2e-",
         "msdf-payload-",
         "msdf-prewarm-",
@@ -73,6 +72,7 @@ enum TestTempArtifacts {
         "wpe-corpus-",
         "wpe-e2e-",
         "wpe-empty-",
+        "wpe-oracle-",
         "wpe-resolution-",
         "wpe-tex-scan-",
         "wpe-visual-"
@@ -114,11 +114,13 @@ enum TestTempArtifacts {
     /// no user ever created). Returns the freed footprint. Call off the main actor.
     @discardableResult
     static func purge(fileManager fm: FileManager = .default) -> UInt64 {
-        let before = scan(fileManager: fm)
+        let before = scan(fileManager: fm).totalBytes
         for url in candidates(fileManager: fm) {
             try? fm.removeItem(at: url)
         }
-        return before.totalBytes
+        // Rescanning counts only what actually went; other processes may grow tmp meanwhile, hence the floor.
+        let after = scan(fileManager: fm).totalBytes
+        return before > after ? before - after : 0
     }
 }
 #endif

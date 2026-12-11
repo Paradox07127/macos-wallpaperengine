@@ -28,6 +28,7 @@ final class SystemWallpaperMaintenanceController {
     @ObservationIgnored private let allowsAutomaticRecovery = !AppRuntimeOptions().isTesting
     @ObservationIgnored private var recoveryPolicy: SystemWallpaperRecoveryPolicy
     @ObservationIgnored private var recoveryTask: Task<Void, Never>?
+    @ObservationIgnored private var displaySetObserver: (any NSObjectProtocol)?
 
     init(defaults: UserDefaults = .appScoped(),
          perform: @escaping @MainActor (SystemWallpaperMaintenanceClient.Operation) async -> SystemWallpaperMaintenanceReport = SystemWallpaperMaintenanceClient.perform) {
@@ -49,8 +50,10 @@ final class SystemWallpaperMaintenanceController {
         phase = result.outcome == .inspected ? .idle : .failed
     }
 
+    /// Idempotent: the shared-root watch retries its start after a failed open or a stop.
     func observeDisplaySetChanges(center: NotificationCenter = .default) {
-        _ = center.addObserver(forName: .displaySetDidChange, object: nil, queue: .main) { [weak self] _ in
+        guard displaySetObserver == nil else { return }
+        displaySetObserver = center.addObserver(forName: .displaySetDidChange, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in await self?.inspect() }
         }
     }

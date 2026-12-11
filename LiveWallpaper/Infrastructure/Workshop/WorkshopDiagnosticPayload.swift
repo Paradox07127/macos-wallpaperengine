@@ -14,10 +14,7 @@ struct WorkshopDiagnosticPayload: Codable, Equatable, Sendable {
 
     enum Phase: String, Codable, Equatable, Sendable {
         case metadata
-        case doctor
         case download
-        case `import`
-        case search
     }
 
     init(
