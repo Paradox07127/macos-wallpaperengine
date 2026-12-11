@@ -6,7 +6,7 @@ import SwiftUI
 // Seam for M3: the half-immersive display detail. Pure geometry and value types only; the
 // shell renders them, the host in `HomePage` drives the flight handshake with the stage.
 
-/// GAP_ANALYSIS.md §8.2 layout B in window points (title bar included, like the stage's `stageSize`):
+/// The detail layout in window points (title bar included, like the stage's `stageSize`):
 /// the preview on the left, a resident inspector column on the right.
 enum DetailGeometry {
     static let topBarHeight: CGFloat = 56

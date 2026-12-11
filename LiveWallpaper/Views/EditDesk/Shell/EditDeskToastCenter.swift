@@ -32,7 +32,7 @@ final class EditDeskToastCenter {
         var action: Action?
     }
 
-    /// MOTION 18: at most two stacked, newest just under the top bar and the older one below it.
+    /// At most two stacked, newest just under the top bar and the older one below it.
     static let visibleLimit = 2
     static let duration: TimeInterval = 1.8
     static let undoDuration: TimeInterval = 8

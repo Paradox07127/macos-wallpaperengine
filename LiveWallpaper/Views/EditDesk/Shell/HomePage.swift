@@ -488,7 +488,7 @@ struct HomePage: View {
         }
         // Here, over both: a grid tile's drag is hit-tested against a strip `LibraryModalHost` draws.
         .coordinateSpace(name: EditDeskCoordinateSpace.name)
-        // SCREENS.md measures from the window's top edge; the transparent title bar is part of the top bar.
+        // The transparent title bar is part of the top bar.
         .ignoresSafeArea()
         .onAppear {
             if modalActions == nil, let library {
@@ -1843,7 +1843,7 @@ struct HomePage: View {
         }
     }
 
-    /// GAP_ANALYSIS §6: `视频 · 4K · 1:32`, `网页 · 域名`, `场景`, `Aerial · 地点`.
+    /// Reads like `视频 · 4K · 1:32`, `网页 · 域名`, `场景`, `Aerial · 地点`.
     private func metaLine(for item: LibraryItem) -> String {
         var parts = [item.kind.localizedName]
         switch item.source {
@@ -1984,6 +1984,33 @@ struct HomePage: View {
         await apply(intent, to: screen, card: cardID, cancellation: cancellation)
     }
 
+    /// `appliedText`: the success toast for this display; nil when another toast already announces it.
+    static func postReport(
+        _ report: ApplyReport, screenID: CGDirectDisplayID, appliedText: String?, undoStepID: UUID?,
+        to toasts: EditDeskToastCenter
+    ) {
+        if report.exitedSpanMode {
+            toasts.post(String(localized: "Left span mode", bundle: .appLanguage), style: .info)
+        }
+        switch report.outcome {
+        case .applied:
+            if let appliedText {
+                toasts.post(appliedText, style: .success, screenID: screenID, undoStepID: undoStepID)
+            }
+        case let .registeredPreset(name):
+            toasts.post(ApplyOutcome.registeredPresetText(name), style: .info)
+        case let .failed(failure):
+            toasts.post(failure.toastText, style: .failure, screenID: screenID)
+        case let .prepareFailed(reason, attemptID):
+            // A Pro scene attempt has already raised its failure card, which opens that attempt.
+            if attemptID == nil {
+                toasts.post(reason, style: .failure, screenID: screenID)
+            }
+        case .importingLibrary:
+            break
+        }
+    }
+
     /// `shakesDisplay`: a Finder drop onto the stage has no card to shake, so a rejection shakes the display.
     /// `group`: the recording of an apply to several displays, which announces them once, together.
     private func apply(
@@ -2008,44 +2035,28 @@ struct HomePage: View {
             )
         }
         guard !Task.isCancelled, !report.cancelled else { return }
-        if report.exitedSpanMode {
-            toasts.post(String(localized: "Left span mode", bundle: .appLanguage), style: .info)
+        let wallpapersOn = screenManager.wallpapersGloballyEnabled
+        // The group's own toast covers this display.
+        let appliedText: String? = if group != nil {
+            nil
+        } else if let count = report.queuedVideos, wallpapersOn {
+            String(
+                localized: "Created a playlist of \(count) videos on \(screen.name)", bundle: .appLanguage,
+                comment: "Toast after several videos dropped together became a display's playlist. Placeholders are the video count and a display name."
+            )
+        } else {
+            ApplyOutcome.appliedText(on: screen.name, wallpapersOn: wallpapersOn)
         }
+        Self.postReport(report, screenID: screen.id, appliedText: appliedText, undoStepID: undoStepID, to: toasts)
         switch report.outcome {
-        case .applied:
-            // The group's own toast covers this display.
-            guard group == nil else { break }
-            let wallpapersOn = screenManager.wallpapersGloballyEnabled
-            let text = if let count = report.queuedVideos, wallpapersOn {
-                String(
-                    localized: "Created a playlist of \(count) videos on \(screen.name)", bundle: .appLanguage,
-                    comment: "Toast after several videos dropped together became a display's playlist. Placeholders are the video count and a display name."
-                )
-            } else {
-                ApplyOutcome.appliedText(on: screen.name, wallpapersOn: wallpapersOn)
-            }
-            toasts.post(text, style: .success, screenID: screen.id, undoStepID: undoStepID)
-        case let .registeredPreset(name):
-            toasts.post(ApplyOutcome.registeredPresetText(name), style: .info)
-        case let .failed(failure):
-            toasts.post(failure.toastText, style: .failure, screenID: screen.id)
+        case .failed, .prepareFailed:
             if let card {
                 stage.shake(card: card)
             } else if shakesDisplay {
                 stage.shake(display: screen.id)
             }
-        case let .prepareFailed(reason, attemptID):
-            // A Pro scene attempt has already raised its failure card, which opens that attempt.
-            if attemptID == nil {
-                toasts.post(reason, style: .failure, screenID: screen.id)
-            }
-            if let card {
-                stage.shake(card: card)
-            } else if shakesDisplay {
-                stage.shake(display: screen.id)
-            }
-        case .importingLibrary:
-            // Not a rejection: the batch import reports its progress and result on its own card.
+        default:
+            // An import is not a rejection: the batch import reports its progress and result on its own card.
             break
         }
         switch report.outcome {

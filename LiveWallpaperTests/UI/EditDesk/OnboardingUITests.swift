@@ -3,7 +3,7 @@ import Foundation
 @testable import LiveWallpaper
 import Testing
 
-/// Covers the floating guide, replay entry points and the separate Steam setup form.
+/// Covers the Steam setup wizard's step choice.
 @Suite("Edit Desk onboarding UI")
 struct OnboardingUITests {
 
@@ -25,6 +25,4 @@ struct OnboardingUITests {
             )
         }
     }
-
-    // MARK: Tokens
 }

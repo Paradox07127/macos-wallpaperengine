@@ -3,17 +3,43 @@ import LiveWallpaperCore
 
 @MainActor
 enum LibraryBookmarkStorageErrorToast {
-    /// Keeps one failure toast up while `store` reports a storage error, and returns the toast now showing.
-    /// Closing the toast acknowledges the error, so the next failed save raises a new one.
     static func sync(
         _ store: LibraryBookmarkStore, shown: EditDeskToastCenter.Toast.ID?, in center: EditDeskToastCenter
     ) -> EditDeskToastCenter.Toast.ID? {
+        syncStorageError(
+            hasError: store.hasStorageError,
+            isArchiveUnreadable: store.isArchiveUnreadable,
+            acknowledge: { store.dismissStorageError() },
+            reset: { store.resetUnreadableArchive() },
+            saveFailedText: String(localized: "Couldn't save your bookmarks. Your existing bookmarks have been kept.", bundle: .appLanguage),
+            unreadableText: String(
+                localized: "Couldn't read your bookmarks. Reset discards them so new bookmarks can be saved.",
+                bundle: .appLanguage,
+                comment: "Wallpaper Library bookmarks alert when the saved marks can't be decoded; the Reset button discards them."
+            ),
+            shown: shown,
+            in: center
+        )
+    }
+
+    /// Keeps one failure toast up while a store reports a storage error, and returns the toast now showing.
+    /// Closing the toast acknowledges the error, so the next failed save raises a new one.
+    static func syncStorageError(
+        hasError: Bool,
+        isArchiveUnreadable: Bool,
+        acknowledge: () -> Void,
+        reset: @escaping @MainActor () -> Void,
+        saveFailedText: String,
+        unreadableText: String,
+        shown: EditDeskToastCenter.Toast.ID?,
+        in center: EditDeskToastCenter
+    ) -> EditDeskToastCenter.Toast.ID? {
         let isShowing = center.toasts.contains { $0.id == shown }
-        if shown != nil, !isShowing, store.hasStorageError {
-            store.dismissStorageError()
+        if shown != nil, !isShowing, hasError {
+            acknowledge()
             return nil
         }
-        guard store.hasStorageError else {
+        guard hasError else {
             if let shown {
                 center.dismiss(shown)
             }
@@ -22,23 +48,13 @@ enum LibraryBookmarkStorageErrorToast {
         if isShowing {
             return shown
         }
-        guard store.isArchiveUnreadable else {
-            return center.post(
-                String(localized: "Couldn't save your bookmarks. Your existing bookmarks have been kept.", bundle: .appLanguage),
-                style: .failure
-            )
+        guard isArchiveUnreadable else {
+            return center.post(saveFailedText, style: .failure)
         }
         return center.post(
-            String(
-                localized: "Couldn't read your bookmarks. Reset discards them so new bookmarks can be saved.",
-                bundle: .appLanguage,
-                comment: "Wallpaper Library bookmarks alert when the saved marks can't be decoded; the Reset button discards them."
-            ),
+            unreadableText,
             style: .failure,
-            action: EditDeskToastCenter.Toast.Action(
-                title: String(localized: "Reset", bundle: .appLanguage),
-                perform: { store.resetUnreadableArchive() }
-            )
+            action: EditDeskToastCenter.Toast.Action(title: String(localized: "Reset", bundle: .appLanguage), perform: reset)
         )
     }
 }

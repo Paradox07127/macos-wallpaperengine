@@ -22,10 +22,7 @@ final class EditDeskStageView: NSView, EditDeskStageEngine {
     private let ghost = DragGhostLayer()
     let previewPlayer = ShelfPreviewPlayer()
     /// Settings → hover to play preview, read each time a card settles.
-    var previewAutoplayEnabled: () -> Bool = {
-        UserDefaults.appScoped().object(forKey: EditDeskPreferences.hoverAutoplayPreview) as? Bool
-            ?? EditDeskPreferences.hoverAutoplayPreviewDefault
-    }
+    var previewAutoplayEnabled: () -> Bool = { EditDeskPreferences.hoverAutoplayPreviewEnabled }
 
     private var displays: [StageDisplay] = []
     private var cards: [StageCard] = []

@@ -170,7 +170,7 @@ enum StatusCapsuleModel {
         return (source.iconName, FormatUtils.formatFractionAsPercent(level))
     }
 
-    /// SCREENS S1: TEMP bar fills in four fixed steps, one per thermal state.
+    /// The TEMP bar fills in four fixed steps, one per thermal state.
     static func thermalBarFraction(_ state: ProcessInfo.ThermalState) -> Double {
         switch state {
         case .nominal: return 0.25
@@ -260,8 +260,6 @@ struct StatusCapsule: View {
                     if isExpanded {
                         expandedPanel
                             .fixedSize()
-                            .alignmentGuide(.top) { $0[.top] }
-                            .offset(y: 0)
                             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { panelFrame = $0 })
                             // Focused so Escape reaches it at all: a click does not move macOS
                             // keyboard focus, and `onKeyPress` only fires for the focused subtree.
@@ -506,8 +504,7 @@ struct StatusCapsule: View {
     }
 }
 
-/// Follows `ShortcutsView`'s `KeyCaptureMonitor`: the coordinator owns the token so `deinit`
-/// can drop it from a nonisolated context, and SwiftUI's teardown drops it too.
+/// The coordinator owns the monitor tokens; `dismantleNSView` drops them when SwiftUI tears the view down.
 private struct StatusPanelDismissMonitor: NSViewRepresentable {
     let isExpanded: Bool
     let panelFrame: CGRect

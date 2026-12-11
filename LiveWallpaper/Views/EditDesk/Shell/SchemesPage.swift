@@ -46,7 +46,7 @@ struct SchemesPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .coordinateSpace(name: EditDeskCoordinateSpace.name)
-        // SCREENS.md measures from the window's top edge; the transparent title bar is part of the top bar.
+        // The transparent title bar is part of the top bar.
         .ignoresSafeArea()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { stageSize = $0 }
         .onChange(of: reduceMotion, initial: true) { drag.reduceMotion = reduceMotion }
@@ -93,25 +93,11 @@ struct SchemesPage: View {
             let report = await router.apply(.scheme(scheme), to: screen, cancellation: cancellation)
             let undoStepID = recording?.settle(screen.id, applied: report.outcome == .applied)
             guard !Task.isCancelled, !report.cancelled else { return }
-            if report.exitedSpanMode {
-                toasts.post(String(localized: "Left span mode", bundle: .appLanguage), style: .info)
-            }
-            switch report.outcome {
-            case .applied:
-                let text = ApplyOutcome.appliedText(on: screen.name, wallpapersOn: screenManager.wallpapersGloballyEnabled)
-                toasts.post(text, style: .success, screenID: screen.id, undoStepID: undoStepID)
-            case let .registeredPreset(name):
-                toasts.post(ApplyOutcome.registeredPresetText(name), style: .info)
-            case let .failed(failure):
-                toasts.post(failure.toastText, style: .failure, screenID: screen.id)
-            case let .prepareFailed(reason, attemptID):
-                // A Pro scene attempt has already raised its failure card, which opens that attempt.
-                if attemptID == nil {
-                    toasts.post(reason, style: .failure, screenID: screen.id)
-                }
-            case .importingLibrary:
-                break
-            }
+            HomePage.postReport(
+                report, screenID: screen.id,
+                appliedText: ApplyOutcome.appliedText(on: screen.name, wallpapersOn: screenManager.wallpapersGloballyEnabled),
+                undoStepID: undoStepID, to: toasts
+            )
         }
     }
 }

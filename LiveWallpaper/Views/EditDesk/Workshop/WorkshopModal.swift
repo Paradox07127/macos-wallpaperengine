@@ -2,7 +2,7 @@
 import LiveWallpaperCore
 import SwiftUI
 
-/// SCREENS.md S8b: a Workshop item in the library modal's layout. The preview is the animated one,
+/// A Workshop item in the library modal's layout. The preview is the animated one,
 /// the rows and chips are Steam's, and a display button downloads the item and applies it there.
 @MainActor
 struct WorkshopModal: View {

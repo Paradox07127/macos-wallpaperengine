@@ -1,16 +1,8 @@
-import AppKit
 import Foundation
-#if !LITE_BUILD
-@testable import LiveWallpaper
-import LiveWallpaperCore
-import SwiftUI
-#endif
 import Testing
 
-
-@Suite("Edit Desk workshop page — source contract")
-struct WorkshopPageSourceTests {
-
+@Suite("Workshop connection setup — source contract")
+struct WorkshopConnectionSetupSourceTests {
     @Test("While SteamCMD installs, uninstalls or is being located, the Settings setup routes wait")
     func steamSettingsHoldSetupWhileSteamCMDIsBusy() throws {
         let settings = try RepositoryRoot.source("LiveWallpaper/Views/Settings/WorkshopConnectionSetup.swift")

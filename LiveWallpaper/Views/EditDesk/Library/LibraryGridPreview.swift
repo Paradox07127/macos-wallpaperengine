@@ -12,10 +12,7 @@ final class LibraryGridPreview {
     /// A tile drag, or a page presented over the grid.
     var obscured = false
     /// Settings → hover to play preview, read whenever a tile asks.
-    @ObservationIgnored var autoplayEnabled: () -> Bool = {
-        UserDefaults.appScoped().object(forKey: EditDeskPreferences.hoverAutoplayPreview) as? Bool
-            ?? EditDeskPreferences.hoverAutoplayPreviewDefault
-    }
+    @ObservationIgnored var autoplayEnabled: () -> Bool = { EditDeskPreferences.hoverAutoplayPreviewEnabled }
 
     @ObservationIgnored var load: @MainActor (WPEOrigin, Int) async -> ShelfPreviewFrames? = { origin, maxPixelSize in
         await ShelfPreviewFrames.load(origin, maxPixelSize: maxPixelSize)

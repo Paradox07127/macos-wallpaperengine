@@ -16,6 +16,10 @@ enum EditDeskPreferences {
     static let statusCapsuleContentDefault: StatusCapsuleContent = .systemHealth
     static let homeDefaultStateDefault: HomeDefaultState = .hidden
     static let homeRipplesDefault = true
+
+    static var hoverAutoplayPreviewEnabled: Bool {
+        UserDefaults.appScoped().object(forKey: hoverAutoplayPreview) as? Bool ?? hoverAutoplayPreviewDefault
+    }
 }
 
 /// Whether the Edit Desk paints its own canvas or lets the desktop blur through it.

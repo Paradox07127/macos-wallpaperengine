@@ -40,7 +40,7 @@ enum OnboardingCapsuleFit {
     }
 }
 
-/// SCREENS S9's "Get Started ● ● ○ ○" pill. Lives in `TopBar`'s trailing cluster and vanishes for
+/// The "Get Started ● ● ○ ○" pill. Lives in `TopBar`'s trailing cluster and vanishes for
 /// good once every visible page is completed or skipped.
 struct OnboardingCapsule: View {
     @Environment(PageGuideSession.self) private var pageGuide: PageGuideSession?

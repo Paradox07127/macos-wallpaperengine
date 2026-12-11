@@ -8,7 +8,7 @@ enum OverlayGeometry {
     static let liftDamping: Double = 0.82
     static let dropDuration: Double = 0.12
     static let reducedMotionDuration: Double = 0.15
-    /// MOTION 15: a new object lands from 1.1× on a 0.3 spring.
+    /// A new object lands from 1.1× on a 0.3 spring.
     static let landingScale: CGFloat = 1.1
     static let landingResponse: Double = 0.3
     static let canvasInset = DesignTokens.EditDesk.Spacing.s12

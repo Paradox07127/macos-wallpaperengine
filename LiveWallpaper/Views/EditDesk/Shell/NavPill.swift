@@ -7,11 +7,9 @@ struct NavPill: View {
 
     static func items(workshopAvailable: Bool, systemWallpaperAvailable: Bool) -> [EditDeskRouter.Page] {
         var items: [EditDeskRouter.Page] = [.home, .library, .schemes]
-        #if !MAS_BUILD
         if systemWallpaperAvailable {
             items.append(.systemWallpaper)
         }
-        #endif
         return items + (workshopAvailable ? [.workshop] : []) + [.settings]
     }
 

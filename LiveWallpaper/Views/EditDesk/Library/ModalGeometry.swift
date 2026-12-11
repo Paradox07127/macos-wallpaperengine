@@ -48,10 +48,6 @@ enum ModalGeometry {
     static let sectionGap: CGFloat = 16
     /// The slot a large glass icon button takes: the title row's floor and each ← → beside the panel.
     static let iconButtonSize = DesignTokens.iconButtonDiameter(.large)
-    /// Where the panel closure's content starts under a one-line title.
-    static var contentTop: CGFloat {
-        topPadding + iconButtonSize + sectionGap
-    }
 
     /// 4:3 holds a square Workshop preview at 255×255 and a 16:9 video at 340×191, neither cropped.
     static let previewSize = CGSize(width: 340, height: 255)

@@ -3,7 +3,7 @@ import Foundation
 import LiveWallpaperCore
 
 /// Pure geometry for the stage and shelf. Every rect is in window points with a top-left
-/// origin, matching SCREENS.md; only `arrangement(frames:in:)` takes `NSScreen.frame` (y-up).
+/// origin; only `arrangement(frames:in:)` takes `NSScreen.frame` (y-up).
 enum StageGeometry {
     // MARK: Window
 
@@ -44,7 +44,7 @@ enum StageGeometry {
     // MARK: Shelf row (S2)
 
     static let cardSize = CGSize(width: 200, height: 112)
-    /// Row top above the window bottom. SCREENS S2 puts it at 172 (= 648 in the design window);
+    /// Row top above the window bottom. The design puts it at 172 (= 648 in the design window);
     /// that left 60pt of dead air under the cards, so the shelf sits lower and tighter.
     static let cardRowBottomInset: CGFloat = 136
     static let cardRowMinLeading: CGFloat = 48
@@ -82,7 +82,7 @@ enum StageGeometry {
         + DesignTokens.EditDesk.Spacing.filterRowToCards - DesignTokens.LibraryGrid.verticalPadding
     static let cardAspectRatio: CGFloat = 16 / 9
 
-    // MARK: Gesture and motion (MOTION 1–4, 7)
+    // MARK: Gesture and motion
 
     /// Trackpad points per state. 320 made a brisk 600pt flick cover almost two states.
     static let scrollPointsPerProgress: CGFloat = 380

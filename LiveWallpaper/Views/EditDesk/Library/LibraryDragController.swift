@@ -35,7 +35,7 @@ final class LibraryDragController {
     /// The ghost's centre; nil while no drag shows.
     private(set) var point: CGPoint?
     private(set) var target: ModalDropTarget?
-    /// Every change runs the ghost's MOTION 9 miss shake once.
+    /// Every change runs the ghost's miss shake once.
     private(set) var shakeTrigger = 0
     /// Reduce Motion where the strip and ghost are drawn; kept current by their host.
     @ObservationIgnored var reduceMotion = false
@@ -84,7 +84,7 @@ final class LibraryDragController {
             }
             clear()
         } else {
-            // MOTION 9: a miss shakes the ghost before it goes.
+            // A miss shakes the ghost before it goes.
             shakeTrigger += 1
             endTask = Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(320))
@@ -154,14 +154,14 @@ final class LibraryDragController {
     }
 }
 
-/// SCREENS S5 and MOTION 7–9 for a `LibraryDragController`: while a drag runs the strip hangs under the window's
+/// The strip and ghost for a `LibraryDragController`: while a drag runs the strip hangs under the window's
 /// top and the ghost follows the pointer. `targets` are the displays the dragged row can go to.
 struct LibraryDragOverlay: View {
     let drag: LibraryDragController
     let targets: [ModalDisplayTarget]
     let windowWidth: CGFloat
 
-    /// SCREENS.md S5: the strip enters from −130 above its resting top.
+    /// The strip enters from −130 above its resting top.
     private static let floatHiddenTop: CGFloat = -130
 
     var body: some View {
@@ -194,7 +194,7 @@ struct LibraryDragOverlay: View {
 }
 
 extension View {
-    /// Drags a grid tile toward the displays past MOTION 7's 6pt; a shorter press stays the tile's click.
+    /// Drags a grid tile toward the displays past 6pt; a shorter press stays the tile's click.
     /// `payload` is read when the drag starts; nil starts none.
     func libraryDragSource(
         _ drag: LibraryDragController, enabled: Bool, payload: @escaping @MainActor () -> LibraryDragController.Payload?
@@ -212,7 +212,7 @@ private struct LibraryDragSource: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // MOTION 7 asks for .3 under the ghost; the modal's preview dims to the same step.
+            // The design asks for .3 under the ghost; the modal's preview dims to the same step.
             .opacity(isDragging && drag.payload != nil ? DesignTokens.Opacity.quietStroke : 1)
             // High priority: a drag that ends back on the tile must not also count as a click.
             .highPriorityGesture(gesture, including: enabled ? .all : .subviews)
