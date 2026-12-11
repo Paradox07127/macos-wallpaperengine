@@ -213,11 +213,8 @@ struct BrowsePane: View {
                 .padding(.horizontal, DesignTokens.LibraryFilterBar.horizontalPadding)
                 .padding(.vertical, DesignTokens.LibraryFilterBar.verticalPadding)
         } else {
-            // The keyless path applies the same server-side filters (browsesort / days /
-            // requiredtags / excludedtags), so the ribbon stays live without a key.
             BrowseFilterRibbon(
                 viewModel: viewModel,
-                hasWebAPIKey: services.hasWebAPIKey || viewModel.usesKeylessSearch,
                 showsLikes: Binding(
                     get: { listing.wrappedValue == .likes },
                     set: { listing.wrappedValue = $0 ? .likes : .results }
@@ -602,13 +599,7 @@ struct BrowsePane: View {
 
     private var isFilterActive: Bool {
         guard viewModel.creatorFilter == nil, viewModel.pinnedTag == nil else { return false }
-        return WorkshopFilterMath.activeFilterCount(
-            types: viewModel.selectedTypes,
-            ageRatings: viewModel.selectedAgeRatings,
-            resolutions: viewModel.selectedResolutions,
-            genres: viewModel.selectedGenres,
-            miscellaneous: viewModel.selectedMiscellaneous
-        ) > 0
+        return viewModel.activeFilterCount > 0
     }
 
     private var currentRateLimitRemaining: TimeInterval {

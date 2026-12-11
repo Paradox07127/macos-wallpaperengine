@@ -132,10 +132,6 @@ struct SchemeDetailModal: View {
         return ModalGeometry.previewFit(pixels: CGSize(width: image.width, height: image.height), scale: displayScale).size
     }
 
-    private var previewID: UUID {
-        shown.id
-    }
-
     private var previewShape: RoundedRectangle {
         RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.panelLarge, style: .continuous)
     }
@@ -144,11 +140,11 @@ struct SchemeDetailModal: View {
         ZStack {
             DesignTokens.Colors.surfaceSunken
             previewImage
-                .id(previewID)
+                .id(shown.id)
                 .transition(ModalPageMotion.previewTransition(forward: isNavigatingForward, reduceMotion: reduceMotion))
         }
         .clipShape(previewShape)
-        .animation(ModalPageMotion.animation(reduceMotion: reduceMotion), value: previewID)
+        .animation(ModalPageMotion.animation(reduceMotion: reduceMotion), value: shown.id)
         .overlay(previewShape.strokeBorder(DesignTokens.EditDesk.Colors.strokeBadge, lineWidth: 1))
         .accessibilityHidden(true)
     }
@@ -374,7 +370,7 @@ enum SchemeDetailRows {
             modeRow(String(localized: "Playlist", bundle: .appLanguage)),
             Row(
                 key: .playlist, label: String(localized: "Playlist", bundle: .appLanguage),
-                value: String(localized: "\(count) wallpapers", bundle: .appLanguage, locale: AppLanguagePreference.current.locale)
+                value: String(localized: "\(count) wallpapers", bundle: .appLanguage, locale: locale)
             ),
             Row(key: .shuffle, label: String(localized: "Shuffle", bundle: .appLanguage), value: onOff(configuration.shufflePlaylist)),
         ]

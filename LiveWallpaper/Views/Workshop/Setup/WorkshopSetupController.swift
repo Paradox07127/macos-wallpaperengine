@@ -446,10 +446,7 @@ final class WorkshopSetupController {
     func checkEngineAssetsUpdate() {
         engineAssetsError = nil
         guard doctor.hasBoundBinary else {
-            engineAssetsError = String(
-                localized: "Set up SteamCMD first — Steam downloads run through it.",
-                bundle: .appLanguage, comment: "Reason the automatic scene-resources download is unavailable: no SteamCMD."
-            )
+            engineAssetsError = engineAssetsDownloadBlockReason
             return
         }
         engineInstaller.checkForUpdate(using: doctor)

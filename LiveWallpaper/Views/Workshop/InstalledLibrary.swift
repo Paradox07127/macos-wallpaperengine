@@ -148,7 +148,6 @@ final class InstalledLibraryModel {
         }
 
         deleteHandles.removeValue(forKey: workshopID)?.task.cancel()
-        let expectedToFree = deletesFiles(entry)
         let ticket = DeleteTicket(
             token: UUID(),
             appearanceGeneration: appearanceGeneration,
@@ -180,7 +179,7 @@ final class InstalledLibraryModel {
             let shouldPublish = canPublishDelete(ticket)
             finishDelete(ticket)
             guard shouldPublish, removed else { return }
-            if expectedToFree, !repositoryDeleted {
+            if !repositoryDeleted {
                 errorMessage = String(
                     localized: "Removed \(entry.origin.title) from the library, but its files couldn't be deleted.",
                     bundle: .appLanguage, comment: "Workshop delete: history removed but managed files couldn't be deleted."

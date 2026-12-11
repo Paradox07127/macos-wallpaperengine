@@ -364,7 +364,7 @@ struct SchemeTile: View {
 
     private var tileBackground: some View {
         Rectangle()
-            .fill(tint.opacity(0.12))
+            .fill(scheme.presentationTint.opacity(0.12))
     }
 
     @ViewBuilder
@@ -375,9 +375,9 @@ struct SchemeTile: View {
                 .interpolation(.high)
                 .scaledToFill()
         } else {
-            Image(systemName: iconName)
+            Image(systemName: scheme.iconName)
                 .font(DesignTokens.Glyph.schemePlaceholder)
-                .foregroundStyle(tint.opacity(0.85))
+                .foregroundStyle(scheme.presentationTint.opacity(0.85))
         }
     }
 
@@ -495,16 +495,6 @@ struct SchemeTile: View {
                 title: String(localized: "Delete", bundle: .appLanguage), isEnabled: true, isDestructive: true, action: onDelete
             )],
         ]
-    }
-
-    // MARK: Presentation
-
-    private var tint: Color {
-        scheme.presentationTint
-    }
-
-    private var iconName: String {
-        scheme.iconName
     }
 
     // MARK: Thumbnail loader

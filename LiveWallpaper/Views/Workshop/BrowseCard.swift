@@ -12,7 +12,6 @@ struct BrowseCard: View, Equatable {
             && lhs.isInLibrary == rhs.isInLibrary
             && lhs.hasUpdate == rhs.hasUpdate
             && lhs.inUseBadge == rhs.inUseBadge
-            && lhs.isSelected == rhs.isSelected
             && lhs.cardPreferences == rhs.cardPreferences
             && lhs.reduceMotion == rhs.reduceMotion
             && lhs.canDownload == rhs.canDownload
@@ -43,7 +42,6 @@ struct BrowseCard: View, Equatable {
     var hasUpdate: Bool = false
     /// The displays the installed project is set on; nil when none.
     var inUseBadge: NowPlayingBadge?
-    var isSelected: Bool = false
     /// Read once per pane and handed down, not six `@AppStorage` per tile — see `GalleryCardPreferences`.
     /// Passed in, not read from the environment: `EquatableView` short-circuits `body`,
     /// so an environment value read inside it would go stale.
@@ -98,12 +96,11 @@ struct BrowseCard: View, Equatable {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(.plain)
-        .galleryTileChrome(isHovering: isHovered, isSelected: isSelected, cornerRadius: DesignTokens.EditDesk.Corner.panel, reduceMotion: reduceMotion)
+        .galleryTileChrome(isHovering: isHovered, cornerRadius: DesignTokens.EditDesk.Corner.panel, reduceMotion: reduceMotion)
         .overlay { editDeskBorder }
         .shadow(color: Self.ringShadow.color, radius: Self.ringShadow.radius, y: Self.ringShadow.y)
         .shadow(color: Self.restShadow.color, radius: Self.restShadow.radius, y: Self.restShadow.y)
         .shadow(color: editDeskShadow?.color ?? .clear, radius: editDeskShadow?.radius ?? 0, y: editDeskShadow?.y ?? 0)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .settledHover { isHovered = $0 }
         .settledHelp(Text(verbatim: item.title), isHovering: isHovered)
         .wpeTranslateWallpaperName(item.title)
@@ -152,15 +149,12 @@ struct BrowseCard: View, Equatable {
         }
     }
 
-    // MARK: - S8 chrome
-
     private var editDeskBorder: some View {
         RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.panel, style: .continuous)
             .strokeBorder(DesignTokens.EditDesk.Colors.strokeRegular, lineWidth: 1)
             .allowsHitTesting(false)
     }
 
-    /// SCREENS S8's card shadow is two layers: a 1px ring against the page and the drop below it.
     private static let ringShadow = DesignTokens.EditDesk.Shadow.workshopCardRing
     private static let restShadow = DesignTokens.EditDesk.Shadow.workshopCard
 
@@ -197,7 +191,6 @@ struct BrowseCard: View, Equatable {
 
     // MARK: - Footer
 
-    /// SCREENS S8: the title over subscribers and size, on a gradient that fades into the picture.
     private var editDeskInfoBand: some View {
         let subscribers = subscriberText
         let size = formattedSize

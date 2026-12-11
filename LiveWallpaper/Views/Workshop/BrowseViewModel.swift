@@ -11,20 +11,18 @@ enum WorkshopContentTypeFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     var displayName: String {
-        WorkshopTagLocalization.displayName(tag ?? rawValue)
+        WorkshopTagLocalization.displayName(tag)
     }
 
-    var requiredTags: [String] {
+    var tag: String {
         switch self {
-        case .scene: return ["Scene"]
-        case .video: return ["Video"]
-        case .web: return ["Web"]
+        case .scene: "Scene"
+        case .video: "Video"
+        case .web: "Web"
         }
     }
 
     static var selectableCases: [WorkshopContentTypeFilter] { allCases }
-
-    var tag: String? { requiredTags.first }
 }
 
 enum WorkshopAgeRatingFilter: String, CaseIterable, Identifiable {
@@ -201,6 +199,18 @@ final class BrowseViewModel {
     private(set) var selectedGenres: Set<String> = Set(WorkshopGenre.allTags)
     /// Empty means no feature is required — the opposite default from the rows above.
     private(set) var selectedMiscellaneous: Set<String> = []
+
+    /// Counts the categories that hide items the default view would show.
+    var activeFilterCount: Int {
+        WorkshopFilterMath.activeFilterCount(
+            types: selectedTypes,
+            ageRatings: selectedAgeRatings,
+            resolutions: selectedResolutions,
+            genres: selectedGenres,
+            miscellaneous: selectedMiscellaneous
+        )
+    }
+
     private(set) var preferredTimeFrame: WorkshopTimeFrame
     /// When set, the grid shows only this creator's published files (via
     /// GetUserFiles). Mutually exclusive with `pinnedTag`.
@@ -910,7 +920,7 @@ final class BrowseViewModel {
     /// so a narrowed selection is exactly the deselected tags excluded; genre is not.
     private func excludedFilterTags() -> [String] {
         var excluded: [String] = []
-        excluded += deselected(in: selectedTypes, all: WorkshopContentTypeFilter.selectableCases).compactMap(\.tag)
+        excluded += deselected(in: selectedTypes, all: WorkshopContentTypeFilter.selectableCases).map(\.tag)
         excluded += deselected(in: selectedAgeRatings, all: WorkshopAgeRatingFilter.allCases).map(\.tag)
         excluded += deselected(in: selectedResolutions, all: WorkshopResolutionFilter.selectableCases).flatMap(\.tags)
         excluded += Self.excludedTags(showsPresets: showsWorkshopPresets)

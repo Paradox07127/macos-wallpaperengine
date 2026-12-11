@@ -59,7 +59,7 @@ struct SystemWallpaperLibraryView: View {
         } sort: {
             EmptyView()
         } actions: {
-            SystemWallpaperAddMenu()
+            SystemWallpaperAddMenu { showingAddSheet = true }
         }
         .padding(.horizontal, DesignTokens.LibraryFilterBar.horizontalPadding)
         .padding(.top, DesignTokens.EditDesk.Spacing.filterRowInset)
@@ -234,17 +234,12 @@ struct SystemWallpaperLibraryView: View {
 
 @available(macOS 26.0, *)
 struct SystemWallpaperAddMenu: View {
-    @State private var showingAddSheet = false
+    let onAdd: () -> Void
 
     var body: some View {
-        GlassIconButton("plus", size: .large) { showingAddSheet = true }
+        GlassIconButton("plus", size: .large, action: onAdd)
             .help(Text("Generate Copy"))
             .accessibilityLabel(Text("Generate Copy"))
-            .sheet(isPresented: $showingAddSheet) {
-                AppLanguageScope(defaults: .appScoped()) {
-                    SystemWallpaperAddSheet()
-                }
-            }
     }
 }
 

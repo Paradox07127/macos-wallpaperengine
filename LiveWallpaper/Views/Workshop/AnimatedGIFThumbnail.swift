@@ -239,7 +239,7 @@ struct AnimatedGIFThumbnail: View {
             controller.stop()
             return
         }
-        controller.play(debounced: playbackMode == .hoverToPlay)
+        controller.play()
     }
 }
 
@@ -268,15 +268,10 @@ final class GIFAnimationController {
         displayedFrame = asset?.posterFrame
     }
 
-    /// `debounced` waits `ThumbnailPlaybackGate.hoverPreviewDelayNanoseconds` (now
-    /// zero — the caller's `settledHover` owns the delay); hover-exit cancels first.
-    func play(debounced: Bool) {
+    func play() {
         guard case .animatedGIF = asset, playbackTask == nil else { return }
         debounceTask?.cancel()
         debounceTask = Task { [weak self] in
-            if debounced {
-                try? await Task.sleep(nanoseconds: ThumbnailPlaybackGate.hoverPreviewDelayNanoseconds)
-            }
             guard !Task.isCancelled else { return }
             self?.beginPlayback()
         }

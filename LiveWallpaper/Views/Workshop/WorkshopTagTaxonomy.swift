@@ -47,14 +47,11 @@ enum WorkshopTagTaxonomy {
             }
         }
         add(["Scene", "Video", "Application", "Web"], .type)
-        add(["Everyone", "Questionable", "Mature"], .ageRating)
+        add(WorkshopAgeRatingFilter.allCases.map(\.tag), .ageRating)
         add(WorkshopGenre.allTags, .genre)
         add(WorkshopResolutionFilter.allCases.flatMap(\.tags), .resolution)
         add(["Wallpaper", "Preset", "Asset"], .category)
-        add([
-            "Approved", "Audio responsive", "3D", "Customizable", "Puppet Warp", "HDR",
-            "Media Integration", "User Shortcut", "Video Texture", "Asset Pack",
-        ], .miscellaneous)
+        add(WorkshopMiscellaneousFilter.allTags + ["Asset Pack"], .miscellaneous)
         return map
     }()
 

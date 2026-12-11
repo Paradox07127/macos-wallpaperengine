@@ -9,20 +9,6 @@ struct WorkshopSetupRoute: Identifiable {
     /// Callers must also show the reason outside the tooltip.
     var unavailableReason: String?
     let action: () -> Void
-
-    init(
-        id: String,
-        title: LocalizedStringKey,
-        role: ButtonRole? = nil,
-        unavailableReason: String? = nil,
-        action: @escaping () -> Void
-    ) {
-        self.id = id
-        self.title = title
-        self.role = role
-        self.unavailableReason = unavailableReason
-        self.action = action
-    }
 }
 
 struct WorkshopSetupRoutes: View {

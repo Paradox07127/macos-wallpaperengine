@@ -161,7 +161,7 @@ struct GIFAnimationControllerStaleTaskTests {
     func staleTaskKeepsReplacementRegistered() async throws {
         let controller = GIFAnimationController()
         controller.setAsset(GIFTestFixtures.animatedAsset(frameCount: 3))
-        controller.play(debounced: false)
+        controller.play()
         await GIFTestFixtures.waitUntil { controller.isAnimating }
         #expect(controller.isAnimating)
         // Same turn, no suspension: the stale task can only run after the replacement registered.

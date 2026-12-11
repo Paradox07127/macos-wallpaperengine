@@ -463,10 +463,8 @@ struct WorkshopPreviewImage: View {
         }
         .task(id: url) {
             let loaded = await WorkshopPreviewImageLoader.shared.load(url)
-            await MainActor.run {
-                image = loaded
-                didFail = (loaded == nil)
-            }
+            image = loaded
+            didFail = (loaded == nil)
         }
     }
 }

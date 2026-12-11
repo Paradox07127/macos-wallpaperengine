@@ -4,9 +4,6 @@ import SwiftUI
 
 struct ExportToast: View {
     @Binding var isPresented: Bool
-    var lingerSeconds: TimeInterval = 3.5
-    /// Overridable so the auto-dismiss timer doesn't drive UI in a test runner.
-    var clock: ContinuousClock = .continuous
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -31,7 +28,7 @@ struct ExportToast: View {
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 .task(id: isPresented) {
                     guard isPresented else { return }
-                    try? await clock.sleep(for: .milliseconds(Int(lingerSeconds * 1_000)))
+                    try? await Task.sleep(for: .seconds(3.5))
                     withAnimation(.easeOut(duration: DesignTokens.Motion.exitDuration)) {
                         isPresented = false
                     }

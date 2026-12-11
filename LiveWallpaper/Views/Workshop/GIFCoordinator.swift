@@ -7,10 +7,6 @@ import SwiftUI
 struct ThumbnailPlaybackGate: Equatable {
     enum Trigger: Equatable { case hover, auto }
 
-    /// Zero: every `.hoverToPlay` caller already gates hover through `settledHover`,
-    /// so a debounce here would stack on top of that one.
-    static let hoverPreviewDelayNanoseconds: UInt64 = 0
-
     var isVisible: Bool
     /// False while the host panel is mounted but not shown — a collapsed inspector
     /// clips its subtree to zero width instead of unmounting, so `isVisible` stays true.

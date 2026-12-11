@@ -5,7 +5,6 @@ import SwiftUI
 
 struct BrowseFilterRibbon: View {
     let viewModel: BrowseViewModel
-    let hasWebAPIKey: Bool
     @Binding var showsLikes: Bool
 
     @State private var isFilterPanelExpanded = false
@@ -37,7 +36,7 @@ struct BrowseFilterRibbon: View {
         LibraryToolbarRow {
             WorkshopFiltersToggle(
                 isExpanded: $isFilterPanelExpanded,
-                activeFilterCount: activeFilterCount,
+                activeFilterCount: viewModel.activeFilterCount,
                 isDisabled: controlsDisabled
             )
             // Likes are local: this stays live while the Steam-backed controls are disabled.
@@ -190,7 +189,7 @@ struct BrowseFilterRibbon: View {
             .frame(height: min(filterRowsHeight, Self.maxRowsHeight))
             .onPreferenceChange(FilterRowsHeightKey.self) { filterRowsHeight = $0 }
 
-            if activeFilterCount > 0 {
+            if viewModel.activeFilterCount > 0 {
                 Button("Clear filters") { viewModel.resetFilters() }
                     .buttonStyle(.borderless)
                     .controlSize(.small)
@@ -228,18 +227,7 @@ struct BrowseFilterRibbon: View {
     // MARK: - Helpers
 
     private var controlsDisabled: Bool {
-        !hasWebAPIKey || viewModel.isRateLimited
-    }
-
-    /// Counts the categories that hide items the default view would show.
-    var activeFilterCount: Int {
-        WorkshopFilterMath.activeFilterCount(
-            types: viewModel.selectedTypes,
-            ageRatings: viewModel.selectedAgeRatings,
-            resolutions: viewModel.selectedResolutions,
-            genres: viewModel.selectedGenres,
-            miscellaneous: viewModel.selectedMiscellaneous
-        )
+        viewModel.isRateLimited
     }
 
     private var timeFrameApplies: Bool {
@@ -315,9 +303,6 @@ extension WorkshopTimeFrame {
 struct WorkshopFilterChip: View {
     let title: Text
     let isSelected: Bool
-    /// How many library entries this option matches. `nil` on categories where a
-    /// count says nothing (Browse's server-side sort, day range).
-    var count: Int?
     /// Option-click: collapse the category to just this option. `nil` disables
     /// the shortcut (and its hint).
     var onIsolate: (() -> Void)?
@@ -338,11 +323,6 @@ struct WorkshopFilterChip: View {
                 title
                     .lineLimit(1)
                     .strikethrough(!isSelected && !isOptIn, color: .secondary)
-                if let count {
-                    Text(verbatim: "\(count)")
-                        .font(DesignTokens.Typography.metric)
-                        .foregroundStyle(.secondary)
-                }
             }
             .font(DesignTokens.Typography.caption)
             .foregroundStyle(DesignTokens.Colors.textPrimary)
