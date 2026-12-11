@@ -21,7 +21,7 @@ struct GeneralSettingsView: View {
     }
 
     @Environment(ScreenManager.self) var screenManager
-    /// The Edit Desk's undo history; nil in the old settings window.
+    /// nil until the Edit Desk window creates its undo history
     @Environment(EditDeskUndoStack.self) var undo: EditDeskUndoStack?
     @AppStorage(AppLanguagePreference.storageKey, store: .appScoped()) var appLanguageRawValue = AppLanguagePreference.system.rawValue
     #if !MAS_BUILD
@@ -366,6 +366,30 @@ struct GeneralSettingsView: View {
         undo?.removeAll()
         screenManager.refreshScreens(preserveRuntimeSessions: false)
         return SettingsManager.shared.loadGlobalSettings()
+    }
+
+    /// Re-seeds every field `init` reads, since `@State` keeps its first value after the settings are replaced.
+    func adopt(_ settings: GlobalSettings) {
+        globalPauseOnBattery = settings.globalPauseOnBattery
+        startOnLogin = settings.startOnLogin
+        preservePlaybackOnLock = settings.preservePlaybackOnLock
+        pauseOnFullScreen = settings.pauseOnFullScreen
+        pauseOnWindowOcclusion = settings.pauseOnWindowOcclusion
+        pauseOnAppWindow = settings.pauseOnAppWindow
+        pauseInLowPowerMode = settings.pauseInLowPowerMode
+        applicationRules = settings.applicationPerformanceRules
+        showInDock = settings.showInDock
+        wallpaperVisibleInScreenCapture = settings.wallpaperVisibleInScreenCapture
+        videoCacheBudgetMB = Double(settings.videoCacheMaxBytesPerScreen) / Double(1024 * 1024)
+        audioResponseEnabled = settings.audioResponseEnabled
+        adaptiveFrameRateEnabled = settings.adaptiveFrameRateEnabled
+        weatherLocation = settings.weatherLocation
+        #if !MAS_BUILD
+        sendsHardwareProfile = SparkleUpdaterController.shared.sendsSystemProfile
+        #endif
+        #if !LITE_BUILD
+        applyAudioResponseEnabled(settings.audioResponseEnabled)
+        #endif
     }
 
     func updateGlobalSettings() {

@@ -80,10 +80,6 @@ struct SystemWallpaperRegistrationSheet: View {
                             ProgressView().controlSize(.small)
                             Text("Inspecting registrations…")
                         }
-                    case .idle:
-                        if report?.outcome == .repaired {
-                            Text("Removed \(report?.removedCount ?? 0) registrations.")
-                        }
                     default:
                         if report?.outcome == .repaired {
                             Text("Removed \(report?.removedCount ?? 0) registrations.")

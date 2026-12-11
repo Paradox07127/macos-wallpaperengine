@@ -80,11 +80,7 @@ struct SystemWallpaperSettingsView: View {
                             itemCount: service.items.count,
                             formattedSize: usedSpace
                         )) {
-                            do {
-                                try service.clearLibrary()
-                            } catch {
-                                service.reportPublishFailures([error.localizedDescription])
-                            }
+                            try? service.clearLibrary()
                         }
                     }
                     .disabled(service.items.isEmpty)

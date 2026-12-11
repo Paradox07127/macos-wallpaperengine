@@ -319,10 +319,6 @@ final class BrowseViewModel {
     /// grey out Next on a full page that happened to contain one filtered item.
     var lastFetchedRawItemCount: Int = 0
 
-    var canGoPrevPage: Bool {
-        !isRateLimited && !isLoading && !isPaging && pageIndex > 1
-    }
-
     @ObservationIgnored private var inflightFetch: Task<Bool, Never>?
     /// The refresh `onAppear` started, kept so tests can await it before discarding their scratch cache.
     @ObservationIgnored private(set) var appearRefresh: Task<Void, Never>?

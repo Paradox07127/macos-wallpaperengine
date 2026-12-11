@@ -6,7 +6,8 @@ import SwiftUI
 struct WorkshopEngineAssetsSection: View {
     @Environment(WorkshopSetupController.self) private var controller
 
-    @AppStorage("loomscreen.workshop.checkAssetsUpdateAtLaunch.v1", store: .appScoped()) private var checksAssetsUpdateAtLaunch = false
+    static let checksUpdateAtLaunchKey = "loomscreen.workshop.checkAssetsUpdateAtLaunch.v1"
+    @AppStorage(WorkshopEngineAssetsSection.checksUpdateAtLaunchKey, store: .appScoped()) private var checksAssetsUpdateAtLaunch = false
 
     @State private var engineAssets = WPEEngineAssetsLibrary.shared
     @State private var engineInstaller = WPEEngineAssetsInstaller.shared

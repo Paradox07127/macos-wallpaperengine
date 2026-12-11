@@ -86,22 +86,7 @@ extension GeneralSettingsView {
         let summary = ConfigurationPorter.apply(bundle)
         pendingImportBundle = nil
 
-        let settings = reloadAfterSettingsReplacement()
-        globalPauseOnBattery = settings.globalPauseOnBattery
-        startOnLogin = settings.startOnLogin
-        preservePlaybackOnLock = settings.preservePlaybackOnLock
-        pauseOnFullScreen = settings.pauseOnFullScreen
-        pauseOnWindowOcclusion = settings.pauseOnWindowOcclusion
-        pauseOnAppWindow = settings.pauseOnAppWindow
-        pauseInLowPowerMode = settings.pauseInLowPowerMode
-        applicationRules = settings.applicationPerformanceRules
-        showInDock = settings.showInDock
-        wallpaperVisibleInScreenCapture = settings.wallpaperVisibleInScreenCapture
-        audioResponseEnabled = settings.audioResponseEnabled
-        weatherLocation = settings.weatherLocation
-        #if !LITE_BUILD
-        applyAudioResponseEnabled(settings.audioResponseEnabled)
-        #endif
+        adopt(reloadAfterSettingsReplacement())
 
         let feedback = importFeedbackMessage(for: summary)
         DispatchQueue.main.async {

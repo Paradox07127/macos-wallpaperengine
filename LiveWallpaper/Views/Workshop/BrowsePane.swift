@@ -32,7 +32,8 @@ struct BrowsePane: View {
     /// Workshop ID → the displays that project is set on.
     @State private var inUseBadges: [String: NowPlayingBadge] = [:]
     @State private var pendingDestructive: PendingDestructive?
-    @AppStorage("loomscreen.workshop.hidesDownloaded.v1", store: .appScoped()) private var hidesDownloadedPref = false
+    static let hidesDownloadedKey = "loomscreen.workshop.hidesDownloaded.v1"
+    @AppStorage(BrowsePane.hidesDownloadedKey, store: .appScoped()) private var hidesDownloadedPref = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

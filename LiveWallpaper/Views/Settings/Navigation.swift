@@ -355,8 +355,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
         (title.localizedInEveryLanguage + keywords + rows.flatMap(\.localizedInEveryLanguage)).joined(separator: " ")
     }
 
-    /// Built once: `allItems` is a `static let`, and the index no longer depends on the
-    /// current language, so it can never go stale.
+    /// Built once; independent of the current language, so it never goes stale.
     private static let searchIndexes: [SettingsNavigation: String] = Dictionary(
         uniqueKeysWithValues: SettingsNavigation.allItems.map { ($0.destination, $0.buildSearchableText()) }
     )

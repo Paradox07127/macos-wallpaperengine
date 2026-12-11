@@ -98,27 +98,7 @@ extension GeneralSettingsView {
     private func performResetAllSettings() {
         SettingsManager.shared.cleanAllSettings()
 
-        let settings = reloadAfterSettingsReplacement()
-        globalPauseOnBattery = settings.globalPauseOnBattery
-        startOnLogin = settings.startOnLogin
-        preservePlaybackOnLock = settings.preservePlaybackOnLock
-        pauseOnFullScreen = settings.pauseOnFullScreen
-        pauseOnWindowOcclusion = settings.pauseOnWindowOcclusion
-        pauseOnAppWindow = settings.pauseOnAppWindow
-        pauseInLowPowerMode = settings.pauseInLowPowerMode
-        applicationRules = settings.applicationPerformanceRules
-        showInDock = settings.showInDock
-        wallpaperVisibleInScreenCapture = settings.wallpaperVisibleInScreenCapture
-        videoCacheBudgetMB = Double(settings.videoCacheMaxBytesPerScreen) / Double(1024 * 1024)
-        audioResponseEnabled = settings.audioResponseEnabled
-        adaptiveFrameRateEnabled = settings.adaptiveFrameRateEnabled
-        weatherLocation = settings.weatherLocation
-        #if !MAS_BUILD
-        sendsHardwareProfile = SparkleUpdaterController.shared.sendsSystemProfile
-        #endif
-        #if !LITE_BUILD
-        applyAudioResponseEnabled(settings.audioResponseEnabled)
-        #endif
+        adopt(reloadAfterSettingsReplacement())
     }
 
     func presentBugReport() {

@@ -361,8 +361,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
            workshopDoctorService.workdirBookmarkData != nil {
             lifecycle.schedule(after: .seconds(3)) { [workshopDoctorService] in
                 await workshopDoctorService.prepareAtLaunch()
-                guard workshopDoctorService.workdirBookmarkData != nil else { return }
-                guard UserDefaults.appScoped().bool(forKey: "loomscreen.workshop.checkAssetsUpdateAtLaunch.v1"),
+                guard workshopDoctorService.workdirBookmarkData != nil,
+                      UserDefaults.appScoped().bool(forKey: WorkshopEngineAssetsSection.checksUpdateAtLaunchKey),
                       WPEEngineAssetsInstaller.shared.hasManagedInstall else { return }
                 WPEEngineAssetsInstaller.shared.checkForUpdate(using: workshopDoctorService)
             }

@@ -7,8 +7,8 @@ struct WorkshopSettingsView: View {
     @Environment(WorkshopServices.self) private var workshopServices
     @Environment(WorkshopSetupController.self) private var setupController
 
-    @AppStorage("loomscreen.workshop.blurMatureThumbnails.v1", store: .appScoped()) private var blurMatureThumbnails = true
-    @AppStorage("loomscreen.workshop.hidesDownloaded.v1", store: .appScoped()) private var hidesDownloadedInBrowse = false
+    @AppStorage(MatureContentSettings.blursThumbnails, store: .appScoped()) private var blurMatureThumbnails = true
+    @AppStorage(BrowsePane.hidesDownloadedKey, store: .appScoped()) private var hidesDownloadedInBrowse = false
     @AppStorage(BrowseViewModel.searchTextTargetKey, store: .appScoped()) private var searchTextTarget = WorkshopSearchTextTarget.all
     @State private var showsPresetsInBrowse: Bool
     @State private var defaultSort: WorkshopSortMode
