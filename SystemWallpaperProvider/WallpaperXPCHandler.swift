@@ -15,12 +15,8 @@ final class WallpaperXPCHandler: NSObject, WallpaperExtensionNumberDownloadXPCPr
     private let settings: SettingsProvider
     /// Must name the protocol the connection exported; the reply block is reinterpreted by it.
     private let choiceDownloadedReply: ChoiceDownloadedReply
-    /// Derives the agent proxy per call rather than storing one:
-    /// `connection.remoteObjectProxy` returns an autoreleased object nothing
-    /// else owns, so a stored `weak` reference reads back nil (measured
-    /// 2026-08-20) and every call silently did nothing; storing it strongly
-    /// isn't an option either, since the connection already owns this
-    /// handler via `exportedObject`, closing a cycle. Not `@Sendable`: it
+    /// Derived per call: `remoteObjectProxy` is autoreleased, so a stored `weak` copy reads back nil,
+    /// and a strong one would cycle through `exportedObject`. Not `@Sendable`: it
     /// captures `NSXPCConnection` (Apple doesn't mark it Sendable) — safe
     /// since it's documented thread-safe (NSXPCConnection.h) and the only
     /// caller, `invalidateAgentSnapshots()`, runs on `Self.queue`.
@@ -476,12 +472,8 @@ final class WallpaperXPCHandler: NSObject, WallpaperExtensionNumberDownloadXPCPr
 
     // MARK: - Helpers
 
-    /// `verifyRuntimeLayout` only proves the private classes still exist —
-    /// one that keeps its name but changes the raw-written layout fails
-    /// here instead, per call. The old shape was `reply(nil, nil)` next to
-    /// a `runtimeHealthy: true` beat, so the panel went blank while the app
-    /// reported fine; the health bit must mean "this call really produced
-    /// the object", and every later success rewrites it true.
+    /// A private class that keeps its name but changes layout fails here, per call, past `verifyRuntimeLayout`;
+    /// the health bit must mean "this call produced the object", and the next success rewrites it true.
     private func reportUnbuildable(_ what: String) {
         wpxLog.error("could not build \(what, privacy: .public) — the private layout changed under us")
         // Disarm the keep-alive with it: a timer republishing "healthy" every
@@ -492,13 +484,8 @@ final class WallpaperXPCHandler: NSObject, WallpaperExtensionNumberDownloadXPCPr
         store.writeHeartbeat(activeChoiceID: nil, runtimeHealthy: false)
     }
 
-    /// The one ladder acquire, update and invalidate all key off — they
-    /// used to disagree, filing a surface under the *request*'s
-    /// `directDisplayID` (acquire) vs. the *id*'s (the other two), so a
-    /// WallpaperID-less acquire got updates for every display and an
-    /// invalidate that could never find it. Nil only with no identity at
-    /// all: acquire has a terminal fallback, the other two treat it as "not
-    /// this surface".
+    /// The one key acquire, update and invalidate must all agree on. Nil only with no identity at all:
+    /// acquire has a terminal fallback, the other two treat it as "not this surface".
     private static func surfaceUUID(id: Any?, request: Any? = nil) -> UUID? {
         if let uuid = MirrorProbe.firstUUID(in: id) { return uuid }
         if let displayID = MirrorProbe.uint32(named: "directDisplayID", in: id) {
@@ -598,9 +585,7 @@ final class WallpaperXPCHandler: NSObject, WallpaperExtensionNumberDownloadXPCPr
         })
     }
 
-    /// The policy has had an `onBattery` input since day one but nothing ever
-    /// set it, so both of its branches were dead. IOPowerSources is the only
-    /// battery API a sandboxed appex can read.
+    /// IOPowerSources is the only battery API a sandboxed appex can read.
     private static func isOnBattery() -> Bool {
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let sources = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] else {
@@ -696,11 +681,8 @@ final class WallpaperXPCHandler: NSObject, WallpaperExtensionNumberDownloadXPCPr
         syncHeartbeatKeepAlive(registry: registry, store: store)
     }
 
-    /// The app reads a beat older than `heartbeatFreshnessInterval` (300 s,
-    /// WallpaperExportService) as "the extension is not running". A wallpaper
-    /// that is simply playing sends us nothing — no acquire, no settings
-    /// request, and `update` only on a state change — so after five minutes the
-    /// app showed "Ready — pick one" under a visibly running wallpaper.
+    /// Must stay under the app's 300 s `heartbeatFreshnessInterval`: a wallpaper that is simply
+    /// playing receives no calls, so without this beat the app would read the extension as stopped.
     private static let heartbeatKeepAliveInterval = 120
 
     /// Lifecycle queue only, like everything else the registry touches.

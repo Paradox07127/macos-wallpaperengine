@@ -63,7 +63,7 @@ enum SteamCMDCodeSignatureParser {
         text.range(
             of: #"flags=0x[0-9a-fA-F]+\([^)]*runtime"#,
             options: .regularExpression
-        ) != nil || text.contains("runtime")
+        ) != nil
     }
 
     private static func firstCapture(in text: String, pattern: String) -> String? {
@@ -97,24 +97,9 @@ enum SteamCMDBinaryResolver {
         return resolveWrapper(pickedURL)
     }
 
-    /// Where the package managers put SteamCMD, in the order tried.
-    /// `which steamcmd` isn't an option — launchd starts this XPC service
-    /// without sourcing the shell profile, so `/opt/homebrew/bin` isn't on
-    /// `PATH` — so these are `stat`s at derived paths instead, covering
-    /// Homebrew's three historical cask layouts: (1) `<prefix>/bin/steamcmd`,
-    /// the `binary` stanza's symlink, the only thing searched until
-    /// 2026-08-14; (2) `<prefix>/.homebrew-command-wrappers/steamcmd`, the
-    /// Command Wrapper stanza upstream's cask moved to, which writes no
-    /// `bin` symlink so layer 1 alone misreports "not installed"; (3)
-    /// `<prefix>/Caskroom/steamcmd/<version>/MacOS/steamcmd`, the real
-    /// Mach-O, reached when both links are absent (e.g. after `brew unlink`,
-    /// which renames the symlink to `steamcmd.off` — deliberately not
-    /// honoured, since `.off` means the user disabled it). Measured
-    /// 2026-08-14 on a Homebrew Mac: all three old fixed paths were missing,
-    /// reachable only through layer 3. Not searched: `~/steamcmd`, `~/Steam`
-    /// (read the sandbox container until 2026-08-02, never matched), nor the
-    /// managed install (`SteamCMDManagedInstaller.managedBinary()`, spliced
-    /// in by `SteamCMDDiagnosisPlan`).
+    /// Where the package managers put SteamCMD, in the order tried. `stat`s at derived paths, not
+    /// `which`: launchd starts this service without the shell profile, so `/opt/homebrew/bin` isn't on `PATH`.
+    /// The Caskroom walk covers a cask with neither link (`brew unlink`'s `steamcmd.off` is deliberately not honoured).
     static func autoDetectCandidates(
         roots: SearchRoots = SearchRoots(),
         fileManager: FileManager = .default
@@ -160,10 +145,6 @@ enum SteamCMDBinaryResolver {
     /// tried. The wrapper comes first, Mach-O paths after: `resolveWrapper`
     /// already follows the cask's `steamcmd.wrapper.sh` to whatever the
     /// payload contains, covering layouts this list has never seen.
-    /// Offering only `MacOS/steamcmd` — all this used to do — made
-    /// discovery depend on one internal path Homebrew is free to change,
-    /// and when it did the app reported "not found" for an install sitting
-    /// right there.
     static let caskroomEntryPoints = [
         "steamcmd.wrapper.sh",
         "MacOS/steamcmd",

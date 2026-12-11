@@ -104,10 +104,7 @@ protocol SteamConnectorProtocol {
 
     /// Decides whether SteamCMD works: resolution, code signature, quarantine,
     /// and a real `steamcmd +quit` run (JSON `SteamCMDDiagnosisRequest` in,
-    /// `SteamCMDDiagnosis` out). Lives here because only this process can spawn
-    /// the binary — the app's old readiness check inferred health from marker
-    /// files and path existence, and reported green while SteamCMD couldn't
-    /// launch at all.
+    /// `SteamCMDDiagnosis` out). Lives here because only this process can spawn the binary.
     func diagnoseSteamCMD(_ request: Data, with reply: @escaping @Sendable (Data) -> Void)
 
     /// Resolves the first derived candidate — managed install, then the three
@@ -143,8 +140,8 @@ protocol SteamConnectorProtocol {
     /// Interactive `steamcmd +login` on a PTY, so the user never opens
     /// Terminal (JSON `SteamCMDLoginRequest` in, `SteamCMDLoginResult` out).
     /// The password crosses once, to steamcmd's own PTY prompt, persisted by
-    /// nothing either side — what remains is steamcmd's cached session in the
-    /// shared profile, identical to a Terminal login. Never enters argv
+    /// nothing either side — what remains is steamcmd's cached session in
+    /// Loomscreen's private profile for the account. Never enters argv
     /// (visible via `ps`), a log, or the reply. Stays in flight through Steam
     /// Guard's mobile confirmation, so the app can show "waiting for
     /// approval" until the user acts on their phone.
@@ -268,12 +265,7 @@ struct SteamAccountSessionRemovalResult: Codable, Equatable, Sendable {
     let failureReason: String?
 }
 
-/// `Error` so install steps can short-circuit through `Result`; the value is
-/// still the wire payload, not a thrown-away diagnostic. The outcome of
-/// asking Steam for Wallpaper Engine's current build id — was a bare
-/// `String?`, and several unrelated situations produced that nil (a request
-/// expired in the queue, no runnable SteamCMD, output with no `"public"`
-/// block), all rendered as "SteamCMD did not return the latest build".
+/// The outcome of asking Steam for Wallpaper Engine's current build id.
 struct SteamEngineBuildLookup: Codable, Equatable, Sendable {
     enum Outcome: String, Codable, Sendable {
         case found
@@ -282,8 +274,7 @@ struct SteamEngineBuildLookup: Codable, Equatable, Sendable {
         case steamCMDUnavailable
         /// SteamCMD ran and said nothing we recognise.
         case unrecognized
-        /// SteamCMD ran and could not reach Steam's servers. Was folded into
-        /// `unrecognized`, whose copy asserts Steam answered.
+        /// SteamCMD ran and could not reach Steam's servers.
         case steamUnreachable
     }
 
@@ -299,12 +290,11 @@ struct SteamEngineBuildLookup: Codable, Equatable, Sendable {
     }
 }
 
+/// `Error` so install steps can short-circuit through `Result`; the value is still the wire payload.
 struct SteamCMDManagedInstallResult: Codable, Equatable, Sendable, Error {
     enum Outcome: String, Codable, Sendable {
         case installed
-        /// A downloaded package disagreed with the manifest's digest. The case
-        /// name predates the manifest flow (it once meant the bootstrap
-        /// tarball); kept for wire stability.
+        /// A downloaded package disagreed with the manifest's digest. Raw value is wire format.
         case tarballRejected
         case extractionFailed
         case binaryNotFound
@@ -609,11 +599,8 @@ struct SteamCMDBinaryInspection: Codable, Equatable, Sendable {
     let teamIdentifier: String?
     let isHardenedRuntime: Bool
     let isQuarantined: Bool
-    /// Set when the connector gave up waiting behind another SteamCMD
-    /// operation and produced no verdict at all — distinct from
-    /// `exists == false`, a real answer about the file. Conflating the two
-    /// made a busy connector look like a deleted binary and cost the caller
-    /// its cached trust for no reason.
+    /// Set when the connector gave up waiting behind another SteamCMD operation and produced no
+    /// verdict — distinct from `exists == false`, which must not cost the caller its cached trust.
     let unavailableReason: String?
 
     /// The file is not there. A verdict, not a failure to reach one.
@@ -653,14 +640,8 @@ struct SteamCMDProbeRun: Codable, Equatable, Sendable {
     }
 }
 
-/// One `diagnoseSteamCMD` request. The app contributes only the two paths
-/// the connector cannot know — the user's own pick and the managed install
-/// inside the real Application Support directory; which package-manager
-/// paths to try, and every verdict, is the connector's. Carries no path of
-/// any kind, only a budget — nothing a sandboxed caller sends may decide
-/// what this unsandboxed process executes. Every candidate is derived here
-/// (`SteamCMDDiagnosisPlan`), so there's no field to swap a verified binary
-/// through.
+/// One `diagnoseSteamCMD` request. Carries no path of any kind, only a budget — nothing a sandboxed
+/// caller sends may decide what this unsandboxed process executes (`SteamCMDDiagnosisPlan` derives every candidate).
 struct SteamCMDDiagnosisRequest: Codable, Equatable, Sendable {
     let launchTimeout: TimeInterval
 

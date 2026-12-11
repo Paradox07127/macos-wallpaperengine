@@ -15,6 +15,7 @@ struct SteamCMDRunDeadline {
 }
 
 enum SteamCMDSelfUpdateRestartPolicy {
+    /// SteamCMD's "self-update replaced the binary — relaunch me"; the rewritten binary re-passes the trust gates first.
     static let restartExitCode: Int32 = 42
     /// A measured fresh install asks twice (42, 42, 0 — 2026-08-28); three
     /// would fit exactly with no spare. Valve decides how many times its

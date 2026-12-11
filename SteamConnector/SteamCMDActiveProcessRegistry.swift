@@ -122,7 +122,7 @@ final class SteamCMDActiveProcessRegistry: Sendable {
     /// signalled; `spawn`'s own EOF/timeout handling reaps the child, so no
     /// SIGKILL escalation belongs here. `operationID` must match what the
     /// child was registered under: a cancel for one operation must never
-    /// signal a different one's child (review finding, both models).
+    /// signal a different one's child.
     func terminateActive(operationID: String, kill: (pid_t, Int32) -> Int32 = { Darwin.kill($0, $1) }) -> Bool {
         // Signal under the lock, before a child can be reaped and its PID reused.
         state.withLockUnchecked { current in

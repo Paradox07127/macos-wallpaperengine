@@ -3,10 +3,8 @@ import Foundation
 /// Every write Loomscreen makes to the user's Steam library goes through
 /// here — the main app holds no write capability at all, and can't delete
 /// a Workshop item or prune a Wallpaper Engine install even if its code
-/// tried; one process, one place to audit. Guards ported from the app's
-/// retired `WPEEngineAssetsFilesystemOwner`, with the containment anchor
-/// moved from "our sandbox container" to "the Steam root we were pointed
-/// at". Content writes are limited to these subtrees:
+/// tried; one process, one place to audit. Containment is anchored on the
+/// Steam root we were pointed at. Content writes are limited to these subtrees:
 ///   `steamapps/workshop/content/431960/<id>/`
 ///   `steamapps/common/wallpaper_engine/`
 /// Publication alone may merge one item into `appworkshop_431960.acf` and hold its lock.

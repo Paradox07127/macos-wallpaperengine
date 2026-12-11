@@ -174,8 +174,8 @@ enum SteamCMDLoginOutputClassifier {
 /// suggestion, never evidence that SteamCMD has a reusable login session.
 enum SteamAccountsFile {
     /// steamcmd's own account-name grammar. Anything else is rejected rather
-    /// than surfaced: the name is interpolated into a generated SteamCMD script,
-    /// so a hand-edited `config.vdf` must not be able to smuggle syntax in.
+    /// than surfaced: the name becomes a SteamCMD argv token and a profile path
+    /// component, so a hand-edited `config.vdf` must not be able to smuggle syntax in.
     static func isValidAccountName(_ name: String) -> Bool {
         !name.isEmpty && name.count <= 32
             && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }

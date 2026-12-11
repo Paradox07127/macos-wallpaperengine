@@ -82,13 +82,8 @@ final class VideoRenderer: @unchecked Sendable {
         displayLayer = prepared.layer
         renderer = prepared.renderer
         timebase = prepared.timebase
-        // The system reclaims video decoder resources from background processes
-        // — "the value of this property changes to YES along with the video
-        // renderer's status changing to AVQueuedSampleBufferRenderingStatusFailed
-        // … clients must first reset the video renderer by calling flush"
-        // (AVSampleBufferVideoRenderer.h:86-87). Nothing else clears it, so
-        // without this the wallpaper stays on its last frame for the rest of
-        // the process's life while still reporting itself healthy.
+        // The system reclaims decoders from background processes and only a flush recovers
+        // (AVSampleBufferVideoRenderer.h:86-87); without it the last frame stays up, reported healthy.
         decoderLossObserver = NotificationCenter.default.addObserver(
             forName: AVSampleBufferVideoRenderer.requiresFlushToResumeDecodingDidChangeNotification,
             object: renderer,

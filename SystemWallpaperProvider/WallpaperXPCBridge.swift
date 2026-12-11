@@ -80,12 +80,8 @@ final class WallpaperXPCBridge: @unchecked Sendable {
         }
     }
 
-    /// `PlaybackPolicy` reads thermal state, Low Power Mode and AC/battery on
-    /// every evaluation, but the only things that triggered an evaluation were
-    /// the Agent's `update` and the app's Darwin note — so unplugging the power
-    /// or heating the machine up left a running wallpaper on its old rate until
-    /// something unrelated happened. Lives as long as the bridge (= the
-    /// process), so no removal path is needed.
+    /// Re-evaluates `PlaybackPolicy` on thermal, Low Power Mode and power-source changes, which
+    /// nothing else triggers. Lives as long as the process, so it never removes its observers.
     private final class PowerConditionObserver {
         private let registry: SurfaceRegistry
         private let store: SharedLibraryStore
@@ -289,11 +285,7 @@ final class WallpaperXPCBridge: @unchecked Sendable {
         handlersLock.withLock { handlers[ObjectIdentifier(connection)] = handler }
 
         let proxyInterface = NSXPCInterface(with: WallpaperExtensionProxyXPCProtocol.self)
-        // The proxy side was never allowlisted. Its `id`-typed arguments and
-        // replies mean NSXPC silently drops any message carrying a class it
-        // was not told about — today only `invalidateSnapshots` is used and it
-        // carries just an NSError, but the next use of
-        // `updateSettingsViewModels` would fail with no error anywhere.
+        // `id`-typed proxy arguments: NSXPC silently drops a message carrying a class not allowlisted here.
         Self.applyProxyAllowlist(allowed, to: proxyInterface)
         connection.remoteObjectInterface = proxyInterface
 
@@ -324,20 +316,15 @@ final class WallpaperXPCBridge: @unchecked Sendable {
     }
 
     private static func applyProxyAllowlist(_ classes: Set<AnyHashable>, to interface: NSXPCInterface) {
-        let extra = NSMutableSet()
-        for name in ["NSURL", "NSString", "NSError", "NSData", "NSNumber", "NSDictionary", "NSArray"] {
-            if let cls = NSClassFromString(name) { extra.add(cls) }
-        }
-        let all = classes.union((extra as? Set<AnyHashable>) ?? [])
         let selector = #selector(WallpaperExtensionProxyXPCProtocol.updateSettingsViewModels(_:reply:))
-        interface.setClasses(all, for: selector, argumentIndex: 0, ofReply: false)
+        interface.setClasses(classes, for: selector, argumentIndex: 0, ofReply: false)
         let access = #selector(WallpaperExtensionProxyXPCProtocol.requestReadOnlyAccess(to:reply:))
-        interface.setClasses(all, for: access, argumentIndex: 0, ofReply: false)
-        let granted = NSMutableSet(set: all as NSSet)
+        interface.setClasses(classes, for: access, argumentIndex: 0, ofReply: false)
+        let granted = NSMutableSet(set: classes as NSSet)
         if let wrapper = NSClassFromString("NSSecurityScopedURLWrapper") {
             granted.add(wrapper)
         }
-        interface.setClasses((granted as? Set<AnyHashable>) ?? all, for: access, argumentIndex: 0, ofReply: true)
+        interface.setClasses((granted as? Set<AnyHashable>) ?? classes, for: access, argumentIndex: 0, ofReply: true)
     }
 
     private static func applyAllowlist(_ classes: Set<AnyHashable>, to interface: NSXPCInterface) {

@@ -59,25 +59,8 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
     private static let noExecutableReason =
         "No SteamCMD available at any location this process is willing to run"
 
-    /// The binary every operation actually spawns, resolved from its own
-    /// candidate list. Callers used to name it and pass a digest to
-    /// re-check before the spawn — that gate proved nothing: the caller
-    /// supplied both the path and the digest compared against, so a
-    /// compromised app passed trivially by naming its own file (macOS has
-    /// no `fexecve` to bind a verdict to the inode that ends up executed).
-    /// Deriving the path closes it: everything reachable here sits outside
-    /// the app's sandbox, so there's nothing for it to replace. Applies the
-    /// SAME trust gates the diagnosis does — Valve's signature, no
-    /// quarantine — moving to the next candidate on failure; without them
-    /// this picked the first Mach-O outside a container, so a copy the
-    /// diagnosis had explicitly refused still executed here while the app
-    /// showed a healthy Homebrew binding. Deliberately not cached: a
-    /// managed install rewrites its own binary during `+quit`, so a cache
-    /// keyed on path alone could answer for a file that no longer exists,
-    /// and the two `codesign` spawns cost microseconds beside the SteamCMD
-    /// run they gate. `spawn` is injected so the candidate walk runs
-    /// without invoking `codesign` on whatever the test machine has
-    /// installed.
+    /// The binary every operation spawns, derived here and never taken from the caller; applies the
+    /// diagnosis's trust gates per candidate. Not cached: a managed install rewrites its binary during `+quit`.
     static func resolvedExecutablePath(
         spawn: ((String, [String], TimeInterval) -> (output: String, exitCode: Int32, timedOut: Bool))? = nil
     ) -> String? {
@@ -261,12 +244,8 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         }
         try? quitInput?.fileHandleForReading.close()
         let pid = process.processIdentifier
-        // Give SteamCMD its own process group so the whole tree can be
-        // signalled — its self-update helper outlives a plain terminate()
-        // and keeps the pipe write end open, which previously held the
-        // reader past the deadline even after the parent was gone. Racy by
-        // nature (the child may already have exec'd), so the signalling
-        // below falls back to the bare pid when the group was never created.
+        // Own process group: the self-update helper outlives terminate() and holds the pipe open.
+        // Racy (the child may already have exec'd), so signalling falls back to the bare pid.
         let hasOwnGroup = setpgid(pid, pid) == 0 || getpgid(pid) == pid
         // Track every owned child, including probes without an operation ID, for host exit.
         activeSteamCMD.register(
@@ -1021,10 +1000,19 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
     }
 
     func clearManualSteamCMDBinary(with reply: @escaping @Sendable (Data) -> Void) {
-        SteamCMDManualBinding.clear()
-        reply((try? JSONEncoder().encode(SteamCMDManualBindResult(
-            outcome: .bound, canonicalPath: nil, failureReason: nil
-        ))) ?? Data())
+        let result: SteamCMDManualBindResult
+        do {
+            try SteamCMDManualBinding.clear()
+            result = SteamCMDManualBindResult(outcome: .bound, canonicalPath: nil, failureReason: nil)
+        } catch {
+            result = SteamCMDManualBindResult(
+                outcome: .refused, canonicalPath: nil,
+                failureReason: "Couldn't record the choice: \(error.localizedDescription)",
+                failureCode: .couldNotRecordChoice,
+                failureArguments: [error.localizedDescription]
+            )
+        }
+        reply((try? JSONEncoder().encode(result)) ?? Data())
     }
 
     func locateSteamCMDBinary(with reply: @escaping @Sendable (Data) -> Void) {
@@ -1454,10 +1442,8 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         let deadline = Date().addingTimeInterval(
             SteamCMDLoginProbe.clampedTimeout(request.timeout)
         )
-        // `.failed` until a verdict lands; `.timedOut` is set below only when
-        // steamcmd is still running at the deadline. Starting at `.timedOut`
-        // made a child that exited on its own with no recognised line — a
-        // blocked network, typically — read as "approve it on your phone".
+        // `.timedOut` only when steamcmd is still running at the deadline; a child that exits
+        // with no recognised line (a blocked network) must not read as "approve it on your phone".
         var outcome: SteamCMDLoginResult.Outcome = .failed
         var refusalReason: String?
 
@@ -1693,7 +1679,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
             let run = Self.runSteamCMD(
                 steamCMDPath: steamCMDPath,
                 arguments: probe.arguments,
-                timeout: probe.timeout
+                timeout: SteamCMDDiagnosisProbe.clampedLaunchTimeout(probe.timeout)
             )
             send(SteamCMDProbeRun(
                 output: run.output,
@@ -1726,10 +1712,8 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
             }
 
             var resolutionFailure: String?
-            // Every candidate is validated in full. Settling on the first one
-            // that merely resolves to a Mach-O meant a stale Homebrew copy that
-            // fails signing or `+quit` buried a working install at another
-            // path — and with no manual picker left, that state is unrecoverable.
+            // Every candidate is validated in full: a stale copy that resolves but fails
+            // signing or `+quit` must not hide a working install at a later path.
             var firstRejection: SteamCMDDiagnosis?
             let plan = SteamCMDDiagnosisPlan.candidates(
                 managedInstall: SteamCMDManagedInstaller.managedBinary()
@@ -1898,12 +1882,8 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 respond(.steamCMDUnavailable, tail: Self.noExecutableReason)
                 return
             }
-            // `app_update` sessions are keyed on the AppID, and Wallpaper
-            // Engine's Workshop content hangs off that same AppID: a Workshop
-            // tree left in this profile by the old staging design joins the
-            // session, and `validate` then covers every item its ledger names.
-            // Measured 2026-09-05: 3.6 GiB of stale items on top of the 826 MiB
-            // engine download, reported to the user as one 3.88 GB download.
+            // A Workshop tree left in this profile joins the AppID's `app_update` session,
+            // and `validate` would then re-fetch every item it names.
             Self.discardStagedWorkshopTree(accountName: accountName)
             // `validate` repairs the previous run's pruned tree, so only the
             // files we removed last time come back down the wire.
@@ -2003,9 +1983,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         try? SteamLibraryWriter.removeDirectory(tree, under: SteamCMDProfile.root())
     }
 
-    /// Uses the one runner, so a wedged login cannot hold the serial queue: the
-    /// previous copy here had only a SIGTERM and then blocked in `readToEnd()`,
-    /// which would have stalled every download and install queued behind it.
+    /// Uses the one runner, so a wedged login cannot hold the serial queue.
     private static func runCachedLoginProbe(
         accountName: String,
         steamCMDPath: String,
