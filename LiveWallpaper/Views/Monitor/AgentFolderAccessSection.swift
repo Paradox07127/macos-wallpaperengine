@@ -35,7 +35,7 @@ struct AgentFolderAccessSection: View {
             info: "Used by Agent Session and Agent Activity to display session metadata. Prompt text, replies and tool arguments are excluded.",
             isAuthorized: claudeAuthorized,
             authorize: {
-                SourceAuthorization.shared.requestAccess(for: .claude, from: hostWindow()) {
+                SourceAuthorization.shared.requestAccess(for: .claude, from: NSApp.sheetHostWindow) {
                     refreshAuthorizationState()
                     Task { await Runtime.shared.refreshSources() }
                 }
@@ -51,7 +51,7 @@ struct AgentFolderAccessSection: View {
             info: "Used by Agent Session and Agent Activity to display session metadata. Prompt text, replies and tool arguments are excluded.",
             isAuthorized: codexAuthorized,
             authorize: {
-                SourceAuthorization.shared.requestAccess(for: .codex, from: hostWindow()) {
+                SourceAuthorization.shared.requestAccess(for: .codex, from: NSApp.sheetHostWindow) {
                     refreshAuthorizationState()
                     Task { await Runtime.shared.refreshSources() }
                 }
@@ -113,10 +113,6 @@ struct AgentFolderAccessSection: View {
     private func refreshAuthorizationState() {
         claudeAuthorized = SourceAuthorization.shared.isAuthorized(.claude)
         codexAuthorized = SourceAuthorization.shared.isAuthorized(.codex)
-    }
-
-    private func hostWindow() -> NSWindow? {
-        NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first
     }
 }
 

@@ -49,7 +49,7 @@ struct MenuBarBehaviorTests {
         #expect(untrusted.isLimited)
 
         let trusted = try #require(MenuBarContent.audioReadout(for: config, trustedOrigins: [origin]))
-        #expect(trusted.level == HTMLConfig.default.audioVolume)
+        #expect(trusted.level == PlaybackControls.audioSliderValue(volume: HTMLConfig.default.audioVolume, muted: false))
         #expect(!trusted.isLimited)
     }
 

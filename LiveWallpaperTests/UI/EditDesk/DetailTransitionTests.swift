@@ -8,14 +8,18 @@ struct DetailTransitionTests {
     @Test("A rapid third display request supersedes the old switch without releasing the new session")
     func rapidSwitchUsesLatestDisplay() async throws {
         let stage = FakeStage()
-        let coordinator = DetailTransitionCoordinator(stage: stage) { .zero }
+        let coordinator = DetailTransitionCoordinator(stage: stage)
+        let hero = CGRect(x: 0, y: 0, width: 160, height: 90)
         coordinator.request(1)
+        try await settle { coordinator.shownDisplayID == 1 }
+        coordinator.heroDidLayout(display: 1, frame: hero)
         try await settle { stage.log == ["fly 1"] }
         stage.land()
         try await settle { coordinator.phase == .shown }
         coordinator.request(2)
         try await settle { stage.log.last == "return 1" }
         coordinator.request(3)
+        coordinator.heroDidLayout(display: 3, frame: hero)
         try await settle { stage.log.last == "return 2" }
         stage.land()
         try await settle { stage.log.last == "fly 3" }
@@ -30,7 +34,7 @@ struct DetailTransitionTests {
     func abandonWhileWaitingForLayout() async throws {
         weak var released: DetailTransitionCoordinator?
         do {
-            let coordinator = DetailTransitionCoordinator(stage: FakeStage(), usesMeasuredFrame: true) { .zero }
+            let coordinator = DetailTransitionCoordinator(stage: FakeStage())
             released = coordinator
             coordinator.request(1)
             try await settle { coordinator.shownDisplayID == 1 }

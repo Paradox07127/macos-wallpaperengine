@@ -28,7 +28,11 @@ struct AttemptSceneProperties: View {
                     Label("Unable to Read Settings", systemImage: "exclamationmark.triangle")
                         .font(DesignTokens.Typography.bodyEmphasized)
                     Text(verbatim: failure.reason).font(DesignTokens.Typography.body).textSelection(.enabled)
-                    Button("Reload Settings") { reload += 1 }.buttonStyle(.bordered)
+                    Button("Reload Settings") {
+                        WPESceneProjectSchemaLoader.invalidateCache()
+                        reload += 1
+                    }
+                    .buttonStyle(.bordered)
                     Button {
                         report = BugReporter.makeReport(activeWallpapers: [], failureContext: settingsFailure(cause: failure))
                     } label: { Label("Report this Problem", systemImage: "ladybug") }
@@ -53,7 +57,7 @@ struct AttemptSceneProperties: View {
             guard !Task.isCancelled else { return }
             schema = result.schema
             resolved = result.answersSettings
-            failure = resolved ? nil : result.failure ?? WallpaperFailureCause(code: "schema.read", reason: result.log)
+            failure = result.settingsReadFailure
         }
         .sheet(item: $report) { value in
             AppLanguageScope(defaults: .appScoped()) {
@@ -82,6 +86,10 @@ struct AttemptSceneProperties: View {
 extension WPESceneProjectSchemaLoader.Outcome {
     var answersSettings: Bool {
         schema != nil || isExpectedAbsence
+    }
+
+    var settingsReadFailure: WallpaperFailureCause? {
+        answersSettings ? nil : failure ?? WallpaperFailureCause(code: "schema.read", reason: LogPrivacyRedactor.scrub(log))
     }
 }
 #endif

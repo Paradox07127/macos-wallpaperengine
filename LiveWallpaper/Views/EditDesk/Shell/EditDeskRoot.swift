@@ -197,7 +197,7 @@ struct EditDeskRoot: View {
     private func prepareWindowState() {
         guard router == nil else { return }
         let progress = OnboardingProgress(
-            defaults: .appScoped(), legacyDefaults: .standard,
+            defaults: .appScoped(),
             workshopAvailable: featureCatalog.isEnabled(.wpeImport)
         )
         self.progress = progress

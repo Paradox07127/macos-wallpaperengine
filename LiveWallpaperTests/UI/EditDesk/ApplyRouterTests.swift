@@ -634,7 +634,7 @@ struct EditDeskApplyQueueTests {
         // The superseded task still runs to completion; it just knows it lost.
         await settle { log.entries.count == 2 }
         #expect(log.entries == ["second", "superseded"])
-        #expect(queue.isIdle)
+        #expect(queue.inFlight.isEmpty)
     }
 
     @Test("A display stays in flight until its apply returns, and cancel reaches that apply's token")

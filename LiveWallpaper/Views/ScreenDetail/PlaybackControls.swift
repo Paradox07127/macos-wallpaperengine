@@ -524,21 +524,24 @@ struct PlaybackControls: View {
     }
 
     static func audioPercent(atSliderValue value: Double) -> Int {
-        let normalized = (value - audioDeadZone) / (1 - audioDeadZone)
-        return Int((clampedVolume(normalized) * 100).rounded())
+        Int((audioVolume(atSliderValue: value) * 100).rounded())
+    }
+
+    static func audioSliderValue(volume: Double, muted: Bool) -> Double {
+        muted ? 0 : audioDeadZone + clampedVolume(volume) * (1 - audioDeadZone)
+    }
+
+    static func audioVolume(atSliderValue value: Double) -> Double {
+        clampedVolume((value - audioDeadZone) / (1 - audioDeadZone))
     }
 
     private var unifiedAudioBinding: Binding<Double> {
         Binding(
             get: {
-                if audioMutedBinding.wrappedValue {
-                    return 0
-                }
-                let deadZone = Self.audioDeadZone
-                return deadZone + Self.clampedVolume(currentVolume) * (1 - deadZone)
+                Self.audioSliderValue(volume: currentVolume, muted: audioMutedBinding.wrappedValue)
             },
             set: { sliderValue in
-                let shouldMute = sliderValue <= Self.audioDeadZone
+                let shouldMute = Self.audioIsMuted(atSliderValue: sliderValue)
                 let mutedBinding = audioMutedBinding
 
                 if shouldMute {
@@ -552,9 +555,7 @@ struct PlaybackControls: View {
                     mutedBinding.wrappedValue = false
                 }
 
-                let normalized = (sliderValue - Self.audioDeadZone) / (1 - Self.audioDeadZone)
-                let clampedValue = Self.clampedVolume(normalized)
-                applyVolume(clampedValue)
+                applyVolume(Self.audioVolume(atSliderValue: sliderValue))
             }
         )
     }

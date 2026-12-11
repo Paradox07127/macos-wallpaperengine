@@ -198,7 +198,7 @@ struct DetailInspectorPanel: View {
         }
         wpeSceneCustomSettingsSchema = outcome.schema
         wpeSceneCustomSettingsResolved = outcome.answersSettings
-        wpeSceneSettingsFailure = wpeSceneCustomSettingsResolved ? nil : outcome.failure?.reason ?? LogPrivacyRedactor.scrub(outcome.log)
+        wpeSceneSettingsFailure = outcome.settingsReadFailure?.reason
     }
 
     /// Drives schema reloads from the panel rather than the card: the panel is always mounted while HTML properties are visible, so the async read can't deadlock behind an initially empty card body.

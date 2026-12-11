@@ -280,7 +280,7 @@ struct DisplayDetailHost: View {
         } else if let session = overlaySession, section == .overlay, !session.isActive {
             session.transition(to: session.identity, store: OverlayEditorScreenStore(manager: screenManager), editing: true)
         }
-        let coordinator = coordinator ?? DetailTransitionCoordinator(stage: stage, usesMeasuredFrame: true) { .zero }
+        let coordinator = coordinator ?? DetailTransitionCoordinator(stage: stage)
         if self.coordinator == nil {
             self.coordinator = coordinator
         }

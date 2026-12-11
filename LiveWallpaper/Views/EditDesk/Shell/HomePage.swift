@@ -98,28 +98,21 @@ struct HomePage: View {
     final class ApplyQueue {
         @ObservationIgnored private var tasks: [CGDirectDisplayID: Task<Void, Never>] = [:]
         private var cancellations: [CGDirectDisplayID: ApplyCancellation] = [:]
-        @ObservationIgnored private var running = 0
 
         /// Displays whose newest apply is still running.
         var inFlight: Set<CGDirectDisplayID> {
             Set(cancellations.keys)
         }
 
-        var isIdle: Bool {
-            running == 0
-        }
-
         func run(for displayID: CGDirectDisplayID, _ work: @escaping @MainActor (ApplyCancellation) async -> Void) {
             tasks[displayID]?.cancel()
             // Task cancellation alone leaves the superseded candidate preparing, to commit later on its own.
             cancellations[displayID]?.cancel()
-            running += 1
             let cancellation = ApplyCancellation()
             cancellations[displayID] = cancellation
             tasks[displayID] = Task { @MainActor [weak self] in
                 await work(cancellation)
                 guard let self else { return }
-                running -= 1
                 // A superseded apply finishes after the newer one has started; only the newest clears the display.
                 if cancellations[displayID] === cancellation {
                     cancellations[displayID] = nil

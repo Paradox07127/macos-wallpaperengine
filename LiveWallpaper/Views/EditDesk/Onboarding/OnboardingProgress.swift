@@ -6,7 +6,6 @@ final class OnboardingProgress {
     enum Page: String, CaseIterable { case home, library, workshop, configuration, overlay, settings }
 
     static let storageKey = "loomscreen.ui.editDesk.onboarding.v1"
-    static let legacyKey = "Onboarding.Completed"
     private static let pagesAddedAfter080: Set<Page> = [.configuration, .settings]
 
     var visiblePages: [Page] {
@@ -19,7 +18,7 @@ final class OnboardingProgress {
     @ObservationIgnored private let workshopAvailable: Bool
     @ObservationIgnored private let defaults: UserDefaults
 
-    init(defaults: UserDefaults, legacyDefaults: UserDefaults, workshopAvailable: Bool) {
+    init(defaults: UserDefaults, workshopAvailable: Bool) {
         self.defaults = defaults
         self.workshopAvailable = workshopAvailable
         if let snapshot = defaults.dictionary(forKey: Self.storageKey) {
@@ -33,9 +32,8 @@ final class OnboardingProgress {
                 persist()
             }
         } else {
-            completed = legacyDefaults.bool(forKey: Self.legacyKey) ? Set(Page.allCases) : []
+            completed = []
             dismissed = []
-            persist()
         }
     }
 
@@ -86,7 +84,6 @@ final class OnboardingProgress {
         let snapshot: [String: Any] = [
             "completed": Page.allCases.filter(completed.contains).map(\.rawValue),
             "dismissed": Page.allCases.filter(dismissed.contains).map(\.rawValue),
-            "migratedFromLegacy": true,
             "hasPresentedTour": hasPresentedTour,
         ]
         defaults.set(snapshot, forKey: Self.storageKey)

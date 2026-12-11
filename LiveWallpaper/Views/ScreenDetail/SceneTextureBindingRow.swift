@@ -118,8 +118,7 @@ struct SceneTextureBindingRow: View {
                 saveFailed = true
             }
         }
-        // Not `NSApp.windows.first`: that can be a wallpaper window.
-        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+        if let window = NSApp.sheetHostWindow {
             panel.beginSheetModal(for: window, completionHandler: completion)
         } else {
             completion(panel.runModal())

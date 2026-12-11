@@ -459,13 +459,13 @@ struct MenuBarContent: View {
         switch config.wallpaperType {
         case .video:
             guard config.hasConfiguredVideoSource else { return nil }
-            return (config.muted ? 0 : config.videoVolume, false)
+            return (PlaybackControls.audioSliderValue(volume: config.videoVolume, muted: config.muted), false)
         case .scene:
-            return (config.muted ? 0 : config.videoVolume, false)
+            return (PlaybackControls.audioSliderValue(volume: config.videoVolume, muted: config.muted), false)
         case .html:
             guard let html = config.htmlConfig else { return nil }
             let effective = HTMLEffectivePolicy(config: html, source: config.htmlSource, trustedOrigins: trustedOrigins)
-            return (effective.muted ? 0 : html.audioVolume, effective.limitedBy != nil)
+            return (PlaybackControls.audioSliderValue(volume: html.audioVolume, muted: effective.muted), effective.limitedBy != nil)
         }
     }
 
@@ -477,22 +477,21 @@ struct MenuBarContent: View {
                 let current = screenManager.getConfiguration(for: screen) ?? config
                 return Self.audioReadout(for: current, trustedOrigins: trustStore.originSet)?.level ?? 0
             },
-            set: { newValue in
-                let clampedValue = min(max(newValue, 0), 1)
+            set: { sliderValue in
                 if config.wallpaperType == .html {
-                    writeHTMLAudio(clampedValue, for: screen)
+                    writeHTMLAudio(sliderValue, for: screen)
                 } else {
-                    writeSessionAudio(clampedValue, for: screen, fallback: config)
+                    writeSessionAudio(sliderValue, for: screen, fallback: config)
                 }
             }
         )
         return (level, readout.isLimited)
     }
 
-    private func writeSessionAudio(_ clampedValue: Double, for screen: Screen, fallback: ScreenConfiguration) {
+    private func writeSessionAudio(_ sliderValue: Double, for screen: Screen, fallback: ScreenConfiguration) {
         let current = screenManager.getConfiguration(for: screen) ?? fallback
 
-        if clampedValue <= 0.001 {
+        if PlaybackControls.audioIsMuted(atSliderValue: sliderValue) {
             if !current.muted {
                 screenManager.updateMuted(true, for: screen)
             }
@@ -502,18 +501,18 @@ struct MenuBarContent: View {
         if current.muted {
             screenManager.updateMuted(false, for: screen)
         }
-        screenManager.updateVideoVolume(clampedValue, for: screen)
+        screenManager.updateVideoVolume(PlaybackControls.audioVolume(atSliderValue: sliderValue), for: screen)
     }
 
-    private func writeHTMLAudio(_ clampedValue: Double, for screen: Screen) {
+    private func writeHTMLAudio(_ sliderValue: Double, for screen: Screen) {
         guard var html = screenManager.getConfiguration(for: screen)?.htmlConfig else { return }
 
-        if clampedValue <= 0.001 {
+        if PlaybackControls.audioIsMuted(atSliderValue: sliderValue) {
             guard !html.muteAudio else { return }
             html.muteAudio = true
         } else {
             html.muteAudio = false
-            html.audioVolume = HTMLConfig.clampedAudioVolume(clampedValue)
+            html.audioVolume = HTMLConfig.clampedAudioVolume(PlaybackControls.audioVolume(atSliderValue: sliderValue))
         }
         screenManager.updateHTMLConfig(html, for: screen)
     }
@@ -831,12 +830,12 @@ private struct VolumeControlRow: View {
     }
 
     private func volumePercent(_ value: Double) -> Int {
-        Int((min(max(value, 0), 1) * 100).rounded())
+        PlaybackControls.audioPercent(atSliderValue: value)
     }
 
     private func volumeIcon(for value: Double) -> String {
         switch value {
-        case ..<0.01:
+        case ...PlaybackControls.audioDeadZone:
             "speaker.slash.fill"
         case ..<0.5:
             "speaker.wave.1.fill"

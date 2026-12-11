@@ -33,18 +33,14 @@ final class DetailTransitionCoordinator {
     @ObservationIgnored var onRelease: () -> Void = {}
 
     private let stage: any DetailStageFlying
-    private let heroFrame: () -> CGRect
-    private let usesMeasuredFrame: Bool
     private var measuredFrame: (display: CGDirectDisplayID, rect: CGRect)?
     private var layoutWaiter: (display: CGDirectDisplayID, continuation: CheckedContinuation<CGRect?, Never>)?
     private var transition: Task<Void, Never>?
     private var generation = 0
     private var coveredPresentation = false
 
-    init(stage: any DetailStageFlying, usesMeasuredFrame: Bool = false, heroFrame: @escaping () -> CGRect) {
+    init(stage: any DetailStageFlying) {
         self.stage = stage
-        self.usesMeasuredFrame = usesMeasuredFrame
-        self.heroFrame = heroFrame
     }
 
     /// SwiftUI reports the actual laid-out preview, including the live inspector width. Both
@@ -64,7 +60,6 @@ final class DetailTransitionCoordinator {
 
     private func destination(for display: CGDirectDisplayID) async -> CGRect? {
         guard !Task.isCancelled else { return nil }
-        guard usesMeasuredFrame else { return heroFrame() }
         if let measuredFrame, measuredFrame.display == display {
             return measuredFrame.rect
         }

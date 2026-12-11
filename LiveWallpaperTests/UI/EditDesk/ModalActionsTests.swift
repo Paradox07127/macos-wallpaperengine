@@ -143,7 +143,7 @@ struct ModalActionsTests {
         let screens = [UndoTestManager.makeScreen("Group Left", x: 0), UndoTestManager.makeScreen("Group Right", x: 800)]
         var groups: [WallpaperSwitchGroup?] = []
         queue.runEach(screens) { _, _ in groups.append(WallpaperSwitchGroup.current) }
-        while !queue.isIdle {
+        while !queue.inFlight.isEmpty {
             await Task.yield()
         }
         #expect(groups.count == 2)

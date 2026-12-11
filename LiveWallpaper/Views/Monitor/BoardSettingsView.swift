@@ -222,7 +222,7 @@ struct BoardSettingsView: View {
             : String(localized: "Couldn’t export layout", bundle: .appLanguage, comment: "Alert title when a monitor layout file fails to export.")
         alert.informativeText = error.localizedDescription
         alert.addButton(withTitle: String(localized: "OK", bundle: .appLanguage, comment: "Dismiss button on the monitor layout error alert."))
-        if let window = hostWindow() {
+        if let window = NSApp.sheetHostWindow {
             alert.beginSheetModal(for: window, completionHandler: nil)
         } else {
             alert.runModal()
@@ -237,10 +237,6 @@ struct BoardSettingsView: View {
 
     private func reload() {
         draft = persistedBoard
-    }
-
-    private func hostWindow() -> NSWindow? {
-        NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first
     }
 
     // MARK: - Formatting helpers
@@ -341,5 +337,12 @@ final class BoardLayoutImporter {
         }
         next.schemaVersion = MonitorBoardConfiguration.currentSchemaVersion
         return next
+    }
+}
+
+extension NSApplication {
+    var sheetHostWindow: NSWindow? {
+        // Not `NSApp.windows.first`: that can be a wallpaper window.
+        keyWindow ?? mainWindow
     }
 }
