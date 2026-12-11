@@ -25,8 +25,8 @@ struct AerialsSourceStatusCard: View {
         if !library.isAuthorized {
             return .unauthorized
         }
-        if let message = library.lastScanError, !message.isEmpty {
-            return .scanFailed(message: message)
+        if let error = library.lastScanError {
+            return .scanFailed(message: Self.message(for: error))
         }
         return .notDownloaded
     }
@@ -50,7 +50,7 @@ struct AerialsSourceStatusCard: View {
                 actionTitle: library.isScanning ? "Connecting…" : "Connect Library",
                 actionSystemImage: "folder.badge.plus",
                 isActionInProgress: library.isScanning,
-                errorMessage: library.lastScanError,
+                errorMessage: library.lastScanError.map(Self.message(for:)),
                 action: connect
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -108,6 +108,24 @@ struct AerialsSourceStatusCard: View {
             Button(action, action: perform)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+        }
+    }
+
+    private static func message(for error: AppleAerialsLibrary.ScanError) -> String {
+        switch error {
+        case let .accessNotSaved(detail):
+            String(localized: "Couldn't save access to Apple Aerials: \(detail)", bundle: .appLanguage)
+        case .directoryInaccessible:
+            String(localized: "Couldn't open the Apple Aerials folder. Connect it again.", bundle: .appLanguage)
+        case .noAerialsInFolder:
+            String(
+                localized: "The selected folder doesn't contain Apple wallpapers. Try ~/Library/Application Support/com.apple.wallpaper/aerials/.",
+                bundle: .appLanguage
+            )
+        case let .scanFailed(detail):
+            String(localized: "Couldn't scan Apple Aerials: \(detail)", bundle: .appLanguage)
+        case let .bookmarkUnresolvable(detail):
+            String(localized: "Couldn't find the connected Apple Aerials folder: \(detail)", bundle: .appLanguage)
         }
     }
 

@@ -8,24 +8,24 @@ struct WallpaperPolicyEngineLowPowerTests {
     @Test("Low Power Mode is ignored when the setting is off")
     func lowPowerRespectsOptOut() {
         let settings = GlobalSettings(pauseInLowPowerMode: false)
-        let profile = WallpaperPolicyEngine.performanceProfile(
+        let profile = WallpaperPolicyEngine.decision(
             inputs: .test(isLowPowerMode: true),
             settings: settings
-        )
+        ).profile
         #expect(profile == .quality)
     }
 
     @Test("Safety suspends still win over a neverPause app in Low Power Mode")
     func safetyStillWinsInLowPower() {
         let settings = GlobalSettings(pauseInLowPowerMode: true)
-        let profile = WallpaperPolicyEngine.performanceProfile(
+        let profile = WallpaperPolicyEngine.decision(
             inputs: .test(
                 thermalState: .critical,
                 isLowPowerMode: true,
                 isFrontmostExcludedByRule: true
             ),
             settings: settings
-        )
+        ).profile
         #expect(profile == .suspended)
     }
 

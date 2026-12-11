@@ -155,12 +155,6 @@ struct WPEInPlaceAssetReadingTests {
         let provider = try WPEPackageSceneAssetProvider(packageURL: pkgURL)
         #expect(try provider.data(atRelativePath: "material.json") == Data("second".utf8))
         #expect(try provider.data(atRelativePath: "MATERIAL.JSON") == Data("second".utf8))
-        #expect(provider.caseFoldCollisions == [
-            WallpaperEnginePackage.CaseFoldCollision(
-                winningName: "material.json",
-                shadowedName: "Material.json"
-            ),
-        ])
     }
 
     @Test("sweepStaleStagingDirectories reclaims matching entries and spares others")

@@ -25,20 +25,17 @@ struct WallpaperEnginePackage: Sendable, Equatable {
         static let production = IndexLimits()
     }
 
-    let magic: String
     let entries: [Entry]
     let dataStart: UInt64
     let nameIndex: [String: Entry]
     let caseFoldCollisions: [CaseFoldCollision]
 
     private init(
-        magic: String,
         entries: [Entry],
         dataStart: UInt64,
         nameIndex: [String: Entry],
         caseFoldCollisions: [CaseFoldCollision]
     ) {
-        self.magic = magic
         self.entries = entries
         self.dataStart = dataStart
         self.nameIndex = nameIndex
@@ -179,7 +176,6 @@ struct WallpaperEnginePackage: Sendable, Equatable {
             throw WPEPackageError.truncatedHeader
         }
         return Self(
-            magic: magic,
             entries: entries,
             dataStart: dataStart,
             nameIndex: nameIndex,

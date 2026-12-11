@@ -65,10 +65,6 @@ final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Send
         Self.logCaseFoldCollisions(in: prepared.package)
     }
 
-    var caseFoldCollisions: [WallpaperEnginePackage.CaseFoldCollision] {
-        package.caseFoldCollisions
-    }
-
     private static func logCaseFoldCollisions(in package: WallpaperEnginePackage) {
         guard !package.caseFoldCollisions.isEmpty else { return }
         Logger.warning(

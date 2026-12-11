@@ -19,9 +19,17 @@ struct AerialAsset: Identifiable, Hashable {
 final class AppleAerialsLibrary {
     static let shared = AppleAerialsLibrary()
 
+    enum ScanError: Equatable {
+        case accessNotSaved(String)
+        case directoryInaccessible
+        case noAerialsInFolder
+        case scanFailed(String)
+        case bookmarkUnresolvable(String)
+    }
+
     private(set) var isAuthorized: Bool
     private(set) var assets: [AerialAsset]
-    private(set) var lastScanError: String?
+    private(set) var lastScanError: ScanError?
     private(set) var isScanning: Bool
 
     @ObservationIgnored private var scanGeneration: UInt64 = 0
@@ -68,7 +76,7 @@ final class AppleAerialsLibrary {
         } catch {
             let message = "Failed to save Apple Aerials access: \(error.localizedDescription)"
             Logger.error(message, category: .fileAccess)
-            lastScanError = message
+            lastScanError = .accessNotSaved(error.localizedDescription)
             isAuthorized = false
             return false
         }
@@ -95,7 +103,7 @@ final class AppleAerialsLibrary {
             guard directoryURL.startAccessingSecurityScopedResource() else {
                 let message = "Cannot access Apple Aerials directory. Grant access again."
                 Logger.error(message, category: .fileAccess)
-                lastScanError = message
+                lastScanError = .directoryInaccessible
                 isAuthorized = false
                 assets = []
                 return
@@ -119,7 +127,7 @@ final class AppleAerialsLibrary {
             guard scanGeneration == myGeneration else { return }
             let message = "The selected folder doesn't contain Apple wallpapers. Try ~/Library/Application Support/com.apple.wallpaper/aerials/."
             Logger.warning(message, category: .fileAccess)
-            lastScanError = message
+            lastScanError = .noAerialsInFolder
             assets = []
             return
         }
@@ -154,7 +162,7 @@ final class AppleAerialsLibrary {
         case .failure(let error):
             let message = "Failed to scan Apple Aerials: \(error.localizedDescription)"
             Logger.error(message, category: .fileAccess)
-            lastScanError = message
+            lastScanError = .scanFailed(error.localizedDescription)
             assets = []
         }
     }
@@ -205,7 +213,7 @@ extension AppleAerialsLibrary {
             Logger.error(message, category: .fileAccess)
             isAuthorized = false
             assets = []
-            lastScanError = message
+            lastScanError = .bookmarkUnresolvable(error.localizedDescription)
             return nil
         }
     }

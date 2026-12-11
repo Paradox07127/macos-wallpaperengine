@@ -54,14 +54,14 @@ struct WallpaperPolicyEngineThermalTests {
         for thermalExpectation in thermalExpectations {
             for powerSource in powerSources {
                 for isHiddenByFullScreen in fullscreenStates {
-                    let profile = WallpaperPolicyEngine.performanceProfile(
+                    let profile = WallpaperPolicyEngine.decision(
                         inputs: .test(
                             powerSource: powerSource,
                             isHiddenByFullScreen: isHiddenByFullScreen,
                             thermalState: thermalExpectation.state
                         ),
                         settings: settings
-                    )
+                    ).profile
 
                     let expectedProfile: WallpaperPerformanceProfile =
                         (isHiddenByFullScreen || thermalExpectation.suspends) ? .suspended : .quality

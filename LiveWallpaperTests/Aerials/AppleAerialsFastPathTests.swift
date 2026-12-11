@@ -51,7 +51,7 @@ struct AppleAerialsFastPathTests {
         let library = AppleAerialsLibrary()
         #expect(library.isAuthorized, "standard store should authorize without a Powerbox grant")
         await library.refresh()
-        #expect(library.lastScanError == nil, "scan error: \(library.lastScanError ?? "none")")
+        #expect(library.lastScanError == nil, "scan error: \(String(describing: library.lastScanError))")
         #expect(!library.assets.isEmpty, "fast path should discover aerials from the standard store")
     }
 }

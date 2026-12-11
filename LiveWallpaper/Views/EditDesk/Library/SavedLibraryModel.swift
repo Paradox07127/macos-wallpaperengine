@@ -47,7 +47,7 @@ final class SavedLibraryModel {
     struct AerialsState {
         var assets: [AerialAsset] = []
         var isAuthorized = false
-        var lastScanError: String?
+        var lastScanError: AppleAerialsLibrary.ScanError?
         var isScanning = false
         var isEmpty: Bool {
             assets.isEmpty

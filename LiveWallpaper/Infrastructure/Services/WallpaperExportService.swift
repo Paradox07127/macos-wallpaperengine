@@ -65,11 +65,14 @@ final class WallpaperExportService {
         case invalidPreparationOptions
         case liveWebUnsupported
         case sceneSourceUnavailable
+        case itemMissing
 
         var errorDescription: String? {
             switch self {
             case .unsupportedContent:
                 String(localized: "Only video wallpapers can be added to System Wallpaper.", bundle: .appLanguage)
+            case .itemMissing:
+                String(localized: "This wallpaper is no longer in System Wallpaper.", bundle: .appLanguage)
             case .sceneSourceUnavailable:
                 String(localized: "The scene source could not be opened. Check its location and access permission.", bundle: .appLanguage)
             case let .packageEntryMissing(name):
@@ -151,7 +154,7 @@ final class WallpaperExportService {
     func selectItem(_ itemID: String, for displayID: UInt32) throws {
         let cleanup = try SystemWallpaperLock.withExclusiveLock(root: dependencies.sharedRoot) {
             var manifest = try loadManifestForMutation()
-            guard manifest.items.contains(where: { $0.id == itemID }) else { throw ServiceError.unsupportedContent }
+            guard manifest.items.contains(where: { $0.id == itemID }) else { throw ServiceError.itemMissing }
             manifest.selectedItemID = itemID
             for key in SystemWallpaperManifest.displayKeys(for: displayID) {
                 manifest.displaySelections[key] = itemID

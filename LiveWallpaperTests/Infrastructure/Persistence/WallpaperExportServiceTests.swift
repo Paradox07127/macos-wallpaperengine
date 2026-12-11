@@ -268,6 +268,15 @@ struct WallpaperExportServiceTests {
         #expect(rig.service.lastError?.contains("blocked.scene") == true)
     }
 
+    @Test("Selecting an item that is not in the library reports it missing")
+    func selectingAbsentItemReportsMissing() throws {
+        let rig = try makeRig()
+        defer { try? FileManager.default.removeItem(at: rig.root.deletingLastPathComponent()) }
+        #expect(throws: WallpaperExportService.ServiceError.itemMissing) {
+            try rig.service.selectItem("absent", for: 42)
+        }
+    }
+
     @Test("A library clear that fails after emptying the manifest still announces the change")
     func failedClearAfterCommitStillAnnounces() async throws {
         let rig = try makeRig()

@@ -154,10 +154,6 @@ enum SystemWallpaperProviderStaleness {
         case buildChanged(loaded: String, onDisk: String)
         /// Idle only: the app declares which appex it ships, and this process is not it (another copy of the app, or a leftover build directory).
         case supersededByDeclared(declaredPath: String)
-
-        var shouldRetire: Bool {
-            self != .current
-        }
     }
 
     /// `onDiskBuild` is nil when the bundle (or its `Info.plist`) cannot be read.

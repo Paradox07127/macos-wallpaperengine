@@ -46,7 +46,7 @@ struct SystemWallpaperProviderIdentityTests {
             declared: identity(path: declared)
         )
         #expect(verdict == .supersededByDeclared(declaredPath: declared))
-        #expect(verdict.shouldRetire)
+        #expect(verdict != .current)
     }
 
 }

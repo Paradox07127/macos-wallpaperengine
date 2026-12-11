@@ -13,7 +13,6 @@ struct WallpaperEnginePackageTests {
 
         let package = try parseStreaming(data)
 
-        #expect(package.magic == "PKGV0022")
         #expect(package.entries.map(\.name) == ["models/a.json", "textures/b.bin"])
         #expect(package.entries.count == 2)
         if package.entries.count == 2 {
@@ -147,7 +146,7 @@ struct WallpaperEnginePackageTests {
         #expect(throws: WPEPackageError.invalidMagic("PKGV0025")) {
             try parseStreaming(makePackage(magic: "PKGV0025", entries: entries))
         }
-        #expect(try parseStreaming(makePackage(magic: "PKGV0024", entries: entries)).magic == "PKGV0024")
+        #expect(throws: Never.self) { try parseStreaming(makePackage(magic: "PKGV0024", entries: entries)) }
     }
 
     @Test("A header string longer than eight bytes is rejected")

@@ -19,13 +19,6 @@ struct WallpaperPolicyInputs {
 }
 
 enum WallpaperPolicyEngine {
-    static func performanceProfile(
-        inputs: WallpaperPolicyInputs,
-        settings: GlobalSettings
-    ) -> WallpaperPerformanceProfile {
-        decision(inputs: inputs, settings: settings).profile
-    }
-
     static func decision(
         inputs: WallpaperPolicyInputs,
         settings: GlobalSettings

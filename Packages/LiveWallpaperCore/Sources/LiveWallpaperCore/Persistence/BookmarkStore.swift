@@ -32,7 +32,6 @@ public final class BookmarkStore {
         label: String,
         content: WallpaperContent,
         sourceDisplayName: String? = nil,
-        playbackSettings: BookmarkPlaybackSettings? = nil,
         wpeOrigin: WPEOrigin? = nil
     ) -> WallpaperBookmark {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -46,7 +45,6 @@ public final class BookmarkStore {
             label: resolved,
             content: content,
             sourceDisplayName: resolvedSourceDisplayName,
-            playbackSettings: playbackSettings,
             wpeOrigin: wpeOrigin
         )
         bookmarks.append(bookmark)
