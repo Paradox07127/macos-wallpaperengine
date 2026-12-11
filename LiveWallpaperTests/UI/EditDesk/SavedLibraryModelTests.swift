@@ -221,21 +221,6 @@ struct SavedLibraryModelTests {
         #expect(variant?.source == .bookmark(saved))
     }
 
-    @Test("The carry-over is not recorded as done when the marks archive cannot be read")
-    func foldedBookmarkMigrationWaitsForAReadableArchive() throws {
-        let suite = try TestScratch.defaultsSuite(prefix: "SavedLibraryModelTests")
-        defer { suite.discard() }
-        suite.defaults.set(Data("not json".utf8), forKey: LibraryBookmarkStore.preferencesKey)
-        let marks = LibraryBookmarkStore(defaults: suite.defaults)
-        var folded = bookmark("Folded")
-        folded.wpeOrigin = origin("123")
-        folded.content = .scene(descriptor())
-
-        SavedLibraryModel.migrateFoldedBookmarks([folded], installed: ["123"], into: marks, defaults: suite.defaults)
-
-        #expect(!suite.defaults.bool(forKey: SavedLibraryModel.bookmarksMigratedKey), "a refused write was recorded as carried over")
-    }
-
     @Test("An old source's delayed tags cannot override its replacement")
     func lateTagReadCannotReplaceCurrentSource() async throws {
         let a = origin("123")

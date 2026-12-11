@@ -1,5 +1,4 @@
 #if !LITE_BUILD
-import Darwin
 import Foundation
 import Security
 
@@ -86,7 +85,6 @@ struct WorkshopKeychainSlot: Sendable {
 actor WorkshopKeychainStore {
 
     private static let keyPattern = #"^[A-Fa-f0-9]{32}$"#
-    private static let maximumLegacyFileBytes = 64
 
     enum WorkshopKeychainError: Error, Equatable, Sendable {
         case osStatus(OSStatus)
@@ -96,7 +94,6 @@ actor WorkshopKeychainStore {
         case accessDenied
     }
 
-    /// The container file, kept only as a migration source.
     private let fileURL: URL
     private let slot: WorkshopKeychainSlot
 
@@ -122,15 +119,10 @@ actor WorkshopKeychainStore {
         guard status == errSecSuccess else { throw Self.error(for: status) }
         readWasDenied = false
         storedKeyFingerprint = WorkshopQueryService.keyFingerprint(key)
-        // Loads consult the file first, so a leftover one would shadow this.
         try? FileManager.default.removeItem(at: fileURL)
     }
 
     func loadWebAPIKey() async throws -> String? {
-        if let migrated = try migrateContainerFileIfPresent() {
-            storedKeyFingerprint = WorkshopQueryService.keyFingerprint(migrated)
-            return migrated
-        }
         switch slot.read() {
         case .found(let key):
             readWasDenied = false
@@ -167,89 +159,7 @@ actor WorkshopKeychainStore {
     }
 
     func hasWebAPIKey() async -> Bool {
-        Self.legacyFileMetadataIsSafe(at: fileURL) || slot.exists()
-    }
-
-    /// Copy the container file into the keychain and drop it only once the keychain verifiably holds the key — a refused write must leave the key where it still works.
-    private func migrateContainerFileIfPresent() throws -> String? {
-        guard Self.legacyEntryExists(at: fileURL) else { return nil }
-        // The keychain outranks the file: whenever both exist the file is the stale side. Migrating it over the keychain would resurrect forgotten keys.
-        if case .found(let stored) = slot.read(), Self.isValidAPIKeyShape(stored) {
-            try? FileManager.default.removeItem(at: fileURL)
-            return nil
-        }
-        guard let data = Self.readBoundedLegacyFile(at: fileURL) else {
-            // Never follow a symlink or allocate based on an unbounded legacy file. Removing a rejected symlink only unlinks this directory entry.
-            try? FileManager.default.removeItem(at: fileURL)
-            return nil
-        }
-        guard let key = String(data: data, encoding: .utf8),
-              Self.isValidAPIKeyShape(key) else {
-            // A corrupt leftover must not throw here before the keychain is consulted — that would shadow a valid stored key.
-            try? FileManager.default.removeItem(at: fileURL)
-            return nil
-        }
-        guard slot.write(key) == errSecSuccess,
-              case .found(let stored) = slot.read(), stored == key else { return key }
-        try? FileManager.default.removeItem(at: fileURL)
-        return key
-    }
-
-    /// Metadata-only probe: legacy migration accepts only a small, current-user-owned regular file.
-    static func legacyFileMetadataIsSafe(
-        at url: URL,
-        expectedOwner: uid_t = geteuid()
-    ) -> Bool {
-        var metadata = stat()
-        guard Darwin.lstat(url.path, &metadata) == 0 else { return false }
-        return (metadata.st_mode & S_IFMT) == S_IFREG
-            && metadata.st_uid == expectedOwner
-            && metadata.st_size >= 0
-            && metadata.st_size <= off_t(maximumLegacyFileBytes)
-    }
-
-    private static func legacyEntryExists(at url: URL) -> Bool {
-        var metadata = stat()
-        return Darwin.lstat(url.path, &metadata) == 0
-    }
-
-    /// Open without following the final symlink, fstat the descriptor (closes the lstat/open race), and read at most one byte beyond the limit so concurrent growth is rejected too.
-    private static func readBoundedLegacyFile(at url: URL) -> Data? {
-        let descriptor = Darwin.open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
-        guard descriptor >= 0 else { return nil }
-        defer { Darwin.close(descriptor) }
-
-        var metadata = stat()
-        guard Darwin.fstat(descriptor, &metadata) == 0,
-              (metadata.st_mode & S_IFMT) == S_IFREG,
-              metadata.st_uid == geteuid(),
-              metadata.st_size >= 0,
-              metadata.st_size <= off_t(maximumLegacyFileBytes) else { return nil }
-
-        var bytes = [UInt8](repeating: 0, count: maximumLegacyFileBytes + 1)
-        var count = 0
-        while count < bytes.count {
-            let result = bytes.withUnsafeMutableBytes { buffer -> Int in
-                guard let baseAddress = buffer.baseAddress else { return 0 }
-                return Darwin.read(
-                    descriptor,
-                    baseAddress.advanced(by: count),
-                    buffer.count - count
-                )
-            }
-            if result == 0 {
-                break
-            }
-            if result < 0 {
-                if errno == EINTR {
-                    continue
-                }
-                return nil
-            }
-            count += result
-        }
-        guard count <= maximumLegacyFileBytes else { return nil }
-        return Data(bytes.prefix(count))
+        slot.exists()
     }
 
     private static func error(for status: OSStatus) -> WorkshopKeychainError {

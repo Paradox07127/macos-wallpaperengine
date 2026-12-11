@@ -255,48 +255,11 @@ struct WorkshopKeychainStoreTests {
 
     private static func makeStore(
         slot: WorkshopKeychainSlotSpy
-    ) -> (store: WorkshopKeychainStore, fileURL: URL, directory: URL) {
+    ) -> (store: WorkshopKeychainStore, directory: URL) {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("workshop-apikey-\(UUID().uuidString)", isDirectory: true)
         let store = WorkshopKeychainStore(directory: directory, slot: slot.slot())
-        return (store, directory.appendingPathComponent("steam-webapi.key"), directory)
-    }
-
-    private static func writeContainerFile(_ key: String, at url: URL) throws {
-        try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true
-        )
-        try Data(key.utf8).write(to: url)
-    }
-
-    /// The keychain outranks the file: a save writes the keychain first and only then drops the file,
-    /// so whenever both exist the file is the stale side.
-    @Test("A corrupt leftover file does not shadow a valid keychain key")
-    func corruptFileDoesNotShadowKeychain() async throws {
-        let spy = WorkshopKeychainSlotSpy(stored: Self.sampleKey)
-        let env = Self.makeStore(slot: spy)
-        defer { try? FileManager.default.removeItem(at: env.directory) }
-        try Self.writeContainerFile("not-a-hex-key!", at: env.fileURL)
-
-        let loaded = try await env.store.loadWebAPIKey()
-        #expect(loaded == Self.sampleKey)
-        #expect(!FileManager.default.fileExists(atPath: env.fileURL.path),
-                "the corrupt leftover is dropped, not kept to shadow the next load")
-    }
-
-    @Test("A leftover file never overwrites a newer keychain key")
-    func leftoverFileNeverOverwritesKeychain() async throws {
-        let newerKey = String(repeating: "f9e8d7c6", count: 4)
-        let spy = WorkshopKeychainSlotSpy(stored: newerKey)
-        let env = Self.makeStore(slot: spy)
-        defer { try? FileManager.default.removeItem(at: env.directory) }
-        // Same shape-valid content the pre-keychain versions persisted.
-        try Self.writeContainerFile(Self.sampleKey, at: env.fileURL)
-
-        let loaded = try await env.store.loadWebAPIKey()
-        #expect(loaded == newerKey, "the keychain value wins")
-        #expect(spy.storedKey == newerKey, "migration must not write the stale file over it")
-        #expect(!FileManager.default.fileExists(atPath: env.fileURL.path))
+        return (store, directory)
     }
 
     @Test("Saving stores the key in the keychain, and Forget takes it back out")
@@ -314,82 +277,6 @@ struct WorkshopKeychainStoreTests {
 
         #expect(await env.store.hasWebAPIKey() == false)
         #expect(try await env.store.loadWebAPIKey() == nil)
-    }
-
-    @Test("The container file is imported into the keychain and then removed")
-    func containerFileMigratesIntoTheKeychain() async throws {
-        let spy = WorkshopKeychainSlotSpy()
-        let env = Self.makeStore(slot: spy)
-        defer { try? FileManager.default.removeItem(at: env.directory) }
-        try Self.writeContainerFile(Self.sampleKey, at: env.fileURL)
-
-        #expect(try await env.store.loadWebAPIKey() == Self.sampleKey)
-
-        #expect(spy.storedKey == Self.sampleKey)
-        #expect(FileManager.default.fileExists(atPath: env.fileURL.path) == false)
-    }
-
-    @Test("A legacy symlink is rejected without changing its target")
-    func legacySymlinkIsRejectedWithoutChangingTarget() async throws {
-        let spy = WorkshopKeychainSlotSpy()
-        let env = Self.makeStore(slot: spy)
-        defer { try? FileManager.default.removeItem(at: env.directory) }
-        try FileManager.default.createDirectory(
-            at: env.directory, withIntermediateDirectories: true
-        )
-        let targetURL = env.directory.appendingPathComponent("symlink-target.key")
-        try Data(Self.sampleKey.utf8).write(to: targetURL)
-        try FileManager.default.createSymbolicLink(
-            at: env.fileURL,
-            withDestinationURL: targetURL
-        )
-
-        #expect(try await env.store.loadWebAPIKey() == nil)
-        #expect(spy.storedKey == nil)
-        #expect(FileManager.default.fileExists(atPath: env.fileURL.path) == false)
-        #expect(try String(contentsOf: targetURL, encoding: .utf8) == Self.sampleKey)
-        #expect(await env.store.hasWebAPIKey() == false)
-    }
-
-    @Test("An oversized legacy file is rejected and removed")
-    func oversizedLegacyFileIsRejected() async throws {
-        let spy = WorkshopKeychainSlotSpy()
-        let env = Self.makeStore(slot: spy)
-        defer { try? FileManager.default.removeItem(at: env.directory) }
-        try Self.writeContainerFile(String(repeating: "a", count: 65), at: env.fileURL)
-
-        #expect(try await env.store.loadWebAPIKey() == nil)
-        #expect(spy.storedKey == nil)
-        #expect(FileManager.default.fileExists(atPath: env.fileURL.path) == false)
-    }
-
-    @Test("Legacy metadata requires a regular file owned by the current user")
-    func legacyMetadataRequiresExpectedOwner() throws {
-        let spy = WorkshopKeychainSlotSpy()
-        let env = Self.makeStore(slot: spy)
-        defer { try? FileManager.default.removeItem(at: env.directory) }
-        try Self.writeContainerFile(Self.sampleKey, at: env.fileURL)
-
-        #expect(WorkshopKeychainStore.legacyFileMetadataIsSafe(at: env.fileURL))
-        #expect(
-            WorkshopKeychainStore.legacyFileMetadataIsSafe(
-                at: env.fileURL,
-                expectedOwner: geteuid() &+ 1
-            ) == false
-        )
-    }
-
-    @Test("A refused keychain write keeps the container file and the key")
-    func refusedWriteKeepsTheContainerFile() async throws {
-        let spy = WorkshopKeychainSlotSpy(writeStatus: errSecAuthFailed)
-        let env = Self.makeStore(slot: spy)
-        defer { try? FileManager.default.removeItem(at: env.directory) }
-        try Self.writeContainerFile(Self.sampleKey, at: env.fileURL)
-
-        #expect(try await env.store.loadWebAPIKey() == Self.sampleKey)
-
-        #expect(spy.storedKey == nil)
-        #expect(FileManager.default.fileExists(atPath: env.fileURL.path))
     }
 
     @Test("A refused read reports denial, not a missing key")

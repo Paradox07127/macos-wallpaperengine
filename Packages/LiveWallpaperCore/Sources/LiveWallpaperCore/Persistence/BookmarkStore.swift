@@ -15,16 +15,7 @@ public final class BookmarkStore {
 
     public init(persistence: any BookmarkPersisting) {
         self.persistence = persistence
-        var loaded = persistence.load()
-        var didMigrate = false
-        for index in loaded.indices where loaded[index].sourceDisplayName == nil {
-            loaded[index].sourceDisplayName = Self.defaultSourceDisplayName(for: loaded[index].content) ?? ""
-            didMigrate = true
-        }
-        self.bookmarks = loaded
-        if didMigrate {
-            persistence.save(loaded)
-        }
+        bookmarks = persistence.load()
     }
 
     @discardableResult
@@ -234,12 +225,5 @@ public final class BookmarkStore {
         case .scene(let descriptor):
             return String(localized: "Scene \(descriptor.workshopID)", bundle: .appLanguage, comment: "Default source label for a Wallpaper Engine scene. The placeholder is the Workshop ID.")
         }
-    }
-
-    public static func defaultSourceDisplayName(for content: WallpaperContent) -> String? {
-        if case .video(let bookmarkData, _) = content {
-            return ResourceUtilities.resolveBookmarkName(bookmarkData)
-        }
-        return nonResolvingSourceDisplayName(for: content)
     }
 }

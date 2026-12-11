@@ -22,6 +22,5 @@ struct DisplayFingerprintTests {
             uuid: nil, localizedName: "MPG321CX OLED"
         )
         #expect(key == "13929:15830:0")
-        #expect(DisplayFingerprint.legacyKey(vendor: 13929, model: 15830, serial: 0, current: key) == nil)
     }
 }

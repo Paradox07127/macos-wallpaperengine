@@ -101,28 +101,14 @@ final class SettingsManager {
     private var schemesWriteGeneration: UInt64 = 0
 
     private enum Keys {
-        static let screenConfigurations = "screenConfigurations"
-        static let globalSettings = "globalSettings"
         static let lastUsedDirectory = "lastUsedDirectory"
         static let aerialsDirectoryBookmark = "AerialsLibrary.DirectoryBookmark"
-        static let bookmarks = "WallpaperBookmarks.v1"
-        static let screenSchemes = "ScreenSchemes.v1"
         static let trustedHosts = "TrustedHTMLHosts.v1"
         static let wpeEngineAssetsRootBookmark = "WPEEngineAssets.RootBookmark.v1"
         /// Set only when the engine assets came from the in-app SteamCMD download (the pruned container install).
         static let wpeEngineAssetsManagedBuildID = "WPEEngineAssets.ManagedBuildID.v1"
         static let appLanguage = AppLanguagePreference.storageKey
-        /// Bumped each time we successfully migrate a blob out of UserDefaults into the file store.
-        static let configMigrationVersion = "Settings.MigrationVersion"
-        /// Separate from `configMigrationVersion` (that one only gates the one-time UserDefaults→file move).
-        static let blobSchemaVersion = "Settings.BlobSchemaVersion"
     }
-
-    /// Current migration revision. Bump when introducing a new file-backed
-    /// store or schema change so the migration path re-runs on next launch.
-    private static let currentMigrationVersion = 1
-
-    private static let currentBlobSchemaVersion = 1
 
     init(
         directory: ConfigurationDirectory = ConfigurationDirectory(),
@@ -158,8 +144,6 @@ final class SettingsManager {
             schemesStore: screenSchemesStore
         )
 
-        migrateLegacyUserDefaultsIfNeeded()
-        stampBlobSchemaVersionIfNeeded()
         migrateLegacyWeatherOverlaysIfNeeded()
     }
 
@@ -750,30 +734,19 @@ final class SettingsManager {
             try await actor.deleteSchemes(generation: generation)
         }
 
-        defaults.removeObject(forKey: Keys.screenConfigurations)
-        defaults.removeObject(forKey: Keys.globalSettings)
         defaults.removeObject(forKey: Keys.aerialsDirectoryBookmark)
-        defaults.removeObject(forKey: Keys.bookmarks)
-        defaults.removeObject(forKey: Keys.screenSchemes)
         defaults.removeObject(forKey: Keys.trustedHosts)
         defaults.removeObject(forKey: Keys.wpeEngineAssetsRootBookmark)
         defaults.removeObject(forKey: Keys.appLanguage)
         defaults.removeObject(forKey: Keys.wpeEngineAssetsManagedBuildID)
-        defaults.removeObject(forKey: Keys.configMigrationVersion)
-        defaults.removeObject(forKey: Keys.blobSchemaVersion)
-        // WPELibrary.RootBookmark.v1 has no owner: delete it and sharedManagerIsIsolatedFromStandardDefaults passes for the wrong reason.
-        defaults.removeObject(forKey: "WPELibrary.RootBookmark.v1")
-        defaults.removeObject(forKey: "loomscreen.sidebar.displayOrder.v1") // no reader left; stale value only
         defaults.removeObject(forKey: WallpaperTransitionChoice.defaultsKey)
         defaults.removeObject(forKey: WallpaperOpeningChoice.defaultsKey)
         defaults.removeObject(forKey: "monitor.source.claude.bookmark")      // SourceAuthorization
         defaults.removeObject(forKey: "monitor.source.codex.bookmark")       // SourceAuthorization
-        defaults.removeObject(forKey: "loomscreen.savedLibrary.selectedTab.v1") // Saved page tab; nothing reads it now
         defaults.removeObject(forKey: "SUSendProfileInfo") // Sparkle's hardware-profile opt-in; absent = off
 
         defaults.removeObject(forKey: WorkshopBookmarkStore.preferencesKey)
         defaults.removeObject(forKey: LibraryBookmarkStore.preferencesKey)
-        defaults.removeObject(forKey: SavedLibraryModel.bookmarksMigratedKey)
         LibraryBookmarkStore.shared.resetAfterSettingsCleared()
         #if !LITE_BUILD
         WorkshopBookmarkStore.shared.resetAfterSettingsCleared()
@@ -790,66 +763,6 @@ final class SettingsManager {
 
     // MARK: - Legacy Migration
 
-    private func migrateLegacyUserDefaultsIfNeeded() {
-        let storedVersion = defaults.integer(forKey: Keys.configMigrationVersion)
-        guard storedVersion < Self.currentMigrationVersion else { return }
-
-        var allSucceeded = true
-        allSucceeded = seedStoreFromUserDefaults(
-            store: screenConfigStore,
-            legacyKey: Keys.screenConfigurations,
-            label: "screenConfigurations"
-        ) && allSucceeded
-        allSucceeded = seedStoreFromUserDefaults(
-            store: globalSettingsStore,
-            legacyKey: Keys.globalSettings,
-            label: "globalSettings"
-        ) && allSucceeded
-        allSucceeded = seedStoreFromUserDefaults(
-            store: wallpaperBookmarksStore,
-            legacyKey: Keys.bookmarks,
-            label: "wallpaperBookmarks"
-        ) && allSucceeded
-
-        guard allSucceeded else {
-            Logger.error(
-                "SettingsManager migration v\(Self.currentMigrationVersion) DID NOT complete cleanly; will retry on next launch",
-                category: .settings
-            )
-            return
-        }
-
-        defaults.set(Self.currentMigrationVersion, forKey: Keys.configMigrationVersion)
-        Logger.info(
-            "SettingsManager migration v\(Self.currentMigrationVersion) complete",
-            category: .settings
-        )
-    }
-
-    /// Returns `true` if the seed step succeeded — either the legacy blob was absent (nothing to do) or it was successfully written to the file store.
-    private func seedStoreFromUserDefaults<V: Codable>(
-        store: AtomicFileStore<V>,
-        legacyKey: String,
-        label: String
-    ) -> Bool {
-        guard !store.hasPersistedValue else { return true }
-        guard let data = defaults.data(forKey: legacyKey) else { return true }
-        do {
-            try store.writeRaw(data)
-            Logger.info(
-                "Migrated \(label) from UserDefaults → file (\(data.count) bytes)",
-                category: .settings
-            )
-            return true
-        } catch {
-            Logger.error(
-                "Failed to migrate \(label): \(error.localizedDescription)",
-                category: .settings
-            )
-            return false
-        }
-    }
-
     /// Also run after a backup import: an older `.lwconfig` still carries weather on its configurations.
     func migrateLegacyWeatherOverlaysIfNeeded() {
         var settings = loadGlobalSettings()
@@ -860,12 +773,6 @@ final class SettingsManager {
         settings.weatherOverlays = migrated
         saveGlobalSettings(settings)
         Logger.info("Copied legacy weather layers out of display configurations", category: .settings)
-    }
-
-    private func stampBlobSchemaVersionIfNeeded() {
-        let storedVersion = defaults.integer(forKey: Keys.blobSchemaVersion)
-        guard storedVersion < Self.currentBlobSchemaVersion else { return }
-        defaults.set(Self.currentBlobSchemaVersion, forKey: Keys.blobSchemaVersion)
     }
 
     // MARK: - User Preferences

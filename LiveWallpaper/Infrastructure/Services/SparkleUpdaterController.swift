@@ -101,12 +101,6 @@ final class SparkleUpdaterController {
     /// Kept out of `init` so construction never reaches the network.
     func start() {
         guard !startup.hasStarted else { return }
-        if let carried = Self.legacyOptOutToCarryOver(
-            defaults: .appScoped(),
-            sparkleChoiceIsStored: UserDefaults.standard.object(forKey: Self.sparkleAutomaticChecksKey) != nil
-        ) {
-            controller.updater.automaticallyChecksForUpdates = carried
-        }
         do {
             try startup.start(updater: controller.updater)
         } catch {
@@ -114,20 +108,8 @@ final class SparkleUpdaterController {
         }
     }
 
-    nonisolated static let legacyCheckAtLaunchKey = "loomscreen.update.checkAtLaunch.v1"
-    /// Read from the user-defaults layer alone. `SUEnableAutomaticChecks` is also in both Info.plists, so Sparkle's merged value is never unset.
-    nonisolated static let sparkleAutomaticChecksKey = "SUEnableAutomaticChecks"
     /// Holds the skipped item's `sparkle:version`; `generate-appcast.sh` keeps that equal to the display version compared against it.
     nonisolated static let sparkleSkippedVersionKey = "SUSkippedVersion"
-
-    nonisolated static func legacyOptOutToCarryOver(
-        defaults: UserDefaults,
-        sparkleChoiceIsStored: Bool
-    ) -> Bool? {
-        guard let legacy = defaults.object(forKey: legacyCheckAtLaunchKey) as? Bool else { return nil }
-        defaults.removeObject(forKey: legacyCheckAtLaunchKey)
-        return sparkleChoiceIsStored ? nil : legacy
-    }
 
     /// Stores `UpdateChannel.rawValue`.
     nonisolated static let updateChannelKey = "loomscreen.update.channel.v1"

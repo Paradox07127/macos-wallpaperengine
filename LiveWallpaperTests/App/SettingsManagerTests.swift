@@ -6,11 +6,10 @@ import Testing
 
 @Suite("SettingsManager") @MainActor
 struct SettingsManagerTests {
-    private let bookmarksKey = "WallpaperBookmarks.v1"
     private let trustedHostsKey = "TrustedHTMLHosts.v1"
 
-    @Test("Clean all settings clears trusted hosts and saved bookmarks")
-    func cleanAllSettingsClearsTrustAndBookmarks() async throws {
+    @Test("Clean all settings clears trusted hosts")
+    func cleanAllSettingsClearsTrust() async throws {
         // Must be a fully isolated manager: running this wipe against `SettingsManager.shared`
         // would delete the user's real defaults keys (engine-assets and aerials bookmarks).
         let scratch = try TestScratch.defaultsSuite("LiveWallpaperTests.cleanAllSettings")
@@ -20,7 +19,6 @@ struct SettingsManagerTests {
             .appendingPathComponent("cleanAllSettings-\(UUID().uuidString)", isDirectory: true)
 
         defaults.set(["trusted.example"], forKey: trustedHostsKey)
-        defaults.set(Data([0x01, 0x02]), forKey: bookmarksKey)
 
         let manager = SettingsManager(
             directory: ConfigurationDirectory(root: root),
@@ -29,7 +27,6 @@ struct SettingsManagerTests {
         manager.cleanAllSettings(applyLoginSetting: false)
 
         #expect(defaults.object(forKey: trustedHostsKey) == nil)
-        #expect(defaults.object(forKey: bookmarksKey) == nil)
         await TestScratch.discard(root, flushing: manager)
     }
 

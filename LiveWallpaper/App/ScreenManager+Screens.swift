@@ -11,17 +11,11 @@ enum WallpaperSessionRestoreIntent: Equatable {
     case proposal
 }
 
-struct LegacyFingerprintMapping: Equatable {
-    let legacy: String
-    let current: String
-}
-
 extension ScreenManager {
     /// `reloading`: displays whose sessions are rebuilt even while the rest are preserved.
     func refreshScreens(preserveRuntimeSessions: Bool = true, reloading: Set<CGDirectDisplayID> = []) {
         guard !isTerminating else { return }
         let newScreens = displayRegistry.currentScreens()
-        migrateLegacyDisplayIdentities(of: newScreens)
         // Screens are rebuilt from NSScreen on every refresh, so the user's names
         // have to be re-attached here or they vanish on the next display change.
         for screen in newScreens {
@@ -601,57 +595,6 @@ extension ScreenManager {
         }
 
         Logger.notice("All screens reloaded", category: .screenManager)
-    }
-
-    /// Only panels that report EDID serial 0 have a key change at all; this runs on every refresh so a display that was unplugged during the upgrade still gets migrated the first time it comes back.
-    private func migrateLegacyDisplayIdentities(of newScreens: [Screen]) {
-        let mappings: [LegacyFingerprintMapping] = newScreens.compactMap { screen in
-            guard let legacy = screen.legacyDisplayFingerprint else { return nil }
-            return LegacyFingerprintMapping(legacy: legacy, current: screen.displayFingerprint)
-        }
-
-        let migratedNames = Self.migrateLegacyFingerprintKeys(screenNames, mappings: mappings)
-        let migratedOverlays = Self.migrateLegacyFingerprintKeys(monitorOverlays, mappings: mappings)
-        let migratedWeather = Self.migrateLegacyFingerprintKeys(weatherOverlays, mappings: mappings)
-        let namesChanged = migratedNames != screenNames
-        let overlaysChanged = migratedOverlays != monitorOverlays
-        let weatherChanged = migratedWeather != weatherOverlays
-        screenNames = migratedNames
-        monitorOverlays = migratedOverlays
-        weatherOverlays = migratedWeather
-
-        for screen in newScreens {
-            guard let legacy = screen.legacyDisplayFingerprint else { continue }
-            configurationStore.migrateFingerprint(from: legacy, to: screen.displayFingerprint, preferring: screen.id)
-        }
-
-        if namesChanged {
-            SettingsManager.shared.saveScreenNames(screenNames)
-        }
-        if overlaysChanged {
-            SettingsManager.shared.saveMonitorOverlays(monitorOverlays)
-        }
-        if weatherChanged {
-            SettingsManager.shared.saveWeatherOverlays(weatherOverlays)
-        }
-    }
-
-    /// Two-phase so a legacy key shared by multiple screens is cloned to every mapped current key instead of being consumed by the first screen — existing current-key values always win.
-    nonisolated static func migrateLegacyFingerprintKeys<Value>(
-        _ dict: [String: Value],
-        mappings: [LegacyFingerprintMapping]
-    ) -> [String: Value] {
-        var result = dict
-        var consumedLegacyKeys: Set<String> = []
-        for mapping in mappings {
-            guard dict[mapping.current] == nil, let value = dict[mapping.legacy] else { continue }
-            result[mapping.current] = value
-            consumedLegacyKeys.insert(mapping.legacy)
-        }
-        for legacy in consumedLegacyKeys {
-            result.removeValue(forKey: legacy)
-        }
-        return result
     }
 
     /// Rename a display. Blank input, or the system's own name, clears the

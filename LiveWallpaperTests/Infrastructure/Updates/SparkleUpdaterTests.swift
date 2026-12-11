@@ -57,31 +57,6 @@ struct SparkleUpdaterOwnershipTests {
         #expect(updater.events == ["start", "start", "check"])
     }
 
-    @Test("A 0.5.7 opt-out carries over, once, and never beats a Sparkle-side choice", arguments: [
-        // legacy value, Sparkle already stores a choice, what should be applied
-        (false, false, false as Bool?),
-        (true, false, true as Bool?),
-        (false, true, nil as Bool?),
-    ])
-    func legacyOptOutMigration(_ legacy: Bool, _ sparkleStored: Bool, _ expected: Bool?) throws {
-        // Parameterized: the case's arguments are part of the name, since all three
-        // cases share one `#function` and Swift Testing may run them concurrently.
-        let scratch = try TestScratch.defaultsSuite(
-            "SparkleMigrationTests.legacyOptOut.\(legacy)-\(sparkleStored)"
-        )
-        let defaults = scratch.defaults
-        defer { scratch.discard() }
-        defaults.set(legacy, forKey: SparkleUpdaterController.legacyCheckAtLaunchKey)
-
-        let carried = SparkleUpdaterController.legacyOptOutToCarryOver(
-            defaults: defaults,
-            sparkleChoiceIsStored: sparkleStored
-        )
-
-        #expect(carried == expected)
-        #expect(defaults.object(forKey: SparkleUpdaterController.legacyCheckAtLaunchKey) == nil)
-    }
-
     @MainActor
     private final class CallbackFlag {
         var fired = false

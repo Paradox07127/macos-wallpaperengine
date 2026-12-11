@@ -236,18 +236,9 @@ final class SavedLibraryModel {
     }
 
     convenience init(screenManager: ScreenManager) {
-        let inputs = Inputs.live(screenManager: screenManager)
-        #if !LITE_BUILD
-        Self.migrateFoldedBookmarks(
-            inputs.bookmarks(), installed: Set(inputs.history().map(\.id)), into: .shared, defaults: .appScoped()
-        )
-        #endif
-        self.init(inputs: inputs)
+        self.init(inputs: Inputs.live(screenManager: screenManager))
         observeStores()
     }
-
-    /// Set once the Workshop rows standing in for saved entries have been marked; the marking never runs again.
-    nonisolated static let bookmarksMigratedKey = "loomscreen.library.bookmarks.migrated.v1"
 
     #if !LITE_BUILD
     /// A saved entry of an installed project is listed as that project's row, unless overrides tune its scene.
@@ -272,15 +263,6 @@ final class SavedLibraryModel {
             marks.append("workshop:\(workshopID)")
         }
         return marks
-    }
-
-    static func migrateFoldedBookmarks(
-        _ bookmarks: [WallpaperBookmark], installed: Set<String>, into marks: LibraryBookmarkStore, defaults: UserDefaults
-    ) {
-        guard !defaults.bool(forKey: bookmarksMigratedKey) else { return }
-        marks.merge(foldedBookmarkMarks(bookmarks, installed: installed))
-        guard !marks.hasStorageError else { return }
-        defaults.set(true, forKey: bookmarksMigratedKey)
     }
 
     /// Each mark on a saved entry that is not listed because it folds into its project's listed row, paired with that row.

@@ -161,7 +161,6 @@ struct WPELocalCopySupersedeTests {
 
         let screen = Screen(nsScreen: SupersedeTestNSScreen())
         try #require(screen.displayFingerprint.isUnknownDisplayFingerprint)
-        try #require(screen.legacyDisplayFingerprint == nil)
         try #require(!NSScreen.screens.contains { host in
             let hostID = host.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
             return hostID == screen.id || host.displayFingerprint == screen.displayFingerprint

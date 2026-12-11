@@ -134,7 +134,6 @@ final class SteamCMDDoctorService {
     private enum Keys {
         /// `.v2` because `.v1` could be any path the user picked, and those are no longer executed.
         static let binaryPath = "loomscreen.workshop.doctor.binaryPath.v2"
-        static let legacyPickedBinaryPath = "loomscreen.workshop.doctor.binaryPath"
         static let workdirBookmark = "loomscreen.workshop.doctor.workdirBookmark"
         static let binarySHA256 = "loomscreen.workshop.doctor.binarySHA256"
         static let username = "loomscreen.workshop.doctor.username"
@@ -282,20 +281,7 @@ final class SteamCMDDoctorService {
         self.probes = Dictionary(uniqueKeysWithValues: DoctorProbeKind.allCases.map { kind in
             (kind, DoctorProbeReport(id: kind, status: .notRun, lastRun: .distantPast))
         })
-        retireLegacyPickedBinaryBinding()
         refreshDisplayPaths()
-    }
-
-    private func retireLegacyPickedBinaryBinding() {
-        guard defaults.object(forKey: Keys.legacyPickedBinaryPath) != nil else { return }
-        defaults.removeObject(forKey: Keys.legacyPickedBinaryPath)
-        if defaults.string(forKey: Keys.binaryPath) == nil {
-            defaults.removeObject(forKey: Keys.binarySHA256)
-        }
-        Logger.info(
-            "Retired a pre-managed SteamCMD binding; auto-detect will re-bind",
-            category: .workshop
-        )
     }
 
     // MARK: - Binding

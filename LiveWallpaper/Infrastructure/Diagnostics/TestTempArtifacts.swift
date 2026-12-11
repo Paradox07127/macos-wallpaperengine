@@ -26,8 +26,6 @@ enum TestTempArtifacts {
         "LiveWallpaperSchemeTests-",
         "TailCursorStoreTests-",
         "SceneResourceResolverTests-",
-        "SettingsManagerMigrationTests-",
-        "SettingsManagerUnwritable-",
         "UserShortcutBindingStoreTests-",
         "UserShortcutRendererLinkTests-",
         "WPEDependencyMountResolverTests-",
