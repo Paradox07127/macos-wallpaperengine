@@ -40,12 +40,11 @@ def required_suites_missing(tests: dict[str, Any], required: Iterable[str]) -> l
 
 
 def required_cases_without_passes(
-    tests: dict[str, Any], required: Iterable[str], allow_skipped: Iterable[str] = (),
-    allow_skipped_tests: Iterable[str] = (),
+    tests: dict[str, Any], required: Iterable[str], allow_skipped_tests: Iterable[str] = (),
 ) -> list[str]:
     """Every selected case/run needs evidence; another passing case cannot cover it."""
     required = set(required)
-    exempt_suites, exempt_tests = set(allow_skipped), set(allow_skipped_tests)
+    exempt_tests = set(allow_skipped_tests)
     unverified = set()
     for case in walk_nodes(tests):
         if case.get("nodeType") != "Test Case":
@@ -56,7 +55,7 @@ def required_cases_without_passes(
             continue
         runs = [node for node in walk_nodes(case) if node.get("nodeType") in ("Arguments", "Test Case Run")]
         outcomes = runs or [case]
-        may_skip = suite in exempt_suites or identifier in exempt_tests
+        may_skip = identifier in exempt_tests
         for outcome in outcomes:
             result = outcome.get("result")
             if result != "Passed" and not (may_skip and result == "Skipped"):
@@ -199,12 +198,9 @@ def parse_arguments() -> argparse.Namespace:
     )
     parser.add_argument("--label", required=True)
     parser.add_argument("--result-bundle", type=Path, required=True)
-    parser.add_argument("--log", type=Path)
     parser.add_argument("--minimum-test-count", type=int, default=1,
                         help="Minimum actual passed tests; skipped cases do not count")
     parser.add_argument("--require-suite", action="append", default=[])
-    # Prefer exact case exceptions; suite-wide exceptions are for explicit diagnostic runs.
-    parser.add_argument("--allow-skipped-suite", action="append", default=[])
     parser.add_argument("--allow-skipped-test", action="append", default=[])
     parser.add_argument("--skip-policy", type=Path,
                         help="JSON object mapping exact Suite/test() skip exceptions to reasons")
@@ -245,7 +241,7 @@ def main() -> int:
         print(f"ERROR: result bundle already exists: {result_bundle}", file=sys.stderr)
         return 64
     result_bundle.parent.mkdir(parents=True, exist_ok=True)
-    log_path = (arguments.log or result_bundle.with_suffix(".log")).resolve()
+    log_path = result_bundle.with_suffix(".log")
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
     command = [
@@ -278,7 +274,7 @@ def main() -> int:
                 )
             without_passes = required_cases_without_passes(tests, arguments.require_suite)
             enforced = required_cases_without_passes(
-                tests, arguments.require_suite, arguments.allow_skipped_suite, arguments.allow_skipped_test
+                tests, arguments.require_suite, arguments.allow_skipped_test
             )
             tolerated = sorted(set(without_passes) - set(enforced))
             if tolerated:

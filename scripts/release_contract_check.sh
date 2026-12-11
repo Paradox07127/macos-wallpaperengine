@@ -22,6 +22,11 @@ grep -Fq -- '-only-testing:LiveWallpaperTests/ContractProbeSuite' <<<"$targeted_
 grep -Fq -- '--require-suite ContractProbeSuite' <<<"$targeted_test_command"
 
 python3 scripts/check_third_party_notices.py
+python3 scripts/check_quality_exclusions.py --self-test
+python3 scripts/check_localization_drift.py --self-test
+python3 scripts/check_module_import_boundaries.py --self-test
+python3 scripts/check_swiftui_lifecycle_hosts.py --self-test
+python3 scripts/check_third_party_notices.py --self-test
 
 # Nested Sparkle helpers must be re-signed (Code Sign on Copy leaves them
 # ad-hoc). The outer app must NOT be re-signed from a source entitlements

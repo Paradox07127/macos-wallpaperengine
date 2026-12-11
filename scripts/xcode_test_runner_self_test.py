@@ -62,7 +62,7 @@ def run_main(required_suite: str, present_suite: str, result: str = "Passed",
             "--", "test",
         ]
         if allow_skipped:
-            argv[1:1] = ["--allow-skipped-suite", required_suite]
+            argv[1:1] = ["--allow-skipped-test", f"{required_suite}/onlyTest()"]
         with mock.patch.object(sys, "argv", argv), mock.patch.object(
             runner.subprocess,
             "run",
@@ -171,7 +171,7 @@ class XcodeTestRunnerTests(unittest.TestCase):
     def test_skip_exception_does_not_allow_unknown_results(self) -> None:
         tests = {"testNodes": [{"nodeType": "Test Case", "nodeIdentifier": "RequiredSuite/test()"}]}
         self.assertEqual(runner.required_cases_without_passes(
-            tests, ["RequiredSuite"], ["RequiredSuite"]), ["RequiredSuite/test()"])
+            tests, ["RequiredSuite"], ["RequiredSuite/test()"]), ["RequiredSuite/test()"])
 
     def test_skip_policy_controls_the_exit_code(self) -> None:
         self.assertNotEqual(run_main("RequiredSuite", "RequiredSuite", "Skipped"), 0)
@@ -344,7 +344,6 @@ print(" Executed 0 tests, with 0 failures (0 unexpected) in 0.001 seconds")
         self.assertIn("HTMLTrustVerdictTests", required)
         self.assertIn("ScreenRuntimeOwnershipTests", required)
         self.assertFalse(any(arg.startswith("-only-testing:") for arg in command))
-        self.assertNotIn("--allow-skipped-suite", command)
 
     def app_command(self, *arguments):
         result = subprocess.run(["bash", "scripts/app_tests.sh", *arguments, "--dry-run"],

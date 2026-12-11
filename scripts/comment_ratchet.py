@@ -31,6 +31,7 @@ LANGUAGES = {
     ".xml": "xml", ".plist": "xml", ".xcscheme": "xml", ".entitlements": "xml",
     ".xcprivacy": "xml",
 }
+UNSAFE_DECLARATION = re.compile(r"@unchecked\s+Sendable|nonisolated\(unsafe\)")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -181,6 +182,22 @@ def changes(base):
             yield path, False, True
 
 
+def code_before(lines, item):
+    return lines[item.line - 1].partition(item.text.partition("\n")[0])[0]
+
+
+def documents_unsafe_declaration(lines, item, starts):
+    code = code_before(lines, item)
+    end = item.end
+    while not code.strip():
+        following = starts.get(end + 1)
+        if not following:
+            return end < len(lines) and bool(UNSAFE_DECLARATION.search(lines[end]))
+        code = code_before(lines, following)
+        end = following.end
+    return bool(UNSAFE_DECLARATION.search(code))
+
+
 def delta(base, change, reader):
     path, existed, exists = change
     old = git("show", f"{base}:{path}") if existed else b""
@@ -190,11 +207,14 @@ def delta(base, change, reader):
     try:
         remaining = collections.Counter((language(path), c.text) for c in comments(path, old, reader)) if old else {}
         added = []
-        for item in comments(path, new, reader) if new else ():
+        found = list(comments(path, new, reader)) if new else []
+        lines = new.decode().splitlines() if new else []
+        starts = {item.line: item for item in reversed(found)}
+        for item in found:
             key = (language(path), item.text)
             if remaining.get(key, 0):
                 remaining[key] -= 1
-            else:
+            elif not documents_unsafe_declaration(lines, item, starts):
                 added.append((key, path, item.line))
         return remaining, added
     except (ValueError, OSError, xml.parsers.expat.ExpatError) as exc:

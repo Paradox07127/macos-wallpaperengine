@@ -54,6 +54,31 @@ class CommentRatchetTests(unittest.TestCase):
             ratchet.git("add", "-A")
             self.assertEqual(findings(), ["new name.swift:2: // replacement", "new name.swift:3: // move"])
 
+    def unsafe_findings(self, source):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ratchet, "ROOT", Path(tmp)):
+            file = Path(tmp) / "a.swift"
+            file.write_text("let a = 1\n")
+            ratchet.git("init", "--quiet")
+            ratchet.git("add", ".")
+            ratchet.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                        "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "fixture")
+            base = ratchet.git("rev-parse", "HEAD").decode().strip()
+            file.write_text(source)
+            return list(ratchet.violations(ratchet.delta(base, change, self.reader)
+                                           for change in ratchet.changes(base)))
+
+    def test_comments_on_unsafe_declarations_pass(self):
+        source = ("// guarded by lock\n/// shared\nnonisolated(unsafe) var cache = 0\n"
+                  "final class Box: @unchecked Sendable {} // immutable\n")
+        self.assertEqual(self.unsafe_findings(source), [])
+
+    def test_comments_on_other_declarations_fail(self):
+        self.assertEqual(self.unsafe_findings("// note\nvar cache = 0\n"), ["a.swift:1: // note"])
+
+    def test_blank_line_breaks_unsafe_declaration_comment(self):
+        source = "// guarded by lock\n\nnonisolated(unsafe) var cache = 0\n"
+        self.assertEqual(self.unsafe_findings(source), ["a.swift:1: // guarded by lock"])
+
 
 if __name__ == "__main__":
     unittest.main()

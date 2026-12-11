@@ -16,7 +16,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_SLUG="Paradox07127/macos-wallpaperengine"
 TAG_PREFIX="loomscreen-v"
 
-SKU=""; VERSION=""; DMG=""; APP=""; BUILD=""; KEY_FILE=""; DERIVED_DATA=""; NOTES_FILE=""; CHANNEL="stable"
+SKU=""; VERSION=""; DMG=""; APP=""; BUILD=""; DERIVED_DATA=""; NOTES_FILE=""; CHANNEL="stable"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --sku)         SKU="${2:-}"; shift 2 ;;
@@ -26,9 +26,6 @@ while [[ $# -gt 0 ]]; do
     --dmg)         DMG="${2:-}"; shift 2 ;;
     # The built .app the DMG ships; its Info.plist holds the minimum macOS Xcode resolved.
     --app)         APP="${2:-}"; shift 2 ;;
-    # For CI, where there is no keychain to prompt against. Locally the key
-    # stays in the keychain and this stays unset.
-    --ed-key-file) KEY_FILE="${2:-}"; shift 2 ;;
     # release-app.sh builds into its own derivedDataPath, not Xcode's default.
     --derived-data) DERIVED_DATA="${2:-}"; shift 2 ;;
     # The release notes this version ships with, so the update dialog and the
@@ -148,13 +145,11 @@ echo "== Signing $(basename "$DMG") with the release EdDSA key =="
 # Reading the private key out of the keychain raises an authorization dialog the
 # first time a given build of sign_update asks. Unattended, that dialog would
 # hang the release forever, so cap the wait and say exactly what to do.
-SIGN_ARGS=("$DMG")
-[[ -n "$KEY_FILE" ]] && SIGN_ARGS+=(--ed-key-file "$KEY_FILE")
 # macOS ships no timeout(1), so run it in the background and reap it by hand.
 SIGN_OUT="$(mktemp)"
 APPCAST_TMP=""
 trap 'rm -f "$SIGN_OUT" "$APPCAST_TMP"' EXIT
-"$SIGN_UPDATE" "${SIGN_ARGS[@]}" >"$SIGN_OUT" 2>&1 &
+"$SIGN_UPDATE" "$DMG" >"$SIGN_OUT" 2>&1 &
 SIGN_PID=$!
 ( sleep 60; kill -9 "$SIGN_PID" 2>/dev/null ) 2>/dev/null &
 WATCHDOG_PID=$!

@@ -178,15 +178,4 @@ unregister-build-appex:
 # every bundle under Build/Products is unregistered, not just the top-level app.
 unregister-verify-products:
 	@echo "== Unregister bundles built by verify =="
-	@for dd in "$(DERIVED_DATA)" "$(DERIVED_DATA)Lite" "$(DERIVED_DATA)Metal"; do \
-	  { \
-	    if [[ -f "$$dd/Build/Intermediates.noindex/XCBuildData/registered-launchservices.txt" ]]; then \
-	      cat "$$dd/Build/Intermediates.noindex/XCBuildData/registered-launchservices.txt"; \
-	    fi; \
-	    if [[ -d "$$dd/Build/Products" ]]; then \
-	      /usr/bin/find "$$dd/Build/Products" \( -name '*.app' -o -name '*.appex' \) -type d; \
-	    fi; \
-	  } | sort -u | while IFS= read -r bundle; do \
-	    [[ -n "$$bundle" ]] && "$(LSREGISTER)" -u "$$bundle" >/dev/null 2>&1 || true; \
-	  done; \
-	done
+	@bash scripts/unregister-build-products.sh "$(DERIVED_DATA)" "$(DERIVED_DATA)Lite" "$(DERIVED_DATA)Metal"

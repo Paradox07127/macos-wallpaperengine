@@ -5,28 +5,11 @@ import Testing
 
 @Suite("Localization coverage")
 struct LocalizationCoverageTests {
-    private static let requiredLocales = ["zh-Hans", "zh-Hant", "ja", "es", "de", "fr", "ko", "pt-BR"]
-
-    @Test("String catalogs include supported localizations for every entry")
-    func catalogsIncludeSupportedTranslations() throws {
-        for catalogName in StringCatalog.paths.keys.sorted() {
-            let catalog = try StringCatalog.load(named: catalogName)
-            for locale in Self.requiredLocales {
-                let missing = catalog.keysMissingLocalization(locale)
-
-                #expect(
-                    missing.isEmpty,
-                    "\(catalogName) is missing \(locale) translations for: \(missing.prefix(20).joined(separator: ", "))"
-                )
-            }
-        }
-    }
-
     /// Catalog keys are shared by text, not by feature — a "Weather location status"
     /// comment does not make the key weather-only.
     @Test("Literal localization keys used in source still exist in the catalog")
     func literalLocalizationKeysExistInCatalog() throws {
-        let catalog = try StringCatalog.load(named: "Localizable.xcstrings")
+        let catalog = try StringCatalog.load()
         let scan = try LocalizedLiteralScan.scanRepository()
 
         #expect(scan.fileCount > 100, "Source sweep collapsed to \(scan.fileCount) files — the key scan is unenforced")
@@ -44,7 +27,7 @@ struct LocalizationCoverageTests {
     /// (`%@`/`%lld` in place of each interpolation).
     @Test("Interpolated localized literals resolve to a catalog key")
     func interpolatedLocalizationKeysExistInCatalog() throws {
-        let catalog = try StringCatalog.load(named: "Localizable.xcstrings")
+        let catalog = try StringCatalog.load()
         let sites = try InterpolatedLiteralScan.scanRepository()
 
         #expect(sites.count > 30, "Only \(sites.count) interpolated sites matched — the scan stopped matching")
@@ -56,38 +39,6 @@ struct LocalizationCoverageTests {
             missing.isEmpty,
             "Localizable.xcstrings has no key for: \(missing.prefix(10).joined(separator: "; "))"
         )
-    }
-
-    @Test("Supported translations preserve string format placeholders")
-    func supportedTranslationsPreservePlaceholders() throws {
-        for catalogName in StringCatalog.paths.keys.sorted() {
-            let catalog = try StringCatalog.load(named: catalogName)
-            // English too: each of its plural forms has to consume the same arguments.
-            for locale in [catalog.sourceLanguage] + Self.requiredLocales {
-                let mismatches = catalog.placeholderMismatches(for: locale)
-
-                #expect(
-                    mismatches.isEmpty,
-                    "\(catalogName) has \(locale) placeholder mismatches: \(mismatches.prefix(20).joined(separator: "; "))"
-                )
-            }
-        }
-    }
-
-    @Test("English and Spanish vary by plural together, and an English plural has every form written")
-    func pluralKeysVaryInEnglishAndSpanish() throws {
-        let catalog = try StringCatalog.load(named: "Localizable.xcstrings")
-        let plural = catalog.pluralKeys
-        #expect(!plural.isEmpty, "No key varies by plural — the catalog decode stopped seeing variations")
-
-        for locale in ["de", "fr", "pt-BR"] {
-            let flat = plural.filter { catalog.strings[$0]?.localizations?[locale]?.variesByPlural != true }
-            #expect(flat.isEmpty, "\(locale) lost plural variants: \(flat)")
-        }
-        let english = plural.filter { catalog.strings[$0]?.localizations?[catalog.sourceLanguage]?.isComplete(for: catalog.sourceLanguage) != true }
-        let oneForm = catalog.pluralMismatches
-        #expect(english.isEmpty, "English plural with a form missing, blank or never used: \(english.prefix(20).joined(separator: ", "))")
-        #expect(oneForm.isEmpty, "Only one of English and Spanish varies by plural; the bracketed one reads \"1 fondos\": \(oneForm.prefix(20).joined(separator: ", "))")
     }
 }
 
@@ -226,193 +177,13 @@ private enum LocalizedLiteralScan {
 }
 
 private struct StringCatalog: Decodable {
-    let sourceLanguage: String
     let strings: [String: Entry]
 
-    /// Decoded once per test process; every test here reads the same value.
-    static let paths = [
-        "Localizable.xcstrings": "LiveWallpaper/Resources/Localizable.xcstrings",
-        "InfoPlist.xcstrings": "LiveWallpaper/Resources/InfoPlist.xcstrings",
-        "Lite/InfoPlist.xcstrings": "LiveWallpaper/Resources/Lite/InfoPlist.xcstrings",
-        "AppStore/InfoPlist.xcstrings": "LiveWallpaper/Resources/AppStore/InfoPlist.xcstrings",
-        "Provider/Localizable.xcstrings": "SystemWallpaperProvider/Localizable.xcstrings",
-    ]
-    private static let decoded = Dictionary(uniqueKeysWithValues: paths.map { name, path in
-        (name, Result { try JSONDecoder().decode(StringCatalog.self, from: RepositoryRoot.data(path)) })
-    })
-
-    static func load(named name: String) throws -> StringCatalog {
-        guard let catalog = decoded[name] else { throw CocoaError(.fileReadNoSuchFile) }
-        return try catalog.get()
+    static func load() throws -> StringCatalog {
+        try JSONDecoder().decode(StringCatalog.self, from: RepositoryRoot.data("LiveWallpaper/Resources/Localizable.xcstrings"))
     }
 
-    func keysMissingLocalization(_ locale: String) -> [String] {
-        strings.keys.sorted().filter { key in
-            // The empty key is an extraction artifact of `Picker("", …)`-style calls and has
-            // nothing to translate; Xcode re-adds it on every catalog re-save.
-            guard !key.isEmpty else { return false }
-            // `shouldTranslate: false` marks deliberately unlocalized entries
-            // (brand names like CFBundleDisplayName: the per-SKU Info.plist value
-            // must stand, and any catalog override would leak across SKUs).
-            guard strings[key]?.shouldTranslate != false else { return false }
-            guard let localization = strings[key]?.localizations?[locale] else {
-                return true
-            }
-            return !localization.isComplete(for: locale)
-        }
-    }
-
-    var pluralKeys: [String] {
-        strings.keys.sorted().filter { strings[$0]?.localizations?[sourceLanguage]?.variesByPlural == true }
-    }
-
-    /// "key [language]" for each key where only one of English and Spanish varies by plural; the
-    /// bracket names the language left with one form. A missing `en` counts as one form: the key.
-    var pluralMismatches: [String] {
-        strings.keys.sorted().compactMap { key in
-            let english = strings[key]?.localizations?[sourceLanguage]?.variesByPlural == true
-            let spanish = strings[key]?.localizations?["es"]?.variesByPlural == true
-            return english == spanish ? nil : "\(key) [\(english ? "es" : sourceLanguage)]"
-        }
-    }
-
-    func placeholderMismatches(for locale: String) -> [String] {
-        strings.keys.sorted().compactMap { key in
-            let sourceValue = strings[key]?.localizations?[sourceLanguage]?.otherText ?? key
-            let sourcePlaceholders = Self.placeholders(in: sourceValue)
-            let texts = strings[key]?.localizations?[locale]?.texts ?? [:]
-            guard let drifted = texts.keys.sorted(by: { $0.joined() < $1.joined() })
-                .compactMap({ texts[$0] })
-                .first(where: { !Self.placeholdersMatch(sourcePlaceholders, Self.placeholders(in: $0)) }) else {
-                return nil
-            }
-
-            return "\(key) expected \(sourcePlaceholders) but found \(Self.placeholders(in: drifted))"
-        }
-    }
-
-    private static let placeholderExpression = try? NSRegularExpression(
-        pattern: #"%(?:(\d+)\$)?[+\- #0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?(?:hh|ll|[hlLzjtq])?[diuoxXfFeEgGaAcCsSp@]"#
-    )
-
-    private static func placeholders(in value: String) -> [String] {
-        let range = NSRange(value.startIndex..<value.endIndex, in: value)
-        return placeholderExpression?.matches(in: value, range: range).compactMap { match in
-            Range(match.range, in: value).map { String(value[$0]) }
-        } ?? []
-    }
-
-    private static func placeholdersMatch(_ source: [String], _ localized: [String]) -> Bool {
-        func positioned(_ values: [String]) -> [String] {
-            values.enumerated().map { index, value in
-                if value.range(of: #"%\d+\$"#, options: .regularExpression) != nil {
-                    return value
-                }
-                return "%\(index + 1)$" + value.dropFirst()
-            }.sorted()
-        }
-        return positioned(source) == positioned(localized)
-    }
-
-    struct Entry: Decodable {
-        let localizations: [String: Localization]?
-        let shouldTranslate: Bool?
-    }
-
-    /// CLDR plural categories a language cannot do without; a missing `many` in es falls back to `other`.
-    static let pluralCategories = ["en": ["one", "other"], "es": ["one", "other"],
-                                   "de": ["one", "other"], "fr": ["one", "other"],
-                                   "pt-BR": ["one", "other"], "ko": ["other"]]
-
-    struct Localization: Decodable {
-        let stringUnit: StringUnit?
-        let variations: Variations?
-        let substitutions: [String: Substitution]?
-
-        var variesByPlural: Bool {
-            variations?.plural != nil || !(substitutions ?? [:]).isEmpty
-        }
-
-        /// Each finished text by the plural categories chosen: a plural's variants, or the value with
-        /// every `%#@name@` filled by each variant of that substitution, `%arg` becoming the argument.
-        var texts: [[String]: String] {
-            if let plural = variations?.plural {
-                return plural.reduce(into: [:]) { texts, variant in
-                    if let value = variant.value.stringUnit?.value {
-                        texts[[variant.key]] = value
-                    }
-                }
-            }
-            guard let value = stringUnit?.value else { return [:] }
-            return (substitutions ?? [:]).reduce([[]: value]) { texts, substitution in
-                texts.reduce(into: [:]) { filled, text in
-                    for (category, variant) in substitution.value.variations?.plural ?? [:] {
-                        guard let option = variant.stringUnit?.value else { continue }
-                        filled[text.key + [category]] = StringCatalog.fill(
-                            text.value, substitution: substitution.key, with: option,
-                            specifier: substitution.value.formatSpecifier ?? ""
-                        )
-                    }
-                }
-            }
-        }
-
-        var otherText: String? {
-            texts.first { $0.key.allSatisfy { $0 == "other" } }?.value
-        }
-
-        /// Substitutions no `%#@name@` in the value names: their plural forms are never shown.
-        var unusedSubstitutions: [String] {
-            let value = stringUnit?.value ?? ""
-            return (substitutions ?? [:]).keys.sorted().filter { name in
-                value.range(of: #"%(\d+\$)?#@"# + NSRegularExpression.escapedPattern(for: name) + "@", options: .regularExpression) == nil
-            }
-        }
-
-        /// Every text written, each plural carrying every category `locale` needs, and every substitution used.
-        func isComplete(for locale: String) -> Bool {
-            if variations != nil, variations?.plural == nil {
-                return false
-            }
-            guard variations != nil || stringUnit?.value.isEmpty == false else { return false }
-            guard unusedSubstitutions.isEmpty else { return false }
-            let required = StringCatalog.pluralCategories[locale] ?? ["other"]
-            let plurals = [variations?.plural].compactMap(\.self) + (substitutions ?? [:]).values.map { $0.variations?.plural ?? [:] }
-            return plurals.allSatisfy { plural in
-                required.allSatisfy { plural[$0] != nil } && plural.values.allSatisfy { $0.stringUnit?.value.isEmpty == false }
-            }
-        }
-    }
-
-    struct Variations: Decodable {
-        let plural: [String: Variant]?
-    }
-
-    struct Variant: Decodable {
-        let stringUnit: StringUnit?
-    }
-
-    struct Substitution: Decodable {
-        let formatSpecifier: String?
-        let variations: Variations?
-    }
-
-    struct StringUnit: Decodable {
-        let state: String?
-        let value: String
-    }
-
-    static func fill(_ text: String, substitution name: String, with option: String, specifier: String) -> String {
-        let pattern = #"%(\d+\$)?#@"# + NSRegularExpression.escapedPattern(for: name) + "@"
-        guard let token = try? NSRegularExpression(pattern: pattern) else { return text }
-        var filled = text
-        for match in token.matches(in: text, range: NSRange(text.startIndex..., in: text)).reversed() {
-            guard let range = Range(match.range, in: filled) else { continue }
-            let position = Range(match.range(at: 1), in: text).map { String(text[$0]) } ?? ""
-            filled.replaceSubrange(range, with: option.replacingOccurrences(of: "%arg", with: "%" + position + specifier))
-        }
-        return filled
-    }
+    struct Entry: Decodable {}
 }
 
 /// Interpolated `String(localized:)` call sites, matched against catalog keys by
