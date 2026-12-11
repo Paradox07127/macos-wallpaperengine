@@ -155,7 +155,6 @@ public struct WPEParityParticleSystem {
                                   count: WPEParityParticleControlPoint.count)
     var previousControlPoints = Array(repeating: matrix_identity_float4x4,
                                       count: WPEParityParticleControlPoint.count)
-    var controlPointsSeeded = false
     /// Positions at the start of the operator pass: the path segment controlpointattract tests.
     var previousPosition: [SIMD3<Float>] = []
     /// One per initializer; only the mapsequence entries move theirs.

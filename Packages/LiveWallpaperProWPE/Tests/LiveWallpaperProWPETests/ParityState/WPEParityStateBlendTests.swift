@@ -83,7 +83,7 @@ struct WPEParityStateBlendTests {
             let blend = WPEParitySceneBlend(mode)
             let state = WPEParitySceneMaterialState(depthWrite: authoredDepth)
             let model = WPEParitySceneModel(meshes: [.init(material: nil, shader: "flat", blend: blend, materialState: state)])
-            let particleKey = WPEParityParticleDrawKey(objectID: "particle", renderer: 0)
+            let particleKey = WPEParityParticleDrawKey(objectID: "particle", path: [], renderer: 0)
             let particle = WPEParitySceneParticle(draws: [.init(
                 key: particleKey, shader: "flat", source: .flatTexture,
                 blend: blend, materialState: state

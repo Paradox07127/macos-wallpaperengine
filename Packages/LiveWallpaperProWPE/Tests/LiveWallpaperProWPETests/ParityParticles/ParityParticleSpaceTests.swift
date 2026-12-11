@@ -409,7 +409,6 @@ final class ParityParticleSpaceTests: XCTestCase {
         XCTAssertEqual(value.liveCount, 0)
         XCTAssertEqual(x(value.controlPoints[0]), 100)
         XCTAssertEqual(x(value.previousControlPoints[0]), 100)
-        XCTAssertTrue(value.controlPointsSeeded)
         // The reset keeps the spent one-shot emitter disabled; play re-arms it without touching CP history.
         value.play()
         value.advance(dt: 0.1, frame: .init(objectMatrix: translation(200)))

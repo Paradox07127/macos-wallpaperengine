@@ -85,8 +85,9 @@ final class ParityProgramTextureTests: XCTestCase {
         let description = WPEParityProgramBuilder.description(material, engineFlags: WPEEngineComboFlags(), assets: assets)
         XCTAssertEqual(description.engineFlags.textureFormats, [0: 8, 1: 9])
         XCTAssertEqual(description.boundTextures[0]?.flags, 0x0080_0002)
-        let defines = WPEComboResolver.resolve(passJSONCombos: [], blendingMode: 0, vertexSource: "",
-                                               fragmentSource: Latin1.string(assets.shaderSource(named: "shaders/probe.frag") ?? []),
+        let fragment = Latin1.string(assets.shaderSource(named: "shaders/probe.frag") ?? [])
+        let defines = WPEComboResolver.resolve(passJSONCombos: [], blendingMode: 0,
+                                               annotations: WPEShaderAnnotationCombos(vertexSource: "", fragmentSource: fragment),
                                                engineFlags: description.engineFlags, boundTextures: description.boundTextures)
         XCTAssertEqual(Set(defines.map { "\($0.name)=\($0.value)" }), Set(["REVERSEDEPTH=1", "TEX0FORMAT=8", "TEX1FORMAT=9"]))
     }
@@ -122,8 +123,8 @@ final class ParityProgramTextureTests: XCTestCase {
         XCTAssertEqual(description.engineFlags.textureFormats, [2: 0, 4: 9])
         XCTAssertEqual(description.boundTextures, [0: WPEBoundComboTexture(), 2: WPEBoundComboTexture(flags: 0x0020_0002)])
         let defines = WPEComboResolver.resolve(
-            passJSONCombos: [], blendingMode: 0, vertexSource: "", fragmentSource: Latin1.string(
-                assets.shaderSource(named: "shaders/probe.frag") ?? []
+            passJSONCombos: [], blendingMode: 0, annotations: WPEShaderAnnotationCombos(
+                vertexSource: "", fragmentSource: Latin1.string(assets.shaderSource(named: "shaders/probe.frag") ?? [])
             ),
             engineFlags: description.engineFlags, boundTextures: description.boundTextures
         )

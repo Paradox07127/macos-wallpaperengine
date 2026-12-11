@@ -227,7 +227,7 @@ final class WPEParityPuppetDrawTests: XCTestCase {
         var clock = WPEParityClock()
         var uploads: [[[Float]]] = []
         for _ in 0 ..< 2 {
-            clock.advance(elapsed: 0.05, ratePercent: 100, paused: false)
+            clock.advance(elapsed: 0.05, paused: false)
             animator.advance(dt: Double(clock.frametime))
             let draw = try makeDraw(puppetDraw, clock: clock, puppets: ["P": animator])
             XCTAssertEqual(draw.indexCount, Self.puppet.indices.count)

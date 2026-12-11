@@ -29,16 +29,16 @@ final class ParityCombosResolverTests: XCTestCase {
     func testJSONByteOrderBeforeUppercaseThenBlendThenDefaults() {
         let result = WPEComboResolver.resolve(
             passJSONCombos: [.init(key: "i", value: 4), .init(key: "a", value: 3), .init(key: "B", value: 2)],
-            blendingMode: 2, vertexSource: """
+            blendingMode: 2, annotations: WPEShaderAnnotationCombos(vertexSource: """
             // [COMBO] {"combo":"A","default":9}
             // [COMBO] {"combo":"C","default":5}
             // [COMBO] {"combo":"ADDITIVE","default":0}
-            """, fragmentSource: "", engineFlags: .init(), boundTextures: [:]
+            """, fragmentSource: ""), engineFlags: .init(), boundTextures: [:]
         )
         XCTAssertEqual(result, defines([("ADDITIVE", 1), ("B", 2), ("I", 4), ("A", 3), ("REVERSEDEPTH", 1), ("C", 5)]))
         let collision = WPEComboResolver.resolve(
             passJSONCombos: [.init(key: "a", value: 0), .init(key: "A", value: 9)],
-            blendingMode: 3, vertexSource: "", fragmentSource: "", engineFlags: .init(), boundTextures: [:]
+            blendingMode: 3, annotations: WPEShaderAnnotationCombos(vertexSource: "", fragmentSource: ""), engineFlags: .init(), boundTextures: [:]
         )
         XCTAssertEqual(collision.first(where: { $0.name == "A" })?.value, "0")
         XCTAssertEqual(collision.first(where: { $0.name == "ALPHATOCOVERAGE" })?.value, "1")
@@ -63,7 +63,7 @@ final class ParityCombosResolverTests: XCTestCase {
         flags.hdr = true
         let result = WPEComboResolver.resolve(
             passJSONCombos: [.init(key: "LIGHTING", value: 1), .init(key: "FOG", value: 1)],
-            blendingMode: 0, vertexSource: "", fragmentSource: "", engineFlags: flags, boundTextures: [:]
+            blendingMode: 0, annotations: WPEShaderAnnotationCombos(vertexSource: "", fragmentSource: ""), engineFlags: flags, boundTextures: [:]
         )
         XCTAssertEqual(result, defines([
             ("FOG", 1), ("HDR", 1), ("LIGHTS_SPOT_SHADOW_COOKIE", 1), ("LIGHTS_SPOT", 2), ("LIGHTING", 1),
@@ -82,7 +82,7 @@ final class ParityCombosResolverTests: XCTestCase {
         flags.fogHeight = true
         let result = WPEComboResolver.resolve(
             passJSONCombos: [.init(key: "LIGHTING", value: 1), .init(key: "FOG", value: 0)],
-            blendingMode: 0, vertexSource: "", fragmentSource: "", engineFlags: flags, boundTextures: [:]
+            blendingMode: 0, annotations: WPEShaderAnnotationCombos(vertexSource: "", fragmentSource: ""), engineFlags: flags, boundTextures: [:]
         )
         let values = Dictionary(uniqueKeysWithValues: result.map { ($0.name, $0.value) })
         for name in ["LIGHTS_POINT", "LIGHTS_SPOT", "LIGHTS_TUBE", "LIGHTS_DIRECTIONAL", "LIGHTS_SPOT_SHADOW_COOKIE",
@@ -94,7 +94,7 @@ final class ParityCombosResolverTests: XCTestCase {
         }
         let disabled = WPEComboResolver.resolve(
             passJSONCombos: [.init(key: "LIGHTING", value: 0)], blendingMode: 0,
-            vertexSource: "", fragmentSource: "", engineFlags: flags, boundTextures: [:]
+            annotations: WPEShaderAnnotationCombos(vertexSource: "", fragmentSource: ""), engineFlags: flags, boundTextures: [:]
         )
         XCTAssertEqual(Set(disabled.map(\.name)), ["LIGHTING", "REVERSEDEPTH"])
     }
@@ -108,7 +108,8 @@ final class ParityCombosResolverTests: XCTestCase {
         var flags = WPEEngineComboFlags()
         flags.textureFormats = [0: 8, 8: 9, 4: 9, 2: 7]
         let result = WPEComboResolver.resolve(
-            passJSONCombos: [], blendingMode: 0, vertexSource: source, fragmentSource: "", engineFlags: flags,
+            passJSONCombos: [], blendingMode: 0, annotations: WPEShaderAnnotationCombos(vertexSource: source, fragmentSource: ""),
+            engineFlags: flags,
             boundTextures: [0: .init(flags: 0x200000), 8: .init()]
         )
         XCTAssertEqual(Array(result.suffix(3)), defines([("OTHER", 1), ("MAIN", 1), ("C1", 1)]))
@@ -117,44 +118,11 @@ final class ParityCombosResolverTests: XCTestCase {
         }
         XCTAssertFalse(result.contains { ["C0", "TEX2FORMAT", "HLSL", "HLSL_SM40", "GS_ENABLED"].contains($0.name) })
         let unbound = WPEComboResolver.resolve(
-            passJSONCombos: [], blendingMode: 0, vertexSource: source, fragmentSource: "", engineFlags: flags,
+            passJSONCombos: [], blendingMode: 0, annotations: WPEShaderAnnotationCombos(vertexSource: source, fragmentSource: ""),
+            engineFlags: flags,
             boundTextures: [:]
         )
         XCTAssertEqual(unbound.count, 4)
-    }
-
-    func testAnnotationOverloadMatchesSourceSignature() {
-        var lights = WPEEngineComboFlags()
-        lights.pointLights = 1
-        lights.shadowQuality = 2
-        lights.pointShadowLights = 1
-        lights.fogDistance = true
-        lights.hdr = true
-        var formats = WPEEngineComboFlags()
-        formats.textureFormats = [0: 8, 8: 9]
-        let samplers = """
-        uniform sampler2D g_Texture0; // {"combo":"MAIN","formatcombo":true,"components":[{"combo":"C0"},{"combo":"C1"}]}
-        uniform sampler2D g_Texture8; // {"combo":"OTHER","formatcombo":true}
-        """
-        let cases: [([WPEPassJSONCombo], Int32, String, WPEEngineComboFlags, [Int32: WPEBoundComboTexture])] = [
-            ([.init(key: "i", value: 4), .init(key: "B", value: 2)], 2,
-             "// [COMBO] {\"combo\":\"C\",\"default\":5}", .init(), [:]),
-            ([.init(key: "LIGHTING", value: 1), .init(key: "FOG", value: 1)], 3, "", lights, [:]),
-            ([], 0, samplers, formats, [0: .init(flags: 0x200000), 8: .init()]),
-        ]
-        for (combos, blending, source, flags, textures) in cases {
-            let annotations = WPEShaderAnnotationCombos(vertexSource: source, fragmentSource: "")
-            let memoized = WPEComboResolver.resolve(passJSONCombos: combos, blendingMode: blending,
-                                                    annotations: annotations, engineFlags: flags,
-                                                    boundTextures: textures)
-            let parsed = WPEComboResolver.resolve(passJSONCombos: combos, blendingMode: blending,
-                                                  vertexSource: source, fragmentSource: "", engineFlags: flags,
-                                                  boundTextures: textures)
-            XCTAssertEqual(memoized, parsed)
-            if flags.hdr {
-                XCTAssertTrue(memoized.contains(WPEShaderDefine(name: "HDR", value: "1")))
-            }
-        }
     }
 
     private func defines(_ entries: [(String, Int32)]) -> [WPEShaderDefine] {

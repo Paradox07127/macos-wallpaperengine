@@ -90,7 +90,7 @@ final class ParityParticleSceneTests: XCTestCase {
         control.advance(dt: 0.1, frames: ["5": .init()])
         let before = try XCTUnwrap(Self.root(scene))
         XCTAssertEqual(before.liveCount, 1)
-        let oldBytes = try XCTUnwrap(scene.batches(for: .init(objectID: "5", renderer: 0)).first).bytes
+        let oldBytes = try XCTUnwrap(scene.batches(for: .init(objectID: "5", path: [], renderer: 0)).first).bytes
         XCTAssertEqual(Support.floats(oldBytes, at: 28, count: 4), [2, 0, 0, 0.5])
         var state = try Self.state(hdr: true)
         let fields: [(String, Float)] = [
@@ -128,10 +128,10 @@ final class ParityParticleSceneTests: XCTestCase {
             XCTAssertEqual(after.initialSize[slot], 1)
             XCTAssertEqual(after.velocity[slot], SIMD3(30, 0, 0))
         }
-        let bytes = try XCTUnwrap(scene.batches(for: .init(objectID: "5", renderer: 0)).first).bytes
+        let bytes = try XCTUnwrap(scene.batches(for: .init(objectID: "5", path: [], renderer: 0)).first).bytes
         XCTAssertEqual(Support.floats(bytes, at: 28, count: 4), [2, 0, 0, 0.5], "old packed colour stays unchanged")
         XCTAssertEqual(Support.floats(bytes, at: 44 + 28, count: 4), [0, 0, 3, 0.25])
-        let childBytes = try XCTUnwrap(scene.batches(for: .init(objectID: "5", node: [0], renderer: 0)).first).bytes
+        let childBytes = try XCTUnwrap(scene.batches(for: .init(objectID: "5", path: [.staticChild(0)], renderer: 0)).first).bytes
         // 22f890 gives the static child the object's override (brightness 2, alpha 0.5) before its first birth.
         XCTAssertEqual(Support.floats(childBytes, at: 28, count: 4), [2, 0, 0, 0.5])
         XCTAssertEqual(Support.floats(childBytes, at: 44 + 28, count: 4), [0, 0, 3, 0.25],
@@ -242,7 +242,7 @@ final class ParityParticleSceneTests: XCTestCase {
             for _ in 0 ..< 10 {
                 scene.advance(dt: 1.0 / 30, frames: ["5": .init()])
             }
-            return scene.batches(for: WPEParityParticleDrawKey(objectID: "5", renderer: 0)).first?.bytes ?? []
+            return scene.batches(for: WPEParityParticleDrawKey(objectID: "5", path: [], renderer: 0)).first?.bytes ?? []
         }
         let first = try bytes(42)
         XCTAssertFalse(first.isEmpty)
@@ -283,11 +283,11 @@ final class ParityParticleSceneTests: XCTestCase {
         XCTAssertEqual(actual.map(\.vertices.renderVar0), [
             .init(), .init(x: 0.05, y: 10, z: 0), .init(), .init(x: 0.05, y: 10, z: 0),
         ])
-        let key = WPEParityParticleDrawKey(objectID: "5", renderer: 0, eventGroup: 0)
+        let key = WPEParityParticleDrawKey(objectID: "5", path: [.eventGroup(0)], renderer: 0)
         XCTAssertEqual(scene.batches(for: key), actual.filter { $0.key == key }.map(\.vertices))
         XCTAssertEqual(try XCTUnwrap(Self.root(scene)).rng.next(), try XCTUnwrap(Self.root(control)).rng.next(),
                        "Neither object packing nor compatibility lookup consumes the shared RNG")
-        XCTAssertEqual(scene.batches(for: WPEParityParticleDrawKey(objectID: "5", renderer: 0)), [])
+        XCTAssertEqual(scene.batches(for: WPEParityParticleDrawKey(objectID: "5", path: [], renderer: 0)), [])
         XCTAssertTrue(Support.drawBatches(&scene, "missing").isEmpty)
     }
 

@@ -22,7 +22,7 @@ struct ParityCombosCaptureFixture {
         func resolve() -> [WPEShaderDefine] {
             WPEComboResolver.resolve(
                 passJSONCombos: json, blendingMode: blending,
-                vertexSource: vertex, fragmentSource: fragment,
+                annotations: WPEShaderAnnotationCombos(vertexSource: vertex, fragmentSource: fragment),
                 engineFlags: flags, boundTextures: textures
             )
         }

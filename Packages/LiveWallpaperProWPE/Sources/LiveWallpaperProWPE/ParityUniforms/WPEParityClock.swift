@@ -67,13 +67,6 @@ public struct WPEParityClock: Sendable {
         frametime = 0
     }
 
-    /// Compatibility for callers supplying a fresh rate. Product updates use the stored normalized owner.
-    @discardableResult
-    public mutating func advance(elapsed: Double, ratePercent: Float, paused: Bool) -> Bool {
-        setRate(percent: ratePercent)
-        return advance(elapsed: elapsed, paused: paused)
-    }
-
     public var timeUniform: Float {
         Float(accumulatedTime)
     }

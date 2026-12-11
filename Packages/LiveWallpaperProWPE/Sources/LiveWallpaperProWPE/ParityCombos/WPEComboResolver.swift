@@ -4,19 +4,6 @@ public enum WPEComboResolver: Sendable {
     public static func resolve(
         passJSONCombos: [WPEPassJSONCombo],
         blendingMode: Int32,
-        vertexSource: String,
-        fragmentSource: String,
-        engineFlags: WPEEngineComboFlags,
-        boundTextures: [Int32: WPEBoundComboTexture]
-    ) -> [WPEShaderDefine] {
-        resolve(passJSONCombos: passJSONCombos, blendingMode: blendingMode,
-                annotations: WPEShaderAnnotationCombos(vertexSource: vertexSource, fragmentSource: fragmentSource),
-                engineFlags: engineFlags, boundTextures: boundTextures)
-    }
-
-    public static func resolve(
-        passJSONCombos: [WPEPassJSONCombo],
-        blendingMode: Int32,
         annotations: WPEShaderAnnotationCombos,
         engineFlags: WPEEngineComboFlags,
         boundTextures: [Int32: WPEBoundComboTexture]

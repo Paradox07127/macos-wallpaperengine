@@ -64,7 +64,7 @@ final class ParityUniformCaptureTests: XCTestCase {
 
     func sampleInputs() -> (frame: WPEParityUniformFrame, draw: WPEParityUniformDraw) {
         var clock = WPEParityClock()
-        clock.advance(elapsed: 1.0 / 60, ratePercent: 100, paused: false)
+        clock.advance(elapsed: 1.0 / 60, paused: false)
         let screen = WPEParityUniformScreen(clientWidth: 1920, clientHeight: 1080)
         var pointer = WPEParityUniformPointer()
         pointer.advance(cursor: SIMD2(480, 270), screen: screen, buttonDown: false)
@@ -122,7 +122,7 @@ final class ParityUniformCaptureTests: XCTestCase {
 
         let bins = (0 ..< 64).map { Float($0 % 8 + 1) }
         // Audio last: any later didSet would recompute every shared value and hide a missing audio refresh.
-        frame.clock.advance(elapsed: 0.5, ratePercent: 100, paused: false)
+        frame.clock.advance(elapsed: 0.5, paused: false)
         frame.audio.advance(left: bins, right: bins, dt: 1.0 / 30, silence: false)
         let values = WPEParityUniformSet.values(frame: frame, draw: draw)
 

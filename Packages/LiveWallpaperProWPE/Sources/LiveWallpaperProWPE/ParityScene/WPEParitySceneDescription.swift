@@ -655,13 +655,6 @@ public struct WPEParityParticleDrawKey: Hashable, Sendable {
         self.renderer = renderer
     }
 
-    /// Compatibility for the original static-prefix / terminal-event address. `path` is the sole stored address.
-    public init(objectID: String, node: [Int] = [], renderer: Int, eventGroup: Int? = nil) {
-        self.init(objectID: objectID,
-                  path: node.map(WPEParityParticlePathElement.staticChild)
-                      + (eventGroup.map { [.eventGroup($0)] } ?? []), renderer: renderer)
-    }
-
     /// Keeps existing pass identities while distinguishing ordered mixed paths such as /0/e1 and /e1/0.
     public var passIdentity: WPEPassIdentity {
         let suffix = path.map { element in

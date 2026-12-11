@@ -83,7 +83,7 @@ final class ParityProgramSettingsTests: XCTestCase {
         XCTAssertEqual(scene.scene.msaaSamples, expected, file: file, line: line)
         XCTAssertEqual(scene.postProcess.msaaSampleCount, expected, file: file, line: line)
         let combos = WPEComboResolver.resolve(passJSONCombos: [], blendingMode: 0,
-                                              vertexSource: "", fragmentSource: "",
+                                              annotations: WPEShaderAnnotationCombos(vertexSource: "", fragmentSource: ""),
                                               engineFlags: scene.engineFlags, boundTextures: [:])
         XCTAssertEqual(combos.first { $0.name == "BACKBUFFER_MS" }?.value,
                        expected > 1 ? "1" : nil, file: file, line: line)

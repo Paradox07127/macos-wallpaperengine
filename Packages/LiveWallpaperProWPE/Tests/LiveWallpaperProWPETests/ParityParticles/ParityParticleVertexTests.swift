@@ -114,8 +114,8 @@ final class ParityParticleVertexTests: XCTestCase {
                 + vec4(particles.velocity[slot], life)
             XCTAssertEqual(Support.floats(trail.bytes, at: base, count: 15), expected)
         }
-        XCTAssertEqual(particles.combos(for: particles.renderers[0]), ["THICKFORMAT": 1])
-        XCTAssertEqual(particles.combos(for: particles.renderers[1]), ["THICKFORMAT": 1, "TRAILRENDERER": 1])
+        XCTAssertEqual(combos(particles, particles.renderers[0]), ["THICKFORMAT": 1])
+        XCTAssertEqual(combos(particles, particles.renderers[1]), ["THICKFORMAT": 1, "TRAILRENDERER": 1])
     }
 
     func testSequenceMultiplierScalesTheThickBufferPhase() {
@@ -151,9 +151,9 @@ final class ParityParticleVertexTests: XCTestCase {
         let second = vec4(p[1], s[1]) + vec4(p[2], 3) + vec4(p[0], 1) + vec4(p[2], s[2])
             + vec4(particles.color[2], particles.alpha[2]) + vec4(particles.color[1], particles.alpha[1])
         XCTAssertEqual(Support.floats(batch.bytes, at: 96, count: 24), second)
-        XCTAssertEqual(particles.shaderOverride, "genericropeparticle")
+        XCTAssertEqual(WPEParityParticleSystem.shaderOverride(renderers: particles.renderers), "genericropeparticle")
         XCTAssertEqual(
-            particles.combos(for: particles.renderers[0]),
+            combos(particles, particles.renderers[0]),
             ["THICKFORMAT": 1, "TRAILSUBDIVISION": 4, "ORIENTATION": 0]
         )
     }
@@ -167,7 +167,7 @@ final class ParityParticleVertexTests: XCTestCase {
         XCTAssertEqual(batch.renderVar0.w, 3.5)
         XCTAssertNil(batch.renderVar0.x)
         XCTAssertNotNil(batch.renderVar0.z)
-        XCTAssertNil(particles.shaderOverride)
+        XCTAssertNil(WPEParityParticleSystem.shaderOverride(renderers: particles.renderers))
         let p0 = particles.position[0]
         let head = Support.floats(batch.bytes, at: 0, count: 19)
         XCTAssertEqual(Array(head[0 ..< 4]), vec4(p0, particles.size[0]))
@@ -177,7 +177,7 @@ final class ParityParticleVertexTests: XCTestCase {
         XCTAssertEqual(Support.float(batch.bytes, at: 76 + 7 * 4), 2)
         XCTAssertEqual(Support.float(batch.bytes, at: 76 + 11 * 4), 1)
         XCTAssertEqual(
-            particles.combos(for: particles.renderers[0]),
+            combos(particles, particles.renderers[0]),
             ["TRAILRENDERER": 1, "TRAILSUBDIVISION": 1, "ORIENTATION": 0]
         )
     }
@@ -185,8 +185,12 @@ final class ParityParticleVertexTests: XCTestCase {
     func testSpriteSheetComboFlagsMatchNativeValues() {
         let sheet = WPEParityParticleMaterial(spriteSheet: true, spriteSheetNPOT: true, texture0Format: 8)
         let sheetSprite = threeParticles(renderers: #"{"name": "sprite"}"#, material: sheet)
-        XCTAssertEqual(sheetSprite.combos(for: sheetSprite.renderers[0]), [
+        XCTAssertEqual(combos(sheetSprite, sheetSprite.renderers[0]), [
             "THICKFORMAT": 1, "SPRITESHEET": 1, "SPRITESHEETBLEND": 1, "SPRITESHEETBLENDNPOT": 1, "TEX0FORMAT": 8,
         ])
+    }
+
+    private func combos(_ system: WPEParityParticleSystem, _ renderer: WPEParityParticleRenderer) -> [String: Int] {
+        WPEParityParticleSystem.combos(config: system.config, material: system.material, renderer: renderer)
     }
 }

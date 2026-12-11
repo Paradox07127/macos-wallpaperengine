@@ -1,18 +1,6 @@
 import simd
 
-/// Setting `general.shadows` → render context +0x1ac (14010efb0.c:120-153); absent reads as "medium"
-/// (140046f20.c:179-187).
 public enum WPEParityShadowQuality {
-    public static func level(_ setting: String?) -> Int32 {
-        switch setting ?? "medium" {
-        case "disabled": 0
-        case "low": 1
-        case "high": 3
-        case "ultra": 4
-        default: 2
-        }
-    }
-
     /// Shadow map edge in texels (14025d3e0.c:8-17).
     static func mapSize(_ quality: Int32) -> Int {
         switch quality {

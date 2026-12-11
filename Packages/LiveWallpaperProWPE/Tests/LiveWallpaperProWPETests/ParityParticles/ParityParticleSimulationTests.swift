@@ -478,7 +478,7 @@ final class ParityParticleSimulationTests: XCTestCase {
         XCTAssertEqual(batches.map(\.modelMatrix.columns.3.x), [-20, -15, 20, 25])
         XCTAssertEqual(batches.map(\.vertices.count), [1, 1, 1, 1])
         XCTAssertNotEqual(WPEParityParticleDrawKey(objectID: "5", path: [.eventGroup(0), .staticChild(0)], renderer: 0),
-                          WPEParityParticleDrawKey(objectID: "5", node: [0], renderer: 0, eventGroup: 0))
+                          WPEParityParticleDrawKey(objectID: "5", path: [.staticChild(0), .eventGroup(0)], renderer: 0))
     }
 
     func testFinishedEventReuseKeepsTheFiniteBirthDrawSequenceAndResetsOldValues() {
@@ -643,7 +643,6 @@ final class ParityParticleSimulationTests: XCTestCase {
         finished.children[0].previousPosition[0] = SIMD3(81, 82, 83)
         finished.children[0].controlPoints[0].columns.3 = SIMD4(7, 8, 9, 1)
         finished.children[0].previousControlPoints[0].columns.3 = SIMD4(4, 5, 6, 1)
-        finished.children[0].controlPointsSeeded = true
         finished.children[0].boidsFrame = 23
         let highWater = finished.children[0].highWater
         let expected = WPEParityMT19937(seed: 7)
@@ -657,7 +656,6 @@ final class ParityParticleSimulationTests: XCTestCase {
         XCTAssertEqual(leaf.previousPosition[0], SIMD3(81, 82, 83))
         XCTAssertEqual(leaf.controlPoints[0].columns.3, SIMD4(7, 8, 9, 1))
         XCTAssertEqual(leaf.previousControlPoints[0].columns.3, SIMD4(4, 5, 6, 1))
-        XCTAssertTrue(leaf.controlPointsSeeded)
         XCTAssertEqual(leaf.boidsFrame, 23)
         XCTAssertTrue(leaf.emitterStates[0].burstPending)
         XCTAssertEqual(leaf.emitterStates[0].accumulator, 0)

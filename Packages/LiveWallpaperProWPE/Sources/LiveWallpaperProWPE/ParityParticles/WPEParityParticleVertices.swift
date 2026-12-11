@@ -1,9 +1,5 @@
 /// GS-path vertex packing, g_RenderVar0 and combos per renderer entry.
 public extension WPEParityParticleSystem {
-    var shaderOverride: String? {
-        Self.shaderOverride(renderers: renderers)
-    }
-
     /// Bytes are rewritten in place each call and stay valid until the next call for the same buffer.
     mutating func vertices(for renderer: WPEParityParticleRenderer) -> WPEParityParticleVertexBatch {
         switch renderer.kind {
@@ -29,10 +25,6 @@ public extension WPEParityParticleSystem {
                 bytes: ropeTrailBytes, stride: 76, count: liveCount * renderer.segments, renderVar0: renderVar0
             )
         }
-    }
-
-    func combos(for renderer: WPEParityParticleRenderer) -> [String: Int] {
-        Self.combos(config: config, material: material, renderer: renderer)
     }
 }
 

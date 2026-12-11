@@ -176,11 +176,11 @@ final class ParityCameraTests: XCTestCase {
     func testPerspectiveFillsTheOrthoCanvasAtDistance() throws {
         let camera = camera(renderTarget: canvas)
         XCTAssertEqual(camera.perspectiveFOV, 95)
-        let distance = try camera.perspectiveDistance
+        let (view, projection) = try camera.pushPerspective(view: camera.view, projection: camera.projection)
+        let distance = -view.columns.3.z
         // Original CPU 16 paired calls: input 3f543b67 -> Tan return 3f8bafff. This is not a native D golden.
         let nativeTangent = Float(bitPattern: 0x3F8B_AFFF)
         XCTAssertEqual(distance * nativeTangent * camera.projection.columns.1.y, 1, accuracy: 1e-6)
-        let (view, projection) = try camera.pushPerspective(view: camera.view, projection: camera.projection)
         let clip = { (point: SIMD4<Float>) -> SIMD3<Float> in
             let value = projection * view * point
             return SIMD3(value.x, value.y, value.z) / value.w
@@ -189,7 +189,6 @@ final class ParityCameraTests: XCTestCase {
         XCTAssertEqual(clip(SIMD4(1920, 2160, 0, 1)).y, 1, accuracy: 1e-4)
         XCTAssertEqual(clip(SIMD4(3840, 1080, 0, 1)).x, 1, accuracy: 1e-4)
         XCTAssertEqual(projection.columns.2.w, -1)
-        XCTAssertEqual(view.columns.3.z, -distance)
         var unsupported = camera
         unsupported.perspectiveFOV = .infinity
         XCTAssertThrowsError(try unsupported.pushPerspective(view: unsupported.view, projection: unsupported.projection)) {
@@ -197,7 +196,8 @@ final class ParityCameraTests: XCTestCase {
                            .unsupportedFieldOfView(inputBits: Float.infinity.bitPattern))
         }
         unsupported.scenePerspective = .init(fov: 50)
-        XCTAssertNoThrow(try unsupported.perspectiveDistance, "perspective derives its angle without consuming O144")
+        XCTAssertNoThrow(try unsupported.pushPerspective(view: unsupported.view, projection: unsupported.projection),
+                         "perspective derives its angle without consuming O144")
         unsupported.scenePerspective?.fov = .nan
         XCTAssertThrowsError(try unsupported.perspectiveProjection) {
             XCTAssertEqual($0 as? WPEParityCamera.PerspectiveMathError,

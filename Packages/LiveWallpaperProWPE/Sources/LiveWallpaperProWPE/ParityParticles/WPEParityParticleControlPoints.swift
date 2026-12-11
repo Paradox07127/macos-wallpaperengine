@@ -93,7 +93,6 @@ extension WPEParityParticleSystem {
             controlPoints[index] = controlPointBases[index]
             previousControlPoints[index] = controlPoints[index]
         }
-        controlPointsSeeded = false
     }
 
     /// Native CP+0x40 stores all four columns only after operators (or the explicit fresh seed).
@@ -101,7 +100,6 @@ extension WPEParityParticleSystem {
         for index in 0 ..< controlPointCount {
             previousControlPoints[index] = controlPoints[index]
         }
-        controlPointsSeeded = true
     }
 
     /// The property hook writes base/current for ordinary points without committing the previous matrix.

@@ -5,10 +5,10 @@ import Testing
 private typealias F = ParitySceneFixtures
 
 struct ParitySceneParticleTests {
-    private static func draw(_ objectID: String, node: [Int] = [], renderer: Int = 0,
+    private static func draw(_ objectID: String, path: [WPEParityParticlePathElement] = [], renderer: Int = 0,
                              refract: Bool = false) -> WPEParitySceneParticleDraw {
         WPEParitySceneParticleDraw(
-            key: WPEParityParticleDrawKey(objectID: objectID, node: node, renderer: renderer),
+            key: WPEParityParticleDrawKey(objectID: objectID, path: path, renderer: renderer),
             shader: "genericparticle", source: WPEParitySceneMaterialSource(materialPath: "materials/p.json"),
             blend: .additive, materialState: WPEParitySceneMaterialState(depthTest: false, depthWrite: false),
             readsFullFrameBuffer: refract
@@ -34,12 +34,12 @@ struct ParitySceneParticleTests {
         let draw = frame.draws["S/particle/r0"]
         #expect(draw?.compositeOwnerID == "P")
         #expect(draw?.target == WPEResourceID(F.bc0))
-        #expect(draw?.geometry == .particles(WPEParityParticleDrawKey(objectID: "S", renderer: 0)))
+        #expect(draw?.geometry == .particles(WPEParityParticleDrawKey(objectID: "S", path: [], renderer: 0)))
     }
 
     @Test func refractObjectCopiesTheFullFrameOnceBeforeItsFirstRefractDraw() {
         let lines = F.lines(F.scene([Self.particle("S", draws: [
-            Self.draw("S"), Self.draw("S", renderer: 1, refract: true), Self.draw("S", node: [0], refract: true),
+            Self.draw("S"), Self.draw("S", renderer: 1, refract: true), Self.draw("S", path: [.staticChild(0)], refract: true),
         ])]))
         #expect(Array(lines.dropFirst(3)) == [
             F.sceneBind, "draw genericparticle [] additive rgb particles",
@@ -89,10 +89,10 @@ struct ParitySceneParticleTests {
                          "TEX0FORMAT": 8]
             let draws = Self.draws(scene, "5")
             #expect(draws.map(\.key) == [
-                WPEParityParticleDrawKey(objectID: "5", renderer: 0),
-                WPEParityParticleDrawKey(objectID: "5", renderer: 1),
-                WPEParityParticleDrawKey(objectID: "5", node: [0], renderer: 0),
-                WPEParityParticleDrawKey(objectID: "5", renderer: 0, eventGroup: 0),
+                WPEParityParticleDrawKey(objectID: "5", path: [], renderer: 0),
+                WPEParityParticleDrawKey(objectID: "5", path: [], renderer: 1),
+                WPEParityParticleDrawKey(objectID: "5", path: [.staticChild(0)], renderer: 0),
+                WPEParityParticleDrawKey(objectID: "5", path: [.eventGroup(0)], renderer: 0),
             ])
             #expect(draws.map(\.source) == [
                 WPEParitySceneMaterialSource(materialPath: "materials/particle.json", combos: sheet),

@@ -71,7 +71,7 @@ final class WPEParitySpriteAtlasTests: XCTestCase {
                               textureAnimations: [String: WPEParityTextureAnimation] = [:]) throws -> MTLTexture {
         var clock = WPEParityClock()
         for _ in 0 ..< advances {
-            clock.advance(elapsed: 0.25, ratePercent: 100, paused: false)
+            clock.advance(elapsed: 0.25, paused: false)
         }
         let frame = WPEParityUniformFrame(clock: clock, daytime: 0,
                                           screen: WPEParityUniformScreen(clientWidth: 1, clientHeight: 1),

@@ -314,12 +314,6 @@ public struct WPEParityCamera: Sendable, Equatable {
         return 1 / ratio
     }
 
-    public var perspectiveDistance: Float {
-        get throws {
-            try perspectiveDistance(angle: perspectiveAngle, projectionY: projection.columns.1.y)
-        }
-    }
-
     /// Replacement P for a top-level `perspective` object (obj+0x120 bit 0x80).
     public var perspectiveProjection: simd_float4x4 {
         get throws { try pushPerspective(view: view, projection: projection).projection }

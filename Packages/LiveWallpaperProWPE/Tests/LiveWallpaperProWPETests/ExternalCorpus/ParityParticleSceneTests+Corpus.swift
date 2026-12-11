@@ -35,7 +35,7 @@ extension ParityParticleSceneTests {
                                                             assets: assets, diagnostics: &diagnostics)
             var nodes: [WPEParityParticleDrawKey] = []
             if let system = root(scene, particle.id) {
-                keys(system, at: WPEParityParticleDrawKey(objectID: particle.id, renderer: 0), into: &nodes)
+                keys(system, at: WPEParityParticleDrawKey(objectID: particle.id, path: [], renderer: 0), into: &nodes)
             }
             XCTAssertEqual(draws.map(\.key), nodes, "\(label) \(particle.id) \(particle.particleRelativePath)")
         }

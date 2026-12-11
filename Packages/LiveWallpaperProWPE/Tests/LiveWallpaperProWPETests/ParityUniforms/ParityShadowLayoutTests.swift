@@ -97,12 +97,4 @@ final class ParityShadowLayoutTests: XCTestCase {
         assertClose(shadows.entries[2].projection,
                     WPEParityCamera.ortho(left: -4, right: 4, bottom: -4, top: 4, near: -6, far: 6))
     }
-
-    func testQualitySettingStrings() {
-        let cases: [(String?, Int32)] = [(nil, 2), ("disabled", 0), ("low", 1), ("medium", 2), ("high", 3),
-                                         ("ultra", 4), ("x", 2)]
-        for (setting, level) in cases {
-            XCTAssertEqual(WPEParityShadowQuality.level(setting), level, "\(String(describing: setting))")
-        }
-    }
 }

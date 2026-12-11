@@ -119,7 +119,7 @@ final class ParitySceneShadowTests: XCTestCase {
     /// OPEN: genericparticle samples the atlas as g_Texture4, but particle draws do not list material frame reads.
     func testParticleReceiverDoesNotListTheAtlasYet() {
         let draw = WPEParitySceneParticleDraw(
-            key: WPEParityParticleDrawKey(objectID: "P", node: [], renderer: 0), shader: "genericparticle",
+            key: WPEParityParticleDrawKey(objectID: "P", path: [], renderer: 0), shader: "genericparticle",
             source: WPEParitySceneMaterialSource(materialPath: "materials/p.json"), blend: .additive,
             materialState: WPEParitySceneMaterialState(), readsFullFrameBuffer: false
         )
