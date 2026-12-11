@@ -13,10 +13,6 @@ struct WorkshopModalContent: Equatable {
     /// Present only when this item is already in the wallpaper library.
     var installed: InstalledItemExtras?
 
-    var isInstalled: Bool {
-        installed != nil
-    }
-
     /// The one gate for starting a download of an item that is not in the library yet.
     static func canDownload(isBanned: Bool, isApplication: Bool, isDownloadReady: Bool) -> Bool {
         !isBanned && !isApplication && isDownloadReady

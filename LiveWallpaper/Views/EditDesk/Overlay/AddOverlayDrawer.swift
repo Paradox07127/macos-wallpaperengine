@@ -14,7 +14,7 @@ struct AddOverlayDrawer: View {
     let session: OverlayEditorSession
     @Binding var isExpanded: Bool
     let height: CGFloat
-    let items: [OverlayAddItem]
+    private let items = OverlayLayerList.addItems
     let onDrag: (OverlayAddDragPhase) -> Void
 
     @ObservedObject private var interaction: InteractionModel
@@ -31,12 +31,8 @@ struct AddOverlayDrawer: View {
     /// The modal preview's threshold, so a click that wobbles a little stays a click.
     private static let dragThreshold: CGFloat = 6
 
-    static func expandedHeight(itemCount: Int) -> CGFloat {
-        collapsedHeight + gridHeight(rows: rows(for: itemCount)) + side
-    }
-
     static var expandedHeight: CGFloat {
-        expandedHeight(itemCount: OverlayLayerList.addItems.count)
+        collapsedHeight + gridHeight(rows: rows(for: OverlayLayerList.addItems.count)) + side
     }
 
     static func columns(for count: Int) -> Int {
@@ -59,12 +55,10 @@ struct AddOverlayDrawer: View {
     }
 
     init(session: OverlayEditorSession, isExpanded: Binding<Bool>, height: CGFloat,
-         items: [OverlayAddItem] = OverlayLayerList.addItems,
          onDrag: @escaping (OverlayAddDragPhase) -> Void) {
         self.session = session
         _isExpanded = isExpanded
         self.height = height
-        self.items = items
         self.onDrag = onDrag
         interaction = session.interaction
     }
@@ -130,10 +124,8 @@ struct AddOverlayDrawer: View {
     }
 
     private var warning: LocalizedStringKey? {
-        if case .noRoom? = session.addDrop {
-            return "No room here. Release over a free spot."
-        }
-        if session.addDropRejected {
+        let noRoomHere = if case .noRoom? = session.addDrop { true } else { session.addDropRejected }
+        if noRoomHere {
             return "No room here. Release over a free spot."
         }
         return boardFull ? "No room for another widget. Remove a widget or make one smaller, then try again." : nil

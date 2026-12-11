@@ -15,7 +15,6 @@ struct OverlayWorkspace: View {
     @Binding var inspectorVisible: Bool
     @Binding var inspectorWidth: Double
     @Binding var liveInspectorWidth: Double?
-    var topInset: CGFloat = 0
     let recapture: () -> Void
     let swipe: (DetailSwipeStep) -> Void
     /// The side this display's canvas slides in from when another display is switched to.
@@ -32,7 +31,7 @@ struct OverlayWorkspace: View {
     init(session: OverlayEditorSession, cover: CGImage?, screen: Screen, size: CGSize,
          layersVisible: Binding<Bool>, inspectorVisible: Binding<Bool>,
          inspectorWidth: Binding<Double>, liveInspectorWidth: Binding<Double?>,
-         topInset: CGFloat = 0, recapture: @escaping () -> Void,
+         recapture: @escaping () -> Void,
          swipe: @escaping (DetailSwipeStep) -> Void, switchEdge: HorizontalEdge,
          dragController: OverlayAddDragController = OverlayAddDragController(),
          copyLayer: ((OverlayKind, String) -> Void)? = nil) {
@@ -46,7 +45,6 @@ struct OverlayWorkspace: View {
         _inspectorVisible = inspectorVisible
         _inspectorWidth = inspectorWidth
         _liveInspectorWidth = liveInspectorWidth
-        self.topInset = topInset
         self.recapture = recapture
         self.swipe = swipe
         self.switchEdge = switchEdge
@@ -58,12 +56,11 @@ struct OverlayWorkspace: View {
     }
 
     private var editorHeight: CGFloat {
-        max(1, size.height - drawerHeight - topInset)
+        max(1, size.height - drawerHeight)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            Color.clear.frame(height: topInset)
             InspectorSplit(
                 isMounted: true, isVisible: inspectorVisible,
                 animationTrigger: inspectorVisible, reduceMotion: reduceMotion,
@@ -169,10 +166,8 @@ struct OverlayWorkspace: View {
             HStack(alignment: .top, spacing: DesignTokens.EditDesk.Spacing.s8) {
                 floatingLayers(availableHeight: editorHeight)
                     .frame(minWidth: 0, maxWidth: 220)
-                    .topBarFrame(.layers)
                 OverlayEffectPanel(session: session, screen: screen, availableHeight: editorHeight, copyLayer: copyLayer)
                     .frame(minWidth: 0, maxWidth: OverlayEffectPanel.width)
-                    .topBarFrame(.effect)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Picker("", selection: $previewMode) {
@@ -185,12 +180,10 @@ struct OverlayWorkspace: View {
             .fixedSize()
             .accessibilityLabel(Text("Preview Contents"))
             .frame(height: OverlayWorkspaceLayout.panelTitleHeight)
-            .topBarFrame(.previewContents)
             GlassIconButton("arrow.clockwise", action: recapture)
                 .help(Text("Recapture preview"))
                 .accessibilityLabel(Text("Recapture preview"))
                 .frame(height: OverlayWorkspaceLayout.panelTitleHeight)
-                .topBarFrame(.recapture)
         }
         .padding([.horizontal, .top], OverlayGeometry.canvasInset)
     }
@@ -289,30 +282,6 @@ struct OverlayWorkspace: View {
         }
         .clipped()
         .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.lg))
-    }
-}
-
-/// A control in the strip above the canvas.
-enum OverlayTopBarItem: Hashable {
-    case layers, effect, previewContents, recapture
-}
-
-/// Each top-strip control's frame in `OverlayWorkspace.dragSpace`.
-struct OverlayTopBarFrameKey: PreferenceKey {
-    static let defaultValue: [OverlayTopBarItem: CGRect] = [:]
-    static func reduce(value: inout [OverlayTopBarItem: CGRect], nextValue: () -> [OverlayTopBarItem: CGRect]) {
-        value.merge(nextValue(), uniquingKeysWith: { _, latest in latest })
-    }
-}
-
-private extension View {
-    func topBarFrame(_ item: OverlayTopBarItem) -> some View {
-        background {
-            GeometryReader { geometry in
-                Color.clear.preference(key: OverlayTopBarFrameKey.self,
-                                       value: [item: geometry.frame(in: .named(OverlayWorkspace.dragSpace))])
-            }
-        }
     }
 }
 

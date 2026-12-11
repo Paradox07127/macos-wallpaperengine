@@ -1911,7 +1911,7 @@ struct HomePage: View {
                 guard let screen = screenManager.screens.first(where: { $0.id == id }) else { continue }
                 switch action {
                 case .toggle:
-                    DisplayDetailHost.togglePlayback(on: screen, manager: screenManager)
+                    screenManager.togglePlayback(for: screen)
                 case .next:
                     screenManager.advancePlaylist(for: screen)
                 case .previous:

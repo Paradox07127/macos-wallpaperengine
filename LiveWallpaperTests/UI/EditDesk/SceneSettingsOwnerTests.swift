@@ -16,7 +16,6 @@ struct SceneSettingsOwnerTests {
         let property = try #require(editor.presentation?.sections[1].properties.first)
         owner?.setValue(.number(0.75), for: property, commit: .coalesced)
         let task = try #require(owner?.commitTask)
-        owner?.query = "no matching settings"
         let other = try Harness(displayID: 0xED33_0002)
         owner = nil
         await task.value

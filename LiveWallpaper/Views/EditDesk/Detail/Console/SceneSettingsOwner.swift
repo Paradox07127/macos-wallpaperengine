@@ -14,7 +14,6 @@ final class SceneSettingsOwner {
     private let displayFingerprint: String
     let editor: WPESceneCustomSettingsCard.Editor
     private let expandsSectionsOnLoad: Bool
-    var query = ""
     private(set) var descriptor: SceneDescriptor
     private(set) var commitTask: Task<Void, Never>?
     private var schema: WallpaperEngineProjectPropertySchema?
@@ -27,7 +26,7 @@ final class SceneSettingsOwner {
     /// after it; the closure it gets lands the pending edit of whichever owner edits that display by then.
     private let onUndoableChange: UndoableChange?
     /// How long a preset change or a reset waits for its commit; past it no undo step is recorded.
-    var confirmationTimeout = ApplyRouter.defaultConfirmationTimeout
+    private let confirmationTimeout = ApplyRouter.defaultConfirmationTimeout
     /// The owner editing each display's applied scene now, by display fingerprint. A step's flush looks it up when it
     /// runs: rebuilding the panel releases the owner that recorded the step, and the new one holds the pending edit.
     private static var appliedSceneOwners: [String: WeakOwner] = [:]
@@ -180,10 +179,16 @@ final class SceneSettingsOwner {
     private func commitDescriptor(_ next: SceneDescriptor) async {
         commitTask?.cancel()
         commitTask = nil
+        await land(next, resyncEditor: true)
+    }
+
+    private func land(_ next: SceneDescriptor, resyncEditor: Bool) async {
         guard descriptor != next, let screen = currentScreen else { return }
         descriptor = next
         onDescriptorChange(next)
-        synchronizeEditor(force: true)
+        if resyncEditor {
+            synchronizeEditor(force: true)
+        }
         refreshPresetDerivedState()
         if let attemptID {
             screenManager.updateAttemptDescriptor(next, attemptID: attemptID, for: screen)
@@ -338,16 +343,7 @@ final class SceneSettingsOwner {
     /// Awaited: `updateSceneDescriptor` arbitrates by the generation taken when it *starts*,
     /// so an un-awaited flush would overwrite a later preset commit.
     private func commitEditorState() async {
-        let next = descriptor.withPropertyOverrides(editor.overrides)
-        guard descriptor != next, let screen = currentScreen else { return }
-        descriptor = next
-        onDescriptorChange(next)
-        refreshPresetDerivedState()
-        if let attemptID {
-            screenManager.updateAttemptDescriptor(next, attemptID: attemptID, for: screen)
-        } else {
-            await screenManager.updateSceneDescriptor(next, for: screen)
-        }
+        await land(descriptor.withPropertyOverrides(editor.overrides), resyncEditor: false)
     }
 
     func flushPendingCommit() {

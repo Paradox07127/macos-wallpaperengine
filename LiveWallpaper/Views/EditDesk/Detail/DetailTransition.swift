@@ -71,13 +71,6 @@ final class DetailTransitionCoordinator {
         return await withCheckedContinuation { layoutWaiter = (display, $0) }
     }
 
-    /// The hero is laid out from the window, the flight's destination was a rectangle handed over
-    /// once; a resize between the two is what makes the tile arrive somewhere the hero is not.
-    func windowDidResize() {
-        guard !usesMeasuredFrame, let shownDisplayID, phase == .flyingIn || phase == .shown else { return }
-        stage.updateFlightDestination(display: shownDisplayID, to: heroFrame())
-    }
-
     /// The display whose hero has taken over; a covered switch keeps `heroVisible` true throughout,
     /// so this, not `heroVisible`, is the readiness signal.
     var presentedDisplayID: CGDirectDisplayID? {

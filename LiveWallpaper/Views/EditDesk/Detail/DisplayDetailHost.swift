@@ -48,7 +48,6 @@ struct DisplayDetailHost: View {
     @State private var overlayInspectorVisible = false
     @AppStorage("loomscreen.editDesk.layersVisible", store: .appScoped()) private var layersVisible = true
     @State private var liveInspectorWidth: Double?
-    /// The same optimistic-write draft the old inspector uses; the HUD and the panel both write it.
     @State private var draft = DraftState.default
     @State private var overlaySessions: [String: OverlayEditorSession] = [:]
     @State private var overlaySession: OverlayEditorSession?
@@ -115,9 +114,6 @@ struct DisplayDetailHost: View {
 
     private func observingLayout(_ view: some View) -> some View {
         view
-            .onChange(of: stage.stageSize) { coordinator?.windowDidResize() }
-            .onChange(of: inspectorWidth) { coordinator?.windowDidResize() }
-            .onChange(of: inspectorVisible) { coordinator?.windowDidResize() }
             .onChange(of: screenManager.screens.map(\.id)) {
                 if let id = overlaySession?.identity?.displayID, !screenManager.screens.contains(where: { $0.id == id }) {
                     overlaySession?.detach()
@@ -464,8 +460,6 @@ struct DisplayDetailHost: View {
         return url.absoluteString
     }
 
-    /// The saved video or web page this display keeps but is not showing, which the old page's type
-    /// picker switched back to.
     static func switchBackTypes(_ configuration: ScreenConfiguration?) -> [WallpaperType] {
         guard let configuration else { return [] }
         var types: [WallpaperType] = []
@@ -568,8 +562,6 @@ struct DisplayDetailHost: View {
 
     // MARK: Inspector
 
-    /// Same branch as the old page: while a load attempt is being inspected its own properties take
-    /// the column, because the draft still describes the wallpaper that attempt is replacing.
     @ViewBuilder
     private func inspector(for screen: Screen, width: CGFloat) -> some View {
         #if !LITE_BUILD
@@ -812,7 +804,7 @@ struct DisplayDetailHost: View {
             playback: { action in
                 switch action {
                 case .toggle:
-                    togglePlayback(on: screen)
+                    screenManager.togglePlayback(for: screen)
                 case .next:
                     screenManager.advancePlaylist(for: screen)
                 case .previous:
@@ -857,16 +849,6 @@ struct DisplayDetailHost: View {
         ) { screenManager.captureCover(forBookmark: $0, from: screen) }
     }
 
-    private func togglePlayback(on screen: Screen) {
-        Self.togglePlayback(on: screen, manager: screenManager)
-    }
-
-    /// Flips what the user asked for, which the button shows: under a policy pause the intent to play
-    /// stays set while nothing plays, and the button reads Pause, so it must pause rather than play.
-    static func togglePlayback(on screen: Screen, manager: ScreenManager) {
-        manager.togglePlayback(for: screen)
-    }
-
     /// ⌘n picks the n-th display in the top bar's order.
     private func shortcuts(for screen: Screen) -> some View {
         ZStack {
@@ -895,7 +877,7 @@ struct DisplayDetailHost: View {
                 field.keyDown(with: event)
             }
         } else if key === NSApp.mainWindow {
-            togglePlayback(on: screen)
+            screenManager.togglePlayback(for: screen)
         }
     }
 

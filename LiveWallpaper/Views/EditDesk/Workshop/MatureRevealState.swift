@@ -2,8 +2,6 @@
 import Foundation
 import Observation
 
-/// Which mature-rated Workshop items the user has chosen to uncover, keyed by item ID so a reveal
-/// survives paging and re-sorting. The host clears it when the browsing session ends.
 @MainActor
 @Observable
 final class MatureRevealState {
@@ -15,10 +13,6 @@ final class MatureRevealState {
 
     func reveal(_ itemID: UInt64) {
         revealed.insert(itemID)
-    }
-
-    func clear() {
-        revealed.removeAll()
     }
 }
 #endif

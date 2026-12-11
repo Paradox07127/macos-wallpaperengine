@@ -8,7 +8,7 @@ struct ObjectInspector: View {
     let screenManager: ScreenManager
     let placements: [MonitorWidgetPlacement]
     let height: CGFloat
-    var width: CGFloat = DetailGeometry.inspectorWidth
+    let width: CGFloat
 
     static let headerHeight: CGFloat = 44
 

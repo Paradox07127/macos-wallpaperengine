@@ -2,8 +2,6 @@
 import LiveWallpaperCore
 import SwiftUI
 
-/// SCREENS.md S8b: a Workshop item in the library modal's layout. The preview is the animated one,
-/// the rows and chips are Steam's, and a display button downloads the item and applies it there.
 @MainActor
 struct WorkshopModal: View {
     let content: WorkshopModalContent
@@ -15,7 +13,6 @@ struct WorkshopModal: View {
     let unsupportedOrigin: WPEOrigin?
     /// The mature reveal lives in the page's `MatureRevealState`, so it survives closing this modal.
     let isRevealed: Bool
-    /// The same state, for the dependency and preset rows: R-24 ④ shares one reveal set.
     let matureReveal: MatureRevealState?
     let navigation: ModalNavigation
     /// The stage's own `bounds.size`. A `GeometryReader` here would measure one title bar short.

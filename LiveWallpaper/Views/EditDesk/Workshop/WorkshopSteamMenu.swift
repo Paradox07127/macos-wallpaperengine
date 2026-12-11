@@ -14,8 +14,6 @@ struct WorkshopSteamMenu: View {
     let onDownloadByLink: () -> Void
     let onImportLocalFolder: () -> Void
     let onOpenSteamSettings: () -> Void
-    /// S8 has no banner strip, so the old private-session notice rides here as a section; its
-    /// Hide This Notice row is the old banner's Dismiss.
     var showsPrivateSessionNotice = false
     var onDismissPrivateSessionNotice: () -> Void = {}
 

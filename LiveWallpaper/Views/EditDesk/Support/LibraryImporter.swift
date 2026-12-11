@@ -67,15 +67,16 @@ struct LibraryImporter {
     struct Outcome: Equatable {
         /// Files now in the library, including ones it already held.
         var added = 0
-        /// Equals `failures.count` for an import; settable alone so a summary can be built from counts.
-        var failed = 0
         var failures: [Failure] = []
         /// Wallpaper Engine projects and libraries, left for the Workshop importer.
         var projectFolders: [URL] = []
 
+        var failed: Int {
+            failures.count
+        }
+
         mutating func fail(_ url: URL, _ reason: Failure.Reason) {
             failures.append(Failure(url: url, reason: reason))
-            failed += 1
         }
 
         /// nil when only project folders were chosen: the Workshop importer reports those itself.

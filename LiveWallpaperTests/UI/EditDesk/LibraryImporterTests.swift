@@ -19,7 +19,7 @@ struct LibraryImporterTests {
         }
         let importer = LibraryImporter(bookmarks: bookmarks, sceneCapable: true)
 
-        #expect(importer.add([video, page, note]) == LibraryImporter.Outcome(added: 2, failed: 1, failures: [.init(url: note, reason: .unsupportedFormat)]))
+        #expect(importer.add([video, page, note]) == LibraryImporter.Outcome(added: 2, failures: [.init(url: note, reason: .unsupportedFormat)]))
         #expect(bookmarks.bookmarks.count == 2)
         _ = importer.add([video])
         #expect(bookmarks.bookmarks.count == 2, "the same video was saved twice")
