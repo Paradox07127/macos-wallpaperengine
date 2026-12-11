@@ -34,6 +34,14 @@ struct AppleAerialsFastPathTests {
         })
     }
 
+    @Test("Duplicate ids in entries.json keep the first entry's metadata")
+    func duplicateEntryIDsKeepFirst() {
+        let json = #"{"entries":[{"id":"A","accessibilityLabel":"First"},{"id":"A","accessibilityLabel":"Second"}]}"#
+        let metadata = AppleAerialsLibrary.metadataByAssetID(from: Data(json.utf8))
+
+        #expect(metadata["A"]?.displayName == "First")
+    }
+
     @Test("Fast path authorizes + populates assets with no folder-grant")
     @MainActor
     func fastPathPopulatesAssets() async {

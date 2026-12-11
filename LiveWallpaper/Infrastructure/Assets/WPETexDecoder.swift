@@ -283,9 +283,6 @@ struct WPETexDecoder: Sendable {
     }
 
     private struct WPETexFrameInfoBlock {
-        let version: Int
-        let gifWidth: Int?
-        let gifHeight: Int?
         let frames: [WPETexFrameInfo]
     }
 
@@ -426,14 +423,9 @@ struct WPETexDecoder: Sendable {
             throw WPETexDecodeError.mipmapOutOfBounds(index: frameCount)
         }
 
-        let gifWidth: Int?
-        let gifHeight: Int?
         if version == 3 {
-            gifWidth = try Int(reader.readInt32(blockName: "TEXS.gifWidth"))
-            gifHeight = try Int(reader.readInt32(blockName: "TEXS.gifHeight"))
-        } else {
-            gifWidth = nil
-            gifHeight = nil
+            _ = try reader.readInt32(blockName: "TEXS.gifWidth")
+            _ = try reader.readInt32(blockName: "TEXS.gifHeight")
         }
 
         var frames: [WPETexFrameInfo] = []
@@ -477,12 +469,7 @@ struct WPETexDecoder: Sendable {
             }
         }
 
-        return WPETexFrameInfoBlock(
-            version: version,
-            gifWidth: gifWidth,
-            gifHeight: gifHeight,
-            frames: frames
-        )
+        return WPETexFrameInfoBlock(frames: frames)
     }
 
     // MARK: - TEXI
@@ -1009,8 +996,7 @@ struct WPETexDecoder: Sendable {
             if let expectedByteCount, expectedByteCount > 0 {
                 outputCount = min(outputCount, expectedByteCount)
             }
-            let maxDecompressedSizeLimit = 268_435_456 // 256 MB
-            guard outputCount > 0, outputCount <= maxDecompressedSizeLimit else {
+            guard outputCount > 0, outputCount <= WPETexMipValidation.maxDecompressedByteCount else {
                 throw WPETexDecodeError.decompressionFailed(mipmap: mipmap)
             }
             let inflated = try lz4Inflate(payload: payload, outputCount: outputCount, mipmap: mipmap)

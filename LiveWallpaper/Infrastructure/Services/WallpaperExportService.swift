@@ -896,7 +896,7 @@ final class WallpaperExportService {
         let manifest: SystemWallpaperManifest?
         // Collected inside the lock, reported after: the entry is gone either
         // way, but leftover bytes on disk should not be silent.
-        nonisolated(unsafe) var undeleted: [String] = []
+        var undeleted: [String] = []
         do {
             manifest = try SystemWallpaperLock.withExclusiveLock(root: dependencies.sharedRoot) {
                 let removed = try SystemWallpaperLibrary.remove(
@@ -932,7 +932,7 @@ final class WallpaperExportService {
         cancelPreparation()
         clearGeneration += 1
         activePublishes.removeAll()
-        nonisolated(unsafe) var survivors: [String] = []
+        var survivors: [String] = []
         var committed = false
         do {
             try SystemWallpaperLock.withExclusiveLock(root: dependencies.sharedRoot) {
@@ -996,31 +996,27 @@ final class WallpaperExportService {
 
     func setPlaybackMode(_ mode: SystemWallpaperPlaybackMode) {
         guard mode != playbackMode else { return }
-        do {
-            try SystemWallpaperLock.withExclusiveLock(root: dependencies.sharedRoot) {
-                var manifest = try loadManifestForMutation()
-                manifest.playbackMode = mode
-                try writeManifest(manifest)
-            }
-            playbackMode = mode
-            lastError = nil
-            // The extension observes this over the Darwin notify center (`WallpaperXPCBridge.LibraryChangeObserver`).
-            postLibraryChanged()
-        } catch {
-            lastError = error.localizedDescription
-        }
+        mutateManifestSetting { $0.playbackMode = mode } onCommit: { playbackMode = mode }
     }
 
     func setHidesClockCalendarOnLockScreen(_ hides: Bool) {
         guard hides != hidesClockCalendarOnLockScreen else { return }
+        mutateManifestSetting { $0.hideClockCalendarOnLockScreen = hides } onCommit: { hidesClockCalendarOnLockScreen = hides }
+    }
+
+    private func mutateManifestSetting(
+        _ mutate: (inout SystemWallpaperManifest) -> Void,
+        onCommit: () -> Void
+    ) {
         do {
             try SystemWallpaperLock.withExclusiveLock(root: dependencies.sharedRoot) {
                 var manifest = try loadManifestForMutation()
-                manifest.hideClockCalendarOnLockScreen = hides
+                mutate(&manifest)
                 try writeManifest(manifest)
             }
-            hidesClockCalendarOnLockScreen = hides
+            onCommit()
             lastError = nil
+            // The extension observes this over the Darwin notify center (`WallpaperXPCBridge.LibraryChangeObserver`).
             postLibraryChanged()
         } catch {
             lastError = error.localizedDescription
@@ -1059,7 +1055,7 @@ final class WallpaperExportService {
         entryName: String,
         to destination: URL
     ) throws {
-        let handle = try FileHandle(forReadingFrom: packageURL)
+        let handle = try WallpaperEnginePackage.openForReading(from: packageURL)
         defer { try? handle.close() }
         let package = try WallpaperEnginePackage.parseIndex(streamingFrom: handle)
 

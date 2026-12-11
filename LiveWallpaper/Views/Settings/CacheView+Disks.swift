@@ -328,8 +328,7 @@ extension WPECacheManagementView {
         guard let url = item.url else { return nil }
         let rawPath = url.path(percentEncoded: false)
         // NSHomeDirectory() is the sandbox container; abbreviate only the real home.
-        let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
-        return StorageDiskItem.abbreviatingHome(rawPath, home: home)
+        return StorageDiskItem.abbreviatingHome(rawPath, home: SystemWallpaperPaths.realHomeDirectory.path)
     }
 
     private func shareText(bytes: UInt64, total: UInt64) -> String {

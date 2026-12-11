@@ -88,10 +88,6 @@ final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Send
 
     // MARK: - Stale staging-dir sweep
 
-    static func staleStagingDirectoryNames(in entries: [String]) -> [String] {
-        entries.filter { $0.hasPrefix(stagingDirectoryNamePrefix) }
-    }
-
     /// Best-effort: anything that can't be listed or removed is skipped rather than throwing.
     @discardableResult
     static func sweepStaleStagingDirectories(
@@ -102,7 +98,7 @@ final class WPEPackageSceneAssetProvider: WPESceneAssetProvider, @unchecked Send
             return 0
         }
         var removed = 0
-        for name in staleStagingDirectoryNames(in: entries) {
+        for name in entries where name.hasPrefix(stagingDirectoryNamePrefix) {
             let url = directory.appendingPathComponent(name, isDirectory: true)
             if (try? fileManager.removeItem(at: url)) != nil {
                 removed += 1

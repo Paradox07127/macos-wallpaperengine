@@ -162,7 +162,7 @@ final class SourceAuthorization {
         // `~` or `/` (whose last component is never `.claude`/`.codex`).
         guard chosen.lastPathComponent == provider.defaultDirectoryName else { return false }
         let parent = chosen.deletingLastPathComponent().standardizedFileURL
-        let home = realHomeDirectory().standardizedFileURL
+        let home = SystemWallpaperPaths.realHomeDirectory.standardizedFileURL
         if parent.path == home.path { return true }
         return parent.resolvingSymlinksInPath().standardizedFileURL.path
             == home.resolvingSymlinksInPath().standardizedFileURL.path
@@ -196,14 +196,7 @@ final class SourceAuthorization {
     // MARK: - Defaults
 
     private static func defaultDirectory(for provider: Provider) -> URL {
-        realHomeDirectory()
+        SystemWallpaperPaths.realHomeDirectory
             .appendingPathComponent(provider.defaultDirectoryName, isDirectory: true)
-    }
-
-    private static func realHomeDirectory() -> URL {
-        if let dir = getpwuid(getuid())?.pointee.pw_dir {
-            return URL(fileURLWithPath: String(cString: dir), isDirectory: true)
-        }
-        return FileManager.default.homeDirectoryForCurrentUser
     }
 }

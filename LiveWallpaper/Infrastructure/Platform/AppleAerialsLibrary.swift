@@ -421,7 +421,7 @@ extension AppleAerialsLibrary {
             }
             return (id, metadata(from: entry))
         }
-        return Dictionary(uniqueKeysWithValues: pairs)
+        return Dictionary(pairs, uniquingKeysWith: { first, _ in first })
     }
 
     nonisolated private static func metadata(from dictionary: [String: Any]) -> AerialMetadata {
@@ -488,10 +488,7 @@ extension AppleAerialsLibrary {
 extension AppleAerialsLibrary {
     /// Real `/Users/<name>` via getpwuid — sandbox `NSHomeDirectory` is the container.
     nonisolated static func realHomeDirectory() -> URL {
-        if let pw = getpwuid(getuid()), let home = pw.pointee.pw_dir {
-            return URL(fileURLWithPath: String(cString: home), isDirectory: true)
-        }
-        return URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        SystemWallpaperPaths.realHomeDirectory
     }
 
     /// macOS 26/27 (Tahoe) per-user aerials store; also the grant panel's directory hint.

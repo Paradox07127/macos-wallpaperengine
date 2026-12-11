@@ -282,8 +282,7 @@ extension WPEEngineAssetsLibrary {
 
 extension WPEEngineAssetsLibrary {
     nonisolated static func suggestedDirectoryToGrant(fileManager: FileManager = .default) -> URL? {
-        let steamRoot = fileManager
-            .homeDirectoryForCurrentUser
+        let steamRoot = SystemWallpaperPaths.realHomeDirectory
             .appendingPathComponent("Library", isDirectory: true)
             .appendingPathComponent("Application Support", isDirectory: true)
             .appendingPathComponent("Steam", isDirectory: true)

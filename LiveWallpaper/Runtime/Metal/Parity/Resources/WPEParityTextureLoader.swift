@@ -178,14 +178,14 @@ enum WPEParityTextureLoader {
         if let missing = frames.first(where: { $0.samplingDescriptor == nil }) {
             throw Failure.unsupportedSpriteWithoutTEXS(imageID: missing.imageID)
         }
-        let mapping = try WPEMetalTextureFormatMapper.mapping(
-            for: format, capabilities: WPEMetalTextureCapabilities(device: device), colorSpace: .linear
+        let pixelFormat = try WPEMetalTextureFormatMapper.pixelFormat(
+            for: format, capabilities: WPEMetalTextureCapabilities(device: device)
         )
         let source = cacheSource.map { cacheSource in
             CompressionSource(compression: cacheSource.compression, digest: cacheSource.digest,
                               selection: payload.conditionalSelection?.flagsByVariantID,
                               levels: cacheSource.raw.bitmap.frames,
-                              kept: keptReason(format: format, mapping: mapping, info: payload.info, device: device))
+                              kept: keptReason(format: format, pixelFormat: pixelFormat, info: payload.info, device: device))
         }
         var textures: [Int: MTLTexture] = [:]
         func upload(_ mipmaps: [WPETexTextureMipmap], imageID: Int) throws -> MTLTexture {
@@ -193,7 +193,7 @@ enum WPEParityTextureLoader {
                 return texture
             }
             let texture = try source.flatMap { compressedTexture(mipmaps, imageID: imageID, source: $0, device: device) }
-                ?? makeTexture(mipmaps: mipmaps, format: format, mapping: mapping,
+                ?? makeTexture(mipmaps: mipmaps, format: format, pixelFormat: pixelFormat,
                                isVolume: payload.info.isVolume, device: device)
             textures[imageID] = texture
             return texture
@@ -251,9 +251,9 @@ enum WPEParityTextureLoader {
         return WPEParityFrameDrawPlanner.Image(texture: texture, info: info)
     }
 
-    private static func keptReason(format: WPETexFormat, mapping: WPEMetalTextureFormatMapping, info: WPETexInfo,
+    private static func keptReason(format: WPETexFormat, pixelFormat: MTLPixelFormat, info: WPETexInfo,
                                    device: MTLDevice) -> WPEParityTextureCompressor.Reason? {
-        if format != .rgba8888 || mapping.pixelFormat != .rgba8Unorm || info.isVolume {
+        if format != .rgba8888 || pixelFormat != .rgba8Unorm || info.isVolume {
             return .sourceFormat
         }
         if info.flags & videoFlag != 0 {
@@ -368,7 +368,7 @@ enum WPEParityTextureLoader {
     }
 
     private static func makeTexture(mipmaps: [WPETexTextureMipmap], format: WPETexFormat,
-                                    mapping: WPEMetalTextureFormatMapping, isVolume: Bool,
+                                    pixelFormat: MTLPixelFormat, isVolume: Bool,
                                     device: MTLDevice) throws -> MTLTexture {
         try WPETexMipValidation.decoded(mipmaps, format: format)
         // Apple's Metal feature table specifies 2048 for all three volume axes. Reject before calling
@@ -388,7 +388,7 @@ enum WPEParityTextureLoader {
         }
         let descriptor = MTLTextureDescriptor()
         descriptor.textureType = isVolume ? .type3D : .type2D
-        descriptor.pixelFormat = mapping.pixelFormat
+        descriptor.pixelFormat = pixelFormat
         descriptor.width = base.width
         descriptor.height = base.height
         descriptor.depth = base.depth

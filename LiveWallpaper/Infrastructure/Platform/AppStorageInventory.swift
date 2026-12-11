@@ -56,7 +56,7 @@ actor AppStorageScanner {
     static let shared = AppStorageScanner()
     private let fileManager = FileManager()
 
-    func scan(_ locations: [AppStorageLocation], excluding externalRoots: [URL] = [], budget: Int = 200_000) -> [AppStorageMeasurement] {
+    func scan(_ locations: [AppStorageLocation], excluding externalRoots: [URL] = [], budget: Int = WPEStoragePaths.defaultWalkBudget) -> [AppStorageMeasurement] {
         let roots = locations.map { (id: $0.id, path: $0.url.standardizedFileURL.path) }
         let externalPaths = Set(externalRoots.map(\.standardizedFileURL.path))
         return locations.map { location in

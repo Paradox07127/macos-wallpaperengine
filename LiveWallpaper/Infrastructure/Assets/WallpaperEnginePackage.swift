@@ -283,14 +283,7 @@ struct WallpaperEnginePackage: Sendable, Equatable {
 
     /// Same canonical form as `parseIndex` (drops `.`/empty; rejects leading `/` or `..`). Returns nil instead of throwing — lookups treat invalid as a miss.
     static func canonicalLookupName(_ name: String) -> String? {
-        guard !name.hasPrefix("/") else { return nil }
-        var canonical: [String] = []
-        for component in name.split(separator: "/", omittingEmptySubsequences: false) {
-            if component.isEmpty || component == "." { continue }
-            guard component != ".." else { return nil }
-            canonical.append(String(component))
-        }
-        return canonical.isEmpty ? nil : canonical.joined(separator: "/")
+        try? canonicalEntryName(name, index: 0, maxPathDepth: .max)
     }
 
     private static func canonicalEntryName(

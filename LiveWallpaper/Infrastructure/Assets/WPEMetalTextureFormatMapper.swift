@@ -3,13 +3,6 @@ import LiveWallpaperCore
 import LiveWallpaperProWPE
 import Metal
 
-/// Hardware sampling transfer only. WPE defaults to identity transfer for
-/// authored artwork and data; explicit sRGB views remain available to GPU probes.
-enum WPEMetalColorSpace: Equatable, Hashable, Sendable {
-    case sRGB
-    case linear
-}
-
 struct WPEMetalTextureCapabilities: Equatable, Sendable {
     let supportsBCTextureCompression: Bool
 
@@ -20,12 +13,6 @@ struct WPEMetalTextureCapabilities: Equatable, Sendable {
     init(supportsBCTextureCompression: Bool) {
         self.supportsBCTextureCompression = supportsBCTextureCompression
     }
-}
-
-struct WPEMetalTextureFormatMapping: Equatable, Sendable {
-    let pixelFormat: MTLPixelFormat
-    let bytesPerPixel: Int?
-    let bytesPerBlock: Int?
 }
 
 enum WPEMetalTextureLoaderError: Error, Equatable, LocalizedError, Sendable {
@@ -65,72 +52,51 @@ enum WPEMetalTextureLoaderError: Error, Equatable, LocalizedError, Sendable {
 }
 
 enum WPEMetalTextureFormatMapper {
-    static func mapping(
+    static func pixelFormat(
         for format: WPETexFormat,
-        capabilities: WPEMetalTextureCapabilities,
-        colorSpace: WPEMetalColorSpace = .linear
-    ) throws -> WPEMetalTextureFormatMapping {
+        capabilities: WPEMetalTextureCapabilities
+    ) throws -> MTLPixelFormat {
         switch format {
         case .rgba8888:
-            return WPEMetalTextureFormatMapping(
-                pixelFormat: colorSpace == .sRGB ? .rgba8Unorm_srgb : .rgba8Unorm,
-                bytesPerPixel: 4,
-                bytesPerBlock: nil
-            )
+            return .rgba8Unorm
         case .r8:
-            return WPEMetalTextureFormatMapping(pixelFormat: .r8Unorm, bytesPerPixel: 1, bytesPerBlock: nil)
+            return .r8Unorm
         case .rg88:
-            return WPEMetalTextureFormatMapping(pixelFormat: .rg8Unorm, bytesPerPixel: 2, bytesPerBlock: nil)
+            return .rg8Unorm
         case .dxt1:
             guard capabilities.supportsBCTextureCompression else {
                 throw WPEMetalTextureLoaderError.unsupportedCompressedFormat(format)
             }
-            return WPEMetalTextureFormatMapping(
-                pixelFormat: colorSpace == .sRGB ? .bc1_rgba_srgb : .bc1_rgba,
-                bytesPerPixel: nil,
-                bytesPerBlock: 8
-            )
+            return .bc1_rgba
         case .dxt3:
             guard capabilities.supportsBCTextureCompression else {
                 throw WPEMetalTextureLoaderError.unsupportedCompressedFormat(format)
             }
-            return WPEMetalTextureFormatMapping(
-                pixelFormat: colorSpace == .sRGB ? .bc2_rgba_srgb : .bc2_rgba,
-                bytesPerPixel: nil,
-                bytesPerBlock: 16
-            )
+            return .bc2_rgba
         case .dxt5:
             guard capabilities.supportsBCTextureCompression else {
                 throw WPEMetalTextureLoaderError.unsupportedCompressedFormat(format)
             }
-            return WPEMetalTextureFormatMapping(
-                pixelFormat: colorSpace == .sRGB ? .bc3_rgba_srgb : .bc3_rgba,
-                bytesPerPixel: nil,
-                bytesPerBlock: 16
-            )
+            return .bc3_rgba
         case .bc7:
             guard capabilities.supportsBCTextureCompression else {
                 throw WPEMetalTextureLoaderError.unsupportedCompressedFormat(format)
             }
-            return WPEMetalTextureFormatMapping(
-                pixelFormat: colorSpace == .sRGB ? .bc7_rgbaUnorm_srgb : .bc7_rgbaUnorm,
-                bytesPerPixel: nil,
-                bytesPerBlock: 16
-            )
+            return .bc7_rgbaUnorm
         case .rgba1010102:
-            return WPEMetalTextureFormatMapping(pixelFormat: .rgb10a2Unorm, bytesPerPixel: 4, bytesPerBlock: nil)
+            return .rgb10a2Unorm
         case .rg16Float:
-            return WPEMetalTextureFormatMapping(pixelFormat: .rg16Float, bytesPerPixel: 4, bytesPerBlock: nil)
+            return .rg16Float
         case .r16Float:
-            return WPEMetalTextureFormatMapping(pixelFormat: .r16Float, bytesPerPixel: 2, bytesPerBlock: nil)
+            return .r16Float
         case .rgba16Float, .rgba16Float15:
-            return WPEMetalTextureFormatMapping(pixelFormat: .rgba16Float, bytesPerPixel: 8, bytesPerBlock: nil)
+            return .rgba16Float
         case .r32Float:
-            return WPEMetalTextureFormatMapping(pixelFormat: .r32Float, bytesPerPixel: 4, bytesPerBlock: nil)
+            return .r32Float
         case .rgba16Unorm, .rgba16Unorm18:
-            return WPEMetalTextureFormatMapping(pixelFormat: .rgba16Unorm, bytesPerPixel: 8, bytesPerBlock: nil)
+            return .rgba16Unorm
         case .rgba16Snorm, .rgba16Snorm20:
-            return WPEMetalTextureFormatMapping(pixelFormat: .rgba16Snorm, bytesPerPixel: 8, bytesPerBlock: nil)
+            return .rgba16Snorm
         }
     }
 }

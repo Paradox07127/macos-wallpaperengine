@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// FileHandle is blocking I/O and must not occupy the cooperative executor; parse on this utility queue, not a detached Swift task.
 enum WPEPackageIndexLoader {
@@ -20,20 +21,20 @@ enum WPEPackageIndexLoader {
         from packageURL: URL,
         limits: WallpaperEnginePackage.IndexLimits = .production
     ) async throws -> PreparedPackage {
-        let cancellation = CancellationFlag()
+        let cancelled = OSAllocatedUnfairLock(initialState: false)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 queue.addOperation {
                     do {
-                        guard !cancellation.isCancelled else { throw CancellationError() }
+                        guard !cancelled.withLock({ $0 }) else { throw CancellationError() }
                         let handle = try WallpaperEnginePackage.openForReading(from: packageURL)
                         do {
                             let package = try WallpaperEnginePackage.parseIndex(
                                 streamingFrom: handle,
                                 limits: limits,
-                                shouldCancel: { cancellation.isCancelled }
+                                shouldCancel: { cancelled.withLock { $0 } }
                             )
-                            guard !cancellation.isCancelled else {
+                            guard !cancelled.withLock({ $0 }) else {
                                 try? handle.close()
                                 throw CancellationError()
                             }
@@ -48,24 +49,7 @@ enum WPEPackageIndexLoader {
                 }
             }
         } onCancel: {
-            cancellation.cancel()
+            cancelled.withLock { $0 = true }
         }
-    }
-}
-
-private final class CancellationFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var cancelled = false
-
-    var isCancelled: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return cancelled
-    }
-
-    func cancel() {
-        lock.lock()
-        cancelled = true
-        lock.unlock()
     }
 }

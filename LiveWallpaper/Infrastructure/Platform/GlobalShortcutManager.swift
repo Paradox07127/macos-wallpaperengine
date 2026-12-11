@@ -115,7 +115,7 @@ final class GlobalShortcutManager {
             return .failed(result.status)
         }
 
-        registrations[action] = HotKeyRegistration(ref: hotKeyRef, hotKeyID: hotKeyID)
+        registrations[action] = HotKeyRegistration(ref: hotKeyRef)
         return .registered
     }
 
@@ -323,7 +323,6 @@ final class GlobalShortcutManager {
 
 private struct HotKeyRegistration {
     let ref: EventHotKeyRef
-    let hotKeyID: EventHotKeyID
 }
 
 /// File-level C trampoline. Must not be an inline closure inside the
