@@ -88,11 +88,8 @@ final class VideoEffectsApplicationService {
         inflightTasks[WorkKey(screenID: screenID, player: player)] != nil
     }
 
-    func hasPendingRequest(
-        for screenID: CGDirectDisplayID,
-        player: WallpaperVideoPlayer
-    ) -> Bool {
-        pendingRequests[WorkKey(screenID: screenID, player: player)] != nil
+    func trackedWorkKeyCount(for screenID: CGDirectDisplayID) -> Int {
+        trackedWorkKeys(for: screenID).count
     }
     #endif
 
@@ -110,25 +107,6 @@ final class VideoEffectsApplicationService {
     ) -> UInt64 {
         generations[WorkKey(screenID: screenID, player: player)] ?? 0
     }
-
-    #if DEBUG
-    func hasTrackedWorkKey(
-        for screenID: CGDirectDisplayID,
-        player: WallpaperVideoPlayer
-    ) -> Bool {
-        let key = WorkKey(screenID: screenID, player: player)
-        return generations[key] != nil
-            || inflightTasks[key] != nil
-            || pendingRequests[key] != nil
-            || appliedFingerprints[key] != nil
-    }
-    #endif
-
-    #if DEBUG
-    func trackedWorkKeyCount(for screenID: CGDirectDisplayID) -> Int {
-        trackedWorkKeys(for: screenID).count
-    }
-    #endif
 
     func applyEffects(
         to player: WallpaperVideoPlayer,

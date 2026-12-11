@@ -32,9 +32,7 @@ protocol SceneWallpaperRuntime: WallpaperPlaybackControllable, WallpaperIntentMa
     func isCurrentScenePropertyMutationIntent(_ token: ScenePropertyMutationToken) -> Bool
     func prepareScenePropertyPatch(_ patch: WPEScenePropertyPatch,
                                    expectedIntent token: ScenePropertyMutationToken) async -> PreparedScenePropertyPatch?
-    func stageScenePropertyPosterCommit(overrides: [String: WallpaperEngineProjectPropertyValue]) -> ScenePropertyPosterCommit
-    func commitScenePropertyPatch(_ prepared: PreparedScenePropertyPatch, posterCommit: ScenePropertyPosterCommit,
-                                  updatedDescriptor: SceneDescriptor) async -> Bool
+    func commitScenePropertyPatch(_ prepared: PreparedScenePropertyPatch, updatedDescriptor: SceneDescriptor) async -> Bool
 }
 
 extension SceneWallpaperSession: SceneWallpaperRuntime {}

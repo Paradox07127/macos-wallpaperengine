@@ -794,13 +794,12 @@ enum ParticleTextures {
         }
         guard let opaque = color.copy(alpha: 1.0), let clear = color.copy(alpha: 0.0),
               let along = CGGradient(
-                colorsSpace: colorSpace,
-                colors: [clear, opaque, opaque, clear] as CFArray,
-                // The long fade sits on the trailing end and the leading end is cut
-                // short — what a motion-blurred drop looks like, and the only cue for
-                // which way it is going; it used to be the other way round, so the
-                // streak trailed off ahead of the drop.
-                locations: [0.0, 0.55, 0.9, 1.0]
+                  colorsSpace: colorSpace,
+                  colors: [clear, opaque, opaque, clear] as CFArray,
+                  // The long fade sits on the trailing end and the leading end is cut
+                  // short — what a motion-blurred drop looks like, and the only cue for
+                  // which way it is going.
+                  locations: [0.0, 0.55, 0.9, 1.0]
               )
         else { return nil }
 

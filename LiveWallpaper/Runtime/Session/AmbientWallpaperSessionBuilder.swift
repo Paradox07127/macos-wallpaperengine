@@ -428,7 +428,6 @@ final class AmbientWallpaperSessionBuilder {
             }
             if let upgraded = cacheFallbackSourceProvider(
                 origin: origin,
-                fileManager: fileManager,
                 onOriginBookmarkRefresh: onOriginBookmarkRefresh
             ) {
                 Logger.info("WPE scene cache absent; reading in place from source for \(descriptor.workshopID)", category: .screenManager)
@@ -519,7 +518,6 @@ final class AmbientWallpaperSessionBuilder {
 
     private func cacheFallbackSourceProvider(
         origin: WPEOrigin?,
-        fileManager _: FileManager,
         onOriginBookmarkRefresh: @escaping WPEOriginRefreshHandler
     ) -> (provider: (any WPESceneAssetProvider)?, projectRoot: URL)? {
         guard let source = resolveSourceFolder(

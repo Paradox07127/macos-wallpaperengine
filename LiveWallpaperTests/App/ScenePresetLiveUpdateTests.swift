@@ -121,7 +121,6 @@ private final class PresetPatchRecordingSceneSession: SceneWallpaperRuntime {
     var holdsFirstCommit = false
     private(set) var heldCommit: CheckedContinuation<Void, Never>?
     private let mutationAuthority = ScenePropertyMutationAuthority()
-    private let posterGate = ScenePropertyPosterCommitGate()
 
     init(rendered: [String: WallpaperEngineProjectPropertyValue]) {
         self.rendered = rendered
@@ -224,13 +223,8 @@ private final class PresetPatchRecordingSceneSession: SceneWallpaperRuntime {
         return PreparedScenePropertyPatch(patch: patch, rendererGeneration: 0)
     }
 
-    func stageScenePropertyPosterCommit(overrides: [String: WallpaperEngineProjectPropertyValue]) -> ScenePropertyPosterCommit {
-        posterGate.stage(overrides: overrides)
-    }
-
     func commitScenePropertyPatch(
         _ prepared: PreparedScenePropertyPatch,
-        posterCommit _: ScenePropertyPosterCommit,
         updatedDescriptor _: SceneDescriptor
     ) async -> Bool {
         committed.append(prepared.patch)

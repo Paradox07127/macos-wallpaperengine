@@ -18,9 +18,6 @@ final class WallpaperAutomationCoordinator {
     @ObservationIgnored private var rotationSettings: [CGDirectDisplayID: RotationSetting] = [:]
     @ObservationIgnored private var frozenRotations: [CGDirectDisplayID: (setting: RotationSetting, base: Date, frozenAt: Date)] = [:]
     @ObservationIgnored private let calendar: @MainActor () -> Calendar
-    #if DEBUG
-    private(set) var taskStartCountForTesting = 0
-    #endif
 
     init(
         tickStreamFactory: (() -> AsyncStream<Date>)? = nil,
@@ -91,9 +88,6 @@ final class WallpaperAutomationCoordinator {
 
         let generation = taskGeneration
         let calendarProvider = calendar
-        #if DEBUG
-        taskStartCountForTesting += 1
-        #endif
         automationTask = Task { @MainActor [weak self] in
             defer {
                 if let self, self.taskGeneration == generation {

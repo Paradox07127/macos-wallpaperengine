@@ -203,30 +203,13 @@ extension PlaybackCoordinator {
                 effectiveConfiguration = configuration
             }
 
-            guard url.startAccessingSecurityScopedResource() else {
-                guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
-                    throw NSError(domain: "ScreenManager", code: 403, userInfo: [
-                        NSLocalizedDescriptionKey: "Cannot access the video file. Permission denied."
-                    ])
-                }
-                return applyConfigurationForAccessibleURL(
-                    url,
-                    configuration: effectiveConfiguration,
-                    screen: screen,
-                    preservingState: preservingState,
-                    forceReplacement: forceReplacement,
-                    expectedConfigurationRevision: expectedConfigurationRevision,
-                    beforeCommit: {
-                        guard beforeCommit() else { return false }
-                        if resolved.didRefresh {
-                            self.save(effectiveConfiguration)
-                        }
-                        return true
-                    }
-                )
+            let didStartAccess = url.startAccessingSecurityScopedResource()
+            defer { if didStartAccess { url.stopAccessingSecurityScopedResource() } }
+            guard didStartAccess || FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
+                throw NSError(domain: "ScreenManager", code: 403, userInfo: [
+                    NSLocalizedDescriptionKey: "Cannot access the video file. Permission denied.",
+                ])
             }
-            defer { url.stopAccessingSecurityScopedResource() }
-
             applyConfigurationForAccessibleURL(
                 url,
                 configuration: effectiveConfiguration,

@@ -109,9 +109,6 @@ final class WeatherReactiveService {
     @ObservationIgnored private(set) var isShutdown = false
 
     var hasActiveWork: Bool { updateTask != nil || fetchTask != nil }
-    #if DEBUG
-    var hasPreferenceObserver: Bool { preferenceObserver != nil }
-    #endif
 
     // MARK: - Open-Meteo Response Model
 

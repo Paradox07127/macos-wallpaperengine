@@ -161,16 +161,12 @@ extension ScreenManager {
                     ) else { return }
                     configuration.activeWallpaper = .scene(descriptor)
                     configuration.savedSceneDescriptor = descriptor
-                    let posterCommit = sceneSession.stageScenePropertyPosterCommit(
-                        overrides: descriptor.layeredPropertyValues()
-                    )
                     saveConfiguration(configuration)
                     persistSceneSpanDescriptor(descriptor, groupID: configuration.sceneSpanGroupID, excluding: screen.id)
                     notifyWallpaperSessionChanged()
                     let committedRevision = configurationStore.revision(for: screen.id)
                     let didCommit = await sceneSession.commitScenePropertyPatch(
                         preparedPatch,
-                        posterCommit: posterCommit,
                         updatedDescriptor: descriptor
                     )
                     if didCommit, previous != nil {

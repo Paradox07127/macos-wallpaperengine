@@ -38,11 +38,6 @@ protocol WallpaperCriticalMemoryPressureResponding: AnyObject {
     func setCriticalMemoryPressureActive(_ active: Bool)
 }
 
-#if !LITE_BUILD
-/// Conformance only — SceneWallpaperSession already implements the method.
-extension SceneWallpaperSession: WallpaperCriticalMemoryPressureResponding {}
-#endif
-
 @MainActor
 protocol WallpaperResourceCleanable: AnyObject {
     func cleanup()

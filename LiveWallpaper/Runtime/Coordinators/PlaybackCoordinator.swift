@@ -7,7 +7,7 @@ final class PlaybackCoordinator {
     let transition = PlaybackTransitionRegistry()
 
     let configurationStore: WallpaperConfigurationStore
-    let configurationCommands: any DisplayConfigurationCommitting
+    let configurationCommands: DisplayConfigurationController
     let playableVideoLoader: any PlayableVideoLoading
     let bookmarkResolver: SecurityScopedBookmarkResolver
     let makeVideoPlayer: VideoWallpaperSession.RetryPlayerFactory
@@ -54,7 +54,7 @@ final class PlaybackCoordinator {
 
     init(
         configurationStore: WallpaperConfigurationStore,
-        configurationCommands: any DisplayConfigurationCommitting,
+        configurationCommands: DisplayConfigurationController,
         playableVideoLoader: any PlayableVideoLoading,
         bookmarkResolver: SecurityScopedBookmarkResolver = .shared,
         makeVideoPlayer: @escaping VideoWallpaperSession.RetryPlayerFactory = { url, frame, fitMode, entryName in

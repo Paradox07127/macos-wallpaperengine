@@ -3,13 +3,7 @@ import Foundation
 import LiveWallpaperCore
 
 @MainActor
-protocol DisplayConfigurationCommitting {
-    func save(_ configuration: ScreenConfiguration)
-    func remove(for screenID: CGDirectDisplayID)
-}
-
-@MainActor
-final class DisplayConfigurationController: DisplayConfigurationCommitting {
+final class DisplayConfigurationController {
     private let store: WallpaperConfigurationStore
     private let bookmarkDisplayNameCache: BookmarkDisplayNameCache
     private let releaseRuntimeSession: @MainActor (CGDirectDisplayID) -> Void

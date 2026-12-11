@@ -71,7 +71,6 @@ final class SceneWallpaperSession: WallpaperRuntimeSession, WallpaperPlaybackCon
     private var window: NSWindow?
     private let renderActor: WPEDisplayRenderActor
     private let scenePropertyMutationAuthority = ScenePropertyMutationAuthority()
-    private let scenePropertyPosterCommitGate = ScenePropertyPosterCommitGate()
     private let surface: WPERenderSurface
     private let rendererConfigAdapter: WPERendererConfigAdapter
     /// True while a renderer is adopted (construction → cleanup).
@@ -352,16 +351,8 @@ final class SceneWallpaperSession: WallpaperRuntimeSession, WallpaperPlaybackCon
         )
     }
 
-    /// Does not re-check proposal intent: a later no-op must not cancel a persisted delivery.
-    func stageScenePropertyPosterCommit(
-        overrides: [String: WallpaperEngineProjectPropertyValue]
-    ) -> ScenePropertyPosterCommit {
-        scenePropertyPosterCommitGate.stage(overrides: overrides)
-    }
-
     func commitScenePropertyPatch(
         _ prepared: PreparedScenePropertyPatch,
-        posterCommit: ScenePropertyPosterCommit,
         updatedDescriptor: SceneDescriptor
     ) async -> Bool {
         let didCommit = await renderActor.commitScenePropertyPatch(

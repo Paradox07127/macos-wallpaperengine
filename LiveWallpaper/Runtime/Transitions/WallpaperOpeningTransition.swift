@@ -6,23 +6,31 @@ import QuartzCore
 /// window darkens the still-covered desktop and draws the light.
 @MainActor
 final class WallpaperOpeningTransition {
-    let shaders: WallpaperMaskShaders
-    let duration: TimeInterval
     private let window: NSWindow
-    private let renderer: any WallpaperTransitionRendering
+    private let driver: WallpaperMaskProgressDriver
     private let makeClock: @MainActor (NSWindow) -> any WallpaperTransitionClock
     private var clock: (any WallpaperTransitionClock)?
     private let onFinish: @MainActor () -> Void
-    private(set) var uniforms: WallpaperTransitionUniforms
-    private var startTime: CFTimeInterval?
     private let finishDeadline: Duration
     private var deadlineTask: Task<Void, Never>?
     private var orderFrontObserver: NSObjectProtocol?
-
-    private(set) var maskLayer: CAMetalLayer?
-    private(set) var lightWindow: NSWindow?
-    private var lightLayer: CAMetalLayer?
     private(set) var isFinished = false
+
+    var shaders: WallpaperMaskShaders {
+        driver.shaders
+    }
+
+    var duration: TimeInterval {
+        driver.duration
+    }
+
+    var uniforms: WallpaperTransitionUniforms {
+        driver.uniforms
+    }
+
+    var lightWindow: NSWindow? {
+        driver.lightWindow
+    }
 
     /// nil when there is nothing to mask or no Metal renderer; the caller fades the window in instead.
     init?(
@@ -38,44 +46,39 @@ final class WallpaperOpeningTransition {
     ) {
         guard let renderer, let contentView = window.contentView,
               contentView.bounds.width > 0, contentView.bounds.height > 0 else { return nil }
-        self.shaders = shaders
-        self.duration = duration
         self.window = window
-        self.renderer = renderer
+        driver = WallpaperMaskProgressDriver(
+            shaders: shaders,
+            duration: duration,
+            renderer: renderer,
+            bounds: contentView.bounds.size,
+            span: span,
+            region: region
+        )
         self.makeClock = makeClock
         self.onFinish = onFinish
         self.finishDeadline = finishDeadline ?? .seconds(duration + 0.5)
-        uniforms = WallpaperTransitionUniforms(
-            progress: 0,
-            time: 0,
-            aspect: Float(contentView.bounds.width / contentView.bounds.height),
-            seed: span?.seed ?? Float.random(in: 0 ..< 1),
-            origin: span?.origin ?? SIMD2(Float.random(in: 0.15 ... 0.85), Float.random(in: 0.15 ... 0.85)),
-            region: region
-        )
-        startTime = span?.hostTime
+        driver.onAsyncFailure = { [weak self] in self?.finish() }
     }
 
     /// false attaches no mask or light window and leaves `alphaValue` untouched.
     @discardableResult
     func start() -> Bool {
-        guard !isFinished, maskLayer == nil,
+        guard !isFinished, driver.maskLayer == nil,
               let contentView = window.contentView,
               contentView.bounds.width > 0, contentView.bounds.height > 0,
-              renderer.prepare(shaders) else { return false }
+              driver.prepare() else { return false }
         contentView.wantsLayer = true
         guard let host = contentView.layer else { return false }
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        let mask = WallpaperRevealTransition.makeMaskLayer(
-            device: renderer.device, host: host, backingScale: window.backingScaleFactor
+        let attached = driver.attach(
+            to: host,
+            backingScale: window.backingScaleFactor,
+            lightFrame: window.frame,
+            lightLevel: WallpaperRevealTransition.overlayLevel(above: [window])
         )
-        let attached = draw(.mask, in: mask) && (shaders.light == nil || installLightWindow())
-        if attached {
-            host.mask = mask
-            maskLayer = mask
-        }
         CATransaction.commit()
         guard attached else { return false }
         // Window alpha does not ride the CA transaction; raised before the commit it can show one unmasked frame.
@@ -108,29 +111,9 @@ final class WallpaperOpeningTransition {
         return true
     }
 
-    private func draw(_ pass: WallpaperTransitionRenderer.Pass, in layer: CAMetalLayer) -> Bool {
-        renderer.draw(pass, shaders: shaders, uniforms: uniforms, in: layer) { [weak self] in
-            guard let self, maskLayer != nil else { return }
-            finish()
-        }
-    }
-
     func advance(to time: CFTimeInterval) {
         guard !isFinished else { return }
-        let start = startTime ?? time
-        startTime = start
-        let elapsed = time - start
-        uniforms.progress = Float(min(1, elapsed / duration))
-        uniforms.time = Float(elapsed)
-        if let maskLayer, !draw(.mask, in: maskLayer) {
-            finish()
-            return
-        }
-        if let lightLayer, !draw(.light, in: lightLayer) {
-            finish()
-            return
-        }
-        if uniforms.progress >= 1 {
+        if !driver.advance(to: time) {
             finish()
         }
     }
@@ -146,31 +129,9 @@ final class WallpaperOpeningTransition {
             NotificationCenter.default.removeObserver(orderFrontObserver)
         }
         orderFrontObserver = nil
-        if let host = window.contentView?.layer, host.mask === maskLayer {
-            host.mask = nil
-        }
+        driver.detach(from: window.contentView?.layer)
         window.alphaValue = 1
-        maskLayer = nil
-        lightLayer = nil
-        lightWindow?.orderOut(nil)
-        lightWindow?.close()
-        lightWindow = nil
         onFinish()
-    }
-
-    private func installLightWindow() -> Bool {
-        let (lightWindow, layer) = WallpaperRevealTransition.makeLightWindow(
-            frame: window.frame,
-            level: WallpaperRevealTransition.overlayLevel(above: [window]),
-            device: renderer.device
-        )
-        guard draw(.light, in: layer) else {
-            lightWindow.close()
-            return false
-        }
-        self.lightWindow = lightWindow
-        lightLayer = layer
-        return true
     }
 
     private func restackLight() {

@@ -75,7 +75,7 @@ struct DisplayConfigurationControllerTests {
     }
     #endif
 
-    private func makePlayback(store: WallpaperConfigurationStore, commands: any DisplayConfigurationCommitting, screens: [Screen] = []) -> PlaybackCoordinator {
+    private func makePlayback(store: WallpaperConfigurationStore, commands: DisplayConfigurationController, screens: [Screen] = []) -> PlaybackCoordinator {
         PlaybackCoordinator(
             configurationStore: store, configurationCommands: commands,
             playableVideoLoader: FakePlayableVideoLoader(),

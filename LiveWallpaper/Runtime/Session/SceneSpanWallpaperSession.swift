@@ -526,12 +526,8 @@ final class SceneSpanWallpaperSession: SceneWallpaperRuntime, WallpaperFrameRate
         return await group.owner.prepareScenePropertyPatch(patch, expectedIntent: token)
     }
 
-    func stageScenePropertyPosterCommit(overrides: [String: WallpaperEngineProjectPropertyValue]) -> ScenePropertyPosterCommit {
-        group.owner.stageScenePropertyPosterCommit(overrides: overrides)
-    }
-
-    func commitScenePropertyPatch(_ prepared: PreparedScenePropertyPatch, posterCommit: ScenePropertyPosterCommit, updatedDescriptor: SceneDescriptor) async -> Bool {
-        let committed = await group.owner.commitScenePropertyPatch(prepared, posterCommit: posterCommit, updatedDescriptor: updatedDescriptor)
+    func commitScenePropertyPatch(_ prepared: PreparedScenePropertyPatch, updatedDescriptor: SceneDescriptor) async -> Bool {
+        let committed = await group.owner.commitScenePropertyPatch(prepared, updatedDescriptor: updatedDescriptor)
         if committed {
             group.descriptor = updatedDescriptor
         }
