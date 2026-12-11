@@ -521,11 +521,17 @@
             "SteamLibraryPaths.swift",
             "SteamLibraryWriter.swift",
             "SteamWorkshopManifest.swift",
+            "XPCCallerRequirement.swift",
           ],
         }, {
           "target": "SteamConnector",
           "exclusions": [
             "Info.plist",
+          ],
+        }, {
+          "target": "WallpaperMaintenance",
+          "inclusions": [
+            "XPCCallerRequirement.swift",
           ],
         },
       ],

@@ -272,6 +272,8 @@ final class WPEEngineAssetsInstaller {
             fail(String(localized: "Steam returned an unrecognized response while installing Wallpaper Engine.", bundle: .appLanguage, comment: "Engine-assets install failed with unparsed SteamCMD output."))
         case .refused:
             fail(SteamCMDDoctorService.connectorRefusedMessage)
+        case .cancelled:
+            fail(String(localized: "Download cancelled.", bundle: .appLanguage, comment: "SteamCMD diagnostic (Doctor) probe label or result message."))
         }
     }
 

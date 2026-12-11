@@ -344,6 +344,12 @@ struct SteamCMDManagedInstallSignatureTests {
             return
         }
         #expect(result.outcome == .signatureRejected)
+        #expect(
+            result.localizedFailureReason == String(
+                localized: "Signed by an unknown team, expected \(SteamCMDBootstrapPackage.expectedTeamIdentifier).",
+                bundle: .appLanguage
+            )
+        )
     }
 
     @Test("A team identifier smuggled into another display line is not read as the team")

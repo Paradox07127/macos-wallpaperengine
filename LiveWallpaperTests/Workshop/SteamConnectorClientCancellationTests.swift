@@ -50,6 +50,24 @@ struct SteamConnectorClientCancellationTests {
         }
     }
 
+    @Test("a cancelled subscription read or engine install reports cancelled, and a login that expired in the queue reports timed out")
+    func cancellationAndQueueExpiryOutcomes() throws {
+        let source = try RepositoryRoot.source("SteamConnector/SteamConnector.swift")
+        func body(from start: String, to end: String) throws -> Substring {
+            let lower = try #require(source.range(of: start))
+            let upper = try #require(source.range(of: end, range: lower.upperBound ..< source.endIndex))
+            return source[lower.lowerBound ..< upper.lowerBound]
+        }
+        let subscriptions = try body(from: "    static func readSubscriptions(", to: "    private static func discardSubscriptionProbe(")
+        #expect(!subscriptions.contains("run.timedOut || run.cancellationRequested"))
+        #expect(subscriptions.contains("if run.cancellationRequested {\n            return (.cancelled, out, [])"))
+        let assets = try body(from: "    func installWallpaperEngineAssets(", to: "    private static func runCachedLoginProbe(")
+        #expect(assets.contains("guard !run.cancellationRequested else { respond(.cancelled, tail: out, executed: steamCMDPath); return }"))
+        let signIn = try body(from: "    func signInSteamAccount(", to: "    static func runLoginSession(")
+        let queueGuard = try #require(signIn.range(of: "guard liveness.isLive(enqueuedAt: enqueuedAt) else {"))
+        #expect(signIn[queueGuard.upperBound...].prefix(60).contains("send(.failed(.timedOut))"))
+    }
+
     @Test("the connector treats an invalidated client connection as an abandoned caller")
     func connectorWiresInvalidation() throws {
         let main = try RepositoryRoot.source("SteamConnector/main.swift")

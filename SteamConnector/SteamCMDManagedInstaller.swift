@@ -526,7 +526,7 @@ enum SteamCMDManagedInstaller {
                 .signatureRejected,
                 "Signed by team \(team ?? "unknown"), expected \(SteamCMDBootstrapPackage.expectedTeamIdentifier)",
                 code: .signedByUnexpectedTeam,
-                arguments: [team ?? "unknown", SteamCMDBootstrapPackage.expectedTeamIdentifier]
+                arguments: [team ?? "", SteamCMDBootstrapPackage.expectedTeamIdentifier]
             ))
         }
         return .success(())

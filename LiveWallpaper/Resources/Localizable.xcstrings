@@ -95856,6 +95856,65 @@
         }
       }
     },
+    "Reading your subscriptions was cancelled." : {
+      "comment" : "Subscription sync error when the SteamCMD run was cancelled before it finished.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen Ihrer Abonnements wurde abgebrochen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading your subscriptions was cancelled."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se canceló la lectura de tus suscripciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de vos abonnements a été annulée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サブスクリプションの読み込みはキャンセルされました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구독 내용 읽기가 취소되었습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura das suas assinaturas foi cancelada."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取订阅已取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取訂閱已取消。"
+          }
+        }
+      }
+    },
     "Readings are out of date" : {
       "comment" : "Monitor data availability; never substitutes an unknown measurement with zero.",
       "extractionState" : "manual",
@@ -115822,6 +115881,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入未完成。請檢查連線後重試。"
+          }
+        }
+      }
+    },
+    "Signed by an unknown team, expected %@." : {
+      "comment" : "Managed SteamCMD install error when the binary carries no team identifier. Placeholder is the expected team.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von einem unbekannten Team unterzeichnet, erwartet %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed by an unknown team, expected %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firmado por un equipo desconocido; se esperaba %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signé par une équipe inconnue, attendu %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "署名チームが不明です。想定は %@ です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알 수 없는 팀이 서명했습니다. 예상 팀: %@."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assinado por uma equipe desconhecida, esperado %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "签名团队未知，预期为 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "簽章團隊未知，預期為 %@。"
           }
         }
       }

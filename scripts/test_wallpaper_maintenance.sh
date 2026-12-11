@@ -11,7 +11,7 @@ sources=(
   WallpaperMaintenance/WallpaperMaintenanceEngine.swift
 )
 xcrun swiftc -swift-version 6 -module-cache-path "$SCRATCH/ModuleCache" \
-  "${sources[@]}" WallpaperMaintenance/main.swift -o "$SCRATCH/WallpaperMaintenance"
+  "${sources[@]}" SteamConnector/XPCCallerRequirement.swift WallpaperMaintenance/main.swift -o "$SCRATCH/WallpaperMaintenance"
 xcrun swiftc -swift-version 6 -module-cache-path "$SCRATCH/ModuleCache" \
   "${sources[@]}" WallpaperMaintenanceTests/EngineChecks.swift -o "$SCRATCH/EngineChecks"
 "$SCRATCH/EngineChecks"

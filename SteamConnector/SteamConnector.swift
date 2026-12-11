@@ -769,8 +769,11 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
             waitForSubscriptions: true
         )
         let out = run.output
-        if run.timedOut || run.cancellationRequested {
+        if run.timedOut {
             return (.timedOut, out, [])
+        }
+        if run.cancellationRequested {
+            return (.cancelled, out, [])
         }
         if out.contains("FAILED (No cached credentials") || out.contains("Login Failure") {
             return (.loginRequired, out, [])
@@ -1374,7 +1377,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         let enqueuedAt = Date()
         Self.steamCMDQueue.async {
             guard liveness.isLive(enqueuedAt: enqueuedAt) else {
-                send(.failed(.unavailable))
+                send(.failed(.timedOut))
                 return
             }
             guard let binaryPath = Self.resolvedExecutablePath() else {
@@ -1932,6 +1935,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
             )
             let out = run.output
             if run.timedOut { respond(.timedOut, tail: out, executed: steamCMDPath); return }
+            guard !run.cancellationRequested else { respond(.cancelled, tail: out, executed: steamCMDPath); return }
             if out.contains("FAILED (No cached credentials") || out.contains("Login Failure") {
                 respond(.loginRequired, tail: out, executed: steamCMDPath); return
             }

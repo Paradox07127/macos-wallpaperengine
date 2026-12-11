@@ -60,6 +60,24 @@ struct WPEEngineAssetsInstallerTests {
         #expect(await installCalled.raised)
     }
 
+    @Test("An install the connector cancelled reports the cancellation, not an unrecognized Steam response")
+    @MainActor
+    func connectorCancellationReportsCancelled() async throws {
+        let (doctor, steamRoot) = try makeDoctorWithInstallOnDisk()
+        defer { try? FileManager.default.removeItem(at: steamRoot) }
+        let installer = WPEEngineAssetsInstaller(
+            managedStateForTesting: (hasManagedInstall: true, installedBuildID: nil)
+        )
+        installer.download(using: doctor) { _, _, _, _ in
+            .success(SteamEngineAssetsResult(outcome: .cancelled, assetsPath: nil, buildID: nil, diagnosticTail: ""))
+        }
+        while installer.isBusy {
+            await Task.yield()
+        }
+
+        #expect(installer.phase == .failed(String(localized: "Download cancelled.", bundle: .appLanguage)))
+    }
+
     @Test("Control: a first download links the folder already on disk without running SteamCMD")
     @MainActor
     func firstDownloadAdoptsInstallOnDisk() async throws {

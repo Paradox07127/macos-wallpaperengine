@@ -164,6 +164,12 @@ extension SteamCMDFailureCode {
         case .signedByUnexpectedTeam:
             let actual = arguments.first ?? ""
             let expected = arguments.count > 1 ? arguments[1] : ""
+            guard !actual.isEmpty else {
+                return String(
+                    localized: "Signed by an unknown team, expected \(expected).",
+                    bundle: .appLanguage, comment: "Managed SteamCMD install error when the binary carries no team identifier. Placeholder is the expected team."
+                )
+            }
             return String(
                 localized: "Signed by team \(actual), expected \(expected).",
                 bundle: .appLanguage, comment: "Managed SteamCMD install error when the binary carries the wrong team identifier. Placeholders are the actual and the expected team."

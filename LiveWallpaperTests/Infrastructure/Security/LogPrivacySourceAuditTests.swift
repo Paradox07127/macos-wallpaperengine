@@ -50,15 +50,7 @@ struct LogPrivacySourceAuditTests {
             "check.className": 1,
             "check.ivarName": 1,
         ],
-        "SteamConnector/main.swift": [
-            // A fixed Security API name and its OSStatus integer for a refused connection.
-            "step": 1,
-            "status": 1,
-            // Fixed caller code-signing metadata: a mode literal and a requirement built from bundle and team IDs.
-            "mode": 1,
-            "requirement": 1,
-        ],
-        "WallpaperMaintenance/main.swift": [
+        "SteamConnector/XPCCallerRequirement.swift": [
             // A fixed Security API name and its OSStatus integer for a refused connection.
             "step": 1,
             "status": 1,

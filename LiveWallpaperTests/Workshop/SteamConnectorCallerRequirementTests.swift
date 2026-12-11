@@ -8,14 +8,14 @@ struct SteamConnectorCallerRequirementTests {
     @Test("a Team ID yields an identifier-and-team requirement")
     func teamRequirement() {
         #expect(
-            SteamConnectorCallerRequirement.requirement(hostIdentifier: "com.loomscreen.pro", teamIdentifier: "FWJP4B62U7")
+            XPCCallerRequirement.requirement(hostIdentifier: "com.loomscreen.pro", teamIdentifier: "FWJP4B62U7")
                 == #"anchor apple generic and identifier "com.loomscreen.pro" and certificate leaf[subject.OU] = "FWJP4B62U7""#
         )
     }
 
     @Test("no Team ID yields no requirement")
     func noTeam() {
-        #expect(SteamConnectorCallerRequirement.requirement(hostIdentifier: "com.loomscreen.pro", teamIdentifier: nil) == nil)
+        #expect(XPCCallerRequirement.requirement(hostIdentifier: "com.loomscreen.pro", teamIdentifier: nil) == nil)
     }
 
     @Test("characters outside the identifier alphabet are refused", arguments: [
@@ -29,14 +29,14 @@ struct SteamConnectorCallerRequirementTests {
     ])
     func refusesUnsafeInput(hostIdentifier: String, teamIdentifier: String) {
         #expect(
-            SteamConnectorCallerRequirement.requirement(hostIdentifier: hostIdentifier, teamIdentifier: teamIdentifier) == nil
+            XPCCallerRequirement.requirement(hostIdentifier: hostIdentifier, teamIdentifier: teamIdentifier) == nil
         )
     }
 
     @Test("the built requirement parses as code-signing requirement language")
     func parses() throws {
         let text = try #require(
-            SteamConnectorCallerRequirement.requirement(hostIdentifier: "com.loomscreen.pro", teamIdentifier: "FWJP4B62U7")
+            XPCCallerRequirement.requirement(hostIdentifier: "com.loomscreen.pro", teamIdentifier: "FWJP4B62U7")
         )
         var requirement: SecRequirement?
         #expect(SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess)
@@ -63,7 +63,7 @@ struct SteamConnectorCallerRequirementTests {
 
         let check = { (teamIdentifier: String) throws -> OSStatus in
             let text = try #require(
-                SteamConnectorCallerRequirement.requirement(hostIdentifier: hostIdentifier, teamIdentifier: teamIdentifier)
+                XPCCallerRequirement.requirement(hostIdentifier: hostIdentifier, teamIdentifier: teamIdentifier)
             )
             var requirement: SecRequirement?
             try #require(SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess)

@@ -65,6 +65,19 @@ struct WorkshopSubscriptionSyncTests {
         }
     }
 
+    @Test("A subscription read the connector cancelled says so instead of showing its raw output")
+    func cancelledReadReportsCancellation() async throws {
+        let fixture = try SyncFixture()
+        await TestScratch.withCleanup { await fixture.discard() } operation: {
+            fixture.listing.ids = []
+            fixture.listing.outcome = .cancelled
+
+            await fixture.sync.refresh(using: fixture.doctor)
+
+            #expect(fixture.sync.phase == .failed(String(localized: "Reading your subscriptions was cancelled.", bundle: .appLanguage)))
+        }
+    }
+
     @Test("A check that fails mid-download keeps the download active and cancellable")
     func failedCheckKeepsActiveDownload() async throws {
         let fixture = try SyncFixture(parks: true)
@@ -133,6 +146,7 @@ private final class SubscriptionBatchDownloader: WorkshopItemDownloading {
 @MainActor
 private final class SubscriptionListing {
     var ids: [UInt64]?
+    var outcome: SteamSubscribedItemsResult.Outcome = .listed
     /// A folder the listing creates before it answers, as SteamCMD finishing a download during the read would.
     var installsBeforeAnswering: URL?
 }
@@ -231,7 +245,7 @@ private final class SyncFixture {
                     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 }
                 guard let ids = listing.ids else { return .failure(.fixture()) }
-                return .success(SteamSubscribedItemsResult(outcome: .listed, workshopIDs: ids.map(String.init), diagnosticTail: ""))
+                return .success(SteamSubscribedItemsResult(outcome: listing.outcome, workshopIDs: ids.map(String.init), diagnosticTail: ""))
             }
         )
     }

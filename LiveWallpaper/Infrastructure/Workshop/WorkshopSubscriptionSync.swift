@@ -121,6 +121,11 @@ final class WorkshopSubscriptionSync {
             ))
         case .refused:
             fail(SteamCMDDoctorService.connectorRefusedMessage)
+        case .cancelled:
+            fail(String(
+                localized: "Reading your subscriptions was cancelled.",
+                bundle: .appLanguage, comment: "Subscription sync error when the SteamCMD run was cancelled before it finished."
+            ))
         case .unrecognized:
             fail(result.diagnosticTail)
         }
