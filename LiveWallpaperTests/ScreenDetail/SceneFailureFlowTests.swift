@@ -70,6 +70,35 @@ struct SceneFailureFlowTests {
         #expect(cause?.recovery(workshopID: nil, canChooseSource: true).contains(.retry) == false)
     }
 
+    @MainActor
+    @Test("A history entry whose source folder is gone offers no Retry that would fail the same way")
+    func missingHistorySourceOffersNoRetry() async throws {
+        let screen = try Screen(nsScreen: #require(NSScreen.screens.first))
+        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
+            restoreSavedWallpapers: false, startAutomation: false,
+            powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
+            playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: [screen]),
+            featureCatalog: FeatureCatalog(capabilities: .lite), originReconciler: PreservingOriginReconciler()
+        ))
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent("missing-history-source-\(UUID())", isDirectory: true)
+        manager.wpeImportCoordinator = WPEImportCoordinator(
+            tracker: manager.wpeImportTracker, configurationStore: manager.configurationStore,
+            bookmarkResolver: SecurityScopedBookmarkResolver(resolveData: { _ in (missing, false) }, refreshData: { _ in Data() }),
+            saveConfiguration: { _ in }, restoreWallpaperSession: { _, _, _, _ in },
+            recordImport: { _ in }
+        )
+        let entry = WPEHistoryEntry(origin: WPEOrigin(
+            workshopID: "missing-\(UUID())", title: "Moved Away", originalType: .scene, sourceFolderBookmark: Data([1]),
+            cacheRelativePath: "missing-\(UUID())", previewFileName: nil
+        ), importedAt: Date(), lastUsedAt: nil)
+
+        let failure = await manager.activateWPEHistoryEntry(entry, for: screen)
+
+        let cause = try #require(failure?.cause)
+        #expect(cause.code == "import.source")
+        #expect(cause.recovery(workshopID: nil, canChooseSource: true).contains(.retry) == false)
+    }
+
     @Test("A fatal code from the load error is not replaced by the renderer's coarser diagnostic")
     func loadErrorKeepsItsFatalCode() {
         let format = WPEMetalTextureLoaderError.unsupportedFormat(.bc7)

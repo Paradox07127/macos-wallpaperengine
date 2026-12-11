@@ -45,7 +45,7 @@ extension ScreenManager {
         }
         if wallpaperLoads.attempt(for: screen)?.id == id, wallpaperLoads.attempt(for: screen)?.phase == .importing {
             if let error = wpeImportTracker.error(for: screen.id) {
-                failWallpaperAttempt(id, for: screen, cause: WallpaperFailureCause(code: "import.source", reason: error.localizedDescription), stage: .importing)
+                failWallpaperAttempt(id, for: screen, cause: WallpaperFailureCause(code: "import.source", reason: error.localizedDescription, canRetry: false), stage: .importing)
             } else { wallpaperLoads.clear(for: screen, matching: id) }
         }
         let attempt = wallpaperLoads.attempt(for: screen)

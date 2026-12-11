@@ -70,13 +70,9 @@ extension QAControlPlane {
             next.removeValue(forKey: key)
         }
         for (property, value) in updates {
-            // Same rule as SceneSettingsOwner.setValue: equal to the layer underneath means no override.
-            let matchesUnderlyingLayer = if descriptor.presetID != nil,
-                                            let presetValue = descriptor.presetSnapshot[property.key] {
-                presetValue == value
-            } else {
-                PropertyValueLogic.matchesDefault(value: value, for: property)
-            }
+            let matchesUnderlyingLayer = PropertyValueLogic.matchesUnderlyingLayer(
+                value: value, presetValue: descriptor.presetSnapshot[property.key], for: property
+            )
             next[property.key] = matchesUnderlyingLayer ? nil : value
         }
 

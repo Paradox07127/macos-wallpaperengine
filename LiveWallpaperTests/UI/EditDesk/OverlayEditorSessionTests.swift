@@ -81,26 +81,6 @@ struct OverlayEditorSessionTests {
         session.detach()
     }
 
-    @Test("An addition removed before flush and a rejected write do not signal success")
-    func objectPersistedRequiresReadback() throws {
-        let store = FakeOverlayStore()
-        let session = opened(store)
-        var calls = 0
-        session.onObjectPersisted = { calls += 1 }
-        #expect(session.addWidget(kind: .gpu))
-        try session.removeWidget(id: #require(session.interaction.placements.last?.id))
-        session.flushPendingEdits()
-        #expect(calls == 0)
-        #expect(session.addWidget(kind: .gpu))
-        store.rejectWrites = true
-        session.flushPendingEdits()
-        #expect(calls == 0)
-        store.snapshots[store.displays[0]]?.overlay.clock.enabled = false
-        session.setClockEnabled(true)
-        #expect(calls == 0)
-        session.detach()
-    }
-
     @Test("Where nothing fits the drop reports no room, and releasing there adds nothing")
     func dropWithoutRoom() throws {
         let store = FakeOverlayStore()
@@ -150,7 +130,6 @@ private final class FakeOverlayStore: OverlayEditorStore {
     weak var watched: OverlayEditorSession?
     var boards: [MonitorBoardConfiguration] = []
     var copiedKinds: [OverlayKind] = []
-    var rejectWrites = false
 
     init() {
         for identity in displays {
@@ -190,9 +169,7 @@ private final class FakeOverlayStore: OverlayEditorStore {
     func writeBoard(_ board: MonitorBoardConfiguration, for identity: OverlayEditorIdentity) {
         log("board \(identity.displayID)")
         boards.append(board)
-        if !rejectWrites {
-            snapshots[identity]?.overlay.board = board
-        }
+        snapshots[identity]?.overlay.board = board
     }
 
     func writeOverlayEnabled(_ enabled: Bool, for identity: OverlayEditorIdentity) {
@@ -207,9 +184,7 @@ private final class FakeOverlayStore: OverlayEditorStore {
 
     func writeClock(_ clock: ClockOverlayConfiguration, for identity: OverlayEditorIdentity) {
         log("clock \(identity.displayID)")
-        if !rejectWrites {
-            snapshots[identity]?.overlay.clock = clock
-        }
+        snapshots[identity]?.overlay.clock = clock
     }
 
     func writeEffect(_ effect: ParticleEffect, for identity: OverlayEditorIdentity) {

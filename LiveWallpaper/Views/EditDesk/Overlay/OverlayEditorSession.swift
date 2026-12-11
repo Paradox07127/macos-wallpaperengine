@@ -200,7 +200,6 @@ final class OverlayEditorSession {
     private(set) var selection: OverlaySelection?
     private(set) var overlay = MonitorOverlayConfiguration.default
     private(set) var draft = DraftState.default
-    private(set) var canEditEffect = false
     private(set) var logicalSize = CGSize(width: 1, height: 1)
     private(set) var safeArea = MonitorSafeAreaInsets.none
     private(set) var drag: Drag?
@@ -222,7 +221,6 @@ final class OverlayEditorSession {
     }
 
     private(set) var preview = MonitorBoardPreview(mode: .snapshot)
-    @ObservationIgnored var onObjectPersisted: (@MainActor () -> Void)?
     /// Widgets an edit took off the board, each with its index there; called before the debounced write.
     @ObservationIgnored var onWidgetsRemoved: (@MainActor ([(placement: MonitorWidgetPlacement, index: Int)]) -> Void)?
     /// What Remove All took off, as it was just before; `onWidgetsRemoved` stays silent for it.
@@ -238,7 +236,6 @@ final class OverlayEditorSession {
     @ObservationIgnored private var keyboardMoveInProgress = false
     @ObservationIgnored private var store: (any OverlayEditorStore)?
     @ObservationIgnored private var pendingBoard: MonitorBoardConfiguration?
-    @ObservationIgnored private var pendingAddedWidgetIDs: Set<UUID> = []
     @ObservationIgnored private var persistTask: Task<Void, Never>?
     @ObservationIgnored private var landingUnclaimed = false
     @ObservationIgnored private let defaults: UserDefaults
@@ -291,7 +288,6 @@ final class OverlayEditorSession {
         logicalSize = snapshot.logicalSize
         safeArea = snapshot.safeArea
         draft = DraftState.from(config: snapshot.configuration, weather: snapshot.weather, fallbackHasPreviewSource: false)
-        canEditEffect = true
         interaction.safeArea = safeArea
         interaction.boardSize = logicalSize
         interaction.apply(configuration: overlay.board)
@@ -322,7 +318,6 @@ final class OverlayEditorSession {
     func refreshAppliedConfiguration() {
         guard let identity, let snapshot = store?.read(identity) else { return }
         draft = DraftState.from(config: snapshot.configuration, weather: snapshot.weather, fallbackHasPreviewSource: false)
-        canEditEffect = true
         guard pendingBoard == nil, interaction.drag == nil, drag == nil else { return }
         if snapshot.overlay != overlay || snapshot.logicalSize != logicalSize || snapshot.safeArea != safeArea {
             endKeyboardMove()
@@ -378,9 +373,6 @@ final class OverlayEditorSession {
         next.enabled = enabled
         overlay.music = next
         store.writeMusic(next, for: identity)
-        if enabled, store.read(identity)?.overlay.music == next {
-            onObjectPersisted?()
-        }
     }
 
     func setClockEnabled(_ enabled: Bool) {
@@ -391,9 +383,6 @@ final class OverlayEditorSession {
         next.enabled = enabled
         overlay.clock = next
         store.writeClock(next, for: identity)
-        if enabled, store.read(identity)?.overlay.clock == next {
-            onObjectPersisted?()
-        }
     }
 
     /// `overlay.enabled` gates the whole board, so adding into a switched-off board would write a
@@ -406,8 +395,7 @@ final class OverlayEditorSession {
             store.writeOverlayEnabled(true, for: identity)
         }
         let added = origin.map { interaction.addWidget(kind: kind, at: $0) } ?? interaction.addWidget(kind: kind)
-        if added, let id = interaction.selectedID {
-            pendingAddedWidgetIDs.insert(id)
+        if added, interaction.selectedID != nil {
             landed()
         }
         return added
@@ -574,15 +562,6 @@ final class OverlayEditorSession {
         guard let board = pendingBoard, let identity, let store else { return }
         pendingBoard = nil
         store.writeBoard(board, for: identity)
-        if !pendingAddedWidgetIDs.isEmpty {
-            let addedIDs = pendingAddedWidgetIDs
-            pendingAddedWidgetIDs.removeAll()
-            if let persisted = store.read(identity)?.overlay, persisted.enabled {
-                for widget in persisted.board.widgets where addedIDs.contains(widget.id) {
-                    onObjectPersisted?()
-                }
-            }
-        }
     }
 
     /// Flushes first: the debounced canvas write carries the whole board and would revert this edit.
@@ -749,9 +728,6 @@ final class OverlayEditorSession {
             if next != latest.music {
                 store.writeMusic(next, for: identity)
             }
-            if !latest.music.enabled, store.read(identity)?.overlay.music == next {
-                onObjectPersisted?()
-            }
         case .clock:
             var clock = latest.clock
             clock.enabled = true
@@ -759,9 +735,6 @@ final class OverlayEditorSession {
             overlay.clock = next
             if next != latest.clock {
                 store.writeClock(next, for: identity)
-            }
-            if !latest.clock.enabled, store.read(identity)?.overlay.clock == next {
-                onObjectPersisted?()
             }
         case .board, .widget:
             return false
@@ -777,7 +750,7 @@ final class OverlayEditorSession {
 
     func setEffectVisible(_ visible: Bool) {
         endKeyboardMove()
-        guard canEditEffect, let identity, let store else { return }
+        guard let identity, let store else { return }
         let key = "Overlay.LastParticleEffect.\(identity.fingerprint)"
         let next: ParticleEffect
         if visible {

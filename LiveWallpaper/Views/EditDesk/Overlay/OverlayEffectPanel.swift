@@ -66,25 +66,17 @@ struct OverlayEffectPanel: View {
         .contextMenu {
             if let copyLayer {
                 Button("Copy to Other Displays") { copyLayer(.weather, String(localized: "Effect Layer", bundle: .appLanguage)) }
-                    .disabled(screenManager.screens.count < 2 || !session.canEditEffect)
+                    .disabled(screenManager.screens.count < 2)
             }
         }
     }
 
-    @ViewBuilder
     private var effectSwitch: some View {
-        let toggle = Toggle("", isOn: Binding(get: { session.effectVisible }, set: { session.setEffectVisible($0) }))
+        Toggle("", isOn: Binding(get: { session.effectVisible }, set: { session.setEffectVisible($0) }))
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.mini)
-            .disabled(!session.canEditEffect)
             .accessibilityLabel(Text("Effect Layer"))
-        // A help tag on an always-present control reads as advice; here it only explains why the switch is dead.
-        if session.canEditEffect {
-            toggle
-        } else {
-            toggle.help(Text("Apply a wallpaper to enable effects"))
-        }
     }
 
     private var settings: some View {

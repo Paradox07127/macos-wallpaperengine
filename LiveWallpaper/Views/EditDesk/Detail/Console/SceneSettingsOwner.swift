@@ -275,11 +275,9 @@ final class SceneSettingsOwner {
     ) {
         // The layer underneath is the preset where it supplies the key, not the schema default —
         // dropping on "matches default" would restore the preset value and leave the control stuck.
-        let matchesUnderlyingLayer: Bool = if let presetValue = editor.presetValue(forKey: property.key) {
-            presetValue == value
-        } else {
-            ValueLogic.matchesDefault(value: value, for: property)
-        }
+        let matchesUnderlyingLayer = ValueLogic.matchesUnderlyingLayer(
+            value: value, presetValue: editor.presetValue(forKey: property.key), for: property
+        )
         guard editor.setValue(matchesUnderlyingLayer ? nil : value, forKey: property.key) else { return }
         switch commit {
         case .immediate:

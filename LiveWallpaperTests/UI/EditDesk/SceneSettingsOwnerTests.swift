@@ -51,6 +51,32 @@ struct SceneSettingsOwnerTests {
         #expect(owner.descriptor.propertyOverrides["gain"] == .number(0.5), "a rejected edit was published as committed")
     }
 
+    @Test("An edit equal to the layer underneath drops the override: the preset where it has the key, else the schema default")
+    func editMatchingUnderlyingLayerDropsOverride() throws {
+        let harness = try Harness()
+        let descriptor = SceneDescriptor(
+            workshopID: "probe", cacheRelativePath: "probe", entryFile: "scene.json", capabilityTier: .imageOnly
+        ).withPresetLayer(id: "preset", snapshot: ["gain": .number(0.3)])
+            .withPropertyOverrides(["gain": .number(0.6), "tint": .string("0 0 0")])
+        let attemptID = harness.manager.wallpaperLoads.begin(for: harness.screen, title: "Probe")
+        let owner = try SceneSettingsOwner(
+            screen: harness.screen, screenManager: harness.manager, descriptor: descriptor,
+            schema: Self.schema(), attemptID: attemptID
+        )
+        let sections = try #require(owner.editor.presentation?.sections)
+        let properties = sections.flatMap(\.properties)
+        let gain = try #require(properties.first { $0.key == "gain" })
+        let tint = try #require(properties.first { $0.key == "tint" })
+
+        owner.setValue(.number(0), for: gain, commit: .coalesced)
+        #expect(owner.editor.overrides["gain"] == .number(0), "the schema default replaced the preset as the layer underneath")
+        owner.setValue(.number(0.3), for: gain, commit: .coalesced)
+        #expect(owner.editor.overrides["gain"] == nil)
+        owner.setValue(.string("1.0 1.0 1.0"), for: tint, commit: .coalesced)
+        #expect(owner.editor.overrides["tint"] == nil)
+        owner.commitTask?.cancel()
+    }
+
     private static func schema() throws -> WallpaperEngineProjectPropertySchema {
         let json = #"{"general":{"properties":{"layers":{"type":"group","text":"Layers","order":0},"stars":{"type":"bool","text":"Stars","value":true,"order":1},"clouds":{"type":"bool","text":"Clouds","value":true,"order":2},"effects":{"type":"group","text":"Effects","order":3},"gain":{"type":"slider","text":"Gain","value":0,"min":0,"max":1,"order":4},"colors":{"type":"group","text":"Colors","order":5},"tint":{"type":"color","text":"Tint","value":"1 1 1","order":6}}}}"#
         return try WallpaperEngineProjectPropertySchema.parse(data: Data(json.utf8))

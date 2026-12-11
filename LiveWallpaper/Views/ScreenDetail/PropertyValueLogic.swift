@@ -65,6 +65,18 @@ enum PropertyValueLogic {
 
     // MARK: - Default comparison
 
+    static func matchesUnderlyingLayer(
+        value: WallpaperEngineProjectPropertyValue,
+        presetValue: WallpaperEngineProjectPropertyValue?,
+        for property: Property
+    ) -> Bool {
+        if let presetValue {
+            presetValue == value
+        } else {
+            matchesDefault(value: value, for: property)
+        }
+    }
+
     static func matchesDefault(
         value: WallpaperEngineProjectPropertyValue,
         for property: Property

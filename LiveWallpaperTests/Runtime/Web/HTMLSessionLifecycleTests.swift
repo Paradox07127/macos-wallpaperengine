@@ -277,7 +277,6 @@ struct HTMLWallpaperRuntimeScriptTests {
                 intervalErrorWasRethrown = error.message === 'interval failed';
             }
             var managedWorker = new window.Worker('worker.js');
-            window.__lwRegisterWorkerForLifecycle__(managedWorker);
             window.__lwSuspend__();
             var timeoutWhileSuspended = window.setTimeout(function () {}, 25);
             """
@@ -358,7 +357,6 @@ struct HTMLWallpaperRuntimeScriptTests {
             source: """
             window.sample = new Audio(); sample.volume = 0.8;
             window.fixtureInitialMuted = sample.muted;
-            window.fixtureInitialVolume = typeof __lwAudioDebugSnapshot__ === 'function' ? __lwAudioDebugSnapshot__().media[0].nativeVolume : sample.volume;
             """,
             injectionTime: .atDocumentStart, forMainFrameOnly: false
         )
@@ -375,16 +373,9 @@ struct HTMLWallpaperRuntimeScriptTests {
         #expect(ready)
         let initial = try await view.webView.callAsyncJavaScript(#"""
         window.frameFixture = {
-            markup: '<script>window.initialMuted = fixtureInitialMuted; window.initialVolume = fixtureInitialVolume;<\/script>',
-            level: function (frame) {
-                var w = frame.contentWindow;
-                if (typeof w.__lwAudioDebugSnapshot__ === 'function') return w.__lwAudioDebugSnapshot__().media[0].nativeVolume;
-                return w.sample.volume;
-            },
+            markup: '<script>window.initialMuted = fixtureInitialMuted;<\/script>',
             muted: function (frame) {
-                var w = frame.contentWindow;
-                if (typeof w.__lwAudioDebugSnapshot__ === 'function') return w.__lwAudioDebugSnapshot__().media[0].nativeMuted;
-                return w.sample.muted;
+                return frame.contentWindow.sample.muted;
             },
             add: async function (parent) {
                 var f = parent.document.createElement('iframe');
@@ -394,10 +385,10 @@ struct HTMLWallpaperRuntimeScriptTests {
                 await loaded;
                 return f;
             },
-            wait: async function (frames, level, muted) {
+            wait: async function (frames, muted) {
                 var deadline = Date.now() + 800;
                 while (Date.now() < deadline) {
-                    if (frames.every(f => Math.abs(this.level(f) - level) < 0.00001 && this.muted(f) === muted)) return true;
+                    if (frames.every(f => this.muted(f) === muted)) return true;
                     await new Promise(resolve => setTimeout(resolve, 5));
                 }
                 return false;
@@ -405,15 +396,14 @@ struct HTMLWallpaperRuntimeScriptTests {
         };
         window.child = await frameFixture.add(window);
         window.nested = await frameFixture.add(child.contentWindow);
-        const synchronized = await frameFixture.wait([child, nested], 0.28, true);
+        const synchronized = await frameFixture.wait([child, nested], true);
         return { synchronized: synchronized, childInitialMuted: child.contentWindow.initialMuted,
-                 childInitialVolume: child.contentWindow.initialVolume, nestedInitialMuted: nested.contentWindow.initialMuted };
+                 nestedInitialMuted: nested.contentWindow.initialMuted };
         """#, arguments: [:], in: nil, contentWorld: .page)
         let initialState = try #require(initial as? [String: Any])
         #expect(initialState["synchronized"] as? Bool == true)
         #expect(initialState["childInitialMuted"] as? Bool == true)
         #expect(initialState["nestedInitialMuted"] as? Bool == true)
-        #expect(initialState["childInitialVolume"] as? Double == 0)
 
         config.audioVolume = 0.5
         config.muteAudio = false
@@ -421,24 +411,22 @@ struct HTMLWallpaperRuntimeScriptTests {
         // An audio change reinstalls the baseline user scripts, dropping the fixture for the late iframe.
         view.webView.configuration.userContentController.addUserScript(fixtureScript)
         let updated = try await view.webView.callAsyncJavaScript(#"""
-        const hot = await frameFixture.wait([child, nested], 0.4, false);
+        const hot = await frameFixture.wait([child, nested], false);
         window.late = await frameFixture.add(window);
-        const lateSynchronized = await frameFixture.wait([child, nested, late], 0.4, false);
+        const lateSynchronized = await frameFixture.wait([child, nested, late], false);
         // These are actual cross-window messages, not a synthetic MessageEvent with a forged source.
-        late.contentWindow.eval("parent.frames[0].postMessage({__lwMasterAudio__: 'state', volume: 0.9, muted: false}, '*')");
-        nested.contentWindow.postMessage({__lwMasterAudio__: 'state', volume: 0.9, muted: false}, '*');
+        late.contentWindow.eval("parent.frames[0].postMessage({__lwMasterAudio__: 'state', volume: 0.9, muted: true}, '*')");
+        nested.contentWindow.postMessage({__lwMasterAudio__: 'state', volume: 0.9, muted: true}, '*');
         await new Promise(resolve => setTimeout(resolve, 30));
         return { hot: hot, late: lateSynchronized, lateInitialMuted: late.contentWindow.initialMuted,
-                 childLevel: frameFixture.level(child), nestedLevel: frameFixture.level(nested) };
+                 childMuted: frameFixture.muted(child), nestedMuted: frameFixture.muted(nested) };
         """#, arguments: [:], in: nil, contentWorld: .page)
         let updatedState = try #require(updated as? [String: Any])
         #expect(updatedState["hot"] as? Bool == true)
         #expect(updatedState["late"] as? Bool == true)
         #expect(updatedState["lateInitialMuted"] as? Bool == true)
-        let childLevel = try #require(updatedState["childLevel"] as? Double)
-        let nestedLevel = try #require(updatedState["nestedLevel"] as? Double)
-        #expect(abs(childLevel - 0.4) < 0.00001)
-        #expect(abs(nestedLevel - 0.4) < 0.00001)
+        #expect(updatedState["childMuted"] as? Bool == false)
+        #expect(updatedState["nestedMuted"] as? Bool == false)
     }
 
     private func makeAudioControllerContext() throws -> JSContext {

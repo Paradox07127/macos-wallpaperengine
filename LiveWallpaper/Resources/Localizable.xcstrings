@@ -17874,64 +17874,6 @@
         }
       }
     },
-    "Apply a wallpaper to enable effects" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zum Aktivieren der Effekte ein Hintergrundbild anwenden"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apply a wallpaper to enable effects"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aplica un fondo de pantalla para activar los efectos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appliquer un fond d'écran pour activer les effets"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "壁紙を適用するとエフェクトを有効にできます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "효과를 활성화하려면 배경화면을 적용하세요"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aplique uma imagem de fundo para ativar os efeitos"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "应用壁纸后可启用效果"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "套用桌布後即可啟用效果"
-          }
-        }
-      }
-    },
     "Apply Project Folder" : {
       "localizations" : {
         "de" : {

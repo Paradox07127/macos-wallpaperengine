@@ -442,47 +442,6 @@ enum HTMLWallpaperRuntimeScript {
                 }
             }
 
-            window.__lwAudioDebugSnapshot__ = function () {
-                pruneAudioContexts();
-                var media = [];
-                forEachKnownMedia(function (el) {
-                    var source = '';
-                    try {
-                        var raw = el.currentSrc || el.src || '';
-                        source = raw ? raw.split('/').pop().split('?')[0] : '';
-                    } catch (e) {}
-                    var nativeVolume = null;
-                    var nativeMuted = null;
-                    try {
-                        if (__lwNativeVolumeGetter__) nativeVolume = __lwNativeVolumeGetter__.call(el);
-                    } catch (e) {}
-                    try {
-                        if (__lwNativeMutedGetter__) nativeMuted = __lwNativeMutedGetter__.call(el);
-                    } catch (e) {}
-                    media.push({
-                        source: source,
-                        pageVolume: pageVolume(el),
-                        nativeVolume: nativeVolume,
-                        pageMuted: pageMuted(el),
-                        nativeMuted: nativeMuted,
-                        paused: !!el.paused,
-                        ended: !!el.ended,
-                        readyState: Number(el.readyState || 0),
-                        networkState: Number(el.networkState || 0),
-                        currentTime: Number(el.currentTime || 0),
-                        errorCode: el.error ? Number(el.error.code || 0) : 0
-                    });
-                });
-                return {
-                    masterVolume: __lwVolume__,
-                    masterMuted: __lwMuted__,
-                    media: media,
-                    audioContexts: __lwAudioContexts__.map(function (ctx) {
-                        return ctx && ctx.state ? ctx.state : 'unknown';
-                    })
-                };
-            };
-
             // Only contexts we suspended get resumed: a page-suspended context is the page's own mute.
             var __lwRuntimeSuspendedContexts__ = [];
             window.__lwSuspendAudioContexts__ = function () {
@@ -980,10 +939,6 @@ enum HTMLWallpaperRuntimeScript {
             }
 
             function installWorkerLifecycle() {
-                window.__lwRegisterWorkerForLifecycle__ = function (worker) {
-                    return trackWorker(worker);
-                };
-
                 var NativeWorker = window.Worker;
                 if (typeof NativeWorker !== 'function' || NativeWorker.__lwWorkerWrapped__) return;
                 function LWManagedWorker(scriptURL, options) {
