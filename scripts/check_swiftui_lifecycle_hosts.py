@@ -4,12 +4,8 @@
 SwiftUI applies a modifier chained onto a `Group { if … }` with no `else` to the
 `EmptyView` the false branch produces, and an EmptyView has no representation in
 the render tree — so the modifier never runs. The failure is silent: the view
-simply never loads its data, forever.
-
-Measured on macOS 26 (2026-09-01) with two views differing only in their
-container: `Group` never fired its `.task`, `VStack` did. `SceneSettingsShelf`
-shipped that bug — its `schema` starts nil, so the Group was empty on first
-render and the schema load never ran.
+simply never loads its data, forever. A non-empty container such as `VStack`
+does fire it.
 
 `--self-test` runs the detector against a violating and a legal fixture.
 """

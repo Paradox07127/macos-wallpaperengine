@@ -66,11 +66,6 @@ MATRIX_BUILD_LOG="$(mktemp -t livewallpaper-link-matrix.XXXXXX)"
 APP_TEST_RESULT_BUNDLE="${APP_TEST_RESULT_BUNDLE:-${TMPDIR:-$(getconf DARWIN_USER_TEMP_DIR)}/LiveWallpaperReleaseCandidateTests-$$.xcresult}"
 LITE_TEST_RESULT_BUNDLE="${LITE_TEST_RESULT_BUNDLE:-${TMPDIR:-$(getconf DARWIN_USER_TEMP_DIR)}/LoomscreenLiteReleaseCandidateTests-$$.xcresult}"
 # The link-matrix archives are throwaway — nothing downstream reads them
-# (`release-app.sh` builds its own under build/release). They used to land on a
-# fixed path and were never cleaned, so the second run of a dual-SKU release
-# tripped `require_fresh_archive_path` on the first run's leftovers. A per-run
-# directory makes "never validate a stale archive" true by construction instead
-# of by check, and stops leaking an archive pair per run into /tmp.
 ARCHIVE_SCRATCH="$(mktemp -d -t livewallpaper-rc-archives)"
 trap 'rm -f "$BUILD_SETTINGS_LOG" "$MATRIX_BUILD_LOG"; rm -rf "$ARCHIVE_SCRATCH"' EXIT
 
@@ -212,25 +207,9 @@ DERIVED_DATA="$DERIVED_DATA" \
 RESULT_BUNDLE="$APP_TEST_RESULT_BUNDLE" \
 scripts/app_tests.sh full
 
-# The Pro host can only ever prove Pro's signature, so Lite's signed grants need
-# their own host. Runs through the runner for the test-count and skipped-suite
-# validation; a plain `xcodebuild test` would report green on an empty run.
 echo "== Unit tests (Lite scheme) =="
-python3 scripts/xcode_test_runner.py \
-  --label "Lite SKU smoke" \
-  --result-bundle "$LITE_TEST_RESULT_BUNDLE" \
-  --minimum-test-count 3 \
-  --require-suite LiteHostSmokeTests \
-  -- \
-  -project LiveWallpaper.xcodeproj \
-  -scheme LiveWallpaperLite \
-  -configuration Debug \
-  -destination "$MACOS_DESTINATION" \
-  -derivedDataPath "${DERIVED_DATA}LiteTests" \
-  -enableCodeCoverage NO \
-  -parallel-testing-enabled NO \
-  test \
-  SWIFT_EMIT_LOC_STRINGS=NO
+DERIVED_DATA="${DERIVED_DATA}LiteTests" RESULT_BUNDLE="$LITE_TEST_RESULT_BUNDLE" \
+  bash scripts/app_tests.sh lite-smoke
 
 # Cover Pro and Lite Debug/Release links with isolated build databases.
 # Developer ID entitlements and notarization remain a separate signing-machine gate.
@@ -318,8 +297,6 @@ done
 # Steam library. Every embedded service must stay unsandboxed: a sandboxed
 # SteamConnector would put its STEAMROOT back in the container and silently undo
 # the migration, and a sandboxed WallpaperMaintenance could not reach lsregister.
-# The SceneScript helper retired 2026-07-23 must never come back — it isolated
-# only provably-inert scripts while the dynamic ones ran in-process.
 assert_embedded_xpc_services() {
   local app="$1" expected="$2" actual service
   if [[ ! -d "$app/Contents/XPCServices" ]]; then

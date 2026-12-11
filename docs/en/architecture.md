@@ -12,8 +12,10 @@ Optional network clients serve Workshop, weather, artwork/lyrics and updates.
 | Component | Responsibility |
 |---|---|
 | `LiveWallpaper` / `LiveWallpaperLite` | Pro and Lite app targets; startup, UI, sessions, policies, persistence adapters and platform services |
+| `LoomscreenAppStore` | Mac App Store app target (`com.loomscreen.appstore`); Lite sources built with `LITE_BUILD` and `MAS_BUILD`, embedding no XPC service, extension or Sparkle |
 | `Packages/LiveWallpaperCore` | Shared schemas, capability catalog, playback state machine, persistence utilities and SwiftUI design system |
 | `Packages/LiveWallpaperProWPE` | WPE package/scene/model parsing and typed schema; depends on Core |
+| `WallpaperMaintenance` | Unsandboxed XPC service embedded by Pro and Lite (`WallpaperMaintenance.xpc`); runs `lsregister` and restarts WallpaperAgent for the system wallpaper extension |
 | `SteamConnector` | Pro's XPC service; SteamCMD discovery, verification, sign-in and library operations outside the host app sandbox |
 | `SystemWallpaperProvider` | macOS wallpaper extension; serves published videos and Pro live scenes independently of the app |
 

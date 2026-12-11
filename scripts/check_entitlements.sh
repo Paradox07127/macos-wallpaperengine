@@ -44,21 +44,12 @@ fingerprint_app() {
   fi
   # Normalize only identity metadata derived from the signature and bundle ID.
   # Unknown fields remain visible to the exact baseline comparison.
-  if [[ -n "$team_id" ]]; then
-    if ! fingerprint="$(python3 "$ROOT/scripts/entitlement_fingerprint.py" app-fingerprint "$tmp" \
-      --bundle-id "$bundle_id" \
-      --expected-team-id "$expected_team_id" \
-      --team-id "$team_id")"; then
-      rm -f "$tmp"
-      return 1
-    fi
-  else
-    if ! fingerprint="$(python3 "$ROOT/scripts/entitlement_fingerprint.py" app-fingerprint "$tmp" \
-      --bundle-id "$bundle_id" \
-      --expected-team-id "$expected_team_id")"; then
-      rm -f "$tmp"
-      return 1
-    fi
+  if ! fingerprint="$(python3 "$ROOT/scripts/entitlement_fingerprint.py" app-fingerprint "$tmp" \
+    --bundle-id "$bundle_id" \
+    --expected-team-id "$expected_team_id" \
+    ${team_id:+--team-id "$team_id"})"; then
+    rm -f "$tmp"
+    return 1
   fi
   rm -f "$tmp"
   printf '%s\n' "$fingerprint"

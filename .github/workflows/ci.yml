@@ -1,7 +1,5 @@
 name: CI
 
-# Build gate for both SKUs. The previous CI (release-loomscreen.yml, deleted in
-# 3324b442) pinned Xcode 16.2 on macos-15 and died compiling
 # AdaptiveGlass.swift (now LiveWallpaperCore/UI/Components) uses macOS 26 SDK APIs
 # (glassEffect / GlassEffectContainer / .buttonStyle(.glass)) that do not exist
 # in the macOS 15.x SDKs shipped with Xcode 16.x — #available gates the
@@ -54,9 +52,6 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks | grep -i macos
 
-      # Xcode 26+ ships the Metal compiler as a separate downloadable component,
-      # and the xcode-27 image stopped carrying it on 2026-08-17 — every
-      # CompileMetalFile then died with "cannot execute tool 'metal'".
       - name: Install Metal toolchain
         run: xcodebuild SWIFT_EMIT_LOC_STRINGS=NO -downloadComponent MetalToolchain
 
@@ -167,15 +162,9 @@ jobs:
       - name: Validate portable release and quality tooling
         run: make contracts BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
 
-      # Boundaries, the LoC ratchet and the whole-app localization scan used to
-      # run only on a developer machine, so drift reached main unchallenged.
       - name: Structural and localization gates
         run: make fast BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
 
-      # Ratchet, not a sweep: 827 of 940 files still differ from SwiftFormat at
-      # whole-file granularity (measured 2026-08-31), so only lines this PR
-      # touched are judged. A whole-repo gate would either stay red forever or
-      # force a one-shot reformat that buries every semantic diff under it.
       - name: Lint the lines this change touched
         run: |
           make lint BASE="${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}"
@@ -186,7 +175,6 @@ jobs:
     # The LiveWallpaperTests bundle is large and some tests touch
     # Metal/display; reliability on virtualized hosted runners is unproven.
     # Signing: no Apple cert on the runner, so tests use ad-hoc manual signing.
-    # Shipping archives use Apple Development signing on the packaging Mac.
     name: App unit tests (Pro scheme, opt-in)
     if: github.event_name == 'workflow_dispatch' && inputs.run-app-tests
     runs-on: xcode-27

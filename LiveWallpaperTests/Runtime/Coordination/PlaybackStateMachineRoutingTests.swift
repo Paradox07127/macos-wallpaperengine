@@ -101,7 +101,7 @@ private final class RoutingPresenceProbe: UserPresenceProbing, @unchecked Sendab
     func screenLockState() -> ScreenLockState { .unlocked }
 }
 
-/// Mirrors the real three-layer fold (see `WallpaperArchitectureTests`):
+/// Mirrors the real three-layer fold:
 /// visible playback is `userIntendsToPlay && policy == .quality`.
 private final class RoutingFakePlaybackController: WallpaperPlaybackControllable, WallpaperIntentMachineAdopting {
     var isPlaying: Bool

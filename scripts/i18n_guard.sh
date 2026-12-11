@@ -1,26 +1,15 @@
 #!/usr/bin/env bash
 # i18n regression guard for LiveWallpaper.
 #
-# Modes:
-#   scripts/i18n_guard.sh                       # default: scan staged Swift files
-#   I18N_GUARD_SCOPE=all scripts/i18n_guard.sh  # whole-app scan (CI / manual)
-#
-# Xcode Run Script Build Phase:
-#   I18N_GUARD_SCOPE=all "$SRCROOT/scripts/i18n_guard.sh"
-#
 # Escape hatch: append `// i18n:ignore` on the same line for deliberate non-user-facing literals.
 
 set -euo pipefail
 
-ROOT="${SRCROOT:-}"
-if [[ -z "$ROOT" ]]; then
-  ROOT="$(git rev-parse --show-toplevel)"
-fi
+ROOT="$(git rev-parse --show-toplevel)"
 
 APP="$ROOT/LiveWallpaper"
 PACKAGES="$ROOT/Packages/LiveWallpaperCore/Sources $ROOT/Packages/LiveWallpaperProWPE/Sources"
 RG="${RG:-rg}"
-SCOPE="${I18N_GUARD_SCOPE:-staged}"
 fail=0
 
 if ! command -v "$RG" >/dev/null 2>&1; then
@@ -28,28 +17,11 @@ if ! command -v "$RG" >/dev/null 2>&1; then
   exit 127
 fi
 
-collect_files() {
-  case "$SCOPE" in
-    all)
-      # shellcheck disable=SC2086 — PACKAGES is a space-separated list on purpose
-      "$RG" --files "$APP" $PACKAGES -g '*.swift'
-      ;;
-    staged)
-      git -C "$ROOT" diff --cached --name-only --diff-filter=ACMR \
-        | "$RG" '^(LiveWallpaper|Packages/LiveWallpaper(Core|ProWPE)/Sources)/.*\.swift$' \
-        | sed "s#^#$ROOT/#" || true
-      ;;
-    *)
-      echo "[i18n] Unsupported I18N_GUARD_SCOPE=$SCOPE. Use staged or all." >&2
-      exit 2
-      ;;
-  esac
-}
-
 swift_files=()
+# shellcheck disable=SC2086 — PACKAGES is a space-separated list on purpose
 while IFS= read -r line; do
   [[ -n "$line" ]] && swift_files+=("$line")
-done < <(collect_files)
+done < <("$RG" --files "$APP" $PACKAGES -g '*.swift')
 
 if [[ "${#swift_files[@]}" -eq 0 ]]; then
   exit 0

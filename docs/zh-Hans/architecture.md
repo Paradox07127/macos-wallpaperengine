@@ -11,8 +11,10 @@ AVFoundation、WKWebView、Metal 分别承载三类壁纸运行路径。没有�
 | 组件 | 职责 |
 |---|---|
 | `LiveWallpaper` / `LiveWallpaperLite` | Pro 与 Lite 应用 target；启动、UI、会话、策略、持久化适配和平台服务 |
+| `LoomscreenAppStore` | Mac App Store 应用 target（`com.loomscreen.appstore`）；以 `LITE_BUILD` 和 `MAS_BUILD` 编译 Lite 源码，不内嵌任何 XPC 服务、扩展或 Sparkle |
 | `Packages/LiveWallpaperCore` | 共享 schema、能力目录、播放状态机、持久化工具和 SwiftUI 设计系统 |
 | `Packages/LiveWallpaperProWPE` | WPE 包、场景、模型解析与类型化 schema；依赖 Core |
+| `WallpaperMaintenance` | Pro 与 Lite 都内嵌的非沙盒 XPC 服务（`WallpaperMaintenance.xpc`）；替系统壁纸扩展运行 `lsregister` 并重启 WallpaperAgent |
 | `SteamConnector` | Pro 的 XPC 服务；在宿主沙盒外负责 SteamCMD 查找、验证、登录和库操作 |
 | `SystemWallpaperProvider` | macOS 壁纸扩展；独立于应用播放已发布的视频与 Pro 实时场景 |
 

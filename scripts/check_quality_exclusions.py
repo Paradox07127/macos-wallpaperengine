@@ -208,9 +208,6 @@ def physical_lines(path: Path) -> int:
 def validate_component_loc(
     components: Iterable[Component], caps: dict[str, int], warnings: list[str]
 ) -> dict[str, int]:
-    # Advisory since 2026-08-13: this had been red on every push since 8dacda6 and was
-    # drowning out the other CI failures. Raising a cap is still a hard error
-    # (validate_historical_ratchet), so the caps keep their meaning as a high-water mark.
     actual: dict[str, int] = {}
     for component in components:
         count = sum(physical_lines(ROOT / path) for path in component.paths if (ROOT / path).is_file())

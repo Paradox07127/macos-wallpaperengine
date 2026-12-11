@@ -42,8 +42,6 @@ while [[ $# -gt 0 ]]; do
     --dry-run)     DRY_RUN=1; shift ;;
     --plan)        PLAN=1; shift ;;
     --skip-checks) SKIP_CHECKS_FLAG=1; shift ;;
-    # Passed straight to generate-appcast.sh so the update dialog carries this
-    # version's changelog instead of only the quarantine line.
     --notes-file)  NOTES_FILE="${2:-}"; shift 2 ;;
     -h|--help)     sed -n '3,22p' "$0"; exit 0 ;;
     *) echo "ERROR: unknown argument '$1'" >&2; exit 64 ;;
@@ -107,8 +105,6 @@ codesign_team_id() {
 # Code Sign on Copy re-signs Sparkle.framework's main binary with this app's
 # Team ID but leaves Installer.xpc / Autoupdate / Updater.app ad-hoc. Sparkle's
 # sandboxing docs require those helpers to be re-signed before distribution.
-# Re-seal the outer app with --preserve-metadata so Xcode's processed sandbox
-# entitlements stay — never pass a source .entitlements file.
 resign_sparkle_helpers() {
   local app="$1"
   local sparkle="$app/Contents/Frameworks/Sparkle.framework"
@@ -356,11 +352,6 @@ if [[ -n "$ARCHIVE_ARCHS" ]]; then
 fi
 
 echo "== [$SKU] Re-signing Sparkle nested helpers =="
-# Code Sign on Copy re-signs Sparkle.framework's main binary with this app's
-# Team ID but leaves Installer.xpc / Autoupdate / Updater.app ad-hoc. Sparkle's
-# sandboxing docs require those helpers to be re-signed before distribution.
-# Re-seal the outer app with --preserve-metadata so Xcode's processed sandbox
-# entitlements stay — never pass a source .entitlements file.
 resign_sparkle_helpers "$APP_PATH"
 
 echo "== [$SKU] Verifying signature =="

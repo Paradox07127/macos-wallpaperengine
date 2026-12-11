@@ -1,9 +1,5 @@
 # Integration gate for the explicitly selected checks below.
 #
-# Before this file the gates lived in ~20 separate scripts, and whether a change
-# had been fully checked depended on remembering which ones applied. CI now runs
-# the hardware-free targets; local verify additionally runs the Metal contracts.
-#
 #   make verify        selected integration gates, cheapest first
 #   make fast          seconds; structure/boundaries/i18n
 #   make contracts     ~15s; release tooling + entitlements + gate self-tests
@@ -151,13 +147,6 @@ hooks:
 	  echo "== Agent gate self-test: skipped (.claude absent) =="; \
 	fi
 
-# Every build registers its .app — and the wallpaper appex inside it — with
-# LaunchServices, and the newest record displaces the installed app's. Observed
-# 2026-09-01: /Applications/Loomscreen Pro.app was not registered at all, while
-# 16 build directories were. WallpaperAgent instantiates every registered
-# provider on each discovery pass, so these are also what it spuriously launches.
-# The processes retire themselves (ProviderStaleness); this clears the records.
-#
 # Driven off pluginkit, not `lsregister -dump`: pluginkit lists exactly the
 # wallpaper-extension providers, so nothing else in the database is touched.
 # lsregister surfaces an older record whenever a newer one goes, hence the loop.

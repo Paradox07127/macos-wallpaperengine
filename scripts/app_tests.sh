@@ -68,6 +68,7 @@ usage() {
 Usage:
   scripts/app_tests.sh packages <scratch-root> <package>...
   scripts/app_tests.sh packages-corpus <scratch-root> LiveWallpaperProWPE
+  scripts/app_tests.sh lite-smoke   (needs DERIVED_DATA, RESULT_BUNDLE and a real signing certificate)
   scripts/app_tests.sh full [--without-building] [--hosted] [--slowest N] [--dry-run]
   scripts/app_tests.sh suites <Suite>... [--without-building] [--hosted] [--slowest N] [--dry-run]
 
@@ -98,9 +99,28 @@ case "$mode" in
     run_package_tests "$@"
     exit 0
     ;;
+  lite-smoke)
+    # The Lite host is a different binary, so a Pro-scheme pass says nothing about
+    # it. Own derived data: sharing one build.db across two schemes deadlocks.
+    exec python3 scripts/xcode_test_runner.py \
+      --label "Lite host smoke" \
+      --result-bundle "${RESULT_BUNDLE:?lite-smoke needs RESULT_BUNDLE}" \
+      --minimum-test-count 3 \
+      --require-suite LiteHostSmokeTests \
+      -- \
+      -project LiveWallpaper.xcodeproj \
+      -scheme LiveWallpaperLite \
+      -configuration Debug \
+      -destination 'platform=macOS,arch=arm64' \
+      -derivedDataPath "${DERIVED_DATA:?lite-smoke needs DERIVED_DATA}" \
+      -enableCodeCoverage NO \
+      -parallel-testing-enabled NO \
+      test \
+      SWIFT_EMIT_LOC_STRINGS=NO
+    ;;
   full|suites) ;;
   *)
-    echo "ERROR: mode must be 'packages', 'packages-corpus', 'full' or 'suites'." >&2
+    echo "ERROR: mode must be 'packages', 'packages-corpus', 'lite-smoke', 'full' or 'suites'." >&2
     usage >&2
     exit 64
     ;;

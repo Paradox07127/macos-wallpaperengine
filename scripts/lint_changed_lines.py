@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Fail only on lint/format violations that sit on lines this change touched.
 
-The repository is not formatter-clean: `swiftformat --lint .` reports 827 of 940
-files needing changes (measured 2026-08-31). A whole-file gate would therefore
-either be permanently red or force a one-shot reformat that buries semantic
-diffs. This ratchets instead — new and modified lines must be clean, untouched
-lines are left alone.
+The repository is not formatter-clean, so a whole-file gate would either stay red
+or force a reformat that buries semantic diffs. New and modified lines must be
+clean; untouched lines are left alone.
 
 Usage: scripts/lint_changed_lines.py [--base REV] [--tool swiftlint|swiftformat]
 """
@@ -25,10 +23,7 @@ VIOLATION = re.compile(r"^(?P<path>[^:]+):(?P<line>\d+):(?:\d+:)?\s*(?P<rest>.*)
 
 def changed_lines(base):
     """Map each changed Swift file to the set of line numbers it added."""
-    if base:
-        diff_cmd = ["git", "diff", "--find-renames", "-U0", base, "--", "*.swift"]
-    else:
-        diff_cmd = ["git", "diff", "--find-renames", "-U0", "HEAD", "--", "*.swift"]
+    diff_cmd = ["git", "diff", "--find-renames", "-U0", base or "HEAD", "--", "*.swift"]
     diff = subprocess.run(diff_cmd, cwd=ROOT, capture_output=True, text=True).stdout
 
     result = defaultdict(set)

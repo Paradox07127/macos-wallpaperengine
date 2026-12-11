@@ -363,7 +363,7 @@ print(" Executed 0 tests, with 0 failures (0 unexpected) in 0.001 seconds")
 
     def test_lite_archive_requires_both_slices(self):
         source = (ROOT / "scripts/release_candidate_check.sh").read_text()
-        function = re.search(r"^(assert_(?:contains_arm64|universal_binary))\(\) \{\n.*?^\}",
+        function = re.search(r"^(assert_universal_binary)\(\) \{\n.*?^\}",
                              source, re.M | re.S)
         self.assertIsNotNone(function)
         for archs, should_pass in [("arm64", False), ("x86_64", False),

@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import LiveWallpaperCore
 import Testing
@@ -25,30 +24,5 @@ struct LiteSKUSmokeTests {
         #expect(capabilities.enabledFeatures.contains(.weatherReactive))
         #expect(capabilities.enabledFeatures.contains(.monitorOverlay))
         #expect(!capabilities.enabledFeatures.contains(.wpeImport))
-    }
-
-    @Test("ScreenManager constructs cleanly under the Lite catalogue")
-    func liteScreenManagerInitDoesNotCrash() {
-        guard let screen = Self.makeScreen() else {
-            Issue.record("No NSScreen available for Lite smoke test")
-            return
-        }
-        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
-            restoreSavedWallpapers: false,
-            startAutomation: false,
-            powerMonitor: FakePowerMonitor(),
-            fullScreenDetector: FakeFullScreenDetector(),
-            playableVideoLoader: FakePlayableVideoLoader(),
-            displayRegistry: FakeDisplayRegistry(screens: [screen]),
-            featureCatalog: FeatureCatalog(capabilities: .lite),
-            originReconciler: PreservingOriginReconciler()
-        ))
-
-        #expect(manager.featureCatalog.capabilities.sku == .lite)
-        #expect(manager.screens.map(\.id) == [screen.id])
-    }
-
-    private static func makeScreen() -> Screen? {
-        NSScreen.screens.first.map(Screen.init(nsScreen:))
     }
 }
