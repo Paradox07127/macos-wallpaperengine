@@ -97,8 +97,7 @@ struct SteamSignInSheet: View {
     }
 
     private var canSubmit: Bool {
-        guard phase != .submitting else { return false }
-        guard SteamCMDScriptWriter.validateUsername(accountName), !password.isEmpty else {
+        guard phase != .submitting, SteamCMDUsernameRule.isValid(accountName), !password.isEmpty else {
             return false
         }
         if case .guardCode = phase { return !guardCode.isEmpty }

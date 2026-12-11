@@ -9,8 +9,6 @@ import LiveWallpaperProWPE
 import Metal
 import XCTest
 
-/// Opt-in preparation measurement of the ordinary Release driver, without presenting or DEBUG instrumentation.
-/// Root verifies the app/test compiler flags are -O and runs each A/B trial in a fresh test-host process.
 final class ParityReleasePreparationTests: XCTestCase {
     private struct Config: Decodable {
         struct CompilerPaths: Decodable {

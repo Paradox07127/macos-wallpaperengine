@@ -68,11 +68,6 @@ public struct AtomicFileStore<Value: Codable> {
         self.category = category
     }
 
-    /// True only when a payload actually decodes (empty/corrupt must not block UD re-seed).
-    public var hasPersistedValue: Bool {
-        read() != nil
-    }
-
     public func read() -> Value? {
         if let value = decode(from: fileURL) {
             return value
@@ -123,20 +118,6 @@ public struct AtomicFileStore<Value: Codable> {
                 "AtomicFileStore write failed for \(fileURL.lastPathComponent): \(error.localizedDescription)",
                 category: category
             )
-            throw StoreError.writeFailed(underlying: error)
-        }
-    }
-
-    public func writeRaw(_ data: Data) throws {
-        do {
-            try ensureDirectoryExists()
-        } catch {
-            throw StoreError.writeFailed(underlying: error)
-        }
-
-        do {
-            try writeAtomically(data)
-        } catch {
             throw StoreError.writeFailed(underlying: error)
         }
     }

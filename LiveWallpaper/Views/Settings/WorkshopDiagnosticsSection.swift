@@ -4,7 +4,7 @@ import LiveWallpaperCore
 import SwiftUI
 
 struct WorkshopDiagnosticsSection: View {
-    @Binding var showingExportToast: Bool
+    @Binding var showingCopiedToast: Bool
 
     @Environment(SteamCMDDoctorService.self) private var service
     @Environment(WorkshopSetupController.self) private var controller
@@ -19,7 +19,7 @@ struct WorkshopDiagnosticsSection: View {
                     report: service.probes[kind]
                         ?? DoctorProbeReport(id: kind, status: .notRun, lastRun: .distantPast),
                     service: service,
-                    onCopied: { showingExportToast = true },
+                    onCopied: { showingCopiedToast = true },
                     onConnectAccount: { showingSignIn = true },
                     onLocateSteamCMD: { controller.autoDetectBinary(onNeedsSetup: { showingSteamCMDSetup = true }) }
                 )
@@ -74,7 +74,7 @@ struct WorkshopDiagnosticsSection: View {
         guard let json = await service.diagnosticsJSON() else { return }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        showingExportToast = pasteboard.setString(json, forType: .string)
+        showingCopiedToast = pasteboard.setString(json, forType: .string)
     }
 
 }

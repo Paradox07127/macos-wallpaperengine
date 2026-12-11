@@ -453,7 +453,7 @@ final class SteamCMDDoctorService {
     }
 
     func setUsername(_ name: String) throws {
-        guard SteamCMDScriptWriter.validateUsername(name) else {
+        guard SteamCMDUsernameRule.isValid(name) else {
             throw SteamCMDDoctorError.invalidUsername
         }
         let changed = username != name
@@ -909,7 +909,7 @@ final class SteamCMDDoctorService {
     }
 
     private func runCachedLoginProbe() async {
-        guard let username, SteamCMDScriptWriter.validateUsername(username) else {
+        guard let username, SteamCMDUsernameRule.isValid(username) else {
             setProbe(.cachedLogin, status: .yellow(
                 message: String(
                     localized: "Choose which Steam account to use before checking the connection.",
@@ -1095,7 +1095,7 @@ final class SteamCMDDoctorService {
         }
         guard hasBoundBinary else { return .steamCMD }
         guard workdirBookmarkData != nil, !workdirResolutionFailed else { return .library }
-        guard username.map(SteamCMDScriptWriter.validateUsername) ?? false else { return .account }
+        guard username.map(SteamCMDUsernameRule.isValid) ?? false else { return .account }
         // Unknown after launch is not logged out, and a network failure is not a missing account. Only a credential verdict blocks.
         switch cachedLoginVerdict {
         case .noCachedSession?, .sessionExpired?, .loginFailed?:
@@ -1172,7 +1172,7 @@ final class SteamCMDDoctorService {
         onPhase: (@Sendable (SteamOperationProgress.Phase) -> Void)?,
         onContentReady: @MainActor @Sendable (URL) async -> Imported
     ) async -> WorkshopItemDownloadResult<Imported> {
-        guard let username, SteamCMDScriptWriter.validateUsername(username) else {
+        guard let username, SteamCMDUsernameRule.isValid(username) else {
             return .notConfigured(reason: String(localized: "Choose your Steam account in the Steam connection sheet first.", bundle: .appLanguage, comment: "SteamCMD diagnostic (Doctor) probe label or result message."))
         }
         guard (try? resolveBinaryURL()) != nil else {

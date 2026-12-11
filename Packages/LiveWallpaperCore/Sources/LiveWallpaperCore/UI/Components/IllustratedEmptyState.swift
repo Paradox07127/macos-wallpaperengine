@@ -2,8 +2,6 @@ import SwiftUI
 
 public enum EmptyStateVariant {
     case standard
-    /// Accent-tinted drop-target frame; the idle counterpart to the active
-    /// `dragHintOverlay` in `PreviewArea`.
     case dropTarget
     /// For use inside inspector rows.
     case compact

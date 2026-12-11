@@ -16,7 +16,7 @@ struct WorkshopSettingsView: View {
 
     @State private var engineAssets = WPEEngineAssetsLibrary.shared
     @State private var engineInstaller = WPEEngineAssetsInstaller.shared
-    @State private var showingExportToast = false
+    @State private var showingCopiedToast = false
     @Binding private var pendingSearchAnchor: SettingsSearchAnchor?
 
     init(pendingSearchAnchor: Binding<SettingsSearchAnchor?> = .constant(nil)) {
@@ -136,14 +136,14 @@ struct WorkshopSettingsView: View {
 
             WorkshopBadgeSection()
 
-            WorkshopDiagnosticsSection(showingExportToast: $showingExportToast)
+            WorkshopDiagnosticsSection(showingCopiedToast: $showingCopiedToast)
 
             WorkshopLegalSection()
         }
         .settingsFormChrome()
         .settingsSearchAnchorScroller(page: .workshopSetup, pendingSearchAnchor: $pendingSearchAnchor)
         .overlay(alignment: .bottom) {
-            ExportToast(isPresented: $showingExportToast)
+            CopiedToast(isPresented: $showingCopiedToast)
                 .padding(.bottom, DesignTokens.Spacing.xl)
                 .allowsHitTesting(false)
         }

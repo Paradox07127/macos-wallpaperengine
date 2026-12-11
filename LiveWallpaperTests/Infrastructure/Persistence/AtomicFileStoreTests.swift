@@ -61,21 +61,6 @@ struct AtomicFileStoreTests {
         )
 
         #expect(store.read() == nil)
-        #expect(store.hasPersistedValue == false)
-    }
-
-    @Test("writeRaw accepts an already-encoded blob")
-    func writeRawAcceptsEncodedBlob() throws {
-        let directory = try makeTempDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = AtomicFileStore<TestValue>(
-            fileURL: directory.appendingPathComponent("raw.json")
-        )
-
-        let payload = try JSONEncoder().encode(TestValue(label: "raw", count: 9))
-        try store.writeRaw(payload)
-
-        #expect(store.read() == TestValue(label: "raw", count: 9))
     }
 
     @Test("Files are written with 0600 mode, parent directory with 0700")
@@ -123,7 +108,7 @@ struct AtomicFileStoreTests {
         }
     }
 
-    @Test("Lock-open failures retain the operation and original POSIX diagnostic", arguments: ["write", "writeRaw", "delete"])
+    @Test("Lock-open failures retain the operation and original POSIX diagnostic", arguments: ["write", "delete"])
     func lockFailureReportsOriginalCause(operation: String) throws {
         let directory = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -133,7 +118,6 @@ struct AtomicFileStoreTests {
         do {
             switch operation {
             case "write": try store.write(TestValue(label: "value", count: 1))
-            case "writeRaw": try store.writeRaw(Data("{}".utf8))
             default: try store.delete()
             }
             Issue.record("A directory cannot be opened as the writable lock file")
@@ -348,7 +332,7 @@ struct AtomicFileStoreTests {
         let store = AtomicFileStore<TestValue>(fileURL: fileURL)
 
         #expect(throws: AtomicFileStore<TestValue>.StoreError.self) {
-            try store.writeRaw(Data(count: AtomicFileStore<TestValue>.maxReasonableFileSize + 1))
+            try store.write(TestValue(label: String(repeating: "a", count: AtomicFileStore<TestValue>.maxReasonableFileSize), count: 0))
         }
         #expect(FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)) == false)
     }

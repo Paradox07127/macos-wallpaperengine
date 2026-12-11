@@ -2,7 +2,7 @@
 import LiveWallpaperCore
 import SwiftUI
 
-struct ExportToast: View {
+struct CopiedToast: View {
     @Binding var isPresented: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

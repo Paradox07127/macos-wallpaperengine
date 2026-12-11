@@ -53,7 +53,7 @@ struct PasteSheet: View {
         .fixedSize(horizontal: false, vertical: true)
         .background(DesignTokens.Colors.pageBackground)
         .overlay(alignment: .bottom) {
-            ExportToast(isPresented: $toastVisible)
+            CopiedToast(isPresented: $toastVisible)
                 .padding(.bottom, 22)
                 .allowsHitTesting(false)
         }
