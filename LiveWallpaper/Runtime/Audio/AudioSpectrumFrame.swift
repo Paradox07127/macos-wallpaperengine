@@ -13,22 +13,11 @@ struct AudioSpectrumFrame: Equatable, Sendable {
     let right: [Float]
     let timestampNanos: UInt64
 
-    /// Sanitizing init (off hot path): exactly binCount finite 0...1 values.
-    init(left: [Float], right: [Float], timestampNanos: UInt64) {
-        self.left = Self.normalizedBins(left)
-        self.right = Self.normalizedBins(right)
-        self.timestampNanos = timestampNanos
-    }
-
     /// Fast-path init for already-valid processor output (no sanitizing copy).
     init(validatedLeft: [Float], validatedRight: [Float], timestampNanos: UInt64) {
         self.left = validatedLeft
         self.right = validatedRight
         self.timestampNanos = timestampNanos
-    }
-
-    static func normalizedBins(_ bins: [Float]) -> [Float] {
-        normalizedBins(bins, count: binCount)
     }
 
     static func normalizedBins(_ bins: [Float], count: Int, clampedTo01: Bool = true) -> [Float] {

@@ -18,22 +18,20 @@ struct WPEUserShortcutIconStoreTests {
         let store = WPEUserShortcutIconStore(device: device)
         let changes = OSAllocatedUnfairLock(initialState: 0)
         store.onChange = { changes.withLock { $0 += 1 } }
-        let authored = try Self.solidTexture(device, red: 0, green: 0, blue: 255)
-        let declarations = [0: "rj1"]
+        let slot = WPEUserImageSlot(key: "rj1", aspect: nil, pads: false)
         let icon = Self.icon(red: 255, green: 0, blue: 0)
 
         #expect(store.setIcon(icon, forKey: "rj1"))
-        let bound = try #require(store.substituting(authored, slot: 0, declarations: declarations))
-        #expect(bound !== authored)
+        let bound = try #require(store.texture(for: slot))
         #expect(bound.pixelFormat == .rgba8Unorm)
-        #expect(store.substituting(authored, slot: 1, declarations: declarations) === authored)
+        #expect(store.texture(for: WPEUserImageSlot(key: "rj2", aspect: nil, pads: false)) == nil)
 
         #expect(!store.setIcon(icon, forKey: "rj1"), "same bytes must not rebuild the texture")
-        #expect(store.substituting(authored, slot: 0, declarations: declarations) === bound)
+        #expect(store.texture(for: slot) === bound)
         #expect(changes.withLock { $0 } == 1)
 
         #expect(store.setIcon(nil, forKey: "rj1"))
-        #expect(store.substituting(authored, slot: 0, declarations: declarations) === authored)
+        #expect(store.texture(for: slot) == nil)
         #expect(changes.withLock { $0 } == 2)
         #expect(!store.setIcon(nil, forKey: "rj1"))
     }
@@ -49,7 +47,7 @@ struct WPEUserShortcutIconStoreTests {
         let image = try #require(UserShortcutIconRenderer.rasterize(source))
         let store = WPEUserShortcutIconStore(device: device)
         store.setIcon(image, forKey: "rj1")
-        let texture = try #require(store.substituting(nil, slot: 0, declarations: [0: "rj1"]))
+        let texture = try #require(store.texture(for: WPEUserImageSlot(key: "rj1", aspect: nil, pads: false)))
 
         let center = image.width / 2
         let probe = try WPEOraclePixelProbe.sample(
@@ -67,17 +65,6 @@ struct WPEUserShortcutIconStoreTests {
 
     static func icon(red: UInt8, green: UInt8, blue: UInt8) -> WPEUserShortcutIconImage {
         WPEUserShortcutIconImage(rgba: (0 ..< 4 * 4).flatMap { _ in [red, green, blue, 255] }, width: 4, height: 4)
-    }
-
-    private static func solidTexture(_ device: MTLDevice, red: UInt8, green: UInt8, blue: UInt8) throws -> MTLTexture {
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .rgba8Unorm_srgb, width: 4, height: 4, mipmapped: false
-        )
-        descriptor.usage = .shaderRead
-        let texture = try #require(device.makeTexture(descriptor: descriptor))
-        let bytes: [UInt8] = (0 ..< 4 * 4).flatMap { _ in [red, green, blue, 255] }
-        texture.replace(region: MTLRegionMake2D(0, 0, 4, 4), mipmapLevel: 0, withBytes: bytes, bytesPerRow: 4 * 4)
-        return texture
     }
 
     private static func premultipliedImage(rgba: [UInt8], edge: Int) throws -> CGImage {

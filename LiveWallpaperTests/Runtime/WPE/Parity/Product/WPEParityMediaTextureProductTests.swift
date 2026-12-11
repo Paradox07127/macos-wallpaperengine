@@ -115,9 +115,9 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
         assertPanel(pixels, width: 80, panel: 0, artwork: nil, fallback: [0, 255, 255, 255])
         assertPanel(pixels, width: 80, panel: 1, artwork: nil, fallback: [0, 0, 128, 255])
         XCTAssertEqual(surface.lastIsPaused, true)
-        let cyanTexture = try XCTUnwrap(icons.substituting(nil, slot: 0, declarations: [0: "shortcut-current"]))
+        let cyanTexture = try XCTUnwrap(icons.texture(for: WPEUserImageSlot(key: "shortcut-current", aspect: nil, pads: false)))
         XCTAssertFalse(icons.setIcon(cyan, forKey: "shortcut-current"))
-        XCTAssertTrue(icons.substituting(nil, slot: 0, declarations: [0: "shortcut-current"]) === cyanTexture)
+        XCTAssertTrue(icons.texture(for: WPEUserImageSlot(key: "shortcut-current", aspect: nil, pads: false)) === cyanTexture)
         XCTAssertEqual(surface.lastIsPaused, true, "Identical icon bytes must not cause another wake")
 
         XCTAssertTrue(icons.setIcon(magenta, forKey: "shortcut-previous"))
@@ -126,8 +126,9 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
         pixels = try readBack(XCTUnwrap(layer.lastTexture))
         assertPanel(pixels, width: 80, panel: 0, artwork: nil, fallback: [0, 255, 255, 255])
         assertPanel(pixels, width: 80, panel: 1, artwork: nil, fallback: [255, 0, 255, 255])
-        let sourceIDs = try Set([cyanTexture, XCTUnwrap(icons.substituting(nil, slot: 0,
-                                                                           declarations: [0: "shortcut-previous"]))].map(ObjectIdentifier.init))
+        let sourceIDs = try Set([cyanTexture, XCTUnwrap(icons.texture(
+            for: WPEUserImageSlot(key: "shortcut-previous", aspect: nil, pads: false)
+        ))].map(ObjectIdentifier.init))
         let boundIDs = await actor.run { actor in
             Set(actor.parityDriverForTesting?.renderer?.lastFrameDraws.compactMap {
                 $0.draw.textures["g_Texture1"].map(ObjectIdentifier.init)
@@ -152,7 +153,7 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
         pixels = try readBack(XCTUnwrap(layer.lastTexture))
         assertPanel(pixels, width: 160, panel: 0, artwork: nil, fallback: [0, 255, 255, 255])
         assertPanel(pixels, width: 160, panel: 1, artwork: nil, fallback: [255, 0, 255, 255])
-        XCTAssertTrue(icons.substituting(nil, slot: 0, declarations: [0: "shortcut-current"]) === cyanTexture)
+        XCTAssertTrue(icons.texture(for: WPEUserImageSlot(key: "shortcut-current", aspect: nil, pads: false)) === cyanTexture)
 
         XCTAssertTrue(icons.setIcon(nil, forKey: "shortcut-current"))
         try await waitUntil("Clearing an icon did not wake the parked product actor") { surface.lastIsPaused == false }

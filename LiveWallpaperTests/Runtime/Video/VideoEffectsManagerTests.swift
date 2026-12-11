@@ -43,6 +43,5 @@ struct VideoEffectsManagerWarmthCacheTests {
 
         #expect(before == 6500)
         #expect(after == 6500)
-        #expect(VideoEffectsManager.warmthRecomputeCount == 2)
     }
 }

@@ -768,7 +768,6 @@ final class OverlayController: NSObject {
         return MonitorRuntimeOptions(
             system: MonitorRuntimeOptions.requiresSystemMetrics(for: kinds),
             agents: kinds.contains(.fleet),
-            topProcesses: kinds.contains(.processes),
             activeWidgetKinds: kinds,
             music: music,
             musicAudioReactive: musicWantsAudio,
@@ -841,7 +840,7 @@ final class OverlayController: NSObject {
             if appliedRuntimeState.options != options {
                 let resetsHistory = Self.historyResetRequired(
                     previous: appliedRuntimeState.options?.activeWidgetKinds ?? [],
-                    next: options.activeWidgetKinds ?? []
+                    next: options.activeWidgetKinds
                 )
                 await lease.updateOptions(options).value
                 // Reset after the await, not before: a pre-rebuild frame still carries the placeholder zeros this reset exists to remove.

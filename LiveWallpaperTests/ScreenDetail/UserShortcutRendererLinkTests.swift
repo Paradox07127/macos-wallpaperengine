@@ -28,7 +28,7 @@ struct UserShortcutRendererLinkTests {
     }
 
     private static func hasIcon(_ icons: WPEUserShortcutIconStore, _ key: String) -> Bool {
-        icons.substituting(nil, slot: 0, declarations: [0: key]) != nil
+        icons.texture(for: WPEUserImageSlot(key: key, aspect: nil, pads: false)) != nil
     }
 
     @Test("A bound scene texture gets its decoded image, stays out of the script bridge, and clearing restores the fallback")
@@ -48,7 +48,7 @@ struct UserShortcutRendererLinkTests {
 
         link.attach(bridge, icons: icons, wallpaperID: "w1", declaredKeys: ["launch"], textureKeys: ["background"])
 
-        let texture = try #require(icons.substituting(nil, slot: 0, declarations: [0: "background"]),
+        let texture = try #require(icons.texture(for: WPEUserImageSlot(key: "background", aspect: nil, pads: false)),
                                    "a bound scene texture must replace the author's image")
         #expect(texture.width == 6 && texture.height == 3, "the image must keep its own size and orientation")
         var bytes = [UInt8](repeating: 0, count: 4)

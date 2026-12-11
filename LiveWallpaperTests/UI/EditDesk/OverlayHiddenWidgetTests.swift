@@ -47,7 +47,6 @@ struct OverlayHiddenWidgetTests {
         await controller.waitUntilRuntimeSettled()
         let options = await runtime.debugActiveOptions
         #expect(options?.activeWidgetKinds == [.cpu], "a hidden widget's kind is still sampled")
-        #expect(options?.topProcesses == false, "the hidden Processes widget still gathers the process list")
         controller.teardownAll()
         await controller.waitUntilRuntimeSettled()
         await runtime.shutdown()

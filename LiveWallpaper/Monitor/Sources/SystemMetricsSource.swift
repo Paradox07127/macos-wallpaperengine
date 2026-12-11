@@ -62,26 +62,6 @@ final class SystemMetricsSource: MonitorDataSource, Sendable {
     private let netPath = NetworkPathObserver()
 
     init(
-        includeTopProcesses: Bool = false,
-        interval: TimeInterval = 2.0,
-        gpuSampleCadence: Int = 3,
-        loadAverageSampler: @escaping @Sendable () -> [Double]? = {
-            SystemMetricsSamplers.sampleLoadAverages()
-        },
-        memoryPressureReader: any MemoryPressureReading = SystemMemoryPressureWatcher.shared
-    ) {
-        var options = Options.default
-        options.topProcesses = includeTopProcesses
-        self.options = options
-        self.interval = interval
-        self.gpuSampleCadence = gpuSampleCadence
-        self.topProcessSampleSeconds = 5.0
-        self.loadAverageSampler = loadAverageSampler
-        self.topProcessesSampler = Self.defaultTopProcessesSampler
-        pressure = memoryPressureReader
-    }
-
-    init(
         options: Options,
         interval: TimeInterval = 2.0,
         gpuSampleCadence: Int = 3,

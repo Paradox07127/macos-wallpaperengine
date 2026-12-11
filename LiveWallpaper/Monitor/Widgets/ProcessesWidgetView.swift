@@ -215,7 +215,7 @@ struct ProcessesWidgetView: View {
         _ cpuPercent: Double, maxCPU: Double, scale: Design.TypeScale,
         barWidth: CGFloat, valueWidth: CGFloat
     ) -> some View {
-        let fraction = Self.barFraction(cpuPercent, maxCPU: maxCPU)
+        let fraction = CPUWidgetView.barFraction(cpuPercent, maxCPU: maxCPU)
         return HStack(spacing: scale.caption * 0.45) {
             Capsule(style: .continuous)
                 .fill(Design.track2)
@@ -231,7 +231,7 @@ struct ProcessesWidgetView: View {
                 }
                 .frame(width: barWidth, height: max(scale.caption * 0.42, 4))
 
-            Text(verbatim: Self.cpuText(cpuPercent))
+            Text(verbatim: CPUWidgetView.cpuText(cpuPercent))
                 .font(Design.captionFont(size: scale.caption * 0.94))
                 .monospacedDigit()
                 .foregroundStyle(Design.signalAmber)
@@ -245,7 +245,7 @@ struct ProcessesWidgetView: View {
     func displayedProcesses(
         frameHeight: CGFloat, scaleHeight: CGFloat
     ) -> [MonitorProcessSample] {
-        Self.topProcesses(
+        CPUWidgetView.topCPUProcesses(
             system?.topProcesses,
             limit: rowLimit(frameHeight: frameHeight, scaleHeight: scaleHeight)
         )
@@ -256,33 +256,6 @@ struct ProcessesWidgetView: View {
     }
 
     // MARK: - Pure helpers (nonisolated for tests)
-
-    nonisolated static func topProcesses(
-        _ processes: [MonitorProcessSample]?, limit: Int
-    ) -> [MonitorProcessSample] {
-        guard let processes, !processes.isEmpty else { return [] }
-        let sorted = processes.enumerated().sorted { lhs, rhs in
-            if lhs.element.cpuPercent != rhs.element.cpuPercent {
-                return lhs.element.cpuPercent > rhs.element.cpuPercent
-            }
-            return lhs.offset < rhs.offset
-        }.map(\.element)
-        return Array(sorted.prefix(max(0, limit)))
-    }
-
-    nonisolated static func cpuText(_ cpuPercent: Double) -> String {
-        let v = cpuPercent.isFinite ? max(cpuPercent, 0) : 0
-        let tenths = (v * 10).rounded() / 10
-        if tenths < 10 {
-            return String(format: "%.1f", tenths)
-        }
-        return "\(Int(v.rounded()))"
-    }
-
-    nonisolated static func barFraction(_ cpuPercent: Double, maxCPU: Double) -> Double {
-        let denom = max(maxCPU, .ulpOfOne)
-        return min(max(cpuPercent / denom, 0), 1)
-    }
 
     nonisolated static func rowCapacity(frameHeight: CGFloat, scaleHeight: CGFloat) -> Int {
         let scale = Design.TypeScale(cellHeight: scaleHeight)

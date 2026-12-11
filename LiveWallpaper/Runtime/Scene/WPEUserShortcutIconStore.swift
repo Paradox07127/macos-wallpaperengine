@@ -150,12 +150,6 @@ final class WPEUserShortcutIconStore: @unchecked Sendable { // NSLock guards all
         return texture
     }
 
-    /// authored is returned for undeclared slots and for declared keys with no icon.
-    func substituting(_ authored: MTLTexture?, slot: Int, declarations: [Int: String]) -> MTLTexture? {
-        guard let key = declarations[slot] else { return authored }
-        return lock.withLock { icons[key]?.texture } ?? authored
-    }
-
     private static func digest(of image: WPEUserShortcutIconImage) -> String {
         var hasher = SHA256()
         withUnsafeBytes(of: Int64(image.width)) { hasher.update(bufferPointer: $0) }

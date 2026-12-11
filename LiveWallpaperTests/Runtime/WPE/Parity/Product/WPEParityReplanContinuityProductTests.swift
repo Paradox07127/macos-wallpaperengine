@@ -182,7 +182,7 @@ extension WPEParitySceneDriverTests {
         let bins = (0 ..< AudioSpectrumFrame.binCount).map { Float(($0 + index) % 16) / 16 }
         let command = try XCTUnwrap(driver.renderAndPresentFrame(
             layer: layer, timestamp: nextTimestamp(), pointer: SIMD2(0.25 + 0.05 * Double(index), 0.6),
-            audio: AudioSpectrumFrame(left: bins, right: bins.reversed(), timestampNanos: UInt64(index))
+            audio: AudioSpectrumFrame(validatedLeft: bins, validatedRight: bins.reversed(), timestampNanos: UInt64(index))
         ), "frame \(index) was not presented")
         try await settle(driver, label: "frame \(index)")
         XCTAssertEqual(command.status, .completed, "frame \(index)")

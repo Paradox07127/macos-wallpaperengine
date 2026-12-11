@@ -71,11 +71,10 @@ struct MonitorSampleDemand: Sendable, Equatable {
 struct MonitorRuntimeOptions: Sendable, Equatable {
     var system = true
     var agents = false
-    var topProcesses = false
     var claudeRoot: URL?
     var codexRoot: URL?
     /// Union of kinds across screens on this lease.
-    var activeWidgetKinds: Set<MonitorWidgetKind>?
+    var activeWidgetKinds: Set<MonitorWidgetKind> = []
     /// A Now Playing layer is visible somewhere. It is not a widget, so it
     /// cannot be read off `activeWidgetKinds`.
     var music = false
@@ -446,12 +445,9 @@ actor Runtime {
         for entry in options {
             merged.system = merged.system || entry.system
             merged.agents = merged.agents || entry.agents
-            merged.topProcesses = merged.topProcesses || entry.topProcesses
             if merged.claudeRoot == nil { merged.claudeRoot = entry.claudeRoot }
             if merged.codexRoot == nil { merged.codexRoot = entry.codexRoot }
-            if let kinds = entry.activeWidgetKinds {
-                merged.activeWidgetKinds = (merged.activeWidgetKinds ?? []).union(kinds)
-            }
+            merged.activeWidgetKinds.formUnion(entry.activeWidgetKinds)
             merged.music = merged.music || entry.music
             merged.musicAudioReactive = merged.musicAudioReactive || entry.musicAudioReactive
             if let seconds = entry.gpuSampleSeconds {
@@ -629,33 +625,21 @@ actor Runtime {
 
         var built: [any MonitorDataSource] = []
         if resolved.system {
-            if let kinds = resolved.activeWidgetKinds {
-                let baseInterval = resolved.sampleIntervalSeconds ?? 2.0
-                built.append(SystemMetricsSource(
-                    options: Self.narrowed(
-                        Self.systemOptions(for: kinds),
-                        to: resolved.sampleDemand
-                    ),
-                    interval: baseInterval,
-                    gpuSampleCadence: Self.gpuCadence(
-                        forSeconds: resolved.gpuSampleSeconds,
-                        baseInterval: baseInterval
-                    ) ?? Self.gpuCadence(
-                        forSeconds: MonitorWidgetDraft.gpuDefaultSeconds,
-                        baseInterval: baseInterval
-                    ) ?? 3
-                ))
-            } else {
-                #if MAS_BUILD
-                let includeTopProcesses = false
-                #else
-                let includeTopProcesses = resolved.topProcesses
-                #endif
-                built.append(SystemMetricsSource(
-                    includeTopProcesses: includeTopProcesses,
-                    interval: resolved.sampleIntervalSeconds ?? 2.0
-                ))
-            }
+            let baseInterval = resolved.sampleIntervalSeconds ?? 2.0
+            built.append(SystemMetricsSource(
+                options: Self.narrowed(
+                    Self.systemOptions(for: resolved.activeWidgetKinds),
+                    to: resolved.sampleDemand
+                ),
+                interval: baseInterval,
+                gpuSampleCadence: Self.gpuCadence(
+                    forSeconds: resolved.gpuSampleSeconds,
+                    baseInterval: baseInterval
+                ) ?? Self.gpuCadence(
+                    forSeconds: MonitorWidgetDraft.gpuDefaultSeconds,
+                    baseInterval: baseInterval
+                ) ?? 3
+            ))
         }
         let factories: [SourceFactory]
         if let sourceFactoriesOverride {

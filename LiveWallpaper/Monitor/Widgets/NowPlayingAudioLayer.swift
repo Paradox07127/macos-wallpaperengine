@@ -96,24 +96,16 @@ enum NowPlayingAudioLayer {
         fade <= 0.001 && silentFor >= idleSilence
     }
 
-    /// The six drive quantities: instant values hit on the frame they arrive
-    /// (punch), the `…Att` envelopes fall slowly behind them (breath).
     struct Drives: Equatable {
         var bass: Float = 0
-        var mid: Float = 0
         var treb: Float = 0
         var bassAtt: Float = 0
-        var midAtt: Float = 0
-        var trebAtt: Float = 0
 
         mutating func advance(left: [Float], right: [Float], dt: TimeInterval) {
             let instant = NowPlayingAudioLayer.instantDrives(left: left, right: right)
             bass = instant.bass
-            mid = instant.mid
             treb = instant.treb
             bassAtt = NowPlayingAudioLayer.smoothed(previous: bassAtt, target: bass, dt: dt)
-            midAtt = NowPlayingAudioLayer.smoothed(previous: midAtt, target: mid, dt: dt)
-            trebAtt = NowPlayingAudioLayer.smoothed(previous: trebAtt, target: treb, dt: dt)
         }
     }
 

@@ -345,15 +345,16 @@ struct NowPlayingArtworkFetcherTests {
             artworkURLProvider: noPlayerArtworkURL
         )
 
-        async let first = fetcher.artwork(for: spotifyState())
+        let first = Task { await fetcher.artwork(for: spotifyState()) }
         #expect(await waitUntil { counter.count("oembed") >= 1 })
-        await fetcher.cancelInFlight(except: nil)
+        first.cancel()
+        _ = await waitUntil(timeout: 0.1) { false }
 
         async let second = fetcher.artwork(for: spotifyState())
         #expect(await waitUntil { counter.count("oembed") >= 2 })
 
         await gates[0].open()
-        #expect(await first == nil)
+        #expect(await first.value == nil)
 
         async let third = fetcher.artwork(for: spotifyState())
         _ = await waitUntil(timeout: 0.1) { false } // let the merge register

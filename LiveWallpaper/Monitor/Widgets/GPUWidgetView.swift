@@ -13,11 +13,6 @@ struct GPUWidgetView: View {
 
     // MARK: - Pure logic (tested)
 
-    nonisolated static func resolvedHistoryWindowSeconds(_ raw: Double?) -> Double {
-        guard let raw, [30.0, 60.0, 120.0].contains(raw) else { return 60 }
-        return raw
-    }
-
     /// Device − Renderer difference (not measured compute), clamped ≥ 0. nil when
     /// either input is missing (the gap is undefined without both).
     nonisolated static func computePercent(device: Double?, renderer: Double?) -> Int? {
@@ -533,7 +528,7 @@ private struct GPUWidgetBody: View {
     // MARK: - Settings
 
     private var historyWindowSeconds: Double {
-        GPUWidgetView.resolvedHistoryWindowSeconds(context.placement.options["historyWindow"]?.numberValue)
+        Double(MonitorWidgetDraft.historyWindowTag(context.placement, clearValue: 60))
     }
 
     private var showLoadBreakdown: Bool {

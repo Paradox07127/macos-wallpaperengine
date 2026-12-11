@@ -67,7 +67,7 @@ struct SystemMetricsSourceTests {
     @Test("Stopping halts further updates")
     func stopHaltsUpdates() async {
         let sink = MockSink()
-        let source = SystemMetricsSource(includeTopProcesses: false, interval: 0.3)
+        let source = SystemMetricsSource(options: .default, interval: 0.3)
 
         await source.start(sink: sink)
         let deadline = Date().addingTimeInterval(2.0)

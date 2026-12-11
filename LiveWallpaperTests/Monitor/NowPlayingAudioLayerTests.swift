@@ -34,8 +34,6 @@ final class NowPlayingAudioLayerTests: XCTestCase {
         let thirty = settled(steps: 30, dt: 1.0 / 30.0)
         let sixty = settled(steps: 60, dt: 1.0 / 60.0)
         XCTAssertEqual(thirty.bassAtt, sixty.bassAtt, accuracy: 1e-4)
-        XCTAssertEqual(thirty.midAtt, sixty.midAtt, accuracy: 1e-4)
-        XCTAssertEqual(thirty.trebAtt, sixty.trebAtt, accuracy: 1e-4)
     }
 
     // MARK: Beat detection

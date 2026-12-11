@@ -237,15 +237,6 @@ extension MonitorHistorySnapshot {
         return zip(sampleTimes, series).compactMap { time, value in time >= cutoff ? value : nil }
     }
 
-    static func historyWindowSeconds(optionSeconds: Double?, fallbackSeconds: Int) -> Int {
-        guard let optionSeconds, optionSeconds.isFinite, optionSeconds > 0 else {
-            return fallbackSeconds
-        }
-        // isFinite alone does not bound the conversion: 1e300 is finite and
-        // Int(_:) traps on it. Clamp in Double space before converting.
-        return Int(min(max(optionSeconds.rounded(), 2), 86400))
-    }
-
     private static func medianStep(_ times: [Double]) -> Double? {
         guard times.count >= 2 else { return nil }
         let steps = zip(times.dropFirst(), times).compactMap { next, previous -> Double? in

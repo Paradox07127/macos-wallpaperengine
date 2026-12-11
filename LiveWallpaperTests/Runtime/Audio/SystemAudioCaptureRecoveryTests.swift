@@ -85,7 +85,7 @@ struct SystemAudioCaptureRecoveryTests {
         let broker = AudioSpectrumBroker()
         var retired: SystemAudioCaptureService? = SystemAudioCaptureService(broker: broker)
         retired?.stop()
-        broker.attachAnalyzer(SpectrumAnalyzerStub(AudioSpectrumFrame(left: [0.5], right: [0.5], timestampNanos: 3)))
+        broker.attachAnalyzer(SpectrumAnalyzerStub(AudioSpectrumFrame(validatedLeft: [0.5], validatedRight: [0.5], timestampNanos: 3)))
         retired = nil
         #expect(broker.snapshot().left[0] == 0.5)
     }

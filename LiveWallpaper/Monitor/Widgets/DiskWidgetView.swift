@@ -180,9 +180,7 @@ struct DiskWidgetView: View {
     // MARK: - Settings (placement.options; read-side only)
 
     private var chartWindowSeconds: Int {
-        MonitorHistorySnapshot.historyWindowSeconds(
-            optionSeconds: context.placement.options["historyWindow"]?.numberValue,
-            fallbackSeconds: 120)
+        MonitorWidgetDraft.historyWindowTag(context.placement, clearValue: 120)
     }
 
     /// One window for the chart and for the peak tags beside it, anchored on the

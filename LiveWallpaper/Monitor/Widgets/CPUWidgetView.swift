@@ -56,7 +56,9 @@ struct CPUWidgetView: View {
     private var showHeatmap: Bool { MonitorCPUDraft.showHeatmap(placement) }
     private var showComposition: Bool { MonitorCPUDraft.showComposition(placement) }
     private var showTrend: Bool { MonitorCPUDraft.showTrend(placement) }
-    private var historyWindow: Int { MonitorCPUDraft.historyWindow(placement) }
+    private var historyWindow: Int {
+        MonitorWidgetDraft.historyWindowTag(placement, clearValue: MonitorCPUDraft.defaultHistoryWindow(for: placement.size))
+    }
 
     private var sensorsVisible: Bool { showSensors && (cpuTempC != nil || fanRPM != nil) }
     private var tempCapsuleTemp: Double? { showSensors ? cpuTempC : nil }
@@ -216,7 +218,7 @@ struct CPUWidgetView: View {
                     ? Self.coreGroupLoads(perCore: system?.perCore, cpuInfo: system?.cpuInfo)
                     : nil
                 let procs = Self.topCPUProcesses(system?.topProcesses, limit: 4)
-                if groups != nil || procs?.isEmpty == false {
+                if groups != nil || !procs.isEmpty {
                     HStack(alignment: .top, spacing: scale.label * 0.9) {
                         if let groups {
                             VStack(alignment: .leading, spacing: scale.label * 0.4) {
@@ -225,7 +227,7 @@ struct CPUWidgetView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                         }
-                        if let procs, !procs.isEmpty {
+                        if !procs.isEmpty {
                             VStack(alignment: .leading, spacing: scale.label * 0.4) {
                                 sectionLabel("Top by CPU", scale: scale)
                                 procRows(procs, scale: scale)
@@ -670,13 +672,10 @@ private struct CPUStackChart: View {
 // MARK: - Per-widget options (read side + pure draft mutations, unit-tested)
 
 enum MonitorCPUDraft {
-    static let historyWindowKey = "historyWindow"
     static let showHeatmapKey = "showHeatmap"
     static let showCompositionKey = "showComposition"
     static let showSensorsKey = "showSensors"
     static let showTrendKey = "showTrend"
-
-    static let historyWindowChoices = [30, 60, 120]
 
     static func defaultHistoryWindow(for size: MonitorWidgetSize) -> Int {
         switch size {
@@ -684,14 +683,6 @@ enum MonitorCPUDraft {
         case .medium: return 60
         case .large: return 120
         }
-    }
-
-    static func historyWindow(_ placement: MonitorWidgetPlacement) -> Int {
-        guard let value = placement.options[historyWindowKey]?
-            .intValue(clampedTo: 0 ... Int.max) else {
-            return defaultHistoryWindow(for: placement.size)
-        }
-        return historyWindowChoices.contains(value) ? value : defaultHistoryWindow(for: placement.size)
     }
 
     static func showHeatmap(_ placement: MonitorWidgetPlacement) -> Bool {
@@ -827,8 +818,8 @@ extension CPUWidgetView {
         "\(String(localized: label, bundle: .appLanguage)) \(percent)%"
     }
 
-    nonisolated static func topCPUProcesses(_ processes: [MonitorProcessSample]?, limit: Int) -> [MonitorProcessSample]? {
-        guard let processes, !processes.isEmpty else { return nil }
+    nonisolated static func topCPUProcesses(_ processes: [MonitorProcessSample]?, limit: Int) -> [MonitorProcessSample] {
+        guard let processes else { return [] }
         let sorted = processes.enumerated().sorted { lhs, rhs in
             lhs.element.cpuPercent != rhs.element.cpuPercent
                 ? lhs.element.cpuPercent > rhs.element.cpuPercent

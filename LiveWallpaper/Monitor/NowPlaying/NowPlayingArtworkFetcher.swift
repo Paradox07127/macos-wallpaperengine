@@ -172,13 +172,6 @@ actor NowPlayingArtworkFetcher {
         return Task.isCancelled ? nil : value
     }
 
-    func cancelInFlight(except key: String?) {
-        for running in consumers.keys where running != key {
-            consumers.removeValue(forKey: running)
-        }
-        memo.cancelInFlight(except: key)
-    }
-
     private func releaseConsumer(_ consumer: UUID, for key: String) {
         guard var waiting = consumers[key], waiting.remove(consumer) != nil else { return }
         if waiting.isEmpty {

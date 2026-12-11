@@ -7,7 +7,7 @@ struct AudioSpectrumCadenceTests {
     private static let interval = AudioSpectrumProcessor.minAnalysisIntervalNanos
 
     @Test("Ring wrap-around: analysis sees the last window, in order")
-    func ringWrapAroundPreservesWindow() {
+    func ringWrapAroundPreservesWindow() throws {
         let processor = AudioSpectrumProcessor()
         // Push the write cursor to 7000 so the final 2048-sample window
         // (7000..<9048) crosses the 8192 ring boundary.
@@ -29,7 +29,8 @@ struct AudioSpectrumCadenceTests {
 
         // Oracle: the same hop (2048) and the same all-zero smoothing history.
         let oracle = AudioSpectrumProcessor()
-        let expected = oracle.process(left: window, right: window, timestampNanos: 2)
+        oracle.ingest(left: window, right: window, timestampNanos: 2)
+        let expected = try #require(oracle.analyzeIfDue(nowNanos: 1))
 
         #expect(expected.left.contains { $0 > 0 })
         #expect(wrapped?.left == expected.left)
@@ -81,22 +82,21 @@ struct AudioSpectrumCadenceTests {
     }
 
     @Test("Oversized ingest keeps only the freshest samples")
-    func oversizedIngestKeepsTail() {
+    func oversizedIngestKeepsTail() throws {
         let processor = AudioSpectrumProcessor()
         var oversized = Self.orderSensitiveSignal(count: 20_000)
         for index in (20_000 - 2048)..<20_000 {
             oversized[index] = 0
         }
-        let frame = processor.process(left: oversized, right: oversized, timestampNanos: 1)
+        processor.ingest(left: oversized, right: oversized, timestampNanos: 1)
+        let frame = try #require(processor.analyzeIfDue(nowNanos: 1))
         #expect(frame.left.allSatisfy { $0 == 0 })
 
         // Control: the loud head alone is not silent, so the zeros above prove
         // the analysis window really is the tail.
-        let control = AudioSpectrumProcessor().process(
-            left: Array(oversized[0..<2048]),
-            right: Array(oversized[0..<2048]),
-            timestampNanos: 1
-        )
+        let controlProcessor = AudioSpectrumProcessor()
+        controlProcessor.ingest(left: Array(oversized[0 ..< 2048]), right: Array(oversized[0 ..< 2048]), timestampNanos: 1)
+        let control = try #require(controlProcessor.analyzeIfDue(nowNanos: 1))
         #expect(control.left.contains { $0 > 0 })
     }
 

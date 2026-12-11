@@ -51,13 +51,13 @@ struct RuntimeTests {
         let lease = runtime.makeLeaseSlot().acquire(options: quietOptions)
 
         await lease.waitUntilSettled()
-        #expect(await runtime.debugActiveOptions?.topProcesses == false)
+        #expect(await runtime.debugActiveOptions?.activeWidgetKinds == [])
         var refreshed = quietOptions
-        refreshed.topProcesses = true
+        refreshed.activeWidgetKinds = [.processes]
         await lease.updateOptions(refreshed).value
 
         #expect(await runtime.debugActiveLeaseCount == 1)
-        #expect(await runtime.debugActiveOptions?.topProcesses == true)
+        #expect(await runtime.debugActiveOptions?.activeWidgetKinds == [.processes])
         await lease.release().value
     }
 
@@ -69,7 +69,7 @@ struct RuntimeTests {
         await older.waitUntilSettled()
 
         var currentOptions = quietOptions
-        currentOptions.topProcesses = true
+        currentOptions.activeWidgetKinds = [.processes]
         let current = slot.acquire(options: currentOptions)
         await current.waitUntilSettled()
         #expect(older.generation < current.generation)
@@ -81,7 +81,7 @@ struct RuntimeTests {
         #expect(await runtime.debugActiveLeaseCount == 1)
         #expect(await runtime.debugPausedLeaseCount == 0)
         let activeOptions = await runtime.debugActiveOptions
-        #expect(activeOptions?.topProcesses == true)
+        #expect(activeOptions?.activeWidgetKinds == [.processes])
 
         await current.release().value
         #expect(await runtime.debugLeaseBookkeepingCount == 0)
@@ -90,7 +90,7 @@ struct RuntimeTests {
     @Test("Pipeline options are the union across all live leases")
     func mergedOptionsUnion() {
         var systemOnly = MonitorRuntimeOptions(system: true)
-        systemOnly.topProcesses = true
+        systemOnly.activeWidgetKinds = [.processes]
         var agentsOnly = MonitorRuntimeOptions(system: false)
         agentsOnly.agents = true
         agentsOnly.claudeRoot = URL(fileURLWithPath: "/tmp/claude")
@@ -99,7 +99,7 @@ struct RuntimeTests {
 
         #expect(merged?.system == true)
         #expect(merged?.agents == true)
-        #expect(merged?.topProcesses == true)
+        #expect(merged?.activeWidgetKinds == [.processes])
         #expect(merged?.claudeRoot == URL(fileURLWithPath: "/tmp/claude"))
         #expect(Runtime.merged([]) == nil)
     }
@@ -139,19 +139,19 @@ struct RuntimeTests {
         var agentLease = quietOptions
         agentLease.agents = true
         var firstOptions = quietOptions
-        firstOptions.topProcesses = true
+        firstOptions.activeWidgetKinds = [.processes]
         let first = runtime.makeLeaseSlot().acquire(options: firstOptions)
         let second = runtime.makeLeaseSlot().acquire(options: agentLease)
 
         await first.waitUntilSettled()
         await second.waitUntilSettled()
         #expect(await runtime.debugActiveLeaseCount == 2)
-        #expect(await runtime.debugActiveOptions?.topProcesses == true)
+        #expect(await runtime.debugActiveOptions?.activeWidgetKinds == [.processes])
         #expect(await runtime.debugActiveOptions?.agents == true)
 
         await second.release().value
         #expect(await runtime.debugActiveLeaseCount == 1)
-        #expect(await runtime.debugActiveOptions?.topProcesses == true)
+        #expect(await runtime.debugActiveOptions?.activeWidgetKinds == [.processes])
         #expect(await runtime.debugActiveOptions?.agents == false)
         await first.release().value
         #expect(await runtime.debugActiveLeaseCount == 0)

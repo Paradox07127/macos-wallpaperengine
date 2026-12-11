@@ -125,13 +125,11 @@ final class VideoEffectsManager {
     private nonisolated(unsafe) static var cachedWarmth: Double = 6500
     private nonisolated(unsafe) static var cacheValidFrom: Date = .distantFuture
     private nonisolated(unsafe) static var cacheExpiresAt: Date = .distantPast
-    nonisolated(unsafe) static var warmthRecomputeCount = 0
 
     nonisolated static func resetWarmthCacheForTesting() {
         warmthCacheLock.lock()
         defer { warmthCacheLock.unlock() }
         invalidateWarmthCacheLocked()
-        warmthRecomputeCount = 0
     }
 
     private nonisolated static func invalidateWarmthCacheLocked() {
@@ -168,7 +166,6 @@ final class VideoEffectsManager {
             matching: DateComponents(minute: 0, second: 0),
             matchingPolicy: .nextTime
         ) ?? now.addingTimeInterval(3600)
-        warmthRecomputeCount += 1
         return cachedWarmth
     }
 

@@ -339,7 +339,7 @@ struct RuntimeLeaseChurnCharacterizationTests {
 
     private static func options(_ token: UInt64) -> MonitorRuntimeOptions {
         var options = MonitorRuntimeOptions(system: false)
-        options.topProcesses = token & 1 == 0
+        options.activeWidgetKinds = token & 1 == 0 ? [.processes] : []
         options.gpuSampleSeconds = token % 3 == 0 ? Double((token % 5) + 1) * 2 : nil
         return options
     }

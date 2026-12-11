@@ -53,8 +53,8 @@ struct AudioSpectrumBrokerTests {
                     broker.attachAnalyzer(
                         SpectrumAnalyzerStub(
                             AudioSpectrumFrame(
-                                left: [value],
-                                right: [value],
+                                validatedLeft: [value],
+                                validatedRight: [value],
                                 timestampNanos: UInt64(index)
                             )
                         )

@@ -284,10 +284,7 @@ struct MemoryWidgetView: View {
     }
 
     private var trendWindowSeconds: Int {
-        let fallback = context.placement.size == .large ? 120 : 60
-        return MonitorHistorySnapshot.historyWindowSeconds(
-            optionSeconds: context.placement.options["historyWindow"]?.numberValue,
-            fallbackSeconds: fallback)
+        MonitorWidgetDraft.historyWindowTag(context.placement, clearValue: context.placement.size == .large ? 120 : 60)
     }
 
     private var showsTopProcesses: Bool {

@@ -126,17 +126,6 @@ final class AudioSpectrumProcessor: AudioSpectrumAnalyzing, @unchecked Sendable 
         }
     }
 
-    func process(left: [Float], right: [Float], timestampNanos: UInt64) -> AudioSpectrumFrame {
-        ingest(left: left, right: right, timestampNanos: timestampNanos)
-        // Discarding the returned frame: it carries the seal's timestamp, and this seam must stamp the caller's even when an ingest with no samples sealed nothing.
-        _ = analyze()
-        return AudioSpectrumFrame(
-            validatedLeft: leftOutput,
-            validatedRight: rightOutput,
-            timestampNanos: timestampNanos
-        )
-    }
-
     func ingest(left: [Float], right: [Float], timestampNanos: UInt64) {
         exchange.publish(left: left, right: right, timestampNanos: timestampNanos)
     }
