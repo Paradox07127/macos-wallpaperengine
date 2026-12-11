@@ -208,3 +208,13 @@ final class ParityFontChainTests: XCTestCase {
         XCTAssertEqual(planner.atlases[planned.atlasKey]?.colorGroups[1]?.entry(forKey: 1)?.references, 1)
     }
 }
+
+extension WPEParityFontFace {
+    var familyName: String {
+        face.pointee.family_name.map { String(cString: $0) } ?? ""
+    }
+
+    var postScriptName: String? {
+        FT_Get_Postscript_Name(face).map { String(cString: $0) }
+    }
+}

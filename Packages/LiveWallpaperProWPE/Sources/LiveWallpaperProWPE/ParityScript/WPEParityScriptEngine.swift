@@ -38,9 +38,6 @@ public final class WPEParityScriptEngine {
 
     /// A timed-out VM is permanently disabled. The product stops this scene and keeps its last presented frame.
     public internal(set) var executionFailure: Failure?
-    public var isExecutionDisabled: Bool {
-        executionFailure != nil
-    }
 
     /// Native ISound methods; only isPlaying exposes the consumer's Bool to JavaScript.
     public enum SoundCommand: Int, Sendable {
@@ -305,7 +302,6 @@ public final class WPEParityScriptEngine {
     public internal(set) var exceptionCount = 0
     /// The first 32 exception messages.
     public internal(set) var exceptions: [String] = []
-    public internal(set) var destroyedObjectIDs: [String] = []
     public internal(set) var createdLayers: [CreatedLayer] = []
     public private(set) var started = false
     public internal(set) var audioResolutions: Set<Int> = []
@@ -365,8 +361,6 @@ public final class WPEParityScriptEngine {
     /// State object revisions, by object index, when that object's slots last matched it; -1 or absent = mirror it.
     var mirroredObjectRevisions: [Int] = []
     var flushedSlots: [Int] = []
-    /// Refresh entries the last mirror visited.
-    var mirroredEntries = 0
     var effectKeys: [WPEParitySceneState.EffectKey] = []
     var sceneBase = 0
     private var clock: Float = 0

@@ -172,9 +172,3 @@ extern "C" WPEFieldStatus wpe_field_color_companion(const WPEFieldBGRA *b,
     }
     return WPE_FIELD_OK;
 }
-
-extern "C" WPEFieldStatus wpe_field_color_companion_scale_one(const WPEFieldBGRA *b,
-                                                             const WPEFieldTransform *t,
-                                                             const WPEFieldOutput *out) {
-    return wpe_field_color_companion(b, t, 1, out);
-}

@@ -172,7 +172,6 @@ extension WPEParityScriptEngine {
                 record("destroyLayer transaction failed for \(id)")
                 return false
             }
-            destroyedObjectIDs.append(id)
             let layer = Int32(index)
             refresh.removeAll { slots[$0.slot].layer == layer }
             return true

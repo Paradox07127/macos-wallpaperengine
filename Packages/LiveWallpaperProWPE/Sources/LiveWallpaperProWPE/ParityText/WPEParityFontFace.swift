@@ -61,8 +61,6 @@ public final class WPEParityFontFace {
     }
 
     public let pointSize: Float
-    public let familyName: String
-    public let postScriptName: String?
     /// Cache key of the font file and the face index inside it.
     let source: String
     let faceIndex: Int
@@ -75,8 +73,6 @@ public final class WPEParityFontFace {
     private var layoutGlyphs: [LayoutKey: LayoutGlyph?] = [:]
     /// Renders layout made that no atlas has taken yet.
     private var unpackedBitmaps: [UInt32: WPEParityGlyphBitmap] = [:]
-    /// FT_LOAD_RENDER calls so far.
-    private(set) var renders = 0
 
     var isColorFace: Bool {
         face.pointee.face_flags & FT_Long(FT_FACE_FLAG_COLOR) != 0
@@ -115,8 +111,6 @@ public final class WPEParityFontFace {
         self.pointSize = pointSize
         face = loaded
         self.font = font
-        familyName = loaded.pointee.family_name.map { String(cString: $0) } ?? ""
-        postScriptName = FT_Get_Postscript_Name(loaded).map { String(cString: $0) }
     }
 
     deinit {
@@ -179,15 +173,6 @@ public final class WPEParityFontFace {
         }
         return WPEParityGlyphFieldProducer.produce(face: face, box: box, isColor: isColor,
                                                    captureStages: captureStages)
-    }
-
-    /// CPU preparation for an explicitly qualified scale 1/2 COLOR group, using glyphField's same loaded
-    /// slot. It does not choose the parent record's first-glyph scale, admit a material or mutate the atlas.
-    /// Other scales remain outside the consumer qualification; nil never means bitmap fallback.
-    public func colorGlyphField(_ glyph: UInt32, companionScale: Int,
-                                captureStages: Bool = false) -> WPEParityColorGlyphField? {
-        guard companionScale == 1 || companionScale == 2 else { return nil }
-        return colorGlyphField(glyph, companionScaleForBox: { _ in companionScale }, captureStages: captureStages)
     }
 
     /// The existing planner selects its parent record after this same slot's actual CBox is available.
@@ -261,7 +246,6 @@ public final class WPEParityFontFace {
     }
 
     private func renderedPixelMode(_ glyph: UInt32) -> WPEParityGlyphBitmap.PixelMode? {
-        renders += 1
         guard FT_Load_Glyph(face, glyph, FT_Int32(FT_LOAD_RENDER | FT_LOAD_COLOR)) == 0 else { return nil }
         switch UInt32(face.pointee.glyph.pointee.bitmap.pixel_mode) {
         case FT_PIXEL_MODE_GRAY.rawValue: return .gray

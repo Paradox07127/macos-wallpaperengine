@@ -66,7 +66,7 @@ final class ParityScriptExecutionLimitTests: XCTestCase {
         XCTAssertThrowsError(try engine.start(state: &state)) {
             XCTAssertEqual($0 as? WPEParityScriptEngine.Failure, .executionTimedOut(operation: .initialize, seconds: 0.1))
         }
-        XCTAssertTrue(engine.isExecutionDisabled)
+        XCTAssertNotNil(engine.executionFailure)
         engine.tick(dt: 1, state: &state)
         XCTAssertEqual(state.object("1")?.alpha, 1)
         XCTAssertEqual(engine.dispatchCount(.update), 0)
@@ -166,7 +166,6 @@ final class ParityScriptExecutionLimitTests: XCTestCase {
             } else {
                 engine.tick(dt: 1, state: &state)
             }
-            XCTAssertTrue(engine.isExecutionDisabled)
             XCTAssertNotNil(engine.executionFailure)
             engine.destroy(state: &state)
         }
@@ -178,7 +177,7 @@ final class ParityScriptExecutionLimitTests: XCTestCase {
         let poisoned = try WPEParityScriptEngine(document: document, state: previous, configuration: quick)
         try poisoned.start(state: &previous)
         poisoned.tick(dt: 1, state: &previous)
-        XCTAssertTrue(poisoned.isExecutionDisabled)
+        XCTAssertNotNil(poisoned.executionFailure)
 
         let (normalDocument, normalState, config) = try fixture("""
         export function init(v) { return 0.5; }

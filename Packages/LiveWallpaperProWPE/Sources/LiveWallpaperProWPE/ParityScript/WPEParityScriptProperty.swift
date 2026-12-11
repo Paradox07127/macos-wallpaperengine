@@ -393,25 +393,6 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
         }
     }
 
-    public func script(fromStored value: SIMD4<Float>) -> SIMD4<Float> {
-        flags.contains(.angle) && (type == .float || type == .vec3) ? value * Self.radiansToDegrees : value
-    }
-
-    /// The field's value in script units; nil while the state holds none.
-    public func read(objectID: String, effectID: String? = nil, pass: WPEParityMaterialPassKey? = nil,
-                     from state: WPEParitySceneState) -> WPEParitySceneState.ScriptValue? {
-        switch target {
-        case let .object(property):
-            state.value(property, of: objectID).map { .vector(script(fromStored: $0)) }
-        case .effectVisible:
-            effectID.flatMap { state.isEffectVisible($0, of: objectID) }.map { .vector(SIMD4($0 ? 1 : 0, 0, 0, 0)) }
-        case .constant:
-            pass.flatMap { state.constant(name, of: $0) }.map { .vector(script(fromStored: $0.value)) }
-        case .field:
-            state.scriptField(fieldName, of: objectID).map { $0.map(script(fromStored:)) }
-        }
-    }
-
     /// Owners with members of the same name (particle instance `alpha`, video `rate`) keep apart in the state.
     var fieldName: String {
         switch owner {
@@ -449,14 +430,5 @@ public enum WPEParityScriptLayerKind: Int, Sendable, CaseIterable {
             return .light
         }
         return .group
-    }
-}
-
-extension WPEParitySceneState.ScriptValue {
-    func map(_ transform: (SIMD4<Float>) -> SIMD4<Float>) -> Self {
-        switch self {
-        case let .vector(vector): .vector(transform(vector))
-        case .string, .integer: self
-        }
     }
 }

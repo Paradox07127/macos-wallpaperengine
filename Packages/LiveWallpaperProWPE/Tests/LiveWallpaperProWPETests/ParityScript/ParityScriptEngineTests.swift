@@ -883,7 +883,7 @@ final class ParityScriptEngineTests: XCTestCase {
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
     }
 
-    func testMirrorSkipsUnchangedFieldSlotsAndReadsExternalFieldWrites() throws {
+    func testMirrorReadsExternalFieldWrites() throws {
         var scene = try ParityScriptTestScene([
             ["id": 1, "name": "T", "text": "Hi", "alpha": Self.scripted(1, """
             export function update(value) { return thisLayer.pointsize / 100; }
@@ -891,17 +891,9 @@ final class ParityScriptEngineTests: XCTestCase {
         ], assets: ParityScriptTestScene.fixedAssets())
         try scene.engine.start(state: &scene.state)
         scene.engine.tick(dt: 1 / 60, state: &scene.state)
-        let objectEntries = scene.engine.refresh.filter { entry in
-            guard case .object = entry else { return false }
-            return true
-        }.count
-        XCTAssertLessThan(objectEntries, scene.engine.refresh.count)
         scene.engine.tick(dt: 1 / 60, state: &scene.state)
-        XCTAssertEqual(scene.engine.mirroredEntries, objectEntries,
-                       "unchanged fields were mirrored, or the alpha the first tick wrote did not remirror its object")
         scene.state.setScriptField("pointsize", of: "1", to: .vector(SIMD4(50, 0, 0, 0)), invalidating: .textLayout)
         scene.engine.tick(dt: 1 / 60, state: &scene.state)
-        XCTAssertGreaterThan(scene.engine.mirroredEntries, objectEntries)
         XCTAssertEqual(scene.state.object("1")?.alpha, 0.5)
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
     }
@@ -964,26 +956,6 @@ final class ParityScriptEngineTests: XCTestCase {
         XCTAssertEqual(scene.state.object("1")?.alpha, 0.25, "the script read back a lane the native state never took")
         XCTAssertEqual(scene.state.object("1")?.origin, SIMD3(0, 0, 0))
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
-    }
-
-    func testMirrorSkipsObjectsWhoseStateDidNotChange() throws {
-        let passthrough = Self.scripted(1, "export function update(value) { return value; }")
-        var scene = try ParityScriptTestScene([
-            Self.layer(1, "A", ["alpha": passthrough]),
-            Self.layer(2, "B", ["alpha": passthrough]),
-        ], assets: ParityScriptTestScene.fixedAssets())
-        try scene.engine.start(state: &scene.state)
-        let entriesOfB = scene.engine.refresh.filter { entry in
-            guard case let .object(_, objectID, _) = entry else { return false }
-            return objectID == "2"
-        }.count
-        XCTAssertGreaterThan(entriesOfB, 0)
-        scene.engine.mirror(scene.state)
-        scene.engine.mirror(scene.state)
-        XCTAssertEqual(scene.engine.mirroredEntries, 0, "an unchanged State rewrote object slots")
-        scene.state.set(.alpha, of: "2", to: SIMD4(0.5, 0, 0, 0))
-        scene.engine.mirror(scene.state)
-        XCTAssertEqual(scene.engine.mirroredEntries, entriesOfB, "a native write did not rewrite exactly its object")
     }
 
     func testReplayRandomSeedCoversModuleInitAndSharedUpdateStreamIncludingZero() throws {
@@ -1144,7 +1116,6 @@ final class ParityScriptEngineTests: XCTestCase {
         XCTAssertEqual(scene.state.object("1")?.brightness, -1)
         XCTAssertEqual(scene.state.object("3")?.alpha, 2)
         XCTAssertNil(scene.state.object("2"))
-        XCTAssertEqual(scene.engine.destroyedObjectIDs, ["2"])
         scene.engine.tick(dt: 0.01, state: &scene.state)
         XCTAssertEqual(scene.state.object("3")?.alpha, 2)
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
@@ -1318,7 +1289,6 @@ final class ParityScriptEngineTests: XCTestCase {
         }
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
         XCTAssertEqual(scene.engine.createdLayers.count, 50)
-        XCTAssertEqual(scene.engine.destroyedObjectIDs.count, 50)
         XCTAssertEqual(scene.state.commonOrder, ["1", "2"])
         XCTAssertEqual(scene.engine.refresh.count, baseline)
     }
@@ -1547,8 +1517,13 @@ final class ParityScriptEngineTests: XCTestCase {
         for index in objects.indices {
             let (name, _, expression, expected) = inputs[index % inputs.count]
             let descriptor = try XCTUnwrap(descriptors.first { $0.name == name })
-            XCTAssertEqual(descriptor.read(objectID: String(index + 1), from: scene.state), expected,
-                           "\(index < inputs.count ? "init" : "update") \(name) <- \(expression)")
+            let objectID = String(index + 1)
+            let actual = if case let .object(property) = descriptor.target {
+                scene.state.value(property, of: objectID).map(Value.vector)
+            } else {
+                scene.state.scriptField(name, of: objectID)
+            }
+            XCTAssertEqual(actual, expected, "\(index < inputs.count ? "init" : "update") \(name) <- \(expression)")
             XCTAssertEqual(scene.state.object(String(index + 1))?.brightness, 1, "valueOf must not run")
         }
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))

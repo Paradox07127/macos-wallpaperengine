@@ -62,11 +62,6 @@ WPEFieldStatus wpe_field_color_companion(const WPEFieldBGRA *bitmap,
                                         const WPEFieldTransform *transform, int32_t companion_scale,
                                         const WPEFieldOutput *output);
 
-/// Retained scale-one ABI; forwards to the same resampler with companion_scale=1.
-WPEFieldStatus wpe_field_color_companion_scale_one(const WPEFieldBGRA *bitmap,
-                                                  const WPEFieldTransform *transform,
-                                                  const WPEFieldOutput *output);
-
 #ifdef __cplusplus
 }
 #endif

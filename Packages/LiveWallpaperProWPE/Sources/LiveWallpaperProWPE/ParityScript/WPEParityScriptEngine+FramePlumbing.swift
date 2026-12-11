@@ -129,7 +129,6 @@ extension WPEParityScriptEngine {
     }
 
     func mirror(_ state: WPEParitySceneState) {
-        mirroredEntries = 0
         if mirroredMembershipGeneration != state.membershipGeneration {
             // A temporary projection of the existing wrapper slots; neither State nor Engine slots are reordered.
             let indices = Dictionary(layers.enumerated().map { ($0.element.id, $0.offset) }) { first, _ in first }
@@ -161,7 +160,6 @@ extension WPEParityScriptEngine {
             case .field: !fields
             }
             if skipped {
-                mirroredEntries += 1
                 mirror(entry, from: state)
             }
         }
@@ -169,7 +167,6 @@ extension WPEParityScriptEngine {
         // Module bodies run in the convenience init outside `run`; their unflushed writes must win over State.
         for (id, entries) in plan.objects {
             guard let index = state.index(of: id), mirroredObjectRevisions[index] != revisions[index] else { continue }
-            mirroredEntries += entries.count
             let object = state.objects[index]
             for (slot, property) in entries where dirtyFlags[slot] == 0 {
                 store(Self.value(property, of: object), at: slot)
@@ -177,14 +174,12 @@ extension WPEParityScriptEngine {
             mirroredObjectRevisions[index] = revisions[index]
         }
         if effects {
-            mirroredEntries += plan.effects.count
             for entry in plan.effects where dirtyFlags[entry.slot] == 0 {
                 mirror(entry, from: state)
             }
         }
         if constants {
             for (key, entries) in plan.constants {
-                mirroredEntries += entries.count
                 guard let pass = state.passIndex(of: key) else { continue }
                 let values = state.constants(pass: pass)
                 for (slot, name) in entries where dirtyFlags[slot] == 0 {
@@ -195,7 +190,6 @@ extension WPEParityScriptEngine {
             }
         }
         if fields {
-            mirroredEntries += plan.fields.count
             for entry in plan.fields where dirtyFlags[entry.slot] == 0 {
                 mirror(entry, from: state)
             }

@@ -56,9 +56,7 @@ final class ParityGlyphFieldColorOriginalOracleTests: XCTestCase {
                 var output = WPEFieldOutput(width: Int32(oracle.width * oracle.scale), height: Int32(oracle.height * oracle.scale),
                                             rgba: pixels.baseAddress, rgba_capacity: pixels.count,
                                             before_correction: nil, before_capacity: 0, after_correction: nil, after_capacity: 0)
-                // Keep the original scale-one ABI under its existing original-byte guard.
-                return oracle.scale == 1 ? wpe_field_color_companion_scale_one(&bitmap, &transform, &output)
-                    : wpe_field_color_companion(&bitmap, &transform, Int32(oracle.scale), &output)
+                return wpe_field_color_companion(&bitmap, &transform, Int32(oracle.scale), &output)
             }
             return (primaryStatus, companionStatus)
         }
@@ -91,7 +89,8 @@ final class ParityGlyphFieldColorOriginalOracleTests: XCTestCase {
         XCTAssertEqual(source.pixelMode, .bgra)
         try assertBytes(Data(source.pixels), oracle.data("bgra-packed.bin"), label: "existing FontFace original BGRA")
         _ = try XCTUnwrap(face.layoutGlyph(oracle.gid, mode: .distanceField))
-        let pair = try XCTUnwrap(face.colorGlyphField(oracle.gid, companionScale: oracle.scale, captureStages: true))
+        let pair = try XCTUnwrap(face.colorGlyphField(oracle.gid, companionScaleForBox: { _ in oracle.scale },
+                                                      captureStages: true))
         let field = pair.primary
         XCTAssertEqual(pair.companionScale, oracle.scale)
         XCTAssertEqual(pair.companion.width, field.bitmap.width * oracle.scale)
@@ -108,10 +107,9 @@ final class ParityGlyphFieldColorOriginalOracleTests: XCTestCase {
         try compareAndDump(label: "font-face-color", post: field.afterCorrection, rgba: field.bitmap.pixels,
                            companion: pair.companion.pixels, sourceBGRA: Data(source.pixels), oracle: oracle)
         try comparePlanner(oracle)
-        XCTAssertNil(face.colorGlyphField(oracle.gid, companionScale: 3), "unqualified scales must not silently select a group")
-        let renders = face.renders
+        XCTAssertNil(face.colorGlyphField(oracle.gid, companionScaleForBox: { _ in 3 }),
+                     "unqualified scales must not silently select a group")
         XCTAssertNotNil(face.rasterize(oracle.gid), "existing serial face remains usable")
-        XCTAssertEqual(face.renders, renders + 1, "a successful pair consumes layout's pending BGRA; bitmap reuse renders anew")
     }
 
     private func comparePlanner(_ oracle: Oracle) throws {

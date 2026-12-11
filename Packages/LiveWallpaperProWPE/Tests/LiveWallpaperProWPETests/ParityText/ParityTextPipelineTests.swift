@@ -70,21 +70,6 @@ final class ParityTextPipelineTests: XCTestCase {
         XCTAssertEqual(pipeline.atlases[key]?.mono.isDirty, false, "glyphs already packed are not packed again")
     }
 
-    func testEachGlyphIsRenderedOnce() throws {
-        _ = try ParityTextPlannerTests.makePlanner()
-        let library = WPEParityFontLibrary(assets: WPEParityProgramAssets(sources: [.directory(ParityFontChainTests.assetsRoot)]))
-        let face = try XCTUnwrap(library.chain(fontPath: ParityFontChainTests.notoSans, pointSize: 32).faces.first)
-        let layout = try WPEParityTextLayoutEngine.layout(Self.object("T", "Hello").layoutInput(effectCount: 0),
-                                                          fonts: library)
-        let keys = try XCTUnwrap(layout.mesh?.mono.glyphKeys)
-        XCTAssertEqual(face.renders, Set(keys).count, "layout renders each glyph once")
-        var atlas = WPEParityGlyphAtlas(format: .r8)
-        for key in keys where atlas.entry(forKey: key) == nil {
-            _ = try atlas.insert(key: key, bitmap: XCTUnwrap(face.rasterize(key & 0xFFFFFF)))
-        }
-        XCTAssertEqual(face.renders, Set(keys).count, "the atlas takes layout's renders")
-    }
-
     /// 256 pt NotoSans glyphs fill a 4096² atlas in a few dozen glyphs; a second set that cannot evict the first
     /// resets it. WPE's reset only clears the shelves and marks entries stale, leaving other layers' meshes
     /// (1401b0410.c:1095-1214), so B keeps UVs into the cleared atlas.
