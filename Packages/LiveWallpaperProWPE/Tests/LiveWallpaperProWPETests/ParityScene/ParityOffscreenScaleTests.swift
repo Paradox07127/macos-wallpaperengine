@@ -69,7 +69,7 @@ struct ParityOffscreenScaleTests {
         resources.first { $0.id == id }.map { SIMD2($0.width, $0.height) }
     }
 
-    @Test func tierZeroBuildsTodaysFrames() throws {
+    @Test func tierZeroMatchesTheUnsetTierAtAuthoredSizes() throws {
         var tierZero = Self.scene(tier: 1)
         tierZero.offscreenScaleTier = 0
         let fixtures = [

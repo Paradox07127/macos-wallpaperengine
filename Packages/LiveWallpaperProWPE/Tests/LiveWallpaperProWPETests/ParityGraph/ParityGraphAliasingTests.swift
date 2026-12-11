@@ -11,24 +11,24 @@ struct ParityGraphAliasingTests {
     static let covering = WPEDrawCoverage(alwaysExecutes: true, fullscreenGeometry: true, mayDiscard: false,
                                           writesEverySample: true)
 
-    @Test func emptyProofAllocatesAsToday() throws {
+    @Test func emptyProofAllocatesLikeNoProof() throws {
         let resources = [pooled("P"), pooled("C"), pooled("Q"), S.persistent("S"), S.persistent("X")]
         let operations = [
             S.bind("P"), S.draw(), S.copy("S", "C"), S.bind("Q"), S.clear("Q"), S.draw(readsDestination: true),
             S.bind("X"), S.draw(sampling: ["P", "C", "Q"]),
         ]
-        let today = try S.compile(resources, operations)
+        let unproven = try S.compile(resources, operations)
         let empty = try WPERenderGraphCompiler.compile(resources: resources, operations: operations,
                                                        discardableHistory: [], coverage: WPERenderGraphCoverageProof())
-        #expect(empty == today)
+        #expect(empty == unproven)
         S.expectPooledStorage(empty)
 
         let factsOnly = try WPERenderGraphCompiler.compile(
             resources: resources, operations: operations,
             coverage: WPERenderGraphCoverageProof(draws: [1: Self.covering])
         )
-        #expect(factsOnly.storage == today.storage)
-        #expect(factsOnly.allocationGroups == today.allocationGroups)
+        #expect(factsOnly.storage == unproven.storage)
+        #expect(factsOnly.allocationGroups == unproven.allocationGroups)
     }
 
     @Test func provenFullscreenOpaqueDrawFirstIsAliased() throws {

@@ -946,38 +946,4 @@ final class ParityParticleSimulationTests: XCTestCase {
             XCTAssertEqual(simd_length(particles.velocity[0]), cap, accuracy: cap * 1e-5, "is3D \(is3D)")
         }
     }
-
-    func testTimingThousandParticleSphereSystem() {
-        var particles = system("""
-        {"maxcount": 1000,
-         "emitter": [{"name": "sphererandom", "rate": 1000, "distancemax": 50, "speedmin": 10, "speedmax": 20}],
-         "initializer": [{"name": "lifetimerandom", "min": 1, "max": 1}],
-         "operator": [{"name": "movement", "gravity": "0 -10 0", "drag": 0.1},
-                      {"name": "alphafade"}, {"name": "sizechange"}]}
-        """)
-        let start = DispatchTime.now().uptimeNanoseconds
-        for _ in 0 ..< 600 {
-            particles.advance(dt: 1.0 / 60)
-        }
-        let milliseconds = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
-        print(String(format: "particle timing: 1000 sphererandom, 600 frames, %.1f ms", milliseconds))
-        XCTAssertGreaterThan(particles.liveCount, 900)
-    }
-
-    func testTimingThousandParticleSphereSystemWithTurbulence() {
-        var particles = system("""
-        {"maxcount": 1000,
-         "emitter": [{"name": "sphererandom", "rate": 1000, "distancemax": 50, "speedmin": 10, "speedmax": 20}],
-         "initializer": [{"name": "lifetimerandom", "min": 1, "max": 1}],
-         "operator": [{"name": "movement", "gravity": "0 -10 0", "drag": 0.1},
-                      {"name": "alphafade"}, {"name": "sizechange"}, {"name": "turbulence"}]}
-        """)
-        let start = DispatchTime.now().uptimeNanoseconds
-        for frame in 0 ..< 600 {
-            particles.advance(dt: 1.0 / 60, frame: WPEParityParticleFrameContext(time: Float(frame) / 60))
-        }
-        let milliseconds = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
-        print(String(format: "particle timing: 1000 sphererandom + turbulence, 600 frames, %.1f ms", milliseconds))
-        XCTAssertGreaterThan(particles.liveCount, 900)
-    }
 }

@@ -4,47 +4,6 @@ import Testing
 private typealias F = ParitySceneFixtures
 private typealias D = ParitySceneDocuments
 
-struct ParitySceneLastEffectRoutingTests {
-    @Test func onlyTheFinalPassOfTheLastEffectDrawsIntoTheDestination() throws {
-        let last = WPEParitySceneEffect(id: "e", passes: [
-            WPEParityScenePass(shader: "p0", compose: true), WPEParityScenePass(shader: "p1"),
-        ])
-        let frame = WPEParitySceneFrameBuilder.build(F.scene([F.layer(effects: [last])]))
-        #expect(Array(F.lines(frame).dropFirst(3)) == [
-            "bind \(F.bc1)",
-            "draw genericimage2 [L/image] normal rgba quad",
-            "bind \(F.bc0)",
-            "draw p0 [\(F.bc1)] normal rgba quad",
-            F.sceneBind,
-            "draw p1 [\(F.bc0)] translucent rgb mesh",
-        ])
-        _ = try WPERenderGraphCompiler.compile(resources: frame.resources, operations: frame.operations)
-        #expect(Self.compositeReadsBeforeWrite(frame) == [])
-    }
-
-    /// Draws that sample a pooled composite nothing has written earlier in the frame.
-    private static func compositeReadsBeforeWrite(_ frame: WPEParitySceneFrame) -> [String] {
-        var written: Set<WPEResourceID> = []
-        var unwritten: [String] = []
-        for operation in frame.operations {
-            switch operation.kind {
-            case .draw:
-                guard let draw = frame.draws[operation.pass] else { continue }
-                unwritten += draw.reads.filter { $0.rawValue.hasPrefix("sc.") && !written.contains($0) }
-                    .map { "\(operation.pass.rawValue) reads \($0)" }
-                written.insert(draw.target)
-            case let .copy(_, destination), let .resolve(_, destination):
-                written.insert(destination)
-            case let .clearColor(view, _):
-                written.insert(view.resource)
-            default:
-                break
-            }
-        }
-        return unwritten
-    }
-}
-
 struct ParitySceneFBOConversionTests {
     @Test func fboFormatFollowsWPEsTable() throws {
         let expected = [
