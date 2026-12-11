@@ -36,7 +36,7 @@ final class WPEParityResourceLedgerTests: XCTestCase {
         withExtendedLifetime(kept) {}
     }
 
-    func testPeakKeepsTheHighestSumUntilReset() {
+    func testPeakKeepsTheHighestSum() {
         let ledger = WPEParityResourceLedger()
         let old = NSObject()
         let new = NSObject()
@@ -46,10 +46,6 @@ final class WPEParityResourceLedgerTests: XCTestCase {
         ledger.record(new, .live, bytes: 80)
         ledger.record(old, .retiring, bytes: 10)
         XCTAssertEqual(ledger.totals(), .init(candidate: 0, live: 80, retiring: 10, peak: 180))
-        ledger.resetPeak()
-        XCTAssertEqual(ledger.totals().peak, 90)
-        ledger.record(new, .live, bytes: 70)
-        XCTAssertEqual(ledger.totals(), .init(candidate: 0, live: 70, retiring: 10, peak: 90))
         withExtendedLifetime((old, new)) {}
     }
 }

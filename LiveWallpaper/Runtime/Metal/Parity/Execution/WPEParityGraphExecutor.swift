@@ -26,10 +26,6 @@ final class WPEParityGraphExecutor {
 
     /// Nil while disabled: labels are constructed once, only for opt-in diagnostics.
     private let traceLabels: TraceLabels?
-    /// Copies in the last arena-admitted frame, including a committed prefix when later encoding throws.
-    /// An arena-busy request leaves these unchanged. Resolves and mip generation are not copies.
-    private(set) var copyEncoded = 0
-    private(set) var totalCopyEncoded = 0
 
     enum Submission {
         case committed(MTLCommandBuffer)
@@ -37,10 +33,6 @@ final class WPEParityGraphExecutor {
         case skipped
     }
 
-    /// The draws one draw operation encodes, in order; with none its render pass still runs its load and store actions.
-    /// `arena` is the frame's slot, for per-draw data the provider uploads itself.
-    typealias DrawProvider = (_ operation: Int, _ textures: [WPEResourceID: MTLTexture],
-                              _ arena: WPEParityFrameArena.Frame) throws -> [WPEParityDraw]
     /// Emits and encodes one draw before the next batch allocates its vertices.
     typealias DrawVisitor = (_ operation: Int, _ textures: [WPEResourceID: MTLTexture],
                              _ arena: WPEParityFrameArena.Frame,
@@ -222,17 +214,6 @@ final class WPEParityGraphExecutor {
     /// the heap event are released. `prepare` encodes ahead of the graph and runs only on a buffer that is committed.
     func encodeFrame(on queue: MTLCommandQueue, textures external: [WPEResourceID: MTLTexture],
                      prepare: (MTLCommandBuffer) throws -> Void = { _ in },
-                     clearColor: (WPEPassIdentity) -> WPEClearColor? = { _ in nil },
-                     draw: DrawProvider) throws -> Submission {
-        try encodeFrame(on: queue, textures: external, prepare: prepare, clearColor: clearColor, visit: { operation, textures, frame, emit in
-            for provided in try draw(operation, textures, frame) {
-                try emit(provided)
-            }
-        })
-    }
-
-    func encodeFrame(on queue: MTLCommandQueue, textures external: [WPEResourceID: MTLTexture],
-                     prepare: (MTLCommandBuffer) throws -> Void = { _ in },
                      shouldTransfer: (Int) -> Bool = { _ in true },
                      clearColor: (WPEPassIdentity) -> WPEClearColor? = { _ in nil },
                      visit: DrawVisitor) throws -> Submission {
@@ -245,7 +226,6 @@ final class WPEParityGraphExecutor {
             commandBuffer.label = traceLabels.commandBuffer
         }
         guard let frame = arena.beginFrame(for: commandBuffer) else { return .skipped }
-        copyEncoded = 0
         frameCount += 1
         if let heapEvent {
             commandBuffer.encodeWaitForEvent(heapEvent, value: frameCount - 1)
@@ -392,8 +372,6 @@ final class WPEParityGraphExecutor {
                 $0.copy(from: from, sourceSlice: 0, sourceLevel: 0, to: to, destinationSlice: 0, destinationLevel: 0,
                         sliceCount: 1, levelCount: from.mipmapLevelCount)
             }
-            copyEncoded += 1
-            totalCopyEncoded += 1
             return
         case let .generateMips(id):
             let mipmapped = try texture(id)

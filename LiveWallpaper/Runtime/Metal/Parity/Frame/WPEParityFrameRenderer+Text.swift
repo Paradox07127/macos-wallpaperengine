@@ -4,38 +4,6 @@ import LiveWallpaperProWPE
 import Metal
 
 extension WPEParityFrameRenderer {
-    /// Opt-in cohort event counts, not resource/byte accounting. Reasons may overlap. Preparation counts
-    /// include rejected candidates; acceptance is counted separately. No GPU or previous-renderer owner is kept.
-    struct TextReplanDiagnostics: Codable, Sendable {
-        var attemptedCohorts = 0
-        var attemptedRequests = 0
-        var unchangedCohorts = 0
-        var acceptedCohorts = 0
-        var failedCohorts = 0
-        var videoDeferredCohorts = 0
-        var changedTextObjects = 0
-        var frameRebuildCohorts = 0
-        var extentChangedCohorts = 0
-        var atlasKeyChangedCohorts = 0
-        var colorScaleChangedCohorts = 0
-        var fieldCombosChangedCohorts = 0
-        var extentOnlyCohorts = 0
-        var objectValueChangedCohorts = 0
-        var glyphLayoutChangedCohorts = 0
-        var frameLayoutReuseCohorts = 0
-        var fullLayoutCohorts = 0
-        var readinessChangedCohorts = 0
-        var effectsChangedCohorts = 0
-        var graphPreparationAttempts = 0
-        var graphReusePreparations = 0
-        var directExtentLayoutReuseCohorts = 0
-    }
-
-    /// Explicit diagnostic-host entry, called on this serial owner after load. Starts a fresh count interval.
-    func startTextReplanDiagnostics() {
-        textReplanDiagnostics = .init()
-    }
-
     static let directTextExtentReuseEnvironmentKey = "LOOMSCREEN_PARITY_REUSE_DIRECT_TEXT_EXTENTS"
 
     static func resolveDirectTextExtentReuse(explicit: Bool? = nil,
@@ -133,35 +101,6 @@ extension WPEParityFrameRenderer {
         pendingTextEffectsGeneration = nil
     }
 
-    /// Mirror the existing decision inputs only for a requested probe. The original predicates below remain
-    /// authoritative; no renderer state, atlas or planner is mutated by this classification.
-    private func recordTextReplanReasons(_ changes: [WPEParityTextRelayoutDelta.Change],
-                                         changedObjectCount: Int, requiresRebuild: Bool, keepsFrame: Bool) {
-        guard var counts = textReplanDiagnostics else { return }
-        var extent = false, atlas = false, colorScale = false, combos = false
-        var objectValue = false, glyphLayout = false
-        for change in changes {
-            extent = extent || change.previous.layout.fboSize != change.current.layout.fboSize
-            atlas = atlas || change.previous.atlasKey != change.current.atlasKey
-            colorScale = colorScale || change.previous.layout.mesh?.colorAtlasScale != change.current.layout.mesh?.colorAtlasScale
-            combos = combos || change.previous.fieldParameters?.combos != change.current.fieldParameters?.combos
-            objectValue = objectValue || change.previous.object != change.current.object
-            glyphLayout = glyphLayout || change.previous.layout != change.current.layout
-        }
-        counts.changedTextObjects += changedObjectCount
-        counts.frameRebuildCohorts += requiresRebuild ? 1 : 0
-        counts.extentChangedCohorts += extent ? 1 : 0
-        counts.atlasKeyChangedCohorts += atlas ? 1 : 0
-        counts.colorScaleChangedCohorts += colorScale ? 1 : 0
-        counts.fieldCombosChangedCohorts += combos ? 1 : 0
-        counts.extentOnlyCohorts += !requiresRebuild && extent && !atlas && !colorScale && !combos ? 1 : 0
-        counts.objectValueChangedCohorts += objectValue ? 1 : 0
-        counts.glyphLayoutChangedCohorts += glyphLayout ? 1 : 0
-        counts.frameLayoutReuseCohorts += keepsFrame ? 1 : 0
-        counts.fullLayoutCohorts += keepsFrame ? 0 : 1
-        textReplanDiagnostics = counts
-    }
-
     /// Extent is not an input to a direct glyph operation or its graph resource descriptors. Only admit
     /// an already composed scene-destination pass; a transform-only group parent is not a composite owner.
     private func canReuseDirectTextExtents(_ changes: [WPEParityTextRelayoutDelta.Change], in current: Layout) -> Bool {
@@ -206,20 +145,16 @@ extension WPEParityFrameRenderer {
     func replanRelaidTexts() throws -> Bool {
         guard !textRequests.isEmpty else { return true }
         let attemptedCount = textRequests.count
-        textReplanDiagnostics?.attemptedCohorts += 1
-        textReplanDiagnostics?.attemptedRequests += attemptedCount
         failedTextRequestCount = 0
         var completed = false
         defer {
             if !completed {
                 failedTextRequestCount = attemptedCount
-                textReplanDiagnostics?.failedCohorts += 1
             }
         }
         let pipeline = textPipeline
         let requested = try WPEParityTextFieldAdmission.requests(textRequests, texts: pipeline.texts)
         guard let prepared = try pipeline.prepareRelayouts(requested) else {
-            textReplanDiagnostics?.unchangedCohorts += 1
             consumeTextRequests(attemptedCount)
             completed = true
             return true
@@ -250,13 +185,6 @@ extension WPEParityFrameRenderer {
         let directExtentReuse = !originalKeepsFrame && reusesDirectTextExtentLayouts && !requiresRebuild
             && canReuseDirectTextExtents(prepared.delta.changes, in: current)
         let keepsFrame = originalKeepsFrame || directExtentReuse
-        if directExtentReuse {
-            textReplanDiagnostics?.directExtentLayoutReuseCohorts += 1
-        }
-        if textReplanDiagnostics != nil {
-            recordTextReplanReasons(prepared.delta.changes, changedObjectCount: prepared.changedObjectIDs.count,
-                                    requiresRebuild: requiresRebuild, keepsFrame: keepsFrame)
-        }
         var kept = current.draws
         for (index, description) in current.frames[0].draws {
             guard case let .scene(draw) = description, changed.contains(draw.objectID), kept[index] != nil else { continue }
@@ -316,17 +244,6 @@ extension WPEParityFrameRenderer {
                             skipped: layout.skipped, fade: layout.fade)
         }
         let readinessChanged = Set(layout.draws.keys) != Set(current.draws.keys)
-        if var counts = textReplanDiagnostics {
-            let effectsChanged = layout.effects != current.effects
-            counts.readinessChangedCohorts += readinessChanged ? 1 : 0
-            counts.effectsChangedCohorts += effectsChanged ? 1 : 0
-            if requiresRebuild || readinessChanged || effectsChanged {
-                counts.graphPreparationAttempts += 1
-            } else {
-                counts.graphReusePreparations += 1
-            }
-            textReplanDiagnostics = counts
-        }
         let gpu: PreparedGraphs = if requiresRebuild || readinessChanged || layout.effects != current.effects {
             try prepareGraphs(layout)
         } else {
@@ -364,7 +281,6 @@ extension WPEParityFrameRenderer {
         }
         consumeTextRequests(attemptedCount)
         completed = true
-        textReplanDiagnostics?.acceptedCohorts += 1
         repackBloom()
         return true
     }
@@ -376,7 +292,6 @@ extension WPEParityFrameRenderer {
         defer {
             if !staged {
                 failedTextRequestCount = textRequests.count
-                textReplanDiagnostics?.failedCohorts += 1
             }
         }
         var candidate = planner
@@ -393,7 +308,6 @@ extension WPEParityFrameRenderer {
         // The guard above guarantees installVideoReadyLayout only stages its private request, never graphs.
         _ = try installVideoReadyLayout(layout, planner: candidate, cachePrevious: cachePrevious)
         staged = true
-        textReplanDiagnostics?.videoDeferredCohorts += 1
     }
 }
 

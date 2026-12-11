@@ -23,7 +23,7 @@ final class WPEParityGraphExecutionTests: XCTestCase {
 
     // MARK: Tests
 
-    func testCopiesPreserveEveryMipAcrossFramesAndExposeOptInLabelsAndCounts() throws {
+    func testCopiesPreserveEveryMipAcrossFramesAndExposeOptInLabels() throws {
         let harness = try makeHarness()
         let a = WPEParitySceneResource.backbuffer
         let b = WPEParitySceneResource.fullFrameBuffer
@@ -52,8 +52,6 @@ final class WPEParityGraphExecutionTests: XCTestCase {
                         try assertPixels(readBack(harness, XCTUnwrap(targets[id]), level: level), equal: expected)
                     }
                 }
-                XCTAssertEqual(executor.copyEncoded, 4)
-                XCTAssertEqual(executor.totalCopyEncoded, (frame + 1) * 4)
             }
         }
     }
@@ -281,7 +279,7 @@ final class WPEParityGraphExecutionTests: XCTestCase {
             [[0, 255, 0, 255], [0, 0, 255, 255], [255, 0, 0, 255]],
         ] as [[[UInt8]]] {
             guard case let .committed(buffer) = try executor.encodeFrame(on: harness.queue, textures: textures,
-                                                                         draw: { _, _, _ in [] }) else {
+                                                                         visit: { _, _, _, _ in }) else {
                 return XCTFail("frame was skipped")
             }
             buffer.waitUntilCompleted()
@@ -295,7 +293,7 @@ final class WPEParityGraphExecutionTests: XCTestCase {
                                                  arena: harness.arena, pixelFormats: Self.formats)
         resumed.restoreResourceBindings(executor.resourceBindings)
         guard case let .committed(buffer) = try resumed.encodeFrame(on: harness.queue, textures: textures,
-                                                                    draw: { _, _, _ in [] }) else {
+                                                                    visit: { _, _, _, _ in }) else {
             return XCTFail("resumed frame was skipped")
         }
         buffer.waitUntilCompleted()
@@ -520,7 +518,7 @@ final class WPEParityGraphExecutionTests: XCTestCase {
         for commandBuffer in held {
             XCTAssertNotNil(harness.arena.beginFrame(for: commandBuffer))
         }
-        let skipped = try executor.encodeFrame(on: harness.queue, textures: ["P": target, "Q": partner]) { _, _, _ in
+        let skipped = try executor.encodeFrame(on: harness.queue, textures: ["P": target, "Q": partner]) { _, _, _, _ in
             throw WPEParityExecutionError.arenaExhausted
         }
         guard case .skipped = skipped else { return XCTFail("frame was committed without an arena slot") }
@@ -530,7 +528,7 @@ final class WPEParityGraphExecutionTests: XCTestCase {
         let control = try WPEParityGraphExecutor(graph: graph, device: harness.device, drawEncoder: harness.encoder,
                                                  arena: freeArena, pixelFormats: Self.formats)
         guard case let .committed(commandBuffer) = try control.encodeFrame(on: harness.queue, textures: ["P": target, "Q": partner],
-                                                                           draw: { _, _, _ in
+                                                                           visit: { _, _, _, _ in
                                                                                throw WPEParityExecutionError.arenaExhausted
                                                                            })
         else { return XCTFail("frame with a free slot was skipped") }
@@ -1048,8 +1046,8 @@ final class WPEParityGraphExecutionTests: XCTestCase {
                          draws: [Int: WPEParityDraw]) throws -> WPEParityGraphExecutor {
         let executor = try WPEParityGraphExecutor(graph: graph, device: harness.device, drawEncoder: harness.encoder,
                                                   arena: harness.arena, pixelFormats: Self.formats)
-        let submission = try executor.encodeFrame(on: harness.queue, textures: external) { operation, _, _ in
-            try [XCTUnwrap(draws[operation], "no draw for operation \(operation)")]
+        let submission = try executor.encodeFrame(on: harness.queue, textures: external) { operation, _, _, emit in
+            try emit(XCTUnwrap(draws[operation], "no draw for operation \(operation)"))
         }
         guard case let .committed(commandBuffer) = submission else {
             XCTFail("frame was skipped")

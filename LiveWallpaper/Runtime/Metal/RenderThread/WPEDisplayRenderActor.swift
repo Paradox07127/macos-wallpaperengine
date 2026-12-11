@@ -142,14 +142,6 @@ actor WPEDisplayRenderActor {
         }
     }
 
-    nonisolated func add(_ timer: Timer, forMode mode: RunLoop.Mode = .common) {
-        if let thread {
-            thread.add(timer, forMode: mode)
-        } else {
-            RunLoop.main.add(timer, forMode: mode)
-        }
-    }
-
     // MARK: - Lifecycle
 
     /// Never blocks; idempotent. The render thread exits on its own once its current pass is over.
@@ -291,11 +283,6 @@ actor WPEDisplayRenderActor {
             applyParityPacing()
         }
         replanParityIfNeeded()
-    }
-
-    /// A static scene re-presents its cached frame on a plain redraw; changed texture content needs a fresh encode.
-    func forceContentRerender() {
-        requestParityFrame()
     }
 
     func renderDisplayLinkFrame(at timestamp: Double) {

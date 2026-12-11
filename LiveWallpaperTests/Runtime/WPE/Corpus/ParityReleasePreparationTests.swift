@@ -30,7 +30,6 @@ final class ParityReleasePreparationTests: XCTestCase {
         let prewarmOnly: Bool?
         let runtimeFrames: Int?
         let runtimeWarmupFrames: Int?
-        let textReplanDiagnostics: Bool?
         let expectedDirectTextExtentReuse: Bool?
         let interleavedTextExtentRuntime: Bool?
         let interleavedStartWithOptimized: Bool?
@@ -116,7 +115,7 @@ final class ParityReleasePreparationTests: XCTestCase {
         let cache = try XCTUnwrap(driver.diagnostics?.shaderCache)
         _ = try XCTUnwrap((config.prewarmOnly == true || cache.compilations == 0) && cache.compilationFailures == 0 ? true : nil,
                           "This measurement requires a prewarmed shader cache; helpers must do no compilation")
-        return ["workshopID": id, "scenePackageSHA256": packageSHA, "reusesPreparedScene": driver.reusesPreparedScene,
+        return ["workshopID": id, "scenePackageSHA256": packageSHA,
                 "programSettings": String(describing: settings), "replayRandomSeed": config.seed, "loadElapsedSeconds": loadElapsed,
                 "loadSelfCPUSeconds": loadCPUSeconds, "replans": replans,
                 "shaderCache": ["requests": cache.requests, "memoryHits": cache.memoryHits,
@@ -230,10 +229,10 @@ final class ParityReleasePreparationTests: XCTestCase {
         let blockSize = 100
         _ = try XCTUnwrap((200 ... 6000).contains(count) && count % (blockSize * 2) == 0
             && (0 ... 6000).contains(warmup) && warmup % (blockSize * 2) == 0
-            && config.textReplanDiagnostics != false && config.prewarmOnly != true
+            && config.prewarmOnly != true
             && config.resolution.count == 2 && config.resolution.allSatisfy { (1 ... 16384).contains($0) }
             && !config.scenes.isEmpty && Set(config.scenes).count == config.scenes.count ? true : nil,
-            "Interleaving requires even bounded 100-frame rounds, diagnostics and distinct real scenes")
+            "Interleaving requires even bounded 100-frame rounds and distinct real scenes")
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let work = FileManager.default.temporaryDirectory.appending(path: "parity-release-interleaved-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: work) }
@@ -295,7 +294,6 @@ final class ParityReleasePreparationTests: XCTestCase {
         for arm in 0 ..< 2 {
             XCTAssertEqual(renderers[arm].reusesDirectTextExtentLayouts, arm == 1)
             _ = try XCTUnwrap(renderers[arm].videoSourceCount == 0 ? true : nil, "No actual decoder in this benchmark")
-            renderers[arm].startTextReplanDiagnostics()
         }
         let input = WPEParityFrameInput(cursor: SIMD2(Float(config.resolution[0]) * 0.5, Float(config.resolution[1]) * 0.5),
                                         date: Date(timeIntervalSince1970: 1_700_000_000))
@@ -311,11 +309,6 @@ final class ParityReleasePreparationTests: XCTestCase {
                 thermal.insert(Self.thermalState())
             }
         }
-        func textSnapshot(_ renderer: WPEParityFrameRenderer) throws -> Any {
-            let value = try XCTUnwrap(renderer.textReplanDiagnostics, "Both arms require actual text diagnostics")
-            return try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
-        }
-        let beforeText = try renderers.map(textSnapshot)
         let beforePixels = try renderers.map { try Self.backbufferHash($0.backbuffer, device: device) }
         _ = try XCTUnwrap(beforePixels[0] == beforePixels[1] ? true : nil, "Warmup arm pixels must match before timing")
         let dropped = renderers.map(\.droppedParticleBatches)
@@ -348,14 +341,11 @@ final class ParityReleasePreparationTests: XCTestCase {
             }
         }
         let afterMemory = try Self.memorySnapshot(device)
-        let afterText = try renderers.map(textSnapshot)
         let afterPixels = try renderers.map { try Self.backbufferHash($0.backbuffer, device: device) }
         _ = try XCTUnwrap(afterPixels[0] == afterPixels[1] ? true : nil, "Final interleaved arm pixels must match")
         let draws = samples.map { $0.map(\.draws) }
         _ = try XCTUnwrap(draws[0] == draws[1] && draws[0].reduce(0, +) > 0 ? true : nil,
                           "Every frame's actual draw count must match")
-        _ = try XCTUnwrap(samples[0].map(\.copyEncoded) == samples[1].map(\.copyEncoded) ? true : nil,
-                          "Every frame's actual copy count must match")
         var arms: [[String: Any]] = []
         for arm in 0 ..< 2 {
             let renderer = renderers[arm]
@@ -374,10 +364,8 @@ final class ParityReleasePreparationTests: XCTestCase {
                 "sceneCommandBufferGPUSeconds": Self.distribution(samples[arm].map(\.gpu)),
                 "frameEncodeSelfCPUSeconds": samples[arm].map(\.encodeCPU), "frameEncodeWallSeconds": samples[arm].map(\.encodeWall),
                 "frameCommandBufferGPUSeconds": samples[arm].map(\.gpu), "frameDrawCounts": draws[arm],
-                "frameCopyCounts": samples[arm].map(\.copyEncoded), "copyEncoded": samples[arm].reduce(0) { $0 + $1.copyEncoded },
                 "encodedDrawSequenceSHA256": SHA256.hash(data: drawBytes).map { String(format: "%02x", $0) }.joined(),
                 "warmupBackbufferSHA256": beforePixels[arm], "finalBackbufferSHA256": afterPixels[arm],
-                "textReplanDiagnosticsBefore": beforeText[arm], "textReplanDiagnosticsAfter": afterText[arm],
                 "shaderCache": ["requests": shader.requests, "diskHits": shader.diskHits, "memoryHits": shader.memoryHits,
                                 "compilations": shader.compilations, "compilationFailures": shader.compilationFailures],
             ])
@@ -401,7 +389,6 @@ final class ParityReleasePreparationTests: XCTestCase {
         let encodeCPU: Double
         let gpu: Double
         let draws: Int
-        let copyEncoded: Int
     }
 
     private func runtime(id: String, config: Config, count: Int, warmup: Int, device: MTLDevice,
@@ -421,9 +408,6 @@ final class ParityReleasePreparationTests: XCTestCase {
             XCTAssertEqual(renderer.reusesDirectTextExtentLayouts, expected,
                            "The measured renderer must use the requested extent-layout arm")
         }
-        if config.textReplanDiagnostics == true {
-            renderer.startTextReplanDiagnostics()
-        }
         _ = try XCTUnwrap(renderer.videoSourceCount == 0 ? true : nil,
                           "Release fixed-frame comparison rejects actual video owners; use the separate Debug frozen-video capture")
         let input = WPEParityFrameInput(cursor: SIMD2(Float(renderer.backbuffer.width) * 0.5,
@@ -436,20 +420,8 @@ final class ParityReleasePreparationTests: XCTestCase {
         }
         let droppedBefore = renderer.droppedParticleBatches
         let beforeHash = try Self.backbufferHash(renderer.backbuffer, device: device)
-        let atlasBefore: Any = if config.textReplanDiagnostics == true {
-            Self.textAtlasCPUSnapshot(renderer)
-        } else {
-            NSNull()
-        }
+        let atlasBefore = Self.textAtlasCPUSnapshot(renderer)
         let beforeMemory = try Self.memorySnapshot(device)
-        let textBefore: Any = if let diagnostics = renderer.textReplanDiagnostics {
-            try JSONSerialization.jsonObject(with: JSONEncoder().encode(diagnostics))
-        } else {
-            NSNull()
-        }
-        if config.textReplanDiagnostics == true {
-            _ = try XCTUnwrap(renderer.textReplanDiagnostics, "Requested text replan diagnostics must be available")
-        }
         var samples: [FrameSample] = []
         samples.reserveCapacity(count)
         let cpuBefore = try Self.cpuSeconds()
@@ -461,16 +433,7 @@ final class ParityReleasePreparationTests: XCTestCase {
         let wall = ProcessInfo.processInfo.systemUptime - wallBefore
         let cpu = try Self.cpuSeconds() - cpuBefore
         let afterMemory = try Self.memorySnapshot(device)
-        let atlasAfter: Any = if config.textReplanDiagnostics == true {
-            Self.textAtlasCPUSnapshot(renderer)
-        } else {
-            NSNull()
-        }
-        let textAfter: Any = if let diagnostics = renderer.textReplanDiagnostics {
-            try JSONSerialization.jsonObject(with: JSONEncoder().encode(diagnostics))
-        } else {
-            NSNull()
-        }
+        let atlasAfter = Self.textAtlasCPUSnapshot(renderer)
         let afterHash = try Self.backbufferHash(renderer.backbuffer, device: device)
         thermal.insert(Self.thermalState())
         _ = try XCTUnwrap(renderer.droppedParticleBatches == droppedBefore ? true : nil, "No particle batches may be dropped")
@@ -492,10 +455,8 @@ final class ParityReleasePreparationTests: XCTestCase {
             "sceneCommandBufferGPUSeconds": Self.distribution(samples.map(\.gpu)),
             "encodedDrawCounts": Self.distribution(draws.map(Double.init)),
             "encodedDrawSequenceSHA256": SHA256.hash(data: drawBytes).map { String(format: "%02x", $0) }.joined(),
-            "copyEncoded": samples.reduce(0) { $0 + $1.copyEncoded },
-            "reusesPreparedScene": driver.reusesPreparedScene, "thermalStates": thermal.sorted(),
+            "thermalStates": thermal.sorted(),
             "reusesDirectTextExtentLayouts": renderer.reusesDirectTextExtentLayouts,
-            "textReplanDiagnosticsBefore": textBefore, "textReplanDiagnosticsAfter": textAfter,
             "cpuAtlasCacheAfterWarmup": atlasBefore, "cpuAtlasCacheAfterMeasuredFrames": atlasAfter,
             "memoryBefore": beforeMemory, "memoryAfter": afterMemory,
             "backbufferSize": [renderer.backbuffer.width, renderer.backbuffer.height],
@@ -523,9 +484,8 @@ final class ParityReleasePreparationTests: XCTestCase {
                 && command.gpuEndTime > command.gpuStartTime ? true : nil, "Actual scene GPU timing must be available")
             _ = try XCTUnwrap(renderer.videoSourceCount == 0 && renderer.skipped.isEmpty ? true : nil,
                               "No video source or skipped draw may enter this controlled comparison")
-            let copies = try XCTUnwrap(renderer.lastFrameCopyCount)
             return FrameSample(encodeWall: encodeWall, encodeCPU: encodeCPU, gpu: command.gpuEndTime - command.gpuStartTime,
-                               draws: renderer.lastFrameDrawCount, copyEncoded: copies)
+                               draws: renderer.lastFrameDrawCount)
         }
     }
 

@@ -322,29 +322,6 @@ struct WPEDisplayRenderActorTests {
         #expect(second)
         #expect(lifecycle.latestGeneration == 2)
     }
-
-    @Test("a run-loop callback drives renderFrame on the render thread (link stand-in)")
-    func linkCallbackDrivesFrameOnRenderThread() async {
-        let actor = WPEDisplayRenderActor(label: "test.link.callback", backing: .renderThread)
-
-        let onThread = Counter()
-        let done = Counter()
-        let timer = Timer(timeInterval: 0.01, repeats: false) { _ in
-            actor.assumeIsolatedOnRenderThread { iso in
-                if iso.isOnRenderThread {
-                    onThread.increment()
-                }
-                iso.renderFrame()
-            }
-            done.increment()
-        }
-        actor.add(timer)
-
-        let completed = await eventually { done.count == 1 }
-        #expect(completed)
-        #expect(onThread.count == 1)
-        #expect(await actor.shutdown())
-    }
     #endif
 }
 

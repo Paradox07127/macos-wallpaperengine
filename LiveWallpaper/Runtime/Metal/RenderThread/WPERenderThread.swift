@@ -318,11 +318,6 @@ final class WPERenderThread: @unchecked Sendable {
 
     // MARK: - Run-loop attachment
 
-    func add(_ timer: Timer, forMode mode: RunLoop.Mode = .common) {
-        nsRunLoop.add(timer, forMode: mode)
-        CFRunLoopWakeUp(cfRunLoop)
-    }
-
     func add(_ displayLink: CADisplayLink, forMode mode: RunLoop.Mode = .common) {
         displayLink.add(to: nsRunLoop, forMode: mode)
         CFRunLoopWakeUp(cfRunLoop)

@@ -268,7 +268,6 @@ final class WPEParitySceneDriver {
         }
     }
 
-    let reusesPreparedScene: Bool
     private var plannedTarget: RenderTarget?
     /// The target the last re-plan of this load failed to build; not retried until the target changes.
     private var failedReplanTarget: RenderTarget?
@@ -438,28 +437,8 @@ final class WPEParitySceneDriver {
     struct ForcedReplanFailure: Error {}
     #endif
 
-    /// Process-scoped rollback: the app and wallpaper extension each read their own appScoped defaults domain.
-    static let preparedSceneReuseDefaultsKey = "loomscreen.wallpapers.parityReusePreparedScene.v1"
-    static let preparedSceneReuseEnvironmentKey = "LOOMSCREEN_PARITY_REUSE_PREPARED_SCENE"
-
-    static func resolvePreparedSceneReuse(defaults: UserDefaults = .appScoped(),
-                                          environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
-        if let value = environment[preparedSceneReuseEnvironmentKey]?.lowercased() {
-            if ["1", "true"].contains(value) {
-                return true
-            }
-            if ["0", "false"].contains(value) {
-                return false
-            }
-        }
-        guard let number = defaults.object(forKey: preparedSceneReuseDefaultsKey) as? NSNumber,
-              CFGetTypeID(number) == CFBooleanGetTypeID() else { return true }
-        return number.boolValue
-    }
-
-    init(device: MTLDevice, reusePreparedScene: Bool? = nil) throws {
+    init(device: MTLDevice) throws {
         self.device = device
-        reusesPreparedScene = reusePreparedScene ?? Self.resolvePreparedSceneReuse()
         executor = try WPEMetalPresenter(device: device)
     }
 
@@ -588,7 +567,7 @@ final class WPEParitySceneDriver {
             shaderErrorSummary = (shaderErrors.count, shaderErrors)
             shaderRequiresAudio = Self.readsAudio(plan)
             planSource = PlanSource(document: document, scene: plan.scene,
-                                    preparedScene: reusesPreparedScene ? plan.scene : nil,
+                                    preparedScene: plan.scene,
                                     assets: assets, settings: settings,
                                     shaders: shaders, workshopID: workshopID, sceneSize: sceneSize,
                                     pixelFormat: pixelFormat, renderScale: renderScale, textureCompression: textureCompression)
@@ -708,7 +687,7 @@ final class WPEParitySceneDriver {
                 #endif
                 let plan = try await Self.makePlan(document: planSource.document, assets: planSource.assets,
                                                    settings: planSource.settings, target: target,
-                                                   preparedScene: reusesPreparedScene ? planSource.preparedScene : nil)
+                                                   preparedScene: planSource.preparedScene)
                 let renderer = try await WPEParityFrameRenderer(
                     plan: plan, device: device, queue: executor.commandQueue, shaders: planSource.shaders,
                     workshopID: planSource.workshopID, continuing: previous,
@@ -728,9 +707,7 @@ final class WPEParitySceneDriver {
                 self.renderer = renderer
                 recordResources(renderer, .live)
                 cadenceSubmissions?.rendererRevision += 1
-                if reusesPreparedScene {
-                    self.planSource?.preparedScene = plan.scene
-                }
+                self.planSource?.preparedScene = plan.scene
                 plannedTarget = target
                 failedReplanTarget = nil
                 adoptUpscalePlan(selection.upscale)
@@ -1520,7 +1497,6 @@ final class WPEParityResourceLedger: Sendable {
         case candidate, live, retiring
     }
 
-    /// Bytes per state; `peak` is the highest three-state sum since the last `resetPeak()`.
     struct Totals: Equatable {
         let candidate, live, retiring, peak: Int
     }
@@ -1593,16 +1569,6 @@ final class WPEParityResourceLedger: Sendable {
         }
         log(lines)
         return totals
-    }
-
-    func resetPeak() {
-        let lines = book.withLockUnchecked { book -> [String] in
-            let lines = book.purgeReleased()
-            book.peak = 0
-            book.updatePeak()
-            return lines
-        }
-        log(lines)
     }
 
     private func log(_ lines: [String]) {

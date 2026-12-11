@@ -1189,14 +1189,12 @@ final class WPEParityTextDrawTests: XCTestCase {
                     XCTAssertTrue(stride(from: 0, to: pixels.count, by: 4).contains { pixels[$0 + 2] > pixels[$0] },
                                   "The resolved pixels must include the blue model")
                 }
-                fixture.renderer.startTextReplanDiagnostics()
             }
             let initial = try readBack(fast.renderer.backbuffer, fast)
             XCTAssertEqual(initial, try readBack(slow.renderer.backbuffer, slow))
             XCTAssertTrue(stride(from: 0, to: initial.count, by: 4).contains { initial[$0] > 0 })
             for caption in ["Hello", "WWW", "Hi"] {
                 let previous = try XCTUnwrap(fast.renderer.texts[Self.textID]).layout.fboSize
-                let reused = try XCTUnwrap(fast.renderer.textReplanDiagnostics).directExtentLayoutReuseCohorts
                 for fixture in [slow, fast] {
                     fixture.renderer.instance.state.setScriptField("text", of: Self.textID, to: .string(caption), invalidating: .textLayout)
                     try await encode(fixture.renderer, label: "direct extent \(caption)", input: fixedInput)
@@ -1205,8 +1203,6 @@ final class WPEParityTextDrawTests: XCTestCase {
                 }
                 let text = try XCTUnwrap(fast.renderer.texts[Self.textID])
                 XCTAssertNotEqual(text.layout.fboSize, previous, "Must exercise an actual extent change")
-                XCTAssertEqual(fast.renderer.textReplanDiagnostics?.directExtentLayoutReuseCohorts, reused + 1)
-                XCTAssertEqual(slow.renderer.textReplanDiagnostics?.directExtentLayoutReuseCohorts, 0)
                 XCTAssertEqual(try readBack(fast.renderer.backbuffer, fast), try readBack(slow.renderer.backbuffer, slow))
                 let operation = try XCTUnwrap(fast.renderer.frames[0].draws.first { _, draw in
                     guard case let .scene(draw) = draw else { return false }
@@ -1241,7 +1237,6 @@ final class WPEParityTextDrawTests: XCTestCase {
             enum Injected: Error { case beforeAccept }
             let before = fast.renderer.textPreparationState
             let beforePixels = try readBack(fast.renderer.backbuffer, fast)
-            let accepted = try XCTUnwrap(fast.renderer.textReplanDiagnostics).acceptedCohorts
             fast.renderer.textPreparationCheckpoint = { _ in throw Injected.beforeAccept }
             for fixture in [slow, fast] {
                 fixture.renderer.instance.state.setScriptField("text", of: Self.textID, to: .string("MMMM"), invalidating: .textLayout)
@@ -1255,19 +1250,15 @@ final class WPEParityTextDrawTests: XCTestCase {
             XCTAssertEqual(rejected.atlases.textures.mapValues(ObjectIdentifier.init), before.atlases.textures.mapValues(ObjectIdentifier.init))
             XCTAssertEqual(textGeometryIdentities(rejected), textGeometryIdentities(before))
             XCTAssertEqual(try readBack(fast.renderer.backbuffer, fast), beforePixels)
-            XCTAssertEqual(fast.renderer.textReplanDiagnostics?.acceptedCohorts, accepted)
-            XCTAssertEqual(fast.renderer.textReplanDiagnostics?.failedCohorts, 1)
             fast.renderer.textPreparationCheckpoint = nil
             try await encode(slow.renderer, label: "reference after failed candidate", input: fixedInput)
             try await encode(fast.renderer, label: "retry direct extent", input: fixedInput)
-            XCTAssertEqual(fast.renderer.textReplanDiagnostics?.acceptedCohorts, accepted + 1)
             XCTAssertEqual(fast.renderer.textPreparationState.pendingRequests, 0)
             XCTAssertEqual(try readBack(fast.renderer.backbuffer, fast), try readBack(slow.renderer.backbuffer, slow))
             try assertFullTextReference(fast)
             try assertSamplesAndResolve(fast, samples: samples)
             try assertSamplesAndResolve(slow, samples: samples)
             if parented {
-                let reused = try XCTUnwrap(fast.renderer.textReplanDiagnostics).directExtentLayoutReuseCohorts
                 for fixture in [slow, fast] {
                     XCTAssertTrue(fixture.renderer.instance.state.setParent(Self.textID, to: nil))
                     fixture.renderer.instance.state.setScriptField("text", of: Self.textID, to: .string("Hello"), invalidating: .textLayout)
@@ -1275,7 +1266,6 @@ final class WPEParityTextDrawTests: XCTestCase {
                     try assertFullTextReference(fixture)
                     try assertSamplesAndResolve(fixture, samples: samples)
                 }
-                XCTAssertEqual(fast.renderer.textReplanDiagnostics?.directExtentLayoutReuseCohorts, reused)
                 XCTAssertEqual(try readBack(fast.renderer.backbuffer, fast), try readBack(slow.renderer.backbuffer, slow))
             }
         }
@@ -1295,7 +1285,6 @@ final class WPEParityTextDrawTests: XCTestCase {
             }
             for fixture in [slow, fast] {
                 try await encode(fixture.renderer, label: "extent fallback initial", input: fixedInput)
-                fixture.renderer.startTextReplanDiagnostics()
             }
             for caption in ["Hello", "", "Hi"] {
                 for fixture in [slow, fast] {
@@ -1303,19 +1292,14 @@ final class WPEParityTextDrawTests: XCTestCase {
                     try await encode(fixture.renderer, label: "extent fallback \(caption.debugDescription)", input: fixedInput)
                     try assertFullTextReference(fixture)
                 }
-                XCTAssertEqual(fast.renderer.textReplanDiagnostics?.directExtentLayoutReuseCohorts, 0)
                 XCTAssertEqual(try readBack(fast.renderer.backbuffer, fast), try readBack(slow.renderer.backbuffer, slow))
                 XCTAssertTrue(fast.renderer.skipped.isEmpty)
             }
-            XCTAssertGreaterThan(try XCTUnwrap(fast.renderer.textReplanDiagnostics).fullLayoutCohorts, 0)
         }
         let direct = try await makeSyntheticRenderer(effect: false, reuseDirectTextExtents: true)
         try await encode(direct.renderer, label: "empty direct initial", input: fixedInput)
-        direct.renderer.startTextReplanDiagnostics()
         direct.renderer.instance.state.setScriptField("text", of: Self.textID, to: .string(""), invalidating: .textLayout)
         try await encode(direct.renderer, label: "empty direct slow control", input: fixedInput)
-        XCTAssertEqual(direct.renderer.textReplanDiagnostics?.directExtentLayoutReuseCohorts, 0)
-        XCTAssertEqual(direct.renderer.textReplanDiagnostics?.frameRebuildCohorts, 1)
         try assertFullTextReference(direct)
     }
 

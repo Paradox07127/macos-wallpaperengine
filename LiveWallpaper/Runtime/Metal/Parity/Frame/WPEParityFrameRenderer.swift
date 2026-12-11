@@ -256,13 +256,6 @@ final class WPEParityFrameRenderer {
         videos.sourceCount
     }
 
-    /// Counts from the last selected executor; skipped submissions must not be treated as measured work.
-    var lastFrameCopyCount: Int? {
-        guard instance.frameIndex > 0, !graphs.executors.isEmpty else { return nil }
-        let executor = graphs.executors[(instance.frameIndex - 1) % graphs.executors.count]
-        return executor.copyEncoded
-    }
-
     /// The draw operations the last frame encoded, in encode order.
     private var lastFrameOperations: [Int] = []
     var lastFrameDrawCount: Int {
@@ -630,9 +623,6 @@ final class WPEParityFrameRenderer {
         },
         atlases: planner.textAtlases.atlases
     )
-    /// nil is the normal product path. Explicit diagnostic hosts start a count interval after load.
-    var textReplanDiagnostics: TextReplanDiagnostics?
-
     /// CPU frame-layout reuse for admitted direct glyph extent changes. Resolved once at construction.
     let reusesDirectTextExtentLayouts: Bool
 

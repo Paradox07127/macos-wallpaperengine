@@ -647,7 +647,6 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
             let initialInk = textWitnessColumns(initial)
             XCTAssertFalse(initialInk.isEmpty, "The original font must actually draw before activation")
             XCTAssertEqual(renderer.videoSourceCount, 0)
-            renderer.startTextReplanDiagnostics()
 
             // Both canonical mutations reach applyScriptText/selectGraphs in the very same render tick.
             XCTAssertTrue(renderer.instance.state.setEffect("10", of: "1", visible: true))
@@ -685,10 +684,6 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
             }
             XCTAssertGreaterThan(decodedGrayValues.count, 1, "Real admitted H264 frames must change at the effect pixel")
             XCTAssertEqual(renderer.videoSourceCount, 1, "The same stream must not create duplicate owners")
-            if reuse == false {
-                XCTAssertGreaterThan(try XCTUnwrap(renderer.textReplanDiagnostics).fullLayoutCohorts, 0,
-                                     "The explicit-off arm must exercise a genuine full-layout cohort")
-            }
             XCTAssertNil(driver.runtimeFailure)
         }
     }
@@ -802,7 +797,6 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
         XCTAssertEqual(initial, 0)
         let changed = await actor.run { actor in
             let changed = actor.parityDriverForTesting?.renderer?.instance.state.setEffect("10", of: "1", visible: true)
-            actor.forceContentRerender()
             return changed
         }
         XCTAssertEqual(changed, true)
