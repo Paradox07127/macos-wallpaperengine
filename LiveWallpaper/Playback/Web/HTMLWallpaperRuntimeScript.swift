@@ -336,7 +336,6 @@ enum HTMLWallpaperRuntimeScript {
                     try {
                         var gain = ctx.createGain();
                         gain.gain.value = effectiveLevel();
-                        gain.__lwMasterGainNode__ = true;
                         connectMasterGain(gain, realDestination);
                         ctx.__lwGainNode__ = gain;
                     } catch (e) {
@@ -770,13 +769,10 @@ enum HTMLWallpaperRuntimeScript {
 
     /// Host backing scale on `window` — do not override `devicePixelRatio`
     /// (spine-player/PIXI size from clientWidth×DPR and would mis-frame).
-    static func physicalPixelState(enabled: Bool, backingScale: CGFloat) -> String {
-        let scale = max(Double(backingScale), 1.0)
-        let scaleLiteral = String(format: "%.6f", locale: Locale(identifier: "en_US_POSIX"), scale)
-        return """
+    static func physicalPixelState(backingScale: CGFloat) -> String {
+        """
         (function () {
-            window.__liveWallpaperNativeDevicePixelRatio = \(scaleLiteral);
-            window.__liveWallpaperPhysicalPixelLayout = \(enabled ? "true" : "false");
+            window.__liveWallpaperNativeDevicePixelRatio = \(jsNumber(max(Double(backingScale), 1.0)));
         })();
         """
     }
@@ -990,7 +986,6 @@ enum HTMLWallpaperRuntimeScript {
 
                 var NativeWorker = window.Worker;
                 if (typeof NativeWorker !== 'function' || NativeWorker.__lwWorkerWrapped__) return;
-                // Registration used to be opt-in, so a page that never called the hook would keep its workers running through every suspend.
                 function LWManagedWorker(scriptURL, options) {
                     var worker = new NativeWorker(scriptURL, options);
                     trackWorker(worker);

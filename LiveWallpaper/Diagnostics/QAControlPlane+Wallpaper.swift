@@ -179,7 +179,7 @@ extension QAControlPlane {
                 let speed = try Self.number(value, key)
                 pending.append((key, { manager.updatePlaybackSpeed(speed, for: screen) }))
             case "muted":
-                let muted = try Self.boolean(value, key)
+                let muted = try QALibraryCatalog.boolean(value, key: key)
                 pending.append((key, { manager.updateMuted(muted, for: screen) }))
             case "videoVolume":
                 let volume = try Self.number(value, key)
@@ -212,7 +212,7 @@ extension QAControlPlane {
                 pending.append((key, { manager.updateFrameRateLimit(limit, for: screen) }))
             case "sceneSpanEnabled":
                 #if !LITE_BUILD
-                let enabled = try Self.boolean(value, key)
+                let enabled = try QALibraryCatalog.boolean(value, key: key)
                 guard let configuration = manager.getConfiguration(for: screen),
                       case let .scene(descriptor) = configuration.activeWallpaper else {
                     throw QAError.message("Scene span requires a scene wallpaper")
@@ -228,10 +228,10 @@ extension QAControlPlane {
                 throw QAError.message("Scene span requires Loomscreen Pro")
                 #endif
             case "sceneMouseInteractionEnabled":
-                let enabled = try Self.boolean(value, key)
+                let enabled = try QALibraryCatalog.boolean(value, key: key)
                 pending.append((key, { manager.updateSceneMouseInteraction(enabled, for: screen) }))
             case "sceneClickCaptureEnabled":
-                let enabled = try Self.boolean(value, key)
+                let enabled = try QALibraryCatalog.boolean(value, key: key)
                 pending.append((key, { manager.updateSceneClickCapture(enabled, for: screen) }))
             default:
                 throw QAError.message("Not writable: \(key)")
@@ -269,13 +269,6 @@ extension QAControlPlane {
 
     private func configuration(for screen: Screen) -> ScreenConfiguration? {
         SettingsManager.shared.getConfiguration(for: screen.id)
-    }
-
-    private static func boolean(_ value: Any, _ key: String) throws -> Bool {
-        guard CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID(), let flag = value as? Bool else {
-            throw QAError.message("Rejected \(key): expected a boolean")
-        }
-        return flag
     }
 
     private static func number(_ value: Any, _ key: String) throws -> Double {

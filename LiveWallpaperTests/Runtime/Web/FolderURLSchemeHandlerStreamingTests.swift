@@ -46,6 +46,56 @@ struct FolderURLSchemeHandlerStreamingTests {
         try expectStreamed(task, range: range)
     }
 
+    @Test("A missing Ogg-family loose file is answered by its mp3 sibling; other extensions are not", arguments: ["ogg", "OGA", "opus", "wav"])
+    func looseOggFallback(requestedExtension: String) async throws {
+        let folder = try makeTemporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let mp3 = Data("mp3 sibling".utf8)
+        try mp3.write(to: folder.appendingPathComponent("clip.mp3"))
+
+        let handler = FolderURLSchemeHandler()
+        handler.folderURL = folder
+        let task = try await serve(handler, range: nil, path: "clip.\(requestedExtension)")
+
+        try expectOggFallback(task, requestedExtension: requestedExtension, served: mp3)
+    }
+
+    @Test("A missing Ogg-family package entry is answered by its mp3 sibling; other extensions are not", arguments: ["ogg", "OGA", "opus", "wav"])
+    func packageOggFallback(requestedExtension: String) async throws {
+        let folder = try makeTemporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let mp3 = Data("mp3 sibling".utf8)
+        let pkgURL = folder.appendingPathComponent("scene.pkg")
+        try FolderURLSchemeHandlerIsolationTests.makePackageData(entries: [
+            ("index.html", Data("<html></html>".utf8)),
+            ("clip.mp3", mp3),
+        ]).write(to: pkgURL)
+
+        let handler = FolderURLSchemeHandler()
+        handler.folderURL = folder
+        let handle = try FileHandle(forReadingFrom: pkgURL)
+        defer { try? handle.close() }
+        try handler.setPackageBacking(FolderURLSchemeHandler.PackageBacking(
+            url: pkgURL,
+            package: WallpaperEnginePackage.parseIndex(streamingFrom: handle)
+        ))
+        let task = try await serve(handler, range: nil, path: "clip.\(requestedExtension)")
+
+        try expectOggFallback(task, requestedExtension: requestedExtension, served: mp3)
+    }
+
+    private func expectOggFallback(_ task: RecordingSchemeTask, requestedExtension: String, served: Data) throws {
+        guard requestedExtension != "wav" else {
+            #expect(task.failedError != nil)
+            #expect(task.receivedData.isEmpty)
+            return
+        }
+        #expect(task.failedError == nil)
+        #expect(task.receivedData.reduce(Data(), +) == served)
+        let http = try #require(task.receivedResponse as? HTTPURLResponse)
+        #expect(http.value(forHTTPHeaderField: "Content-Type") == "audio/mpeg")
+    }
+
     private func expectStreamed(_ task: RecordingSchemeTask, range: String?) throws {
         #expect(task.failedError == nil)
         #expect(task.didFinishCalled)
@@ -57,8 +107,8 @@ struct FolderURLSchemeHandlerStreamingTests {
         #expect(http.statusCode == (range == nil ? 200 : 206))
     }
 
-    private func serve(_ handler: FolderURLSchemeHandler, range: String?) async throws -> RecordingSchemeTask {
-        var request = URLRequest(url: URL(string: "livewallpaper://wallpaper/clip.bin")!)
+    private func serve(_ handler: FolderURLSchemeHandler, range: String?, path: String = "clip.bin") async throws -> RecordingSchemeTask {
+        var request = URLRequest(url: URL(string: "livewallpaper://wallpaper/\(path)")!)
         request.mainDocumentURL = URL(string: "livewallpaper://wallpaper/index.html?n=\(handler.currentSessionNonce ?? "")")
         if let range {
             request.setValue(range, forHTTPHeaderField: "Range")

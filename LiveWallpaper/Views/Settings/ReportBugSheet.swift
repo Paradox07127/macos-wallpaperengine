@@ -99,7 +99,7 @@ struct ReportBugSheet: View {
                     .help(Text(verbatim: logURL.path))
                     Spacer(minLength: DesignTokens.Spacing.sm)
                     Button {
-                        BugReporter.revealLogInFinder(logURL)
+                        NSWorkspace.shared.activateFileViewerSelecting([logURL])
                     } label: {
                         Label("Show Log in Finder", systemImage: "folder")
                     }
@@ -115,7 +115,7 @@ struct ReportBugSheet: View {
         SheetFooterBar(
             primaryTitle: "Continue in Browser",
             primaryAction: {
-                if BugReporter.openIssueInBrowser(report.issueURL) {
+                if NSWorkspace.shared.open(report.issueURL) {
                     onDismiss()
                 } else {
                     browserFailed = true

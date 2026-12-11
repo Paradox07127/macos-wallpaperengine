@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import LiveWallpaperCore
 
@@ -111,22 +110,59 @@ enum BugReporter {
         connectorFailureLines: [String] = [],
         form: IssueForm
     ) -> String {
-        switch form {
-        case .english:
-            englishMarkdown(
-                snapshot: snapshot,
-                recentLogLines: recentLogLines,
-                extensionLines: extensionProcessLines,
-                connectorFailureLines: connectorFailureLines
-            )
-        case .simplifiedChinese:
-            simplifiedChineseMarkdown(
-                snapshot: snapshot,
-                recentLogLines: recentLogLines,
-                extensionLines: extensionProcessLines,
-                connectorFailureLines: connectorFailureLines
+        func text(_ english: String, _ chinese: String) -> String {
+            form == .simplifiedChinese ? chinese : english
+        }
+        func lastCount(_ count: Int) -> String {
+            text(" (last \(count)):", "（最近 \(count) 条）：")
+        }
+        let colon = text(": ", "：")
+        let wallpapers = snapshot.activeWallpapers.isEmpty
+            ? text("(none)", "（无）")
+            : scrubbedWallpaperNames(snapshot.activeWallpapers).joined(separator: text(", ", "、"))
+        var sections = [
+            "<details><summary>\(text("Diagnostic snapshot — auto-generated, please review before posting", "诊断信息 — 自动生成，提交前请自行过目"))</summary>",
+        ]
+
+        sections.append("""
+        - **\(text("App", "应用"))**\(colon)\(BundleIdentity.productDisplayName) \(snapshot.appVersion)\(text(" (Build \(snapshot.appBuild)) — ", "（Build \(snapshot.appBuild)）— "))\(snapshot.sku.rawValue) \(text("SKU", "版"))
+        - **macOS**\(colon)\(snapshot.macOSVersion)\(text(" (\(snapshot.macOSBuild))", "（\(snapshot.macOSBuild)）"))
+        - **\(text("Hardware", "硬件"))**\(colon)\(snapshot.hardwareModel) · \(snapshot.chip) · \(snapshot.physicalMemoryGiB) GB
+        - **\(text("Displays", "显示器"))**\(colon)\(formatDisplays(snapshot.displays, form: form))
+        - **\(text("Active wallpapers", "正在播放的壁纸"))**\(colon)\(wallpapers)
+        - **\(text("Locale", "语言区域"))**\(colon)\(snapshot.localeIdentifier)
+        - **Bundle**\(colon)`\(snapshot.bundleIdentifier)`
+        """)
+
+        if recentLogLines.isEmpty {
+            sections.append("- **\(text("Recent activity", "最近活动"))**\(colon)\(text("(none recorded)", "（没有记录）"))")
+        } else {
+            sections.append(
+                "- **\(text("Recent activity — wallpapers applied, then warnings/errors", "最近活动 — 先是应用的壁纸，然后是警告 / 错误"))**"
+                    + lastCount(recentLogLines.count) + "\n\n" + fencedLog(recentLogLines)
             )
         }
+
+        if !connectorFailureLines.isEmpty {
+            sections.append(
+                "- **\(text("Steam connector failures", "Steam 连接器失败"))**"
+                    + lastCount(connectorFailureLines.count) + "\n\n" + fencedLog(connectorFailureLines)
+            )
+        }
+
+        if !extensionProcessLines.isEmpty {
+            sections.append(
+                "- **\(text("System wallpaper extension processes", "系统壁纸扩展进程"))**\(text(":", "："))\n"
+                    + bulletList(extensionProcessLines)
+            )
+        }
+        sections.append("</details>")
+
+        sections.append("\n### \(text("What happened?", "发生了什么？"))\n<!-- \(text("describe the bug here", "在这里描述问题")) -->")
+        sections.append("### \(text("Steps to reproduce", "复现步骤"))\n1.&nbsp;\n2.&nbsp;\n3.&nbsp;")
+        sections.append("### \(text("Expected vs actual", "期望结果 vs 实际结果"))\n<!-- \(text("what did you expect? what happened instead?", "你本来期待看到什么？实际看到的又是什么？")) -->")
+
+        return sections.joined(separator: "\n\n")
     }
 
     /// Lists every running copy of this app's extension, found by the bundled appex's directory name so builds installed elsewhere show up too.
@@ -155,118 +191,6 @@ enum BugReporter {
 
     private static func scrubbedWallpaperNames(_ names: [String]) -> [String] {
         names.map { LogPrivacyRedactor.scrub(LogPrivacyRedactor.sanitizedTitle($0)) }
-    }
-
-    private static func englishMarkdown(
-        snapshot: SystemSnapshot, recentLogLines: [String], extensionLines: [String], connectorFailureLines: [String]
-    ) -> String {
-        var sections: [String] = []
-
-        sections.append("""
-        <details><summary>Diagnostic snapshot — auto-generated, please review before posting</summary>
-
-        - **App**: \(BundleIdentity.productDisplayName) \(snapshot.appVersion) (Build \(snapshot.appBuild)) — \(snapshot.sku.rawValue) SKU
-        - **macOS**: \(snapshot.macOSVersion) (\(snapshot.macOSBuild))
-        - **Hardware**: \(snapshot.hardwareModel) · \(snapshot.chip) · \(snapshot.physicalMemoryGiB) GB
-        - **Displays**: \(formatDisplays(snapshot.displays, form: .english))
-        - **Active wallpapers**: \(snapshot.activeWallpapers.isEmpty ? "(none)" : scrubbedWallpaperNames(snapshot.activeWallpapers).joined(separator: ", "))
-        - **Locale**: \(snapshot.localeIdentifier)
-        - **Bundle**: `\(snapshot.bundleIdentifier)`
-        """)
-
-        if recentLogLines.isEmpty {
-            sections.append("- **Recent activity**: (none recorded)")
-        } else {
-            sections.append("""
-            - **Recent activity — wallpapers applied, then warnings/errors** (last \(recentLogLines.count)):
-
-            \(fencedLog(recentLogLines))
-            """)
-        }
-
-        if !connectorFailureLines.isEmpty {
-            sections.append(
-                "- **Steam connector failures** (last \(connectorFailureLines.count)):\n\n"
-                    + fencedLog(connectorFailureLines)
-            )
-        }
-
-        if !extensionLines.isEmpty {
-            sections.append("- **System wallpaper extension processes**:\n" + bulletList(extensionLines))
-        }
-        sections.append("</details>")
-
-        sections.append("""
-
-        ### What happened?
-        <!-- describe the bug here -->
-
-        ### Steps to reproduce
-        1.&nbsp;
-        2.&nbsp;
-        3.&nbsp;
-
-        ### Expected vs actual
-        <!-- what did you expect? what happened instead? -->
-        """)
-
-        return sections.joined(separator: "\n\n")
-    }
-
-    private static func simplifiedChineseMarkdown(
-        snapshot: SystemSnapshot, recentLogLines: [String], extensionLines: [String], connectorFailureLines: [String]
-    ) -> String {
-        var sections: [String] = []
-
-        sections.append("""
-        <details><summary>诊断信息 — 自动生成，提交前请自行过目</summary>
-
-        - **应用**：\(BundleIdentity.productDisplayName) \(snapshot.appVersion)（Build \(snapshot.appBuild)）— \(snapshot.sku.rawValue) 版
-        - **macOS**：\(snapshot.macOSVersion)（\(snapshot.macOSBuild)）
-        - **硬件**：\(snapshot.hardwareModel) · \(snapshot.chip) · \(snapshot.physicalMemoryGiB) GB
-        - **显示器**：\(formatDisplays(snapshot.displays, form: .simplifiedChinese))
-        - **正在播放的壁纸**：\(snapshot.activeWallpapers.isEmpty ? "（无）" : scrubbedWallpaperNames(snapshot.activeWallpapers).joined(separator: "、"))
-        - **语言区域**：\(snapshot.localeIdentifier)
-        - **Bundle**：`\(snapshot.bundleIdentifier)`
-        """)
-
-        if recentLogLines.isEmpty {
-            sections.append("- **最近活动**：（没有记录）")
-        } else {
-            sections.append("""
-            - **最近活动 — 先是应用的壁纸，然后是警告 / 错误**（最近 \(recentLogLines.count) 条）：
-
-            \(fencedLog(recentLogLines))
-            """)
-        }
-
-        if !connectorFailureLines.isEmpty {
-            sections.append(
-                "- **Steam 连接器失败**（最近 \(connectorFailureLines.count) 条）：\n\n"
-                    + fencedLog(connectorFailureLines)
-            )
-        }
-
-        if !extensionLines.isEmpty {
-            sections.append("- **系统壁纸扩展进程**：\n" + bulletList(extensionLines))
-        }
-        sections.append("</details>")
-
-        sections.append("""
-
-        ### 发生了什么？
-        <!-- 在这里描述问题 -->
-
-        ### 复现步骤
-        1.&nbsp;
-        2.&nbsp;
-        3.&nbsp;
-
-        ### 期望结果 vs 实际结果
-        <!-- 你本来期待看到什么？实际看到的又是什么？ -->
-        """)
-
-        return sections.joined(separator: "\n\n")
     }
 
     private static func formatDisplays(
@@ -344,18 +268,5 @@ enum BugReporter {
     private static func sanitizedRecentLogLines() -> [String] {
         LogFileSink.shared
             .recentDiagnosticLines(maxLines: recentLogLineCount, maxLineLength: maxLogLineLength)
-    }
-
-    // MARK: - Side-effecting helpers (called from the sheet's button actions)
-
-    @MainActor
-    static func revealLogInFinder(_ url: URL) {
-        NSWorkspace.shared.activateFileViewerSelecting([url])
-    }
-
-    @MainActor
-    @discardableResult
-    static func openIssueInBrowser(_ url: URL) -> Bool {
-        NSWorkspace.shared.open(url)
     }
 }

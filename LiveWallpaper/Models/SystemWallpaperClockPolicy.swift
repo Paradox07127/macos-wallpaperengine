@@ -2,10 +2,13 @@ import Foundation
 
 /// Identify removable widgets, never arbitrary uses of time (animation, weather, or music).
 enum SystemWallpaperClockPolicy {
+    private static let translatedNames = ["时钟", "時鐘", "时间", "時間", "日期", "日历", "日曆", "時計", "カレンダー", "日付", "reloj", "calendario", "fecha"]
+    private static let namePattern = "^(?:show|hide|enable|display)?(?:clock|calendar|datetime|dateandtime|date|time|day|weekday)(?:top|bottom|left|right|text|widget|container|group|display|enabled|visible)?$"
+
     static func isWidgetName(_ name: String) -> Bool {
         let key = name.lowercased().filter(\.isLetter)
-        return ["时钟", "時鐘", "时间", "時間", "日期", "日历", "日曆", "時計", "カレンダー", "日付", "reloj", "calendario", "fecha"].contains(key)
-            || key.range(of: "^(show|hide|enable|display)?(clock|calendar|datetime|dateandtime|date|time|day|weekday)(top|bottom|left|right|text|widget|container|group|display|enabled|visible)?$", options: .regularExpression) != nil
+        return translatedNames.contains(key)
+            || key.range(of: namePattern, options: .regularExpression) != nil
             || ["hourhand", "minutehand", "secondhand", "clockface", "digitalclock", "analogclock"].contains(key)
     }
 
@@ -64,8 +67,8 @@ enum SystemWallpaperClockPolicy {
     (() => {
         if (window.__lwClockHiding) return;
         window.__lwClockHiding = true;
-        const name = /^(?:show|hide|enable|display)?(?:clock|calendar|datetime|dateandtime|date|time|day|weekday)(?:top|bottom|left|right|text|widget|container|group|display|enabled|visible)?$/i;
-        const translated = ['时钟', '時鐘', '时间', '時間', '日期', '日历', '日曆', '時計', 'カレンダー', '日付', 'reloj', 'calendario', 'fecha'];
+        const name = /\#(namePattern)/i;
+        const translated = [\#(translatedNames.map { "'\($0)'" }.joined(separator: ", "))];
         const label = value => translated.includes(String(value || '').trim()) || name.test(String(value || '').replace(/[^a-z]/gi, ''));
         function hide(element) {
             element.setAttribute('data-loomscreen-clock-hidden', '');

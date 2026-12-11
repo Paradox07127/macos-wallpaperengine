@@ -45,6 +45,31 @@ struct SceneFailureFlowTests {
         #expect(state.attempt(for: screen)?.title == "C")
     }
 
+    @MainActor
+    @Test("A rejected project import offers no Retry that would be rejected again")
+    func rejectedImportOffersNoRetry() async throws {
+        let screen = try Screen(nsScreen: #require(NSScreen.screens.first))
+        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
+            restoreSavedWallpapers: false, startAutomation: false,
+            powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
+            playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: [screen]),
+            featureCatalog: FeatureCatalog(capabilities: .lite), originReconciler: PreservingOriginReconciler()
+        ))
+        manager.wpeImportCoordinator = WPEImportCoordinator(
+            tracker: manager.wpeImportTracker, configurationStore: manager.configurationStore,
+            saveConfiguration: { _ in }, restoreWallpaperSession: { _, _, _, _ in },
+            importOperation: { _ in .rejected(reason: "Missing video entry") }
+        )
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("rejected-import-\(UUID())", isDirectory: true)
+
+        let outcome = await manager.importWallpaperEngineProject(at: folder, for: screen)
+
+        #expect(outcome == .rejected(reason: "Missing video entry"))
+        let cause = manager.wallpaperLoads.attempt(for: screen)?.failure?.cause
+        #expect(cause?.code == "import.rejected")
+        #expect(cause?.recovery(workshopID: nil, canChooseSource: true).contains(.retry) == false)
+    }
+
     @Test("A fatal code from the load error is not replaced by the renderer's coarser diagnostic")
     func loadErrorKeepsItsFatalCode() {
         let format = WPEMetalTextureLoaderError.unsupportedFormat(.bc7)

@@ -31,11 +31,7 @@ enum QALibraryCatalog {
         }
 
         var wallpaperType: String {
-            switch item.kind {
-            case .video, .aerial: "video"
-            case .web: "html"
-            case .scene: "scene"
-            }
+            contentType.rawValue.lowercased()
         }
 
         var json: [String: Any] {

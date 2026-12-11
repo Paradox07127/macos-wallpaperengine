@@ -36,10 +36,6 @@ struct WallpaperFailureSnapshot: Identifiable, Equatable, Sendable {
     let previousWallpaper: String?
     let timestamp: Date
     let diagnostics: String
-    var wallpaperType: WallpaperType?
-    var sourceURL: URL?
-    /// The source folder's security-scoped bookmark; nil when the attempt has no WPE origin.
-    var sourceBookmark: Data?
 
     /// The browser URL has a fixed budget. Author-controlled names and logs
     /// cannot push the failure code and reason out of its prefilled body.

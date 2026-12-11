@@ -250,10 +250,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         let isBrowsing = (config?.allowMouseInteraction ?? false) ? "true" : "false"
         let physicalPixel = config?.physicalPixelLayout ?? false
         let physicalPixelBootstrap = physicalPixel
-            ? HTMLWallpaperRuntimeScript.physicalPixelState(
-                enabled: true,
-                backingScale: effectiveBackingScaleFactor
-            )
+            ? HTMLWallpaperRuntimeScript.physicalPixelState(backingScale: effectiveBackingScaleFactor)
             : ""
         let canvasUpgrader = physicalPixel
             ? HTMLWallpaperRuntimeScript.canvasBackingStoreUpgrader()
@@ -573,10 +570,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         }
 
         if previous?.physicalPixelLayout != current.physicalPixelLayout {
-            statements.append(HTMLWallpaperRuntimeScript.physicalPixelState(
-                enabled: current.physicalPixelLayout,
-                backingScale: effectiveBackingScaleFactor
-            ))
+            statements.append(HTMLWallpaperRuntimeScript.physicalPixelState(backingScale: effectiveBackingScaleFactor))
         }
 
         guard !statements.isEmpty else { return }
@@ -883,10 +877,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
     private func applyPhysicalPixelRuntimeStateIfNeeded() {
         guard lastAppliedConfig?.physicalPixelLayout == true else { return }
         webView.evaluateJavaScript(
-            HTMLWallpaperRuntimeScript.physicalPixelState(
-                enabled: true,
-                backingScale: effectiveBackingScaleFactor
-            ),
+            HTMLWallpaperRuntimeScript.physicalPixelState(backingScale: effectiveBackingScaleFactor),
             completionHandler: nil
         )
     }

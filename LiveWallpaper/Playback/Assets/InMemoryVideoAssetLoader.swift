@@ -253,10 +253,6 @@ final class InMemoryVideoAssetLoader: NSObject, AVAssetResourceLoaderDelegate, S
         drainState.withLock { $0.isClosed = true }
     }
 
-    var isDrained: Bool {
-        drainState.withLock { $0.inFlightChunks == 0 }
-    }
-
     /// Runs `handler` on the main queue once no served chunk is alive, or after `timeout` seconds.
     func notifyWhenDrained(timeout: TimeInterval, _ handler: @escaping @Sendable () -> Void) {
         let waiterID: UInt64? = drainState.withLock { state in

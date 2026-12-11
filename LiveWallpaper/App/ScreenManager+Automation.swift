@@ -24,7 +24,7 @@ extension ScreenManager {
         }
         if wallpaperLoads.attempt(for: screen)?.id == id, wallpaperLoads.attempt(for: screen)?.phase == .importing {
             if case .rejected(let reason) = outcome {
-                failWallpaperAttempt(id, for: screen, cause: WallpaperFailureCause(code: "import.rejected", reason: reason), stage: .importing)
+                failWallpaperAttempt(id, for: screen, cause: WallpaperFailureCause(code: "import.rejected", reason: reason, canRetry: false), stage: .importing)
             } else { wallpaperLoads.clear(for: screen, matching: id) }
         }
         return outcome

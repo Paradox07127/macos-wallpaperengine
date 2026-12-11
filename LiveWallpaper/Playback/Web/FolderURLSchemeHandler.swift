@@ -49,19 +49,7 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
     private var oggServedRaw: Set<URL> = []
 
     struct ContentSecurityPolicyOverride: Sendable, Equatable {
-        enum Disposition: Sendable, Equatable {
-            case enforced
-            case reportOnly
-        }
         let directives: String
-        let disposition: Disposition
-
-        var headerName: String {
-            switch disposition {
-            case .enforced:   return "Content-Security-Policy"
-            case .reportOnly: return "Content-Security-Policy-Report-Only"
-            }
-        }
     }
 
     private var activeFolderURL: URL?
@@ -111,20 +99,10 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
             return
         }
 
-        do {
-            try validateRequest(urlSchemeTask.request, url: url)
-        } catch {
-            urlSchemeTask.didFailWithError(error)
-            return
-        }
-
-        guard let folderURL = activeFolderURL else {
-            urlSchemeTask.didFailWithError(Self.makeError(.notConnectedToInternet, "No active folder"))
-            return
-        }
-
+        let folderURL: URL
         let primaryURL: URL
         do {
+            folderURL = try validateRequest(urlSchemeTask.request, url: url)
             primaryURL = try Self.resolvedFileURL(for: url, inside: folderURL)
         } catch {
             urlSchemeTask.didFailWithError(error)
@@ -161,7 +139,7 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
         // Snapshot CSP on main; detached worker must not read mutable CSP flags.
         let cspHeader: (name: String, value: String)? = {
             if let override = cspOverride {
-                return (override.headerName, override.directives)
+                return ("Content-Security-Policy-Report-Only", override.directives)
             }
             if networkIsolationEnabled {
                 return ("Content-Security-Policy", Self.networkIsolatedContentSecurityPolicy)
@@ -310,8 +288,7 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
         for lookup: String,
         in package: WallpaperEnginePackage
     ) -> WallpaperEnginePackage.Entry? {
-        let ext = (lookup as NSString).pathExtension.lowercased()
-        guard ext == "ogg" || ext == "oga" || ext == "opus" else { return nil }
+        guard OggAudioTranscoder.isOggFamily(URL(fileURLWithPath: lookup)) else { return nil }
         let base = (lookup as NSString).deletingPathExtension
         for candidateExt in oggFallbackExtensions {
             if let entry = package.entry(named: "\(base).\(candidateExt)") {
@@ -369,11 +346,11 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
 
     // MARK: - Validation
 
-    private func validateRequest(_ request: URLRequest, url: URL) throws {
+    private func validateRequest(_ request: URLRequest, url: URL) throws -> URL {
         guard url.host?.lowercased() == Self.host else {
             throw Self.makeError(.badURL, "Host mismatch")
         }
-        guard activeFolderURL != nil else {
+        guard let folderURL = activeFolderURL else {
             throw Self.makeError(.notConnectedToInternet, "No active folder")
         }
 
@@ -381,6 +358,7 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
         if isTopLevel, !topLevelNonceIsValid(for: url) {
             throw Self.makeError(.badURL, "Invalid folder session nonce")
         }
+        return folderURL
     }
 
     private func topLevelNonceIsValid(for url: URL) -> Bool {
@@ -403,8 +381,7 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
     nonisolated static func oggFallback(
         for primary: URL, inside folder: URL
     ) -> (url: URL, mimeType: String)? {
-        let ext = primary.pathExtension.lowercased()
-        guard ext == "ogg" || ext == "oga" || ext == "opus" else { return nil }
+        guard OggAudioTranscoder.isOggFamily(primary) else { return nil }
         let parent = primary.deletingLastPathComponent()
         let baseName = primary.deletingPathExtension().lastPathComponent
         for candidateExt in oggFallbackExtensions {

@@ -34,10 +34,7 @@ final class CSPAuditHost {
         config.userContentController.add(collector, name: CSPViolationCollector.messageHandlerName)
 
         let handler = FolderURLSchemeHandler()
-        handler.cspOverride = FolderURLSchemeHandler.ContentSecurityPolicyOverride(
-            directives: candidate.directives,
-            disposition: .reportOnly
-        )
+        handler.cspOverride = FolderURLSchemeHandler.ContentSecurityPolicyOverride(directives: candidate.directives)
         self.folderHandler = handler
         config.setURLSchemeHandler(handler, forURLScheme: FolderURLSchemeHandler.scheme)
 
