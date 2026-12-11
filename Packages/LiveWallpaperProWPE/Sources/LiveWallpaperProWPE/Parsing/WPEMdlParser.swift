@@ -85,7 +85,6 @@ public struct WPEPuppetMesh: Equatable, Sendable {
     public let indexElementWidth: WPEPuppetIndexElementWidth
     public let parts: [WPEPuppetMeshPart]
     public let bounds: WPEPuppetMeshBounds?
-    public let clipMaskName: String?
     /// Stored integers are mesh part-table indices, not `WPEPuppetMeshPart.id` (IDs may repeat). WPE stores the target list before the source list; every target is clipped by the union of every source.
     public let clipGroups: [WPEPuppetClipGroup]
     /// Vertex format bits (WPE mesh record +0x38); `WPEPuppetVertexLayout(format:)` gives the stride.
@@ -102,7 +101,6 @@ public struct WPEPuppetMesh: Equatable, Sendable {
         indexElementWidth: WPEPuppetIndexElementWidth = .uint16,
         parts: [WPEPuppetMeshPart],
         bounds: WPEPuppetMeshBounds? = nil,
-        clipMaskName: String? = nil,
         clipGroups: [WPEPuppetClipGroup] = [],
         vertexFormat: UInt32 = 0,
         flags: UInt32 = 0,
@@ -121,7 +119,6 @@ public struct WPEPuppetMesh: Equatable, Sendable {
         self.indexElementWidth = indexElementWidth
         self.parts = parts
         self.bounds = bounds
-        self.clipMaskName = clipMaskName
         self.clipGroups = clipGroups
     }
 }
@@ -222,8 +219,6 @@ public struct WPEPuppetBone: Equatable, Sendable {
     public let name: String
     public let simulationType: Int32
     public let simulationJSON: String
-    /// Typed projection of `simulationJSON` without assigning unverified physics/IK semantics. Invalid/empty JSON stays on `simulationJSON` and produces nil here.
-    public let simulationJSONValue: WPESceneJSONValue?
 
     public init(
         index: Int,
@@ -243,16 +238,6 @@ public struct WPEPuppetBone: Equatable, Sendable {
         self.name = name
         self.simulationType = simulationType
         self.simulationJSON = simulationJSON
-        self.simulationJSONValue = Self.parseSimulationJSON(simulationJSON)
-    }
-
-    private static func parseSimulationJSON(_ source: String) -> WPESceneJSONValue? {
-        guard !source.isEmpty,
-              let data = source.data(using: .utf8),
-              let value = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else {
-            return nil
-        }
-        return WPESceneJSONValue(jsonValue: value)
     }
 }
 
@@ -933,7 +918,6 @@ public enum WPEMdlParser {
             indexElementWidth: indexElementWidth,
             parts: parts,
             bounds: bounds,
-            clipMaskName: clipGroups.first?.maskName,
             clipGroups: clipGroups,
             vertexFormat: meshFlags,
             flags: flagA,

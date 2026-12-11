@@ -27,8 +27,6 @@ public enum WPESceneDocumentParser {
             throw WPESceneDocumentError.rootNotObject
         }
 
-        var diagnostics: [WPESceneDiagnostic] = []
-
         guard let cameraDict = root["camera"] as? [String: Any] else {
             throw WPESceneDocumentError.missingCamera
         }
@@ -38,16 +36,12 @@ public enum WPESceneDocumentParser {
 
         let rawGeneralDict = ((json as? [String: Any])?["general"] as? [String: Any]) ?? generalDict
         let authoredCamera = parseCamera(cameraDict, general: generalDict)
-        let authoredCameraMetadata = parseAuthoredCameraMetadata(
-            ((json as? [String: Any])?["camera"] as? [String: Any]) ?? cameraDict
-        )
-        let general = parseGeneral(generalDict, authored: rawGeneralDict, diagnostics: &diagnostics)
+        let general = parseGeneral(generalDict, authored: rawGeneralDict)
 
         let rawObjects: [[String: Any]] = WPEValueParser.objectArray(root["objects"]) ?? []
         let authoredObjects: [[String: Any]] = WPEValueParser.objectArray((json as? [String: Any])?["objects"])
             ?? rawObjects
         try validateIntegerFields(general: general, objects: root["objects"])
-        let authoredCameraObjects = parseAuthoredCameraObjects(authoredObjects)
         // Later duplicate ids win, matching the paint-order map below, so a malformed
         // document resolves every field from one source object.
         let objectsByID = indexObjectsByID(rawObjects)
@@ -71,7 +65,6 @@ public enum WPESceneDocumentParser {
 
         for (index, entry) in rawObjects.enumerated() {
             let authoredEntry = authoredObjects.indices.contains(index) ? authoredObjects[index] : entry
-            let objectName = entry["name"] as? String ?? "?"
             let resolution = objectKindResolution(for: entry)
             let entryID = objectID(in: entry)
             if let entryID {
@@ -80,10 +73,6 @@ public enum WPESceneDocumentParser {
             let transform = entryID.flatMap { objectTransforms[$0] }
                 ?? localTransform(in: entry)
             let effectiveVisible = entryID.flatMap { objectVisibility[$0] }
-            if resolution.isAmbiguous {
-                let declared = resolution.candidates.map(\.rawValue).joined(separator: ", ")
-                diagnostics.append(.init(severity: .warning, message: "Ambiguous object \(objectName) declares \(declared)"))
-            }
 
             if resolution.primary == .image,
                !hasValue(entry, "image"),
@@ -91,14 +80,13 @@ public enum WPESceneDocumentParser {
                                                  effectiveVisible: effectiveVisible) {
                 modelDataObjects.append(object)
             } else if resolution.primary == .image,
-               let object = parseImageObject(
-                   entry,
-                   transform: transform,
-                   canvasHeight: general.orthogonalProjection.height,
-                   effectiveVisible: effectiveVisible,
-                   inheritedAttachment: entryID.flatMap { inheritedAttachments[$0] },
-                   diagnostics: &diagnostics
-            ) {
+                      let object = parseImageObject(
+                          entry,
+                          transform: transform,
+                          canvasHeight: general.orthogonalProjection.height,
+                          effectiveVisible: effectiveVisible,
+                          inheritedAttachment: entryID.flatMap { inheritedAttachments[$0] }
+                      ) {
                 if let size = object.size, [size.width, size.height].contains(where: {
                     WPEAuthoredInteger.rounded($0, as: Int.self, in: WPEAuthoredInteger.pixelExtent) == nil
                 }) {
@@ -121,8 +109,7 @@ public enum WPESceneDocumentParser {
                    entry,
                    transform: transform,
                    local: localTransform(in: entry),
-                   effectiveVisible: effectiveVisible,
-                   diagnostics: &diagnostics
+                   effectiveVisible: effectiveVisible
                ) {
                 particleObjects.append(object)
             }
@@ -134,8 +121,7 @@ public enum WPESceneDocumentParser {
                    localScale: localTransform(in: entry).scale,
                    localAngles: localTransform(in: entry).angles,
                    parentObjectID: entryID.flatMap { objectParentByID[$0] },
-                   effectiveVisible: effectiveVisible,
-                   diagnostics: &diagnostics
+                   effectiveVisible: effectiveVisible
                ) {
                 textObjects.append(object)
             }
@@ -143,8 +129,7 @@ public enum WPESceneDocumentParser {
                let object = parseSoundObject(
                    entry,
                    authored: authoredEntry,
-                   effectiveVisible: effectiveVisible,
-                   diagnostics: &diagnostics
+                   effectiveVisible: effectiveVisible
                ) {
                 soundObjects.append(object)
             }
@@ -153,54 +138,9 @@ public enum WPESceneDocumentParser {
                    entry,
                    authored: authoredEntry,
                    transform: transform,
-                   effectiveVisible: effectiveVisible,
-                   diagnostics: &diagnostics
+                   effectiveVisible: effectiveVisible
                ) {
                 lightObjects.append(object)
-            }
-
-            if resolution.primary == .particle {
-                diagnostics.append(.init(severity: .info, message: "Particle object \(objectName) parsed; rendered by the Metal particle simulator"))
-            }
-            if resolution.primary == .text {
-                diagnostics.append(.init(severity: .info, message: "Text object \(objectName) parsed; glyph-mesh text renderer draws it"))
-            }
-            if resolution.primary == .sound {
-                diagnostics.append(.init(severity: .info, message: "Sound object \(objectName) parsed; AVAudioEngine playback runs at scene start"))
-            }
-            if resolution.primary == .light {
-                diagnostics.append(.init(
-                    severity: .info,
-                    message: "Light object \(objectName) fields and dynamic bindings are preserved"
-                ))
-            }
-
-            if resolution.primary == .unknown, !(entry["camera"] is String) {
-                let type = resolution.explicitType ?? "missing"
-                diagnostics.append(.init(severity: .info, message: "Object type \(type) is unsupported by the current renderer"))
-            }
-        }
-
-        if (root["effects"] as? [Any])?.isEmpty == false {
-            diagnostics.append(.init(
-                severity: .info,
-                message: String(
-                    localized: "Top-level effects are not yet rendered",
-                    defaultValue: "Top-level effects are not yet rendered",
-                    bundle: .appLanguage, comment: "Wallpaper Engine scene diagnostic when root-level effects are ignored."
-                )
-            ))
-        }
-
-        for key in generalDict.keys {
-            let lowered = key.lowercased()
-            // Only the SDR-only bloom keys lack a render path; HDR bloom renders (parseGeneral).
-            let isUnsupportedSDRBloomKey = lowered.hasPrefix("bloom")
-                && lowered != "bloom"
-                && lowered != "bloomtint"
-                && !lowered.hasPrefix("bloomhdr")
-            if isUnsupportedSDRBloomKey {
-                diagnostics.append(.init(severity: .info, message: "general.\(key) is unsupported by the current renderer"))
             }
         }
 
@@ -210,8 +150,6 @@ public enum WPESceneDocumentParser {
             resolvedObjectsJSON: rawObjects.compactMap { WPESceneJSONValue(jsonValue: $0) },
             camera: camera,
             staticCamera: authoredCamera,
-            authoredCamera: authoredCameraMetadata,
-            authoredCameraObjects: authoredCameraObjects,
             cameraMotion: parseCameraMotion(activeCamera),
             general: general,
             imageObjects: imageObjects,
@@ -223,8 +161,7 @@ public enum WPESceneDocumentParser {
             lightObjects: lightObjects,
             objectPaintOrder: objectPaintOrder,
             objectParentByID: objectParentByID,
-            ownVisibilityByID: ownVisibilityByID,
-            diagnostics: diagnostics
+            ownVisibilityByID: ownVisibilityByID
         )
     }
 
@@ -266,13 +203,9 @@ public enum WPESceneDocumentParser {
         _ dict: [String: Any],
         authored rawDict: [String: Any],
         transform: SceneObjectTransform,
-        effectiveVisible: Bool?,
-        diagnostics: inout [WPESceneDiagnostic]
+        effectiveVisible: Bool?
     ) -> WPESceneLightObject? {
-        guard let id = objectID(in: dict) else {
-            diagnostics.append(.init(severity: .warning, message: "Light object is missing id"))
-            return nil
-        }
+        guard let id = objectID(in: dict) else { return nil }
         let authoredType = nonEmptyString(dict["light"])?.lowercased() ?? "point"
         let type: WPESceneLightType = switch authoredType {
         // 14025da80 distinguishes point (5) from shader lpoint (0); only these registered shader-light
@@ -282,10 +215,6 @@ public enum WPESceneDocumentParser {
         case "ltube": .tube
         case "ldirectional": .directional
         default: .unknown(authoredType)
-        }
-        if case .unknown = type {
-            diagnostics.append(.init(severity: .info,
-                                     message: "Light type \(authoredType) has no supported shader-light consumer"))
         }
         let local = localTransform(in: dict)
         var fieldBindings: [String: WPESceneLightFieldBinding] = [:]
@@ -658,8 +587,7 @@ public enum WPESceneDocumentParser {
     private static func parseSoundObject(
         _ dict: [String: Any],
         authored rawDict: [String: Any],
-        effectiveVisible: Bool? = nil,
-        diagnostics: inout [WPESceneDiagnostic]
+        effectiveVisible: Bool? = nil
     ) -> WPESceneSoundObject? {
         var paths: [String] = []
         if let single = dict["sound"] as? String, !single.isEmpty {
@@ -671,17 +599,7 @@ public enum WPESceneDocumentParser {
                 }
             }
         }
-        guard !paths.isEmpty else {
-            let objectName = dict["name"] as? String ?? "?"
-            diagnostics.append(.init(
-                severity: .warning,
-                message: String(
-                    localized: "Sound object \(objectName) has no sound files",
-                    bundle: .appLanguage, comment: "Wallpaper Engine scene diagnostic. The placeholder is the sound object name."
-                )
-            ))
-            return nil
-        }
+        guard !paths.isEmpty else { return nil }
         let id = (dict["id"] as? String)
             ?? (dict["id"] as? Int).map(String.init)
             ?? (dict["name"] as? String)
@@ -721,8 +639,7 @@ public enum WPESceneDocumentParser {
         localScale: SIMD3<Double>? = nil,
         localAngles: SIMD3<Double>? = nil,
         parentObjectID: String? = nil,
-        effectiveVisible: Bool? = nil,
-        diagnostics: inout [WPESceneDiagnostic]
+        effectiveVisible: Bool? = nil
     ) -> WPESceneTextObject? {
         let raw = dict["text"]
         let authoredText: String?
@@ -742,17 +659,7 @@ public enum WPESceneDocumentParser {
         }
         // Declared empty text retains its layer identity for later SceneScript writes.
         // Only missing/malformed text without a text script is rejected.
-        guard authoredText != nil || textScript != nil else {
-            let objectName = dict["name"] as? String ?? "?"
-            diagnostics.append(.init(
-                severity: .warning,
-                message: String(
-                    localized: "Text object \(objectName) has no resolvable text",
-                    bundle: .appLanguage, comment: "Wallpaper Engine scene diagnostic. The placeholder is the text object name."
-                )
-            ))
-            return nil
-        }
+        guard authoredText != nil || textScript != nil else { return nil }
         let text = authoredText ?? ""
         let id = (dict["id"] as? String)
             ?? (dict["id"] as? Int).map(String.init)
@@ -803,7 +710,7 @@ public enum WPESceneDocumentParser {
         let backgroundColor = unwrapVector3(dict["backgroundcolor"]) ?? SIMD3<Double>(0, 0, 0)
         let backgroundBrightness = unwrapDouble(dict["backgroundbrightness"]) ?? 1
         // WPE runs a text object's effect chain over the rendered glyphs, as for an image.
-        let effects = parseImageEffects(dict["effects"], imageName: name, diagnostics: &diagnostics)
+        let effects = parseImageEffects(dict["effects"])
         // WPE ignores the legacy scalar `letterspacing` key.
         let spacing = parseVector3(dict["spacing"]).map { SIMD2<Double>($0.x, $0.y) } ?? .zero
 
@@ -1029,20 +936,9 @@ public enum WPESceneDocumentParser {
         _ dict: [String: Any],
         transform: SceneObjectTransform,
         local: SceneObjectTransform,
-        effectiveVisible: Bool? = nil,
-        diagnostics: inout [WPESceneDiagnostic]
+        effectiveVisible: Bool? = nil
     ) -> WPESceneParticleObject? {
-        guard declaresParticle(dict), let path = dict["particle"] as? String else {
-            let objectName = dict["name"] as? String ?? "?"
-            diagnostics.append(.init(
-                severity: .warning,
-                message: String(
-                    localized: "Particle object \(objectName) has no particle file",
-                    bundle: .appLanguage, comment: "Wallpaper Engine scene diagnostic. The placeholder is the particle object name."
-                )
-            ))
-            return nil
-        }
+        guard declaresParticle(dict), let path = dict["particle"] as? String else { return nil }
         let id = (dict["id"] as? String)
             ?? (dict["id"] as? Int).map(String.init)
             ?? (dict["name"] as? String)
@@ -1232,68 +1128,11 @@ public enum WPESceneDocumentParser {
 
     // MARK: - Camera
 
-    private static func parseAuthoredCameraMetadata(
-        _ dict: [String: Any]
-    ) -> WPESceneAuthoredCamera {
-        WPESceneAuthoredCamera(
-            sourceJSON: WPESceneJSONValue(jsonValue: dict) ?? .object([:]),
-            paths: authoredJSONField(in: dict, key: "paths") { raw in
-                guard let values = raw as? [Any] else { return nil }
-                var paths: [String] = []
-                paths.reserveCapacity(values.count)
-                for value in values {
-                    guard let path = value as? String else { return nil }
-                    paths.append(path)
-                }
-                return paths
-            }
-        )
-    }
-
-    private static func parseAuthoredCameraObjects(
-        _ objects: [[String: Any]]
-    ) -> [WPESceneAuthoredCameraObject] {
-        objects.enumerated().compactMap { index, entry in
-            // Presence, rather than a successful String cast, is deliberate:
-            // malformed/null camera discriminators still belong in the lossless IR.
-            guard entry.keys.contains("camera") else { return nil }
-            return WPESceneAuthoredCameraObject(
-                sourceObjectIndex: index,
-                sourceJSON: WPESceneJSONValue(jsonValue: entry) ?? .object([:]),
-                camera: authoredJSONField(in: entry, key: "camera") { $0 as? String },
-                path: authoredJSONField(in: entry, key: "path") { $0 as? String },
-                queueMode: authoredJSONField(in: entry, key: "queuemode") { $0 as? String },
-                origin: authoredJSONField(in: entry, key: "origin", parse: cameraVector3),
-                angles: authoredJSONField(in: entry, key: "angles", parse: cameraVector3),
-                fov: authoredJSONField(in: entry, key: "fov", parse: cameraDouble),
-                zoom: authoredJSONField(in: entry, key: "zoom", parse: cameraDouble)
-            )
-        }
-    }
-
-    /// Camera scalars/vectors may use the usual authored `{value, user, script}`
-    /// envelope. Decode its seed while `sourceJSON` retains the complete envelope.
-    private static func cameraVector3(_ raw: Any) -> SIMD3<Double>? {
-        WPEValueParser.vector3(raw)
-    }
-
     private static func cameraDouble(_ raw: Any) -> Double? {
         if let dict = raw as? [String: Any], dict.keys.contains("value") {
             return WPEValueParser.double(dict["value"])
         }
         return WPEValueParser.double(raw)
-    }
-
-    private static func authoredJSONField<Value: Equatable & Sendable>(
-        in dict: [String: Any],
-        key: String,
-        parse: (Any) -> Value?
-    ) -> WPESceneAuthoredJSONField<Value>? {
-        guard dict.keys.contains(key), let raw = dict[key] else { return nil }
-        if raw is NSNull { return .null }
-        if let value = parse(raw) { return .value(value) }
-        guard let preserved = WPESceneJSONValue(jsonValue: raw) else { return nil }
-        return .unparsed(preserved)
     }
 
     private static func parseCamera(
@@ -1447,27 +1286,9 @@ public enum WPESceneDocumentParser {
         )
     }
 
-    private static func preservedVector3Field(
-        authored raw: Any?,
-        resolved: Any?,
-        defaultValue: SIMD3<Double>
-    ) -> WPESceneAuthoredField<SIMD3<Double>> {
-        let metadata = authoredScriptMetadata(authored: raw, resolved: resolved)
-        let seed = unwrapVector3(raw) ?? defaultValue
-        return WPESceneAuthoredField(
-            seed: seed,
-            resolvedValue: unwrapVector3(resolved) ?? seed,
-            isAuthored: raw != nil,
-            userBindings: authoredUserBindings(in: raw),
-            script: metadata.script,
-            scriptProperties: metadata.properties
-        )
-    }
-
     private static func parseGeneral(
         _ dict: [String: Any],
-        authored rawDict: [String: Any],
-        diagnostics: inout [WPESceneDiagnostic]
+        authored rawDict: [String: Any]
     ) -> WPESceneGeneral {
         let clearColor = parseVector3(dict["clearcolor"]) ?? WPESceneGeneral.defaultGeneral.clearColor
         let projection: WPESceneOrthogonalProjection
@@ -1480,99 +1301,19 @@ public enum WPESceneDocumentParser {
             usesPerspectiveProjection = false
         } else if dict.keys.contains("orthogonalprojection"),
                   dict["orthogonalprojection"] is NSNull {
-            diagnostics.append(.init(
-                severity: .info,
-                message: String(
-                    localized: "general.orthogonalprojection is null — using perspective camera with 1920×1080 render size",
-                    defaultValue: "general.orthogonalprojection is null — using perspective camera with 1920×1080 render size",
-                    bundle: .appLanguage, comment: "Wallpaper Engine scene diagnostic when perspective projection is used."
-                )
-            ))
             projection = WPESceneGeneral.defaultGeneral.orthogonalProjection
             usesPerspectiveProjection = true
         } else {
-            diagnostics.append(.init(
-                severity: .info,
-                message: String(
-                    localized: "general.orthogonalprojection missing — using 1920×1080",
-                    defaultValue: "general.orthogonalprojection missing — using 1920×1080",
-                    bundle: .appLanguage, comment: "Wallpaper Engine scene diagnostic when default projection dimensions are used."
-                )
-            ))
             projection = WPESceneGeneral.defaultGeneral.orthogonalProjection
             usesPerspectiveProjection = false
         }
         let parallaxDefaults = WPESceneCameraParallaxSettings.disabled
-        let zoomField = preservedDoubleField(
-            authored: rawDict["zoom"],
-            resolved: dict["zoom"],
-            defaultValue: WPESceneGeneral.defaultGeneral.zoom
-        )
-        let zoom = zoomField.resolvedValue
-        if zoomField.isAuthored {
-            diagnostics.append(.init(
-                severity: .info,
-                message: "general.zoom and its authored bindings are preserved as metadata"
-            ))
-        }
-        let perspectiveOverrideFOV = preservedDoubleField(
-            authored: rawDict["perspectiveoverridefov"],
-            resolved: dict["perspectiveoverridefov"],
-            defaultValue: 0
-        )
-        let cameraShake = WPESceneCameraShakeSettings(
-            enabled: preservedBoolField(authored: rawDict["camerashake"], resolved: dict["camerashake"], defaultValue: false),
-            amplitude: preservedDoubleField(authored: rawDict["camerashakeamplitude"], resolved: dict["camerashakeamplitude"], defaultValue: 0),
-            speed: preservedDoubleField(authored: rawDict["camerashakespeed"], resolved: dict["camerashakespeed"], defaultValue: 0),
-            roughness: preservedDoubleField(authored: rawDict["camerashakeroughness"], resolved: dict["camerashakeroughness"], defaultValue: 0)
-        )
+        let zoom = unwrapDouble(dict["zoom"]) ?? unwrapDouble(rawDict["zoom"]) ?? WPESceneGeneral.defaultGeneral.zoom
         let clearEnabled = preservedBoolField(
             authored: rawDict["clearenabled"],
             resolved: dict["clearenabled"],
             defaultValue: true
         )
-        let wind = WPESceneWindSettings(
-            enabled: preservedBoolField(authored: rawDict["windenabled"], resolved: dict["windenabled"], defaultValue: false),
-            direction: preservedVector3Field(authored: rawDict["winddirection"], resolved: dict["winddirection"], defaultValue: SIMD3<Double>(0, 0, 1)),
-            strength: preservedDoubleField(authored: rawDict["windstrength"], resolved: dict["windstrength"], defaultValue: 0)
-        )
-        let gravity = WPESceneGravitySettings(
-            direction: preservedVector3Field(authored: rawDict["gravitydirection"], resolved: dict["gravitydirection"], defaultValue: SIMD3<Double>(0, -1, 0)),
-            strength: preservedDoubleField(authored: rawDict["gravitystrength"], resolved: dict["gravitystrength"], defaultValue: 0)
-        )
-        let lightConfiguration = parseLightConfiguration(dict["lightconfig"])
-        if perspectiveOverrideFOV.isAuthored {
-            diagnostics.append(.init(
-                severity: .info,
-                message: "general.perspectiveoverridefov drives the perspective camera used by objects that author perspective: true"
-            ))
-        }
-        if [cameraShake.enabled.isAuthored, cameraShake.amplitude.isAuthored,
-            cameraShake.speed.isAuthored, cameraShake.roughness.isAuthored].contains(true) {
-            diagnostics.append(.init(
-                severity: .info,
-                message: "general.camerashake fields and authored bindings are preserved"
-            ))
-        }
-        if clearEnabled.isAuthored {
-            diagnostics.append(.init(
-                severity: .info,
-                message: "general.clearenabled is preserved as metadata"
-            ))
-        }
-        if [wind.enabled.isAuthored, wind.direction.isAuthored, wind.strength.isAuthored,
-            gravity.direction.isAuthored, gravity.strength.isAuthored].contains(true) {
-            diagnostics.append(.init(
-                severity: .info,
-                message: "general wind/gravity fields and authored bindings are preserved"
-            ))
-        }
-        if rawDict["lightconfig"] != nil {
-            diagnostics.append(.init(
-                severity: .info,
-                message: "general.lightconfig capacity counts are preserved"
-            ))
-        }
         let cameraParallax = WPESceneCameraParallaxSettings(
             enabled: parseBool(dict["cameraparallax"]) ?? parallaxDefaults.enabled,
             amount: unwrapDouble(dict["cameraparallaxamount"]) ?? parallaxDefaults.amount,
@@ -1580,50 +1321,14 @@ public enum WPESceneDocumentParser {
             mouseInfluence: unwrapDouble(dict["cameraparallaxmouseinfluence"]) ?? parallaxDefaults.mouseInfluence
         )
         let supportsAudioProcessing = parseBool(dict["supportsaudioprocessing"]) ?? false
-        let hdr = parseBool(dict["hdr"]) ?? false
-        var bloom: WPESceneBloomSettings?
-        if hdr, parseBool(dict["bloom"]) == true {
-            bloom = WPESceneBloomSettings(
-                strength: unwrapDouble(dict["bloomhdrstrength"]) ?? 1,
-                threshold: unwrapDouble(dict["bloomhdrthreshold"]) ?? 0.5,
-                feather: unwrapDouble(dict["bloomhdrfeather"]) ?? 0.5,
-                scatter: unwrapDouble(dict["bloomhdrscatter"]) ?? 1,
-                iterations: parseInt(dict["bloomhdriterations"]) ?? 6,
-                tint: parseVector3(dict["bloomtint"]) ?? SIMD3<Double>(1, 1, 1)
-            )
-        }
         return WPESceneGeneral(
             clearColor: clearColor,
             orthogonalProjection: projection,
             usesPerspectiveProjection: usesPerspectiveProjection,
             zoom: zoom,
-            zoomField: zoomField,
-            perspectiveOverrideFOV: perspectiveOverrideFOV,
-            cameraShake: cameraShake,
             clearEnabled: clearEnabled,
-            wind: wind,
-            gravity: gravity,
             cameraParallax: cameraParallax,
-            supportsAudioProcessing: supportsAudioProcessing,
-            lightAmbientColor: parseVector3(dict["ambientcolor"])
-                ?? WPESceneGeneral.defaultGeneral.lightAmbientColor,
-            lightSkylightColor: parseVector3(dict["skylightcolor"])
-                ?? WPESceneGeneral.defaultGeneral.lightSkylightColor,
-            lightConfiguration: lightConfiguration,
-            hdr: hdr,
-            bloom: bloom
-        )
-    }
-
-    private static func parseLightConfiguration(_ raw: Any?) -> WPESceneLightConfiguration {
-        guard let dict = raw as? [String: Any] else { return .empty }
-        return WPESceneLightConfiguration(
-            directional: parseInt(dict["directional"]) ?? 0,
-            directionalShadow: parseInt(dict["directionalshadow"]) ?? 0,
-            point: parseInt(dict["point"]) ?? 0,
-            pointShadow: parseInt(dict["pointshadow"]) ?? 0,
-            spot: parseInt(dict["spot"]) ?? 0,
-            spotShadow: parseInt(dict["spotshadow"]) ?? 0
+            supportsAudioProcessing: supportsAudioProcessing
         )
     }
 
@@ -1660,19 +1365,11 @@ public enum WPESceneDocumentParser {
         transform: SceneObjectTransform,
         canvasHeight: Double,
         effectiveVisible: Bool? = nil,
-        inheritedAttachment: (name: String, parentID: String)? = nil,
-        diagnostics: inout [WPESceneDiagnostic]
+        inheritedAttachment: (name: String, parentID: String)? = nil
     ) -> WPESceneImageObject? {
         let isShapeQuad = isShapeQuadLayer(dict)
         guard let imagePath = nonEmptyString(dict["image"]) ?? nonEmptyString(dict["model"])
-            ?? (isShapeQuad ? "models/util/solidlayer.json" : nil) else {
-            let objectName = dict["name"] as? String ?? "?"
-            diagnostics.append(.init(
-                severity: .warning,
-                message: "Image/model object \(objectName) has no renderable resource path"
-            ))
-            return nil
-        }
+            ?? (isShapeQuad ? "models/util/solidlayer.json" : nil) else { return nil }
 
         let id = (dict["id"] as? String)
             ?? (dict["id"] as? Int).map(String.init)
@@ -1689,7 +1386,7 @@ public enum WPESceneDocumentParser {
             ? inheritedAttachment?.parentID
             : parentID(in: dict)
         let visible = effectiveVisible ?? (parseBool(dict["visible"]) ?? true)
-        let effects = parseImageEffects(dict["effects"], imageName: name, diagnostics: &diagnostics)
+        let effects = parseImageEffects(dict["effects"])
         let alphaFallback = imageAlphaFallback(
             imagePath: imagePath,
             rawAlpha: dict["alpha"],
@@ -1723,46 +1420,13 @@ public enum WPESceneDocumentParser {
         let usesPerspectiveProjection = parseBool(dict["perspective"]) ?? false
         let copyBackground = parseBool(dict["copybackground"]) ?? true
         let dependencies = parseDependencyIDs(dict["dependencies"])
-        let animationLayers = parseAnimationLayers(dict["animationlayers"], imageName: name, diagnostics: &diagnostics)
+        let animationLayers = parseAnimationLayers(dict["animationlayers"])
         let originScript = authoredTransformScript(in: dict["origin"])
         let scaleScript = authoredTransformScript(in: dict["scale"])
         let anglesScript = authoredTransformScript(in: dict["angles"])
         // Kept even when statically resolvable: there is no parse-time bake path for
         // color, so dropping a "static" script would freeze the authored value.
         let colorScript = authoredTransformScript(in: dict["color"])
-
-        if !effects.isEmpty {
-            let names = effects.map(\.name).joined(separator: ", ")
-            diagnostics.append(.init(severity: .info, message: "Image \(name) declares effects (\(names)) — shader pipeline partially supported"))
-        }
-        if materialRelativePath != nil {
-            diagnostics.append(.init(severity: .info, message: "Image \(name) declares material — rendered via the material shader pass"))
-        }
-        // usershortcut slots are consumed by the app's user-shortcut icon store.
-        if materialInstance?.userTextures.contains(where: { $0.type?.lowercased() != "usershortcut" }) == true {
-            diagnostics.append(.init(
-                severity: .info,
-                message: "Image \(name) declares dynamic instance user textures — preserved but awaiting a native provider"
-            ))
-        }
-        if config.passthrough {
-            diagnostics.append(.init(
-                severity: .info,
-                message: "Image \(name) config.passthrough is preserved as metadata"
-            ))
-        }
-        if disablePropagation {
-            diagnostics.append(.init(
-                severity: .info,
-                message: "Image \(name) disablepropagation is preserved as metadata"
-            ))
-        }
-        if !animationLayers.isEmpty {
-            diagnostics.append(.init(severity: .info, message: "Image \(name) declares animationlayers — rendered by the puppet warp system"))
-        }
-        if imagePath.lowercased().hasSuffix(".tex") {
-            diagnostics.append(.init(severity: .warning, message: "Image \(name) uses .tex texture — falls back to first-frame stub if available"))
-        }
 
         let parallaxDepth = parseParallaxDepth(dict["parallaxDepth"] ?? dict["parallaxdepth"])
         // Bound `init()` returns a Vec2 that becomes the layer's parallax depth
@@ -1777,7 +1441,6 @@ public enum WPESceneDocumentParser {
            let script = visibleDict["script"] as? String, !script.isEmpty {
             visibleScript = script
             visibleScriptProperties = scriptPropertyValues(visibleDict["scriptproperties"])
-            diagnostics.append(.init(severity: .info, message: "Image \(name) has a visible-script; runs as a layer SceneScript"))
         }
         var alphaScript: String?
         var alphaScriptProperties: [String: WPESceneScriptPropertyValue] = [:]
@@ -1785,7 +1448,6 @@ public enum WPESceneDocumentParser {
            let script = alphaDict["script"] as? String, !script.isEmpty {
             alphaScript = script
             alphaScriptProperties = scriptPropertyValues(alphaDict["scriptproperties"])
-            diagnostics.append(.init(severity: .info, message: "Image \(name) has an alpha-script; runs as a layer SceneScript"))
         }
 
         return WPESceneImageObject(
@@ -1965,22 +1627,12 @@ public enum WPESceneDocumentParser {
         return result
     }
 
-    private static func parseImageEffects(
-        _ raw: Any?,
-        imageName: String,
-        diagnostics: inout [WPESceneDiagnostic]
-    ) -> [WPESceneImageEffect] {
+    private static func parseImageEffects(_ raw: Any?) -> [WPESceneImageEffect] {
         guard let array = raw as? [Any] else { return [] }
         var effects: [WPESceneImageEffect] = []
         for (index, entry) in array.enumerated() {
-            guard let dict = entry as? [String: Any] else {
-                diagnostics.append(.init(severity: .warning, message: "Image \(imageName) effect \(index) is malformed"))
-                continue
-            }
-            guard let file = dict["file"] as? String, !file.isEmpty else {
-                diagnostics.append(.init(severity: .warning, message: "Image \(imageName) effect \(index) has no file"))
-                continue
-            }
+            guard let dict = entry as? [String: Any],
+                  let file = dict["file"] as? String, !file.isEmpty else { continue }
             let id = (dict["id"] as? String)
                 ?? parseInt(dict["id"]).map(String.init)
                 ?? "\(index)"
@@ -2089,20 +1741,13 @@ public enum WPESceneDocumentParser {
         return scripts
     }
 
-    private static func parseAnimationLayers(
-        _ raw: Any?,
-        imageName: String,
-        diagnostics: inout [WPESceneDiagnostic]
-    ) -> [WPESceneAnimationLayer] {
+    private static func parseAnimationLayers(_ raw: Any?) -> [WPESceneAnimationLayer] {
         guard let array = raw as? [Any] else { return [] }
         var layers: [WPESceneAnimationLayer] = []
-        for (index, entry) in array.enumerated() {
+        for entry in array {
             guard let dict = entry as? [String: Any],
                   let id = parseInt(dict["id"]),
-                  let animation = parseInt(dict["animation"]) else {
-                diagnostics.append(.init(severity: .warning, message: "Image \(imageName) animation layer \(index) is malformed"))
-                continue
-            }
+                  let animation = parseInt(dict["animation"]) else { continue }
             layers.append(WPESceneAnimationLayer(
                 id: id,
                 rate: parseDouble(dict["rate"]) ?? 1,

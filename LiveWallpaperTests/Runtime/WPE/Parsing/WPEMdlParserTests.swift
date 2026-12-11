@@ -91,7 +91,6 @@ struct WPEMdlParserTests {
         data.appendLE(UInt32(0))
 
         let mesh = try #require(WPEMdlParser.parse(data: data).meshes.first)
-        #expect(mesh.clipMaskName == "masks/clipping_mask_test")
         #expect(mesh.clipGroups == [WPEPuppetClipGroup(
             maskName: "masks/clipping_mask_test",
             sourcePartIndices: [0],

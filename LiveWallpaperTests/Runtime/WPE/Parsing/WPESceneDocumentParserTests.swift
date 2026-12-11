@@ -90,19 +90,10 @@ struct WPESceneDocumentParserTests {
         )
 
         #expect(document.general.zoom == 1.375)
-        #expect(document.general.zoomField.seed == 1.375)
-        #expect(document.general.zoomField.script?.contains("update(value)") == true)
-        #expect(document.general.zoomField.scriptProperties["gain"] == .number(1.5))
-        #expect(document.general.zoomField.userBindings == [
-            WPESceneAuthoredUserBinding(propertyKey: "zoomGain")
-        ])
         #expect(WPEParityUserProperties.bindings(document: document)["zoomGain"]?.contains {
             $0.target == .generalField(name: "zoom.scriptproperties.gain") && $0.action == .reload
         } == true)
         #expect(document.camera == WPESceneCamera.defaultCamera)
-        #expect(document.diagnostics.contains {
-            $0.message.contains("general.zoom") && $0.message.contains("are preserved as metadata")
-        })
     }
 
     @Test("Camera object overrides the top-level editor camera")
@@ -217,7 +208,6 @@ struct WPESceneDocumentParserTests {
         #expect(document.imageObjects.first?.effects.first?.passOverrides.first?.userTextures == [
             WPESceneUserTextureBinding(name: "$effectMask", type: "usershortcut", slot: 0)
         ])
-        #expect(document.diagnostics.contains { $0.message.contains("dynamic instance user textures") })
     }
 
     @Test("Host and image angles/scale keyframes are parsed with relative seeds (3798688689)")
@@ -526,8 +516,8 @@ struct WPESceneDocumentParserTests {
         #expect(points[3] == SIMD2<Double>(0.09498, 0.88795))
     }
 
-    @Test("Ambiguous WPE object emits warning and preserves renderable image layer")
-    func ambiguousObjectEmitsWarningAndPreservesImage() throws {
+    @Test("Ambiguous WPE object preserves renderable image layer")
+    func ambiguousObjectPreservesImage() throws {
         let payload: [String: Any] = [
             "camera": ["center": "0 0 0"],
             "general": ["orthogonalprojection": ["width": 1, "height": 1, "auto": true]],
@@ -542,9 +532,6 @@ struct WPESceneDocumentParserTests {
         let document = try WPESceneDocumentParser.parse(data: data)
 
         #expect(document.imageObjects.count == 1)
-        #expect(document.diagnostics.contains(where: {
-            $0.severity == .warning && $0.message.contains("Ambiguous object ImageWithSound")
-        }))
     }
 
     @Test("Image effects preserve file, pass overrides, constants, textures, material, and animation metadata")

@@ -38,12 +38,6 @@ struct WPEMdlParserAttachmentBoundsTests {
         #expect(model.meshes.count == 1)
         #expect(model.bones.count == 1)
         #expect(model.bones[0].simulationJSON == simulationJSON)
-        #expect(model.bones[0].simulationJSONValue?["enabled"] == .bool(true))
-        #expect(model.bones[0].simulationJSONValue?["mass"] == .number(2.5))
-        #expect(model.bones[0].simulationJSONValue?["unset"] == .null)
-        #expect(model.bones[0].simulationJSONValue?["rules"]?[0]?["name"] == .string("first"))
-        #expect(model.bones[0].simulationJSONValue?["rules"]?[1] == .number(0))
-        #expect(model.bones[0].simulationJSONValue?["rules"]?[2] == .bool(false))
     }
 
     /// An index past the vertex table would go to the GPU as written: `vertices[vertexID]`

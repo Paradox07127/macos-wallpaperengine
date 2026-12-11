@@ -13,8 +13,6 @@ public struct WPESceneDocument: Equatable, Sendable {
     public let camera: WPESceneCamera
     /// Root static camera, distinct from the selected camera object.
     public let staticCamera: WPESceneCamera
-    public let authoredCamera: WPESceneAuthoredCamera
-    public let authoredCameraObjects: [WPESceneAuthoredCameraObject]
     public let cameraMotion: WPESceneCameraMotion?
     public let general: WPESceneGeneral
     /// `var` so the renderer can append synthetic image layers from `textObjects` before the graph is built; nothing else mutates a parsed document.
@@ -31,7 +29,6 @@ public struct WPESceneDocument: Equatable, Sendable {
     /// so a script cannot show under a hidden group.
     public let objectParentByID: [String: String]
     public let ownVisibilityByID: [String: Bool]
-    public let diagnostics: [WPESceneDiagnostic]
 
     public init(
         sourceJSON: WPESceneJSONValue = .object([:]),
@@ -39,8 +36,6 @@ public struct WPESceneDocument: Equatable, Sendable {
         resolvedObjectsJSON: [WPESceneJSONValue] = [],
         camera: WPESceneCamera,
         staticCamera: WPESceneCamera? = nil,
-        authoredCamera: WPESceneAuthoredCamera = .empty,
-        authoredCameraObjects: [WPESceneAuthoredCameraObject] = [],
         cameraMotion: WPESceneCameraMotion? = nil,
         general: WPESceneGeneral,
         imageObjects: [WPESceneImageObject],
@@ -52,8 +47,7 @@ public struct WPESceneDocument: Equatable, Sendable {
         lightObjects: [WPESceneLightObject] = [],
         objectPaintOrder: [String: Int] = [:],
         objectParentByID: [String: String] = [:],
-        ownVisibilityByID: [String: Bool] = [:],
-        diagnostics: [WPESceneDiagnostic]
+        ownVisibilityByID: [String: Bool] = [:]
     ) {
         self.sourceJSON = sourceJSON
         self.resolvedGeneralJSON = resolvedGeneralJSON ?? sourceJSON["general"] ?? .object([:])
@@ -61,8 +55,6 @@ public struct WPESceneDocument: Equatable, Sendable {
         paritySeeds = WPESceneParitySeeds(general: self.resolvedGeneralJSON, objects: resolvedObjectsJSON)
         self.camera = camera
         self.staticCamera = staticCamera ?? camera
-        self.authoredCamera = authoredCamera
-        self.authoredCameraObjects = authoredCameraObjects
         self.cameraMotion = cameraMotion
         self.general = general
         self.imageObjects = imageObjects
@@ -75,7 +67,6 @@ public struct WPESceneDocument: Equatable, Sendable {
         self.objectPaintOrder = objectPaintOrder
         self.objectParentByID = objectParentByID
         self.ownVisibilityByID = ownVisibilityByID
-        self.diagnostics = diagnostics
     }
 }
 
@@ -278,35 +269,6 @@ public enum WPESceneLightType: Equatable, Sendable {
     case tube
     case directional
     case unknown(String)
-}
-
-/// `general.lightconfig` declares the authored maximum counts by light/shadow
-/// class. It is capacity metadata, not permission to fabricate missing lights.
-public struct WPESceneLightConfiguration: Equatable, Sendable {
-    public let directional: Int
-    public let directionalShadow: Int
-    public let point: Int
-    public let pointShadow: Int
-    public let spot: Int
-    public let spotShadow: Int
-
-    public init(
-        directional: Int = 0,
-        directionalShadow: Int = 0,
-        point: Int = 0,
-        pointShadow: Int = 0,
-        spot: Int = 0,
-        spotShadow: Int = 0
-    ) {
-        self.directional = max(0, directional)
-        self.directionalShadow = max(0, directionalShadow)
-        self.point = max(0, point)
-        self.pointShadow = max(0, pointShadow)
-        self.spot = max(0, spot)
-        self.spotShadow = max(0, spotShadow)
-    }
-
-    public static let empty = WPESceneLightConfiguration()
 }
 
 public struct WPESceneLightFieldBinding: Equatable, Sendable {
@@ -718,57 +680,6 @@ public struct WPESceneParticleInstanceOverride: Equatable, Sendable {
     }
 }
 
-public struct WPESceneAuthoredCamera: Equatable, Sendable {
-    public let sourceJSON: WPESceneJSONValue
-    /// Ordered camera-path asset references. No default is inferred: nil means
-    /// the key was absent, while `.value([])` means the author wrote an empty list.
-    public let paths: WPESceneAuthoredJSONField<[String]>?
-
-    public init(
-        sourceJSON: WPESceneJSONValue = .object([:]),
-        paths: WPESceneAuthoredJSONField<[String]>? = nil
-    ) {
-        self.sourceJSON = sourceJSON
-        self.paths = paths
-    }
-
-    public static let empty = WPESceneAuthoredCamera()
-}
-
-public struct WPESceneAuthoredCameraObject: Equatable, Sendable {
-    public let sourceObjectIndex: Int
-    public let sourceJSON: WPESceneJSONValue
-    public let camera: WPESceneAuthoredJSONField<String>?
-    public let path: WPESceneAuthoredJSONField<String>?
-    public let queueMode: WPESceneAuthoredJSONField<String>?
-    public let origin: WPESceneAuthoredJSONField<SIMD3<Double>>?
-    public let angles: WPESceneAuthoredJSONField<SIMD3<Double>>?
-    public let fov: WPESceneAuthoredJSONField<Double>?
-    public let zoom: WPESceneAuthoredJSONField<Double>?
-
-    public init(
-        sourceObjectIndex: Int,
-        sourceJSON: WPESceneJSONValue,
-        camera: WPESceneAuthoredJSONField<String>? = nil,
-        path: WPESceneAuthoredJSONField<String>? = nil,
-        queueMode: WPESceneAuthoredJSONField<String>? = nil,
-        origin: WPESceneAuthoredJSONField<SIMD3<Double>>? = nil,
-        angles: WPESceneAuthoredJSONField<SIMD3<Double>>? = nil,
-        fov: WPESceneAuthoredJSONField<Double>? = nil,
-        zoom: WPESceneAuthoredJSONField<Double>? = nil
-    ) {
-        self.sourceObjectIndex = sourceObjectIndex
-        self.sourceJSON = sourceJSON
-        self.camera = camera
-        self.path = path
-        self.queueMode = queueMode
-        self.origin = origin
-        self.angles = angles
-        self.fov = fov
-        self.zoom = zoom
-    }
-}
-
 public struct WPESceneCamera: Equatable, Sendable {
     public let center: SIMD3<Double>
     public let eye: SIMD3<Double>
@@ -794,33 +705,6 @@ public struct WPESceneCamera: Equatable, Sendable {
         farZ: 10000,
         fov: 50
     )
-}
-
-/// Raw scene.json bloom numbers. Executor derives strength from scatter/depth
-/// and the soft knee from threshold/feather.
-public struct WPESceneBloomSettings: Equatable, Sendable {
-    public let strength: Double
-    public let threshold: Double
-    public let feather: Double
-    public let scatter: Double
-    public let iterations: Int
-    public let tint: SIMD3<Double>
-
-    public init(
-        strength: Double,
-        threshold: Double,
-        feather: Double,
-        scatter: Double,
-        iterations: Int,
-        tint: SIMD3<Double>
-    ) {
-        self.strength = strength
-        self.threshold = threshold
-        self.feather = feather
-        self.scatter = scatter
-        self.iterations = iterations
-        self.tint = tint
-    }
 }
 
 /// `condition` is non-nil for selector-form `{ user: { name, condition }, value }`.
@@ -860,113 +744,32 @@ public struct WPESceneAuthoredField<Value: Equatable & Sendable>: Equatable, Sen
 
 }
 
-public struct WPESceneCameraShakeSettings: Equatable, Sendable {
-    public let enabled: WPESceneAuthoredField<Bool>
-    public let amplitude: WPESceneAuthoredField<Double>
-    public let speed: WPESceneAuthoredField<Double>
-    public let roughness: WPESceneAuthoredField<Double>
-
-    public init(
-        enabled: WPESceneAuthoredField<Bool> = .init(seed: false),
-        amplitude: WPESceneAuthoredField<Double> = .init(seed: 0),
-        speed: WPESceneAuthoredField<Double> = .init(seed: 0),
-        roughness: WPESceneAuthoredField<Double> = .init(seed: 0)
-    ) {
-        self.enabled = enabled
-        self.amplitude = amplitude
-        self.speed = speed
-        self.roughness = roughness
-    }
-}
-
-public struct WPESceneWindSettings: Equatable, Sendable {
-    public let enabled: WPESceneAuthoredField<Bool>
-    public let direction: WPESceneAuthoredField<SIMD3<Double>>
-    public let strength: WPESceneAuthoredField<Double>
-
-    public init(
-        enabled: WPESceneAuthoredField<Bool> = .init(seed: false),
-        direction: WPESceneAuthoredField<SIMD3<Double>> = .init(seed: SIMD3<Double>(0, 0, 1)),
-        strength: WPESceneAuthoredField<Double> = .init(seed: 0)
-    ) {
-        self.enabled = enabled
-        self.direction = direction
-        self.strength = strength
-    }
-}
-
-public struct WPESceneGravitySettings: Equatable, Sendable {
-    public let direction: WPESceneAuthoredField<SIMD3<Double>>
-    public let strength: WPESceneAuthoredField<Double>
-
-    public init(
-        direction: WPESceneAuthoredField<SIMD3<Double>> = .init(seed: SIMD3<Double>(0, -1, 0)),
-        strength: WPESceneAuthoredField<Double> = .init(seed: 0)
-    ) {
-        self.direction = direction
-        self.strength = strength
-    }
-}
-
 public struct WPESceneGeneral: Equatable, Sendable {
     public let clearColor: SIMD3<Double>
     public let orthogonalProjection: WPESceneOrthogonalProjection
     public let usesPerspectiveProjection: Bool
     public let zoom: Double
-    public let zoomField: WPESceneAuthoredField<Double>
-    public let perspectiveOverrideFOV: WPESceneAuthoredField<Double>
-    public let cameraShake: WPESceneCameraShakeSettings
     public let clearEnabled: WPESceneAuthoredField<Bool>
-    public let wind: WPESceneWindSettings
-    public let gravity: WPESceneGravitySettings
     public let cameraParallax: WPESceneCameraParallaxSettings
     /// `general.supportsaudioprocessing`: a shader/effect samples `g_AudioSpectrum*`. Keeps the view on the continuous-frame path so the visualizer does not freeze on the static/on-demand path.
     public let supportsAudioProcessing: Bool
-    /// `g_LightAmbientColor` / `g_LightSkylightColor`, uploaded raw (no sRGB). Default white so unauthored scenes keep the pre-lighting look.
-    public let lightAmbientColor: SIMD3<Double>
-    public let lightSkylightColor: SIMD3<Double>
-    public let lightConfiguration: WPESceneLightConfiguration
-    /// Authored flag retained losslessly. The actual HDR path also requires bloom.
-    public let hdr: Bool
-    /// Non-nil when the scene enables HDR bloom (`bloom:true` + `hdr:true`).
-    public let bloom: WPESceneBloomSettings?
 
     public init(
         clearColor: SIMD3<Double>,
         orthogonalProjection: WPESceneOrthogonalProjection,
         usesPerspectiveProjection: Bool = false,
         zoom: Double = 1,
-        zoomField: WPESceneAuthoredField<Double>? = nil,
-        perspectiveOverrideFOV: WPESceneAuthoredField<Double> = .init(seed: 0),
-        cameraShake: WPESceneCameraShakeSettings = .init(),
         clearEnabled: WPESceneAuthoredField<Bool> = .init(seed: true),
-        wind: WPESceneWindSettings = .init(),
-        gravity: WPESceneGravitySettings = .init(),
         cameraParallax: WPESceneCameraParallaxSettings = .disabled,
-        supportsAudioProcessing: Bool = false,
-        lightAmbientColor: SIMD3<Double> = SIMD3<Double>(1, 1, 1),
-        lightSkylightColor: SIMD3<Double> = SIMD3<Double>(1, 1, 1),
-        lightConfiguration: WPESceneLightConfiguration = .empty,
-        hdr: Bool = false,
-        bloom: WPESceneBloomSettings? = nil
+        supportsAudioProcessing: Bool = false
     ) {
         self.clearColor = clearColor
         self.orthogonalProjection = orthogonalProjection
         self.usesPerspectiveProjection = usesPerspectiveProjection
         self.zoom = zoom
-        self.zoomField = zoomField ?? WPESceneAuthoredField(seed: zoom)
-        self.perspectiveOverrideFOV = perspectiveOverrideFOV
-        self.cameraShake = cameraShake
         self.clearEnabled = clearEnabled
-        self.wind = wind
-        self.gravity = gravity
         self.cameraParallax = cameraParallax
         self.supportsAudioProcessing = supportsAudioProcessing
-        self.lightAmbientColor = lightAmbientColor
-        self.lightSkylightColor = lightSkylightColor
-        self.lightConfiguration = lightConfiguration
-        self.hdr = hdr
-        self.bloom = bloom
     }
 
     public static let defaultGeneral = WPESceneGeneral(

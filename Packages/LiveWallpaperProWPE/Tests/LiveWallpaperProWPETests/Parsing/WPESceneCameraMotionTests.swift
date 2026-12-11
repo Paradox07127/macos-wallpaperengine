@@ -55,7 +55,6 @@ struct WPESceneCameraMotionTests {
             let motion = try #require(doc.cameraMotion)
             #expect(motion.origin == .zero)
             #expect((motion.originAnimation != nil) == complete)
-            #expect(doc.authoredCameraObjects[0].sourceJSON["origin"]?["animation"] != nil)
         }
     }
 }

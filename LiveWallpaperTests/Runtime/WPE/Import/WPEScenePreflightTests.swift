@@ -7,10 +7,7 @@ struct WPEScenePreflightTests {
     @Test("Image-only scene with built-in shaders classifies as native playable")
     func imageOnlyScenePlaysNatively() {
         let project = Self.makeProject(requiresWindowsPlugin: false)
-        let document = Self.makeDocument(
-            imageObjects: [Self.makeImageObject()],
-            diagnostics: []
-        )
+        let document = Self.makeDocument(imageObjects: [Self.makeImageObject()])
 
         let result = WPEScenePreflight.classify(
             document: document,
@@ -20,28 +17,6 @@ struct WPEScenePreflightTests {
 
         #expect(result.tier == .nativePlayable)
         #expect(result.featureFlags.isEmpty)
-    }
-
-    @Test("Diagnostic prose cannot fabricate feature flags")
-    func diagnosticProseDoesNotDriveClassification() {
-        let document = Self.makeDocument(
-            imageObjects: [Self.makeImageObject()],
-            diagnostics: [
-                WPESceneDiagnostic(
-                    severity: .info,
-                    message: "Particle object Text Sound Light animationlayers unsupported"
-                ),
-            ]
-        )
-
-        let result = WPEScenePreflight.classify(
-            document: document,
-            project: Self.makeProject(),
-            scenePackageEntries: []
-        )
-
-        #expect(result.featureFlags.isEmpty)
-        #expect(result.tier == .nativePlayable)
     }
 
     @Test("Windows plugin always unsupported")
@@ -74,15 +49,13 @@ struct WPEScenePreflightTests {
 
     private static func makeDocument(
         imageObjects: [WPESceneImageObject] = [],
-        particleObjects: [WPESceneParticleObject] = [],
-        diagnostics: [WPESceneDiagnostic] = []
+        particleObjects: [WPESceneParticleObject] = []
     ) -> WPESceneDocument {
         WPESceneDocument(
             camera: .defaultCamera,
             general: .defaultGeneral,
             imageObjects: imageObjects,
-            particleObjects: particleObjects,
-            diagnostics: diagnostics
+            particleObjects: particleObjects
         )
     }
 

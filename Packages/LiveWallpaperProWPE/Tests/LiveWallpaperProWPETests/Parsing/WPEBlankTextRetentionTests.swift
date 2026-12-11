@@ -22,7 +22,6 @@ struct WPEBlankTextRetentionTests {
         #expect(text.textScript == nil)
         #expect(text.origin == SIMD3<Double>(12, 24, 0))
         #expect(document.transformHostObjects.allSatisfy { $0.id != text.id })
-        #expect(!document.diagnostics.contains { $0.severity == .warning })
     }
 
     @Test("Missing or malformed text is not replaced with a fabricated blank string",

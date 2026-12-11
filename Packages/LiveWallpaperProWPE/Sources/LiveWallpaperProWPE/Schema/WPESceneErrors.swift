@@ -63,18 +63,3 @@ public enum SceneLoadDiagnostic: Equatable, Sendable {
         }
     }
 }
-
-public struct WPESceneDiagnostic: Equatable, Sendable {
-    public enum Severity: String, Sendable, Equatable {
-        case info
-        case warning
-    }
-
-    public let severity: Severity
-    public let message: String
-
-    public init(severity: Severity, message: String) {
-        self.severity = severity
-        self.message = message
-    }
-}

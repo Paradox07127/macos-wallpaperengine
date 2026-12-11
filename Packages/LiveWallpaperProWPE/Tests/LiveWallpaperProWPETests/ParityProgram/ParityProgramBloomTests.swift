@@ -57,22 +57,6 @@ final class ParityProgramBloomTests: XCTestCase {
                        ["downsample_quarter_bloom", "downsample_eighth_blur_v", "blur_h_bloom", "combine"])
     }
 
-    func testHDRDisabledKeepsLegacyBloomSettingsNil() throws {
-        let inputs: [(general: [String: Any], userValues: [String: WallpaperEngineProjectPropertyValue])] = [
-            (["hdr": false, "bloom": true, "bloomstrength": ["user": "s", "value": 2],
-              "bloomthreshold": ["user": "t", "value": 0.65]], ["s": .number(3), "t": .number(0.2)]),
-            (["hdr": false, "bloom": true, "bloomstrength": ["user": "s", "value": 2],
-              "bloomthreshold": ["user": "t", "value": 0.65]], [:]),
-            (["hdr": false, "bloom": true, "bloomhdrstrength": ["user": "s", "value": 2]],
-             ["s": .number(4)]),
-            (["hdr": false, "bloom": ["user": "enabled", "value": false]], ["enabled": .bool(true)]),
-        ]
-        for input in inputs {
-            let document = try inlineDocument(general: input.general, userValues: input.userValues)
-            XCTAssertNil(document.general.bloom)
-        }
-    }
-
     /// e0 starts at 0x26, so an absent `general.bloom` is on; absent bloom keys keep WPE's defaults.
     func testMissingBloomKeyBuildsLDRChainWithWPEDefaults() throws {
         let post = try inlinePost(general: [:])
