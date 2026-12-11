@@ -223,7 +223,7 @@ struct HTMLTrustVerdictTests {
             "LiveWallpaper/Infrastructure/Services/PendingHTMLSnapshot.swift"
         )
         let preview = try RepositoryRoot.source(
-            "LiveWallpaper/Views/ScreenDetail/HTMLPreviewSection.swift"
+            "LiveWallpaper/Views/ScreenDetail/HTMLRenderingDiagnostics.swift"
         )
 
         #expect(requestContract.contains("struct HTMLSnapshotRequest"))
