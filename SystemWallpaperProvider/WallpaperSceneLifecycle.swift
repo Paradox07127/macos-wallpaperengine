@@ -13,6 +13,10 @@ final class WallpaperSceneAdmission: Sendable {
 
     private let state = OSAllocatedUnfairLock(initialState: State())
 
+    var activeCount: Int {
+        state.withLock { $0.active }
+    }
+
     var leakedRenderThreadCount: Int {
         state.withLock { $0.leaked }
     }

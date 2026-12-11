@@ -32,7 +32,7 @@ enum SceneLifecycleChecks {
             try await session.acquireSlot(clock: { now })
             session.checkDeadline(now: now.advanced(by: .seconds(30)))
             check(waiting.withLock { $0 } && task.isCancelled && failure.withLock { $0 } == "scene.stalled"
-                && !session.isActive,
+                && !session.isActive && admission.activeCount == 0,
                 "watchdog cancels suspended \(phase) and releases its slot")
             session.finish()
             continuation.finish()
