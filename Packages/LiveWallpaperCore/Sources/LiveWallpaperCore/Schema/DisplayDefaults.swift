@@ -11,11 +11,6 @@ public struct DisplayPlaybackDefaults: Codable, Equatable, Sendable {
     public var sceneMouseInteractionEnabled: Bool
     public var interactiveInputEnabled: Bool
 
-    public var sceneClickCaptureEnabled: Bool {
-        get { interactiveInputEnabled }
-        set { interactiveInputEnabled = newValue }
-    }
-
     private enum CodingKeys: String, CodingKey {
         case playbackSpeed
         case fitMode
@@ -196,7 +191,7 @@ public extension ScreenConfiguration {
             applyHTMLAudioDefaults(defaults)
         case .scene:
             sceneMouseInteractionEnabled = defaults.sceneMouseInteractionEnabled
-            sceneClickCaptureEnabled = defaults.sceneClickCaptureEnabled
+            sceneClickCaptureEnabled = defaults.interactiveInputEnabled
         }
     }
 

@@ -90,9 +90,6 @@ public enum HTMLSource: Codable, Equatable, Sendable {
                 .split(separator: "/").first.map(String.init) ?? ""
             return isPlausibleVideoID(id) ? id : nil
         }
-        if path.hasPrefix("/embed/") {
-            return nil
-        }
         return nil
     }
 

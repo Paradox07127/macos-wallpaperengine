@@ -210,8 +210,7 @@ public struct HTMLConfig: Codable, Equatable, Sendable {
     }
 
     public static func clampedAudioVolume(_ value: Double) -> Double {
-        guard value.isFinite else { return 1.0 }
-        return min(max(value, minAudioVolume), maxAudioVolume)
+        DisplayPlaybackDefaults.clampedVolume(value)
     }
 
     public static func clampedRefreshInterval(_ value: Int) -> Int {

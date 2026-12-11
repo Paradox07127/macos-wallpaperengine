@@ -584,7 +584,7 @@ public enum DesignTokens {
                 light: grey(28),
                 dark: NSColor(red: 232 / 255, green: 232 / 255, blue: 236 / 255, alpha: 1)
             )
-            /// Increase Contrast resolves to the same value as `textCapsule` (GAP_ANALYSIS.md §6).
+            /// Increase Contrast resolves to the same value as `textCapsule`.
             public static let textSecondary = adaptive(
                 "TextSecondary",
                 light: grey(99),
@@ -639,10 +639,10 @@ public enum DesignTokens {
                 (ink(name, alpha, contrast: increased), ink(name + "Increased", increased))
             }
 
-            /// Increase Contrast raises this to .35 (GAP_ANALYSIS.md §6).
+            /// Increase Contrast raises this to .35.
             private static let strokeRegularTier = inkTier("StrokeRegular", 0.08, increased: 0.35)
             public static let strokeRegular = strokeRegularTier.regular
-            /// Increase Contrast raises this to .65 (GAP_ANALYSIS.md §6).
+            /// Increase Contrast raises this to .65.
             private static let strokeShellTier = inkTier("StrokeShell", 0.25, increased: 0.65)
             public static let strokeShell = strokeShellTier.regular
             public static let strokeShellIncreased = strokeShellTier.increased

@@ -177,10 +177,7 @@ public struct IllustratedEmptyState<Extra: View>: View {
     }
 
     private var messageFont: Font {
-        switch variant {
-        case .standard, .dropTarget: DesignTokens.Typography.caption
-        case .compact: DesignTokens.Typography.caption
-        }
+        DesignTokens.Typography.caption
     }
 }
 

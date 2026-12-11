@@ -12,7 +12,7 @@ struct DisplayDefaultsTests {
         defaults.scene.frameRateLimit = .fps15
         defaults.scene.fitMode = .aspectFit
         defaults.scene.sceneMouseInteractionEnabled = false
-        defaults.scene.sceneClickCaptureEnabled = true
+        defaults.scene.interactiveInputEnabled = true
 
         let descriptor = SceneDescriptor(
             workshopID: "123",

@@ -258,7 +258,7 @@ public struct ScreenConfiguration: Codable, Equatable, Sendable {
         playlistPrimaryIndex = try c.decodeIfPresent(Int.self, forKey: .playlistPrimaryIndex)
         setAsLockScreen = try c.decodeIfPresent(Bool.self, forKey: .setAsLockScreen) ?? false
         muted = try c.decodeIfPresent(Bool.self, forKey: .muted) ?? true
-        videoVolume = try Self.clampedVideoVolume(
+        videoVolume = try DisplayPlaybackDefaults.clampedVolume(
             c.decodeIfPresent(Double.self, forKey: .videoVolume) ?? 1.0
         )
         videoColorSpace = (try? c.decodeIfPresent(VideoColorSpace.self, forKey: .videoColorSpace)) ?? .auto
@@ -352,11 +352,6 @@ public struct ScreenConfiguration: Codable, Equatable, Sendable {
         try c.encode(sceneClickCaptureEnabled, forKey: .sceneClickCaptureEnabled)
         try c.encodeIfPresent(wpeOrigin, forKey: .wpeOrigin)
         try c.encodeIfPresent(displayFingerprint, forKey: .displayFingerprint)
-    }
-
-    private static func clampedVideoVolume(_ value: Double) -> Double {
-        guard value.isFinite else { return 1.0 }
-        return min(max(value, 0), 1)
     }
 
     public mutating func setHTMLWallpaper(source: HTMLSource, config: HTMLConfig = .default) {
