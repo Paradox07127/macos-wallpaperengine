@@ -281,6 +281,46 @@ struct CodexSessionScanner: Sendable {
 }
 #endif
 
+/// A bounded sweep complements the fast recent-date scan. Resumed sessions keep
+/// their original date shard, so a date-only discovery can never find them.
+final class CodexHistoryDiscovery {
+    private var enumerator: FileManager.DirectoryEnumerator?
+    private var known: Set<URL> = []
+    private let root: URL
+
+    init(root: URL) {
+        self.root = root
+    }
+
+    func scan(now: Date, budget: Int = 256) -> [URL] {
+        guard (try? root.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == false else { return [] }
+        if enumerator == nil {
+            enumerator = FileManager.default.enumerator(
+                at: root, includingPropertiesForKeys: [.isSymbolicLinkKey, .isRegularFileKey],
+                options: [.skipsHiddenFiles], errorHandler: { _, _ in true }
+            )
+        }
+        for _ in 0 ..< budget {
+            guard let url = enumerator?.nextObject() as? URL else { enumerator = nil; break }
+            let values = try? url.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+            if values?.isSymbolicLink == true {
+                enumerator?.skipDescendants(); continue
+            }
+            if values?.isRegularFile == true, url.pathExtension == "jsonl", url.lastPathComponent.hasPrefix("rollout-") {
+                known.insert(url)
+            }
+        }
+        // Re-stat cached URLs: URL resource values themselves cache stale mtimes.
+        let cutoff = now.addingTimeInterval(-48 * 3600)
+        known = Set(known.filter {
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: $0.path),
+                  let modified = attrs[.modificationDate] as? Date else { return false }
+            return modified >= cutoff
+        }.sorted { $0.path < $1.path }.prefix(256))
+        return Array(known)
+    }
+}
+
 enum CodexProcessProbe {
     #if !MAS_BUILD
     private static let pathBufferSize = 4096

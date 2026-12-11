@@ -143,8 +143,6 @@ final class HostView: NSView {
     }
 
     #if DEBUG
-    private(set) var debugRootViewRebuildCount = 0
-
     var debugReduceMotion: Bool {
         hostingView.rootView.reduceMotion
     }
@@ -184,9 +182,6 @@ final class HostView: NSView {
     }
 
     private func rebuildRootView() {
-        #if DEBUG
-        debugRootViewRebuildCount += 1
-        #endif
         hostingView.rootView = MonitorBoardRootContainer(
             model: interactionModel,
             data: dataModel,

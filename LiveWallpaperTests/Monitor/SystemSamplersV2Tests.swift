@@ -44,9 +44,11 @@ struct SystemSamplersV2Tests {
         #expect(rows[0].txBytesPerSec == 0)
     }
 
-    @Test("pidSlice treats proc_listallpids's return value as a PID count, not a byte count")
-    func pidSliceIsCountNotByteCount() {
-        #expect(SystemMetricsSamplers.pidSlice(written: 1174, capacity: 1257) == 1174)
-        #expect(SystemMetricsSamplers.pidSlice(written: 1174, capacity: 1257) != 1174 / MemoryLayout<Int32>.stride)
+    @Test("allPIDs treats proc_listallpids's return value as a PID count, not a byte count")
+    func allPIDsReadsWholeProcessTable() {
+        let pids = CodexProcessProbe.allPIDs()
+        let reported = Int(proc_listallpids(nil, 0))
+        #expect(pids.contains(ProcessInfo.processInfo.processIdentifier))
+        #expect(pids.count > reported / 2)
     }
 }

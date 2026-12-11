@@ -57,7 +57,7 @@ final class CodexAgentSource: MonitorDataSource {
         var lastScan = Date.distantPast
         var waitTracker = MonitorAgentWaitTracker()
         var polling = AgentPollingPolicy()
-        let history = AgentHistoryDiscovery(root: rootURL.appendingPathComponent("sessions"))
+        let history = CodexHistoryDiscovery(root: rootURL.appendingPathComponent("sessions"))
         var lastProcessProbe = Date.distantPast
         var liveProcessDirectories = (directories: Set<String>(), complete: false)
 
@@ -145,9 +145,7 @@ final class CodexAgentSource: MonitorDataSource {
                 }
             }
 
-            // Default arguments are re-evaluated at every call site, which is how
-            // this full process-table walk ended up running on every 1.5 s tick.
-            // It is only meaningful once there is a transcript to attribute.
+            // Full process-table walk: throttled to every 5 s and skipped while there is no transcript to attribute.
             if now.timeIntervalSince(lastProcessProbe) >= 5 {
                 liveProcessDirectories = files.isEmpty ? (directories: [], complete: false) : CodexProcessProbe.codexWorkingDirectories()
                 lastProcessProbe = now

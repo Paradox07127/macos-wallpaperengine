@@ -626,11 +626,6 @@ enum SystemMetricsSamplers {
         var counters: [Int32: ProcessCPUCounters]
     }
 
-    /// `proc_listallpids` returns the number of PIDs written, not a byte count — dividing by the element stride would examine only a quarter of the process table (`CodexSessionScanner.allPIDs()`).
-    static func pidSlice(written: Int32, capacity: Int) -> Int {
-        min(Int(written), capacity)
-    }
-
     #if !MAS_BUILD
     static func sampleTopProcesses(
         previous: [Int32: ProcessCPUCounters],
@@ -638,17 +633,11 @@ enum SystemMetricsSamplers {
         limit: Int,
         includeIO: Bool = false
     ) -> TopProcessesResult {
-        let capacity = proc_listallpids(nil, 0)
-        guard capacity > 0 else { return TopProcessesResult(samples: [], ioSamples: [], counters: [:]) }
-
-        // Head-room so a process spawned between the two calls cannot truncate us.
-        var pids = [Int32](repeating: 0, count: Int(capacity) + 64)
-        let written = proc_listallpids(&pids, Int32(pids.count) * Int32(MemoryLayout<Int32>.stride))
-        guard written > 0 else { return TopProcessesResult(samples: [], ioSamples: [], counters: [:]) }
-        let pidCount = Self.pidSlice(written: written, capacity: pids.count)
+        let pids = CodexProcessProbe.allPIDs()
+        guard !pids.isEmpty else { return TopProcessesResult(samples: [], ioSamples: [], counters: [:]) }
 
         var counters: [Int32: ProcessCPUCounters] = [:]
-        counters.reserveCapacity(pidCount)
+        counters.reserveCapacity(pids.count)
         let seconds = max(interval, 0.001)
 
         var ppidOf: [Int32: Int32] = [:]
@@ -658,9 +647,7 @@ enum SystemMetricsSamplers {
         var ioReadOf: [Int32: Double] = [:]
         var ioWriteOf: [Int32: Double] = [:]
 
-        for index in 0..<min(pidCount, pids.count) {
-            let pid = pids[index]
-            guard pid > 0 else { continue }
+        for pid in pids {
             var info = proc_taskinfo()
             let size = Int32(MemoryLayout<proc_taskinfo>.stride)
             let read = proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &info, size)
@@ -849,24 +836,14 @@ enum SystemMetricsSamplers {
 
     #if !MAS_BUILD
     static func sampleANE(limit: Int = 5) -> ANESample {
-        let capacity = proc_listallpids(nil, 0)
-        guard capacity > 0 else {
+        let pids = CodexProcessProbe.allPIDs()
+        guard !pids.isEmpty else {
             return ANESample(processes: [], hasFootprint: nil, totalFootprintBytes: 0)
         }
-
-        // Head-room so a process spawned between the two calls cannot truncate us.
-        var pids = [Int32](repeating: 0, count: Int(capacity) + 64)
-        let written = proc_listallpids(&pids, Int32(pids.count) * Int32(MemoryLayout<Int32>.stride))
-        guard written > 0 else {
-            return ANESample(processes: [], hasFootprint: nil, totalFootprintBytes: 0)
-        }
-        let pidCount = Self.pidSlice(written: written, capacity: pids.count)
 
         var scored: [(pid: Int32, footprint: UInt64)] = []
         var readableCount = 0
-        for index in 0..<min(pidCount, pids.count) {
-            let pid = pids[index]
-            guard pid > 0 else { continue }
+        for pid in pids {
             var info = rusage_info_v6()
             let rc = withUnsafeMutablePointer(to: &info) { ptr -> Int32 in
                 ptr.withMemoryRebound(to: Optional<rusage_info_t>.self, capacity: 1) { rebound in

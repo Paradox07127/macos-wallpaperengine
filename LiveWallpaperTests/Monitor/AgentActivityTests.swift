@@ -188,7 +188,7 @@ struct AgentActivityTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent("rollout-old.jsonl")
         try Data("{}\n".utf8).write(to: url)
-        let history = AgentHistoryDiscovery(root: root.appendingPathComponent("sessions"))
+        let history = CodexHistoryDiscovery(root: root.appendingPathComponent("sessions"))
         let known = history.scan(now: Date())
         let scanner = CodexSessionScanner(rootURL: root, processProbe: { false })
         #expect(try scanner.scan(knownURLs: known).map(\.url) == [url])

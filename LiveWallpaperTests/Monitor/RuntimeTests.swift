@@ -104,6 +104,16 @@ struct RuntimeTests {
         #expect(Runtime.merged([]) == nil)
     }
 
+    @Test("A lease without system metrics leaves the sample demand narrowed")
+    func mergedDemandIgnoresNonSystemLease() {
+        var overlay = MonitorRuntimeOptions(system: true)
+        overlay.sampleDemand = .init()
+        let panel = MonitorRuntimeOptions(system: false, agents: true, activeWidgetKinds: [.fleet])
+
+        #expect(Runtime.merged([overlay, panel])?.sampleDemand == .init())
+        #expect(Runtime.merged([panel, overlay])?.sampleDemand == .init())
+    }
+
     @Test("Final release clears the broker so stale snapshots can't replay")
     func finalReleaseClearsBroker() async {
         let runtime = Runtime()

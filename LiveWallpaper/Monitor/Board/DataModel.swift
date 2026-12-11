@@ -8,11 +8,10 @@ final class DataModel: ObservableObject {
 
     init(
         snapshot: MonitorSnapshot = MonitorSnapshot(),
-        historyCapacity: Int = 120,
         historyStore: MonitorHistoryStore? = nil
     ) {
         self.snapshot = snapshot
-        self.historyStore = historyStore ?? MonitorHistoryStore(capacity: historyCapacity)
+        self.historyStore = historyStore ?? MonitorHistoryStore(capacity: 120)
     }
 
     /// Music consumes no system samples/history. Unrelated pump updates must not

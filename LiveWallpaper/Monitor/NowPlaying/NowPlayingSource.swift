@@ -49,9 +49,7 @@ final actor NowPlayingSource: MonitorDataSource {
     private let positionProvider: PositionProvider
     private let positionPollInterval: Duration
     private var positionTask: Task<Void, Never>?
-    /// The *track* the poll loop is asking about, not just the player: keying on the player alone left the
-    /// loop untouched across an in-app skip — no leading tick, so the bar stayed blank until the next
-    /// interval — and let an in-flight reply for the previous song land on the new one.
+    /// Keyed on the track, not the player, so an in-app skip restarts the loop and drops the old song's in-flight reply.
     private var positionPollKey: String?
 
     private static let defaultPositionProvider: PositionProvider = { bundleID in

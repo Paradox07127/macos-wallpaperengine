@@ -417,7 +417,6 @@ final class NowPlayingLyricsStore {
     /// two layers agree on when a retry is due.
     private var missExpiry: [String: Date] = [:]
     private let capacity = 8
-    private(set) var loadCount = 0
 
     init(
         load: @escaping @Sendable (MonitorNowPlayingState) async throws -> [LyricLine]? = {
@@ -446,7 +445,6 @@ final class NowPlayingLyricsStore {
             let merged = try? await pending.value
             return merged ?? []
         }
-        loadCount += 1
         let load = self.load
         let task = Task<[LyricLine], Error> { try await load(state) ?? [] }
         // Registered before the first suspension, or two concurrent asks for

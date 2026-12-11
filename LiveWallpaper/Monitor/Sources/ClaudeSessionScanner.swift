@@ -4,17 +4,13 @@ import Foundation
 struct SessionFileCandidate: Equatable {
     var url: URL
     var sessionId: String // filename stem (the session UUID)
-    var projectDirName: String // encoded cwd, e.g. "-Users-me-proj"
     var modifiedAt: Date
-    var sizeBytes: UInt64
 }
 
 /// A `sessions/<PID>.json` process descriptor.
 struct ClaudePIDDescriptor: Equatable {
     var pid: Int32
     var sessionId: String
-    var cwd: String?
-    var kind: String?
     var name: String?
     var startedAt: Date?
 }
@@ -36,8 +32,6 @@ struct ClaudeSessionScanner {
     private var cachedProjectDirs: [URL] = []
     private var cachedListings: [URL: DirectoryListing] = [:]
 
-    private(set) var directoryListingCount = 0
-
     init(rootURL: URL) {
         self.rootURL = rootURL
     }
@@ -52,9 +46,8 @@ struct ClaudeSessionScanner {
         let projectsRoot = rootURL.appendingPathComponent("projects", isDirectory: true)
         let fm = FileManager.default
 
-        let rootModifiedAt = Self.status(ofPath: projectsRoot.path(percentEncoded: false))?.modifiedAt
+        let rootModifiedAt = Self.modifiedAt(ofPath: projectsRoot.path(percentEncoded: false))
         if rootModifiedAt == nil || rootModifiedAt != cachedProjectsRootModifiedAt {
-            directoryListingCount += 1
             let entries = try fm.contentsOfDirectory(
                 at: projectsRoot,
                 includingPropertiesForKeys: [.isDirectoryKey],
@@ -72,13 +65,11 @@ struct ClaudeSessionScanner {
         var candidates: [SessionFileCandidate] = []
 
         for dir in cachedProjectDirs {
-            let projectDirName = dir.lastPathComponent
-            let dirModifiedAt = Self.status(ofPath: dir.path(percentEncoded: false))?.modifiedAt
+            let dirModifiedAt = Self.modifiedAt(ofPath: dir.path(percentEncoded: false))
             let transcriptPaths: [String]
             if let dirModifiedAt, let cached = cachedListings[dir], cached.modifiedAt == dirModifiedAt {
                 transcriptPaths = cached.transcriptPaths
             } else {
-                directoryListingCount += 1
                 transcriptPaths = ((try? fm.contentsOfDirectory(
                     at: dir,
                     includingPropertiesForKeys: nil,
@@ -97,14 +88,12 @@ struct ClaudeSessionScanner {
             }
 
             for path in transcriptPaths {
-                guard let status = Self.status(ofPath: path), status.modifiedAt >= cutoff else { continue }
+                guard let modifiedAt = Self.modifiedAt(ofPath: path), modifiedAt >= cutoff else { continue }
                 let file = URL(fileURLWithPath: path)
                 candidates.append(SessionFileCandidate(
                     url: file,
                     sessionId: file.deletingPathExtension().lastPathComponent,
-                    projectDirName: projectDirName,
-                    modifiedAt: status.modifiedAt,
-                    sizeBytes: status.sizeBytes
+                    modifiedAt: modifiedAt
                 ))
             }
         }
@@ -121,9 +110,9 @@ struct ClaudeSessionScanner {
             let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
             for file in files where file.pathExtension == "jsonl" {
                 guard (try? file.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == false,
-                      let status = Self.status(ofPath: file.path), status.modifiedAt >= cutoff else { continue }
+                      let modifiedAt = Self.modifiedAt(ofPath: file.path), modifiedAt >= cutoff else { continue }
                 children.append(SessionFileCandidate(url: file, sessionId: file.deletingPathExtension().lastPathComponent,
-                                                     projectDirName: parent.projectDirName, modifiedAt: status.modifiedAt, sizeBytes: status.sizeBytes))
+                                                     modifiedAt: modifiedAt))
             }
         }
         candidates.append(contentsOf: children.sorted { $0.modifiedAt > $1.modifiedAt }.prefix(limit))
@@ -131,12 +120,12 @@ struct ClaudeSessionScanner {
     }
 
     /// `stat(2)`, not `URLResourceValues`: NSURL memoizes resource values, so a URL held across passes would miss appends.
-    private static func status(ofPath path: String) -> (modifiedAt: Date, sizeBytes: UInt64)? {
+    private static func modifiedAt(ofPath path: String) -> Date? {
         var info = Darwin.stat()
         guard stat(path, &info) == 0 else { return nil }
         let seconds = Double(info.st_mtimespec.tv_sec)
             + Double(info.st_mtimespec.tv_nsec) / 1_000_000_000
-        return (Date(timeIntervalSince1970: seconds), UInt64(max(info.st_size, 0)))
+        return Date(timeIntervalSince1970: seconds)
     }
 
     // MARK: - PID descriptors
@@ -169,8 +158,6 @@ struct ClaudeSessionScanner {
             result.append(ClaudePIDDescriptor(
                 pid: pid,
                 sessionId: sessionId,
-                cwd: object["cwd"] as? String,
-                kind: object["kind"] as? String,
                 name: object["name"] as? String,
                 startedAt: startedAt
             ))
