@@ -458,33 +458,6 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
         return fileSize
     }
 
-    nonisolated private static func streamFile(
-        _ url: URL,
-        to delivery: SchemeTaskDelivery,
-        offset: Int,
-        length: Int
-    ) async throws {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-
-        if offset > 0 {
-            try handle.seek(toOffset: UInt64(offset))
-        }
-
-        var bytesRemaining = length
-        while bytesRemaining > 0 {
-            try Task.checkCancellation()
-            let chunkLimit = min(responseChunkSize, bytesRemaining)
-            let chunk = try handle.read(upToCount: chunkLimit) ?? Data()
-            guard !chunk.isEmpty else { break }
-            bytesRemaining -= chunk.count
-            await delivery.deliver(chunk: chunk)
-        }
-        if bytesRemaining > 0 {
-            throw makeError(.cannotParseResponse, "Resource truncated by \(bytesRemaining) bytes")
-        }
-    }
-
     nonisolated private static func totalLength(of source: ByteSource) throws -> Int {
         switch source {
         case .file(let url):
@@ -497,38 +470,29 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
         }
     }
 
+    /// Per-task handle so concurrent package reads never share a seek offset.
     nonisolated private static func stream(
         _ source: ByteSource,
         to delivery: SchemeTaskDelivery,
         offset: Int,
         length: Int
     ) async throws {
+        let url: URL
+        let start: UInt64
         switch source {
-        case .file(let url):
-            try await streamFile(url, to: delivery, offset: offset, length: length)
-        case .packageEntry(let packageURL, let absoluteStart, _):
-            try await streamPackageEntry(
-                packageURL: packageURL,
-                absoluteStart: absoluteStart,
-                to: delivery,
-                offset: offset,
-                length: length
-            )
+        case let .file(fileURL):
+            url = fileURL
+            start = UInt64(max(0, offset))
+        case let .packageEntry(packageURL, absoluteStart, _):
+            url = packageURL
+            start = absoluteStart + UInt64(max(0, offset))
         }
-    }
-
-    /// Per-task handle so concurrent package reads never share a seek offset.
-    nonisolated private static func streamPackageEntry(
-        packageURL: URL,
-        absoluteStart: UInt64,
-        to delivery: SchemeTaskDelivery,
-        offset: Int,
-        length: Int
-    ) async throws {
-        let handle = try FileHandle(forReadingFrom: packageURL)
+        let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
 
-        try handle.seek(toOffset: absoluteStart + UInt64(max(0, offset)))
+        if start > 0 {
+            try handle.seek(toOffset: start)
+        }
 
         var bytesRemaining = length
         while bytesRemaining > 0 {
@@ -539,9 +503,9 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
             bytesRemaining -= chunk.count
             await delivery.deliver(chunk: chunk)
         }
-        // Known size: short read = truncated package, not EOF.
+        // Known size: short read = truncated resource, not EOF.
         if bytesRemaining > 0 {
-            throw makeError(.cannotParseResponse, "Package entry truncated by \(bytesRemaining) bytes")
+            throw makeError(.cannotParseResponse, "Resource truncated by \(bytesRemaining) bytes")
         }
     }
 

@@ -44,21 +44,7 @@ extension ScreenManager {
         )
         SchemeStore.shared.replaceHTMLBookmark(matching: original, with: refreshed)
         for workshopID in wpeWorkshopIDs {
-            _ = SettingsManager.shared.replaceWPEHistorySourceBookmark(
-                workshopID: workshopID,
-                matching: original,
-                with: refreshed
-            )
-            _ = BookmarkStore.shared.replaceWPEOriginBookmark(
-                workshopID: workshopID,
-                matching: original,
-                with: refreshed
-            )
-            SchemeStore.shared.replaceWPEOriginBookmark(
-                workshopID: workshopID,
-                matching: original,
-                with: refreshed
-            )
+            fanOutWPEOriginBookmarkRefresh(workshopID: workshopID, original: original, refreshed: refreshed)
         }
     }
 
@@ -76,18 +62,22 @@ extension ScreenManager {
             ) else { continue }
             saveConfiguration(updated)
         }
+        fanOutWPEOriginBookmarkRefresh(workshopID: origin.workshopID, original: original, refreshed: refreshed)
+    }
+
+    private func fanOutWPEOriginBookmarkRefresh(workshopID: String, original: Data, refreshed: Data) {
         _ = SettingsManager.shared.replaceWPEHistorySourceBookmark(
-            workshopID: origin.workshopID,
+            workshopID: workshopID,
             matching: original,
             with: refreshed
         )
         _ = BookmarkStore.shared.replaceWPEOriginBookmark(
-            workshopID: origin.workshopID,
+            workshopID: workshopID,
             matching: original,
             with: refreshed
         )
         SchemeStore.shared.replaceWPEOriginBookmark(
-            workshopID: origin.workshopID,
+            workshopID: workshopID,
             matching: original,
             with: refreshed
         )

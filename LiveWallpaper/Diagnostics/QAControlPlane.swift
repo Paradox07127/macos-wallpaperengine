@@ -414,12 +414,7 @@ final class QAControlPlane {
         }
     }
 
-    private static let generalKeys: Set<String> = [
-        "globalPauseOnBattery", "preservePlaybackOnLock", "startOnLogin", "pauseOnFullScreen",
-        "pauseOnWindowOcclusion", "pauseOnAppWindow", "pauseInLowPowerMode", "applicationPerformanceRules",
-        "showInDock", "wallpaperVisibleInScreenCapture", "videoCacheMaxBytesPerScreen",
-        "audioResponseEnabled", "adaptiveFrameRateEnabled", "weatherLocation",
-    ]
+    private static let generalKeys = GlobalSettingsCommit.GeneralPageFields.settingsKeys
 
     private static let workshopKeys: Set<String> = [
         "showsWorkshopPresetsInBrowse", "workshopDefaultSort", "workshopDefaultTimeFrame",
@@ -464,22 +459,7 @@ final class QAControlPlane {
         if patch.keys.contains(where: Self.generalKeys.contains) {
             guard let screenManager else { throw QAError.message("ScreenManager unavailable") }
             GlobalSettingsCommit.apply(
-                GlobalSettingsCommit.GeneralPageFields(
-                    globalPauseOnBattery: merged.globalPauseOnBattery,
-                    preservePlaybackOnLock: merged.preservePlaybackOnLock,
-                    startOnLogin: merged.startOnLogin,
-                    pauseOnFullScreen: merged.pauseOnFullScreen,
-                    pauseOnWindowOcclusion: merged.pauseOnWindowOcclusion,
-                    pauseOnAppWindow: merged.pauseOnAppWindow,
-                    pauseInLowPowerMode: merged.pauseInLowPowerMode,
-                    applicationPerformanceRules: merged.applicationPerformanceRules,
-                    showInDock: merged.showInDock,
-                    wallpaperVisibleInScreenCapture: merged.wallpaperVisibleInScreenCapture,
-                    videoCacheMaxBytesPerScreen: merged.videoCacheMaxBytesPerScreen,
-                    audioResponseEnabled: merged.audioResponseEnabled,
-                    adaptiveFrameRateEnabled: merged.adaptiveFrameRateEnabled,
-                    weatherLocation: merged.weatherLocation
-                ),
+                GlobalSettingsCommit.GeneralPageFields(settings: merged),
                 screenManager: screenManager
             )
             applied.append("general")

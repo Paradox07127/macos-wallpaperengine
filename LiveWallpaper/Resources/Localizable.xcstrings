@@ -2068,66 +2068,6 @@
         }
       }
     },
-    "%@ has no `material` or `passes[].textures[]`" : {
-      "comment" : "Scene asset resolve failure. Placeholder is the file path.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ hat kein `material` oder `passes[].textures[]`."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ has no `material` or `passes[].textures[]`"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ no tiene `material` ni `passes[].textures[]`"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ n'a pas de `material` ou `passes[].textures[]`."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ に `material` も `passes[].textures[]` もありません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에는 `material`이나 `passes[].textures[]`가 없습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ não tem `material` ou `passes[].textures[]`."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 中没有 `material`，也没有 `passes[].textures[]`"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 中沒有 `material`，也沒有 `passes[].textures[]`"
-          }
-        }
-      }
-    },
     "%@ hasn't published any wallpapers here." : {
       "comment" : "Empty creator-scoped Workshop browse. Placeholder is the creator's name.",
       "localizations" : {
@@ -13513,65 +13453,6 @@
         }
       }
     },
-    "Adding videos continues after you close this window. Check System Wallpaper for the result." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videos werden auch nach dem Schließen dieses Fensters weiter hinzugefügt. Prüfen Sie das Ergebnis unter Systemhintergrund."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adding videos continues after you close this window. Check System Wallpaper for the result."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los vídeos se siguen añadiendo al cerrar la ventana. Consulta el resultado en Fondo del sistema."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’ajout de vidéos continue après la fermeture de cette fenêtre. Consultez Fond macOS pour voir le résultat."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "閉じた後も動画の追加を続けます。「システム壁紙」で結果を確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 창을 닫은 후에도 비디오 추가가 계속됩니다. 결과를 확인하려면 시스템 배경화면을 확인하십시오."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adicionar vídeos continua depois que você fechar esta janela. Verifique o papel de parede do Sistema para obter o resultado."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关闭窗口后仍会继续添加视频，可在“系统壁纸”查看结果。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉視窗後仍會繼續加入影片，可在「系統桌布」查看結果。"
-          }
-        }
-      }
-    },
     "Adds the file to the Wallpaper Library and applies it to %@." : {
       "comment" : "File picker message. Placeholder is a display name.",
       "localizations" : {
@@ -15900,66 +15781,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "系統桌布由另一份 Loomscreen 提供"
-          }
-        }
-      }
-    },
-    "Another Steam operation is running. Try again when it finishes." : {
-      "comment" : "Engine-assets removal refused because another SteamCMD operation holds the lease.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eine weitere Steam-Operation läuft. Versuchen Sie es erneut, wenn sie abgeschlossen ist."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Another Steam operation is running. Try again when it finishes."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hay otra operación de Steam en curso. Vuelve a intentarlo cuando termine."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une autre opération Steam est en cours d'exécution. Réessayez-la lorsqu'elle sera terminée."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "別の Steam 操作が実行中です。完了してからもう一度お試しください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "또 다른 Steam 작업이 실행 중입니다. 완료되면 다시 시도하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Outra operação Steam está sendo executada. Tente novamente quando ela terminar."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另一项 Steam 操作正在进行。请等它结束后重试。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另一項 Steam 操作正在進行。請等它結束後重試。"
           }
         }
       }
@@ -23351,66 +23172,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "平台官方嵌入網域的內建信任——無法撤銷。"
-          }
-        }
-      }
-    },
-    "Built-in WPE layer %@ is not available on macOS" : {
-      "comment" : "Scene asset resolve failure. Placeholder is the layer path.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die integrierte WPE-Schicht %@ ist auf macOS nicht verfügbar."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Built-in WPE layer %@ is not available on macOS"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La capa WPE integrada %@ no está disponible en macOS"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La couche WPE intégrée %@ n'est pas disponible sur macOS."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "組み込み WPE レイヤー %@ は macOS では利用できません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내장된 WPE 레이어 %@은 macOS에서 사용할 수 없습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A camada WPE integrada %@ não está disponível em macOS."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "内置 WPE 图层 %@ 在 macOS 上不可用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "內建 WPE 圖層 %@ 在 macOS 上無法使用"
           }
         }
       }
@@ -32498,66 +32259,6 @@
         }
       }
     },
-    "Continuing opens a prefilled issue in your browser. Review it first; published issues are public." : {
-      "comment" : "Bug report sheet subtitle in an edition that names no issue host.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fortfahren öffnet eine vorausgefüllte Fehlermeldung im Browser. Prüfen Sie sie zuerst; veröffentlichte GitHub-Issues sind öffentlich."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continuing opens a prefilled issue in your browser. Review it first; published issues are public."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al continuar, se abrirá en el navegador una incidencia ya rellenada. Revísala antes; las incidencias publicadas son públicas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continuer ouvre une issue préremplie dans votre navigateur. Relisez-la d’abord ; les issues publiées sont publiques."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "続行するとブラウザで入力済みの Issue が開きます。内容を確認してください。公開した Issue は誰でも閲覧できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "계속하려면 브라우저에서 미리 채워진 이슈를 열어보세요. 먼저 검토하세요; 게시된 이슈는 공개됩니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continuar abre um problema preenchido em seu navegador. Revise-o primeiro; os problemas publicados são públicos."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "继续操作会在浏览器中打开预填好的议题。请先检查内容；发布后的议题公开可见。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "繼續操作會在瀏覽器中開啟預填好的議題。請先檢查內容；發布後的議題為公開資訊。"
-          }
-        }
-      }
-    },
     "Continuing sends the prefilled diagnostics to GitHub. Review them first; published issues are public." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -36732,66 +36433,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法打開資料夾查看其內容。"
-          }
-        }
-      }
-    },
-    "Couldn't parse %@ as JSON" : {
-      "comment" : "Scene asset resolve failure. Placeholder is the file path.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konnte %@ nicht als JSON parsen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't parse %@ as JSON"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo interpretar %@ como JSON"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de parser %@ comme JSON."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ を JSON として解析できませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@을 JSON로 파싱할 수 없었습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não consegui interpretar %@ como JSON"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法将 %@ 解析为 JSON"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法將 %@ 解析為 JSON"
           }
         }
       }
@@ -57149,66 +56790,6 @@
         }
       }
     },
-    "Frozen: reading from %@" : {
-      "comment" : "Inspector board preview caption; %@ is a relative time such as \"12 seconds ago\".",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eingefroren: Messwert von %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frozen: reading from %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Congelado: lectura de %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gelé : lecture à partir de %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "固定：%@の測定値"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "고정됨: %@의 측정값"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Congelado: leitura de %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已冻结：%@的读数"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已凍結：%@的讀數"
-          }
-        }
-      }
-    },
     "Full" : {
       "comment" : "Widget settings: full breakdown detail level.",
       "extractionState" : "manual",
@@ -76295,66 +75876,6 @@
         }
       }
     },
-    "named FBO '%@' unresolved on Metal pass — likely cross-pass alias miss" : {
-      "comment" : "Scene failure reason. Placeholder is the framebuffer name.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Benannter FBO „%@“ im Metal-Pass nicht aufgelöst – vermutlich fehlender Alias zwischen Pässen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "named FBO '%@' unresolved on Metal pass — likely cross-pass alias miss"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FBO con nombre '%@' sin resolver en el pass de Metal — probable fallo de alias entre pases"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nommé FBO '%@' non résolu sur le passage Metal — probablement une erreur d'alias de passe croisée."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名前付き FBO「%@」を Metal パスで解決できません — パス間のエイリアス漏れの可能性"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Metal 패스에서 이름이 '%@'인 FBO를 확인할 수 없습니다. 패스 간 별칭이 누락되었을 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nomeado FBO '%@' não resolvido em passe Metal — provavelmente erro de alias de passe cruzado"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "具名 FBO“%@”在 Metal 通道中未能解析——可能是跨通道别名遗漏"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "具名 FBO「%@」在 Metal 通道中未能解析——可能是跨通道別名遺漏"
-          }
-        }
-      }
-    },
     "Names only" : {
       "comment" : "Inspector board preview mode: widget icon and name instead of the card.",
       "extractionState" : "manual",
@@ -77279,65 +76800,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一頁"
-          }
-        }
-      }
-    },
-    "Next Random Wallpaper" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nächstes zufälliges Hintergrundbild"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next Random Wallpaper"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siguiente fondo aleatorio"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prochain fond d'écran aléatoire"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次の壁紙をランダムに選択"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다음 무작위 배경화면"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Próximo Papel de Parede Aleatório"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "随机下一张壁纸"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隨機下一張桌布"
           }
         }
       }
@@ -82949,66 +82411,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "鎖定時"
-          }
-        }
-      }
-    },
-    "On lock, sets enabled displays’ video frames as desktop pictures. These remain after unlock." : {
-      "comment" : "Settings explanation; preserve scope and consequences.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beim Sperren werden Videobilder der dafür aktivierten Monitore als Schreibtischbilder gesetzt. Sie bleiben nach dem Entsperren erhalten."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On lock, sets enabled displays’ video frames as desktop pictures. These remain after unlock."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al bloquear, usa los fotogramas de vídeo de las pantallas activadas como fondo de pantalla de macOS. Se conservan al desbloquear."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En cas de verrouillage, les images des cadres vidéo des affichages activés sont affichées comme des images d'écran du bureau. Elles restent visibles après déverrouillage."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ロック時に有効なディスプレイの動画フレームを macOS の壁紙に設定し、ロック解除後も保持します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "잠금 상태에서 설정된 디스플레이의 비디오 프레임을 데스크톱 이미지로 표시합니다. 이는 잠금을 해제한 후에도 유지됩니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ao bloquear, os quadros de vídeo das telas configuradas são exibidos como imagens de desktop. Eles permanecem após o desbloqueio."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "锁屏时将已启用显示器的视频画面设为 macOS 墙纸，解锁后仍会保留。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "鎖定時將已啟用顯示器的影片畫面設為 macOS 背景圖片，解鎖後仍會保留。"
           }
         }
       }
@@ -91451,59 +90853,6 @@
         }
       }
     },
-    "Playlist & Schedule" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wiedergabeliste und Zeitplan"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Playlist y programación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liste de lecture et programmation"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プレイリストとスケジュール"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "재생목록 및 일정"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lista e programação"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "播放列表与计划"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "播放列表與排程"
-          }
-        }
-      }
-    },
     "Playlist plays the wallpapers you add in order or shuffled, by hand or on a timer. Daily Schedule assigns wallpapers to hours of the day. Library Shuffle picks a random wallpaper from your whole library at each interval. Single Wallpaper keeps the current wallpaper and never switches." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -93957,66 +93306,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上一張桌布（目前顯示器）"
-          }
-        }
-      }
-    },
-    "previous-frame texture unavailable for this pass — no prior frame was rendered for its target" : {
-      "comment" : "Scene failure reason.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Textur des vorherigen Bildes ist für diesen Durchgang nicht verfügbar – für sein Ziel wurde kein vorheriges Bild gerendert."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "previous-frame texture unavailable for this pass — no prior frame was rendered for its target"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "textura de fotograma anterior no disponible para este pase — no se renderizó ningún fotograma previo para su destino"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La texture de l'image précédente n'est pas disponible pour ce passage — aucun cadre précédent n'a été rendu pour sa cible."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このパスの前フレームテクスチャがありません — 対象がまだ一度も描画されていません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 패스에 대해 이전 프레임 텍스처를 사용할 수 없습니다 — 대상 프레임에 대한 이전 프레임이 렌더링되지 않았습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "textura do quadro anterior indisponível para esta passagem — nenhum quadro anterior foi renderizado para seu alvo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "该通道所需的上一帧纹理不可用——其目标从未渲染过上一帧"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "該通道所需的上一幀紋理不可用——其目標從未渲染過上一幀"
           }
         }
       }
@@ -97028,66 +96317,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "降低場景解析度；在低複雜度場景中可能更耗電。變更後會重新載入桌布。"
-          }
-        }
-      }
-    },
-    "Reference depth exceeded for %@" : {
-      "comment" : "Scene asset resolve failure. Placeholder is the reference path.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Referenztiefe überschritten für %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reference depth exceeded for %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profundidad de referencia superada para %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La profondeur de référence a dépassé pour %@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ の参照が深すぎます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@에 대한 참조 깊이가 초과되었습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Profundidade de referência excedida para %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的引用层级过深"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的參照層級過深"
           }
         }
       }
@@ -106589,66 +105818,6 @@
         }
       }
     },
-    "Sample data, not this Mac" : {
-      "comment" : "Inspector board preview caption for the fixed sample-data mode.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beispieldaten, nicht dieser Mac"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sample data, not this Mac"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datos de ejemplo, no de este Mac"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Données d'échantillon, pas ce Mac"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サンプルデータ（この Mac の値ではありません）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "샘플 데이터, 이 Mac이 아닙니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dados de amostra, não este Mac"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "示例数据，非本机读数"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "範例資料，非這台 Mac 的讀數"
-          }
-        }
-      }
-    },
     "sampled" : {
       "comment" : "Freshness prefix, e.g. 'sampled 6s ago'.",
       "extractionState" : "manual",
@@ -112899,66 +112068,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定錯誤：%@"
-          }
-        }
-      }
-    },
-    "shader '%@': %@" : {
-      "comment" : "Scene failure reason. Placeholders are the shader name and the translator failure.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shader '%1$@': %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "shader '%@': %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "shader '%@': %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "shader '%1$@' : %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シェーダー「%@」: %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "셰이더 '%1$@': %2$@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "shader '%1$@': %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "着色器“%@”：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "著色器「%@」：%@"
           }
         }
       }
@@ -127784,66 +126893,6 @@
         }
       }
     },
-    "Texture upload failed." : {
-      "comment" : "Scene load diagnostic fallback when the texture loader error carries no description.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Textur-Upload fehlgeschlagen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Texture upload failed."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Error al cargar la textura."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec de l’envoi de la texture."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テクスチャのアップロードに失敗しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "텍스처 업로드가 실패했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falha ao enviar a textura."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "纹理上传失败。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "紋理上傳失敗。"
-          }
-        }
-      }
-    },
     "Thanks for downloading Loomscreen! Loomscreen is a menu bar app. Closing this window keeps wallpapers running. Click its menu bar icon and choose Manage to return. Show in Dock in General settings also makes the app available in the Dock and Command-Tab." : {
       "comment" : "Welcome Tour introduction or optional Workshop settings action.",
       "localizations" : {
@@ -137223,65 +136272,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "時間範圍適用於最熱門"
-          }
-        }
-      }
-    },
-    "Time Slot" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zeitfenster"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time Slot"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tramo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Créneau temporel"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "時間帯"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "시간 구간"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Faixa de horário"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "时段"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "時段"
           }
         }
       }

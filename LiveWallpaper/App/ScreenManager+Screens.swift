@@ -81,7 +81,7 @@ extension ScreenManager {
 
         updateAllWindowFrames()
 
-        markWallpaperSessionStateChanged()
+        commitWallpaperSessionState()
         updateFullScreenFallbackPolling()
 
         if !wallpapersGloballyEnabled {

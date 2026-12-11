@@ -18,9 +18,6 @@ final class ApplicationLifecycleController {
     private var deferredTasks: [UUID: Task<Void, Never>] = [:]
 
     var allowsWork: Bool { state == .idle }
-    #if DEBUG
-    var pendingTaskCount: Int { deferredTasks.count }
-    #endif
 
     @discardableResult
     func schedule(

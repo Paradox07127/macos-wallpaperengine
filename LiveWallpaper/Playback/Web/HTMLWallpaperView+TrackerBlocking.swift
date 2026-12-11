@@ -69,36 +69,10 @@ extension HTMLWallpaperView {
             }
             return
         }
-        WKContentRuleListStore.default()?.lookUpContentRuleList(
-            forIdentifier: HTMLWallpaperView.trackerRuleListIdentifier
-        ) { [weak self] list, _ in
-            Task { @MainActor [weak self] in
-                guard let self, self.trackerBlockingRequested else { return }
-                if let list {
-                    self.attachTrackerList(list)
-                } else {
-                    self.compileAndAttachTrackerList()
-                }
-            }
-        }
-    }
-
-    private func compileAndAttachTrackerList() {
-        WKContentRuleListStore.default()?.compileContentRuleList(
-            forIdentifier: HTMLWallpaperView.trackerRuleListIdentifier,
-            encodedContentRuleList: HTMLWallpaperView.trackerRuleListJSON
-        ) { [weak self] list, error in
-            Task { @MainActor [weak self] in
-                guard let self, self.trackerBlockingRequested else { return }
-                if let error {
-                    Logger.warning(
-                        "Tracker rule list compile failed: \(error.localizedDescription)",
-                        category: .screenManager
-                    )
-                }
-                guard let list else { return }
-                self.attachTrackerList(list)
-            }
+        Task { @MainActor [weak self] in
+            guard let list = await HTMLWallpaperView.preparedTrackerRuleList(),
+                  let self, trackerBlockingRequested else { return }
+            attachTrackerList(list)
         }
     }
 

@@ -100,7 +100,7 @@ struct DisplayStateResolverTests {
                 manager.configurationStore.save(configuration)
                 screen.installRuntimeSession(session)
                 manager.observeRuntimeErrors(for: session)
-                manager.markWallpaperSessionStateChanged()
+                manager.commitWallpaperSessionState()
             }
             let router = EditDeskRouter(initialNavigation: nil, initialAddWallpaperRequest: nil, isWorkshopAvailable: { false })
             let library = SavedLibraryModel(screenManager: manager)

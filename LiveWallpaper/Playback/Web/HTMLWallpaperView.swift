@@ -1036,8 +1036,8 @@ extension HTMLWallpaperView: WKNavigationDelegate {
             currentGeneration: preparationGeneration
         ) else { return }
         if case let .url(requestedURL) = lastSource,
-           ["http", "https"].contains(requestedURL.scheme?.lowercased() ?? ""),
-           !["http", "https"].contains(webView.url?.scheme?.lowercased() ?? "") {
+           Self.isAllowedRemoteURL(requestedURL),
+           !(webView.url.map(Self.isAllowedRemoteURL) ?? false) {
             // A blank/error document finishing is not the requested remote page becoming ready.
             failedPreparationGeneration = preparationGeneration
             return

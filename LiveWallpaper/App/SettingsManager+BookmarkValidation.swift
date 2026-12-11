@@ -97,8 +97,7 @@ extension SettingsManager {
         case .inline:
             return true
         case .url(let url):
-            guard let scheme = url.scheme?.lowercased(),
-                  scheme == "http" || scheme == "https" else {
+            guard HTMLWallpaperView.isAllowedRemoteURL(url) else {
                 Logger.error("Invalid remote HTML URL for screen \(screenID): unsupported scheme '\(url.scheme ?? "none")'", category: .fileAccess)
                 return false
             }

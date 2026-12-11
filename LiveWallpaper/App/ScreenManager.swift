@@ -172,7 +172,7 @@ final class ScreenManager {
             self?.screens ?? []
         },
         markSessionStateChanged: { [weak self] in
-            self?.markWallpaperSessionStateChanged()
+            self?.commitWallpaperSessionState()
         },
         releaseRuntimeSession: { [weak self] screen in
             self?.releaseRuntimeSession(screen)
@@ -424,7 +424,7 @@ final class ScreenManager {
 
         NotificationCenter.default.publisher(for: WallpaperVideoPlayer.didChangePlaybackStateNotification)
             .sink { [weak self] _ in
-                self?.markWallpaperSessionStateChanged()
+                self?.commitWallpaperSessionState()
             }
             .store(in: &cleanupTasks)
 

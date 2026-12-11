@@ -197,13 +197,13 @@ extension ScreenManager {
             }
             await screen.runtimeSession?.retry()
             guard !self.isTerminating else { return }
-            self.markWallpaperSessionStateChanged()
+            self.commitWallpaperSessionState()
         }
     }
 
     func observeRuntimeErrors(for session: any WallpaperRuntimeSession) {
         let notify: @MainActor () -> Void = { [weak self] in
-            self?.markWallpaperSessionStateChanged()
+            self?.commitWallpaperSessionState()
         }
         if let session = session as? VideoWallpaperSession {
             session.onRuntimeErrorChange = notify
@@ -285,10 +285,6 @@ extension ScreenManager {
         }
     }
 
-    func markWallpaperSessionStateChanged() {
-        commitWallpaperSessionState()
-    }
-
     func notifyWallpaperSessionChanged() {
         commitWallpaperSessionState(includePollingRefresh: true)
         syncSystemWallpaperSelection()
@@ -355,7 +351,7 @@ extension ScreenManager {
             }
         }
 
-        markWallpaperSessionStateChanged()
+        commitWallpaperSessionState()
     }
 
     func togglePlayback(for screen: Screen) {
@@ -368,7 +364,7 @@ extension ScreenManager {
             playback.play()
             persistUserPause(false, for: screen)
         }
-        markWallpaperSessionStateChanged()
+        commitWallpaperSessionState()
         refreshAppNapAssertion()
     }
 
@@ -380,7 +376,7 @@ extension ScreenManager {
             if playing { playback.play() } else { playback.pause() }
         }
         persistUserPause(!playing, for: screen)
-        markWallpaperSessionStateChanged()
+        commitWallpaperSessionState()
         refreshAppNapAssertion()
     }
 
@@ -402,7 +398,7 @@ extension ScreenManager {
     private func playReusedSession(on screen: Screen) {
         guard let playback = screen.playbackController, !playback.userIntendsToPlay else { return }
         playback.play()
-        markWallpaperSessionStateChanged()
+        commitWallpaperSessionState()
         refreshAppNapAssertion()
     }
 
@@ -413,7 +409,7 @@ extension ScreenManager {
         Logger.info("\(enabled ? "Enabling" : "Disabling") all wallpaper rendering (master gate)", category: .screenManager)
 
         applyGlobalRenderGate()
-        markWallpaperSessionStateChanged()
+        commitWallpaperSessionState()
     }
 
     func applyGlobalRenderGate() {

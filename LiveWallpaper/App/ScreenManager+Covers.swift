@@ -18,10 +18,6 @@ enum CoverCaptureGenerations {
     static func claim(_ token: UInt64, for id: UUID) -> Bool {
         generations[id] == token
     }
-
-    static func resetForTesting() {
-        generations.removeAll()
-    }
 }
 
 extension ScreenManager {
@@ -34,7 +30,6 @@ extension ScreenManager {
                 screen: screen,
                 configuration: configuration
             )
-            // Claim first: a capture that yields nothing must still retire its generation entry.
             guard CoverCaptureGenerations.claim(token, for: id), let image else { return }
             // The display may have moved on to a different wallpaper while the
             // frame was being read; that frame is not this bookmark.

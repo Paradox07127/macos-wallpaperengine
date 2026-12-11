@@ -11,7 +11,7 @@ enum GlobalSettingsCommit {
         var startOnLogin: Bool
         var pauseOnFullScreen: Bool
         var pauseOnWindowOcclusion: Bool
-        var pauseOnAppWindow: Bool = false
+        var pauseOnAppWindow: Bool
         var pauseInLowPowerMode: Bool
         var applicationPerformanceRules: [ApplicationPerformanceRule]
         var showInDock: Bool
@@ -20,6 +20,11 @@ enum GlobalSettingsCommit {
         var audioResponseEnabled: Bool
         var adaptiveFrameRateEnabled: Bool
         var weatherLocation: WeatherLocationPreference
+
+        /// Field names double as the `GlobalSettings` keys the General page writes.
+        static let settingsKeys = Set(
+            Mirror(reflecting: GeneralPageFields(settings: GlobalSettings())).children.compactMap(\.label)
+        )
     }
 
     /// Which conditional effects fired, so a caller can refresh just the UI that needs it.
@@ -116,5 +121,26 @@ enum GlobalSettingsCommit {
         Task { @MainActor in
             NotificationCenter.default.post(name: name, object: nil)
         }
+    }
+}
+
+extension GlobalSettingsCommit.GeneralPageFields {
+    init(settings: GlobalSettings) {
+        self.init(
+            globalPauseOnBattery: settings.globalPauseOnBattery,
+            preservePlaybackOnLock: settings.preservePlaybackOnLock,
+            startOnLogin: settings.startOnLogin,
+            pauseOnFullScreen: settings.pauseOnFullScreen,
+            pauseOnWindowOcclusion: settings.pauseOnWindowOcclusion,
+            pauseOnAppWindow: settings.pauseOnAppWindow,
+            pauseInLowPowerMode: settings.pauseInLowPowerMode,
+            applicationPerformanceRules: settings.applicationPerformanceRules,
+            showInDock: settings.showInDock,
+            wallpaperVisibleInScreenCapture: settings.wallpaperVisibleInScreenCapture,
+            videoCacheMaxBytesPerScreen: settings.videoCacheMaxBytesPerScreen,
+            audioResponseEnabled: settings.audioResponseEnabled,
+            adaptiveFrameRateEnabled: settings.adaptiveFrameRateEnabled,
+            weatherLocation: settings.weatherLocation
+        )
     }
 }
