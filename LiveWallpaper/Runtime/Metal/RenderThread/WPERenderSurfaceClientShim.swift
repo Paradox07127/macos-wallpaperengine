@@ -14,11 +14,6 @@ final class WPERenderSurfaceClientShim: WPERenderSurfaceClient {
     /// Set while a frame is scheduled/in flight (`.renderThread` only); lock-backed so the render actor's completion can clear it without actor isolation.
     private let frameInFlight = OSAllocatedUnfairLock(initialState: false)
 
-    #if DEBUG
-    private let completedFrameDeliveryCount = OSAllocatedUnfairLock(initialState: 0)
-    var completedFrameDeliveries: Int { completedFrameDeliveryCount.withLock { $0 } }
-    #endif
-
     init(renderActor: WPEDisplayRenderActor, backing: WPEDisplayRenderActor.Backing) {
         self.renderActor = renderActor
         switch backing {
@@ -33,9 +28,6 @@ final class WPERenderSurfaceClientShim: WPERenderSurfaceClient {
             // Already on the actor's isolation thread (main). Enter synchronously so
             // the frame is produced before this returns.
             renderActor.assumeIsolatedOnRenderThread { $0.renderFrame() }
-            #if DEBUG
-            completedFrameDeliveryCount.withLock { $0 += 1 }
-            #endif
             return
         }
         // test-and-set: skip if a render is already scheduled (latest-wins).
@@ -48,9 +40,6 @@ final class WPERenderSurfaceClientShim: WPERenderSurfaceClient {
         Task { [weak self, renderActor] in
             await renderActor.renderFrame()
             self?.frameInFlight.withLock { $0 = false }
-            #if DEBUG
-            self?.completedFrameDeliveryCount.withLock { $0 += 1 }
-            #endif
         }
     }
 

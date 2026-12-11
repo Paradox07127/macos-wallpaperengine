@@ -351,7 +351,7 @@ final class WPEParityUserPropertyLiveTests: XCTestCase {
 
     private static func readBack(_ driver: WPEParitySceneDriver) throws -> [UInt8] {
         let texture = try XCTUnwrap(driver.renderer?.backbuffer)
-        let queue = driver.executor.textureSourceCommandQueue
+        let queue = driver.executor.commandQueue
         let bytesPerRow = texture.width * (texture.pixelFormat == .rgba16Float ? 8 : 4)
         let length = bytesPerRow * texture.height
         let buffer = try XCTUnwrap(texture.device.makeBuffer(length: length, options: .storageModeShared))

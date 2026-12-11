@@ -73,19 +73,24 @@ extension WPEParityFrameRenderer {
     /// Runs `script`'s init against the loaded state; its events and update then run inside every frame.
     func attachScript(_ script: WPEParitySceneScript) throws {
         instance.script = script
-        script.engine.materialFunctionHandler = scriptMaterialFunction
-        script.engine.transformMatrixHandler = scriptTransformMatrix
-        script.engine.worldMatrixHandler = scriptWorldMatrix
         script.engine.videoTextureHandler = scriptVideoCommand
-        script.engine.textureAnimationHandler = scriptTextureAnimation
-        script.engine.animationLayerHandler = scriptAnimationLayer
-        script.engine.puppetHandler = scriptPuppet
-        script.engine.particleSystemHandler = scriptParticleSystem
-        script.engine.propertyAnimationLookup = { [animations = instance.animations] in
+        wireScriptHandlers(script.engine)
+        try script.start(state: &instance.state)
+    }
+
+    /// The callbacks that capture this renderer's draw targets; a resized renderer rebinds them on adoption.
+    func wireScriptHandlers(_ engine: WPEParityScriptEngine) {
+        engine.materialFunctionHandler = scriptMaterialFunction
+        engine.transformMatrixHandler = scriptTransformMatrix
+        engine.worldMatrixHandler = scriptWorldMatrix
+        engine.textureAnimationHandler = scriptTextureAnimation
+        engine.animationLayerHandler = scriptAnimationLayer
+        engine.puppetHandler = scriptPuppet
+        engine.particleSystemHandler = scriptParticleSystem
+        engine.propertyAnimationLookup = { [animations = instance.animations] in
             animations.animation(objectID: $0, pass: $1, name: $2)
         }
-        script.engine.modelDataAdmissionHandler = scriptModelDataAdmission
-        try script.start(state: &instance.state)
+        engine.modelDataAdmissionHandler = scriptModelDataAdmission
     }
 
     var scriptModelDataProvider: WPEParityScriptModelDataProvider {

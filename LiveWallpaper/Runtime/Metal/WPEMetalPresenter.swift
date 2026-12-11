@@ -6,6 +6,16 @@ import Metal
 import MetalKit
 import os
 
+extension UserDefaults {
+    /// The shared suite wins over the process-scoped one; false when neither holds the key.
+    static func diagnosticsFlag(_ key: String) -> Bool {
+        for suite in [UserDefaults.appSuite, UserDefaults.appScoped()] where suite.object(forKey: key) != nil {
+            return suite.bool(forKey: key)
+        }
+        return false
+    }
+}
+
 extension MTLCommandEncoder {
     /// Avoids building diagnostic strings unless pass labels are enabled.
     func applyTraceLabel(_ makeLabel: @autoclosure () -> String) {
@@ -18,13 +28,7 @@ extension MTLCommandEncoder {
 /// Shared terminal presentation and output lifetime for parity frames and span consumers.
 final class WPEMetalPresenter {
     /// Off by default and read once. `defaults write com.loomscreen.pro WPETracePassLabels -bool YES`
-    static let tracePassLabels: Bool = {
-        let key = "WPETracePassLabels"
-        for suite in [UserDefaults.appSuite, UserDefaults.appScoped()] where suite.object(forKey: key) != nil {
-            return suite.bool(forKey: key)
-        }
-        return false
-    }()
+    static let tracePassLabels = UserDefaults.diagnosticsFlag("WPETracePassLabels")
 
     static let outputPixelFormat = MTLPixelFormat.rgba8Unorm
     /// `.rgba16Float` for HDR so >1 emissive survives to the bloom prefilter (an 8-bit target clamps at scene write); SDR keeps authored channel numbers in 8-bit UNORM.
@@ -95,10 +99,6 @@ final class WPEMetalPresenter {
         commandQueue = queue
         defaultLibrary = library
         pipelineCache = WPEMetalPipelineCache(device: device, library: library)
-    }
-
-    var textureSourceCommandQueue: MTLCommandQueue {
-        commandQueue
     }
 
     var upscalePlan: WPEMetalUpscalePlan = .inactive

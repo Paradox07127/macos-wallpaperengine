@@ -277,9 +277,6 @@ enum WPEParityTextureLoader {
         let key = WPEParityCompressedTextureCache.key(source: digest, selection: nil, imageID: 0, levels: levels)
         guard case let .blocks(blocks)? = compression.cache.read(key, levelByteCounts: blockByteCounts(levels)),
               let texture = try? makeASTCTexture(levels: levels, blocks: blocks, device: device) else { return nil }
-        #if DEBUG
-        compression.compressor.note(.cached)
-        #endif
         return (WPEParityFrameDrawPlanner.Image(texture: texture, info: info),
                 SharedImage(textures: [0: WeakTexture(texture: texture)], primaryImageID: 0, sprites: []))
     }
@@ -287,13 +284,7 @@ enum WPEParityTextureLoader {
     /// nil keeps the authored RGBA8 upload: the image does not qualify, failed the PSNR gate or failed to encode.
     private static func compressedTexture(_ mipmaps: [WPETexTextureMipmap], imageID: Int, source: CompressionSource,
                                           device: MTLDevice) -> MTLTexture? {
-        let (texture, outcome) = compress(mipmaps, imageID: imageID, source: source, device: device)
-        #if DEBUG
-        source.compression.compressor.note(outcome)
-        #else
-        _ = outcome
-        #endif
-        return texture
+        compress(mipmaps, imageID: imageID, source: source, device: device).0
     }
 
     private static func compress(_ mipmaps: [WPETexTextureMipmap], imageID: Int, source: CompressionSource,

@@ -4,14 +4,7 @@ import LiveWallpaperCore
 import os
 
 enum WPEFrameOccupancyMeter {
-    static let isEnabled: Bool = {
-        // Both entry points resolve to scratch defaults in tests and previews.
-        let suites = [UserDefaults.appSuite, UserDefaults.appScoped()]
-        for suite in suites where suite.object(forKey: "WPEFrameOccupancyLog") != nil {
-            return suite.bool(forKey: "WPEFrameOccupancyLog")
-        }
-        return false
-    }()
+    static let isEnabled = UserDefaults.diagnosticsFlag("WPEFrameOccupancyLog")
 
     enum Kind: Int, CaseIterable {
         case sceneCommandBuffer

@@ -247,7 +247,7 @@ extension WPEParitySceneDriverTests {
                     XCTAssertTrue(shown[outside ..< outside + 3].allSatisfy { $0 <= 2 })
                 }
                 let reference = try nativeMetalFXReference(source: renderer.backbuffer, output: drawable,
-                                                           queue: driver.executor.textureSourceCommandQueue)
+                                                           queue: driver.executor.commandQueue)
                 try assertMetalFXPixels(shown, reference, hdr: hdr, label: "actual present vs platform")
                 let captureResult = await capture(driver, colorSpace: colorSpace)
                 let captured = try XCTUnwrap(captureResult)

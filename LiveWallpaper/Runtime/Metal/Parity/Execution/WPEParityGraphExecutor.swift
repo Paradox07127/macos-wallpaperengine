@@ -19,14 +19,6 @@ typealias WPEParityResourceBindings = [WPEResourceBindingScope: [WPEResourceID: 
 /// Owns the frame-transient textures (`.aliased` in one untracked placement heap, `.memoryless` in
 /// tile memory); every other resource is supplied by the caller per frame.
 final class WPEParityGraphExecutor {
-    private static let tracePassLabelsEnabled: Bool = {
-        let key = "WPETracePassLabels"
-        for defaults in [UserDefaults.appSuite, UserDefaults.appScoped()] where defaults.object(forKey: key) != nil {
-            return defaults.bool(forKey: key)
-        }
-        return false
-    }()
-
     private struct TraceLabels {
         let commandBuffer: String
         let steps: [String]
@@ -143,7 +135,7 @@ final class WPEParityGraphExecutor {
             fences[producer] = fence
         }
 
-        traceLabels = (tracePassLabels ?? Self.tracePassLabelsEnabled) ? Self.makeTraceLabels(graph) : nil
+        traceLabels = (tracePassLabels ?? WPEMetalPresenter.tracePassLabels) ? Self.makeTraceLabels(graph) : nil
         self.graph = graph
         transientTextures = textures
         self.drawEncoder = drawEncoder

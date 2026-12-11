@@ -54,7 +54,7 @@ extension WPEParitySceneDriverTests {
         XCTAssertEqual([history.width, history.height, history.sampleCount], [64, 64, 1])
         XCTAssertEqual(history.pixelFormat, .rgba8Unorm)
         XCTAssertEqual(history.mipmapLevelCount, 3, "Native count includes the base level")
-        let queue = driver.executor.textureSourceCommandQueue
+        let queue = driver.executor.commandQueue
         let fresh = try childMipBytes(history, level: 2, queue: queue)
         XCTAssertTrue(stride(from: 0, to: fresh.count, by: 4).allSatisfy {
             fresh[$0] == 0 && fresh[$0 + 1] == 0 && fresh[$0 + 2] == 0

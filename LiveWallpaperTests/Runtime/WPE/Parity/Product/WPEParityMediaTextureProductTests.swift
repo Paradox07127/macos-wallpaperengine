@@ -499,7 +499,7 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
         let configured = dispatcher.configureParity(generation: driver.loadGeneration, device: fixture.device,
                                                     textureDemand: driver.hasMediaTextureDemand, onChange: {})
         XCTAssertTrue(configured)
-        let queue = driver.executor.textureSourceCommandQueue
+        let queue = driver.executor.commandQueue
         let gate = try XCTUnwrap(fixture.device.makeSharedEvent())
         let blocker = try XCTUnwrap(queue.makeCommandBuffer())
         blocker.encodeWaitForEvent(gate, value: 1)

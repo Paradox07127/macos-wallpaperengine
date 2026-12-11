@@ -35,10 +35,10 @@ extension WPEParitySceneDriverTests {
                 let label = "native mip \(width)x\(height)"
                 XCTAssertEqual([texture.width, texture.height, texture.sampleCount], [width, height, 1], label)
                 XCTAssertEqual(texture.mipmapLevelCount, count, label)
-                try assertFreshMipBlack(texture, queue: driver.executor.textureSourceCommandQueue)
+                try assertFreshMipBlack(texture, queue: driver.executor.commandQueue)
                 // Binary RGB encodes the level index's low3 bits without transfer/quantization ambiguity.
                 // The shader requests LOD99; only the fixed native final level may reach the drawable.
-                try seedNativeMipLevels(texture, queue: driver.executor.textureSourceCommandQueue)
+                try seedNativeMipLevels(texture, queue: driver.executor.commandQueue)
                 let layer = try mipLayer(device: device, size: size)
                 try await present(driver, layer: layer, label: label)
                 XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
@@ -124,7 +124,7 @@ extension WPEParitySceneDriverTests {
                         XCTAssertEqual(driver.needsContinuousFrames, quality,
                                        "a no-g_Time history shader still needs frames exactly when it refreshes")
                         XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
-                        try assertFreshMipBlack(history, queue: driver.executor.textureSourceCommandQueue)
+                        try assertFreshMipBlack(history, queue: driver.executor.commandQueue)
                         let layer = try mipLayer(device: device, size: CGSize(width: 64, height: 64))
                         let colours: [SIMD4<Float>] = [SIMD4(1, 0, 0, 0), SIMD4(0, 1, 0, 0), SIMD4(0, 0, 1, 0)]
                         let bytes = [[255, 0, 0], [0, 255, 0], [0, 0, 255]]
@@ -146,7 +146,7 @@ extension WPEParitySceneDriverTests {
                                           "the real active slot must sample the history allocation: \(label)")
                             XCTAssertEqual(draw.samplers["g_Texture\(historySlot)SamplerState"], .wpe(filter: .linear, address: .clamp))
                             XCTAssertEqual(mipComponents(draw.values(for: .fragment)["g_Texture\(historySlot)MipMapInfo"]), [3])
-                            let level2 = try mipBytes(history, level: 2, queue: driver.executor.textureSourceCommandQueue)
+                            let level2 = try mipBytes(history, level: 2, queue: driver.executor.commandQueue)
                             try assertMipPixel(level2, width: 16, x: 12, y: 8,
                                                rgb: quality ? bytes[frame] : [0, 0, 0],
                                                alpha: nil,
@@ -263,7 +263,7 @@ extension WPEParitySceneDriverTests {
             do {
                 let renderer = try XCTUnwrap(driver.renderer)
                 let history = try XCTUnwrap(renderer.renderTarget("_rt_MipMappedFrameBuffer"))
-                try assertMipPixel(mipBytes(history, level: 2, queue: driver.executor.textureSourceCommandQueue),
+                try assertMipPixel(mipBytes(history, level: 2, queue: driver.executor.commandQueue),
                                    width: 16, x: 12, y: 8, rgb: [255, 0, 0],
                                    label: "compatible replan must not apply an initialClear to retained history")
                 XCTAssertTrue(renderer.instance.state.set(.color, of: "1", to: SIMD4(0, 1, 0, 0)))
@@ -282,7 +282,7 @@ extension WPEParitySceneDriverTests {
                 let history = try XCTUnwrap(renderer.renderTarget("_rt_MipMappedFrameBuffer"))
                 XCTAssertNotEqual(ObjectIdentifier(history), beforeHistory)
                 XCTAssertEqual([history.width, history.height], [72, 40])
-                try assertFreshMipBlack(history, queue: driver.executor.textureSourceCommandQueue)
+                try assertFreshMipBlack(history, queue: driver.executor.commandQueue)
                 layer.drawableSize = CGSize(width: 72, height: 40)
                 try await present(driver, layer: layer, label: "first frame at new size")
                 // Stretch preserves the authored 64×64 ortho: (16,32) projects to (18,20) in 72×40.
@@ -348,16 +348,16 @@ extension WPEParitySceneDriverTests {
             XCTAssertLessThan(reader.operation, failed.operation)
             XCTAssertTrue(try XCTUnwrap(reader.draw.textures["g_Texture1"]) === history)
             // The throwing caller returns no CB. This same-producer-queue blit is a real marker behind its prefix.
-            let prefix = try mipBytes(renderer.backbuffer, level: 0, queue: driver.executor.textureSourceCommandQueue)
+            let prefix = try mipBytes(renderer.backbuffer, level: 0, queue: driver.executor.commandQueue)
             try assertMipPixel(prefix, width: 64, x: 48, y: 32, rgb: [0, 255, 0], label: "green prefix was committed")
             try assertMipPixel(prefix, width: 64, x: 16, y: 32, rgb: [255, 0, 0], label: "prefix really sampled red history")
-            try assertMipPixel(mipBytes(history, level: 2, queue: driver.executor.textureSourceCommandQueue),
+            try assertMipPixel(mipBytes(history, level: 2, queue: driver.executor.commandQueue),
                                width: 16, x: 12, y: 8, rgb: [255, 0, 0], label: "unreached tail leaves history red")
             XCTAssertTrue(renderer.instance.state.set(.visible, of: "3", to: .zero))
             try await present(driver, layer: layer, label: "recover by hiding only the failing layer")
             try assertMipPixel(readBack(renderer.backbuffer, device: device), width: 64,
                                x: 16, y: 32, rgb: [255, 0, 0], label: "recovery still reads the last executed tail")
-            try assertMipPixel(mipBytes(history, level: 2, queue: driver.executor.textureSourceCommandQueue),
+            try assertMipPixel(mipBytes(history, level: 2, queue: driver.executor.commandQueue),
                                width: 16, x: 12, y: 8, rgb: [0, 255, 0], label: "only successful recovery advances history")
             XCTAssertTrue(renderer.fallbackTextures.isEmpty)
         }
@@ -382,13 +382,13 @@ extension WPEParitySceneDriverTests {
             XCTAssertEqual([history.width, history.height, history.sampleCount, history.mipmapLevelCount], [64, 64, 1, 3])
             XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
             XCTAssertTrue(driver.needsContinuousFrames)
-            try assertFreshMipBlack(history, queue: driver.executor.textureSourceCommandQueue)
+            try assertFreshMipBlack(history, queue: driver.executor.commandQueue)
             let layer = try mipLayer(device: device, size: CGSize(width: 64, height: 64))
             for frame in 0 ..< 2 {
                 try await present(driver, layer: layer, label: "HDR history frame \(frame)")
                 // Exact binary values survive either FP16 storage rounding policy. Strength=0 disables bloom's
                 // contribution while the real original HDR terminal still changes/clamps these authored values.
-                try assertMipFloatPixel(mipBytes(history, level: 2, queue: driver.executor.textureSourceCommandQueue),
+                try assertMipFloatPixel(mipBytes(history, level: 2, queue: driver.executor.commandQueue),
                                         width: 16, x: 12, y: 8, rgba: [2, 0.5, 0.25, 1], label: "pre-bloom HDR LOD2")
                 let reader = try XCTUnwrap(renderer.lastFrameDraws.first {
                     renderer.frames[0].operations[$0.operation].pass.rawValue == "2/albedo"
@@ -401,7 +401,7 @@ extension WPEParitySceneDriverTests {
                 }?.draw)
                 let scene = try XCTUnwrap(combine.textures["g_Texture0"])
                 let previous: [Float] = frame == 0 ? [0, 0, 0, 1] : [2, 0.5, 0.25, 1]
-                try assertMipFloatPixel(mipBytes(scene, level: 0, queue: driver.executor.textureSourceCommandQueue),
+                try assertMipFloatPixel(mipBytes(scene, level: 0, queue: driver.executor.commandQueue),
                                         width: 64, x: 16, y: 32, rgba: previous, label: "actual floating LOD2 reader before post")
                 try assertMipFloatPixel(readBack(renderer.backbuffer, device: device), width: 64,
                                         x: 48, y: 32, rgba: [1, Float(pow((0.5 + 0.055) / 1.055, 2.4)),

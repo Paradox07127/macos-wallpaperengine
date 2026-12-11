@@ -53,7 +53,6 @@ final class WPEParityTextureCompressor: Sendable {
     #if DEBUG
     private struct Record {
         var encodes = 0
-        var outcomes: [Outcome: Int] = [:]
     }
 
     private let failsEncoding: Bool
@@ -66,14 +65,6 @@ final class WPEParityTextureCompressor: Sendable {
     /// Chains passed to the encoder, including ones the PSNR gate then rejected.
     var encodeCount: Int {
         record.withLock { $0.encodes }
-    }
-
-    var outcomeCounts: [Outcome: Int] {
-        record.withLock { $0.outcomes }
-    }
-
-    func note(_ outcome: Outcome) {
-        record.withLock { $0.outcomes[outcome, default: 0] += 1 }
     }
     #else
     init() {}

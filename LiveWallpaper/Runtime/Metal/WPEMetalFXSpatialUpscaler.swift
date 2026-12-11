@@ -224,8 +224,6 @@ final class WPEMetalFXSpatialUpscaler {
             outputFormat: outputFormat.rawValue
         )
         guard failedAttempts[key, default: 0] < Self.maxCreationAttempts else {
-            // Still counted: a key written off after 3 tries would otherwise go
-            // silent forever and never reach the periodic summary.
             noteFallback(.scalerCreationFailed, source: source, drawable: drawableTexture)
             return false
         }

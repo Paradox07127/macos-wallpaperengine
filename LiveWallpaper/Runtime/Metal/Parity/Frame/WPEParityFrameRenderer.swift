@@ -963,17 +963,9 @@ final class WPEParityFrameRenderer {
             let snapshot = try Self.propertySnapshot(userPropertiesJSON)
             try replaceConditionalProperties(changed: snapshot, merged: snapshot)
         }
-        instance.script?.engine.materialFunctionHandler = scriptMaterialFunction
-        instance.script?.engine.transformMatrixHandler = scriptTransformMatrix
-        instance.script?.engine.worldMatrixHandler = scriptWorldMatrix
-        instance.script?.engine.textureAnimationHandler = scriptTextureAnimation
-        instance.script?.engine.animationLayerHandler = scriptAnimationLayer
-        instance.script?.engine.puppetHandler = scriptPuppet
-        instance.script?.engine.particleSystemHandler = scriptParticleSystem
-        instance.script?.engine.propertyAnimationLookup = { [animations = instance.animations] in
-            animations.animation(objectID: $0, pass: $1, name: $2)
+        if let script = instance.script {
+            wireScriptHandlers(script.engine)
         }
-        instance.script?.engine.modelDataAdmissionHandler = scriptModelDataAdmission
         instance.script?.resize(canvasSize: instance.camera.size, screenResolution: logicalSize,
                                 state: &instance.state)
         repackBloom()

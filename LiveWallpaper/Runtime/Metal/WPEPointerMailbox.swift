@@ -58,7 +58,6 @@ final class WPEPointerMailbox: Sendable {
         var suppressed = false
         /// Drawable UV (top-left origin, same space as `pointerSample` positions); only the renderer writes it.
         var interactiveZones: [CGRect] = []
-        var interactiveZonesVersion: UInt64 = 0
         var interactiveZonesObserver: (@Sendable ([CGRect]) -> Void)?
     }
 
@@ -106,7 +105,6 @@ final class WPEPointerMailbox: Sendable {
         let observer = lock.withLock { state -> (@Sendable ([CGRect]) -> Void)? in
             guard !Self.zonesMatch(state.interactiveZones, zones) else { return nil }
             state.interactiveZones = zones
-            state.interactiveZonesVersion &+= 1
             return state.interactiveZonesObserver
         }
         observer?(zones)
@@ -243,10 +241,6 @@ final class WPEPointerMailbox: Sendable {
 
     var interactiveZones: [CGRect] {
         lock.withLock { $0.interactiveZones }
-    }
-
-    var interactiveZonesVersion: UInt64 {
-        lock.withLock { $0.interactiveZonesVersion }
     }
 
     func sample(screenLocation: CGPoint) -> WPEMetalPointerSample {

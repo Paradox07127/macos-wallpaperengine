@@ -261,38 +261,36 @@ actor WPEDisplayRenderActor {
             spanPresenter.present()
             return
         }
-        if let parityDriver, let parityInputs {
-            let acquisitionStart = parityDriver.drawableAcquisitionSeconds
-            let start = CACurrentMediaTime()
-            let pointer = parityDriver.pointerInput(parityInputs.mailbox)
-            // The shared system-audio capture, not the scene's own sounds.
-            let audio = parityAudioFeed.frame(broker: SystemAudioCaptureManager.broker,
-                                              isCapturing: SystemAudioCaptureManager.isCapturing)
-            let presented = if let frames = parityDriver.spanFrames {
-                parityDriver.renderAndPublishSpanFrame(to: frames, timestamp: start, pointer: pointer.position,
-                                                       buttonDown: pointer.buttonDown, audio: audio)
-            } else {
-                parityDriver.renderAndPresentFrame(layer: parityInputs.presentLayer.layer, timestamp: start,
-                                                   pointer: pointer.position, buttonDown: pointer.buttonDown,
-                                                   audio: audio)
-            }
-            parityInputs.mailbox.publishInteractiveZones(parityDriver.interactiveZones())
-            reconcileParityVideoAdmission()
-            thread?.noteFrameDuration(CACurrentMediaTime() - start,
-                                      drawableWait: parityDriver.drawableAcquisitionSeconds - acquisitionStart)
-            if parityFramePending, presented != nil {
-                parityFramePending = false
-                applyParityPacing()
-            } else if parityPauseRampDown, !parityDriver.isPauseRamping {
-                // The ramp's last frame presents nothing, so parking follows the clock.
-                applyParityPacing()
-            }
-            if parityDriver.runtimeFailure != nil {
-                applyParityPacing()
-            }
-            replanParityIfNeeded()
-            return
+        guard let parityDriver, let parityInputs else { return }
+        let acquisitionStart = parityDriver.drawableAcquisitionSeconds
+        let start = CACurrentMediaTime()
+        let pointer = parityDriver.pointerInput(parityInputs.mailbox)
+        // The shared system-audio capture, not the scene's own sounds.
+        let audio = parityAudioFeed.frame(broker: SystemAudioCaptureManager.broker,
+                                          isCapturing: SystemAudioCaptureManager.isCapturing)
+        let presented = if let frames = parityDriver.spanFrames {
+            parityDriver.renderAndPublishSpanFrame(to: frames, timestamp: start, pointer: pointer.position,
+                                                   buttonDown: pointer.buttonDown, audio: audio)
+        } else {
+            parityDriver.renderAndPresentFrame(layer: parityInputs.presentLayer.layer, timestamp: start,
+                                               pointer: pointer.position, buttonDown: pointer.buttonDown,
+                                               audio: audio)
         }
+        parityInputs.mailbox.publishInteractiveZones(parityDriver.interactiveZones())
+        reconcileParityVideoAdmission()
+        thread?.noteFrameDuration(CACurrentMediaTime() - start,
+                                  drawableWait: parityDriver.drawableAcquisitionSeconds - acquisitionStart)
+        if parityFramePending, presented != nil {
+            parityFramePending = false
+            applyParityPacing()
+        } else if parityPauseRampDown, !parityDriver.isPauseRamping {
+            // The ramp's last frame presents nothing, so parking follows the clock.
+            applyParityPacing()
+        }
+        if parityDriver.runtimeFailure != nil {
+            applyParityPacing()
+        }
+        replanParityIfNeeded()
     }
 
     /// A static scene re-presents its cached frame on a plain redraw; changed texture content needs a fresh encode.
@@ -448,11 +446,9 @@ actor WPEDisplayRenderActor {
     #endif
 
     func updateSurfaceGeometry(drawableSize: CGSize) {
-        if let parityDriver {
-            parityDriver.updateSurfaceGeometry(drawableSize: drawableSize)
-            replanParityIfNeeded()
-            return
-        }
+        guard let parityDriver else { return }
+        parityDriver.updateSurfaceGeometry(drawableSize: drawableSize)
+        replanParityIfNeeded()
     }
 
     /// The re-plan builds off the frame path; frames keep the current plan until it is swapped in.
@@ -517,16 +513,12 @@ actor WPEDisplayRenderActor {
         parityDriver?.recordSpanPresent(result)
     }
 
-    func load() async throws {
-        try await loadParity()
-    }
-
     func reload() async throws {
         scenePropertyRendererGeneration &+= 1
-        try await loadParity()
+        try await load()
     }
 
-    private func loadParity() async throws {
+    func load() async throws {
         if let task = cancelParityVideoAdmission() {
             await task.value
         }
@@ -614,18 +606,15 @@ actor WPEDisplayRenderActor {
     }
 
     func hibernate() async -> Bool {
-        if let parityDriver {
-            guard parityDriver.didLoad else { return false }
-            scenePropertyRendererGeneration &+= 1
-            parityDriver.cleanup()
-            if let task = cancelParityVideoAdmission() {
-                await task.value
-            }
-            parityInputs?.mailbox.publishInteractiveZones([])
-            applyParityPacing()
-            return true
+        guard let parityDriver, parityDriver.didLoad else { return false }
+        scenePropertyRendererGeneration &+= 1
+        parityDriver.cleanup()
+        if let task = cancelParityVideoAdmission() {
+            await task.value
         }
-        return false
+        parityInputs?.mailbox.publishInteractiveZones([])
+        applyParityPacing()
+        return true
     }
 
     /// Cleanup can suspend on video preparation; joining the thread must not wait for that task.
@@ -694,17 +683,15 @@ actor WPEDisplayRenderActor {
     }
 
     func setAdaptiveFrameRateThrottle(_ active: Bool) {
-        if let parityDriver {
-            let changed = parityDriver.adaptiveThrottleActive != active
-            if changed {
-                emitCadence(reason: "before-throttle", force: true)
-            }
-            parityDriver.setAdaptiveFrameRateThrottle(active)
-            applyParityPacing()
-            if changed {
-                emitCadence(reason: "throttle", force: true)
-            }
-            return
+        guard let parityDriver else { return }
+        let changed = parityDriver.adaptiveThrottleActive != active
+        if changed {
+            emitCadence(reason: "before-throttle", force: true)
+        }
+        parityDriver.setAdaptiveFrameRateThrottle(active)
+        applyParityPacing()
+        if changed {
+            emitCadence(reason: "throttle", force: true)
         }
     }
 
@@ -721,50 +708,39 @@ actor WPEDisplayRenderActor {
     }
 
     func setMouseInteractionEnabled(_ enabled: Bool) {
-        if let parityDriver {
-            parityDriver.setMouseInteractionEnabled(enabled)
-            applyParityPacing()
-            return
-        }
+        guard let parityDriver else { return }
+        parityDriver.setMouseInteractionEnabled(enabled)
+        applyParityPacing()
     }
 
     func setClickCaptureEnabled(_ enabled: Bool) {
-        if let parityInputs {
-            // The mailbox first: its epoch cancels pending presses at once.
-            parityInputs.mailbox.setClickCaptureEnabled(enabled)
-            parityInputs.surfaceControl.setClickCaptureEnabled(enabled)
-            applyParityPacing()
-            return
-        }
+        guard let parityInputs else { return }
+        // The mailbox first: its epoch cancels pending presses at once.
+        parityInputs.mailbox.setClickCaptureEnabled(enabled)
+        parityInputs.surfaceControl.setClickCaptureEnabled(enabled)
+        applyParityPacing()
     }
 
     func setPresentFitMode(_ mode: WPEPresentFitMode) {
-        if let parityDriver {
-            parityDriver.setPresentFitMode(mode)
-            replanParityIfNeeded()
-            return
-        }
+        guard let parityDriver else { return }
+        parityDriver.setPresentFitMode(mode)
+        replanParityIfNeeded()
     }
 
     /// Reload only when an authored control changes; a layer-only exclusion needs no rebuild.
     func setSystemWallpaperState(descriptor: SceneDescriptor, excludedObjectIDs: Set<String>) async throws {
-        if let parityDriver, var inputs = parityInputs {
-            parityDriver.excludedObjectIDs = excludedObjectIDs
-            guard inputs.descriptor != descriptor else { requestParityFrame(); return }
-            inputs.descriptor = descriptor
-            parityInputs = inputs
-            if parityDriver.didLoad {
-                try await reload()
-            }
-            return
+        guard let parityDriver, var inputs = parityInputs else { return }
+        parityDriver.excludedObjectIDs = excludedObjectIDs
+        guard inputs.descriptor != descriptor else { requestParityFrame(); return }
+        inputs.descriptor = descriptor
+        parityInputs = inputs
+        if parityDriver.didLoad {
+            try await reload()
         }
     }
 
     func scenePropertyBindings() -> [String: [WPEScenePropertyBinding]] {
-        if let parityDriver {
-            return parityDriver.userPropertyBindings
-        }
-        return [:]
+        parityDriver?.userPropertyBindings ?? [:]
     }
 
     func prepareScenePropertyPatch(
@@ -772,48 +748,38 @@ actor WPEDisplayRenderActor {
         authority: ScenePropertyMutationAuthority,
         expectedIntent token: ScenePropertyMutationToken
     ) async -> PreparedScenePropertyPatch? {
-        if let parityDriver, let parityInputs {
-            // The scene is re-parsed with the new values off the render thread, so frames keep running meanwhile.
-            let generation = scenePropertyRendererGeneration
-            guard authority.isCurrent(token), parityDriver.canApplyUserPropertiesLive(patch),
-                  let document = try? await CancellableBackgroundWork.run({
-                      try parityInputs.makeDocument(changing: patch)
-                  }),
-                  generation == scenePropertyRendererGeneration, authority.isCurrent(token),
-                  parityDriver.prepareUserProperties(patch, document: document) else {
-                return nil
-            }
-            return PreparedScenePropertyPatch(patch: patch, rendererGeneration: generation)
+        guard let parityDriver, let parityInputs else { return nil }
+        // The scene is re-parsed with the new values off the render thread, so frames keep running meanwhile.
+        let generation = scenePropertyRendererGeneration
+        guard authority.isCurrent(token), parityDriver.canApplyUserPropertiesLive(patch),
+              let document = try? await CancellableBackgroundWork.run({
+                  try parityInputs.makeDocument(changing: patch)
+              }),
+              generation == scenePropertyRendererGeneration, authority.isCurrent(token),
+              parityDriver.prepareUserProperties(patch, document: document) else {
+            return nil
         }
-        return nil
+        return PreparedScenePropertyPatch(patch: patch, rendererGeneration: generation)
     }
 
     func commitScenePropertyPatch(
         _ prepared: PreparedScenePropertyPatch,
         updatedDescriptor: SceneDescriptor
     ) -> Bool {
-        guard prepared.rendererGeneration == scenePropertyRendererGeneration else {
-            return false
-        }
-        if let parityDriver {
-            guard parityDriver.commitUserProperties(prepared.patch) else { return false }
-            reconcileParityVideoAdmission()
-            // A later reload parses with the committed values.
-            parityInputs?.descriptor = updatedDescriptor
-            requestParityFrame()
-            return true
-        }
-        return false
+        guard prepared.rendererGeneration == scenePropertyRendererGeneration, let parityDriver,
+              parityDriver.commitUserProperties(prepared.patch) else { return false }
+        reconcileParityVideoAdmission()
+        // A later reload parses with the committed values.
+        parityInputs?.descriptor = updatedDescriptor
+        requestParityFrame()
+        return true
     }
 
     func captureLivePoster() async -> NSImage? {
-        if let parityDriver {
-            // As `enqueueLivePosterCapture`: only a presented, running scene.
-            guard !parityDriver.isPaused, let copy = await parityDriver.copyPresentedBackbuffer(),
-                  !Task.isCancelled else { return nil }
-            return await WPEMetalTextureSnapshotter.shared.snapshotAsync(from: copy)
-        }
-        return nil
+        // As `enqueueLivePosterCapture`: only a presented, running scene.
+        guard let parityDriver, !parityDriver.isPaused, let copy = await parityDriver.copyPresentedBackbuffer(),
+              !Task.isCancelled else { return nil }
+        return await WPEMetalTextureSnapshotter.shared.snapshotAsync(from: copy)
     }
 
     /// Works while running or suspended; nil before presentation, after hibernation, or when replay fails.
@@ -862,26 +828,23 @@ actor WPEDisplayRenderActor {
     }
 
     func rendererStateSnapshot() -> WPERendererStateSnapshot? {
-        if let parityDriver {
-            let shader = parityDriver.shaderErrorSummary
-            return WPERendererStateSnapshot(
-                isLoaded: parityDriver.didLoad,
-                currentLoadGeneration: parityDriver.loadGeneration,
-                completedPresentGeneration: parityDriver.completedPresentGeneration,
-                failedPresentGeneration: parityDriver.failedPresentGeneration,
-                hasPresentedFrame: parityDriver.hasPresentedFrame,
-                loadDiagnostics: parityDriver.loadDiagnostics,
-
-                shaderErrors: shader.entries.map { .init(shader: $0.shader, reason: $0.reason) },
-                shaderErrorCount: shader.count,
-                gpuErrorCount: parityDriver.gpuErrorSummary.count,
-                gpuErrorLast: parityDriver.gpuErrorSummary.last,
-                descriptor: parityInputs?.descriptor,
-                parity: parityDriver.diagnostics,
-                runtimeFailure: parityDriver.runtimeFailure
-            )
-        }
-        return nil
+        guard let parityDriver else { return nil }
+        let shader = parityDriver.shaderErrorSummary
+        return WPERendererStateSnapshot(
+            isLoaded: parityDriver.didLoad,
+            currentLoadGeneration: parityDriver.loadGeneration,
+            completedPresentGeneration: parityDriver.completedPresentGeneration,
+            failedPresentGeneration: parityDriver.failedPresentGeneration,
+            hasPresentedFrame: parityDriver.hasPresentedFrame,
+            loadDiagnostics: parityDriver.loadDiagnostics,
+            shaderErrors: shader.entries.map { .init(shader: $0.shader, reason: $0.reason) },
+            shaderErrorCount: shader.count,
+            gpuErrorCount: parityDriver.gpuErrorSummary.count,
+            gpuErrorLast: parityDriver.gpuErrorSummary.last,
+            descriptor: parityInputs?.descriptor,
+            parity: parityDriver.diagnostics,
+            runtimeFailure: parityDriver.runtimeFailure
+        )
     }
     #endif
 }

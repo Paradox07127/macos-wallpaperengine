@@ -260,7 +260,7 @@ extension WPEParitySceneDriverTests {
         let device = try XCTUnwrap(driver.renderer).backbuffer.device
         let event = try XCTUnwrap(device.makeSharedEvent())
         defer { event.signaledValue = 1 }
-        let blocked = try XCTUnwrap(driver.executor.textureSourceCommandQueue.makeCommandBuffer())
+        let blocked = try XCTUnwrap(driver.executor.commandQueue.makeCommandBuffer())
         blocked.encodeWaitForEvent(event, value: 1)
         blocked.commit()
         let second = try XCTUnwrap(driver.renderAndPresentFrame(layer: layer, timestamp: nextTimestamp(),

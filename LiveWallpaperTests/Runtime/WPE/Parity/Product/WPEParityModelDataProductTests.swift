@@ -95,7 +95,7 @@ extension WPEParitySceneDriverTests {
             XCTAssertNotNil(renderer.instance.state.object("700001"))
             let event = try XCTUnwrap(device.makeSharedEvent())
             defer { event.signaledValue = 1 }
-            let queue = driver.executor.textureSourceCommandQueue
+            let queue = driver.executor.commandQueue
             let blocked = try XCTUnwrap(queue.makeCommandBuffer())
             blocked.encodeWaitForEvent(event, value: 1)
             blocked.commit()

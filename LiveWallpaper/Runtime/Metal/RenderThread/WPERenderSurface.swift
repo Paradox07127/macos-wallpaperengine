@@ -73,7 +73,7 @@ final class WPERenderSurface: NSObject, MTKViewDelegate {
         }
     }
 
-    /// NOT `metalLayer.drawableSize`: a CAMetalLayer reports 0x0 until `nextDrawable()` (see `WPEMetalSurfaceGeometryTests`).
+    /// NOT `metalLayer.drawableSize`: a CAMetalLayer reports 0x0 until `nextDrawable()`.
     var backingDrawableSize: CGSize {
         let viewSize = mtkView.drawableSize
         if viewSize.width > 0, viewSize.height > 0 {

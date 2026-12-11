@@ -108,12 +108,6 @@ final class WPEParityCompressedTextureCache: Sendable {
         }
     }
 
-    /// Bytes of the files the index tracks.
-    var diskBytes: Int {
-        loadIndexIfNeeded()
-        return index.withLock { $0.bytes }
-    }
-
     /// Unlinking leaves a reader's mapped pages valid, and files are only ever replaced by rename, never rewritten.
     func removeAll() {
         index.withLock { state in

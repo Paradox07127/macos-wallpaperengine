@@ -542,7 +542,7 @@ final class WPEParitySceneDriver {
                                                      bindingABIVersion: bindingABIVersion, options: shaderOptions,
                                                      requireAllPrograms: requireCompleteShaders || shaderPolicy == .precompiledOnly)
             let renderer = try await WPEParityFrameRenderer(
-                plan: plan, device: device, queue: executor.textureSourceCommandQueue, shaders: shaders,
+                plan: plan, device: device, queue: executor.commandQueue, shaders: shaders,
                 particleSeed: particleSeed, workshopID: workshopID, userPropertiesJSON: scriptHost.userPropertiesJSON,
                 textureCompression: textureCompression, reuseDirectTextExtentLayouts: reuseDirectTextExtentLayouts
             )
@@ -710,7 +710,7 @@ final class WPEParitySceneDriver {
                                                    settings: planSource.settings, target: target,
                                                    preparedScene: reusesPreparedScene ? planSource.preparedScene : nil)
                 let renderer = try await WPEParityFrameRenderer(
-                    plan: plan, device: device, queue: executor.textureSourceCommandQueue, shaders: planSource.shaders,
+                    plan: plan, device: device, queue: executor.commandQueue, shaders: planSource.shaders,
                     workshopID: planSource.workshopID, continuing: previous,
                     userPropertiesJSON: scriptUserProperties, textureCompression: planSource.textureCompression,
                     reuseDirectTextExtentLayouts: previous.reusesDirectTextExtentLayouts
@@ -882,7 +882,7 @@ final class WPEParitySceneDriver {
         let backbuffer = renderer.backbuffer
         let sceneBuffer = SubmittedBuffer(buffer: submittedSceneBuffer)
         // Same queue as the frame, so the present reads the finished backbuffer.
-        guard let commandBuffer = executor.textureSourceCommandQueue.makeCommandBuffer() else { return nil }
+        guard let commandBuffer = executor.commandQueue.makeCommandBuffer() else { return nil }
         let state = presentState
         let generation = loadGeneration
         state.begin()
@@ -926,8 +926,8 @@ final class WPEParitySceneDriver {
     }
 
     /// The span producer's frame: renders as `renderAndPresentFrame` does, then copies the backbuffer into a pooled
-    /// output texture that `frames` publishes once the copy completes, as `renderAndPublishSpanFrame` of the old
-    /// renderer. Returns the committed copy command buffer, or nil when nothing was published.
+    /// output texture that `frames` publishes once the copy completes. Returns the committed copy command buffer,
+    /// or nil when nothing was published.
     @discardableResult
     func renderAndPublishSpanFrame(to frames: WPESceneSpanFrames, timestamp: CFTimeInterval,
                                    pointer: SIMD2<Double>, buttonDown: Bool = false,
@@ -951,7 +951,7 @@ final class WPEParitySceneDriver {
         }
         guard encodeFrame(renderer, timestamp: timestamp, pointer: pointer, buttonDown: buttonDown, audio: audio,
                           date: date),
-            let commandBuffer = executor.textureSourceCommandQueue.makeCommandBuffer(),
+            let commandBuffer = executor.commandQueue.makeCommandBuffer(),
             let blit = commandBuffer.makeBlitCommandEncoder() else { return nil }
         let sceneBuffer = SubmittedBuffer(buffer: submittedSceneBuffer)
         blit.copy(from: backbuffer, to: output)
@@ -996,7 +996,7 @@ final class WPEParitySceneDriver {
             throw WPEMetalRenderError.commandBufferFailed
         }
         let scene = SubmittedBuffer(buffer: submittedSceneBuffer)
-        guard let command = executor.textureSourceCommandQueue.makeCommandBuffer() else {
+        guard let command = executor.commandQueue.makeCommandBuffer() else {
             throw WPEMetalRenderError.commandBufferFailed
         }
         let upscaled = try executor.encodeUpscaledPresent(source: renderer.backbuffer, target: destination.texture,
@@ -1162,7 +1162,7 @@ final class WPEParitySceneDriver {
         guard let presented else { return nil }
         let source = presented.texture
         guard let copy = device.makeTexture(descriptor: Self.copyDescriptor(source)),
-              let commandBuffer = executor.textureSourceCommandQueue.makeCommandBuffer(),
+              let commandBuffer = executor.commandQueue.makeCommandBuffer(),
               let blit = commandBuffer.makeBlitCommandEncoder() else { return nil }
         copy.label = "parity.backbufferCopy"
         blit.copy(from: source, to: copy)
@@ -1186,7 +1186,7 @@ final class WPEParitySceneDriver {
             return
         }
         executor.encodeDisplayedFrameCapture(colorSpace: colorSpace,
-                                             queue: executor.textureSourceCommandQueue, completion: completion)
+                                             queue: executor.commandQueue, completion: completion)
     }
 
     private static func copyDescriptor(_ source: MTLTexture) -> MTLTextureDescriptor {
