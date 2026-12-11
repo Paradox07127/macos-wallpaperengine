@@ -88,7 +88,6 @@ final class SettingsManager {
     let bookmarkResolver: SecurityScopedBookmarkResolver
     let bookmarkVolumeIsUnavailable: (Data) -> Bool
     private let loginItemController = LoginItemController()
-    let persistWPEBookmarkOwnerRefresh: @MainActor (WPEOrigin, Data) -> Void
     private let defaults: UserDefaults
 
     private let configurationPersistenceActor: WallpaperPersistenceActor
@@ -130,15 +129,7 @@ final class SettingsManager {
         defaults: UserDefaults = .appScoped(),
         fileManager: FileManager = .default,
         bookmarkResolver: SecurityScopedBookmarkResolver = .shared,
-        bookmarkVolumeIsUnavailable: @escaping (Data) -> Bool = SettingsManager.isBookmarkVolumeUnavailable,
-        persistWPEBookmarkOwnerRefresh: @MainActor @escaping (WPEOrigin, Data) -> Void = {
-            origin, refreshed in
-            _ = BookmarkStore.shared.replaceWPEOriginBookmark(
-                workshopID: origin.workshopID,
-                matching: origin.sourceFolderBookmark,
-                with: refreshed
-            )
-        }
+        bookmarkVolumeIsUnavailable: @escaping (Data) -> Bool = SettingsManager.isBookmarkVolumeUnavailable
     ) {
         let screenConfigStore = AtomicFileStore<[ScreenConfiguration]>(
             fileURL: directory.url(for: .screenConfigurations), fileManager: fileManager
@@ -159,7 +150,6 @@ final class SettingsManager {
         self.fileManager = fileManager
         self.bookmarkResolver = bookmarkResolver
         self.bookmarkVolumeIsUnavailable = bookmarkVolumeIsUnavailable
-        self.persistWPEBookmarkOwnerRefresh = persistWPEBookmarkOwnerRefresh
         self.defaults = defaults
         self.configurationPersistenceActor = WallpaperPersistenceActor(
             store: screenConfigStore,
@@ -168,9 +158,6 @@ final class SettingsManager {
             schemesStore: screenSchemesStore
         )
 
-        // Scene rendering now has one implementation; old off/listed/all selections no longer choose a backend.
-        defaults.removeObject(forKey: "loomscreen.wallpapers.parityRenderer.v1")
-        defaults.removeObject(forKey: "loomscreen.wallpapers.parityRendererMode.v1")
         migrateLegacyUserDefaultsIfNeeded()
         stampBlobSchemaVersionIfNeeded()
         migrateLegacyWeatherOverlaysIfNeeded()

@@ -218,7 +218,7 @@ struct DisplayDetailHost: View {
             } message: { request in
                 switch request {
                 case .all:
-                    Text("This replaces overlays on every other connected display. Effects are skipped on displays without a wallpaper.")
+                    Text("This replaces overlays on every other connected display.")
                 case let .kind(_, name):
                     Text(
                         "This replaces the \(name) overlay on \(screenManager.screens.count - 1) other displays. Their wallpapers are left alone.",

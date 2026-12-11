@@ -180,16 +180,6 @@ extension SettingsManager {
     }
 
     @discardableResult
-    func persistRefreshedHTMLBookmark(
-        matching original: Data,
-        with refreshed: Data,
-        for screenID: CGDirectDisplayID
-    ) -> Bool {
-        guard let configuration = getConfiguration(for: screenID) else { return false }
-        return persistRefreshedHTMLBookmark(matching: original, with: refreshed, configuration: configuration)
-    }
-
-    @discardableResult
     private func persistRefreshedHTMLBookmark(
         matching original: Data,
         with refreshed: Data,
@@ -207,12 +197,7 @@ extension SettingsManager {
                 matching: original,
                 with: refreshed
             )
-            _ = replaceWPEHistorySourceBookmark(
-                workshopID: origin.workshopID,
-                matching: original,
-                with: refreshed
-            )
-            persistWPEBookmarkOwnerRefresh(origin, refreshed)
+            fanOutWPEOriginBookmarkRefresh(workshopID: origin.workshopID, original: original, refreshed: refreshed)
         } else {
             updated = current.replacingHTMLBookmark(
                 matching: original,
@@ -229,6 +214,24 @@ extension SettingsManager {
         }
         replacePersistedRow(with: updated)
         return true
+    }
+
+    func fanOutWPEOriginBookmarkRefresh(workshopID: String, original: Data, refreshed: Data) {
+        _ = replaceWPEHistorySourceBookmark(
+            workshopID: workshopID,
+            matching: original,
+            with: refreshed
+        )
+        _ = BookmarkStore.shared.replaceWPEOriginBookmark(
+            workshopID: workshopID,
+            matching: original,
+            with: refreshed
+        )
+        SchemeStore.shared.replaceWPEOriginBookmark(
+            workshopID: workshopID,
+            matching: original,
+            with: refreshed
+        )
     }
 
     /// saveConfiguration overwrites the first row with this screenID; an imported table can hold several, told apart by fingerprint.

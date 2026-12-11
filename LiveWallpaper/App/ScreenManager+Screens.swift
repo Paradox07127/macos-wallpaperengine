@@ -475,17 +475,14 @@ extension ScreenManager {
     }
 
     func displaySettingsDifferFromDefaults(for screen: Screen) -> Bool {
-        guard let config = getConfiguration(for: screen) else { return false }
+        guard var config = getConfiguration(for: screen) else { return false }
         if config.storedPlaybackDiffers(from: SettingsManager.shared.loadDisplayDefaults()) {
             return true
         }
-        return config.effectConfig != .default
-            || config.scheduleSlots != nil
-            || config.shufflePlaylist
-            || config.playlistRotationMinutes.map { $0 != ScreenConfiguration.defaultPlaylistRotationMinutes } ?? false
-            || !config.playlistAutoAdvance || !config.playlistLoops || config.playlistAlignsToClock
-            || config.setAsLockScreen
-            || config.wallpaperMode != .playlist
+        if config.playlistRotationMinutes == ScreenConfiguration.defaultPlaylistRotationMinutes {
+            config.playlistRotationMinutes = nil
+        }
+        return Self.resettingDisplayControls(config) != config
     }
 
     func resetPlaybackSettings(for screen: Screen) {
@@ -511,16 +508,7 @@ extension ScreenManager {
 
         let displayDefaults = SettingsManager.shared.loadDisplayDefaults()
         config.resetStoredPlayback(to: displayDefaults)
-        config.effectConfig = .default
-        config.scheduleSlots = nil
-        config.scheduleFallback = nil
-        config.shufflePlaylist = false
-        config.playlistRotationMinutes = nil
-        config.playlistAutoAdvance = true
-        config.playlistLoops = true
-        config.playlistAlignsToClock = false
-        config.setAsLockScreen = false
-        config.wallpaperMode = .playlist
+        config = Self.resettingDisplayControls(config)
         config.savedHTMLConfig = Self.resetHTMLConfig(keepingOriginOf: config.savedHTMLConfig)
         config.resetSavedHTMLPlayback(to: displayDefaults, createIfMissing: true)
         if case .html(let source, let current) = config.activeWallpaper {
@@ -530,6 +518,21 @@ extension ScreenManager {
 
         restoreProposedWallpaperSession(for: screen, configuration: config)
         Logger.info("Reset display settings for screen \(screen.id)", category: .screenManager)
+    }
+
+    private static func resettingDisplayControls(_ config: ScreenConfiguration) -> ScreenConfiguration {
+        var reset = config
+        reset.effectConfig = .default
+        reset.scheduleSlots = nil
+        reset.scheduleFallback = nil
+        reset.shufflePlaylist = false
+        reset.playlistRotationMinutes = nil
+        reset.playlistAutoAdvance = true
+        reset.playlistLoops = true
+        reset.playlistAlignsToClock = false
+        reset.setAsLockScreen = false
+        reset.wallpaperMode = .playlist
+        return reset
     }
 
     /// `originKind` is provenance, not a setting: resetting a Workshop page to `.userLocal` drops its forced network isolation.

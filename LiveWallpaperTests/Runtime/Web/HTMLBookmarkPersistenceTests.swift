@@ -87,19 +87,86 @@ struct HTMLBookmarkPersistenceTests {
             refreshData: { _ in refreshed }
         )
         let builder = AmbientWallpaperSessionBuilder(bookmarkResolver: resolver)
+        let screenManager = Self.makeScreenManager(
+            configurationStore: WallpaperConfigurationStore(
+                persistence: SettingsManagerScreenConfigurationPersistence(manager: manager)
+            )
+        )
+        defer { screenManager.tearDownForTermination() }
 
         let effective = builder.refreshingHTMLSource(source) { original, refreshed in
-            _ = manager.persistRefreshedHTMLBookmark(
-                matching: original,
-                with: refreshed,
-                for: screenID
-            )
+            screenManager.persistRuntimeHTMLBookmarkRefresh(matching: original, with: refreshed)
         }
 
         #expect(effective == .folder(bookmarkData: refreshed, indexFileName: "index.html"))
         let persisted = try #require(manager.getConfiguration(for: screenID))
         #expect(persisted.savedHTMLSource == effective)
         #expect(persisted.activeWallpaper == .html(source: effective, config: .default))
+        await TestScratch.discard(root, flushing: manager)
+    }
+
+    @Test("A runtime WPE origin refresh rewrites the history, bookmark and scheme copies of the origin")
+    func runtimeWPERefreshRewritesEveryOwnerCopy() {
+        let origin = Self.makeWPEOrigin(bookmark: Data("stale-runtime-wpe-\(UUID())".utf8), workshopID: "runtime-wpe-\(UUID())")
+        let copies = WPEOriginOwnerCopies(history: .shared, origin: origin)
+        defer { copies.remove() }
+        let screenManager = Self.makeScreenManager()
+        defer { screenManager.tearDownForTermination() }
+
+        screenManager.persistRuntimeWPEBookmarkRefresh(origin: origin, with: refreshed)
+
+        #expect(copies.ownersStillHoldingOriginal(refreshed: refreshed) == [])
+    }
+
+    @Test("A runtime HTML refresh owned by a WPE origin rewrites the history, bookmark and scheme copies of the origin")
+    func runtimeOwnedHTMLRefreshRewritesEveryOwnerCopy() {
+        let origin = Self.makeWPEOrigin(bookmark: Data("stale-runtime-html-\(UUID())".utf8), workshopID: "runtime-html-\(UUID())")
+        let copies = WPEOriginOwnerCopies(history: .shared, origin: origin)
+        defer { copies.remove() }
+        let screenManager = Self.makeScreenManager()
+        defer { screenManager.tearDownForTermination() }
+
+        screenManager.persistRuntimeHTMLBookmarkRefresh(
+            matching: origin.sourceFolderBookmark,
+            with: refreshed,
+            ownerOrigin: origin
+        )
+
+        #expect(copies.ownersStillHoldingOriginal(refreshed: refreshed) == [])
+    }
+
+    @Test("Validating a WPE-owned web screen whose bookmark went stale rewrites the history, bookmark and scheme copies")
+    func validationRefreshRewritesEveryOwnerCopy() async throws {
+        let root = try Self.makeTempDirectory()
+        let folder = root.appendingPathComponent("site", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("<title>fixture</title>".utf8).write(to: folder.appendingPathComponent("index.html"))
+        let resolver = SecurityScopedBookmarkResolver(
+            resolveData: { _ in (folder, true) },
+            refreshData: { _ in refreshed }
+        )
+        let manager = SettingsManager(
+            directory: ConfigurationDirectory(root: root.appendingPathComponent("configuration", isDirectory: true)),
+            bookmarkResolver: resolver
+        )
+        let origin = Self.makeWPEOrigin(bookmark: Data("stale-validation-\(UUID())".utf8), workshopID: "validation-\(UUID())")
+        let copies = WPEOriginOwnerCopies(history: manager, origin: origin)
+        let screenID: UInt32 = 980_007
+        var configuration = ScreenConfiguration(
+            screenID: screenID,
+            wallpaper: .html(
+                source: .folder(bookmarkData: origin.sourceFolderBookmark, indexFileName: "index.html"),
+                config: .default
+            )
+        )
+        configuration.wpeOrigin = origin
+        manager.replaceAllConfigurations([configuration])
+
+        #expect(manager.validateConfiguration(for: screenID))
+
+        #expect(manager.getConfiguration(for: screenID)?.wpeOrigin?.sourceFolderBookmark == refreshed)
+        #expect(copies.ownersStillHoldingOriginal(refreshed: refreshed) == [])
+        copies.remove()
         await TestScratch.discard(root, flushing: manager)
     }
 
@@ -202,9 +269,19 @@ struct HTMLBookmarkPersistenceTests {
         return url
     }
 
-    private static func makeWPEOrigin(bookmark: Data) -> WPEOrigin {
+    private static func makeScreenManager(configurationStore: WallpaperConfigurationStore? = nil) -> ScreenManager {
+        ScreenManager(startupOptions: ScreenManagerStartupOptions(
+            restoreSavedWallpapers: false, startAutomation: false,
+            powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
+            playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(),
+            configurationStore: configurationStore,
+            featureCatalog: .unconfigured
+        ))
+    }
+
+    private static func makeWPEOrigin(bookmark: Data, workshopID: String = "bookmark-refresh-fixture") -> WPEOrigin {
         WPEOrigin(
-            workshopID: "bookmark-refresh-fixture",
+            workshopID: workshopID,
             title: "Bookmark Refresh Fixture",
             originalType: .web,
             sourceFolderBookmark: bookmark,
@@ -214,6 +291,58 @@ struct HTMLBookmarkPersistenceTests {
             resourceLocation: .sourceFolder,
             originKind: .workshopImport
         )
+    }
+}
+
+@MainActor
+private struct WPEOriginOwnerCopies {
+    let history: SettingsManager
+    let entry: WPEHistoryEntry
+    let bookmarkID: UUID
+    let schemeID: UUID
+
+    init(history: SettingsManager, origin: WPEOrigin) {
+        self.history = history
+        entry = WPEHistoryEntry(origin: origin, importedAt: Date(timeIntervalSince1970: 100), lastUsedAt: nil, sizeBytes: nil)
+        history.recordWPEImport(entry)
+        let content = WallpaperContent.html(
+            source: .folder(bookmarkData: origin.sourceFolderBookmark, indexFileName: "index.html"),
+            config: .default
+        )
+        bookmarkID = BookmarkStore.shared.add(label: "Owner copy", content: content, wpeOrigin: origin).id
+        var configuration = ScreenConfiguration(screenID: 0, wallpaper: content)
+        configuration.wpeOrigin = origin
+        schemeID = SchemeStore.shared.add(
+            name: "Owner copy",
+            configuration: configuration,
+            overlay: MonitorOverlayConfiguration(enabled: true, level: .front)
+        ).id
+    }
+
+    func ownersStillHoldingOriginal(refreshed: Data) -> [String] {
+        let workshopID = entry.origin.workshopID
+        var stale: [String] = []
+        if history.loadGlobalSettings().recentWPEImports
+            .first(where: { $0.origin.workshopID == workshopID })?.origin.sourceFolderBookmark != refreshed {
+            stale.append("history")
+        }
+        if BookmarkStore.shared.bookmarks.first(where: { $0.id == bookmarkID })?.wpeOrigin?.sourceFolderBookmark != refreshed {
+            stale.append("bookmark")
+        }
+        if SchemeStore.shared.schemes.first(where: { $0.id == schemeID })?.configuration.wpeOrigin?.sourceFolderBookmark != refreshed {
+            stale.append("scheme")
+        }
+        return stale
+    }
+
+    func remove() {
+        history.removeWPEImport(
+            workshopID: entry.origin.workshopID,
+            matchingImportedAt: entry.importedAt,
+            recordingDeleteTombstone: false
+        )
+        BookmarkStore.shared.remove(bookmarkID)
+        SchemeStore.shared.remove(schemeID)
     }
 }
 

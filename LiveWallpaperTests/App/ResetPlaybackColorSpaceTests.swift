@@ -77,6 +77,34 @@ struct ResetPlaybackColorSpaceTests {
         let customIntervalDiffers = manager.displaySettingsDifferFromDefaults(for: screen)
         #expect(customIntervalDiffers)
     }
+
+    @Test("A schedule fallback alone offers a display settings reset")
+    func scheduleFallbackIsACustomSetting() throws {
+        SettingsManager.shared.cleanAllSettings(applyLoginSetting: false)
+        defer { SettingsManager.shared.cleanAllSettings(applyLoginSetting: false) }
+        let screen = Screen(nsScreen: ResetPlaybackTestNSScreen())
+        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
+            restoreSavedWallpapers: false, startAutomation: false,
+            powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
+            playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: [screen]),
+            featureCatalog: FeatureCatalog(capabilities: .pro)
+        ))
+        defer {
+            manager.tearDownForTermination()
+            manager.configurationStore.remove(for: screen.id)
+        }
+        var configuration = ScreenConfiguration(screenID: screen.id, videoBookmarkData: Data([0x01]))
+        configuration.displayFingerprint = screen.displayFingerprint
+        configuration.resetStoredPlayback(to: SettingsManager.shared.loadDisplayDefaults())
+        manager.saveConfiguration(configuration)
+        let seededDiffers = manager.displaySettingsDifferFromDefaults(for: screen)
+        try #require(!seededDiffers, "the seeded configuration must start at the defaults")
+
+        configuration.scheduleFallback = WallpaperQueueEntry(title: "Fallback", content: .video(bookmarkData: Data([0x02])))
+        manager.saveConfiguration(configuration)
+        let fallbackDiffers = manager.displaySettingsDifferFromDefaults(for: screen)
+        #expect(fallbackDiffers)
+    }
 }
 
 private final class ResetPlaybackTestNSScreen: NSScreen {
