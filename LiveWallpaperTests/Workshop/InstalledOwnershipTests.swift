@@ -92,52 +92,52 @@ struct InstalledOwnershipCharacterizationTests {
             )
         }
 
-        let result = await service.fetch(publishedFileID: 100)
+        let result = try #require(await service.fetch(publishedFileIDs: [100])[100])
         let metadata = try result.get()
         #expect(metadata.publishedFileID == 100)
         #expect(metadata.title == "Fixture")
         #expect(metadata.timeUpdated == Date(timeIntervalSince1970: 1_720_000_000))
-            #expect(metadata.appID == 431_960)
+        #expect(metadata.appID == 431_960)
+    }
+
+    @Test("Steam metadata rejects consumer_app_id values that aren't exactly 431960")
+    @MainActor
+    func workshopMetadataRejectsForeignOrMalformedAppID() async {
+        // Negative — must not reach the trapping `UInt32(_:)` initializer.
+        var service = metadataService { _ in
+            .http(status: 200, headers: [:], body: Self.metadataPayload(id: "100", updated: 1, consumerAppIDLiteral: "-431960"))
         }
+        #expect(await service.fetch(publishedFileIDs: [100])[100] == .failure(.schemaMismatch))
 
-        @Test("Steam metadata rejects consumer_app_id values that aren't exactly 431960")
-        @MainActor
-        func workshopMetadataRejectsForeignOrMalformedAppID() async {
-            // Negative — must not reach the trapping `UInt32(_:)` initializer.
-            var service = metadataService { _ in
-                .http(status: 200, headers: [:], body: Self.metadataPayload(id: "100", updated: 1, consumerAppIDLiteral: "-431960"))
-            }
-            #expect(await service.fetch(publishedFileID: 100) == .failure(.schemaMismatch))
+        service = metadataService { _ in
+            .http(status: 200, headers: [:], body: Self.metadataPayload(id: "100", updated: 1, consumerAppIDLiteral: "5000000000"))
+        }
+        #expect(await service.fetch(publishedFileIDs: [100])[100] == .failure(.schemaMismatch))
 
-            service = metadataService { _ in
-                .http(status: 200, headers: [:], body: Self.metadataPayload(id: "100", updated: 1, consumerAppIDLiteral: "5000000000"))
-            }
-            #expect(await service.fetch(publishedFileID: 100) == .failure(.schemaMismatch))
+        service = metadataService { _ in
+            .http(status: 200, headers: [:], body: Self.metadataPayload(id: "100", updated: 1, consumerAppIDLiteral: "440"))
+        }
+        #expect(await service.fetch(publishedFileIDs: [100])[100] == .failure(.schemaMismatch))
 
-            service = metadataService { _ in
-                .http(status: 200, headers: [:], body: Self.metadataPayload(id: "100", updated: 1, consumerAppIDLiteral: "440"))
-            }
-            #expect(await service.fetch(publishedFileID: 100) == .failure(.schemaMismatch))
-
-            service = metadataService { _ in
-                .http(status: 200, headers: [:], body: Self.metadataPayload(id: "100", updated: 1, consumerAppIDLiteral: nil))
-            }
-            #expect(await service.fetch(publishedFileID: 100) == .failure(.schemaMismatch))
+        service = metadataService { _ in
+            .http(status: 200, headers: [:], body: Self.metadataPayload(id: "100", updated: 1, consumerAppIDLiteral: nil))
+        }
+        #expect(await service.fetch(publishedFileIDs: [100])[100] == .failure(.schemaMismatch))
     }
 
     @Test("Steam metadata maps cancellation, rate limit and transient network failure")
     @MainActor
     func workshopMetadataFailureFixtures() async {
         var service = metadataService { _ in .error(URLError(.cancelled)) }
-        #expect(await service.fetch(publishedFileID: 100) == .failure(.cancelled))
+        #expect(await service.fetch(publishedFileIDs: [100])[100] == .failure(.transport(.cancelled)))
 
         service = metadataService { _ in
             .http(status: 429, headers: ["Retry-After": "37"], body: Data())
         }
-        #expect(await service.fetch(publishedFileID: 100) == .failure(.rateLimited(retryAfter: 37)))
+        #expect(await service.fetch(publishedFileIDs: [100])[100] == .failure(.rateLimited(retryAfter: 37)))
 
         service = metadataService { _ in .error(URLError(.networkConnectionLost)) }
-        #expect(await service.fetch(publishedFileID: 100) == .failure(.networkUnreachable))
+        #expect(await service.fetch(publishedFileIDs: [100])[100] == .failure(.transport(.networkUnreachable)))
     }
 
     @Test("replacement and cancellation reject late generation publication")

@@ -308,11 +308,6 @@ final class BrowseViewModel {
         hasLoadedPage && items.isEmpty && (lastFetchedRawItemCount > 0 || (totalPages ?? 0) > 1 || pageIndex > 1)
     }
 
-    var canGoNextPage: Bool {
-        guard !isRateLimited, !isLoading, !isPaging else { return false }
-        return hasNextPage
-    }
-
     /// Pagination geometry stays visible while navigation is temporarily disabled.
     var hasNextPage: Bool {
         if let totalPages {
@@ -673,11 +668,9 @@ final class BrowseViewModel {
         /// v1 stored the old "all three selected" default, which now reads as a
         /// deliberate opt-in to mature content; v2 starts over at Everyone.
         static let ages = "loomscreen.workshop.filter.ages.v2"
-        static let retiredAgesV1 = "loomscreen.workshop.filter.ages.v1"
         /// v1 held seven buckets; read against nine, its "everything" is a
         /// narrowing that drops Triple and Other, so v2 starts over.
         static let resolutions = "loomscreen.workshop.filter.resolutions.v2"
-        static let retiredResolutionsV1 = "loomscreen.workshop.filter.resolutions.v1"
         static let genres = "loomscreen.workshop.filter.genres.v1"
         static let miscellaneous = "loomscreen.workshop.filter.miscellaneous.v1"
     }
@@ -714,7 +707,6 @@ final class BrowseViewModel {
                 decode: WorkshopContentTypeFilter.init(rawValue:)
             )
         }
-        defaults.removeObject(forKey: FilterKey.retiredAgesV1)
         if let raw = defaults.array(forKey: FilterKey.ages) as? [String] {
             selectedAgeRatings = Self.restoredSelection(
                 raw: raw,
@@ -723,7 +715,6 @@ final class BrowseViewModel {
                 decode: WorkshopAgeRatingFilter.init(rawValue:)
             )
         }
-        defaults.removeObject(forKey: FilterKey.retiredResolutionsV1)
         if let raw = defaults.array(forKey: FilterKey.resolutions) as? [String] {
             selectedResolutions = Self.restoredSelection(
                 raw: raw,
@@ -774,9 +765,9 @@ final class BrowseViewModel {
             guard let self else { return false }
             var succeeded = false
             do {
-                let page = keyless
-                    ? try await self.publicSource.fetch(request)
-                    : try await self.services.queryService.fetch(request)
+                let (page, cacheKey): (WorkshopQueryPage, String?) = try await keyless
+                    ? (publicSource.fetch(request), nil)
+                    : services.queryService.fetchWithCacheKey(request)
                 guard token == self.currentRequestToken else { return false }
                 if replacingItems {
                     items = Self.displayable(page.items, showsPresets: showsWorkshopPresets)
@@ -789,9 +780,9 @@ final class BrowseViewModel {
                 self.lastError = nil
                 self.rateLimitUntil = nil
                 succeeded = true
-                if !keyless {
+                if let cacheKey {
                     Task { [weak self] in
-                        await self?.mergeCreatorNames(into: page, request: request, token: token)
+                        await self?.mergeCreatorNames(into: page, request: request, cacheKey: cacheKey, token: token)
                     }
                 }
             } catch let error as WorkshopQueryError {
@@ -833,9 +824,10 @@ final class BrowseViewModel {
     private func mergeCreatorNames(
         into page: WorkshopQueryPage,
         request: WorkshopQueryRequest,
+        cacheKey: String,
         token: UInt64
     ) async {
-        let names = await services.queryService.resolveCreatorNames(for: page, request: request)
+        let names = await services.queryService.resolveCreatorNames(for: page, request: request, cacheKey: cacheKey)
         guard token == currentRequestToken, !names.isEmpty else { return }
         items = items.map { item in
             guard let id = item.creatorID, let name = names[id] else { return item }

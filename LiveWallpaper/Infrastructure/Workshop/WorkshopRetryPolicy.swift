@@ -6,6 +6,7 @@ import LiveWallpaperCore
 actor WorkshopRetryPolicy {
     typealias Response = (data: Data, http: HTTPURLResponse)
 
+    static let shared = WorkshopRetryPolicy()
     static let maxAttempts = 3
     static let maxAcceptableWait: TimeInterval = 15
     /// Budget for sleeps of one `run` only. Request time does not count: a 20 s timeout would consume the budget and cancel the retry it earned.

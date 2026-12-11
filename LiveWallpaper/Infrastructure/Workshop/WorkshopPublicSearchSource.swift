@@ -123,7 +123,7 @@ final class WorkshopPublicSearchSource {
         session: URLSession = WorkshopPublicSearchSource.defaultSession(),
         appID: Int = WorkshopQueryService.wallpaperEngineAppID,
         cache: WorkshopQueryCache = WorkshopQueryCache(),
-        retryPolicy: WorkshopRetryPolicy = WorkshopRetryPolicy()
+        retryPolicy: WorkshopRetryPolicy = .shared
     ) {
         self.metadata = metadata
         self.session = session
@@ -205,7 +205,7 @@ final class WorkshopPublicSearchSource {
             }
             details = SteamWorkshopMetadataService.results(from: response, requestedIDs: ids)
         } catch let urlError as URLError {
-            throw Self.mapped(urlError)
+            throw WorkshopQueryError(urlError)
         } catch let error as SteamWorkshopMetadataError {
             throw Self.mapped(error)
         } catch is CancellationError {
@@ -240,14 +240,12 @@ final class WorkshopPublicSearchSource {
 
     private static func mapped(_ error: SteamWorkshopMetadataError) -> WorkshopQueryError {
         switch error {
-        case .networkUnreachable: .networkUnreachable
-        case .timeout: .timeout
+        case let .transport(error): error
         // Not `.unauthorized`: that reads as "Steam rejected the key", and
         // there is no key on this path.
         case .unauthorized: .http(status: 403)
         case let .http(status): .http(status: status)
         case let .rateLimited(retryAfter): .rateLimited(retryAfter: retryAfter)
-        case .cancelled: .cancelled
         case .invalidInput, .responseParseFailure, .schemaMismatch, .itemPrivate, .itemBanned, .itemNotFound, .unknown:
             .responseParseFailure
         }
@@ -311,7 +309,7 @@ final class WorkshopPublicSearchSource {
                 return (body, http)
             }
         } catch let urlError as URLError {
-            throw Self.mapped(urlError)
+            throw WorkshopQueryError(urlError)
         } catch is CancellationError {
             throw WorkshopQueryError.cancelled
         }
@@ -327,21 +325,6 @@ final class WorkshopPublicSearchSource {
             throw WorkshopQueryError.responseParseFailure
         }
         return html
-    }
-
-    private static func mapped(_ error: URLError) -> WorkshopQueryError {
-        switch error.code {
-        case .timedOut: .timeout
-        case .cancelled: .cancelled
-        case .notConnectedToInternet, .networkConnectionLost, .dnsLookupFailed: .networkUnreachable
-        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
-             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot,
-             .clientCertificateRejected, .appTransportSecurityRequiresSecureConnection:
-            .secureConnectionFailed
-        // Not `networkUnreachable`: this branch has established nothing about
-        // whether Steam is reachable.
-        default: .networkFailure(code: error.errorCode)
-        }
     }
 
     // MARK: - URLSession factory

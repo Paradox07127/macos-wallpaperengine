@@ -1496,8 +1496,6 @@ final class SteamCMDDoctorService {
     struct TrustDecision: Equatable {
         let isTrusted: Bool
         let verifiedSHA256: String?
-        /// True when the signature had to be re-examined rather than cached.
-        let didReverify: Bool
     }
 
     nonisolated static func evaluateTrust(
@@ -1506,19 +1504,19 @@ final class SteamCMDDoctorService {
     ) -> TrustDecision {
         // No verdict is not a negative verdict. Dropping the cached digest here would make the next run re-spawn codesign for a binary nothing has said is bad.
         guard inspection.unavailableReason == nil else {
-            return TrustDecision(isTrusted: false, verifiedSHA256: cachedSHA256, didReverify: false)
+            return TrustDecision(isTrusted: false, verifiedSHA256: cachedSHA256)
         }
         guard inspection.exists, let currentSHA = inspection.sha256 else {
-            return TrustDecision(isTrusted: false, verifiedSHA256: nil, didReverify: false)
+            return TrustDecision(isTrusted: false, verifiedSHA256: nil)
         }
         guard currentSHA != cachedSHA256 else {
-            return TrustDecision(isTrusted: true, verifiedSHA256: cachedSHA256, didReverify: false)
+            return TrustDecision(isTrusted: true, verifiedSHA256: cachedSHA256)
         }
         guard inspection.signatureValid,
               inspection.teamIdentifier == valveTeamIdentifier else {
-            return TrustDecision(isTrusted: false, verifiedSHA256: nil, didReverify: true)
+            return TrustDecision(isTrusted: false, verifiedSHA256: nil)
         }
-        return TrustDecision(isTrusted: true, verifiedSHA256: currentSHA, didReverify: true)
+        return TrustDecision(isTrusted: true, verifiedSHA256: currentSHA)
     }
 
 

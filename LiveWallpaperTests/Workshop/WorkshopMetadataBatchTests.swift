@@ -221,7 +221,7 @@ private final class ControlledMetadataFetch {
 
     func releaseAll() {
         for index in Array(continuations.keys) {
-            complete(index, error: .cancelled)
+            complete(index, error: .transport(.cancelled))
         }
     }
 

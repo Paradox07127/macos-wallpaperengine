@@ -102,6 +102,22 @@ struct WorkshopRetryPolicyTests {
         #expect(clock.sleeps == [5, 5], "another host is not cooled down")
     }
 
+    @Test("A 429 one default-built consumer got cools the host down for another consumer")
+    @MainActor
+    func cooldownIsSharedAcrossDefaultBuiltConsumers() async {
+        let session = AlwaysRateLimitedStub.makeSession()
+        let first = WorkshopItemDetailsLoader(metadata: SteamWorkshopMetadataService(session: session))
+        let second = WorkshopItemDetailsLoader(metadata: SteamWorkshopMetadataService(session: session))
+
+        #expect(await first.load(ids: [1]).transientFailure)
+        #expect(await second.load(ids: [1]).transientFailure)
+
+        let starts = AlwaysRateLimitedStub.requestStarts
+        #expect(starts.count == 2 * WorkshopRetryPolicy.maxAttempts)
+        let gap = starts[WorkshopRetryPolicy.maxAttempts].timeIntervalSince(starts[WorkshopRetryPolicy.maxAttempts - 1])
+        #expect(gap >= AlwaysRateLimitedStub.retryAfter - 0.05, "the second consumer's first request waited out the first one's last 429")
+    }
+
     @Test("Cancelling during the backoff stops after the one attempt made")
     func cancellationDuringBackoffStopsAfterOneAttempt() async throws {
         // Real sleep, so the cancellation has a suspension point to land on.
@@ -317,6 +333,43 @@ private final class RetrySequenceStub: URLProtocol, @unchecked Sendable {
         case nil:
             client?.urlProtocol(self, didFailWithError: URLError(.unknown))
         }
+    }
+
+    override func stopLoading() {}
+}
+
+private final class AlwaysRateLimitedStub: URLProtocol, @unchecked Sendable {
+    static let retryAfter: TimeInterval = 0.3
+
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var starts: [Date] = []
+
+    static var requestStarts: [Date] {
+        lock.withLock { starts }
+    }
+
+    static func makeSession() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [AlwaysRateLimitedStub.self]
+        return URLSession(configuration: config)
+    }
+
+    override static func canInit(with _: URLRequest) -> Bool {
+        true
+    }
+
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        Self.lock.withLock { Self.starts.append(Date()) }
+        let response = HTTPURLResponse(
+            url: request.url!, statusCode: 429, httpVersion: "HTTP/1.1", headerFields: ["Retry-After": String(Self.retryAfter)]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data())
+        client?.urlProtocolDidFinishLoading(self)
     }
 
     override func stopLoading() {}

@@ -17,7 +17,7 @@ final class WorkshopItemDetailsLoader {
 
     init(
         metadata: SteamWorkshopMetadataService = SteamWorkshopMetadataService(),
-        retryPolicy: WorkshopRetryPolicy = WorkshopRetryPolicy()
+        retryPolicy: WorkshopRetryPolicy = .shared
     ) {
         self.metadata = metadata
         self.retryPolicy = retryPolicy

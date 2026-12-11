@@ -87,7 +87,8 @@ struct BrowsePaginationMetadataTests {
         #expect(model.items.count == 30)
         #expect(model.pageIndex == 1)
         #expect(model.totalPages == 3)
-        #expect(model.canGoNextPage)
+        #expect(model.hasNextPage)
+        #expect(!(model.isPaging || model.isLoading || model.isRateLimited))
         #expect(!model.currentPageIsFilteredOut)
     }
 }

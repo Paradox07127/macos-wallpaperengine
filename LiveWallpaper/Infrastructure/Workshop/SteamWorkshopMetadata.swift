@@ -46,8 +46,7 @@ struct SteamWorkshopMetadata: Equatable, Sendable {
 
 enum SteamWorkshopMetadataError: Error, Equatable, Sendable {
     case invalidInput(WorkshopURLParser.InvalidReason)
-    case networkUnreachable
-    case timeout
+    case transport(WorkshopQueryError)
     case unauthorized
     case http(status: Int)
     case rateLimited(retryAfter: TimeInterval?)
@@ -56,7 +55,6 @@ enum SteamWorkshopMetadataError: Error, Equatable, Sendable {
     case itemPrivate
     case itemBanned
     case itemNotFound
-    case cancelled
     case unknown(String)
 }
 
@@ -77,26 +75,12 @@ final class SteamWorkshopMetadataService {
         self.now = now
     }
 
-    func fetch(publishedFileID id: UInt64) async -> Result<SteamWorkshopMetadata, SteamWorkshopMetadataError> {
-        let results = await fetch(publishedFileIDs: [id])
-        return results[id] ?? .failure(.responseParseFailure)
-    }
-
     func fetch(publishedFileIDs ids: [UInt64]) async -> [UInt64: Result<SteamWorkshopMetadata, SteamWorkshopMetadataError>] {
         guard !ids.isEmpty else { return [:] }
         do {
             return try await Self.results(from: post(publishedFileIDs: ids), requestedIDs: ids)
         } catch let urlError as URLError {
-            switch urlError.code {
-            case .timedOut:
-                return Self.uniformFailure(.timeout, ids: ids)
-            case .cancelled:
-                return Self.uniformFailure(.cancelled, ids: ids)
-            case .notConnectedToInternet, .networkConnectionLost, .dnsLookupFailed:
-                return Self.uniformFailure(.networkUnreachable, ids: ids)
-            default:
-                return Self.uniformFailure(.unknown(urlError.localizedDescription), ids: ids)
-            }
+            return Self.uniformFailure(.transport(WorkshopQueryError(urlError)), ids: ids)
         } catch let error as SteamWorkshopMetadataError {
             return Self.uniformFailure(error, ids: ids)
         } catch {

@@ -396,6 +396,20 @@ enum WorkshopQueryError: Error, Equatable, Sendable {
     case responseParseFailure
     case schemaMismatch
     case cancelled
+
+    init(_ urlError: URLError) {
+        switch urlError.code {
+        case .cancelled: self = .cancelled
+        case .timedOut: self = .timeout
+        case .notConnectedToInternet, .networkConnectionLost, .dnsLookupFailed, .cannotFindHost, .cannotConnectToHost:
+            self = .networkUnreachable
+        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot,
+             .clientCertificateRejected, .appTransportSecurityRequiresSecureConnection:
+            self = .secureConnectionFailed
+        default: self = .networkFailure(code: urlError.errorCode)
+        }
+    }
 }
 
 enum WorkshopQueryCacheKey {
@@ -508,7 +522,7 @@ actor WorkshopQueryService {
         keychain: WorkshopKeychainStore,
         cache: WorkshopQueryCache = WorkshopQueryCache(),
         session: URLSession = .workshopQuerySession(timeout: 20),
-        retryPolicy: WorkshopRetryPolicy = WorkshopRetryPolicy(),
+        retryPolicy: WorkshopRetryPolicy = .shared,
         countIssuedRequest: @escaping @Sendable () -> Void = {}
     ) {
         self.keychain = keychain
@@ -528,11 +542,15 @@ actor WorkshopQueryService {
     }
 
     func fetch(_ request: WorkshopQueryRequest) async throws -> WorkshopQueryPage {
+        try await fetchWithCacheKey(request).page
+    }
+
+    func fetchWithCacheKey(_ request: WorkshopQueryRequest) async throws -> (page: WorkshopQueryPage, cacheKey: String) {
         // Load the key up front so cache and in-flight are namespaced by it — a key swap mid-flight must not serve a prior account's results.
         let apiKey = try await loadAPIKey()
         let cacheKey = Self.namespacedCacheKey(WorkshopQueryCacheKey.canonical(request), apiKey: apiKey)
         if let task = inflight[cacheKey] {
-            return try await task.value
+            return try await (task.value, cacheKey)
         }
         let task = Task { [weak self] in
             guard let self else { throw CancellationError() }
@@ -542,7 +560,7 @@ actor WorkshopQueryService {
         do {
             let page = try await task.value
             inflight[cacheKey] = nil
-            return page
+            return (page, cacheKey)
         } catch {
             inflight[cacheKey] = nil
             throw error
@@ -641,12 +659,13 @@ actor WorkshopQueryService {
         }
     }
 
-    func resolveCreatorNames(for page: WorkshopQueryPage, request: WorkshopQueryRequest) async -> [String: String] {
+    func resolveCreatorNames(for page: WorkshopQueryPage, request: WorkshopQueryRequest, cacheKey: String) async -> [String: String] {
         let ids = Set(page.items.filter { $0.creatorPersonaName == nil }.compactMap(\.creatorID))
             .filter { !$0.isEmpty }
         guard !ids.isEmpty, let apiKey = try? await loadAPIKey() else { return [:] }
         let names = await fetchPersonaNames(ids: Array(ids), apiKey: apiKey)
         guard !names.isEmpty else { return [:] }
+        guard cacheKey == Self.namespacedCacheKey(WorkshopQueryCacheKey.canonical(request), apiKey: apiKey) else { return names }
         let updated = page.items.map { item -> WorkshopQueryItem in
             guard let id = item.creatorID, let name = names[id] else { return item }
             var copy = item
@@ -661,7 +680,7 @@ actor WorkshopQueryService {
                 sourceItemCount: page.sourceItemCount,
                 totalPages: page.totalPages
             ),
-            forKey: Self.namespacedCacheKey(WorkshopQueryCacheKey.canonical(request), apiKey: apiKey)
+            forKey: cacheKey
         )
         return names
     }
@@ -960,17 +979,7 @@ actor WorkshopQueryService {
         guard let urlError = error as? URLError else {
             return .networkFailure(code: (error as NSError).code)
         }
-        switch urlError.code {
-        case .cancelled: return .cancelled
-        case .timedOut: return .timeout
-        case .notConnectedToInternet, .networkConnectionLost, .dnsLookupFailed, .cannotFindHost, .cannotConnectToHost:
-            return .networkUnreachable
-        case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
-             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot,
-             .clientCertificateRejected, .appTransportSecurityRequiresSecureConnection:
-            return .secureConnectionFailed
-        default: return .networkFailure(code: urlError.errorCode)
-        }
+        return WorkshopQueryError(urlError)
     }
 }
 

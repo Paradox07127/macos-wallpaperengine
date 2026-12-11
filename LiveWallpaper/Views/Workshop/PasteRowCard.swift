@@ -234,27 +234,27 @@ struct PasteRowCard: View {
     private var errorBadgeLabel: String {
         switch row.error {
         case .itemPrivate:
-            return String(localized: "Private", bundle: .appLanguage, comment: "Workshop paste error badge.")
+            String(localized: "Private", bundle: .appLanguage, comment: "Workshop paste error badge.")
         case .itemBanned:
-            return String(localized: "Banned", bundle: .appLanguage, comment: "Workshop paste error badge.")
+            String(localized: "Banned", bundle: .appLanguage, comment: "Workshop paste error badge.")
         case .itemNotFound:
-            return String(localized: "Not found", bundle: .appLanguage, comment: "Workshop paste error badge.")
-        case .timeout, .networkUnreachable:
-            return String(localized: "Network", bundle: .appLanguage, comment: "Workshop paste error badge.")
+            String(localized: "Not found", bundle: .appLanguage, comment: "Workshop paste error badge.")
+        case .transport(.cancelled):
+            String(localized: "Cancelled", bundle: .appLanguage, comment: "Workshop paste error badge.")
+        case .transport:
+            String(localized: "Network", bundle: .appLanguage, comment: "Workshop paste error badge.")
         case .rateLimited:
-            return String(localized: "Rate limit", bundle: .appLanguage, comment: "Workshop paste error badge.")
+            String(localized: "Rate limit", bundle: .appLanguage, comment: "Workshop paste error badge.")
         case .unauthorized:
-            return String(localized: "Locked", bundle: .appLanguage, comment: "Workshop paste error badge.")
+            String(localized: "Locked", bundle: .appLanguage, comment: "Workshop paste error badge.")
         case .http(let status):
-            return String(localized: "HTTP \(status)", bundle: .appLanguage, comment: "Workshop paste error badge. Placeholder is HTTP status.")
+            String(localized: "HTTP \(status)", bundle: .appLanguage, comment: "Workshop paste error badge. Placeholder is HTTP status.")
         case .responseParseFailure, .schemaMismatch:
-            return String(localized: "Bad payload", bundle: .appLanguage, comment: "Workshop paste error badge.")
+            String(localized: "Bad payload", bundle: .appLanguage, comment: "Workshop paste error badge.")
         case .invalidInput:
-            return String(localized: "Invalid", bundle: .appLanguage, comment: "Workshop paste error badge.")
-        case .cancelled:
-            return String(localized: "Cancelled", bundle: .appLanguage, comment: "Workshop paste error badge.")
+            String(localized: "Invalid", bundle: .appLanguage, comment: "Workshop paste error badge.")
         case .unknown, .none:
-            return String(localized: "Failed", bundle: .appLanguage, comment: "Workshop paste error badge.")
+            String(localized: "Failed", bundle: .appLanguage, comment: "Workshop paste error badge.")
         }
     }
 
@@ -344,37 +344,37 @@ private struct WorkshopRowErrorStrip: View {
     private var tint: Color {
         switch error {
         case .itemBanned, .itemNotFound, .responseParseFailure, .schemaMismatch:
-            return DesignTokens.Colors.Status.danger
+            DesignTokens.Colors.Status.danger
         case .rateLimited:
-            return DesignTokens.Colors.Status.warning
-        case .invalidInput, .itemPrivate, .timeout, .networkUnreachable,
+            DesignTokens.Colors.Status.warning
+        case .transport(.cancelled), .unknown:
+            .secondary
+        case .invalidInput, .itemPrivate, .transport,
              .unauthorized, .http:
-            return DesignTokens.Colors.Status.caution
-        case .cancelled, .unknown:
-            return .secondary
+            DesignTokens.Colors.Status.caution
         }
     }
 
     private var icon: String {
         switch error {
         case .itemBanned, .itemNotFound, .responseParseFailure, .schemaMismatch:
-            return "xmark.octagon.fill"
+            "xmark.octagon.fill"
         case .invalidInput:
-            return "exclamationmark.triangle.fill"
+            "exclamationmark.triangle.fill"
         case .itemPrivate:
-            return "eye.slash"
-        case .timeout, .networkUnreachable:
-            return "wifi.exclamationmark"
+            "eye.slash"
+        case .transport(.cancelled):
+            "slash.circle"
+        case .transport:
+            "wifi.exclamationmark"
         case .rateLimited:
-            return "tortoise"
+            "tortoise"
         case .unauthorized:
-            return "lock.fill"
+            "lock.fill"
         case .http:
-            return "network.slash"
-        case .cancelled:
-            return "slash.circle"
+            "network.slash"
         case .unknown:
-            return "questionmark.circle"
+            "questionmark.circle"
         }
     }
 
@@ -400,11 +400,8 @@ private struct WorkshopRowErrorStrip: View {
                 localized: "Workshop item not found. It may have been removed.",
                 bundle: .appLanguage, comment: "Workshop paste error detail."
             )
-        case .timeout, .networkUnreachable:
-            return String(
-                localized: "Couldn't reach Steam. Check your connection.",
-                bundle: .appLanguage, comment: "Workshop paste error detail."
-            )
+        case let .transport(error):
+            return error.causeDescription
         case .rateLimited(let retry):
             if let retry {
                 return String(
@@ -431,8 +428,6 @@ private struct WorkshopRowErrorStrip: View {
                 localized: "Steam returned an unexpected response.",
                 bundle: .appLanguage, comment: "Workshop paste error detail."
             )
-        case .cancelled:
-            return String(localized: "Cancelled", bundle: .appLanguage, comment: "Workshop paste request cancelled.")
         case .unknown(let detail):
             return detail.isEmpty
                 ? String(localized: "Something went wrong.", bundle: .appLanguage, comment: "Generic workshop paste error.")

@@ -10,15 +10,15 @@ struct WorkshopQueryServiceCreatorNameTests {
 
     @Test("Personas arrive after the page and are written into the cached copy")
     func personasArriveAfterThePageAndReachTheCache() async throws {
-        let (service, serviceDirectory) = Self.makeService()
+        let (service, _, serviceDirectory) = Self.makeService()
         defer { try? FileManager.default.removeItem(at: serviceDirectory) }
         let request = WorkshopQueryRequest(sort: .mostPopular)
 
-        let page = try await service.fetch(request)
+        let (page, cacheKey) = try await service.fetchWithCacheKey(request)
         #expect(page.items.first?.creatorID == Self.creatorID)
         #expect(page.items.first?.creatorPersonaName == nil, "names are not on the first-paint path")
 
-        let names = await service.resolveCreatorNames(for: page, request: request)
+        let names = await service.resolveCreatorNames(for: page, request: request, cacheKey: cacheKey)
         #expect(names[Self.creatorID] == "Aurora")
 
         // Same request again: served from the cache the second phase rewrote.
@@ -26,23 +26,38 @@ struct WorkshopQueryServiceCreatorNameTests {
         #expect(cached.items.first?.creatorPersonaName == "Aurora")
     }
 
+    @Test("A key swapped while names resolve does not get the previous key's page in its cache")
+    func keySwapDuringNameResolutionLeavesTheNewKeysCacheAlone() async throws {
+        let (service, keychain, serviceDirectory) = Self.makeService()
+        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
+        let request = WorkshopQueryRequest(sort: .mostPopular)
+
+        let (page, cacheKey) = try await service.fetchWithCacheKey(request)
+        try await keychain.setWebAPIKey(String(repeating: "e5f6a7b8", count: 4))
+        _ = await service.resolveCreatorNames(for: page, request: request, cacheKey: cacheKey)
+
+        let underNewKey = try await service.fetch(request)
+        #expect(underNewKey.items.first?.creatorPersonaName == nil)
+    }
+
     private static func makeService(
         countIssuedRequest: @escaping @Sendable () -> Void = {}
-    ) -> (service: WorkshopQueryService, directory: URL) {
+    ) -> (service: WorkshopQueryService, keychain: WorkshopKeychainStore, directory: URL) {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("workshop-query-personas-\(UUID().uuidString)", isDirectory: true)
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [WorkshopPersonaDelayStub.self]
+        let keychain = WorkshopKeychainStore(
+            directory: directory,
+            slot: WorkshopKeychainSlotSpy(stored: Self.validKey).slot()
+        )
         let service = WorkshopQueryService(
-            keychain: WorkshopKeychainStore(
-                directory: directory,
-                slot: WorkshopKeychainSlotSpy(stored: Self.validKey).slot()
-            ),
+            keychain: keychain,
             cache: WorkshopQueryCache(directoryURL: directory.appendingPathComponent("cache")),
             session: URLSession(configuration: config),
             countIssuedRequest: countIssuedRequest
         )
-        return (service, directory)
+        return (service, keychain, directory)
     }
 }
 

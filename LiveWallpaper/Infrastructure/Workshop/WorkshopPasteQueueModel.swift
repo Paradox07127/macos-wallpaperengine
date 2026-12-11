@@ -165,12 +165,18 @@ final class WorkshopPasteQueueModel {
         case .rateLimited(let retry):
             regexMatch = "http:429"
             tail = "GetPublishedFileDetails rate limited; retry-after=\(retry.map(String.init(describing:)) ?? "nil")"
-        case .timeout:
+        case .transport(.timeout):
             regexMatch = "network:timeout"
             tail = "GetPublishedFileDetails timed out"
-        case .networkUnreachable:
+        case .transport(.networkUnreachable):
             regexMatch = "network:unreachable"
             tail = "Network unreachable"
+        case .transport(.cancelled):
+            regexMatch = "user:cancelled"
+            tail = "Fetch cancelled by user"
+        case let .transport(error):
+            regexMatch = nil
+            tail = "\(error)"
         case .responseParseFailure, .schemaMismatch:
             regexMatch = "decode:failure"
             tail = "GetPublishedFileDetails response did not match the expected schema"
@@ -183,9 +189,6 @@ final class WorkshopPasteQueueModel {
         case .itemNotFound:
             regexMatch = "result:not_found"
             tail = "Workshop item not found (Steam result code 9 or empty payload)"
-        case .cancelled:
-            regexMatch = "user:cancelled"
-            tail = "Fetch cancelled by user"
         case .unknown(let detail):
             regexMatch = nil
             tail = detail

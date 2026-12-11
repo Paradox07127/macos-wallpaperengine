@@ -96,7 +96,6 @@ struct SteamCMDDoctorLifecycleTests {
             cachedSHA256: "identity-1"
         )
         #expect(valve.isTrusted)
-        #expect(valve.didReverify)
         #expect(valve.verifiedSHA256 == "identity-2")
 
         let attacker = SteamCMDDoctorService.evaluateTrust(

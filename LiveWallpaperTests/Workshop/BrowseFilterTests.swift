@@ -41,24 +41,6 @@ struct BrowseFilterTests {
         "Other resolution", "Dynamic resolution",
     ]
 
-    @Test("A v1 all-selected resolution store is retired, not read as a narrowing")
-    @MainActor
-    func legacyResolutionStoreIsRetired() throws {
-        let suite = try TestScratch.defaultsSuite("workshop.browse.filter.resolutions.v1Retired")
-        defer { suite.discard() }
-        let v1Key = "loomscreen.workshop.filter.resolutions.v1"
-        suite.defaults.set(
-            ["standardDefinition", "fullHD1080", "quadHD1440", "ultraHD4K", "ultrawide", "portrait", "dual"],
-            forKey: v1Key
-        )
-
-        let model = BrowseViewModel(services: WorkshopServices(), defaults: suite.defaults)
-
-        #expect(model.selectedResolutions.count == 9)
-        #expect(model.selectedResolutions == Set(WorkshopResolutionFilter.selectableCases))
-        #expect(suite.defaults.object(forKey: v1Key) == nil)
-    }
-
     @Test("Application and Asset are always excluded from every query")
     func applicationAndAssetAlwaysExcluded() {
         #expect(BrowseViewModel.alwaysExcludedTags == ["Application", "Asset"])
@@ -418,10 +400,10 @@ struct BrowseRequestShapeTests {
         // never reached `items`.
         model.lastFetchedRawItemCount = 50
         #expect(model.items.isEmpty)
-        #expect(model.canGoNextPage)
+        #expect(model.hasNextPage)
 
         model.lastFetchedRawItemCount = 49
-        #expect(!model.canGoNextPage)
+        #expect(!model.hasNextPage)
     }
 }
 
