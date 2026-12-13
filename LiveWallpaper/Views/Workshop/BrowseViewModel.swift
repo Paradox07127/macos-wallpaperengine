@@ -878,12 +878,12 @@ final class BrowseViewModel {
     }
 
     private func deselected<T: Hashable>(in selected: Set<T>, all: [T]) -> [T] {
-        guard !selected.isEmpty, selected.count < all.count else { return [] }
+        guard WorkshopFilterMath.isNarrowing(selected, total: all.count) else { return [] }
         return all.filter { !selected.contains($0) }
     }
 
     private func selectedGenreTags() -> [String] {
-        guard !selectedGenres.isEmpty, selectedGenres.count < WorkshopGenre.allTags.count else { return [] }
+        guard WorkshopFilterMath.isNarrowing(selectedGenres, total: WorkshopGenre.allTags.count) else { return [] }
         return WorkshopGenre.allTags.filter { selectedGenres.contains($0) }
     }
 

@@ -253,19 +253,9 @@ struct WPECachedContentResolver {
                     dependencyMounts: dependencyMounts,
                     engineAssetsRootURL: engineRoot
                 )
-                let synthesizedProject = WallpaperEngineProject(
-                    workshopID: origin.workshopID,
-                    title: origin.title,
-                    entryFile: entryFile,
-                    type: origin.originalType,
-                    previewFileName: origin.previewFileName,
-                    propertyCount: 0,
-                    dependencyWorkshopIDs: origin.dependencyWorkshopIDs,
-                    requiresWindowsPlugin: origin.requiresWindowsPlugin
-                )
                 let preflight = WPEScenePreflight.classify(
                     document: document,
-                    project: synthesizedProject,
+                    project: synthesizedProject(origin: origin, entryFile: entryFile),
                     scenePackageEntries: scenePackageEntryNames(in: cacheURL, fileManager: fileManager)
                 )
                 preflightTier = preflight.tier
@@ -324,7 +314,13 @@ struct WPECachedContentResolver {
             return nil
         }
 
-        let synthesizedProject = WallpaperEngineProject(
+        return .scene(sceneDescriptor(document: document, provider: provider, assetStorage: assetStorage,
+                                      project: synthesizedProject(origin: origin, entryFile: entryFile),
+                                      mountOrigin: origin, cacheRelativePath: cacheRelativePath))
+    }
+
+    private func synthesizedProject(origin: WPEOrigin, entryFile: String) -> WallpaperEngineProject {
+        WallpaperEngineProject(
             workshopID: origin.workshopID,
             title: origin.title,
             entryFile: entryFile,
@@ -334,9 +330,6 @@ struct WPECachedContentResolver {
             dependencyWorkshopIDs: origin.dependencyWorkshopIDs,
             requiresWindowsPlugin: origin.requiresWindowsPlugin
         )
-        return .scene(sceneDescriptor(document: document, provider: provider, assetStorage: assetStorage,
-                                      project: synthesizedProject, mountOrigin: origin,
-                                      cacheRelativePath: cacheRelativePath))
     }
 
 }

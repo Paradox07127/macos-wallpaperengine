@@ -374,7 +374,7 @@ final class WorkshopSetupController {
     func selectAccount(_ account: SteamAccountSummary) {
         beginSetupAction()
         do {
-            try doctor.adoptAccount(account)
+            try doctor.setUsername(account.accountName)
         } catch {
             setupError = error.localizedDescription
         }

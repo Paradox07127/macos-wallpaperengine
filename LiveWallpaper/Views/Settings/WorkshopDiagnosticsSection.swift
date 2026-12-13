@@ -4,13 +4,11 @@ import LiveWallpaperCore
 import SwiftUI
 
 struct WorkshopSettingsFold: Equatable {
-    let anchor: SettingsSearchAnchor
     private let foldedRows: [String]
     private(set) var isExpanded = false
     private var isHeldClosed = false
 
     init(anchor: SettingsSearchAnchor) {
-        self.anchor = anchor
         foldedRows = SettingsNavigation.allItems.first { $0.destination == .workshopSetup }?
             .searchTargets(capabilities: .pro.withWorkshopOnline())
             .first { $0.anchor == anchor }?
