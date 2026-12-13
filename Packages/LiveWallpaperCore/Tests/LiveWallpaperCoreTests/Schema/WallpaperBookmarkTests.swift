@@ -26,11 +26,11 @@ struct WallpaperBookmarkTests {
 @MainActor
 struct BookmarkStoreLastUsedTests {
     @Test("touch updates only the matching bookmark and persists once")
-    func touchSetsDateAndPersistsOnce() {
+    func touchSetsDateAndPersistsOnce() throws {
         let persistence = MemoryBookmarkPersistence()
         let store = BookmarkStore(persistence: persistence)
-        let bookmark = store.add(label: "Used", content: .video(bookmarkData: Data([0x01])))
-        let other = store.add(label: "Unused", content: .video(bookmarkData: Data([0x02])))
+        let bookmark = try #require(store.add(label: "Used", content: .video(bookmarkData: Data([0x01]))))
+        let other = try #require(store.add(label: "Unused", content: .video(bookmarkData: Data([0x02]))))
         let saveCountBefore = persistence.saveCount
         let date = Date(timeIntervalSince1970: 1_750_000_000)
 

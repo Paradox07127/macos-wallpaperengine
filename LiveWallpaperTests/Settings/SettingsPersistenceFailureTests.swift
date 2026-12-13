@@ -21,7 +21,7 @@ struct SettingsPersistenceFailureTests {
         let schemes = SchemeStore(persistence: SettingsManagerSchemePersistence(manager: manager))
         var config = ScreenConfiguration(screenID: 91, wallpaper: .video(bookmarkData: Data([1])))
         configurations.save(config)
-        let bookmark = bookmarks.add(label: "Before", content: .video(bookmarkData: Data([2])))
+        let bookmark = try #require(bookmarks.add(label: "Before", content: .video(bookmarkData: Data([2]))))
         let scheme = schemes.add(name: "Before", configuration: config,
                                  overlay: MonitorOverlayConfiguration(enabled: true, level: .front))
         var global = manager.loadGlobalSettings()
@@ -328,6 +328,17 @@ struct SettingsPersistenceFailureTests {
         #expect(manager.loadWallpaperBookmarks() == recovered)
         #expect(ConfigurationPorter.currentBundle(from: manager).wallpaperBookmarks == recovered, "the export still leaves out the recovered section")
         await TestScratch.discard(root, flushing: manager)
+    }
+
+    @Test("Retry Save is offered unless every failed section is an unreadable display or settings archive")
+    func retrySaveOfferedOnlyWhenItCanWrite() {
+        let unreadable: Set<SettingsPersistenceDomain> = [.configurations, .globalSettings, .bookmarks]
+
+        #expect(!EditDeskRoot.offersRetrySave(failed: [.configurations, .globalSettings], isArchiveUnreadable: unreadable.contains), "the banner offers a retry that skips every failed section")
+        #expect(!EditDeskRoot.offersRetrySave(failed: [.globalSettings], isArchiveUnreadable: unreadable.contains), "the banner offers a retry that skips every failed section")
+        #expect(EditDeskRoot.offersRetrySave(failed: [.configurations, .schemes], isArchiveUnreadable: unreadable.contains), "a retryable section lost its retry")
+        #expect(EditDeskRoot.offersRetrySave(failed: [.bookmarks], isArchiveUnreadable: unreadable.contains), "a retry that re-reads the bookmarks archive was hidden")
+        #expect(EditDeskRoot.offersRetrySave(failed: [.configurations], isArchiveUnreadable: { _ in false }), "a readable display archive lost its retry")
     }
 }
 

@@ -24,7 +24,7 @@ public final class BookmarkStore {
         content: WallpaperContent,
         sourceDisplayName: String? = nil,
         wpeOrigin: WPEOrigin? = nil
-    ) -> WallpaperBookmark {
+    ) -> WallpaperBookmark? {
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedSourceDisplayName = sourceDisplayName
             ?? Self.nonResolvingSourceDisplayName(for: content)
@@ -39,7 +39,7 @@ public final class BookmarkStore {
             wpeOrigin: wpeOrigin
         )
         bookmarks.append(bookmark)
-        persist()
+        guard persist() else { return nil }
         Logger.info("Bookmark added: type \(content.wallpaperType.rawValue), total \(bookmarks.count)", category: .ui)
         return bookmark
     }
@@ -193,10 +193,13 @@ public final class BookmarkStore {
         return true
     }
 
-    private func persist() {
-        if !persistence.save(bookmarks) {
+    @discardableResult
+    private func persist() -> Bool {
+        guard persistence.save(bookmarks) else {
             bookmarks = persistence.load()
+            return false
         }
+        return true
     }
 
     private static func matchesWPEBookmark(_ bookmark: WallpaperBookmark, workshopID: String) -> Bool {

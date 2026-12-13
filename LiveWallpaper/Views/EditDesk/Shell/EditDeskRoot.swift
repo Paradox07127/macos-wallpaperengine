@@ -184,15 +184,26 @@ struct EditDeskRoot: View {
                     Text("Your latest changes aren't saved yet. Keep Loomscreen open and retry.")
                 }
                 Spacer()
-                Button("Retry Save") {
-                    Task { await SettingsManager.shared.flushPendingWrites() }
+                if Self.offersRetrySave(
+                    failed: manager.persistenceStatus.phases.filter { $0.value.error != nil }.keys,
+                    isArchiveUnreadable: manager.isArchiveUnreadable
+                ) {
+                    Button("Retry Save") {
+                        Task { await SettingsManager.shared.flushPendingWrites() }
+                    }
+                    .disabled(SettingsManager.shared.persistenceStatus.isSaving)
                 }
-                .disabled(SettingsManager.shared.persistenceStatus.isSaving)
             }
             .padding()
             .contentColumnBackground()
             .accessibilityIdentifier("settings.persistenceFailure")
         }
+    }
+
+    static func offersRetrySave(
+        failed: some Sequence<SettingsPersistenceDomain>, isArchiveUnreadable: (SettingsPersistenceDomain) -> Bool
+    ) -> Bool {
+        !failed.allSatisfy { [.configurations, .globalSettings].contains($0) && isArchiveUnreadable($0) }
     }
 
     private func prepareWindowState() {

@@ -20,7 +20,9 @@ enum DetailBookmark {
                     marks.add(itemID)
                     return
                 }
-                let saved = save(configuration, label: label, sourceDisplayName: sourceDisplayName, in: store)
+                guard let saved = save(configuration, label: label, sourceDisplayName: sourceDisplayName, in: store) else {
+                    return
+                }
                 marks.add("bookmark:\(saved.id)")
                 captureCover(saved.id)
             },
@@ -54,7 +56,7 @@ enum DetailBookmark {
     @discardableResult
     static func save(
         _ configuration: ScreenConfiguration, label: String, sourceDisplayName: String?, in store: BookmarkStore
-    ) -> WallpaperBookmark {
+    ) -> WallpaperBookmark? {
         store.add(
             label: label, content: configuration.activeWallpaper,
             sourceDisplayName: sourceDisplayName, wpeOrigin: configuration.wpeOrigin

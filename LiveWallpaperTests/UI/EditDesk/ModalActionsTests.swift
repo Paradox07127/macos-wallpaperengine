@@ -106,7 +106,7 @@ struct ModalActionsTests {
 
     @Test func bookmarkActionsUseCurrentIdentityAndDisappearWithTheItem() throws {
         let fixture = Fixture()
-        let saved = fixture.bookmarks.add(label: "Saved", content: .video(bookmarkData: Data([1])))
+        let saved = try #require(fixture.bookmarks.add(label: "Saved", content: .video(bookmarkData: Data([1]))))
         var current = item(saved)
         fixture.items = [current]
         let modal = fixture.modal()

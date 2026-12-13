@@ -15,9 +15,9 @@ struct WorkshopSteamDeletedPruneTests {
             let (gone, kept) = (library.ids[0], library.ids[1])
             let goneOrigin = try #require(library.entry(gone)).origin
             let keptOrigin = try #require(library.entry(kept)).origin
-            let favorite = library.bookmarks.add(label: "Favorite", content: .video(bookmarkData: Data([1])), wpeOrigin: goneOrigin)
-            let variant = library.bookmarks.add(label: "Variant", content: .video(bookmarkData: Data([2])), wpeOrigin: goneOrigin)
-            let other = library.bookmarks.add(label: "Other", content: .video(bookmarkData: Data([3])), wpeOrigin: keptOrigin)
+            let favorite = try #require(library.bookmarks.add(label: "Favorite", content: .video(bookmarkData: Data([1])), wpeOrigin: goneOrigin))
+            let variant = try #require(library.bookmarks.add(label: "Variant", content: .video(bookmarkData: Data([2])), wpeOrigin: goneOrigin))
+            let other = try #require(library.bookmarks.add(label: "Other", content: .video(bookmarkData: Data([3])), wpeOrigin: keptOrigin))
             for mark in ["workshop:\(gone)", "bookmark:\(favorite.id)", "bookmark:\(variant.id)", "workshop:\(kept)", "bookmark:\(other.id)"] {
                 library.marks.add(mark)
             }
@@ -108,9 +108,10 @@ struct WorkshopSteamDeletedPruneTests {
         try await TestScratch.withCleanup { await library.discard() } operation: {
             await library.ingest()
             let gone = library.ids[0]
-            let favorite = try library.bookmarks.add(
-                label: "Favorite", content: .video(bookmarkData: Data([1])), wpeOrigin: #require(library.entry(gone)).origin
-            )
+            let goneOrigin = try #require(library.entry(gone)).origin
+            let favorite = try #require(library.bookmarks.add(
+                label: "Favorite", content: .video(bookmarkData: Data([1])), wpeOrigin: goneOrigin
+            ))
             try library.steamDeletes(0, listing: [library.ids[1]])
             hold.isArmed = true
             let prune = Task { [coordinator = library.coordinator, doctor = library.doctor] in
@@ -138,9 +139,10 @@ struct WorkshopSteamDeletedPruneTests {
         try await TestScratch.withCleanup { await library.discard() } operation: {
             await library.ingest()
             let gone = library.ids[0]
-            let favorite = try library.bookmarks.add(
-                label: "Favorite", content: .video(bookmarkData: Data([1])), wpeOrigin: #require(library.entry(gone)).origin
-            )
+            let goneOrigin = try #require(library.entry(gone)).origin
+            let favorite = try #require(library.bookmarks.add(
+                label: "Favorite", content: .video(bookmarkData: Data([1])), wpeOrigin: goneOrigin
+            ))
             try library.steamDeletes(0, listing: [library.ids[1]])
             hold.isArmed = true
             let prune = Task { [coordinator = library.coordinator, doctor = library.doctor] in
@@ -234,9 +236,10 @@ struct WorkshopSteamDeletedPruneTests {
         try await TestScratch.withCleanup { await library.discard() } operation: {
             await library.ingest()
             let gone = library.ids[0]
-            let favorite = try library.bookmarks.add(
-                label: "Favorite", content: .video(bookmarkData: Data([1])), wpeOrigin: #require(library.entry(gone)).origin
-            )
+            let goneOrigin = try #require(library.entry(gone)).origin
+            let favorite = try #require(library.bookmarks.add(
+                label: "Favorite", content: .video(bookmarkData: Data([1])), wpeOrigin: goneOrigin
+            ))
             library.marks.add("workshop:\(gone)")
             library.marks.add("bookmark:\(favorite.id)")
             try library.steamDeletes(0, listing: [library.ids[1]])
@@ -314,7 +317,7 @@ struct WorkshopSteamDeletedPruneTests {
             }
             // An earlier importedAt keeps the two entries' delete identities apart.
             library.manager.recordWPEImport(WPEHistoryEntry(origin: localOrigin, importedAt: Date(timeIntervalSinceNow: -60), lastUsedAt: nil))
-            let local = library.bookmarks.add(label: "Local", content: .video(bookmarkData: Data([1])), wpeOrigin: localOrigin)
+            let local = try #require(library.bookmarks.add(label: "Local", content: .video(bookmarkData: Data([1])), wpeOrigin: localOrigin))
             library.marks.add("workshop:\(id)")
             library.marks.add("bookmark:\(local.id)")
 

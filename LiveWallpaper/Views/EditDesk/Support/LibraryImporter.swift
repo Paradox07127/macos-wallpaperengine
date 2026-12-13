@@ -162,8 +162,9 @@ struct LibraryImporter {
                         continue
                     }
                 }
-                ApplyRouter.saveIfNew(.html(source: source, config: .default), label: url.lastPathComponent, in: bookmarks)
-                outcome.added += 1
+                if ApplyRouter.saveIfNew(.html(source: source, config: .default), label: url.lastPathComponent, in: bookmarks) != nil {
+                    outcome.added += 1
+                }
             case .sceneProject, .sceneLibrary:
                 outcome.projectFolders.append(url)
             case .unsupported:
@@ -197,8 +198,9 @@ struct LibraryImporter {
             outcome.fail(url, .noAccess)
             return
         }
-        ApplyRouter.saveIfNew(.video(bookmarkData: data), label: url.lastPathComponent, in: bookmarks)
-        outcome.added += 1
+        if ApplyRouter.saveIfNew(.video(bookmarkData: data), label: url.lastPathComponent, in: bookmarks) != nil {
+            outcome.added += 1
+        }
     }
 
     /// nil when the entries include a web page; otherwise the videos among them.

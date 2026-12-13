@@ -23,7 +23,7 @@ struct WPELocalCopySupersedeTests {
             control.wpeOrigin = fixture.steam.origin
             manager.saveConfiguration(control)
             let controlRevision = manager.configurationStore.revision(for: Self.controlScreenID)
-            let bookmark = BookmarkStore.shared.add(label: "Saved", content: fixture.localContent, wpeOrigin: fixture.local.origin)
+            let bookmark = try #require(BookmarkStore.shared.add(label: "Saved", content: fixture.localContent, wpeOrigin: fixture.local.origin))
             defer { BookmarkStore.shared.remove(bookmark.id) }
 
             let superseded = manager.supersedeLocalCopiesWithSteam()
@@ -93,7 +93,7 @@ struct WPELocalCopySupersedeTests {
             var configuration = fixture.configuration(on: screen, content: localContent)
             configuration.wallpaperQueue = [localEntry]
             manager.saveConfiguration(configuration)
-            let bookmark = BookmarkStore.shared.add(label: "Saved", content: localContent, wpeOrigin: fixture.local.origin)
+            let bookmark = try #require(BookmarkStore.shared.add(label: "Saved", content: localContent, wpeOrigin: fixture.local.origin))
             defer { BookmarkStore.shared.remove(bookmark.id) }
 
             let superseded = manager.supersedeLocalCopiesWithSteam()

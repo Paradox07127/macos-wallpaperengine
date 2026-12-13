@@ -73,8 +73,28 @@ struct LibraryMetadataSidecarTests {
         }
         let reopened = LibraryMetadataSidecar(directory: directory)
         for entry in entries {
-            #expect(reopened.cached(for: entry) == .video(sample))
+            #expect(await reopened.metadata(for: entry) == .video(sample))
         }
+    }
+
+    @Test("The synchronous lookup answers only for an entry this session already looked up")
+    func cachedAnswersOnlyAfterLookup() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = ConfigurationDirectory(root: root)
+        let sample = Self.sample
+        let bookmark = try bookmark(at: root)
+        _ = await LibraryMetadataSidecar(directory: directory) { _, _ in sample }.metadata(for: bookmark)
+        let counter = ProbeCounter()
+        let reopened = LibraryMetadataSidecar(directory: directory) { _, _ in
+            _ = await counter.record()
+            return nil
+        }
+
+        #expect(reopened.cached(for: bookmark) == nil, "the synchronous lookup resolved a bookmark it had never looked up")
+        #expect(await reopened.metadata(for: bookmark) == .video(sample))
+        #expect(reopened.cached(for: bookmark) == .video(sample))
+        #expect(await counter.count == 0)
     }
 
     @Test("A failed probe stores nothing and the next read retries")
@@ -116,8 +136,8 @@ struct LibraryMetadataSidecarTests {
         try FileManager.default.setAttributes(
             [.modificationDate: Date(timeIntervalSince1970: 1_000_000)], ofItemAtPath: url.path
         )
-        #expect(store.cached(for: bookmark) == nil, "the record keyed on the old revision must not answer for the new file")
         #expect(await store.metadata(for: bookmark) == .video(second))
+        #expect(store.cached(for: bookmark) == .video(second), "the record keyed on the old revision still answers for the new file")
         #expect(await counter.count == 2)
     }
 
@@ -165,7 +185,7 @@ struct LibraryMetadataSidecarTests {
         let callers = (0 ..< 2).map { _ in
             Task { () -> [LibraryMetadata?] in
                 let value = await store.metadata(for: item)
-                return [value, store.cached(for: item), LibraryMetadataSidecar(directory: directory).cached(for: item)]
+                return await [value, store.cached(for: item), LibraryMetadataSidecar(directory: directory).metadata(for: item)]
             }
         }
         while await latch.started.isEmpty {

@@ -59,9 +59,9 @@ struct BookmarkStoreTests {
     }
 
     @Test("add appends and persists")
-    func addAppendsAndPersists() {
+    func addAppendsAndPersists() throws {
         let (store, persistence) = makeStore()
-        let added = store.add(label: "My video", content: sampleVideoContent())
+        let added = try #require(store.add(label: "My video", content: sampleVideoContent()))
 
         #expect(store.bookmarks.count == 1)
         #expect(store.bookmarks.first?.id == added.id)

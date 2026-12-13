@@ -106,9 +106,9 @@ struct HTMLBookmarkPersistenceTests {
     }
 
     @Test("A runtime WPE origin refresh rewrites the history, bookmark and scheme copies of the origin")
-    func runtimeWPERefreshRewritesEveryOwnerCopy() {
+    func runtimeWPERefreshRewritesEveryOwnerCopy() throws {
         let origin = Self.makeWPEOrigin(bookmark: Data("stale-runtime-wpe-\(UUID())".utf8), workshopID: "runtime-wpe-\(UUID())")
-        let copies = WPEOriginOwnerCopies(history: .shared, origin: origin)
+        let copies = try WPEOriginOwnerCopies(history: .shared, origin: origin)
         defer { copies.remove() }
         let screenManager = Self.makeScreenManager()
         defer { screenManager.tearDownForTermination() }
@@ -119,9 +119,9 @@ struct HTMLBookmarkPersistenceTests {
     }
 
     @Test("A runtime HTML refresh owned by a WPE origin rewrites the history, bookmark and scheme copies of the origin")
-    func runtimeOwnedHTMLRefreshRewritesEveryOwnerCopy() {
+    func runtimeOwnedHTMLRefreshRewritesEveryOwnerCopy() throws {
         let origin = Self.makeWPEOrigin(bookmark: Data("stale-runtime-html-\(UUID())".utf8), workshopID: "runtime-html-\(UUID())")
-        let copies = WPEOriginOwnerCopies(history: .shared, origin: origin)
+        let copies = try WPEOriginOwnerCopies(history: .shared, origin: origin)
         defer { copies.remove() }
         let screenManager = Self.makeScreenManager()
         defer { screenManager.tearDownForTermination() }
@@ -150,7 +150,7 @@ struct HTMLBookmarkPersistenceTests {
             bookmarkResolver: resolver
         )
         let origin = Self.makeWPEOrigin(bookmark: Data("stale-validation-\(UUID())".utf8), workshopID: "validation-\(UUID())")
-        let copies = WPEOriginOwnerCopies(history: manager, origin: origin)
+        let copies = try WPEOriginOwnerCopies(history: manager, origin: origin)
         let screenID: UInt32 = 980_007
         var configuration = ScreenConfiguration(
             screenID: screenID,
@@ -301,7 +301,7 @@ private struct WPEOriginOwnerCopies {
     let bookmarkID: UUID
     let schemeID: UUID
 
-    init(history: SettingsManager, origin: WPEOrigin) {
+    init(history: SettingsManager, origin: WPEOrigin) throws {
         self.history = history
         entry = WPEHistoryEntry(origin: origin, importedAt: Date(timeIntervalSince1970: 100), lastUsedAt: nil, sizeBytes: nil)
         history.recordWPEImport(entry)
@@ -309,7 +309,7 @@ private struct WPEOriginOwnerCopies {
             source: .folder(bookmarkData: origin.sourceFolderBookmark, indexFileName: "index.html"),
             config: .default
         )
-        bookmarkID = BookmarkStore.shared.add(label: "Owner copy", content: content, wpeOrigin: origin).id
+        bookmarkID = try #require(BookmarkStore.shared.add(label: "Owner copy", content: content, wpeOrigin: origin)).id
         var configuration = ScreenConfiguration(screenID: 0, wallpaper: content)
         configuration.wpeOrigin = origin
         schemeID = SchemeStore.shared.add(

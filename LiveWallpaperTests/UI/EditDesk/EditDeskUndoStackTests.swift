@@ -152,7 +152,7 @@ struct EditDeskUndoStackTests {
     func menuUndoLeavesTheStackToATextField() async throws {
         let stack = stack()
         let toasts = EditDeskToastCenter()
-        stack.recordRename(of: bookmarks.add(label: "Before", content: Self.page("T")))
+        try stack.recordRename(of: #require(bookmarks.add(label: "Before", content: Self.page("T"))))
         let menuUndo = menuUndo(.text, over: stack, toasts: toasts)
         menuUndo.groupsByEvent = false
         var textUndone = 0
@@ -285,9 +285,9 @@ struct EditDeskUndoStackTests {
         let stack = stack()
         var announced: [UUID] = []
         stack.onRecord = { _, stepID in announced.append(stepID) }
-        let first = bookmarks.add(label: "First", content: Self.page("1"))
-        let middle = bookmarks.add(label: "Middle", content: Self.page("2"))
-        let last = bookmarks.add(label: "Last", content: Self.page("3"))
+        let first = try #require(bookmarks.add(label: "First", content: Self.page("1")))
+        let middle = try #require(bookmarks.add(label: "Middle", content: Self.page("2")))
+        let last = try #require(bookmarks.add(label: "Last", content: Self.page("3")))
         bookmarks.setCover("middle.png", for: middle.id)
         let removed = try #require(bookmarks.bookmarks.first { $0.id == middle.id })
         bookmarks.remove(middle.id)

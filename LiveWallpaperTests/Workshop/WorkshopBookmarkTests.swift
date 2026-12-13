@@ -34,8 +34,8 @@ struct WorkshopBookmarkTests {
     }
 
     /// A playable local bookmark whose provenance is `workshopID`.
-    private static func addLocal(_ workshopID: String, to store: BookmarkStore) -> WallpaperBookmark {
-        store.add(label: "Rain", content: .video(bookmarkData: Data(workshopID.utf8)), wpeOrigin: origin(workshopID))
+    private static func addLocal(_ workshopID: String, to store: BookmarkStore) throws -> WallpaperBookmark {
+        try #require(store.add(label: "Rain", content: .video(bookmarkData: Data(workshopID.utf8)), wpeOrigin: origin(workshopID)))
     }
 
     private static func saved(_ id: UInt64, rawTitle: String? = "Rain") -> WorkshopBookmark {
@@ -60,7 +60,7 @@ struct WorkshopBookmarkTests {
     func unlikingKeepsLibraryEntries() throws {
         let (local, workshop, suite) = try Self.stores("unlike")
         defer { suite.discard() }
-        _ = Self.addLocal("424242", to: local)
+        _ = try Self.addLocal("424242", to: local)
         workshop.add(Self.saved(424_242))
 
         WorkshopBookmarkActions.toggle(Self.queryItem(424_242), workshopStore: workshop)
@@ -121,7 +121,7 @@ struct WorkshopBookmarkTests {
         let (local, _, suite) = try Self.stores("sharedCopy")
         defer { suite.discard() }
         let marks = LibraryBookmarkStore(defaults: suite.defaults)
-        let bookmark = Self.addLocal("424242", to: local)
+        let bookmark = try Self.addLocal("424242", to: local)
         marks.add("workshop:424242")
         marks.add("bookmark:\(bookmark.id)")
         let remaining = WPEHistoryEntry(origin: Self.origin("424242"), importedAt: Date(timeIntervalSince1970: 1_700_000_000))

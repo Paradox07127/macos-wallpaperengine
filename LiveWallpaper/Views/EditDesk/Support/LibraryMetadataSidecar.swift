@@ -35,10 +35,16 @@ final class LibraryMetadataSidecar {
         let revision: String?
     }
 
+    private struct Source: Hashable {
+        let bookmarkData: Data
+        let entryName: String?
+    }
+
     private static let metadataGate = PreviewWorkGate(limit: 2)
     private let fileURL: URL
     private let probe: Probe
     private var records: [Key: LibraryMetadata.Video]
+    private var resolvedKeys: [Source: Key] = [:]
     private let probes = PreviewRequestPool<LibraryMetadata.Video>(gate: LibraryMetadataSidecar.metadataGate)
     private var writeTask: Task<Void, Never>?
     private var needsWrite = false
@@ -55,16 +61,18 @@ final class LibraryMetadataSidecar {
     }
 
     func cached(for bookmark: WallpaperBookmark) -> LibraryMetadata? {
-        guard case .video = bookmark.content else { return .notApplicable }
-        guard let (key, _) = Self.resource(for: bookmark) else { return nil }
-        return records[key].map(LibraryMetadata.video)
+        guard case let .video(bookmarkData, entryName) = bookmark.content else { return .notApplicable }
+        return resolvedKeys[Source(bookmarkData: bookmarkData, entryName: entryName)]
+            .flatMap { records[$0] }
+            .map(LibraryMetadata.video)
     }
 
     func metadata(for bookmark: WallpaperBookmark) async -> LibraryMetadata? {
-        guard case .video = bookmark.content else { return .notApplicable }
+        guard case let .video(bookmarkData, entryName) = bookmark.content else { return .notApplicable }
         guard let (key, url) = await PreviewWorkGate.shared.runDetached({
             Self.resource(for: bookmark)
         }), !Task.isCancelled else { return nil }
+        resolvedKeys[Source(bookmarkData: bookmarkData, entryName: entryName)] = key
         if let record = records[key] {
             return .video(record)
         }
