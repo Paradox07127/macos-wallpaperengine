@@ -483,8 +483,11 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                 SettingsNavigationSearchTarget(
                     label: "Window",
                     anchor: .appearanceWindow,
-                    rows: ["Appearance", "Light", "Dark", "Main window background", "Home background ripples"],
-                    keywords: ["appearance", "theme", "dark", "light", "background", "ripple", "ripples", "水波", "主题"]
+                    rows: ["Appearance", "Setting icons", "Light", "Dark", "Main window background", "Home background ripples"],
+                    keywords: [
+                        "appearance", "theme", "dark", "light", "background", "ripple", "ripples", "水波", "主题",
+                        "icons", "monochrome", "图标",
+                    ]
                 ),
                 SettingsNavigationSearchTarget(
                     label: "Library & Shelf",
@@ -509,7 +512,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     anchor: .performancePause,
                     rows: [
                         "Pause when covered by windows", "Pause in Low Power Mode", "Pause on battery",
-                        "Application Pause Rules", "Video preload (RAM)",
+                        "Covered area", "Application Pause Rules", "Video preload (RAM)",
                     ],
                     keywords: [
                         "pause", "full-screen", "fullscreen", "battery", "low power",
@@ -524,8 +527,11 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     SettingsNavigationSearchTarget(
                         label: "Rendering",
                         anchor: .performanceRendering,
-                        rows: ["Adaptive frame rate", "MetalFX upscaling", "HDR output"],
-                        keywords: ["frame rate", "fps", "adaptive", "metalfx", "upscaling", "hdr", "rendering"]
+                        rows: ["Adaptive frame rate", "MetalFX upscaling", "Anti-aliasing", "HDR output"],
+                        keywords: [
+                            "frame rate", "fps", "adaptive", "metalfx", "upscaling", "anti-aliasing", "msaa", "hdr", "rendering",
+                            "抗锯齿",
+                        ]
                     )
                 )
             }
