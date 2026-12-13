@@ -21,6 +21,7 @@ final class DisplayLinkTransitionClock: WallpaperTransitionClock {
     }
 
     func start(_ tick: @escaping @MainActor (CFTimeInterval) -> Void) {
+        stop()
         let target = Target(tick: tick)
         let link = window.displayLink(target: target, selector: #selector(Target.step(_:)))
         link.add(to: .main, forMode: .common)
@@ -72,6 +73,11 @@ final class WallpaperMaskProgressDriver {
     private(set) var maskLayer: CAMetalLayer?
     private(set) var lightWindow: NSWindow?
     private var lightLayer: CAMetalLayer?
+    private weak var host: CALayer?
+    /// The mask `host` had before attach; detach puts it back.
+    private var hostMask: CALayer?
+    /// Bumped by every attach so a GPU failure from an abandoned attempt is ignored.
+    private var attachGeneration = 0
     var onAsyncFailure: @MainActor () -> Void = {}
 
     init(
@@ -101,6 +107,8 @@ final class WallpaperMaskProgressDriver {
     }
 
     func attach(to host: CALayer, backingScale: CGFloat, lightFrame: NSRect, lightLevel: NSWindow.Level) -> Bool {
+        guard maskLayer == nil else { return false }
+        attachGeneration += 1
         let mask = WallpaperRevealTransition.makeMaskLayer(device: renderer.device, host: host, backingScale: backingScale)
         guard draw(.mask, in: mask) else { return false }
         if shaders.light != nil {
@@ -114,6 +122,8 @@ final class WallpaperMaskProgressDriver {
             lightWindow = window
             lightLayer = layer
         }
+        self.host = host
+        hostMask = host.mask
         host.mask = mask
         maskLayer = mask
         return true
@@ -122,7 +132,7 @@ final class WallpaperMaskProgressDriver {
     func advance(to time: CFTimeInterval) -> Bool {
         let start = startTime ?? time
         startTime = start
-        let elapsed = time - start
+        let elapsed = max(0, time - start)
         uniforms.progress = Float(min(1, elapsed / duration))
         uniforms.time = Float(elapsed)
         if let maskLayer, !draw(.mask, in: maskLayer) { return false }
@@ -130,10 +140,12 @@ final class WallpaperMaskProgressDriver {
         return uniforms.progress < 1
     }
 
-    func detach(from host: CALayer?) {
+    func detach() {
         if let host, host.mask === maskLayer {
-            host.mask = nil
+            host.mask = hostMask
         }
+        host = nil
+        hostMask = nil
         maskLayer = nil
         lightLayer = nil
         lightWindow?.orderOut(nil)
@@ -142,8 +154,9 @@ final class WallpaperMaskProgressDriver {
     }
 
     private func draw(_ pass: WallpaperTransitionRenderer.Pass, in layer: CAMetalLayer) -> Bool {
-        renderer.draw(pass, shaders: shaders, uniforms: uniforms, in: layer) { [weak self] in
-            guard let self, maskLayer != nil else { return }
+        let generation = attachGeneration
+        return renderer.draw(pass, shaders: shaders, uniforms: uniforms, in: layer) { [weak self] in
+            guard let self, maskLayer != nil, attachGeneration == generation else { return }
             onAsyncFailure()
         }
     }
@@ -186,11 +199,13 @@ final class WallpaperRevealTransition {
         finishDeadline: Duration? = nil,
         onFinish: @escaping @MainActor () -> Void
     ) {
-        guard let renderer, let contentView = oldWindow.contentView, contentView.bounds.height > 0 else {
+        let duration = effect.duration * pace.durationScale
+        guard let renderer, let contentView = oldWindow.contentView,
+              contentView.bounds.width.isFinite, contentView.bounds.height.isFinite, contentView.bounds.height > 0,
+              duration.isFinite, duration > 0 else {
             return nil
         }
         self.effect = effect
-        let duration = effect.duration * pace.durationScale
         self.oldWindow = oldWindow
         originalOldWindowLevel = oldWindow.level
         self.newWindow = newWindow
@@ -263,9 +278,20 @@ final class WallpaperRevealTransition {
         }
     }
 
+    isolated deinit {
+        // Unstarted, it owns nothing yet and must leave the window to the caller's crossfade.
+        guard !isFinished, maskLayer != nil else { return }
+        tearDown()
+    }
+
     /// Idempotent. Removes the mask and the light overlay, then hands the old session back for cleanup.
     func finish() {
         guard !isFinished else { return }
+        tearDown()
+        onFinish()
+    }
+
+    private func tearDown() {
         isFinished = true
         deadlineTask?.cancel()
         deadlineTask = nil
@@ -277,8 +303,7 @@ final class WallpaperRevealTransition {
         // Hidden before the mask goes: removing it first would show the whole old frame again until the window closes.
         oldWindow.alphaValue = 0
         oldWindow.level = originalOldWindowLevel
-        driver.detach(from: oldWindow.contentView?.layer)
-        onFinish()
+        driver.detach()
     }
 
     /// Raising only the light leaves a passive old wallpaper hidden behind an

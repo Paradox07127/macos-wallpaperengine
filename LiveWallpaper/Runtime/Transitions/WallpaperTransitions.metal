@@ -36,7 +36,8 @@ static inline float transitionFBM(float2 p) {
 static inline float transitionSegmentDistance(float2 p, float2 a, float2 b, thread float &h) {
     float2 pa = p - a;
     float2 ba = b - a;
-    h = clamp(dot(pa, ba) / dot(ba, ba), 0.0f, 1.0f);
+    float lengthSquared = dot(ba, ba);
+    h = lengthSquared > 0.0f ? clamp(dot(pa, ba) / lengthSquared, 0.0f, 1.0f) : 0.0f;
     return length(pa - ba * h);
 }
 

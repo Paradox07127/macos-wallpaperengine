@@ -156,4 +156,46 @@ struct WallpaperDistortionShaderTests {
             }
         }
     }
+
+    /// These sizes put Voronoi centres far enough past a screen corner to outrun the farthest-corner distance.
+    @Test("Crystal has flipped every cell at progress 1, including cells centred off screen", arguments: [116, 148])
+    func crystalEndsOnTheNewWallpaper(width: Int) throws {
+        let renderer = try #require(WallpaperDistortionRenderer.shared, "no Metal device or distortion shaders in the app's library")
+        let height = 144
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false
+        )
+        descriptor.storageMode = .shared
+        func solid(_ bgra: [UInt8], usage: MTLTextureUsage) throws -> MTLTexture {
+            descriptor.usage = usage
+            let texture = try #require(renderer.device.makeTexture(descriptor: descriptor))
+            let bytes = Array((0 ..< width * height).map { _ in bgra }.joined())
+            bytes.withUnsafeBytes {
+                texture.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+                                withBytes: $0.baseAddress!, bytesPerRow: width * 4)
+            }
+            return texture
+        }
+        let blue: [UInt8] = [200, 40, 20, 255]
+        let from = try solid([20, 60, 220, 255], usage: .shaderRead)
+        let to = try solid(blue, usage: .shaderRead)
+        let target = try solid([0, 0, 0, 0], usage: .renderTarget)
+        let queue = try #require(renderer.device.makeCommandQueue())
+        let origins = stride(from: Float(0.3), through: 0.7, by: 0.05)
+        for x in origins {
+            for y in origins {
+                let prepared = try #require(renderer.prepare(
+                    .crystal, from: from, to: to, seed: 0.5, origin: SIMD2(x, y), pixelFormat: .bgra8Unorm
+                ))
+                let commandBuffer = try #require(queue.makeCommandBuffer())
+                #expect(renderer.encode(prepared, progress: 1, time: 0, into: commandBuffer, target: target))
+                commandBuffer.commit()
+                commandBuffer.waitUntilCompleted()
+                var bytes = [UInt8](repeating: 0, count: width * height * 4)
+                target.getBytes(&bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+                let unflipped = stride(from: 0, to: bytes.count, by: 4).count { Array(bytes[$0 ..< $0 + 4]) != blue }
+                #expect(unflipped == 0, "\(width)x\(height) origin (\(x), \(y)): \(unflipped) pixels still mid-flip at p=1")
+            }
+        }
+    }
 }

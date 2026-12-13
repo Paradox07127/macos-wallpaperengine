@@ -45,7 +45,9 @@ final class WallpaperOpeningTransition {
         onFinish: @escaping @MainActor () -> Void
     ) {
         guard let renderer, let contentView = window.contentView,
-              contentView.bounds.width > 0, contentView.bounds.height > 0 else { return nil }
+              contentView.bounds.width.isFinite, contentView.bounds.height.isFinite,
+              contentView.bounds.width > 0, contentView.bounds.height > 0,
+              duration.isFinite, duration > 0 else { return nil }
         self.window = window
         driver = WallpaperMaskProgressDriver(
             shaders: shaders,
@@ -66,6 +68,7 @@ final class WallpaperOpeningTransition {
     func start() -> Bool {
         guard !isFinished, driver.maskLayer == nil,
               let contentView = window.contentView,
+              contentView.bounds.width.isFinite, contentView.bounds.height.isFinite,
               contentView.bounds.width > 0, contentView.bounds.height > 0,
               driver.prepare() else { return false }
         contentView.wantsLayer = true
@@ -118,9 +121,20 @@ final class WallpaperOpeningTransition {
         }
     }
 
+    isolated deinit {
+        // Unstarted, it owns nothing yet and must leave `alphaValue` to the caller's fade.
+        guard !isFinished, driver.maskLayer != nil else { return }
+        tearDown()
+    }
+
     /// Idempotent. Leaves the wallpaper fully shown and closes the light overlay.
     func finish() {
         guard !isFinished else { return }
+        tearDown()
+        onFinish()
+    }
+
+    private func tearDown() {
         isFinished = true
         deadlineTask?.cancel()
         deadlineTask = nil
@@ -129,9 +143,8 @@ final class WallpaperOpeningTransition {
             NotificationCenter.default.removeObserver(orderFrontObserver)
         }
         orderFrontObserver = nil
-        driver.detach(from: window.contentView?.layer)
+        driver.detach()
         window.alphaValue = 1
-        onFinish()
     }
 
     private func restackLight() {
