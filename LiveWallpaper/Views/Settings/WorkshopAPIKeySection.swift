@@ -58,14 +58,23 @@ struct WorkshopAPIKeySection: View {
     private var summaryControl: some View {
         if isEditing {
             if services.hasWebAPIKey {
-                Button("Cancel") { setEditing(false) }
+                Button("Cancel") {
+                    model.reset()
+                    setEditing(false)
+                }
             }
         } else if services.hasWebAPIKey {
             HStack(spacing: DesignTokens.Spacing.xs) {
                 Button("Replace") { setEditing(true) }
                 Button("Forget", role: .destructive) {
                     pendingDestructive = PendingDestructive(.forgetSteamWebAPIKey) {
-                        Task { await model.forget() }
+                        Task {
+                            await model.forget()
+                            // The editor is where the deletion failure is shown.
+                            if model.savingError != nil {
+                                setEditing(true)
+                            }
+                        }
                     }
                 }
                 .destructiveControlTint()
@@ -85,6 +94,7 @@ struct WorkshopAPIKeySection: View {
     private func save() {
         Task {
             if await model.save() {
+                model.reset()
                 setEditing(false)
             }
         }

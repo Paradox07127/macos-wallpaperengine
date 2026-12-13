@@ -7,8 +7,7 @@ import SwiftUI
 
 extension GeneralSettingsView {
     #if !MAS_BUILD
-    /// Shared by the General and About tabs. Saves in the binding: an `.onChange` would only run on the tab on screen.
-    var updateChannelPicker: some View {
+    private var updateChannelPicker: some View {
         Picker("", selection: Binding(
             get: { updateChannel },
             set: { channel in

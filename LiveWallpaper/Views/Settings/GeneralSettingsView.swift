@@ -43,7 +43,7 @@ struct GeneralSettingsView: View {
     @State var showAppExceptions = false
     @State var showInDock: Bool
     @State var wallpaperVisibleInScreenCapture: Bool
-    @State var videoCacheBudgetMB: Double
+    @State var videoCacheMaxBytesPerScreen: Int
 
     @State var audioResponseEnabled: Bool
     @State var adaptiveFrameRateEnabled: Bool
@@ -91,10 +91,17 @@ struct GeneralSettingsView: View {
         _applicationRules = State(initialValue: settings.applicationPerformanceRules)
         _showInDock = State(initialValue: settings.showInDock)
         _wallpaperVisibleInScreenCapture = State(initialValue: settings.wallpaperVisibleInScreenCapture)
-        _videoCacheBudgetMB = State(initialValue: Double(settings.videoCacheMaxBytesPerScreen) / Double(1024 * 1024))
+        _videoCacheMaxBytesPerScreen = State(initialValue: settings.videoCacheMaxBytesPerScreen)
         _audioResponseEnabled = State(initialValue: settings.audioResponseEnabled)
         _adaptiveFrameRateEnabled = State(initialValue: settings.adaptiveFrameRateEnabled)
         _weatherLocation = State(initialValue: settings.weatherLocation)
+        // Seeded so the first frame shows the real status; only the page that displays it pays for the query.
+        if page == .general {
+            _loginItemStatus = State(initialValue: SMAppService.mainApp.status)
+        }
+        if page == .integrations {
+            _locationAuthorizationStatus = State(initialValue: CLLocationManager().authorizationStatus)
+        }
     }
 
     var body: some View {
@@ -219,7 +226,7 @@ struct GeneralSettingsView: View {
     }
 
     private var advancedPage: some View {
-        withBugReport(withConfigurationExport(settingsForm { advancedSection }))
+        withConfigurationExport(settingsForm { advancedSection })
             .confirmDestructive($pendingDestructive)
             .errorAlert("Diagnostics Export Failed", message: $diagnosticsExportErrorMessage)
             .fileExporter(
@@ -234,15 +241,6 @@ struct GeneralSettingsView: View {
                     Logger.info("Diagnostics export completed", category: .settings)
                 case let .failure(error):
                     diagnosticsExportErrorMessage = error.localizedDescription
-                }
-            }
-    }
-
-    private func withBugReport(_ content: some View) -> some View {
-        content
-            .infoOverlay(item: $pendingBugReport) { report, close in
-                AppLanguageScope(defaults: .appScoped()) {
-                    ReportBugSheet(report: report, onDismiss: close)
                 }
             }
     }
@@ -275,7 +273,12 @@ struct GeneralSettingsView: View {
         case .advanced:
             advancedPage
         case .about:
-            withBugReport(aboutTab)
+            aboutTab
+                .infoOverlay(item: $pendingBugReport) { report, close in
+                    AppLanguageScope(defaults: .appScoped()) {
+                        ReportBugSheet(report: report, onDismiss: close)
+                    }
+                }
         }
     }
 
@@ -390,7 +393,7 @@ struct GeneralSettingsView: View {
         applicationRules = settings.applicationPerformanceRules
         showInDock = settings.showInDock
         wallpaperVisibleInScreenCapture = settings.wallpaperVisibleInScreenCapture
-        videoCacheBudgetMB = Double(settings.videoCacheMaxBytesPerScreen) / Double(1024 * 1024)
+        videoCacheMaxBytesPerScreen = settings.videoCacheMaxBytesPerScreen
         audioResponseEnabled = settings.audioResponseEnabled
         adaptiveFrameRateEnabled = settings.adaptiveFrameRateEnabled
         weatherLocation = settings.weatherLocation
@@ -415,7 +418,7 @@ struct GeneralSettingsView: View {
                 applicationPerformanceRules: applicationRules,
                 showInDock: showInDock,
                 wallpaperVisibleInScreenCapture: wallpaperVisibleInScreenCapture,
-                videoCacheMaxBytesPerScreen: Int(videoCacheBudgetMB) * 1024 * 1024,
+                videoCacheMaxBytesPerScreen: videoCacheMaxBytesPerScreen,
                 audioResponseEnabled: audioResponseEnabled,
                 adaptiveFrameRateEnabled: adaptiveFrameRateEnabled,
                 weatherLocation: weatherLocation

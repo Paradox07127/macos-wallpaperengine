@@ -6,10 +6,6 @@ import SwiftUI
 extension WPECacheManagementView {
     // MARK: - Summary (total + clear-all)
 
-    var totalBytes: UInt64 {
-        storageMeasurements.filter(\.location.kind.isCache).reduce(0) { $0 + $1.bytes }
-    }
-
     var clearableBytes: UInt64 {
         storageMeasurements.filter(\.location.kind.canClear).reduce(0) { $0 + $1.bytes }
     }

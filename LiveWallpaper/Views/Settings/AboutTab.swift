@@ -167,8 +167,8 @@ private struct CopyVersionButton: View {
     var body: some View {
         Button {
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(version, forType: .string)
-            didCopy = true
+            didCopy = NSPasteboard.general.setString(version, forType: .string)
+            guard didCopy else { return }
             AccessibilityNotification.Announcement(String(localized: "Copied", bundle: .appLanguage)).post()
         } label: {
             Image(systemName: didCopy ? "checkmark" : "doc.on.doc")

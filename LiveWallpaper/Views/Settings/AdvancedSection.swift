@@ -112,10 +112,10 @@ extension GeneralSettingsView {
         pendingBugReport = makeDiagnosticsReport()
     }
 
-    private func copyDiagnosticsSummary() {
+    private func copyDiagnosticsSummary() -> Bool {
         let report = makeDiagnosticsReport()
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(report.diagnosticMarkdown, forType: .string)
+        return NSPasteboard.general.setString(report.diagnosticMarkdown, forType: .string)
     }
 
     private func beginDiagnosticsExport() {
@@ -148,14 +148,14 @@ extension GeneralSettingsView {
 }
 
 private struct CopyDiagnosticSummaryButton: View {
-    let copy: () -> Void
+    let copy: () -> Bool
     @State private var didCopy = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
-            copy()
-            didCopy = true
+            didCopy = copy()
+            guard didCopy else { return }
             AccessibilityNotification.Announcement(String(localized: "Copied", bundle: .appLanguage)).post()
         } label: {
             if didCopy {

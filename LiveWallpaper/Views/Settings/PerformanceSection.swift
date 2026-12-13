@@ -1,19 +1,33 @@
 import LiveWallpaperCore
 import SwiftUI
 
+/// Covers full-screen and occlusion pausing only; any-app-window pausing pauses for a small window too, so it stays out of this switch.
+enum CoveredPauseToggle {
+    static func binding(
+        fullScreen: Binding<Bool>,
+        windowOcclusion: Binding<Bool>,
+        commit: @escaping () -> Void
+    ) -> Binding<Bool> {
+        Binding(
+            get: { fullScreen.wrappedValue && windowOcclusion.wrappedValue },
+            set: { isOn in
+                fullScreen.wrappedValue = isOn
+                windowOcclusion.wrappedValue = isOn
+                commit()
+            }
+        )
+    }
+}
+
 extension GeneralSettingsView {
     @ViewBuilder
     var performanceSection: some View {
         Section {
             SettingRow(icon: "macwindow", iconColor: .purple, title: "Pause when covered by windows") {
-                Toggle("", isOn: Binding(
-                    get: { pauseOnFullScreen && pauseOnAppWindow && pauseOnWindowOcclusion },
-                    set: { isOn in
-                        pauseOnFullScreen = isOn
-                        pauseOnAppWindow = isOn
-                        pauseOnWindowOcclusion = isOn
-                        updateGlobalSettings()
-                    }
+                Toggle("", isOn: CoveredPauseToggle.binding(
+                    fullScreen: $pauseOnFullScreen,
+                    windowOcclusion: $pauseOnWindowOcclusion,
+                    commit: updateGlobalSettings
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
@@ -59,9 +73,9 @@ extension GeneralSettingsView {
                 info: "Uses memory per display to reduce disk reads. When off, videos stream from disk."
             ) {
                 Toggle("", isOn: Binding(
-                    get: { videoCacheBudgetMB > 0 },
+                    get: { videoCacheMaxBytesPerScreen > 0 },
                     set: { isOn in
-                        videoCacheBudgetMB = isOn ? Double(GlobalSettings.defaultVideoCacheBytes / (1024 * 1024)) : 0
+                        videoCacheMaxBytesPerScreen = isOn ? GlobalSettings.defaultVideoCacheBytes : 0
                         updateGlobalSettings()
                     }
                 ))

@@ -5,14 +5,13 @@ import SwiftUI
 struct WorkshopProbeRow: View {
     let report: DoctorProbeReport
     let service: SteamCMDDoctorService
+    @Binding var isExpanded: Bool
+    /// Distinguishes "the user has not touched this row" from "the user closed
+    /// it": a failure auto-expands once, and stays closed if they close it.
+    @Binding var didAutoExpand: Bool
     let onCopied: () -> Void
     var onConnectAccount: (() -> Void)?
     var onLocateSteamCMD: (() -> Void)?
-
-    @State private var isExpanded = false
-    /// Distinguishes "the user has not touched this row" from "the user closed
-    /// it": a failure auto-expands once, and stays closed if they close it.
-    @State private var didAutoExpand = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -25,6 +24,7 @@ struct WorkshopProbeRow: View {
             }
         }
         .padding(.vertical, DesignTokens.Spacing.xxs)
+        .settingsSearchRow(LocalizedStringKey(report.id.settingsSearchKey))
         .animation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure, value: isExpanded)
         .animation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.stateChange), value: report.status)
         // Include initial status because a probe can finish before the view appears.
@@ -188,6 +188,22 @@ struct WorkshopProbeRow: View {
 
     private var hasDetail: Bool {
         descriptionText != nil || commandFromStatus != nil
+    }
+}
+
+extension DoctorProbeKind {
+    /// The untranslated catalog key of `displayName`, which settings search lists for the Diagnostics section.
+    var settingsSearchKey: String {
+        switch self {
+        case .binaryIdentity: "SteamCMD binary identity"
+        case .codeSignature: "Code signature"
+        case .gatekeeperQuarantine: "Gatekeeper / quarantine"
+        case .workingDirectory: "Steam Library access"
+        case .cachedLogin: "Steam sign-in"
+        case .workshopContent: "Workshop content folder"
+        case .sceneResources: "Scene resources"
+        case .connector: "Background Steam connector"
+        }
     }
 }
 #endif

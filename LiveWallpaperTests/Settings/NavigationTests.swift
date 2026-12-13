@@ -67,6 +67,18 @@ struct NavigationTests {
         #expect(!legal.isExpanded)
     }
 
+    @Test("Every diagnostics row search can find is a probe row that marks itself under the same key")
+    func diagnosticsSearchRowsAreProbeKeys() throws {
+        let item = try #require(SettingsNavigation.allItems.first { $0.destination == .workshopSetup })
+        let diagnostics = try #require(
+            item.searchTargets(capabilities: .pro.withWorkshopOnline()).first { $0.anchor == .workshopDiagnostics }
+        )
+        #expect(diagnostics.rows == DoctorProbeKind.allCases.map(\.settingsSearchKey))
+        for kind in DoctorProbeKind.allCases {
+            #expect(kind.settingsSearchKey.localized(in: .appLanguage) == kind.displayName)
+        }
+    }
+
     @Test("A failed check opens the diagnostics fold until the user closes it, and again after the next run")
     func failureOpensDiagnosticsUntilClosed() {
         var fold = WorkshopSettingsFold(anchor: .workshopDiagnostics)

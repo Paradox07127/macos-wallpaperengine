@@ -5,19 +5,20 @@ import SwiftUI
 
 struct WorkshopSettingsFold: Equatable {
     let anchor: SettingsSearchAnchor
+    private let foldedRows: [String]
     private(set) var isExpanded = false
     private var isHeldClosed = false
 
     init(anchor: SettingsSearchAnchor) {
         self.anchor = anchor
+        foldedRows = SettingsNavigation.allItems.first { $0.destination == .workshopSetup }?
+            .searchTargets(capabilities: .pro.withWorkshopOnline())
+            .first { $0.anchor == anchor }?
+            .rows ?? []
     }
 
     mutating func reveal(_ marks: SettingsSearchMarks?) {
         guard let marks else { return }
-        let foldedRows = SettingsNavigation.allItems.first { $0.destination == .workshopSetup }?
-            .searchTargets(capabilities: .pro.withWorkshopOnline())
-            .first { $0.anchor == anchor }?
-            .rows ?? []
         if marks.rows.contains(where: foldedRows.contains) {
             isExpanded = true
         }
@@ -48,7 +49,11 @@ struct WorkshopDiagnosticsSection: View {
     @State private var showingSignIn = false
     @State private var showingSteamCMDSetup = false
     @State private var fold = WorkshopSettingsFold(anchor: .workshopDiagnostics)
+    /// Per-probe disclosure lives here so collapsing the section, which removes the rows, keeps what the user opened or closed.
+    @State private var expandedProbes: Set<DoctorProbeKind> = []
+    @State private var autoExpandedProbes: Set<DoctorProbeKind> = []
     @Environment(\.settingsSearchMarks) private var searchMarks
+    @Environment(\.settingsSearchRequest) private var searchRequest
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var failed: Bool {
@@ -114,6 +119,8 @@ struct WorkshopDiagnosticsSection: View {
                 isExpanded: Binding(get: { fold.isExpanded }, set: { fold.setByUser($0) })
             )
             .onChange(of: searchMarks, initial: true) { _, marks in fold.reveal(marks) }
+            // Picking the same result again leaves the marks equal, so the pick itself has to reopen the fold.
+            .onChange(of: searchRequest) { fold.reveal(searchMarks) }
             .onAppear { fold.openForFailure(failed) }
             .onChange(of: failed) { _, failed in
                 withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.disclosure)) { fold.openForFailure(failed) }
@@ -132,6 +139,8 @@ struct WorkshopDiagnosticsSection: View {
                         report: service.probes[kind]
                             ?? DoctorProbeReport(id: kind, status: .notRun, lastRun: .distantPast),
                         service: service,
+                        isExpanded: membership(of: kind, in: $expandedProbes),
+                        didAutoExpand: membership(of: kind, in: $autoExpandedProbes),
                         onCopied: { showingCopiedToast = true },
                         onConnectAccount: { showingSignIn = true },
                         onLocateSteamCMD: { controller.autoDetectBinary(onNeedsSetup: { showingSteamCMDSetup = true }) }
@@ -141,6 +150,19 @@ struct WorkshopDiagnosticsSection: View {
         } header: {
             SettingsSearchSectionHeader("Diagnostics", anchor: .workshopDiagnostics)
         }
+    }
+
+    private func membership(of kind: DoctorProbeKind, in set: Binding<Set<DoctorProbeKind>>) -> Binding<Bool> {
+        Binding(
+            get: { set.wrappedValue.contains(kind) },
+            set: { isMember in
+                if isMember {
+                    set.wrappedValue.insert(kind)
+                } else {
+                    set.wrappedValue.remove(kind)
+                }
+            }
+        )
     }
 
     // MARK: - Export

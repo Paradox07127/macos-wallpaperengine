@@ -44,4 +44,21 @@ struct SettingsSearchFocusTests {
         #expect(focus?.rows == ["Volume"])
         #expect(focus?.scrollRow == nil)
     }
+
+    #if !LITE_BUILD
+    @Test(
+        "A name shown inside a grouped row is found in any language and lands on that row",
+        arguments: [
+            ("Bewertung", SettingsSearchAnchor.workshopBadges, "Info badges"),
+            ("Derzeit in Gebrauch", .workshopBadges, "Status badges"),
+            ("Standardzeitrahmen", .workshopContent, "Default sort"),
+        ]
+    )
+    func nameInsideGroupedRowLandsOnTheRow(query: String, section: SettingsSearchAnchor, row: String) throws {
+        let focus = try Self.focus(.workshopSetup, query)
+        #expect(focus?.anchor == section)
+        #expect(focus?.rows == [row])
+        #expect(focus?.scrollRow == row)
+    }
+    #endif
 }

@@ -44,6 +44,7 @@ struct SystemWallpaperSettingsView: View {
                 }
                 SystemWallpaperStatusCard(service: service)
                 SystemWallpaperDisplayList(service: service) { showingAddSheet = true }
+                    .disabled(service.status == .systemIncompatible)
                 if let progress = service.preparationProgress {
                     HStack {
                         Text(verbatim: service.preparingTitle ?? "")

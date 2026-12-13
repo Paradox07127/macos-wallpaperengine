@@ -348,7 +348,9 @@ extension WPECacheManagementView {
     }
 
     private var wallpaperLocationMenu: some View {
-        Menu {
+        let legacyScenes = storageMeasurements.filter { $0.location.kind == .legacyScenes && $0.bytes > 0 }
+        let hasLocations = inventory?.projectsRootURL != nil || !linkedSources.isEmpty || !legacyScenes.isEmpty
+        return Menu {
             if let url = inventory?.projectsRootURL {
                 Menu {
                     Button("Open Folder") { openFolder(url, scopeRoot: inventory?.projectsScopeRootURL) }
@@ -372,13 +374,15 @@ extension WPECacheManagementView {
                 }
                 .disabled(measurement?.status == .missing || measurement?.status == .unavailable)
             }
-            ForEach(storageMeasurements.filter { $0.location.kind == .legacyScenes && $0.bytes > 0 }) { measurement in
+            ForEach(legacyScenes) { measurement in
                 Button { openFolder(measurement.location.url, scopeRoot: nil) } label: {
                     Text(measurement.location.kind.title) + Text(verbatim: " · " + formattedDiskBytes(measurement.bytes))
                 }
             }
             if unresolvedSources > 0 {
-                Divider()
+                if hasLocations {
+                    Divider()
+                }
                 Text("Some source bookmarks could not be resolved. Reconnect them in the Wallpaper Library.")
             }
         } label: {
@@ -392,7 +396,8 @@ extension WPECacheManagementView {
         .menuIndicator(.hidden)
         .fixedSize()
         .atlasRole("StorageLocationMenu")
-        .disabled(isLoading || (inventory?.projectsRootURL == nil && linkedSources.isEmpty && !storageMeasurements.contains { $0.location.kind == .legacyScenes && $0.bytes > 0 }))
+        // Stays enabled with no locations while unresolved bookmarks need the notice inside it.
+        .disabled(isLoading || (!hasLocations && unresolvedSources == 0))
         .accessibilityLabel(Text("Show Wallpaper Files"))
     }
 }

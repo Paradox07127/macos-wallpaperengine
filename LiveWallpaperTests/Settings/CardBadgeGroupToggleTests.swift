@@ -11,14 +11,34 @@ struct CardBadgeGroupToggleTests {
         AppStorage(wrappedValue: true, key, store: defaults).projectedValue
     }
 
-    @Test("A group switch is off unless every badge in it is on, and turning it on enables them all")
+    @Test("A group switch reads on while any of its badges still shows, and one click off hides them all")
+    func partlyShownGroupReadsOnAndTurnsOffInOneClick() throws {
+        let suiteName = "CardBadgeGroupToggleTests.\(#function)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        defaults.set(true, forKey: CardBadgeSettings.showsRating)
+        defaults.set(false, forKey: CardBadgeSettings.showsResolution)
+        let info = CardBadgeGroupToggle.binding([
+            Self.storage(CardBadgeSettings.showsRating, in: defaults),
+            Self.storage(CardBadgeSettings.showsResolution, in: defaults),
+        ])
+        #expect(info.wrappedValue)
+
+        info.wrappedValue = false
+        #expect(!defaults.bool(forKey: CardBadgeSettings.showsRating))
+        #expect(!defaults.bool(forKey: CardBadgeSettings.showsResolution))
+        #expect(!info.wrappedValue)
+    }
+
+    @Test("Turning a group switch on enables every badge in it, and off disables them all")
     func groupSwitchReadsAndWritesEveryMemberKey() throws {
         let suiteName = "CardBadgeGroupToggleTests.\(#function)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        defaults.set(true, forKey: CardBadgeSettings.showsInLibrary)
-        defaults.set(true, forKey: CardBadgeSettings.showsUpdate)
+        defaults.set(false, forKey: CardBadgeSettings.showsInLibrary)
+        defaults.set(false, forKey: CardBadgeSettings.showsUpdate)
         defaults.set(false, forKey: CardBadgeSettings.showsInUse)
         let status = CardBadgeGroupToggle.binding([
             Self.storage(CardBadgeSettings.showsInLibrary, in: defaults),

@@ -636,16 +636,18 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     ],
                     keywords: [
                         "mature", "blur mature thumbnails", "hide downloaded", "library", "search scope", "title", "description",
-                        "time frame",
-                    ]
+                    ],
+                    rowAliases: ["Default time frame": "Default sort"]
                 ),
                 SettingsNavigationSearchTarget(
                     label: "Thumbnail badges",
                     anchor: .workshopBadges,
                     rows: ["Info badges", "Status badges"],
-                    keywords: [
-                        "badge", "thumbnail badges", "rating", "resolution",
-                        "already installed", "update available", "currently in use", "in use",
+                    keywords: ["badge", "thumbnail badges"],
+                    rowAliases: [
+                        "Rating": "Info badges", "Resolution": "Info badges",
+                        "Already installed": "Status badges", "Update available": "Status badges",
+                        "Currently in use": "Status badges",
                     ]
                 ),
                 SettingsNavigationSearchTarget(
@@ -771,6 +773,8 @@ struct SettingsNavigationSearchTarget: Hashable {
     /// Catalog keys of the section's rows, searched in every shipped language like `label`.
     let rows: [String]
     let keywords: [String]
+    /// Catalog keys of names shown inside a row (a badge, a picker beside the row's own), mapped to that row's key.
+    var rowAliases: [String: String] = [:]
 
     /// Built once over the Pro superset and keyed by the whole target: a section whose rows
     /// differ by capability (General's Language in Lite) must miss rather than reuse Pro's names.
@@ -841,12 +845,13 @@ struct SettingsNavigationSearchTarget: Hashable {
     }
 
     private struct SearchIndex {
-        /// `label`, then `rows`; `texts` is the key plus every shipped translation of it.
+        /// `label`, `rows`, then each alias under its row's key; `texts` is the name plus every shipped translation of it.
         let names: [(key: String, texts: [String])]
         let text: String
 
         init(_ target: SettingsNavigationSearchTarget) {
             names = ([target.label] + target.rows).map { ($0, $0.localizedInEveryLanguage) }
+                + target.rowAliases.sorted { $0.key < $1.key }.map { ($0.value, $0.key.localizedInEveryLanguage) }
             text = (names.flatMap(\.texts) + target.keywords).joined(separator: " ")
         }
     }

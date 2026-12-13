@@ -4,7 +4,7 @@ import SwiftUI
 enum CardBadgeGroupToggle {
     static func binding(_ members: [Binding<Bool>]) -> Binding<Bool> {
         Binding(
-            get: { members.allSatisfy(\.wrappedValue) },
+            get: { members.contains(where: \.wrappedValue) },
             set: { isOn in members.forEach { $0.wrappedValue = isOn } }
         )
     }

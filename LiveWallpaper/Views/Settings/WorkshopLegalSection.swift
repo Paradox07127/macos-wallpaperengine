@@ -55,6 +55,7 @@ enum WorkshopLegalContent {
 struct WorkshopLegalSection: View {
     @State private var fold = WorkshopSettingsFold(anchor: .workshopLegal)
     @Environment(\.settingsSearchMarks) private var searchMarks
+    @Environment(\.settingsSearchRequest) private var searchRequest
 
     var body: some View {
         Section {
@@ -63,6 +64,8 @@ struct WorkshopLegalSection: View {
                 isExpanded: Binding(get: { fold.isExpanded }, set: { fold.setByUser($0) })
             )
             .onChange(of: searchMarks, initial: true) { _, marks in fold.reveal(marks) }
+            // Picking the same result again leaves the marks equal, so the pick itself has to reopen the fold.
+            .onChange(of: searchRequest) { fold.reveal(searchMarks) }
 
             if fold.isExpanded {
                 ForEach(WorkshopLegalContent.points) { point in
