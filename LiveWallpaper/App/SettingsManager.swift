@@ -110,6 +110,15 @@ final class SettingsManager {
         static let appLanguage = AppLanguagePreference.storageKey
     }
 
+    private static let keysKeptAcrossReset = [
+        StartupCrashGuard.unfinishedLaunchCount,
+        "loomscreen.workshop.doctor.", "steamcmd.",
+        "loomscreen.workshop.prune.", "loomscreen.workshop.updateCheck.", "workshop.failedDownloadHistory",
+        "loomscreen.startupWindowBuild.", "SystemWallpaper.LastAutomaticRecovery",
+        "loomscreen.ui.editDesk.onboarding.", "loomscreen.workshop.matureContentConfirmed.",
+        "loomscreen.workshop.privateSessionNotice.", webInteractionAcknowledgedKey,
+    ]
+
     init(
         directory: ConfigurationDirectory = ConfigurationDirectory(),
         defaults: UserDefaults = .appScoped(),
@@ -749,29 +758,11 @@ final class SettingsManager {
             try await actor.deleteSchemes(generation: generation)
         }
 
-        defaults.removeObject(forKey: Keys.lastUsedDirectory)
-        defaults.removeObject(forKey: Keys.aerialsDirectoryBookmark)
-        defaults.removeObject(forKey: Keys.trustedHosts)
-        defaults.removeObject(forKey: Keys.wpeEngineAssetsRootBookmark)
-        defaults.removeObject(forKey: Keys.appLanguage)
-        defaults.removeObject(forKey: Keys.wpeEngineAssetsManagedBuildID)
-        defaults.removeObject(forKey: WallpaperTransitionChoice.defaultsKey)
-        defaults.removeObject(forKey: WallpaperOpeningChoice.defaultsKey)
-        defaults.removeObject(forKey: "monitor.source.claude.bookmark")      // SourceAuthorization
-        defaults.removeObject(forKey: "monitor.source.codex.bookmark")       // SourceAuthorization
-        defaults.removeObject(forKey: "SUSendProfileInfo") // Sparkle's hardware-profile opt-in; absent = off
-        for retiredKey in [
-            "screenConfigurations", "globalSettings", "WallpaperBookmarks.v1", "ScreenSchemes.v1",
-            "Settings.MigrationVersion", "Settings.BlobSchemaVersion", "loomscreen.workshop.doctor.binaryPath",
-            "WPELibrary.RootBookmark.v1", "loomscreen.sidebar.displayOrder.v1", "loomscreen.savedLibrary.selectedTab.v1",
-            "loomscreen.library.bookmarks.migrated.v1", "loomscreen.wallpapers.parityRenderer.v1",
-            "loomscreen.wallpapers.parityRendererMode.v1",
-        ] {
-            defaults.removeObject(forKey: retiredKey)
+        for key in defaults.dictionaryRepresentation().keys {
+            guard !Self.keysKeptAcrossReset.contains(where: { key.hasPrefix($0) }) else { continue }
+            defaults.removeObject(forKey: key)
         }
 
-        defaults.removeObject(forKey: WorkshopBookmarkStore.preferencesKey)
-        defaults.removeObject(forKey: LibraryBookmarkStore.preferencesKey)
         LibraryBookmarkStore.shared.resetAfterSettingsCleared()
         #if !LITE_BUILD
         WorkshopBookmarkStore.shared.resetAfterSettingsCleared()

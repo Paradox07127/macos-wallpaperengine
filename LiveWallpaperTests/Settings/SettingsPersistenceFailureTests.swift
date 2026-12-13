@@ -249,6 +249,27 @@ struct SettingsPersistenceFailureTests {
         await TestScratch.discard(root, flushing: manager, restarted)
     }
 
+    @Test("Resetting all settings clears every app preference but keeps the crash count and Steam binding")
+    func resetClearsAppPreferencesButKeepsData() async throws {
+        let suite = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.ResetAll")
+        defer { suite.discard() }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ResetAll-\(UUID())")
+        let manager = SettingsManager(directory: ConfigurationDirectory(root: root), defaults: suite.defaults)
+        suite.defaults.set("FF0000", forKey: MonitorPanelAppearance.tintKey)
+        suite.defaults.set(true, forKey: "Music.LyricsExpanded")
+        suite.defaults.set(2, forKey: StartupCrashGuard.unfinishedLaunchCount)
+        suite.defaults.set("steam-user", forKey: "loomscreen.workshop.doctor.username")
+
+        manager.cleanAllSettings(applyLoginSetting: false)
+
+        #expect(suite.defaults.object(forKey: MonitorPanelAppearance.tintKey) == nil, "the widget tint survived the reset")
+        #expect(suite.defaults.object(forKey: "Music.LyricsExpanded") == nil, "a panel disclosure survived the reset")
+        #expect(suite.defaults.integer(forKey: StartupCrashGuard.unfinishedLaunchCount) == 2, "the reset dropped the crash count")
+        #expect(suite.defaults.string(forKey: "loomscreen.workshop.doctor.username") == "steam-user",
+                "the reset dropped the Steam account binding")
+        await TestScratch.discard(root, flushing: manager)
+    }
+
     private func corrupt(_ file: ConfigurationDirectory.File, in directory: ConfigurationDirectory) throws -> Data {
         let archive = directory.url(for: file)
         try FileManager.default.createDirectory(at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)

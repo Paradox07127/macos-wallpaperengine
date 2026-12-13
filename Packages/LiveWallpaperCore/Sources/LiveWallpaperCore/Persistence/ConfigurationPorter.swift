@@ -140,6 +140,6 @@ public enum ConfigurationPorter {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withYear, .withMonth, .withDay]
         let stamp = formatter.string(from: now).replacingOccurrences(of: "-", with: "")
-        return "LiveWallpaper-\(stamp).\(ConfigurationBundle.fileExtension)"
+        return "Loomscreen-\(stamp).\(ConfigurationBundle.fileExtension)"
     }
 }
