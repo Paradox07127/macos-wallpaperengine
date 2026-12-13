@@ -757,6 +757,58 @@
         }
       }
     },
+    "Add Widget at the bottom opens the widget library; you can also pull the handle up. Choose a type on the left, then click a size to add it or drag it onto the canvas." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Widget hinzufügen“ unten öffnet die Widget-Bibliothek; Sie können auch den Griff nach oben ziehen. Wählen Sie links einen Typ und klicken Sie dann auf eine Größe, um sie hinzuzufügen, oder ziehen Sie sie auf die Arbeitsfläche."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir widget, en la parte inferior, abre la biblioteca de widgets; también puedes tirar del asa hacia arriba. Elige un tipo a la izquierda y haz clic en un tamaño para añadirlo o arrástralo al lienzo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un widget, en bas, ouvre la bibliothèque de widgets ; vous pouvez aussi tirer la poignée vers le haut. Choisissez un type à gauche, puis cliquez sur une taille pour l’ajouter ou faites-la glisser sur le canevas."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下部の「ウィジェットを追加」でウィジェットライブラリが開きます。ハンドルを上に引いて開くこともできます。左側で種類を選び、サイズをクリックして追加するか、キャンバスにドラッグします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아래쪽의 위젯 추가를 누르면 위젯 라이브러리가 열리며, 핸들을 위로 끌어 열 수도 있습니다. 왼쪽에서 유형을 선택한 다음 크기를 클릭하여 추가하거나 캔버스로 드래그하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar widget, na parte inferior, abre a biblioteca de widgets; você também pode puxar a alça para cima. Escolha um tipo à esquerda e clique em um tamanho para adicioná-lo ou arraste-o para o quadro."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底部的“添加小组件”会打开小组件目录，也可以向上拖动把手打开。在左侧选择类型，然后点按某个尺寸添加，或将其拖到画布上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底部的「加入小工具」會開啟小工具目錄，也可以向上拖移把手開啟。在左側選擇類型，然後按一下某個尺寸加入，或將其拖到畫布上。"
+          }
+        }
+      }
+    },
     "Allow control in System Settings › Privacy & Security › Automation." : {
       "comment" : "Now Playing layer notice shown once when a transport button is pressed without Automation permission.",
       "extractionState" : "manual",
@@ -1990,6 +2042,58 @@
         }
       }
     },
+    "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's widgets, clock and music while the effect layer keeps its own switch. Neither touches the wallpaper." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Auf andere Anzeigen kopieren“ fordert eine Bestätigung an und ersetzt dann die Überlagerungen auf jedem anderen angeschlossenen Monitor. Das rote Kreuz an einem ausgewählten Widget entfernt dieses Widget, und „Alle entfernen“ unter „Ebenen“ löscht Widgets, Uhr und Musik dieses Monitors, während die Effektschicht ihren eigenen Schalter behält. Beides lässt das Hintergrundbild unberührt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar a otras pantallas pide confirmación y luego reemplaza las superposiciones de todas las demás pantallas conectadas. La cruz roja de un widget seleccionado lo quita, y Eliminar todo en Capas borra los widgets, el reloj y la música de esta pantalla, mientras que la capa de efectos conserva su propio interruptor. Ninguno de los dos afecta al fondo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier vers d’autres écrans demande une confirmation, puis remplace les superpositions de tous les autres moniteurs connectés. La croix rouge d’un widget sélectionné supprime ce widget, et Supprimer tout dans Calques efface les widgets, l’horloge et la musique de ce moniteur, tandis que la couche d’effet garde son propre commutateur. Aucun des deux ne touche au fond d’écran."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ほかのディスプレイにコピー」は確認のあと、接続中のほかのすべてのディスプレイのオーバーレイを置き換えます。選択したウィジェットの赤い × はそのウィジェットを削除し、「レイヤー」の「すべて削除」はこのディスプレイのウィジェット、時計、音楽を消去し、エフェクトレイヤーは独自のスイッチのまま残ります。どちらも壁紙には影響しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 디스플레이로 복사는 확인 후 연결된 다른 모든 디스플레이의 오버레이를 교체합니다. 선택한 위젯의 빨간색 X는 해당 위젯을 제거하고, 레이어의 모두 제거는 이 디스플레이의 위젯, 시계, 음악을 지우며 효과 레이어는 자체 스위치를 그대로 유지합니다. 둘 다 배경화면에는 영향을 주지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar para Outros Displays pede confirmação e, em seguida, substitui as sobreposições em todos os outros monitores conectados. O X vermelho em um widget selecionado remove esse widget, e Remover Todos em Camadas apaga os widgets, o relógio e a música deste monitor, enquanto a Camada de Efeito mantém o próprio interruptor. Nenhum dos dois afeta o papel de parede."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“复制到其他显示器”会先请求确认，再替换其他所有已连接显示器上的叠加层。所选小组件上的红色叉号会移除该小组件，“图层”中的“全部移除”会清除此显示器的小组件、时钟和音乐，效果层仍由自己的开关控制。两者都不影响壁纸。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「複製到其他顯示器」會先要求確認，再取代其他所有已連接顯示器上的疊加層。所選小工具上的紅色叉號會移除該小工具，「圖層」中的「全部移除」會清除此顯示器的小工具、時鐘和音樂，效果層仍由自己的開關控制。兩者都不影響桌布。"
+          }
+        }
+      }
+    },
     "Couldn't change HDR on this display." : {
       "comment" : "Toast when switching a display's HDR from the Edit Desk failed.",
       "localizations" : {
@@ -2933,6 +3037,59 @@
         }
       }
     },
+    "CPU %@" : {
+      "comment" : "Collapsed status capsule. Placeholder is a CPU load percentage such as 12%.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        }
+      }
+    },
     "Default" : {
       "comment" : "Refresh rate menu item for a display that reports no rate.",
       "localizations" : {
@@ -3052,6 +3209,381 @@
         }
       }
     },
+    "Delete %lld wallpapers?" : {
+      "comment" : "Title of the confirmation for deleting the selected Wallpaper Library entries when some are Workshop projects.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Hintergrundbild löschen?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Hintergrundbilder löschen?"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld wallpaper?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld wallpapers?"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Eliminar %lld fondo de pantalla?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Eliminar %lld fondos de pantalla?"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Supprimer %lld fonds d’écran ?"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Supprimer %lld fond d’écran ?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Supprimer %lld fonds d’écran ?"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Apagar %lld papel de parede?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Apagar %lld papéis de parede?"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件の壁紙を削除しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배경화면 %lld개를 삭제하시겠습니까?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要删除 %lld 张壁纸吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要刪除 %lld 張桌布嗎？"
+          }
+        }
+      }
+    },
+    "Delete %lld Workshop projects from this Mac to free up about %@. This cannot be undone." : {
+      "comment" : "Batch delete confirmation: the Workshop part. First placeholder is a count, second a disk size such as 1.2 GB.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Workshop-Projekt wird von diesem Mac gelöscht, um etwa %2$@ freizugeben. Dies kann nicht rückgängig gemacht werden."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Workshop-Projekte werden von diesem Mac gelöscht, um etwa %2$@ freizugeben. Dies kann nicht rückgängig gemacht werden."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Workshop project from this Mac to free up about %@. This cannot be undone."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Workshop projects from this Mac to free up about %@. This cannot be undone."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se eliminará %1$lld proyecto del Workshop de este Mac para liberar unos %2$@. No se puede deshacer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se eliminarán %1$lld proyectos del Workshop de este Mac para liberar unos %2$@. No se puede deshacer."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld projets Workshop seront supprimés de ce Mac pour libérer environ %2$@. L’opération est irréversible."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld projet Workshop sera supprimé de ce Mac pour libérer environ %2$@. L’opération est irréversible."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld projets Workshop seront supprimés de ce Mac pour libérer environ %2$@. L’opération est irréversible."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld projeto do Workshop será apagado deste Mac para liberar cerca de %2$@. A operação não pode ser desfeita."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld projetos do Workshop serão apagados deste Mac para liberar cerca de %2$@. A operação não pode ser desfeita."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac から %1$lld 件のワークショップのプロジェクトを削除し、約 %2$@ の空き容量を増やします。取り消せません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에서 창작마당 프로젝트 %1$lld개를 삭제하여 약 %2$@의 공간을 확보합니다. 되돌릴 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从本机删除 %1$lld 个创意工坊项目，释放约 %2$@。此操作无法撤销。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從這台 Mac 刪除 %1$lld 個工作坊專案，釋放約 %2$@。此操作無法復原。"
+          }
+        }
+      }
+    },
+    "Delete %lld Workshop projects from this Mac. This cannot be undone." : {
+      "comment" : "Batch delete confirmation: the Workshop part when the space it frees is unknown. Placeholder is a count.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Workshop-Projekt wird von diesem Mac gelöscht. Dies kann nicht rückgängig gemacht werden."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Workshop-Projekte werden von diesem Mac gelöscht. Dies kann nicht rückgängig gemacht werden."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Workshop project from this Mac. This cannot be undone."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Workshop projects from this Mac. This cannot be undone."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se eliminará %lld proyecto del Workshop de este Mac. No se puede deshacer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se eliminarán %lld proyectos del Workshop de este Mac. No se puede deshacer."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld projets Workshop seront supprimés de ce Mac. L’opération est irréversible."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld projet Workshop sera supprimé de ce Mac. L’opération est irréversible."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld projets Workshop seront supprimés de ce Mac. L’opération est irréversible."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld projeto do Workshop será apagado deste Mac. A operação não pode ser desfeita."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld projetos do Workshop serão apagados deste Mac. A operação não pode ser desfeita."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac から %lld 件のワークショップのプロジェクトを削除します。取り消せません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에서 창작마당 프로젝트 %lld개를 삭제합니다. 되돌릴 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从本机删除 %lld 个创意工坊项目。此操作无法撤销。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從這台 Mac 刪除 %lld 個工作坊專案。此操作無法復原。"
+          }
+        }
+      }
+    },
     "Deletes about %@ of cache files that Loomscreen rebuilds when needed: scene video textures, Workshop search results and previews, translated shaders, compressed textures, converted audio and web page caches. Wallpapers, settings, cookies and website data are kept." : {
       "comment" : "Destructive confirm message. Placeholder is a formatted byte size.",
       "localizations" : {
@@ -3107,6 +3639,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將刪除約 %@ 可由 Loomscreen 依需要重建的快取檔案：場景影片材質、工作坊搜尋結果與預覽圖、轉譯後的著色器、壓縮材質、轉換後的音訊以及網頁快取。桌布、設定、Cookie 和網站資料會保留。"
+          }
+        }
+      }
+    },
+    "Deselect" : {
+      "comment" : "VoiceOver action on a selected Wallpaper Library card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahl aufheben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deseleccionar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désélectionner"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択解除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택 해제"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desmarcar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消选择"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消選取"
           }
         }
       }
@@ -4500,6 +5085,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要保留這些顯示設定嗎？"
+          }
+        }
+      }
+    },
+    "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears the widgets, clock and music while the effect layer keeps its own switch. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer is the last row in Layers: its switch turns the particle effect on or off, and selecting the row opens its options." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Ebenen“ listet die Überlagerungen dieses Monitors auf; wählen Sie eine aus, um sie zu bearbeiten, und „Alle entfernen“ unten in der Liste löscht Widgets, Uhr und Musik, während die Effektschicht ihren eigenen Schalter behält. Die Augentaste blendet alle Überlagerungen auf diesem Monitor ein oder aus und behält ihre Anordnung. „Effektschicht“ ist die letzte Zeile in „Ebenen“: Ihr Schalter schaltet den Partikeleffekt ein oder aus, und ein Klick auf die Zeile öffnet ihre Optionen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capas muestra las superposiciones de esta pantalla; selecciona una para editarla, y Eliminar todo, al final de la lista, borra los widgets, el reloj y la música, mientras que la capa de efectos conserva su propio interruptor. El botón del ojo oculta o muestra todas las superposiciones de esta pantalla y conserva su disposición. Capa de efectos es la última fila de Capas: su interruptor activa o desactiva el efecto de partículas, y al seleccionar la fila se abren sus opciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calques liste les superpositions de ce moniteur ; sélectionnez-en une pour la modifier, et Supprimer tout, en bas de la liste, efface les widgets, l’horloge et la musique, tandis que la couche d’effet garde son propre commutateur. Le bouton en forme d’œil masque ou affiche toutes les superpositions de ce moniteur et conserve leur disposition. Couche d’effet est la dernière ligne de Calques : son commutateur active ou désactive l’effet de particules, et sélectionner la ligne ouvre ses options."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「レイヤー」にはこのディスプレイのオーバーレイが一覧表示されます。選択すると編集でき、リスト下部の「すべて削除」はウィジェット、時計、音楽を消去し、エフェクトレイヤーは独自のスイッチのまま残ります。目のボタンでこのディスプレイのオーバーレイをすべて表示・非表示にでき、配置は保持されます。「エフェクトレイヤー」は「レイヤー」の最後の行です。スイッチでパーティクルエフェクトのオン／オフを切り替え、行を選択するとオプションが開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "레이어에는 이 디스플레이의 오버레이가 나열됩니다. 하나를 선택하면 편집할 수 있고, 목록 아래쪽의 모두 제거는 위젯, 시계, 음악을 지우며 효과 레이어는 자체 스위치를 그대로 유지합니다. 눈 버튼은 이 디스플레이의 모든 오버레이를 숨기거나 표시하며 배치는 유지합니다. 효과 레이어는 레이어 목록의 마지막 행입니다. 스위치로 파티클 효과를 켜거나 끄고, 행을 선택하면 옵션이 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camadas lista as sobreposições deste monitor; selecione uma para editá-la, e Remover Todos, no fim da lista, apaga os widgets, o relógio e a música, enquanto a Camada de Efeito mantém o próprio interruptor. O botão de olho oculta ou mostra todas as sobreposições deste monitor e mantém o layout. Camada de Efeito é a última linha de Camadas: o interruptor liga ou desliga o efeito de partículas, e selecionar a linha abre as opções."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“图层”列出此显示器的叠加层；选择其中一个即可编辑，列表底部的“全部移除”会清除小组件、时钟和音乐，效果层仍由自己的开关控制。眼睛按钮可隐藏或显示此显示器上的所有叠加层，并保留其布局。“效果层”是“图层”列表的最后一行：行上的开关可开启或关闭粒子效果，选择该行可打开其选项。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「圖層」列出此顯示器的疊加層；選擇其中一個即可編輯，列表底部的「全部移除」會清除小工具、時鐘和音樂，效果層仍由自己的開關控制。眼睛按鈕可隱藏或顯示此顯示器上的所有疊加層，並保留其配置。「效果層」是「圖層」列表的最後一列：列上的開關可開啟或關閉粒子效果，選擇該列可打開其選項。"
           }
         }
       }
@@ -5909,6 +6546,58 @@
         }
       }
     },
+    "Open Filters and turn on only Aerials to connect the local aerial folder. Download videos first in macOS System Settings › Wallpaper if the list is empty." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie „Filter“ und schalten Sie nur Luftaufnahmen ein, um den lokalen Luftaufnahmen-Ordner zu verbinden. Ist die Liste leer, laden Sie zunächst Videos in macOS unter Systemeinstellungen › Hintergrundbild herunter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Filtros y activa solo Vistas aéreas para conectar la carpeta local. Si la lista está vacía, descarga vídeos primero en Ajustes del Sistema de macOS › Fondo de pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Filtres et activez uniquement Vues aériennes pour connecter le dossier local. Si la liste est vide, téléchargez d’abord des vidéos dans Réglages Système › Fond d’écran."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「フィルタ」を開いて「空撮」だけをオンにすると、ローカルの空撮フォルダに接続します。一覧が空なら、macOS の「システム設定 › 壁紙」で先に動画をダウンロードしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "필터를 열고 항공 영상만 켜면 로컬 항공 영상 폴더가 연결됩니다. 목록이 비어 있으면 먼저 macOS 시스템 설정 › 배경화면에서 동영상을 다운로드하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Filtros e ative apenas Vistas aéreas para conectar a pasta local. Se a lista estiver vazia, baixe vídeos primeiro em Ajustes do Sistema › Imagem de Fundo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“筛选”，只开启“航拍”，即可连接本地航拍文件夹。列表为空时，先到 macOS“系统设置 › 墙纸”下载视频。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟「篩選」，只開啟「空照圖」，即可連接本機空照圖資料夾。列表為空時，先到 macOS「系統設定 › 背景圖片」下載影片。"
+          }
+        }
+      }
+    },
     "Open Loomscreen" : {
       "localizations" : {
         "de" : {
@@ -6958,6 +7647,381 @@
         }
       }
     },
+    "Remove %lld wallpapers from the Wallpaper Library?" : {
+      "comment" : "Title of the confirmation for removing the selected local and web entries from the Wallpaper Library.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Hintergrundbild aus der Hintergrundmediathek entfernen?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Hintergrundbilder aus der Hintergrundmediathek entfernen?"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld wallpaper from the Wallpaper Library?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld wallpapers from the Wallpaper Library?"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Quitar %lld fondo de pantalla de la biblioteca de fondos?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Quitar %lld fondos de pantalla de la biblioteca de fondos?"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Supprimer %lld fonds d’écran de la bibliothèque de fonds d’écran ?"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Supprimer %lld fond d’écran de la bibliothèque de fonds d’écran ?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Supprimer %lld fonds d’écran de la bibliothèque de fonds d’écran ?"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remover %lld papel de parede da biblioteca de papéis de parede?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remover %lld papéis de parede da biblioteca de papéis de parede?"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "壁紙ライブラリから %lld 件の壁紙を削除しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배경화면 라이브러리에서 배경화면 %lld개를 제거하시겠습니까?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要从壁纸库移除 %lld 张壁纸吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要從桌布庫移除 %lld 張桌布嗎？"
+          }
+        }
+      }
+    },
+    "Remove %lld wallpapers from the Wallpaper Library. Original files are kept, and this can be undone." : {
+      "comment" : "Batch delete confirmation: the part about local and web entries leaving the Wallpaper Library.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Hintergrundbild wird aus der Hintergrundmediathek entfernt. Die Originaldateien bleiben erhalten, und dies kann rückgängig gemacht werden."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Hintergrundbilder werden aus der Hintergrundmediathek entfernt. Die Originaldateien bleiben erhalten, und dies kann rückgängig gemacht werden."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld wallpaper from the Wallpaper Library. Original files are kept, and this can be undone."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld wallpapers from the Wallpaper Library. Original files are kept, and this can be undone."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se quitará %lld fondo de pantalla de la biblioteca de fondos. Se conservan los archivos originales y se puede deshacer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se quitarán %lld fondos de pantalla de la biblioteca de fondos. Se conservan los archivos originales y se puede deshacer."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fonds d’écran seront supprimés de la bibliothèque de fonds d’écran. Les fichiers d’origine sont conservés et l’opération peut être annulée."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fond d’écran sera supprimé de la bibliothèque de fonds d’écran. Les fichiers d’origine sont conservés et l’opération peut être annulée."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fonds d’écran seront supprimés de la bibliothèque de fonds d’écran. Les fichiers d’origine sont conservés et l’opération peut être annulée."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld papel de parede será removido da biblioteca de papéis de parede. Os arquivos originais são mantidos e é possível desfazer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld papéis de parede serão removidos da biblioteca de papéis de parede. Os arquivos originais são mantidos e é possível desfazer."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "壁紙ライブラリから %lld 件の壁紙を削除します。元のファイルは保持され、取り消すこともできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배경화면 라이브러리에서 배경화면 %lld개를 제거합니다. 원본 파일은 유지되며 실행 취소할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从壁纸库移除 %lld 张壁纸，保留原文件，可以撤销。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從桌布庫移除 %lld 張桌布，保留原始檔案，可以復原。"
+          }
+        }
+      }
+    },
+    "Removed %lld wallpapers from Wallpaper Library" : {
+      "comment" : "Toast after several selected entries left the Wallpaper Library in the Edit Desk; it offers Undo.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Hintergrundbild aus der Hintergrundmediathek entfernt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Hintergrundbilder aus der Hintergrundmediathek entfernt"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removed %lld wallpaper from Wallpaper Library"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Removed %lld wallpapers from Wallpaper Library"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se quitó %lld fondo de pantalla de la biblioteca de fondos"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se quitaron %lld fondos de pantalla de la biblioteca de fondos"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fonds d’écran supprimés de la bibliothèque de fonds d’écran"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fond d’écran supprimé de la bibliothèque de fonds d’écran"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fonds d’écran supprimés de la bibliothèque de fonds d’écran"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld papel de parede removido da biblioteca de papéis de parede"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld papéis de parede removidos da biblioteca de papéis de parede"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "壁紙ライブラリから %lld 件の壁紙を削除しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배경화면 라이브러리에서 배경화면 %lld개를 제거했습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已从壁纸库移除 %lld 张壁纸"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已從桌布庫移除 %lld 張桌布"
+          }
+        }
+      }
+    },
     "Report This Problem" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7189,6 +8253,111 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可搜尋工作坊，開啟「篩選」依類型、內容分級、解析度或題材縮小範圍，並從排序選單中選擇排列方式；「最熱門」另有時間範圍可選。愛心按鈕只顯示你喜歡的桌布。Steam Web API 金鑰為選用項目，其設定中會說明它提供的額外資訊。"
+          }
+        }
+      }
+    },
+    "Search widgets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets suchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar widgets"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher des widgets"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウィジェットを検索"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위젯 검색"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar widgets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索小组件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋小工具"
+          }
+        }
+      }
+    },
+    "Select" : {
+      "comment" : "Wallpaper Library toolbar button that starts picking several cards; also a VoiceOver action on a card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionner"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecionar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取"
           }
         }
       }
@@ -151446,319 +152615,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%@」正顯示在螢幕上。它會停止播放，檔案立即刪除；在你到「系統設定 › 背景圖片」中更換之前，桌面會保留最後一幀。"
-          }
-        }
-      }
-    },
-    "Search widgets" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Widgets suchen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar widgets"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechercher des widgets"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ウィジェットを検索"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "위젯 검색"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar widgets"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索小组件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜尋小工具"
-          }
-        }
-      }
-    },
-    "CPU %@" : {
-      "comment" : "Collapsed status capsule. Placeholder is a CPU load percentage such as 12%.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CPU %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CPU %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CPU %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CPU %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CPU %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CPU %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CPU %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CPU %@"
-          }
-        }
-      }
-    },
-    "Open Filters and turn on only Aerials to connect the local aerial folder. Download videos first in macOS System Settings › Wallpaper if the list is empty." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie „Filter“ und schalten Sie nur Luftaufnahmen ein, um den lokalen Luftaufnahmen-Ordner zu verbinden. Ist die Liste leer, laden Sie zunächst Videos in macOS unter Systemeinstellungen › Hintergrundbild herunter."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Filtros y activa solo Vistas aéreas para conectar la carpeta local. Si la lista está vacía, descarga vídeos primero en Ajustes del Sistema de macOS › Fondo de pantalla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Filtres et activez uniquement Vues aériennes pour connecter le dossier local. Si la liste est vide, téléchargez d’abord des vidéos dans Réglages Système › Fond d’écran."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「フィルタ」を開いて「空撮」だけをオンにすると、ローカルの空撮フォルダに接続します。一覧が空なら、macOS の「システム設定 › 壁紙」で先に動画をダウンロードしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "필터를 열고 항공 영상만 켜면 로컬 항공 영상 폴더가 연결됩니다. 목록이 비어 있으면 먼저 macOS 시스템 설정 › 배경화면에서 동영상을 다운로드하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Filtros e ative apenas Vistas aéreas para conectar a pasta local. Se a lista estiver vazia, baixe vídeos primeiro em Ajustes do Sistema › Imagem de Fundo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开“筛选”，只开启“航拍”，即可连接本地航拍文件夹。列表为空时，先到 macOS“系统设置 › 墙纸”下载视频。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟「篩選」，只開啟「空照圖」，即可連接本機空照圖資料夾。列表為空時，先到 macOS「系統設定 › 背景圖片」下載影片。"
-          }
-        }
-      }
-    },
-    "Add Widget at the bottom opens the widget library; you can also pull the handle up. Choose a type on the left, then click a size to add it or drag it onto the canvas." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Widget hinzufügen“ unten öffnet die Widget-Bibliothek; Sie können auch den Griff nach oben ziehen. Wählen Sie links einen Typ und klicken Sie dann auf eine Größe, um sie hinzuzufügen, oder ziehen Sie sie auf die Arbeitsfläche."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir widget, en la parte inferior, abre la biblioteca de widgets; también puedes tirar del asa hacia arriba. Elige un tipo a la izquierda y haz clic en un tamaño para añadirlo o arrástralo al lienzo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter un widget, en bas, ouvre la bibliothèque de widgets ; vous pouvez aussi tirer la poignée vers le haut. Choisissez un type à gauche, puis cliquez sur une taille pour l’ajouter ou faites-la glisser sur le canevas."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下部の「ウィジェットを追加」でウィジェットライブラリが開きます。ハンドルを上に引いて開くこともできます。左側で種類を選び、サイズをクリックして追加するか、キャンバスにドラッグします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아래쪽의 위젯 추가를 누르면 위젯 라이브러리가 열리며, 핸들을 위로 끌어 열 수도 있습니다. 왼쪽에서 유형을 선택한 다음 크기를 클릭하여 추가하거나 캔버스로 드래그하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adicionar widget, na parte inferior, abre a biblioteca de widgets; você também pode puxar a alça para cima. Escolha um tipo à esquerda e clique em um tamanho para adicioná-lo ou arraste-o para o quadro."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底部的“添加小组件”会打开小组件目录，也可以向上拖动把手打开。在左侧选择类型，然后点按某个尺寸添加，或将其拖到画布上。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底部的「加入小工具」會開啟小工具目錄，也可以向上拖移把手開啟。在左側選擇類型，然後按一下某個尺寸加入，或將其拖到畫布上。"
-          }
-        }
-      }
-    },
-    "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears the widgets, clock and music while the effect layer keeps its own switch. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer is the last row in Layers: its switch turns the particle effect on or off, and selecting the row opens its options." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Ebenen“ listet die Überlagerungen dieses Monitors auf; wählen Sie eine aus, um sie zu bearbeiten, und „Alle entfernen“ unten in der Liste löscht Widgets, Uhr und Musik, während die Effektschicht ihren eigenen Schalter behält. Die Augentaste blendet alle Überlagerungen auf diesem Monitor ein oder aus und behält ihre Anordnung. „Effektschicht“ ist die letzte Zeile in „Ebenen“: Ihr Schalter schaltet den Partikeleffekt ein oder aus, und ein Klick auf die Zeile öffnet ihre Optionen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Capas muestra las superposiciones de esta pantalla; selecciona una para editarla, y Eliminar todo, al final de la lista, borra los widgets, el reloj y la música, mientras que la capa de efectos conserva su propio interruptor. El botón del ojo oculta o muestra todas las superposiciones de esta pantalla y conserva su disposición. Capa de efectos es la última fila de Capas: su interruptor activa o desactiva el efecto de partículas, y al seleccionar la fila se abren sus opciones."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calques liste les superpositions de ce moniteur ; sélectionnez-en une pour la modifier, et Supprimer tout, en bas de la liste, efface les widgets, l’horloge et la musique, tandis que la couche d’effet garde son propre commutateur. Le bouton en forme d’œil masque ou affiche toutes les superpositions de ce moniteur et conserve leur disposition. Couche d’effet est la dernière ligne de Calques : son commutateur active ou désactive l’effet de particules, et sélectionner la ligne ouvre ses options."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「レイヤー」にはこのディスプレイのオーバーレイが一覧表示されます。選択すると編集でき、リスト下部の「すべて削除」はウィジェット、時計、音楽を消去し、エフェクトレイヤーは独自のスイッチのまま残ります。目のボタンでこのディスプレイのオーバーレイをすべて表示・非表示にでき、配置は保持されます。「エフェクトレイヤー」は「レイヤー」の最後の行です。スイッチでパーティクルエフェクトのオン／オフを切り替え、行を選択するとオプションが開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "레이어에는 이 디스플레이의 오버레이가 나열됩니다. 하나를 선택하면 편집할 수 있고, 목록 아래쪽의 모두 제거는 위젯, 시계, 음악을 지우며 효과 레이어는 자체 스위치를 그대로 유지합니다. 눈 버튼은 이 디스플레이의 모든 오버레이를 숨기거나 표시하며 배치는 유지합니다. 효과 레이어는 레이어 목록의 마지막 행입니다. 스위치로 파티클 효과를 켜거나 끄고, 행을 선택하면 옵션이 열립니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Camadas lista as sobreposições deste monitor; selecione uma para editá-la, e Remover Todos, no fim da lista, apaga os widgets, o relógio e a música, enquanto a Camada de Efeito mantém o próprio interruptor. O botão de olho oculta ou mostra todas as sobreposições deste monitor e mantém o layout. Camada de Efeito é a última linha de Camadas: o interruptor liga ou desliga o efeito de partículas, e selecionar a linha abre as opções."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“图层”列出此显示器的叠加层；选择其中一个即可编辑，列表底部的“全部移除”会清除小组件、时钟和音乐，效果层仍由自己的开关控制。眼睛按钮可隐藏或显示此显示器上的所有叠加层，并保留其布局。“效果层”是“图层”列表的最后一行：行上的开关可开启或关闭粒子效果，选择该行可打开其选项。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「圖層」列出此顯示器的疊加層；選擇其中一個即可編輯，列表底部的「全部移除」會清除小工具、時鐘和音樂，效果層仍由自己的開關控制。眼睛按鈕可隱藏或顯示此顯示器上的所有疊加層，並保留其配置。「效果層」是「圖層」列表的最後一列：列上的開關可開啟或關閉粒子效果，選擇該列可打開其選項。"
-          }
-        }
-      }
-    },
-    "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's widgets, clock and music while the effect layer keeps its own switch. Neither touches the wallpaper." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Auf andere Anzeigen kopieren“ fordert eine Bestätigung an und ersetzt dann die Überlagerungen auf jedem anderen angeschlossenen Monitor. Das rote Kreuz an einem ausgewählten Widget entfernt dieses Widget, und „Alle entfernen“ unter „Ebenen“ löscht Widgets, Uhr und Musik dieses Monitors, während die Effektschicht ihren eigenen Schalter behält. Beides lässt das Hintergrundbild unberührt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiar a otras pantallas pide confirmación y luego reemplaza las superposiciones de todas las demás pantallas conectadas. La cruz roja de un widget seleccionado lo quita, y Eliminar todo en Capas borra los widgets, el reloj y la música de esta pantalla, mientras que la capa de efectos conserva su propio interruptor. Ninguno de los dos afecta al fondo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copier vers d’autres écrans demande une confirmation, puis remplace les superpositions de tous les autres moniteurs connectés. La croix rouge d’un widget sélectionné supprime ce widget, et Supprimer tout dans Calques efface les widgets, l’horloge et la musique de ce moniteur, tandis que la couche d’effet garde son propre commutateur. Aucun des deux ne touche au fond d’écran."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「ほかのディスプレイにコピー」は確認のあと、接続中のほかのすべてのディスプレイのオーバーレイを置き換えます。選択したウィジェットの赤い × はそのウィジェットを削除し、「レイヤー」の「すべて削除」はこのディスプレイのウィジェット、時計、音楽を消去し、エフェクトレイヤーは独自のスイッチのまま残ります。どちらも壁紙には影響しません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 디스플레이로 복사는 확인 후 연결된 다른 모든 디스플레이의 오버레이를 교체합니다. 선택한 위젯의 빨간색 X는 해당 위젯을 제거하고, 레이어의 모두 제거는 이 디스플레이의 위젯, 시계, 음악을 지우며 효과 레이어는 자체 스위치를 그대로 유지합니다. 둘 다 배경화면에는 영향을 주지 않습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiar para Outros Displays pede confirmação e, em seguida, substitui as sobreposições em todos os outros monitores conectados. O X vermelho em um widget selecionado remove esse widget, e Remover Todos em Camadas apaga os widgets, o relógio e a música deste monitor, enquanto a Camada de Efeito mantém o próprio interruptor. Nenhum dos dois afeta o papel de parede."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“复制到其他显示器”会先请求确认，再替换其他所有已连接显示器上的叠加层。所选小组件上的红色叉号会移除该小组件，“图层”中的“全部移除”会清除此显示器的小组件、时钟和音乐，效果层仍由自己的开关控制。两者都不影响壁纸。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「複製到其他顯示器」會先要求確認，再取代其他所有已連接顯示器上的疊加層。所選小工具上的紅色叉號會移除該小工具，「圖層」中的「全部移除」會清除此顯示器的小工具、時鐘和音樂，效果層仍由自己的開關控制。兩者都不影響桌布。"
           }
         }
       }
