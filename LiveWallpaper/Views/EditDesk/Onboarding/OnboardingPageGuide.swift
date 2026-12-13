@@ -131,7 +131,7 @@ final class PageGuideSession {
 }
 
 enum PageGuideTarget: Hashable {
-    case navigation, page, status, inspector, playback, overlayCanvas, overlayAdd, settingsSidebar, display, shelfHandle, libraryTools, aerials, steamMenu, detailLayers, detailActions, detailShared, automationModes, automationFooter
+    case navigation, page, status, playback, overlayCanvas, overlayAdd, settingsSidebar, display, shelfHandle, libraryTools, aerials, steamMenu, detailLayers, detailActions, detailShared, automationModes, automationFooter
     case settingsItem(SettingsNavigation)
 }
 
@@ -281,7 +281,6 @@ enum PageGuideContext: CaseIterable {
             [
                 .init(.detailLayers, "Configuration and overlay layers", "The wallpaper button opens this display's configuration layer. The stacked-layers button opens its overlay editor. Display tabs switch the target; the back arrow returns to Overview."),
                 Self.playbackStep,
-                .init(.inspector, "Wallpaper properties", "The Settings button opens the right panel with this wallpaper's properties. Changes affect the selected display."),
                 .init(.detailActions, "Change, reload or clear", "Change Wallpaper selects another source. Reload restarts this display's content. Clear removes its wallpaper configuration without deleting the source file."),
                 .init(.detailShared, "Save, automate or share", "Wallpaper Automation switches this display by playlist, daily schedule or library shuffle. Bookmark marks the wallpaper; Scheme saves the display setup without copying source files. Apply to All Displays affects every connected display—check the target first."),
             ]
@@ -289,7 +288,6 @@ enum PageGuideContext: CaseIterable {
             [
                 Self.overlayLayerStep,
                 .init(.overlayAdd, "Add a widget", "Choose an item in Add Widget below. Click to add it, or drag it onto the canvas; select it to edit its appearance."),
-                .init(.overlayCanvas, "Arrange and configure", "Drag an object to move it. Select it and open Settings to adjust its appearance. The layer list shows or hides individual objects; Alignment Snapping helps position them."),
                 Self.overlayPreviewStep,
                 .init(.detailShared, "Copy or remove overlays", "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. Remove affects the selected overlay; Remove All affects this display's overlay objects. These controls are separate from Clear Wallpaper."),
             ]

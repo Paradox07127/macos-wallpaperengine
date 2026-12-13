@@ -74,9 +74,7 @@ struct LibraryModalHost: View {
                 // The seed has no fact rows, tags or sections, so the loaded ones are all insertions and only fade.
                 .animation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.stateChange), value: shownContent != nil)
             }
-            LibraryDragOverlay(
-                drag: drag, targets: drag.payload?.item.map { targets(for: $0) } ?? [], windowWidth: stage.stageSize.width
-            )
+            LibraryDragOverlay(drag: drag, targets: drag.payload?.item.map { targets(for: $0) } ?? [])
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(DesignTokens.Motion.modalPresentation(reduceMotion: reduceMotion), value: presentedItemID != nil)

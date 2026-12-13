@@ -14,7 +14,6 @@ final class LibraryDragController {
         let item: LibraryItem?
         let image: CGImage?
         let applyTo: @MainActor (CGDirectDisplayID) -> Void
-        let applyToAllDisplays: (@MainActor () -> Void)?
     }
 
     /// nil while no drag shows.
@@ -116,14 +115,13 @@ final class LibraryDragController {
 
 extension LibraryDragController.Payload {
     init(item: LibraryItem, image: CGImage?, actions: WallpaperModalActions) {
-        self.init(item: item, image: image, applyTo: actions.applyTo, applyToAllDisplays: actions.applyToAllDisplays)
+        self.init(item: item, image: image, applyTo: actions.applyTo)
     }
 }
 
 struct LibraryDragOverlay: View {
     let drag: LibraryDragController
     let targets: [ModalDisplayTarget]
-    let windowWidth: CGFloat
 
     @Environment(ScreenManager.self) private var screenManager: ScreenManager?
 

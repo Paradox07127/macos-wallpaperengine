@@ -216,10 +216,6 @@ final class OverlayEditorSession {
         didSet { interaction.renderScale = renderScale }
     }
 
-    var snapEnabled = true {
-        didSet { interaction.snapEnabled = snapEnabled }
-    }
-
     private(set) var preview = MonitorBoardPreview(mode: .snapshot)
     /// Widgets an edit took off the board, each with its index there; called before the debounced write.
     @ObservationIgnored var onWidgetsRemoved: (@MainActor ([(placement: MonitorWidgetPlacement, index: Int)]) -> Void)?
@@ -269,7 +265,7 @@ final class OverlayEditorSession {
     func detach() {
         endKeyboardMove()
         flushPendingEdits()
-        interaction.endDrag(bypassSnap: !snapEnabled)
+        interaction.endDrag(bypassSnap: false)
         endDrag()
         addDrop = nil
         addDropRejected = false
@@ -490,7 +486,7 @@ final class OverlayEditorSession {
         endKeyboardMove()
         guard isActive, let identity, let store else { return }
         // A live gesture blocks reloading the cleared board, and its end would write the old placements back.
-        interaction.endDrag(bypassSnap: !snapEnabled)
+        interaction.endDrag(bypassSnap: false)
         endDrag()
         addDrop = nil
         addDropRejected = false
@@ -528,7 +524,7 @@ final class OverlayEditorSession {
     /// Finish a live gesture before the stack chooses its newest command.
     func prepareForUndo() {
         endKeyboardMove()
-        interaction.endDrag(bypassSnap: !snapEnabled)
+        interaction.endDrag(bypassSnap: false)
         endDrag()
         flushPendingEdits()
         gestureGeneration += 1 // Reject callbacks from the pre-Undo pointer gesture.
@@ -638,7 +634,7 @@ final class OverlayEditorSession {
     private func place(_ selection: OverlaySelection, free: CGRect, bypassSnap: Bool) -> (rect: CGRect, snap: MonitorSnapResult) {
         var snap = OverlayGeometry.snap(freeRect: free, geometry: interaction.geometry,
                                         candidates: overlay.enabled ? interaction.items(excluding: nil) : [],
-                                        renderScale: renderScale, enabled: snapEnabled && !bypassSnap)
+                                        renderScale: renderScale, enabled: !bypassSnap)
         let origin: CGPoint
         if selection == .music {
             let inset = interaction.geometry.tileInset
@@ -709,7 +705,7 @@ final class OverlayEditorSession {
         switch item {
         case let .widget(kind):
             let drop = OverlayGeometry.widgetDrop(kind: kind, at: point, geometry: interaction.geometry, items: interaction.items(excluding: nil),
-                                                  renderScale: renderScale, snaps: snapEnabled && !bypassSnap)
+                                                  renderScale: renderScale, snaps: !bypassSnap)
             if let landing = drop.landing {
                 addDrop = .widget(kind, landing: CGRect(origin: landing, size: drop.footprint.size),
                                   guideX: drop.guideX, guideY: drop.guideY)

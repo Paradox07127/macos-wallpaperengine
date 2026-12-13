@@ -25,12 +25,10 @@ struct DetailActions {
     var selectDisplay: (CGDirectDisplayID) -> Void
     var saveAsScheme: () -> Void
     var applyToAll: () -> Void
-    var clearWallpaper: () -> Void
     /// The transport drives the desktop session, not the still hero.
     var playback: (StagePlaybackAction) -> Void
     var recapture: () -> Void
     var copyOverlays: () -> Void
-    var snapEnabled: Binding<Bool>
     var openAutomation: (() -> Void)?
     /// The Save as Scheme popover `saveAsScheme` opens, and its name draft, both kept by the host across displays.
     var schemeCapturePresented: Binding<Bool> = .constant(false)
@@ -162,7 +160,6 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
         if !isEmpty {
             WallpaperOptionsPanel(mode: $optionsPanel, bottomLimit: bottomLimit) { width in
                 inspector(width)
-                    .pageGuideTarget(.inspector)
             }
             .opacity(chromeVisible ? 1 : 0)
         }

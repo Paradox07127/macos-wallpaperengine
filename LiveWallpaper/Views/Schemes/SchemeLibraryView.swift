@@ -316,8 +316,7 @@ struct SchemeTile: View {
                 if let screen = screens.first(where: { $0.id == id }) {
                     onApply(screen)
                 }
-            },
-            applyToAllDisplays: nil
+            }
         )
     }
 

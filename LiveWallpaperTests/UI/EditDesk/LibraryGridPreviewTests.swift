@@ -138,8 +138,6 @@ private struct GridPreviewScenes {
 private final class GridPreviewHost {
     static let size = CGSize(width: 1280, height: 820)
     static let midWindow = CGPoint(x: 640, y: 420)
-    /// The strip's thumbnails are centred in its panel under the window's top.
-    static let stripRow = FloatLayerGeometry.panelTop + FloatLayerGeometry.panelHeight / 2
 
     struct Tile {
         let id: String
@@ -351,12 +349,6 @@ private final class GridPreviewHost {
     /// `point` shows a frame past the GIF's first within `seconds`.
     func plays(at point: CGPoint, within seconds: Double = 2) async -> Bool {
         await settle(seconds: seconds) { (try? hue(at: point))?.isPastPoster == true }
-    }
-
-    /// The display's red cover sits on the strip's row.
-    var stripShows: Bool {
-        guard let image = try? render() else { return false }
-        return !image.runs(inRow: Self.stripRow) { $0.isRed }.filter { $0.width >= 40 }.isEmpty
     }
 
     /// The stage stays locked while the detail is open.

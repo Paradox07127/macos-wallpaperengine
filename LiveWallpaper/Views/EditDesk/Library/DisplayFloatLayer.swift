@@ -5,9 +5,6 @@ import SwiftUI
 
 /// Pure float-layer geometry and wording — kept static so tests drive it without a window.
 enum FloatLayerGeometry {
-    static let panelTop: CGFloat = 14
-    static let panelHeight: CGFloat = 104
-
     static let panelWidthShare: CGFloat = 0.85
     static let panelHeightShare: CGFloat = 0.65
     static let panelInset = DesignTokens.EditDesk.Spacing.gutter

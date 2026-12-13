@@ -94,8 +94,8 @@ struct TitleBarStripHitTests {
             section: .constant(.wallpaper),
             heroVisible: true,
             actions: DetailActions(
-                back: {}, selectDisplay: { _ in }, saveAsScheme: {}, applyToAll: {}, clearWallpaper: {},
-                playback: { _ in }, recapture: {}, copyOverlays: {}, snapEnabled: .constant(false)
+                back: {}, selectDisplay: { _ in }, saveAsScheme: {}, applyToAll: {},
+                playback: { _ in }, recapture: {}, copyOverlays: {}
             ),
             hud: { EmptyView() },
             inspector: { _ in

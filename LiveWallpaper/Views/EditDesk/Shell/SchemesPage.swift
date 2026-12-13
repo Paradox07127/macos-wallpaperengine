@@ -41,7 +41,7 @@ struct SchemesPage: View {
                 value: details.presented != nil
             )
             ZStack(alignment: .top) {
-                LibraryDragOverlay(drag: drag, targets: dragTargets, windowWidth: stageSize.width)
+                LibraryDragOverlay(drag: drag, targets: dragTargets)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }

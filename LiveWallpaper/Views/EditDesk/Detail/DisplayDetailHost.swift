@@ -801,7 +801,6 @@ struct DisplayDetailHost: View {
             selectDisplay: { router.showDetail($0) },
             saveAsScheme: { showSchemeCapture = true },
             applyToAll: { requestApplyToAll(from: screen) },
-            clearWallpaper: { requestClearWallpaper(for: screen) },
             playback: { action in
                 switch action {
                 case .toggle:
@@ -814,7 +813,6 @@ struct DisplayDetailHost: View {
             },
             recapture: { refreshCover(screen.id) },
             copyOverlays: { requestOverlayCopy(.all) },
-            snapEnabled: Binding(get: { overlaySession?.snapEnabled ?? true }, set: { overlaySession?.snapEnabled = $0 }),
             openAutomation: featureCatalog.isEnabled(.playlists) ? { showAutomation = true } : nil,
             schemeCapturePresented: $showSchemeCapture,
             schemeNameDraft: $schemeNameDraft,

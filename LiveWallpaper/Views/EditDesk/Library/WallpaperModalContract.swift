@@ -409,12 +409,6 @@ enum ModalDragPhase: Equatable {
     case cancelled
 }
 
-/// What a modal drag is over when it is released.
-enum ModalDropTarget: Equatable {
-    case display(CGDirectDisplayID)
-    case allDisplays
-}
-
 /// Where a float-layer thumbnail sits, in `EditDeskCoordinateSpace.name`, reported through
 /// `onGeometryChange` so the host can hit-test a modal drag without either view knowing the other.
 struct FloatTargetFrame: Equatable {
