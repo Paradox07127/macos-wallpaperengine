@@ -479,7 +479,12 @@ struct CPUWidgetView: View {
 
     @ViewBuilder
     private func thermalPill(scale: Design.TypeScale) -> some View {
-        let state = system?.thermalState ?? "nominal"
+        let label: LocalizedStringKey = switch system?.thermalState {
+        case "fair": "Thermal Fair"
+        case "serious": "Thermal Serious"
+        case "critical": "Thermal Critical"
+        default: "Thermal Nominal"
+        }
         HStack(spacing: scale.label * 0.45) {
             Circle().fill(Design.signalAmber)
                 .frame(width: scale.label * 0.5, height: scale.label * 0.5)
@@ -489,7 +494,7 @@ struct CPUWidgetView: View {
                 .font(Design.labelFont(size: scale.label * 0.92))
                 .tracking(Design.labelTracking(size: scale.label))
                 .foregroundStyle(Design.inkFaint)
-            Text(verbatim: state.capitalized)
+            Text(label)
                 .font(Design.subFont(size: scale.label))
                 .foregroundStyle(Design.inkPrimary)
         }

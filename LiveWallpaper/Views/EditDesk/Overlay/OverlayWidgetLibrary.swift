@@ -181,7 +181,7 @@ struct OverlayWidgetLibrary: View {
                 if let size {
                     Text(WidgetSettingsPopover.sizeLabel(size))
                         .font(DesignTokens.Typography.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(DesignTokens.EditDesk.Colors.textSecondary)
                 }
             }
             .contentShape(Rectangle())

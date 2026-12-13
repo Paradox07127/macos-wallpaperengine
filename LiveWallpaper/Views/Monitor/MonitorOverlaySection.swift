@@ -21,8 +21,6 @@ struct MonitorOverlaySection: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
                 layerRow
-                Divider()
-                MonitorPreviewModeRow()
             }
         }
         .groupBoxStyle(ContainerGroupBoxStyle())
@@ -64,29 +62,6 @@ struct OverlayLevelRow: View {
             .disabled(!isEnabled)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(a11yLabel)
-        }
-    }
-}
-
-/// Controls preview contents without changing the desktop overlay.
-struct MonitorPreviewModeRow: View {
-    @AppStorage(MonitorBoardPreviewMode.defaultsKey, store: .appScoped()) private var mode: MonitorBoardPreviewMode = .snapshot
-
-    var body: some View {
-        SettingRow(
-            icon: "rectangle.on.rectangle.angled",
-            iconColor: .purple,
-            title: "Preview Contents"
-        ) {
-            Picker("", selection: $mode) {
-                ForEach(MonitorBoardPreviewMode.allCases, id: \.self) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityLabel(Text("Preview Contents"))
         }
     }
 }
