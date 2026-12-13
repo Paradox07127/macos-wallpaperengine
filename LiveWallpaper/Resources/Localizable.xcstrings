@@ -451,13 +451,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "方案可恢复单台显示器的壁纸、播放设置和叠加层。点击方案查看详情并在底部选择显示器，或将其卡片拖到某台显示器上。在“筛选”中开启“书签”后，已添加书签的壁纸会显示在壁纸库中。"
+            "value" : "方案可恢复单台显示器的壁纸、播放设置和叠加层。点按方案查看详情并在底部选择显示器，或将其卡片拖到某台显示器上。在“筛选”中开启“书签”后，已添加书签的壁纸会显示在壁纸库中。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "方案可還原單台顯示器的桌布、播放設定和疊加層。點按方案查看詳細資訊並在底部選擇顯示器，或將其卡片拖到某台顯示器上。在「篩選」中開啟「書籤」後，已加入書籤的桌布會顯示在桌布庫中。"
+            "value" : "方案可還原單台顯示器的桌布、播放設定和疊加層。按一下方案查看詳細資訊並在底部選擇顯示器，或將其卡片拖到某台顯示器上。在「篩選」中開啟「書籤」後，已加入書籤的桌布會顯示在桌布庫中。"
           }
         }
       }
@@ -509,13 +509,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "壁纸加载失败时会重试一次，再次失败后标记为“已跳过”。在“列表”中，点击其“已跳过”标记可将其重新纳入；在“随机播放”中，从底部控制条选择“不播放与已跳过”，再选择“重新启用”。锁屏或显示器睡眠期间，自动切换会暂停，且不会补播错过的切换。"
+            "value" : "壁纸加载失败时会重试一次，再次失败后标记为“已跳过”。在“列表”中，点按其“已跳过”标记可将其重新纳入；在“随机播放”中，从底部控制条选择“不播放与已跳过”，再选择“重新启用”。锁屏或显示器睡眠期间，自动切换会暂停，且不会补播错过的切换。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "桌布載入失敗時會重試一次，再次失敗後標記為「已略過」。在「列表」中，點按其「已略過」標記可將其重新納入；在「隨機播放」中，從底部控制列選擇「不播放與已略過」，再選擇「重新啟用」。鎖定螢幕或顯示器睡眠期間，自動切換會暫停，且不會補播錯過的切換。"
+            "value" : "桌布載入失敗時會重試一次，再次失敗後標記為「已略過」。在「列表」中，按一下其「已略過」標記可將其重新納入；在「隨機播放」中，從底部控制列選擇「不播放與已略過」，再選擇「重新啟用」。鎖定螢幕或顯示器睡眠期間，自動切換會暫停，且不會補播錯過的切換。"
           }
         }
       }
@@ -625,13 +625,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "底部的“添加叠加层”会打开小组件目录，也可以向上拖动把手打开。在左侧选择类型，然后点击某个尺寸添加，或将其拖到画布上。"
+            "value" : "底部的“添加叠加层”会打开小组件目录，也可以向上拖动把手打开。在左侧选择类型，然后点按某个尺寸添加，或将其拖到画布上。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "底部的「加入疊加層」會開啟小工具目錄，也可以向上拖移把手開啟。在左側選擇類型，然後點按某個尺寸加入，或將其拖到畫布上。"
+            "value" : "底部的「加入疊加層」會開啟小工具目錄，也可以向上拖移把手開啟。在左側選擇類型，然後按一下某個尺寸加入，或將其拖到畫布上。"
           }
         }
       }
@@ -1389,13 +1389,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击显示器可打开其“壁纸”和“叠加层”页面。将文件拖到某台显示器上只会应用到该显示器。将指针移到显示器上可暂停或继续播放；播放列表运行时，该处还会出现“上一张”和“下一张”，菜单栏中也提供这两项。右键菜单可重新加载或重命名显示器、将其壁纸应用到其他显示器，或清除壁纸。"
+            "value" : "点按显示器可打开其“壁纸”和“叠加层”页面。将文件拖到某台显示器上只会应用到该显示器。将指针移到显示器上可暂停或继续播放；播放列表运行时，该处还会出现“上一张”和“下一张”，菜单栏中也提供这两项。右键菜单可重新加载或重命名显示器、将其壁纸应用到其他显示器，或清除壁纸。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按顯示器可開啟其「桌布」和「疊加層」頁面。將檔案拖到某台顯示器上只會套用至該顯示器。將指標移到顯示器上可暫停或繼續播放；播放列表執行時，該處還會出現「上一張」和「下一張」，選單列中也提供這兩項。右鍵選單可重新載入或重新命名顯示器、將其桌布套用到其他顯示器，或清除桌布。"
+            "value" : "按一下顯示器可開啟其「桌布」和「疊加層」頁面。將檔案拖到某台顯示器上只會套用至該顯示器。將指標移到顯示器上可暫停或繼續播放；播放列表執行時，該處還會出現「上一張」和「下一張」，選單列中也提供這兩項。右鍵選單可重新載入或重新命名顯示器、將其桌布套用到其他顯示器，或清除桌布。"
           }
         }
       }
@@ -1447,13 +1447,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击搜索结果打开详情，下载后选择显示器，并留意其中的设置或兼容性提示。Steam 菜单旁的箭头按钮会列出进行中和失败的下载。已下载的项目会出现在壁纸库中。"
+            "value" : "点按搜索结果打开详情，下载后选择显示器，并留意其中的设置或兼容性提示。Steam 菜单旁的箭头按钮会列出进行中和失败的下载。已下载的项目会出现在壁纸库中。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按搜尋結果開啟詳細資訊，下載後選擇顯示器，並留意其中的設定或相容性提示。Steam 選單旁的箭頭按鈕會列出進行中和失敗的下載。已下載的項目會出現在桌布庫中。"
+            "value" : "按一下搜尋結果開啟詳細資訊，下載後選擇顯示器，並留意其中的設定或相容性提示。Steam 選單旁的箭頭按鈕會列出進行中和失敗的下載。已下載的項目會出現在桌布庫中。"
           }
         }
       }
@@ -1505,13 +1505,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击壁纸查看详情并选择显示器，或将其拖到窗口中部出现的某台显示器上。“添加书签”会将其标记到“书签”筛选中；方案还会保存显示器的设置和叠加层。原始文件仍保留在原位置。"
+            "value" : "点按壁纸查看详情并选择显示器，或将其拖到窗口中部出现的某台显示器上。“添加书签”会将其标记到“书签”筛选中；方案还会保存显示器的设置和叠加层。原始文件仍保留在原位置。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按桌布查看詳細資訊並選擇顯示器，或將其拖到視窗中央出現的某台顯示器上。「加入書籤」會將其標記到「書籤」篩選中；方案還會儲存顯示器的設定和疊加層。原始檔案仍保留在原位置。"
+            "value" : "按一下桌布查看詳細資訊並選擇顯示器，或將其拖到視窗中央出現的某台顯示器上。「加入書籤」會將其標記到「書籤」篩選中；方案還會儲存顯示器的設定和疊加層。原始檔案仍保留在原位置。"
           }
         }
       }
@@ -1563,13 +1563,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击画布上的小组件，会在其旁边的面板中打开设置；拖动面板标题可移动面板，点击小组件上的红色叉号可将其移除。拖动小组件可移动位置，拖动时按住 Command 键可不吸附对齐。"
+            "value" : "点按画布上的小组件，会在其旁边的面板中打开设置；拖动面板标题可移动面板，点按小组件上的红色叉号可将其移除。拖动小组件可移动位置，拖动时按住 Command 键可不吸附对齐。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按畫布上的小工具，會在其旁邊的面板中開啟設定；拖移面板標題可移動面板，點按小工具上的紅色叉號可將其移除。拖移小工具可移動位置，拖移時按住 Command 鍵可不對齊吸附。"
+            "value" : "按一下畫布上的小工具，會在其旁邊的面板中開啟設定；拖移面板標題可移動面板，按一下小工具上的紅色叉號可將其移除。拖移小工具可移動位置，拖移時按住 Command 鍵可不對齊吸附。"
           }
         }
       }
@@ -1623,13 +1623,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "轻点以折叠"
+            "value" : "点按以折叠"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點一下以收合"
+            "value" : "按一下以收合"
           }
         }
       }
@@ -1683,13 +1683,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "轻点以展开"
+            "value" : "点按以展开"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點一下以展開"
+            "value" : "按一下以展開"
           }
         }
       }
@@ -1741,13 +1741,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击底部“壁纸库”或向上滚动可展开壁纸架，继续向上可进入完整壁纸库。壁纸架仅显示封面；搜索、筛选和排序位于完整壁纸库中。"
+            "value" : "点按底部“壁纸库”或向上滚动可展开壁纸架，继续向上可进入完整壁纸库。壁纸架仅显示封面；搜索、筛选和排序位于完整壁纸库中。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按底部「桌布庫」或向上捲動可展開桌布架，繼續向上可進入完整桌布庫。桌布架僅顯示封面；搜尋、篩選和排序位於完整桌布庫中。"
+            "value" : "按一下底部「桌布庫」或向上捲動可展開桌布架，繼續向上可進入完整桌布庫。桌布架僅顯示封面；搜尋、篩選和排序位於完整桌布庫中。"
           }
         }
       }
@@ -3038,7 +3038,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "双击进入编辑，然后从目录添加小组件"
+            "value" : "连按两下进入编辑，然后从目录添加小组件"
           }
         },
         "zh-Hant" : {
@@ -3461,66 +3461,6 @@
         }
       }
     },
-    "Get Wallpaper Engine Assets" : {
-      "comment" : "Button on the scene page that opens Workshop settings to download or link the engine assets.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wallpaper Engine-Assets laden"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Get Wallpaper Engine Assets"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obtener recursos de Wallpaper Engine"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obtenir les ressources Wallpaper Engine"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wallpaper Engine アセットを入手"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wallpaper Engine 에셋 받기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obter recursos do Wallpaper Engine"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "获取 Wallpaper Engine 共享资源"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取得 Wallpaper Engine 共用資源"
-          }
-        }
-      }
-    },
     "Hide items already in your library" : {
       "localizations" : {
         "de" : {
@@ -3905,13 +3845,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在“列表”中，可拖动唱片调整顺序，点击“+”卡片添加更多，并从唱片的菜单中选择“在此显示器上试播”来试播；底部的控制条可设置间隔、“对齐钟点”“自动播放”“循环”和“随机播放”。在“计划”中，选择时段可设置其壁纸和时间，拖动圆弧两端调整，或双击空白时段添加新时段；“未安排的时段”覆盖一天中的其余时间。在“随机播放”中，点击牌堆可抽取下一张壁纸；设为不播放的壁纸不会被抽到。"
+            "value" : "在“列表”中，可拖动唱片调整顺序，点按“+”卡片添加更多，并从唱片的菜单中选择“在此显示器上试播”来试播；底部的控制条可设置间隔、“对齐钟点”“自动播放”“循环”和“随机播放”。在“计划”中，选择时段可设置其壁纸和时间，拖动圆弧两端调整，或连按两下空白时段添加新时段；“未安排的时段”覆盖一天中的其余时间。在“随机播放”中，点按牌堆可抽取下一张壁纸；设为不播放的壁纸不会被抽到。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在「列表」中，可拖移唱片調整順序，點按「+」卡片加入更多，並從唱片的選單中選擇「在此顯示器上試播」來試播；底部的控制列可設定間隔、「對齊鐘點」「自動播放」「循環」和「隨機播放」。在「排程」中，選擇時段可設定其桌布和時間，拖移圓弧兩端調整，或連按兩下空白時段加入新時段；「未排程的時段」涵蓋一天中的其餘時間。在「隨機播放」中，點按牌堆可抽取下一張桌布；設為不播放的桌布不會被抽到。"
+            "value" : "在「列表」中，可拖移唱片調整順序，按一下「+」卡片加入更多，並從唱片的選單中選擇「在此顯示器上試播」來試播；底部的控制列可設定間隔、「對齊鐘點」「自動播放」「循環」和「隨機播放」。在「排程」中，選擇時段可設定其桌布和時間，拖移圓弧兩端調整，或按兩下空白時段加入新時段；「未排程的時段」涵蓋一天中的其餘時間。在「隨機播放」中，按一下牌堆可抽取下一張桌布；設為不播放的桌布不會被抽到。"
           }
         }
       }
@@ -4079,13 +4019,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保留这些显示设置？"
+            "value" : "要保留这些显示设置吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保留這些顯示設定？"
+            "value" : "要保留這些顯示設定嗎？"
           }
         }
       }
@@ -6186,7 +6126,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "场景中的按钮接收点击，此显示器桌面的其他位置照常使用。关闭后，场景不再接收任何点击。"
+            "value" : "场景中的按钮接收点按，此显示器桌面的其他位置照常使用。关闭后，场景不再接收任何点按。"
           }
         },
         "zh-Hant" : {
@@ -7155,7 +7095,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "预览底部的控制条可调节缩放、音频和帧率，可用控件随壁纸类型而变化。“帧率”限制渲染频率，不改变播放速度。网页壁纸的“交互”会将桌面点击发送给网页，关闭后可使用桌面图标。"
+            "value" : "预览底部的控制条可调节缩放、音频和帧率，可用控件随壁纸类型而变化。“帧率”限制渲染频率，不改变播放速度。网页壁纸的“交互”会将桌面点按发送给网页，关闭后可使用桌面图标。"
           }
         },
         "zh-Hant" : {
@@ -7213,7 +7153,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "预览底部的控制条可调节缩放、音频和帧率，可用控件随壁纸类型而变化。“帧率”限制渲染频率，不改变播放速度。网页壁纸的“交互”会将桌面点击发送给网页，关闭后可使用桌面图标。场景按钮只接收自身区域内的点击。"
+            "value" : "预览底部的控制条可调节缩放、音频和帧率，可用控件随壁纸类型而变化。“帧率”限制渲染频率，不改变播放速度。网页壁纸的“交互”会将桌面点按发送给网页，关闭后可使用桌面图标。场景按钮只接收自身区域内的点按。"
           }
         },
         "zh-Hant" : {
@@ -7856,7 +7796,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "切换应用是否在 Dock 和 Command-Tab 切换器中显示"
+            "value" : "切换 App 是否在 Dock 和 Command-Tab 切换器中显示"
           }
         },
         "zh-Hant" : {
@@ -15058,13 +14998,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”将熄灭。如需重新打开，请点击壁纸架上呈灰色的该显示器。"
+            "value" : "“%@”将熄灭。如需重新打开，请点按壁纸架上呈灰色的该显示器。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」將熄滅。如需重新開啟，請點按桌布架上呈灰色的該顯示器。"
+            "value" : "「%@」將熄滅。如需重新開啟，請按一下桌布架上呈灰色的該顯示器。"
           }
         }
       }
@@ -18064,7 +18004,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关于页面显示应用版本、支持链接和欢迎导览，你可随时在此重新开始导览。"
+            "value" : "关于页面显示 App 版本、支持链接和欢迎导览，你可随时在此重新开始导览。"
           }
         },
         "zh-Hant" : {
@@ -19093,7 +19033,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新增應用程式"
+            "value" : "新增 App"
           }
         }
       }
@@ -19151,7 +19091,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加入應用程式"
+            "value" : "加入 App"
           }
         }
       }
@@ -22757,7 +22697,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "应用"
+            "value" : "App"
           }
         },
         "zh-Hant" : {
@@ -22863,7 +22803,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "应用偏好设置"
+            "value" : "App 偏好设置"
           }
         },
         "zh-Hant" : {
@@ -22916,7 +22856,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "由 macOS 保存的应用偏好设置与文件夹访问书签。"
+            "value" : "由 macOS 保存的 App 偏好设置与文件夹访问书签。"
           }
         },
         "zh-Hant" : {
@@ -22969,7 +22909,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "由应用管理的凭据文件。macOS 钥匙串中的凭据受到保护，无法单独测量其磁盘容量。"
+            "value" : "由 App 管理的凭据文件。macOS 钥匙串中的凭据受到保护，无法单独测量其磁盘容量。"
           }
         },
         "zh-Hant" : {
@@ -23259,7 +23199,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "应用暂停规则"
+            "value" : "App 暂停规则"
           }
         },
         "zh-Hant" : {
@@ -24081,7 +24021,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将此壁纸应用到所有其他显示器？"
+            "value" : "要将此壁纸应用到所有其他显示器吗？"
           }
         },
         "zh-Hant" : {
@@ -28552,13 +28492,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击前模糊成人内容缩略图"
+            "value" : "点按前模糊成人内容缩略图"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按前模糊成人內容縮圖"
+            "value" : "按一下前模糊成人內容縮圖"
           }
         }
       }
@@ -28968,13 +28908,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已添加书签——点击重命名或移除"
+            "value" : "已添加书签——点按重命名或移除"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已加入書籤——點擊重新命名或移除"
+            "value" : "已加入書籤——按一下以重新命名或移除"
           }
         }
       }
@@ -34326,13 +34266,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "清除所有存储缓存？"
+            "value" : "要清除所有存储缓存吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "清除所有儲存快取？"
+            "value" : "要清除所有儲存快取嗎？"
           }
         }
       }
@@ -34440,7 +34380,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "清除当前壁纸吗？"
+            "value" : "要清除当前壁纸吗？"
           }
         },
         "zh-Hant" : {
@@ -34845,13 +34785,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "清除此缓存？"
+            "value" : "要清除此缓存吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "清除此快取？"
+            "value" : "要清除此快取嗎？"
           }
         }
       }
@@ -34905,13 +34845,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "清除此快捷键？"
+            "value" : "要清除此快捷键吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "清除此快速鍵？"
+            "value" : "要清除此快速鍵嗎？"
           }
         }
       }
@@ -35091,7 +35031,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按模糊縮圖可顯示內容。"
+            "value" : "按一下模糊縮圖可顯示內容。"
           }
         }
       }
@@ -35149,7 +35089,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按唱片可選取，拖移可調整播放順序。"
+            "value" : "按一下唱片可選取，拖移可調整播放順序。"
           }
         }
       }
@@ -35207,7 +35147,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按時段可選取，再拖移兩端調整時間。在圓環的空白時段按兩下可加入時段。"
+            "value" : "按一下時段可選取，再拖移兩端調整時間。在圓環的空白時段按兩下可加入時段。"
           }
         }
       }
@@ -35265,7 +35205,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按牌堆可抽出下一張桌布。"
+            "value" : "按一下牌堆可抽出下一張桌布。"
           }
         }
       }
@@ -35318,13 +35258,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击创意工坊壁纸上的爱心，即可将其收藏在此处。"
+            "value" : "点按创意工坊壁纸上的爱心，即可将其收藏在此处。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點擊工作坊桌布上的愛心，即可將其收藏在此處。"
+            "value" : "按一下工作坊桌布上的愛心，即可將其收藏在此處。"
           }
         }
       }
@@ -35376,7 +35316,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击录制新的键盘快捷键"
+            "value" : "点按录制新的键盘快捷键"
           }
         },
         "zh-Hant" : {
@@ -35429,13 +35369,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击以显示"
+            "value" : "点按以显示"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按以顯示"
+            "value" : "按一下以顯示"
           }
         }
       }
@@ -35481,13 +35421,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击显示/隐藏 · 按住 Option 点击仅显示此项"
+            "value" : "点按显示/隐藏 · 按住 Option 键点按仅显示此项"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按顯示/隱藏 · 按住 Option 點按僅顯示此項"
+            "value" : "按一下顯示/隱藏 · 按住 Option 鍵按一下僅顯示此項"
           }
         }
       }
@@ -35594,13 +35534,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击"
+            "value" : "点按"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點擊"
+            "value" : "點按"
           }
         }
       }
@@ -35652,7 +35592,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击和滚动将由网页接收，此显示器上的桌面图标和桌面右键菜单将无法使用。关闭“交互”可恢复桌面点击。"
+            "value" : "点按和滚动将由网页接收，此显示器上的桌面图标和桌面右键菜单将无法使用。关闭“交互”可恢复桌面点按。"
           }
         },
         "zh-Hant" : {
@@ -37460,7 +37400,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将此账户连接到 Loomscreen 一次。下载登录会话会与 Steam 应用分开保存。"
+            "value" : "将此账户连接到 Loomscreen 一次。下载登录会话会与 Steam App 分开保存。"
           }
         },
         "zh-Hant" : {
@@ -39457,7 +39397,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "是否将叠加层复制到其他显示器？"
+            "value" : "要将叠加层复制到其他显示器吗？"
           }
         },
         "zh-Hant" : {
@@ -45355,13 +45295,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除残留的测试文件？"
+            "value" : "要删除残留的测试文件吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "刪除殘留的測試檔案？"
+            "value" : "要刪除殘留的測試檔案嗎？"
           }
         }
       }
@@ -45534,7 +45474,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除此方案吗？"
+            "value" : "要删除此方案吗？"
           }
         },
         "zh-Hant" : {
@@ -45586,13 +45526,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除此壁纸？"
+            "value" : "要删除此壁纸吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "刪除此桌布？"
+            "value" : "要刪除此桌布嗎？"
           }
         }
       }
@@ -46998,13 +46938,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "放弃此列表？"
+            "value" : "要放弃此列表吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "放棄此列表？"
+            "value" : "要放棄此列表嗎？"
           }
         }
       }
@@ -47175,13 +47115,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "断开 Apple 航拍库？"
+            "value" : "要断开 Apple 航拍库吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中斷 Apple 空照圖庫？"
+            "value" : "要中斷 Apple 空照圖庫嗎？"
           }
         }
       }
@@ -50575,7 +50515,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拖动移动 · 捏合缩放 · 旋转手势旋转 · 双击重置"
+            "value" : "拖动移动 · 捏合缩放 · 旋转手势旋转 · 连按两下重置"
           }
         },
         "zh-Hant" : {
@@ -51573,7 +51513,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "編輯應用程式例外"
+            "value" : "編輯 App 例外"
           }
         }
       }
@@ -51862,7 +51802,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "特效随指针移动，不拦截桌面点击。"
+            "value" : "特效随指针移动，不拦截桌面点按。"
           }
         },
         "zh-Hant" : {
@@ -52328,13 +52268,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "启用壁纸交互？"
+            "value" : "要启用壁纸交互吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "啟用桌布互動？"
+            "value" : "要啟用桌布互動嗎？"
           }
         }
       }
@@ -52448,13 +52388,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "启用壁纸；关闭后应用仍会运行。"
+            "value" : "启用壁纸；关闭后 App 仍会运行。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "啟用桌布；關閉後應用程式仍會執行。"
+            "value" : "啟用桌布；關閉後 App 仍會執行。"
           }
         }
       }
@@ -57976,13 +57916,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "连续两次加载失败。点击重新启用此壁纸。"
+            "value" : "连续两次加载失败。点按重新启用此壁纸。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "連續兩次載入失敗。點按重新啟用此桌布。"
+            "value" : "連續兩次載入失敗。按一下重新啟用此桌布。"
           }
         }
       }
@@ -58561,7 +58501,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文件或应用"
+            "value" : "文件或 App"
           }
         },
         "zh-Hant" : {
@@ -61905,6 +61845,66 @@
         }
       }
     },
+    "Get Assets" : {
+      "comment" : "Button on the scene page that opens Workshop settings to download or link the engine assets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ressourcen laden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get Assets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtener recursos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtenir des ressources"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アセットを入手"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리소스 받기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obter Recursos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "获取共享资源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取得共用資源"
+          }
+        }
+      }
+    },
     "Get Started" : {
       "localizations" : {
         "de" : {
@@ -64493,7 +64493,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "导入配置？"
+            "value" : "要导入配置吗？"
           }
         },
         "zh-Hant" : {
@@ -65855,13 +65855,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "检查的应用"
+            "value" : "检查的 App"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "檢查的應用程式"
+            "value" : "檢查的 App"
           }
         }
       }
@@ -73161,7 +73161,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loomscreen 的下载登录会话不可用。请重新连接此账户；Steam 应用的登录状态独立管理。"
+            "value" : "Loomscreen 的下载登录会话不可用。请重新连接此账户；Steam App 的登录状态独立管理。"
           }
         },
         "zh-Hant" : {
@@ -73933,7 +73933,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 找不到应用服务"
+            "value" : "macOS 找不到 App 服务"
           }
         },
         "zh-Hant" : {
@@ -85967,7 +85967,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅可见的小组件接收点击，空白区域的点击将穿透至下方。"
+            "value" : "仅可见的小组件接收点按，空白区域的点按将穿透至下方。"
           }
         },
         "zh-Hant" : {
@@ -87736,13 +87736,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可选：点击“获取密钥”，登录 Steam 官方网站并按其指引操作。将自己的 32 位密钥粘贴到下方，等待验证后保存。如果账户无法创建密钥，可以跳过；SteamCMD 下载无需此密钥。"
+            "value" : "可选：点按“获取密钥”，登录 Steam 官方网站并按其指引操作。将自己的 32 位密钥粘贴到下方，等待验证后保存。如果账户无法创建密钥，可以跳过；SteamCMD 下载无需此密钥。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選填：點選「取得金鑰」，登入 Steam 官方網站並依照指引操作。將自己的 32 字元金鑰貼到下方，等待驗證後儲存。如果帳號無法建立金鑰，可以略過；SteamCMD 下載不需要此金鑰。"
+            "value" : "選填：按一下「取得金鑰」，登入 Steam 官方網站並依照指引操作。將自己的 32 字元金鑰貼到下方，等待驗證後儲存。如果帳號無法建立金鑰，可以略過；SteamCMD 下載不需要此金鑰。"
           }
         }
       }
@@ -88146,7 +88146,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其他应用支持文件"
+            "value" : "其他 App 支持文件"
           }
         },
         "zh-Hant" : {
@@ -89062,13 +89062,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "覆盖此已保存的方案？"
+            "value" : "要覆盖此已保存的方案吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "覆蓋此已儲存的方案？"
+            "value" : "要覆蓋此已儲存的方案嗎？"
           }
         }
       }
@@ -89286,7 +89286,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 需要一次性授权才能读取 Apple 的壁纸文件夹。点击“授予访问权限”即可，无需选择任何特定文件。"
+            "value" : "macOS 需要一次性授权才能读取 Apple 的壁纸文件夹。点按“授予访问权限”即可，无需选择任何特定文件。"
           }
         },
         "zh-Hant" : {
@@ -90753,7 +90753,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "因应用暂停规则暂停"
+            "value" : "因 App 暂停规则暂停"
           }
         },
         "zh-Hant" : {
@@ -90873,7 +90873,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全屏应用时已暂停"
+            "value" : "全屏 App 时已暂停"
           }
         },
         "zh-Hant" : {
@@ -91112,7 +91112,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已暂停：有应用窗口可见"
+            "value" : "已暂停：有 App 窗口可见"
           }
         },
         "zh-Hant" : {
@@ -95333,7 +95333,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用于保持账户连接的受保护 Steam 登录资料，由应用自动管理。"
+            "value" : "用于保持账户连接的受保护 Steam 登录资料，由 App 自动管理。"
           }
         },
         "zh-Hant" : {
@@ -97305,7 +97305,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接收指针移动和点击。"
+            "value" : "接收指针移动和点按。"
           }
         },
         "zh-Hant" : {
@@ -100101,13 +100101,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除已保存的 Steam 会话？"
+            "value" : "要移除已保存的 Steam 会话吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除已儲存的 Steam 工作階段？"
+            "value" : "要移除已儲存的 Steam 工作階段嗎？"
           }
         }
       }
@@ -100821,13 +100821,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除此账户在 Loomscreen 中的下载会话。再次下载前需重新连接；不影响 Steam 应用的登录状态。"
+            "value" : "移除此账户在 Loomscreen 中的下载会话。再次下载前需重新连接；不影响 Steam App 的登录状态。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除此帳號在 Loomscreen 中的下載工作階段。再次下載前需重新連線；不影響 Steam 應用程式的登入狀態。"
+            "value" : "移除此帳號在 Loomscreen 中的下載工作階段。再次下載前需重新連線；不影響 Steam App 的登入狀態。"
           }
         }
       }
@@ -101705,13 +101705,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "替换壁纸库中的副本？"
+            "value" : "要替换壁纸库中的副本吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取代桌布庫中的副本？"
+            "value" : "要取代桌布庫中的副本嗎？"
           }
         }
       }
@@ -101765,13 +101765,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "替换此显示器的全部设置？"
+            "value" : "要替换此显示器的全部设置吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取代此顯示器的全部設定？"
+            "value" : "要取代此顯示器的全部設定嗎？"
           }
         }
       }
@@ -102653,7 +102653,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重置所有设置？"
+            "value" : "要重置所有设置吗？"
           }
         },
         "zh-Hant" : {
@@ -103365,13 +103365,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重置此显示器的设置？"
+            "value" : "要重置此显示器的设置吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重設此顯示器的設定？"
+            "value" : "要重設此顯示器的設定嗎？"
           }
         }
       }
@@ -103900,6 +103900,65 @@
         }
       }
     },
+    "Respond to Audio" : {
+      "comment" : "Toggle title for the audio-reactive effects of the music widget; distinct from the global Audio Response setting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Audio reagieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respond to Audio"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responder al audio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réagir à l'audio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オーディオに反応"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오디오에 반응"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responder ao áudio"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "响应音频"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回應音訊"
+          }
+        }
+      }
+    },
     "Responds to pointer movement without capturing clicks." : {
       "comment" : "Settings explanation; preserve scope and consequences.",
       "extractionState" : "manual",
@@ -103949,7 +104008,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "响应指针移动，不捕获点击。"
+            "value" : "响应指针移动，不捕获点按。"
           }
         },
         "zh-Hant" : {
@@ -106082,7 +106141,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用于排查问题的轮替运行日志，由运行中的应用管理。"
+            "value" : "用于排查问题的轮替运行日志，由运行中的 App 管理。"
           }
         },
         "zh-Hant" : {
@@ -106729,13 +106788,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击壁纸（包括点击桌面图标）后，在壁纸脚本请求时运行。"
+            "value" : "点按壁纸（包括点按桌面图标）后，在壁纸脚本请求时运行。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點按桌布（包括點按桌面圖示）後，在桌布指令碼要求時執行。"
+            "value" : "按一下桌布（包括按一下桌面圖示）後，在桌布指令碼要求時執行。"
           }
         }
       }
@@ -113435,7 +113494,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "快捷键设置用于配置播放、壁纸和应用窗口的键盘操作。"
+            "value" : "快捷键设置用于配置播放、壁纸和 App 窗口的键盘操作。"
           }
         },
         "zh-Hant" : {
@@ -114439,13 +114498,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "显示成人内容？"
+            "value" : "要显示成人内容吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "顯示成人內容？"
+            "value" : "要顯示成人內容嗎？"
           }
         }
       }
@@ -115187,7 +115246,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "显示此应用的 CPU 和内存使用情况"
+            "value" : "显示此 App 的 CPU 和内存使用情况"
           }
         },
         "zh-Hant" : {
@@ -122845,7 +122904,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "创意工坊连接器所需的 SteamCMD 安装文件，由应用自动管理。"
+            "value" : "创意工坊连接器所需的 SteamCMD 安装文件，由 App 自动管理。"
           }
         },
         "zh-Hant" : {
@@ -125487,13 +125546,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系统 CPU 占用率为 %@，其中 Loomscreen 占 %@。如果本机运行变慢，请退出暂不使用的应用。"
+            "value" : "系统 CPU 占用率为 %@，其中 Loomscreen 占 %@。如果本机运行变慢，请退出暂不使用的 App。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系統 CPU 使用率為 %@，其中 Loomscreen 佔 %@。如果這台 Mac 變慢，請結束暫不使用的應用程式。"
+            "value" : "系統 CPU 使用率為 %@，其中 Loomscreen 佔 %@。如果這台 Mac 變慢，請結束暫不使用的 App。"
           }
         }
       }
@@ -126075,13 +126134,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系统壁纸独立于 Loomscreen 播放实时场景和视频副本。应用内壁纸的特效、叠加层和播放控制不适用于此处。"
+            "value" : "系统壁纸独立于 Loomscreen 播放实时场景和视频副本。App 内壁纸的特效、叠加层和播放控制不适用于此处。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系統桌布獨立於 Loomscreen 播放即時場景和影片副本。應用程式內桌布的特效、疊加層和播放控制不適用於此處。"
+            "value" : "系統桌布獨立於 Loomscreen 播放即時場景和影片副本。App 內桌布的特效、疊加層和播放控制不適用於此處。"
           }
         }
       }
@@ -126134,13 +126193,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系统壁纸独立于 Loomscreen 播放视频副本。应用内壁纸的特效、叠加层和播放控制不适用于此处。"
+            "value" : "系统壁纸独立于 Loomscreen 播放视频副本。App 内壁纸的特效、叠加层和播放控制不适用于此处。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系統桌布獨立於 Loomscreen 播放影片副本。應用程式內桌布的特效、疊加層和播放控制不適用於此處。"
+            "value" : "系統桌布獨立於 Loomscreen 播放影片副本。App 內桌布的特效、疊加層和播放控制不適用於此處。"
           }
         }
       }
@@ -126703,7 +126762,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "应用容器中的临时测试文件。删除后不影响壁纸或设置。"
+            "value" : "App 容器中的临时测试文件。删除后不影响壁纸或设置。"
           }
         },
         "zh-Hant" : {
@@ -127054,7 +127113,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "感谢下载 Loomscreen！Loomscreen 常驻菜单栏，关闭此窗口后壁纸仍会继续播放。点按菜单栏图标并选择“管理”即可返回。在“通用”设置中启用“在 Dock 中显示”，还可通过 Dock 或 Command-Tab 切换到本应用。"
+            "value" : "感谢下载 Loomscreen！Loomscreen 常驻菜单栏，关闭此窗口后壁纸仍会继续播放。点按菜单栏图标并选择“管理”即可返回。在“通用”设置中启用“在 Dock 中显示”，还可通过 Dock 或 Command-Tab 切换到本 App。"
           }
         },
         "zh-Hant" : {
@@ -128928,13 +128987,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本机内存紧张，Loomscreen 占用 %@。退出暂不使用的应用可以释放内存。"
+            "value" : "本机内存紧张，Loomscreen 占用 %@。退出暂不使用的 App 可以释放内存。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台 Mac 記憶體緊張，Loomscreen 佔用 %@。結束暫不使用的應用程式可以釋放記憶體。"
+            "value" : "這台 Mac 記憶體緊張，Loomscreen 佔用 %@。結束暫不使用的 App 可以釋放記憶體。"
           }
         }
       }
@@ -128988,13 +129047,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本机温度过热。退出暂不使用的应用有助于降温。"
+            "value" : "本机温度过热。退出暂不使用的 App 有助于降温。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台 Mac 溫度過熱。結束暫不使用的應用程式有助於降溫。"
+            "value" : "這台 Mac 溫度過熱。結束暫不使用的 App 有助於降溫。"
           }
         }
       }
@@ -131408,13 +131467,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系统壁纸服务会重启，所有系统壁纸重绘一次。应用文件和视频会保留。"
+            "value" : "系统壁纸服务会重启，所有系统壁纸重绘一次。App 文件和视频会保留。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系統桌布服務會重新啟動，所有系統桌布重繪一次。應用程式檔案和影片會保留。"
+            "value" : "系統桌布服務會重新啟動，所有系統桌布重繪一次。App 檔案和影片會保留。"
           }
         }
       }
@@ -133498,13 +133557,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当前应用"
+            "value" : "当前 App"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前應用程式"
+            "value" : "目前 App"
           }
         }
       }
@@ -133797,7 +133856,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此配置适用于其他应用（%1$@）。预期为 %2$@。"
+            "value" : "此配置适用于其他 App（%1$@）。预期为 %2$@。"
           }
         },
         "zh-Hant" : {
@@ -134989,13 +135048,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此快捷键未生效，可能已被其他应用或 macOS 占用。"
+            "value" : "此快捷键未生效，可能已被其他 App 或 macOS 占用。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此快速鍵未生效，可能已被其他應用程式或 macOS 佔用。"
+            "value" : "此快速鍵未生效，可能已被其他 App 或 macOS 佔用。"
           }
         }
       }
@@ -138267,13 +138326,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "信任 %@ 运行 JavaScript？"
+            "value" : "要信任 %@ 运行 JavaScript 吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "信任 %@ 執行 JavaScript？"
+            "value" : "要信任 %@ 執行 JavaScript 嗎？"
           }
         }
       }
@@ -138680,13 +138739,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关闭此显示器？"
+            "value" : "要关闭此显示器吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "關閉此顯示器？"
+            "value" : "要關閉此顯示器嗎？"
           }
         }
       }
@@ -139968,13 +140027,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解除 Wallpaper Engine 共享资源关联？"
+            "value" : "要解除 Wallpaper Engine 共享资源关联吗？"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "解除 Wallpaper Engine 共用資源連結？"
+            "value" : "要解除 Wallpaper Engine 共用資源連結嗎？"
           }
         }
       }
@@ -141603,13 +141662,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请输入拥有 Wallpaper Engine 的账户名称，而非个人资料昵称。此处的登录独立于 Steam 应用；出现提示时请完成 Steam Guard 验证。"
+            "value" : "请输入拥有 Wallpaper Engine 的账户名称，而非个人资料昵称。此处的登录独立于 Steam App；出现提示时请完成 Steam Guard 验证。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請輸入擁有 Wallpaper Engine 的帳號名稱，而非個人檔案暱稱。此處登入獨立於 Steam 應用程式；出現提示時請完成 Steam Guard 驗證。"
+            "value" : "請輸入擁有 Wallpaper Engine 的帳號名稱，而非個人檔案暱稱。此處登入獨立於 Steam App；出現提示時請完成 Steam Guard 驗證。"
           }
         }
       }
@@ -141779,13 +141838,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用拥有 Wallpaper Engine 的 Steam 账户。输入账户名称和密码，再在手机上确认 Steam Guard，或按提示输入邮件或验证器验证码。仅登录 Steam 应用不会自动连接 Loomscreen。"
+            "value" : "使用拥有 Wallpaper Engine 的 Steam 账户。输入账户名称和密码，再在手机上确认 Steam Guard，或按提示输入邮件或验证器验证码。仅登录 Steam App 不会自动连接 Loomscreen。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用擁有 Wallpaper Engine 的 Steam 帳號。輸入帳號名稱和密碼，再在手機上確認 Steam Guard，或依提示輸入郵件或驗證器驗證碼。僅登入 Steam 應用程式不會自動連接 Loomscreen。"
+            "value" : "使用擁有 Wallpaper Engine 的 Steam 帳號。輸入帳號名稱和密碼，再在手機上確認 Steam Guard，或依提示輸入郵件或驗證器驗證碼。僅登入 Steam App 不會自動連接 Loomscreen。"
           }
         }
       }
@@ -150908,13 +150967,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不填 Steam Web API 密钥也可以继续使用。需要添加时，在创意工坊设置中点击“获取密钥”，登录 Steam 官方网站，再将自己的密钥粘贴回来，等待验证后保存。密钥提供更多信息和更快搜索，不能替代 SteamCMD 登录。"
+            "value" : "不填 Steam Web API 密钥也可以继续使用。需要添加时，在创意工坊设置中点按“获取密钥”，登录 Steam 官方网站，再将自己的密钥粘贴回来，等待验证后保存。密钥提供更多信息和更快搜索，不能替代 SteamCMD 登录。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不填 Steam Web API 金鑰也可以繼續使用。需要新增時，在工作坊設定中點選「取得金鑰」，登入 Steam 官方網站，再將自己的金鑰貼回，等待驗證後儲存。金鑰提供更多資訊和更快搜尋，不能取代 SteamCMD 登入。"
+            "value" : "不填 Steam Web API 金鑰也可以繼續使用。需要新增時，在工作坊設定中按一下「取得金鑰」，登入 Steam 官方網站，再將自己的金鑰貼回，等待驗證後儲存。金鑰提供更多資訊和更快搜尋，不能取代 SteamCMD 登入。"
           }
         }
       }

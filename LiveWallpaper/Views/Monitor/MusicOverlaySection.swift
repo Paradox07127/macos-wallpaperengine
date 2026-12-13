@@ -567,14 +567,14 @@ struct MusicOverlaySection: View {
         SettingRow(
             icon: "waveform",
             iconColor: .green,
-            title: "Audio Response",
+            title: "Respond to Audio",
             info: "Spectrum, glow and particles respond to system audio."
         ) {
             Toggle("", isOn: optionBinding(\.audioReactive))
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                .accessibilityLabel(Text("Audio Response"))
+                .accessibilityLabel(Text("Respond to Audio"))
         }
     }
 
