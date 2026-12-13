@@ -1,6 +1,15 @@
 import LiveWallpaperCore
 import SwiftUI
 
+enum CardBadgeGroupToggle {
+    static func binding(_ members: [Binding<Bool>]) -> Binding<Bool> {
+        Binding(
+            get: { members.allSatisfy(\.wrappedValue) },
+            set: { isOn in members.forEach { $0.wrappedValue = isOn } }
+        )
+    }
+}
+
 struct WorkshopBadgeSection: View {
     @AppStorage(CardBadgeSettings.showsRating, store: .appScoped()) private var showsRating = true
     @AppStorage(CardBadgeSettings.showsResolution, store: .appScoped()) private var showsResolution = true
@@ -13,59 +22,39 @@ struct WorkshopBadgeSection: View {
             SettingRow(
                 icon: "star",
                 iconColor: .yellow,
-                title: "Rating"
+                title: "Info badges",
+                valueSubtitle: Self.badgeNames([
+                    String(localized: "Rating", bundle: .appLanguage, comment: "Thumbnail badge switch: the Workshop star rating."),
+                    String(localized: "Resolution", bundle: .appLanguage, comment: "Workshop tag group."),
+                ])
             ) {
-                Toggle("", isOn: $showsRating)
+                Toggle("", isOn: CardBadgeGroupToggle.binding([$showsRating, $showsResolution]))
                     .labelsHidden()
                     .toggleStyle(.switch)
-                    .accessibilityLabel(Text("Rating badge"))
-            }
-
-            SettingRow(
-                icon: "ruler",
-                iconColor: .teal,
-                title: "Resolution"
-            ) {
-                Toggle("", isOn: $showsResolution)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .accessibilityLabel(Text("Resolution badge"))
+                    .accessibilityLabel(Text("Info badges"))
             }
 
             SettingRow(
                 icon: "checkmark.circle",
                 iconColor: .green,
-                title: "Already installed"
+                title: "Status badges",
+                valueSubtitle: Self.badgeNames([
+                    String(localized: "Already installed", bundle: .appLanguage, comment: "Thumbnail badge switch: the item is already installed."),
+                    String(localized: "Update available", bundle: .appLanguage, comment: "A11y: the installed item has a newer version on Steam."),
+                    String(localized: "Currently in use", bundle: .appLanguage, comment: "A11y: this wallpaper is the active one."),
+                ])
             ) {
-                Toggle("", isOn: $showsInLibrary)
+                Toggle("", isOn: CardBadgeGroupToggle.binding([$showsInLibrary, $showsUpdate, $showsInUse]))
                     .labelsHidden()
                     .toggleStyle(.switch)
-                    .accessibilityLabel(Text("Already installed badge"))
-            }
-
-            SettingRow(
-                icon: "arrow.triangle.2.circlepath",
-                iconColor: .orange,
-                title: "Update available"
-            ) {
-                Toggle("", isOn: $showsUpdate)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .accessibilityLabel(Text("Update available badge"))
-            }
-
-            SettingRow(
-                icon: "play.circle",
-                iconColor: .green,
-                title: "Currently in use"
-            ) {
-                Toggle("", isOn: $showsInUse)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .accessibilityLabel(Text("Currently in use badge"))
+                    .accessibilityLabel(Text("Status badges"))
             }
         } header: {
             SettingsSearchSectionHeader("Thumbnail badges", anchor: .workshopBadges)
         }
+    }
+
+    private static func badgeNames(_ names: [String]) -> String {
+        names.formatted(.list(type: .and).locale(AppLanguagePreference.current.locale))
     }
 }

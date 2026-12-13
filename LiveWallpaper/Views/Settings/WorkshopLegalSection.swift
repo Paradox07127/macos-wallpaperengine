@@ -53,38 +53,44 @@ enum WorkshopLegalContent {
 }
 
 struct WorkshopLegalSection: View {
+    @State private var isExpanded = false
+
     var body: some View {
         Section {
-            ForEach(WorkshopLegalContent.points) { point in
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                    Text(point.title)
-                        .font(DesignTokens.Typography.bodyEmphasized)
-                    Text(point.body)
-                        .font(DesignTokens.Typography.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, DesignTokens.Spacing.xxs)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                .settingsSearchRow(point.title)
-            }
+            DisclosureDivider(Text(isExpanded ? "Hide details" : "Show details"), isExpanded: $isExpanded)
 
-            HStack(spacing: DesignTokens.Spacing.md) {
-                ForEach(WorkshopLegalContent.references) { reference in
-                    Button {
-                        NSWorkspace.shared.open(reference.url)
-                    } label: {
-                        HStack(spacing: DesignTokens.Spacing.xs) {
-                            Text(reference.title)
-                            Image(systemName: "arrow.up.right")
-                        }
+            if isExpanded {
+                ForEach(WorkshopLegalContent.points) { point in
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                        Text(point.title)
+                            .font(DesignTokens.Typography.bodyEmphasized)
+                        Text(point.body)
+                            .font(DesignTokens.Typography.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .fixedSize()
+                    .padding(.vertical, DesignTokens.Spacing.xxs)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    .settingsSearchRow(point.title)
                 }
-                Spacer(minLength: 0)
+
+                HStack(spacing: DesignTokens.Spacing.md) {
+                    ForEach(WorkshopLegalContent.references) { reference in
+                        Button {
+                            NSWorkspace.shared.open(reference.url)
+                        } label: {
+                            HStack(spacing: DesignTokens.Spacing.xs) {
+                                Text(reference.title)
+                                Image(systemName: "arrow.up.right")
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .fixedSize()
+                    }
+                    Spacer(minLength: 0)
+                }
             }
         } header: {
             SettingsSearchSectionHeader("Privacy & terms", anchor: .workshopLegal)

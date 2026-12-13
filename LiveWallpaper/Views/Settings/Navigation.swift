@@ -646,20 +646,20 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     anchor: .workshopContent,
                     rows: [
                         "Blur mature thumbnails", "Hide items already in my library", "Show presets as wallpapers",
-                        "Default sort", "Default time frame", "Search scope",
+                        "Default sort", "Search scope",
                     ],
-                    keywords: ["mature", "blur mature thumbnails", "hide downloaded", "library", "search scope", "title", "description"]
+                    keywords: [
+                        "mature", "blur mature thumbnails", "hide downloaded", "library", "search scope", "title", "description",
+                        "time frame",
+                    ]
                 ),
                 SettingsNavigationSearchTarget(
                     label: "Thumbnail badges",
                     anchor: .workshopBadges,
-                    rows: [
-                        "Rating", "Resolution", "Already installed",
-                        "Update available", "Currently in use",
-                    ],
+                    rows: ["Info badges", "Status badges"],
                     keywords: [
                         "badge", "thumbnail badges", "rating", "resolution",
-                        "in use", "update available",
+                        "already installed", "update available", "currently in use", "in use",
                     ]
                 ),
                 SettingsNavigationSearchTarget(

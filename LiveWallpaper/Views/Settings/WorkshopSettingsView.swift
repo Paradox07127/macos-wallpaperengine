@@ -82,38 +82,35 @@ struct WorkshopSettingsView: View {
                     iconColor: .blue,
                     title: "Default sort"
                 ) {
-                    Picker("", selection: $defaultSort) {
-                        ForEach(Self.defaultSortOptions) { sort in
-                            Text(verbatim: sort.title).tag(sort)
+                    HStack(spacing: DesignTokens.Spacing.sm) {
+                        Picker("", selection: $defaultSort) {
+                            ForEach(Self.defaultSortOptions) { sort in
+                                Text(verbatim: sort.title).tag(sort)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                        .fixedSize()
+                        .onChange(of: defaultSort) { _, _ in
+                            persistBrowsePreferences()
+                        }
+                        .accessibilityLabel(Text("Default sort"))
+
+                        if defaultSort == .mostPopular {
+                            Picker("", selection: $defaultTimeFrame) {
+                                ForEach(Self.defaultTimeFrameOptions) { timeFrame in
+                                    Text(verbatim: timeFrame.title).tag(timeFrame)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .labelsHidden()
+                            .fixedSize()
+                            .onChange(of: defaultTimeFrame) { _, _ in
+                                persistBrowsePreferences()
+                            }
+                            .accessibilityLabel(Text("Default time frame"))
                         }
                     }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .fixedSize()
-                    .onChange(of: defaultSort) { _, _ in
-                        persistBrowsePreferences()
-                    }
-                    .accessibilityLabel(Text("Default sort"))
-                }
-                SettingRow(
-                    icon: "calendar",
-                    iconColor: .orange,
-                    title: "Default time frame",
-                    subtitle: defaultSort == .mostPopular ? nil : "Requires Most Popular sort."
-                ) {
-                    Picker("", selection: $defaultTimeFrame) {
-                        ForEach(Self.defaultTimeFrameOptions) { timeFrame in
-                            Text(verbatim: timeFrame.title).tag(timeFrame)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .fixedSize()
-                    .disabled(defaultSort != .mostPopular)
-                    .onChange(of: defaultTimeFrame) { _, _ in
-                        persistBrowsePreferences()
-                    }
-                    .accessibilityLabel(Text("Default time frame"))
                 }
                 SettingRow(
                     icon: "text.magnifyingglass",
