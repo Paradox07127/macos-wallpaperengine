@@ -162,7 +162,7 @@ struct OverlayWorkspace: View {
             .fixedSize()
             .accessibilityLabel(Text("Preview Contents"))
             .frame(height: OverlayWorkspaceLayout.panelTitleHeight)
-            GlassIconButton("arrow.clockwise", size: .extraLarge, action: recapture)
+            GlassIconButton("camera.viewfinder", size: .extraLarge, action: recapture)
                 .help(Text("Recapture preview"))
                 .accessibilityLabel(Text("Recapture preview"))
                 .frame(height: OverlayWorkspaceLayout.panelTitleHeight)

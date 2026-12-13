@@ -79,18 +79,30 @@ private struct OverlayLayerRowView: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(session.selection == row.selection ? .isSelected : [])
-            if hasSettings {
-                GlassIconButton("gearshape", size: .small) {
-                    session.select(row.selection)
-                    session.requestInspector()
+            ZStack {
+                if hasSettings {
+                    GlassIconButton("gearshape", size: .small) {
+                        session.select(row.selection)
+                        session.requestInspector()
+                    }
+                    .help(Text("Settings"))
+                    .accessibilityLabel(Text("Settings"))
                 }
-                .help(Text("Settings"))
-                .accessibilityLabel(Text("Settings"))
+                if case .remove = row.action {
+                    removeButton
+                }
             }
+            .frame(width: DesignTokens.iconButtonDiameter(.small))
             if case let .widget(id) = row.selection {
                 WidgetShownToggle(interaction: session.interaction, id: id, name: name)
             }
-            action
+            if case let .toggle(isOn) = row.action {
+                Toggle("", isOn: Binding(get: { isOn }, set: { setEnabled($0) }))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .accessibilityLabel(Text(verbatim: name))
+            }
         }
         .padding(.leading, indent)
         .padding(.horizontal, DesignTokens.EditDesk.Spacing.s8)
@@ -103,7 +115,7 @@ private struct OverlayLayerRowView: View {
         .onHover { hovered = $0 }
         .contextMenu {
             if let copyLayer, let kind = copiedKind {
-                Button("Copy to Other Displays") { copyLayer(kind, name) }
+                Button("Copy This Layer to Other Displays") { copyLayer(kind, name) }
                     .disabled(screenManager.screens.count < 2)
             }
         }
@@ -120,30 +132,20 @@ private struct OverlayLayerRowView: View {
         }
     }
 
-    @ViewBuilder
-    private var action: some View {
-        switch row.action {
-        case .remove:
-            Button {
-                if case let .widget(id) = row.selection {
-                    session.removeWidget(id: id)
-                }
-            } label: {
-                Image(systemName: "minus.circle")
-                    .font(DesignTokens.EditDesk.Typography.body)
-                    .foregroundStyle(DesignTokens.EditDesk.Colors.danger)
+    private var removeButton: some View {
+        Button {
+            if case let .widget(id) = row.selection {
+                session.removeWidget(id: id)
             }
-            .buttonStyle(.borderless)
-            .help(Text("Remove"))
-            .accessibilityLabel(Text("Remove"))
-            .accessibilityValue(Text(verbatim: name))
-        case let .toggle(isOn):
-            Toggle("", isOn: Binding(get: { isOn }, set: { setEnabled($0) }))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .accessibilityLabel(Text(verbatim: name))
+        } label: {
+            Image(systemName: "minus.circle")
+                .font(DesignTokens.EditDesk.Typography.body)
+                .foregroundStyle(DesignTokens.EditDesk.Colors.danger)
         }
+        .buttonStyle(.borderless)
+        .help(Text("Remove"))
+        .accessibilityLabel(Text("Remove"))
+        .accessibilityValue(Text(verbatim: name))
     }
 
     private var hasSettings: Bool {

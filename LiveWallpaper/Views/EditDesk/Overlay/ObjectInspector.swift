@@ -109,7 +109,7 @@ private struct EffectLayerSettings: View {
         )
         .contextMenu {
             if let copyLayer {
-                Button("Copy to Other Displays") { copyLayer(.weather, String(localized: "Effect Layer", bundle: .appLanguage)) }
+                Button("Copy This Layer to Other Displays") { copyLayer(.weather, String(localized: "Effect Layer", bundle: .appLanguage)) }
                     .disabled(screenManager.screens.count < 2)
             }
         }

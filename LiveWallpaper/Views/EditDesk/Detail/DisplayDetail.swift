@@ -174,9 +174,15 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
             ZStack(alignment: .topLeading) {
                 Group {
                     if preview.showsAttempt {
-                        wallpaperStatus()
-                            .background(previewMeasurement)
-                            .overlay { optionsOverlay(mode: $attemptOptionsPanel, bottomLimit: nil, workspace: workspace.size) }
+                        VStack(spacing: 0) {
+                            if let screen {
+                                displayBar(screen)
+                                    .padding([.horizontal, .top], 24)
+                            }
+                            wallpaperStatus()
+                                .background(previewMeasurement)
+                                .overlay { optionsOverlay(mode: $attemptOptionsPanel, bottomLimit: nil, workspace: workspace.size) }
+                        }
                     } else {
                         VStack(spacing: 0) {
                             wallpaperStatus()
@@ -211,7 +217,7 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                         }, playback: actions.playback, webTransform: webTransform)
                                             .background(previewMeasurement)
                                             .overlay(alignment: .bottomTrailing) {
-                                                GlassIconButton("arrow.clockwise", action: actions.recapture)
+                                                GlassIconButton("camera.viewfinder", action: actions.recapture)
                                                     .help(Text("Recapture preview"))
                                                     .accessibilityLabel(Text("Recapture preview"))
                                                     .padding(12)

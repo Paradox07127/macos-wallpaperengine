@@ -112,7 +112,7 @@ struct PlaybackControls: View {
 
     private var resetPlaybackAccessory: some View {
         Button(action: onResetPlayback) {
-            Image(systemName: "arrow.counterclockwise")
+            Image(systemName: "backward.end")
                 .font(DesignTokens.Typography.caption)
         }
         .buttonStyle(.borderless)
