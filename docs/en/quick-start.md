@@ -24,7 +24,7 @@ Start in **Overview**:
 ## 2) Know the two surfaces
 
 - **Menu bar icon** — day-to-day control: add a wallpaper, global on/off, per-display play/pause and prev/next, volume, live CPU/GPU/RAM/thermal strip, reload, quit.
-- **Management window** (menu bar → **Manage**) — the top navigation opens **Overview**, **Wallpaper Library**, **Schemes**, **System Wallpaper**, **Workshop** (Pro), and **Settings**. Overview shows your displays; click one to edit it. Settings has its own sidebar for General, Display Defaults, Performance, Integrations, Shortcuts, Backup and the other settings pages.
+- **Management window** (menu bar → **Manage**) — the top bar has four tabs: **Overview**, **Wallpaper Library**, **Schemes** and **Workshop** (Pro). The gear button at the top right opens **Settings**. Overview shows your displays; click one to edit it. Settings has a search field at the top and a sidebar for General, Display Defaults, Performance, Integrations, Shortcuts, System Wallpaper, Backup and the other settings pages.
 
 Closing the management window keeps Loomscreen and its wallpapers running. Use the menu bar icon → **Manage** to return. New installations also show the app in the Dock and Command-Tab by default; **Settings → General → Show in Dock** controls this. Existing saved preferences are preserved. Choose **Quit** in the menu bar to stop the app.
 
@@ -32,31 +32,31 @@ Closing the management window keeps Loomscreen and its wallpapers running. Use t
 
 1. Open **Overview** and click the display you want to change.
 2. Use **Change Wallpaper**, or choose a wallpaper in **Wallpaper Library** and apply it to the named display. Scene wallpapers require Pro.
-3. In **Wallpaper**, use the preview controls for fit, audio and frame rate; the inspector shows the selected type's additional options. Video adds speed and color effects; web adds JavaScript, tracking protection, CSS and refresh; scenes expose their author's custom properties and presets.
+3. In **Wallpaper**, use the bar at the bottom of the preview for fit, audio and frame rate; the floating **Wallpaper Properties** panel at the top right of the preview shows the selected type's additional options. Video adds speed and color effects; web adds JavaScript, tracking protection, CSS and refresh; scenes expose their author's custom properties and presets.
 4. Frame-rate controls accept a custom integer up to that display's current refresh rate, plus **Max**. Presets include 15/24/30/45/60/120 where the display supports them. The selected value is a ceiling, not a measurement of achieved frames.
-5. **Overlays** opens one canvas with a layer list, an object inspector and an add palette. Add widgets, a clock or music, then select and position them. The effect layer contains particles and weather response. Sample Data previews layout without claiming to show live measurements.
+5. **Overlays** opens one canvas with a **Layers** list. **Add Overlay** at the bottom opens the widget library: choose a type on the left, then click a size or drag it onto the canvas. Select a widget to open its settings in a panel beside it. **Effect Layer**, the last row in **Layers**, contains particles and weather response. **Sample data** in the preview menu previews layout without claiming to show live measurements.
 
    With widget interaction enabled, only visible widget areas receive clicks; empty desktop areas stay click-through. Selecting and moving objects in the overlay editor remains interactive.
 
-6. Ordinary property edits save as you interact. **Wallpaper Automation** is a separate draft editor with **Save** and **Cancel**.
+6. Ordinary property edits save as you interact. **Wallpaper Automation** also applies each change at once; **Revert** puts back the automation you had when you opened it.
 
 ## 4) Playlists and rotation
 
 Open **Wallpaper Automation** from the display's top bar. Its modes are
-**Playlist**, **Daily Schedule**, **Library Shuffle** and **Single Wallpaper**.
-It opens as a full page inside display detail. In **Playlist**:
+**Single**, **List**, **Schedule** and **Shuffle**.
+It opens as a full page inside display detail. In **List**:
 
 - Add wallpapers through the in-page library, with search, type filters and numbered selections.
 - Drag records in the crate or use the queue's controls to reorder, try or remove entries.
 - Enable **Auto-Advance** and choose an interval of 1, 5, 15, 30, 60 or 120 minutes (15 by default). Turn **Loop** off to stop automatic switching at the last entry; manual previous/next still wraps. **Shuffle** ignores the loop setting.
-- **Save** commits the draft. **Cancel** discards draft changes and restores the configuration from before trial playback.
+- Each change applies to the display at once. **Revert** at the top right restores the automation from when you opened the page.
 
 Prev/next also appear in the menu bar for displays running a playlist.
 
-**Library Shuffle** needs no list: it picks a random wallpaper from your whole
+**Shuffle** needs no list: it picks a random wallpaper from your whole
 library at the interval you choose. Exclude wallpapers per display, draw the next
 wallpaper, return to a previous one or reshuffle the deck. History lasts until
-the app closes. **Single Wallpaper** turns automatic switching off.
+the app closes. **Single** turns automatic switching off.
 
 Picking a wallpaper yourself, applying a scheme or applying a Workshop item
 (Pro) restarts the countdown. A wallpaper that fails to load twice moves to
@@ -64,20 +64,20 @@ Picking a wallpaper yourself, applying a scheme or applying a Workshop item
 
 ## 5) Time-of-day schedule
 
-Switch the same editor to **Daily Schedule**. Slots sit on a **24-hour
+Switch the same editor to **Schedule**. Slots sit on a **24-hour
 schedule** dial. Select a slot to pick its wallpaper and enter times to the minute;
 drag the ends of its arc in 30-minute steps, including across midnight;
 double-click empty space to add a slot.
-Overlapping ranges show an error and prevent saving. A range can cross midnight.
-**Save and Use Daily Schedule** switches the display to that mode. **Unscheduled
+Overlapping ranges show an error and are not applied. A range can cross midnight.
+Choosing **Schedule** switches the display to that mode. **Unscheduled
 Hours** sets the wallpaper for hours no slot covers. Automation pauses while you're away
 (lock or display sleep), then reconciles on wake rather than replaying missed slots.
 
 ## 6) Bookmarks and schemes
 
 Mark wallpapers you use often with the yellow bookmark, from a wallpaper's menu
-or its detail, then pick the **Bookmarks** filter in the **Wallpaper Library** to
-list only those. Use the **Schemes** page for a full display setup, including
+or its detail, then open **Filters** in **Wallpaper Library** and turn on
+**Bookmarks** to list only those. Use the **Schemes** page for a full display setup, including
 playback, overlays, playlist and schedule. Applying a scheme replaces that
 display's setup after confirmation. Schemes reference local files; moving them
 to another Mac may require selecting those files again.
@@ -164,13 +164,13 @@ preset keeps your changes.
 
 ## 10) Music, weather and system playback
 
-- **Overlays**: select Music in the add palette or layer list, enable the layer, pick Poster/Vinyl/Aurora, drag it in
+- **Overlays**: select Music in the widget library or the **Layers** list, enable the layer, pick Poster/Vinyl/Aurora, drag it in
   the preview and choose whether to show controls and lyrics. Lyrics are off
   by default. Spotify/Music Automation permission enables controls and missing
-  playhead reads; Pro Audio Response enables reactive visuals.
-- **Overlays**: add a Weather tile from the palette alongside CPU, Memory or other
+  playhead reads; in Pro, **Respond to Audio** enables reactive visuals.
+- **Overlays**: add a Weather tile from the widget library alongside CPU, Memory or other
   widgets. Choose system/manual location under **Settings → Integrations → Weather**.
-- **System Wallpaper** (macOS 26+): add a video, a live scene (Pro), or an explicitly
+- **Settings → System Wallpaper** (macOS 26+): add a video, a live scene (Pro), or an explicitly
   recorded scene/web video copy. Choose **Loomscreen — Selected Wallpaper** once
   in macOS Wallpaper settings; it then follows the app selection per display.
   The provider can continue playing with Loomscreen closed. Recognized removable
@@ -190,4 +190,4 @@ The Workshop browser retains its query, filters, page, and selected item when sw
 
 ## Like Workshop wallpapers for later
 
-Use the pink heart on a Workshop catalog card, its context menu, or the detail view to like a wallpaper before downloading it. Turn on **Liked** in the Workshop filter bar to see what you liked, open details, and download later. Liking is local and does not download, subscribe to, or apply the item. Pro `.lwconfig` exports include your likes. They do not include the downloaded wallpaper media.
+Use the pink heart on a Workshop catalog card, its context menu, or the detail view to like a wallpaper before downloading it. Turn on the heart button in the Workshop toolbar to see what you liked, open details, and download later. Liking is local and does not download, subscribe to, or apply the item. Pro `.lwconfig` exports include your likes. They do not include the downloaded wallpaper media.

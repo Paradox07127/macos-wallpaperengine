@@ -75,8 +75,9 @@ creating a second live wallpaper session.
 
 `OverlayEditorSession` connects the common widget/music/clock canvas to product
 setters. Editor composition does not merge their runtime window owners.
-Settings remains a grouped, searchable sidebar inside the same management
-window. The Welcome Tour and page guides are overlays, not separate onboarding
+Settings opens from the gear button in the same management window, with a
+search field at the top and a grouped sidebar. System Wallpaper is a Settings
+page, not a top-level page. The Welcome Tour and page guides are overlays, not separate onboarding
 windows. See [Workspace](workspace.md) for the user workflow.
 
 ## Product commands and file layout

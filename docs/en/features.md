@@ -11,11 +11,14 @@ and the app target's build gates.
 
 - **Menu bar**: add a wallpaper, global on/off, per-display playback and volume,
   playlist navigation, CPU/GPU/RAM/thermal status, updates, settings and quit.
-- **Management window**: Overview, Wallpaper Library, **Schemes** (saved display setups),
-  System Wallpaper (macOS 26+), Workshop (Pro), and Settings.
-- **Display editor**: Wallpaper and Overlays tabs. Overlays uses one canvas,
-  a layer list, an object inspector and an add palette for widgets, clock and music;
-  particles and weather response belong to the effect layer. Widget interaction
+- **Management window**: Overview, Wallpaper Library, **Schemes** (saved display setups)
+  and Workshop (Pro) tabs. The gear button at the top right opens Settings, which
+  includes System Wallpaper (macOS 26+).
+- **Display editor**: Wallpaper and Overlays tabs. Wallpaper shows the preview with
+  a control bar and the floating **Wallpaper Properties** panel. Overlays uses one
+  canvas, a **Layers** list and the **Add Overlay** widget library for widgets, clock
+  and music; settings of a selected widget open in a panel beside it. Particles and
+  weather response belong to **Effect Layer**, the last row in **Layers**. Widget interaction
   receives clicks only over visible widgets; empty desktop areas stay click-through.
 - **Guidance**: a floating Welcome Tour and contextual page guides highlight real controls.
 - **Languages**: English, Simplified Chinese, Traditional Chinese, Japanese and Spanish.
@@ -29,9 +32,9 @@ and the app target's build gates.
 | Performance | both | Pause rules, app exceptions, video preload; Pro adds adaptive scene frame rate, render threads and, on supported hardware, MetalFX upscaling and HDR output |
 | Integrations | both | Audio Response (Pro): system audio capture for scene and music visual effects; Weather: off, system location or manual location |
 | Overlays | both | Widget tint, opacity and Liquid Glass (macOS 26+) for all widget panels; temperature unit |
-| System Wallpaper | both, macOS 26+ | Playback mode; Pro defaults for followed scenes and video copies; storage and Remove All; extension registrations and service maintenance |
-| Workshop | Pro | Steam setup, API key, engine assets, browse preferences, thumbnail badges, diagnostics, privacy and terms |
-| Storage | Pro | Downloaded projects, engine assets, System Wallpaper video copies and caches |
+| System Wallpaper | both, macOS 26+ | Status card and published wallpapers; playback mode; Pro defaults for followed scenes and video copies; storage and Remove All; extension registrations and service maintenance |
+| Workshop | Pro | Steam setup, API key, engine assets, browse preferences, thumbnail badges; Diagnostics and Privacy & terms are folded by default |
+| Storage | Pro | Total usage and a per-item list: downloaded projects, engine assets, System Wallpaper video copies and caches |
 | Backup & Restore | both | Configuration export/import |
 | Advanced | both | Diagnostic summary and export, bug report, log files, reset all settings |
 | About | both | Version, updates, GitHub and Discussions links, bug report, welcome tour |
@@ -119,16 +122,17 @@ and volume changes also reach span displays that are disconnected.
 ## Bookmarks, schemes and automation
 
 - **Bookmarks**: mark wallpapers you use often with the yellow bookmark, then
-  pick the **Bookmarks** filter in the Wallpaper Library to list only those.
+  turn on **Bookmarks** under **Filters** in the Wallpaper Library to list only those.
 - **Likes** (Pro): the pink heart on a Workshop item keeps it to download
-  later; the **Liked** toggle in the Workshop filter bar shows everything you liked.
+  later; the heart button in the Workshop toolbar shows everything you liked.
 - **Schemes**: a full display setup, including wallpaper, overlays,
   playback, effects, playlist and schedule. Applying a scheme replaces that
   display's setup after confirmation. Positions adapt to the target display.
   The particle and weather layer is not part of a scheme; applying one leaves
   it unchanged.
 - **Wallpaper Automation**: a full page opened from the display's top bar, with
-  four modes — Playlist, Daily Schedule, Library Shuffle and Single Wallpaper.
+  four modes — Single, List, Schedule and Shuffle. Changes apply at once;
+  **Revert** restores the automation from when you opened the page.
   The in-page wallpaper picker shares the library's search and filters.
 - **Playlists**: videos, web pages and (Pro) scenes, drag-reordering, shuffle,
   **Auto-Advance** and **Loop**, and rotation every 1, 5, 15, 30, 60 or 120
@@ -139,11 +143,11 @@ and volume changes also reach span displays that are disconnected.
   change times in 30-minute steps, including across midnight; enter exact
   minutes in the slot editor. Double-click empty space to add a slot. **Unscheduled
   Hours** sets the wallpaper for hours no slot covers.
-- **Library Shuffle**: picks a random wallpaper from the whole library at the
+- **Shuffle**: picks a random wallpaper from the whole library at the
   chosen interval. New imports join automatically. The same wallpaper never
   plays twice in a row. Per-display exclusions, previous-wallpaper history and
   reshuffling are available from the deck. History is kept in memory only.
-- **Single Wallpaper**: keeps the current wallpaper without automatic switching.
+- **Single**: keeps the current wallpaper without automatic switching.
 - **Skipped wallpapers**: a wallpaper that fails to load is retried once, then
   skipped. The automation page lists each one with its reason — missing file, failed
   load or load timeout — and **Enable Again** brings it back.
@@ -168,7 +172,8 @@ Particles and the monitor/music layers can also run over the macOS desktop
 without an active Loomscreen wallpaper session. The particle and weather layer
 belongs to the display: it stays when you clear the wallpaper. The display's **Overlays** editor
 shows widgets, clock and music together on one canvas, with shared placement,
-selection and object controls; particles and weather response use the effect layer.
+selection and object controls; particles and weather response use **Effect Layer**,
+the last row in **Layers**.
 See [Workspace](workspace.md#arrange-overlays).
 
 - **12 particle effects**: Snow, Rain, Bokeh, Fireflies, Dust, Stars, Leaves,
@@ -196,7 +201,8 @@ See [Workspace](workspace.md#arrange-overlays).
   status. ANE Memory reports memory, not neural-engine utilization.
 - **Music / Now Playing**: independent Poster, Vinyl and Aurora layouts,
   cover-derived accents, drag placement and optional lyrics. Pro adds system
-  audio-driven visual effects, including Wave, when Audio Response is enabled.
+  audio-driven visual effects, including Wave, when Audio Response is enabled
+  and the layer's **Respond to Audio** is on.
 
 Pro follows the system Now Playing session, showing the metadata, artwork and
 progress its player supplies. Play/pause, previous and next appear when supported;
@@ -282,7 +288,7 @@ their own.
 
 ## System Wallpaper — both editions, macOS 26+
 
-The **System Wallpaper** library accepts videos, recorded web wallpapers, and
+The library in **Settings → System Wallpaper** accepts videos, recorded web wallpapers, and
 live scenes in Pro. Scenes can also be recorded as video copies. Select
 **Loomscreen — Selected Wallpaper** once in macOS Wallpaper settings. The tile
 then follows wallpaper selections inside Loomscreen, independently per display.
@@ -306,7 +312,7 @@ macOS build. See [Architecture](architecture.md#system-wallpaper-provider).
 
 The page opens with a status card and one row per followed display: playing,
 generating, waiting, needs a recorded video copy, or failed with **Retry**.
-**Settings → System Wallpaper** holds the follow defaults. In Pro these are live
+The same page holds the follow defaults. In Pro these are live
 or video copy for scenes, the resolution limit, the frame rate, the lock-screen
 clock and calendar filter (on by default), and the loop length of video copies.
 **Manage Extension Registrations** inspects the registered app copies, removes

@@ -14,7 +14,7 @@
 
 | Problem | Next step |
 |---|---|
-| The old display sidebar or separate Bookmarks/Aerials page is missing | Open **Overview** to choose a display; use **Wallpaper Library** and its filters to browse content. Yellow bookmarks filter local library entries; pink Workshop likes save online items for later. |
+| The old display sidebar, System Wallpaper page or separate Bookmarks/Aerials page is missing | Open **Overview** to choose a display; use **Wallpaper Library** and its **Filters** to browse content. System Wallpaper is in **Settings → System Wallpaper**. Yellow bookmarks filter local library entries; pink Workshop likes save online items for later. |
 | Controls cannot be clicked during a guide | Close the floating tour with its close button or Esc, then use the workspace. Reopen it from **Settings → About → Welcome Tour**. |
 | Closing the window did not stop the wallpaper | Closing **Manage** leaves the app running; use the menu-bar global switch to hide wallpapers, or **Quit** to exit. |
 | A saved change has not appeared on the desktop | Check the global switch, display playback/pause reason and load failure. A preview cover or saved value alone does not confirm that the wallpaper is rendering. |
@@ -35,8 +35,8 @@
 
 | Problem | Check | Fix |
 |---|---|---|
-| Schedule doesn't switch | Overlapping slots? Wallpaper file still accessible? App paused at that time? | Fix highlighted conflicts; re-save the slot; note that automation sleeps while the screen is locked or asleep and reconciles **once** on wake — missed slots don't fire retroactively |
-| Playlist interval ignored | At least two valid entries? Playlist mode on? | Reset the interval and re-save. Picking a wallpaper yourself, applying a scheme or applying a Workshop item restarts the countdown. While you are away the countdown freezes, then continues from what was left |
+| Schedule doesn't switch | Overlapping slots? Wallpaper file still accessible? App paused at that time? | Fix highlighted conflicts; edit the slot again; note that automation sleeps while the screen is locked or asleep and reconciles **once** on wake — missed slots don't fire retroactively |
+| Playlist interval ignored | At least two valid entries? Playlist mode on? | Set the interval again. Picking a wallpaper yourself, applying a scheme or applying a Workshop item restarts the countdown. While you are away the countdown freezes, then continues from what was left |
 | A wallpaper is marked **Skipped** | It failed to load twice. **Skipped wallpapers** in **Wallpaper Automation** shows the reason | Fix the source, then click **Enable Again** |
 
 ## Import
@@ -53,7 +53,7 @@ updates made after the published 0.9.0b2 package.
 
 | Problem | Check | Fix |
 |---|---|---|
-| Downloads fail | SteamCMD state, Steam login | Open **Settings → Workshop** — the **Steam connection** section diagnoses the Steam library, SteamCMD, and your account, and can auto-configure. Expand **Diagnostics** in that section for the individual probes |
+| Downloads fail | SteamCMD state, Steam login | Open **Settings → Workshop** — the **Steam connection** section diagnoses the Steam library, SteamCMD, and your account, and can auto-configure. Expand **Diagnostics** on that page (folded by default) for the individual probes |
 | **Set up SteamCMD** (or **Install SteamCMD** in onboarding) fails | The failure message identifies manifest, download, checksum or signature validation | Retry; a mismatch can be an incomplete download or trust failure, not proof of a specific cause. Do not bypass verification; use a verified existing install if needed |
 | A fresh Homebrew SteamCMD installation cannot start on Apple Silicon | Homebrew's initial download is an Intel-only bootstrapper; SteamCMD's current update packages include ARM64 | Use **Set up SteamCMD → Download and install** for a native managed copy. To keep using the Homebrew copy, Rosetta must be available; manually run `steamcmd +quit` in Terminal to let SteamCMD update itself, then choose **Locate automatically** |
 | **Locate automatically** reports that SteamCMD was not launched | The exported Diagnostics report's `autoDetection` records signature, quarantine and whether this check attempted a launch; an unbound binary alone does not identify the cause | Accept the in-app **Download and install** recovery when offered, or retry after a busy/timeout result. The built-in installer needs no prior Terminal launch. A null launch result means this check did not launch the tool, not that it was never run historically |
