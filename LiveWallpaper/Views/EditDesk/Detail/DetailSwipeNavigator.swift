@@ -7,10 +7,16 @@ enum DetailSwipeStep: Equatable {
     case next
 }
 
-/// Trackpad navigation is scoped to the canvas, never the inspector or horizontal add strip.
 struct DetailSwipeNavigator: NSViewRepresentable {
     let enabled: Bool
+    let excludedLocalFrames: [CGRect]
     let navigate: (DetailSwipeStep) -> Void
+
+    init(enabled: Bool, excluding localFrames: [CGRect] = [], navigate: @escaping (DetailSwipeStep) -> Void) {
+        self.enabled = enabled
+        excludedLocalFrames = localFrames
+        self.navigate = navigate
+    }
 
     func makeNSView(context _: Context) -> SwipeView {
         SwipeView()
@@ -18,6 +24,7 @@ struct DetailSwipeNavigator: NSViewRepresentable {
 
     func updateNSView(_ nsView: SwipeView, context _: Context) {
         nsView.enabled = enabled
+        nsView.excludedLocalFrames = excludedLocalFrames
         nsView.navigate = navigate
     }
 
@@ -27,11 +34,21 @@ struct DetailSwipeNavigator: NSViewRepresentable {
 
     final class SwipeView: NSView {
         var enabled = false
+        var excludedLocalFrames: [CGRect] = []
         var navigate: (DetailSwipeStep) -> Void = { _ in }
         private var monitor: Any?
         private var tracker = DetailSwipeTracker()
+        override var isFlipped: Bool {
+            true
+        }
+
         override func hitTest(_: NSPoint) -> NSView? {
             nil
+        }
+
+        func startsSwipe(at locationInWindow: NSPoint) -> Bool {
+            let point = convert(locationInWindow, from: nil)
+            return bounds.contains(point) && !excludedLocalFrames.contains { $0.contains(point) }
         }
 
         override func viewDidMoveToWindow() {
@@ -46,7 +63,7 @@ struct DetailSwipeNavigator: NSViewRepresentable {
                         began: event.phase.contains(.began) || event.phase.contains(.mayBegin),
                         ended: event.phase.contains(.ended), cancelled: event.phase.contains(.cancelled),
                         timestamp: event.timestamp,
-                        startsInside: self.bounds.contains(self.convert(event.locationInWindow, from: nil)),
+                        startsInside: self.startsSwipe(at: event.locationInWindow),
                         dx: event.scrollingDeltaX * (event.isDirectionInvertedFromDevice ? 1 : -1),
                         dy: event.scrollingDeltaY
                     )

@@ -115,4 +115,59 @@ struct DisplayDetailTests {
         #expect(abs(content.minY - header - (hero.minY + margin)) <= 0.5, "the panel's top is at \(content.minY - header), the preview's at \(hero.minY)")
         #expect(content.minX >= hero.minX + margin && content.maxY <= hero.maxY - margin, "the panel \(content) spills out of the preview \(hero)")
     }
+
+    @Test("A scroll that begins on the wallpaper options panel never swipes; one on the preview beside it does", .timeLimit(.minutes(1)))
+    @MainActor
+    func swipeSkipsTheOptionsPanel() async throws {
+        let record = PanelRecord()
+        let detail = DisplayDetail(
+            displayName: "Display",
+            tags: [DetailDisplayTag(id: 1, name: "Display", thumbnail: nil, isCurrent: true)],
+            hero: DetailHeroStatus(title: "Wallpaper", kindLine: "", intendsToPlay: true),
+            heroImage: nil,
+            section: .constant(.wallpaper),
+            heroVisible: true,
+            actions: DetailActions(
+                back: {}, selectDisplay: { _ in }, saveAsScheme: {}, applyToAll: {},
+                playback: { _ in }, recapture: {}, copyOverlays: {}
+            ),
+            hud: { Color.clear.frame(width: 200, height: 30) },
+            inspector: { _ in
+                Color.clear.frame(height: 100)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(DetailPreviewSpace.name)) } action: { record.content = $0 }
+            },
+            overlayCanvas: { _ in Color.clear },
+            wallpaperStatus: { EmptyView() },
+            optionsPanel: .constant(.small)
+        )
+        .coordinateSpace(name: DetailPreviewSpace.name)
+        .onPreferenceChange(DetailPreviewFrameKey.self) { record.hero = $0[1] ?? .zero }
+        let window = ParkedTestWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 1000, height: 700), styleMask: [.titled, .closable],
+            backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        let hosting = NSHostingView(rootView: detail)
+        hosting.sizingOptions = []
+        window.contentView = hosting
+        window.parkOffScreen()
+        defer {
+            window.orderOut(nil)
+            window.contentView = nil
+            window.close()
+        }
+        func swipeView(_ view: NSView) -> DetailSwipeNavigator.SwipeView? {
+            view as? DetailSwipeNavigator.SwipeView ?? view.subviews.lazy.compactMap(swipeView).first
+        }
+        let deadline = Date().addingTimeInterval(2)
+        while Date() < deadline, record.hero == .zero || record.content == .zero || swipeView(hosting)?.excludedLocalFrames.isEmpty != false {
+            hosting.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let navigator = try #require(swipeView(hosting), "the preview mounted no swipe navigator")
+        let panel = CGPoint(x: record.content.midX, y: record.content.midY)
+        let preview = CGPoint(x: record.hero.minX + 40, y: record.hero.maxY - 40)
+        #expect(!navigator.startsSwipe(at: hosting.convert(panel, to: nil)), "a scroll over the options panel at \(panel) counted as a swipe")
+        #expect(navigator.startsSwipe(at: hosting.convert(preview, to: nil)), "a scroll over the preview at \(preview) no longer swipes")
+    }
 }

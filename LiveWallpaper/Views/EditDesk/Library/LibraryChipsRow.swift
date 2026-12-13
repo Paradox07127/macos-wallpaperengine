@@ -19,27 +19,23 @@ struct LibraryChipsRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             LibraryToolbarRow {
-                LibraryOnlyControl(stage: stage) {
-                    FiltersToggle(isExpanded: $isFilterPanelExpanded, activeCount: filter.activeCount)
-                        .pageGuideTarget(.libraryFilters)
-                }
+                FiltersToggle(isExpanded: $isFilterPanelExpanded, activeCount: filter.activeCount)
+                    .pageGuideTarget(.libraryFilters)
             } search: {
                 AdaptiveLibrarySearch(text: $searchText, prompt: searchPrompt, shortPrompt: searchShortPrompt, stage: stage)
             } sort: {
-                LibraryOnlyControl(stage: stage) {
-                    LibrarySortControl(label: Text(Self.sortTitle(sort))) { sortMenu }
-                        .id(stage.snappedIndex)
-                }
+                LibrarySortControl(label: Text(Self.sortTitle(sort))) { sortMenu }
+                    .id(stage.snappedIndex)
             } actions: {
                 #if !MAS_BUILD
                 if showsAerialsControls {
                     AerialsSourceControls()
                 }
                 #endif
-                LibraryOnlyControl(stage: stage) { importButton }
+                importButton
             }
             if isFilterPanelExpanded {
-                LibraryOnlyControl(stage: stage) { filterPanel }
+                filterPanel
                     .foldTransition()
             }
         }

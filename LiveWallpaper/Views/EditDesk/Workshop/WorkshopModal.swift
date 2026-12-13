@@ -30,6 +30,7 @@ struct WorkshopModal: View {
     @State private var showingAgeConfirm = false
     @State private var descriptionExpanded = false
     @State private var previewPixels: CGSize?
+    @State private var previewIsAnimated = false
     @State private var isNavigatingForward = true
 
     private var item: WorkshopQueryItem {
@@ -113,6 +114,7 @@ struct WorkshopModal: View {
                 isBlurred: shouldBlurPreview,
                 contentMode: .fit,
                 onImageSizeChange: { previewPixels = $0 },
+                onAnimatedChange: { previewIsAnimated = $0 },
                 seed: .tile
             )
             .accessibilityHidden(shouldBlurPreview)
@@ -127,7 +129,7 @@ struct WorkshopModal: View {
                 .accessibilityHidden(true)
         }
         .overlay(alignment: .topLeading) {
-            if previewPixels != nil {
+            if previewIsAnimated {
                 mediaChip(Text("▶ GIF preview"))
                     .padding(DesignTokens.EditDesk.Spacing.s8)
                     .allowsHitTesting(false)

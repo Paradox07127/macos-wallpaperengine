@@ -230,7 +230,13 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
             .animation(.detailSwitch(reduceMotion: reduceMotion), value: currentDisplayID)
         }
         // Outside the per-display identity: rebuilt mid-swipe, it would count the rest of the gesture as a second step.
-        .background(DetailSwipeNavigator(enabled: heroVisible && automation == nil, navigate: actions.swipe))
+        .backgroundPreferenceValue(PageGuideAnchorKey.self) { anchors in
+            GeometryReader { proxy in
+                DetailSwipeNavigator(enabled: heroVisible && automation == nil,
+                                     excluding: anchors[.optionsPanel].map { [proxy[$0]] } ?? [],
+                                     navigate: actions.swipe)
+            }
+        }
     }
 
     private func displayBar(_ screen: Screen) -> some View {

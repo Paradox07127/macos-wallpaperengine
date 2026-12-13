@@ -27,6 +27,7 @@ struct AnimatedGIFThumbnail: View {
     @State private var hostAllowsPlayback = false
     /// Decoded poster dimensions, reported per completed source load rather than per animation frame.
     private let onImageSizeChange: @MainActor (CGSize?) -> Void
+    private let onAnimatedChange: @MainActor (Bool) -> Void
     private let loadAsset: @MainActor (URL, WorkshopPreviewSize) async -> WorkshopPreviewAsset?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// A collapsed inspector keeps its subtree mounted, so `onDisappear` never
@@ -64,6 +65,7 @@ struct AnimatedGIFThumbnail: View {
         isBlurred: Bool = false,
         contentMode: ContentMode = .fill,
         onImageSizeChange: @escaping @MainActor (CGSize?) -> Void = { _ in },
+        onAnimatedChange: @escaping @MainActor (Bool) -> Void = { _ in },
         isHovered: Binding<Bool> = .constant(false),
         // Used only while the hero has no cached poster: show this size's cached poster first.
         seed: WorkshopPreviewSize? = nil,
@@ -86,6 +88,7 @@ struct AnimatedGIFThumbnail: View {
         self.isBlurred = isBlurred
         self.contentMode = contentMode
         self.onImageSizeChange = onImageSizeChange
+        self.onAnimatedChange = onAnimatedChange
         self._isHovered = isHovered
         _controller = State(initialValue: controller)
         self.loadAsset = loadAsset
@@ -202,6 +205,7 @@ struct AnimatedGIFThumbnail: View {
             controller.setAsset(nil)
             phase = .empty
             onImageSizeChange(nil)
+            onAnimatedChange(false)
             return
         }
         phase = .loading
@@ -209,6 +213,7 @@ struct AnimatedGIFThumbnail: View {
         guard !Task.isCancelled else { return }
         controller.setAsset(asset)
         onImageSizeChange(asset.map { CGSize(width: $0.posterFrame.width, height: $0.posterFrame.height) })
+        onAnimatedChange(controller.hasAnimatedAsset)
         phase = asset == nil ? .failed : .ready
         guard asset != nil else { return }
         applyPlaybackGate()

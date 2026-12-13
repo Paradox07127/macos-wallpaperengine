@@ -130,6 +130,28 @@ struct MountedGIFHostVisibilityTests {
         releases[2].resume(returning: asset)
     }
 
+    @Test("A loaded thumbnail tells a still poster from a GIF", .timeLimit(.minutes(1)))
+    func reportsWhetherThePreviewAnimates() async throws {
+        let still = try #require(WorkshopAnimatedGIF.make(from: GIFTestFixtures.png(width: 96, height: 48)))
+        var reported: [Bool] = []
+        for asset in [still, GIFTestFixtures.animatedAsset(frameCount: 3)] {
+            let host = NSHostingView(rootView: AnimatedGIFThumbnail(
+                url: URL(fileURLWithPath: "/animated-flag.gif"), onAnimatedChange: { reported.append($0) },
+                controller: GIFAnimationController(), loadAsset: { _, _ in asset }
+            ).environment(\.inspectorContentIsVisible, true))
+            let window = NSWindow(contentRect: CGRect(x: -30000, y: -30000, width: 120, height: 100),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            let count = reported.count
+            await GIFTestFixtures.waitUntil { reported.count > count }
+            window.contentView = nil
+            window.close()
+        }
+        #expect(reported == [false, true], "a still poster would carry the GIF badge, or a GIF would lose it")
+    }
+
     private func visibilityPreview(
         presented: Bool, size: WorkshopPreviewSize, controller: GIFAnimationController,
         onImageSizeChange: @escaping @MainActor (CGSize?) -> Void,

@@ -180,6 +180,49 @@ struct OverlayEditorSessionTests {
         session.detach()
     }
 
+    @Test("Overlays hidden before a relaunch come back layer by layer when shown again, and the record goes")
+    func hiddenLayersSurviveARelaunch() throws {
+        let suite = "OverlayEditorSessionTests.\(#function)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = FakeOverlayStore()
+        let display = store.displays[0]
+        store.snapshots[display]?.overlay.music.enabled = false
+        let before = OverlayEditorSession(defaults: defaults)
+        before.transition(to: display, store: store, editing: true)
+        before.setAllOverlaysVisible(false)
+        before.detach()
+        let key = "Overlay.HiddenLayers.\(display.fingerprint)"
+        #expect(defaults.dictionary(forKey: key) != nil, "hiding kept what it turned off only in memory")
+
+        let after = OverlayEditorSession(defaults: defaults)
+        after.transition(to: display, store: store, editing: true)
+        after.setAllOverlaysVisible(true)
+        let shown = store.snapshots[display]
+        #expect(shown?.overlay.enabled == true && shown?.overlay.clock.enabled == true)
+        #expect(shown?.overlay.music.enabled == false, "music was off before hiding and came back on")
+        #expect(shown?.weather.particleEffect == .snow)
+        #expect(defaults.object(forKey: key) == nil, "showing left the hidden-layer record behind")
+        after.detach()
+    }
+
+    @Test("Remove All drops the saved hidden-layer record")
+    func removeAllDropsTheSavedHiddenLayers() throws {
+        let suite = "OverlayEditorSessionTests.\(#function)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = FakeOverlayStore()
+        let display = store.displays[2]
+        let session = OverlayEditorSession(defaults: defaults)
+        session.transition(to: display, store: store, editing: true)
+        session.setAllOverlaysVisible(false)
+        let key = "Overlay.HiddenLayers.\(display.fingerprint)"
+        #expect(defaults.dictionary(forKey: key) != nil, "hiding kept what it turned off only in memory")
+        session.removeAllObjects()
+        #expect(defaults.object(forKey: key) == nil, "Remove All left the hidden-layer record for a later Show Overlays")
+        session.detach()
+    }
+
     @Test("A clock on a switched-off board counts as showing; hiding and showing it leaves the board off")
     func clockAloneCountsAsShowing() {
         let store = FakeOverlayStore()

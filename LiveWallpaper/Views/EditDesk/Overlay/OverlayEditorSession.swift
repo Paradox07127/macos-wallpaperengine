@@ -378,9 +378,26 @@ final class OverlayEditorSession {
         var clock = false
         var music = false
         var effect = ParticleEffect.none
+
+        init(board: Bool = false) {
+            self.board = board
+        }
+
+        init(_ saved: [String: Any]) {
+            board = saved["board"] as? Bool ?? false
+            clock = saved["clock"] as? Bool ?? false
+            music = saved["music"] as? Bool ?? false
+            effect = (saved["effect"] as? String).flatMap(ParticleEffect.init(rawValue:)) ?? .none
+        }
+
+        var saved: [String: Any] {
+            ["board": board, "clock": clock, "music": music, "effect": effect.rawValue]
+        }
     }
 
-    private static var hiddenLayers: [String: HiddenLayers] = [:]
+    private static func hiddenLayersKey(_ identity: OverlayEditorIdentity) -> String {
+        "Overlay.HiddenLayers.\(identity.fingerprint)"
+    }
 
     private static func lastEffectKey(_ identity: OverlayEditorIdentity) -> String {
         "Overlay.LastParticleEffect.\(identity.fingerprint)"
@@ -403,8 +420,11 @@ final class OverlayEditorSession {
         guard let snapshot = store.read(identity) else { return }
         var overlay = snapshot.overlay
         let effect = snapshot.weather.particleEffect
+        let key = hiddenLayersKey(identity)
+        let saved = defaults.dictionary(forKey: key)
         if visible {
-            let hidden = hiddenLayers.removeValue(forKey: identity.fingerprint) ?? HiddenLayers(board: true)
+            defaults.removeObject(forKey: key)
+            let hidden = saved.map(HiddenLayers.init) ?? HiddenLayers(board: true)
             if hidden.board, !overlay.enabled {
                 store.writeOverlayEnabled(true, for: identity)
             }
@@ -423,7 +443,7 @@ final class OverlayEditorSession {
             }
             return
         }
-        var hidden = hiddenLayers[identity.fingerprint] ?? HiddenLayers()
+        var hidden = saved.map(HiddenLayers.init) ?? HiddenLayers()
         if overlay.enabled {
             hidden.board = true
             store.writeOverlayEnabled(false, for: identity)
@@ -445,7 +465,7 @@ final class OverlayEditorSession {
             defaults.set(effect.rawValue, forKey: lastEffectKey(identity))
             store.writeEffect(.none, for: identity)
         }
-        hiddenLayers[identity.fingerprint] = hidden
+        defaults.set(hidden.saved, forKey: key)
     }
 
     func setMusicEnabled(_ enabled: Bool) {
@@ -552,7 +572,7 @@ final class OverlayEditorSession {
         gestureGeneration += 1
         flushPendingEdits()
         guard let snapshot = store.read(identity) else { return }
-        Self.hiddenLayers[identity.fingerprint] = nil
+        defaults.removeObject(forKey: Self.hiddenLayersKey(identity))
         let removed = OverlayObjects(overlay: snapshot.overlay, weather: snapshot.weather)
         // Straight to the store: through the canvas each widget would be reported to `onWidgetsRemoved` on its own.
         // Cards this edition cannot show stay in the saved board, so a backup restored in another edition keeps them.
