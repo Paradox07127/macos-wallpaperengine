@@ -2,7 +2,7 @@ import LiveWallpaperCore
 import WebKit
 
 extension HTMLWallpaperView {
-    struct IsolatedLoad {
+    struct ParkedLoad {
         let source: HTMLSource
         let resetFailureCount: Bool
         let allowsPackageBackingWhileSuspended: Bool
@@ -13,29 +13,49 @@ extension HTMLWallpaperView {
         await preparedContentRuleList(identifier: networkIsolationRuleListIdentifier, encoded: networkIsolationRuleListJSON)
     }
 
-    /// true: the load is parked until the rule list attaches; a page loaded before then could reach the network.
-    func deferUntilIsolationRulesAttached(_ load: IsolatedLoad) -> Bool {
-        guard lastAppliedConfig?.requiresNetworkIsolation == true, networkIsolationRuleList == nil else { return false }
-        let preparationInFlight = parkedIsolatedLoad != nil
-        parkedIsolatedLoad = load
+    private var needsIsolationRules: Bool {
+        lastAppliedConfig?.requiresNetworkIsolation == true && networkIsolationRuleList == nil
+    }
+
+    private var needsTrackerRules: Bool {
+        trackerBlockingRequested && !hasTrackerRulesAttached
+    }
+
+    /// true: the load is parked until every requested rule list attaches; a page loaded before then could reach the network or a tracker.
+    func deferUntilRuleListsAttached(_ load: ParkedLoad) -> Bool {
+        guard needsIsolationRules || needsTrackerRules else { return false }
+        let preparationInFlight = parkedLoad != nil
+        parkedLoad = load
         guard !preparationInFlight else { return true }
         Task { [weak self] in
-            let list = await Self.preparedNetworkIsolationRuleList()
-            self?.attachIsolationRulesAndResume(list)
+            // Both are prepared: either request may change while the lookups are in flight.
+            let isolation = await Self.preparedNetworkIsolationRuleList()
+            let trackers = await Self.preparedTrackerRuleList()
+            self?.attachRuleListsAndResume(isolation: isolation, trackers: trackers)
         }
         return true
     }
 
-    private func attachIsolationRulesAndResume(_ list: WKContentRuleList?) {
-        guard !isCleaningUp, let load = parkedIsolatedLoad else { return }
-        parkedIsolatedLoad = nil
-        guard let list else {
+    private func attachRuleListsAndResume(isolation: WKContentRuleList?, trackers: WKContentRuleList?) {
+        guard !isCleaningUp, let load = parkedLoad else { return }
+        parkedLoad = nil
+        if needsIsolationRules {
             // Fail closed: the CSP alone would leave preconnect and dns-prefetch open.
-            reportError(.wallpaperPreparationFailed(type: .html, timedOut: false))
-            return
+            guard let isolation else {
+                reportError(.wallpaperPreparationFailed(type: .html, timedOut: false))
+                return
+            }
+            webView.configuration.userContentController.add(isolation)
+            networkIsolationRuleList = isolation
         }
-        webView.configuration.userContentController.add(list)
-        networkIsolationRuleList = list
+        if needsTrackerRules {
+            // Fail closed: the page asked for tracker blocking.
+            guard let trackers else {
+                reportError(.wallpaperPreparationFailed(type: .html, timedOut: false))
+                return
+            }
+            attachTrackerList(trackers)
+        }
         startPublishedLoad(
             load.source,
             resetFailureCount: load.resetFailureCount,

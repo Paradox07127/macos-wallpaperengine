@@ -46,6 +46,19 @@ struct BugReporterBodyLanguageTests {
         }
     }
 
+    @Test("Markup in a wallpaper title or an extension path reaches the issue body as text")
+    func inlineMarkupIsEscaped() {
+        let body = BugReporter.formatMarkdown(
+            snapshot: Self.snapshot(activeWallpapers: ["[x](y) <img src=z> </details>"]),
+            recentLogLines: [],
+            extensionProcessLines: ["pid 7 · /a/</details>/b"],
+            form: .english
+        )
+        #expect(!body.contains("<img"), "the title rendered as an image tag")
+        #expect(!body.contains("[x]"), "the title rendered as a link")
+        #expect(body.components(separatedBy: "</details>").count == 2, "a title or path closed the diagnostics section early")
+    }
+
     @Test("A fully populated body renders every section in order in both languages")
     func populatedBodyFullText() {
         let app = BundleIdentity.productDisplayName

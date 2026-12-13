@@ -18,7 +18,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
     var hasTrackerRulesAttached = false
     var trackerBlockingRequested = false
     var networkIsolationRuleList: WKContentRuleList?
-    var parkedIsolatedLoad: IsolatedLoad?
+    var parkedLoad: ParkedLoad?
     private var activeSecurityScopedURL: URL?
     /// WKWebsiteDataStore is locked at WKWebView init; a store swap only takes effect on rebuild.
     private var currentDataStoreIsEphemeral: Bool
@@ -572,10 +572,6 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
             statements.append(script)
         }
 
-        if previous?.physicalPixelLayout != current.physicalPixelLayout {
-            statements.append(HTMLWallpaperRuntimeScript.physicalPixelState(backingScale: effectiveBackingScaleFactor))
-        }
-
         guard !statements.isEmpty else { return }
         webView.evaluateJavaScript(statements.joined(separator: "\n"), completionHandler: nil)
     }
@@ -601,7 +597,7 @@ final class HTMLWallpaperView: NSView, HTMLWallpaperConfigApplying {
         failedPreparationGeneration = nil
         // Published before parking, so a readiness wait started meanwhile tracks this load instead of the last one.
         lastSource = source
-        if deferUntilIsolationRulesAttached(IsolatedLoad(
+        if deferUntilRuleListsAttached(ParkedLoad(
             source: source, resetFailureCount: resetFailureCount,
             allowsPackageBackingWhileSuspended: allowsPackageBackingWhileSuspended
         )) { return }

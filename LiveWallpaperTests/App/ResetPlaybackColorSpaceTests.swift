@@ -105,6 +105,38 @@ struct ResetPlaybackColorSpaceTests {
         let fallbackDiffers = manager.displaySettingsDifferFromDefaults(for: screen)
         #expect(fallbackDiffers)
     }
+
+    @Test("An HTML setting the reset would clear offers a display settings reset")
+    func htmlSettingIsACustomSetting() throws {
+        SettingsManager.shared.cleanAllSettings(applyLoginSetting: false)
+        defer { SettingsManager.shared.cleanAllSettings(applyLoginSetting: false) }
+        let screen = Screen(nsScreen: ResetPlaybackTestNSScreen())
+        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
+            restoreSavedWallpapers: false, startAutomation: false,
+            powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
+            playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: [screen]),
+            featureCatalog: FeatureCatalog(capabilities: .pro)
+        ))
+        defer {
+            manager.tearDownForTermination()
+            manager.configurationStore.remove(for: screen.id)
+        }
+        let source = HTMLSource.inline("<p>reset</p>")
+        var configuration = ScreenConfiguration(screenID: screen.id, wallpaper: .html(source: source, config: .default))
+        configuration.displayFingerprint = screen.displayFingerprint
+        configuration.resetStoredPlayback(to: SettingsManager.shared.loadDisplayDefaults())
+        manager.saveConfiguration(configuration)
+        let seededDiffers = manager.displaySettingsDifferFromDefaults(for: screen)
+        try #require(!seededDiffers, "the seeded configuration must start at the defaults")
+
+        var custom = HTMLConfig.default
+        custom.customCSS = "body { color: red }"
+        configuration.activeWallpaper = .html(source: source, config: custom)
+        configuration.resetStoredPlayback(to: SettingsManager.shared.loadDisplayDefaults())
+        manager.saveConfiguration(configuration)
+        let customCSSDiffers = manager.displaySettingsDifferFromDefaults(for: screen)
+        #expect(customCSSDiffers, "custom CSS the reset would clear hid the reset")
+    }
 }
 
 private final class ResetPlaybackTestNSScreen: NSScreen {

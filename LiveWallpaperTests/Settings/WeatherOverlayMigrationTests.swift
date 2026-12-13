@@ -72,6 +72,27 @@ struct WeatherOverlayMigrationTests {
         defaults.discard()
     }
 
+    @Test("The launch-time weather move leaves an unreadable settings archive's bytes alone")
+    func migrationKeepsUnreadableSettingsBytes() async throws {
+        let defaults = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.WeatherMigration")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("WeatherMigration-\(UUID())")
+        let directory = ConfigurationDirectory(root: root)
+        let seed = SettingsManager(directory: directory, defaults: defaults.defaults)
+        seed.replaceAllConfigurations([Self.legacyConfiguration()])
+        #expect(await seed.flushPendingWrites())
+        let archive = directory.url(for: .globalSettings)
+        let archiveBytes = Data("{ not json".utf8)
+        try archiveBytes.write(to: archive)
+        try Data("{ not json either".utf8).write(to: archive.appendingPathExtension("bak"))
+
+        let launched = SettingsManager(directory: directory, defaults: defaults.defaults)
+        await launched.waitForPendingWrites()
+
+        #expect(try Data(contentsOf: archive) == archiveBytes, "the launch migration wrote default settings over the unreadable archive")
+        await TestScratch.discard(root, flushing: seed, launched)
+        defaults.discard()
+    }
+
     @Test("Saving video effects keeps the weather values still on the configuration")
     func effectEditKeepsLegacyWeather() throws {
         let screen = try #require(NSScreen.screens.first.map(Screen.init(nsScreen:)))

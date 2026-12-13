@@ -249,7 +249,7 @@ extension ScreenManager {
         guard let config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint) else { return nil }
         let cursor = config.playlistCursorIndex ?? 0
         let combined = [config.savedVideoBookmarkData].compactMap(\.self) + (config.playlistBookmarks ?? [])
-        guard cursor < combined.count else {
+        guard combined.indices.contains(cursor) else {
             return config.savedVideoBookmarkData.flatMap { bookmarkDisplayName(for: $0) }
         }
         return bookmarkDisplayName(for: combined[cursor])

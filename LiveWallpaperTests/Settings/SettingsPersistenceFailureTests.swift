@@ -216,6 +216,7 @@ struct SettingsPersistenceFailureTests {
         var global = manager.loadGlobalSettings()
         global.globalPauseOnBattery = !GlobalSettings().globalPauseOnBattery
         manager.saveGlobalSettings(global)
+        manager.saveLastUsedDirectory(root)
         #expect(await manager.flushPendingWrites())
 
         let names = ["screen-configurations.json", "global-settings.json", "wallpaper-bookmarks.json", "screen-schemes.json"]
@@ -231,6 +232,7 @@ struct SettingsPersistenceFailureTests {
             }
         }
         #expect(manager.persistenceStatus.hasUnsavedChanges)
+        #expect(manager.getLastUsedDirectory() == nil, "the reset kept the last folder the file picker opened")
         for name in names {
             #expect(files.refusedRemovals(of: name) > 0, "Fault injector never reached \(name)")
         }
@@ -245,6 +247,89 @@ struct SettingsPersistenceFailureTests {
         #expect(restarted.loadScreenSchemes().isEmpty)
         #expect(restarted.loadGlobalSettings().globalPauseOnBattery == GlobalSettings().globalPauseOnBattery)
         await TestScratch.discard(root, flushing: manager, restarted)
+    }
+
+    /// Writes an archive and backup that both fail to decode; returns the archive bytes.
+    private func corrupt(_ file: ConfigurationDirectory.File, in directory: ConfigurationDirectory) throws -> Data {
+        let archive = directory.url(for: file)
+        try FileManager.default.createDirectory(at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let bytes = Data("[{ not json \(file)".utf8)
+        try bytes.write(to: archive)
+        try Data("[{ not json either".utf8).write(to: archive.appendingPathExtension("bak"))
+        return bytes
+    }
+
+    @Test("Unreadable display and settings archives keep their bytes through a quit flush and later edits")
+    func unreadableConfigurationsAndSettingsKeepTheirBytes() async throws {
+        let defaults = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.UnreadableSettings")
+        defer { defaults.discard() }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("UnreadableSettings-\(UUID())")
+        let directory = ConfigurationDirectory(root: root)
+        let configBytes = try corrupt(.screenConfigurations, in: directory)
+        let globalBytes = try corrupt(.globalSettings, in: directory)
+        let manager = SettingsManager(directory: directory, defaults: defaults.defaults)
+
+        #expect(await manager.flushPendingWrites(), "nothing was edited, yet the flush reported unsaved changes")
+        #expect(try Data(contentsOf: directory.url(for: .screenConfigurations)) == configBytes, "the quit flush wrote an empty display list over the unreadable archive")
+        #expect(try Data(contentsOf: directory.url(for: .globalSettings)) == globalBytes, "the quit flush wrote default settings over the unreadable archive")
+
+        manager.saveConfiguration(ScreenConfiguration(screenID: 95, wallpaper: .video(bookmarkData: Data([7]))))
+        var global = manager.loadGlobalSettings()
+        global.globalPauseOnBattery.toggle()
+        manager.saveGlobalSettings(global)
+        await manager.waitForPendingWrites()
+
+        #expect(try Data(contentsOf: directory.url(for: .screenConfigurations)) == configBytes, "a display edit replaced the unreadable archive")
+        #expect(try Data(contentsOf: directory.url(for: .globalSettings)) == globalBytes, "a settings edit replaced the unreadable archive")
+        #expect(manager.persistenceStatus.phases[.configurations]?.error != nil, "the refused display write reported no storage error")
+        #expect(manager.persistenceStatus.phases[.globalSettings]?.error != nil, "the refused settings write reported no storage error")
+        await TestScratch.discard(root, flushing: manager)
+    }
+
+    @Test("A bookmark or scheme save refused by an unreadable archive leaves the archive and the cache as they were")
+    func refusedSavesLeaveArchiveAndCache() async throws {
+        let defaults = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.RefusedSaves")
+        defer { defaults.discard() }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("RefusedSaves-\(UUID())")
+        let directory = ConfigurationDirectory(root: root)
+        let bookmarkBytes = try corrupt(.wallpaperBookmarks, in: directory)
+        let schemeBytes = try corrupt(.screenSchemes, in: directory)
+        let manager = SettingsManager(directory: directory, defaults: defaults.defaults)
+        let config = ScreenConfiguration(screenID: 96, wallpaper: .video(bookmarkData: Data([8])))
+
+        // Saved before anything loaded either domain.
+        manager.saveWallpaperBookmarks([WallpaperBookmark(label: "Refused", content: .video(bookmarkData: Data([9])))])
+        manager.saveScreenSchemes([ScreenScheme(name: "Refused", configuration: config, overlay: MonitorOverlayConfiguration(enabled: true, level: .front))])
+        await manager.waitForPendingWrites()
+
+        #expect(try Data(contentsOf: directory.url(for: .wallpaperBookmarks)) == bookmarkBytes, "a save before the first load replaced the unreadable archive")
+        #expect(try Data(contentsOf: directory.url(for: .screenSchemes)) == schemeBytes, "a save before the first load replaced the unreadable archive")
+        #expect(manager.loadWallpaperBookmarks().isEmpty, "the refused bookmarks read back as saved")
+        #expect(manager.loadScreenSchemes().isEmpty, "the refused schemes read back as saved")
+        await TestScratch.discard(root, flushing: manager)
+    }
+
+    @Test("Retrying after an unreadable archive becomes readable again clears the error and exports the section")
+    func retryAfterArchiveRecoversClearsTheError() async throws {
+        let defaults = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.RecoveredArchive")
+        defer { defaults.discard() }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("RecoveredArchive-\(UUID())")
+        let directory = ConfigurationDirectory(root: root)
+        _ = try corrupt(.wallpaperBookmarks, in: directory)
+        let manager = SettingsManager(directory: directory, defaults: defaults.defaults)
+        let bookmarks = BookmarkStore(persistence: SettingsManagerBookmarkPersistence(manager: manager))
+        bookmarks.add(label: "Refused", content: .video(bookmarkData: Data([10])))
+        await manager.waitForPendingWrites()
+        #expect(manager.persistenceStatus.hasFailure)
+
+        let recovered = [WallpaperBookmark(label: "Recovered", content: .video(bookmarkData: Data([11])))]
+        try AtomicFileStore<[WallpaperBookmark]>(fileURL: directory.url(for: .wallpaperBookmarks)).write(recovered)
+
+        #expect(await manager.flushPendingWrites(), "the retry still failed after the archive became readable")
+        #expect(!manager.persistenceStatus.hasFailure)
+        #expect(manager.loadWallpaperBookmarks() == recovered)
+        #expect(ConfigurationPorter.currentBundle(from: manager).wallpaperBookmarks == recovered, "the export still leaves out the recovered section")
+        await TestScratch.discard(root, flushing: manager)
     }
 }
 

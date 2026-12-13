@@ -292,11 +292,13 @@ final class SettingsManager {
         return configurationMemoryRevisions[screenID] ?? 0
     }
 
-    /// Updates the in-memory cache synchronously so MainActor readers observe
-    /// the new value before this function returns; disk write is queued async.
+    /// The cache takes the edit synchronously, even over an unreadable archive, because running wallpapers read
+    /// it; only the queued disk write is refused then.
     private func persistConfigurations(_ configs: [ScreenConfiguration]) {
         cachedConfigurations = configs
+        let isRefused = isArchiveUnreadable(.configurations)
         queueWrite(.configurations) { actor, generation in
+            guard !isRefused else { throw CocoaError(.fileReadCorruptFile) }
             try await actor.write(configs, generation: generation)
         }
     }
@@ -364,8 +366,21 @@ final class SettingsManager {
     /// if a failed or newer in-flight submission remains; callers must not call that durable.
     @discardableResult
     func flushPendingWrites() async -> Bool {
-        persistConfigurations(loadConfigurations())
-        if let settings = cachedGlobalSettings {
+        // Refused bookmark and scheme edits never reached the cache, so adopting a now-readable archive loses nothing.
+        if isArchiveUnreadable(.bookmarks), let recovered = wallpaperBookmarksStore.read() {
+            unreadableDomains.remove(.bookmarks)
+            cachedWallpaperBookmarks = recovered
+            BookmarkStore.shared.reload()
+        }
+        if isArchiveUnreadable(.schemes), let recovered = screenSchemesStore.read() {
+            unreadableDomains.remove(.schemes)
+            cachedScreenSchemes = recovered
+            SchemeStore.shared.reload()
+        }
+        if !isArchiveUnreadable(.configurations) {
+            persistConfigurations(loadConfigurations())
+        }
+        if let settings = cachedGlobalSettings, !isArchiveUnreadable(.globalSettings) {
             queueWrite(.globalSettings) { actor, generation in
                 try await actor.writeGlobalSettings(settings, generation: generation)
             }
@@ -393,7 +408,9 @@ final class SettingsManager {
             loginItemController.apply(startOnLogin: settings.startOnLogin)
         }
 
+        let isRefused = isArchiveUnreadable(.globalSettings)
         queueWrite(.globalSettings) { actor, generation in
+            guard !isRefused else { throw CocoaError(.fileReadCorruptFile) }
             try await actor.writeGlobalSettings(settings, generation: generation)
         }
     }
@@ -734,6 +751,7 @@ final class SettingsManager {
             try await actor.deleteSchemes(generation: generation)
         }
 
+        defaults.removeObject(forKey: Keys.lastUsedDirectory)
         defaults.removeObject(forKey: Keys.aerialsDirectoryBookmark)
         defaults.removeObject(forKey: Keys.trustedHosts)
         defaults.removeObject(forKey: Keys.wpeEngineAssetsRootBookmark)
@@ -816,15 +834,19 @@ final class SettingsManager {
         return bookmarks
     }
 
-    /// Cache is updated synchronously (so a subsequent `loadWallpaperBookmarks`
-    /// can't read the not-yet-flushed disk copy); the write is queued async.
-    func saveWallpaperBookmarks(_ bookmarks: [WallpaperBookmark]) {
+    /// false: the archive is unreadable, so neither the cache nor the file took the bookmarks.
+    @discardableResult
+    func saveWallpaperBookmarks(_ bookmarks: [WallpaperBookmark]) -> Bool {
+        _ = loadWallpaperBookmarks() // A save must not be the first thing to touch an unread archive.
+        guard !isArchiveUnreadable(.bookmarks) else {
+            queueWrite(.bookmarks) { _, _ in throw CocoaError(.fileReadCorruptFile) }
+            return false
+        }
         cachedWallpaperBookmarks = bookmarks
-        let isRefused = isArchiveUnreadable(.bookmarks)
         queueWrite(.bookmarks) { actor, generation in
-            guard !isRefused else { throw CocoaError(.fileReadCorruptFile) }
             try await actor.writeBookmarks(bookmarks, generation: generation)
         }
+        return true
     }
 
     // MARK: - Screen Schemes
@@ -838,13 +860,19 @@ final class SettingsManager {
         return schemes
     }
 
-    func saveScreenSchemes(_ schemes: [ScreenScheme]) {
+    /// false: the archive is unreadable, so neither the cache nor the file took the schemes.
+    @discardableResult
+    func saveScreenSchemes(_ schemes: [ScreenScheme]) -> Bool {
+        _ = loadScreenSchemes() // A save must not be the first thing to touch an unread archive.
+        guard !isArchiveUnreadable(.schemes) else {
+            queueWrite(.schemes) { _, _ in throw CocoaError(.fileReadCorruptFile) }
+            return false
+        }
         cachedScreenSchemes = schemes
-        let isRefused = isArchiveUnreadable(.schemes)
         queueWrite(.schemes) { actor, generation in
-            guard !isRefused else { throw CocoaError(.fileReadCorruptFile) }
             try await actor.writeSchemes(schemes, generation: generation)
         }
+        return true
     }
 
     // MARK: - Trusted HTML Hosts

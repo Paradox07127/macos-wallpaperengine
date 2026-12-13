@@ -129,8 +129,11 @@ struct QAControlPlaneWindowObservationTests {
 @Suite("QA control plane scene property patch", .serialized)
 @MainActor
 struct QAControlPlaneScenePatchTests {
-    @Test("A patch that rebuilds the scene reports accepted, not applied", .timeLimit(.minutes(1)))
-    func rebuildIsAccepted() async throws {
+    /// A snapshot left on a descriptor with no preset is not a layer the renderer reads, so it must not absorb the edit.
+    @Test("A patch that rebuilds the scene reports accepted, not applied", .timeLimit(.minutes(1)), arguments: [
+        [:], ["gain": WallpaperEngineProjectPropertyValue.number(0.5)],
+    ])
+    func rebuildIsAccepted(orphanSnapshot: [String: WallpaperEngineProjectPropertyValue]) async throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("qa-scene-patch-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -154,7 +157,7 @@ struct QAControlPlaneScenePatchTests {
         manager.wallpapersGloballyEnabled = true
         let descriptor = SceneDescriptor(
             workshopID: "qa-scene-patch", cacheRelativePath: "wpe-cache/qa-scene-patch-\(UUID().uuidString)",
-            entryFile: "scene.json", capabilityTier: .imageOnly
+            entryFile: "scene.json", capabilityTier: .imageOnly, presetSnapshot: orphanSnapshot
         )
         var configuration = ScreenConfiguration(screenID: screen.id, wallpaper: .scene(descriptor))
         configuration.displayFingerprint = screen.displayFingerprint

@@ -71,8 +71,8 @@ struct SceneFailureFlowTests {
     }
 
     @MainActor
-    @Test("A history entry whose source folder is gone offers no Retry that would fail the same way")
-    func missingHistorySourceOffersNoRetry() async throws {
+    @Test("A history entry whose source folder is gone offers Choose Source instead of a Retry that would fail the same way")
+    func missingHistorySourceOffersChooseSource() async throws {
         let screen = try Screen(nsScreen: #require(NSScreen.screens.first))
         let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
             restoreSavedWallpapers: false, startAutomation: false,
@@ -95,8 +95,7 @@ struct SceneFailureFlowTests {
         let failure = await manager.activateWPEHistoryEntry(entry, for: screen)
 
         let cause = try #require(failure?.cause)
-        #expect(cause.code == "import.source")
-        #expect(cause.recovery(workshopID: nil, canChooseSource: true).contains(.retry) == false)
+        #expect(cause.recovery(workshopID: nil, canChooseSource: true) == [.chooseSource], "the user can neither retry nor pick the moved folder")
     }
 
     @Test("A fatal code from the load error is not replaced by the renderer's coarser diagnostic")

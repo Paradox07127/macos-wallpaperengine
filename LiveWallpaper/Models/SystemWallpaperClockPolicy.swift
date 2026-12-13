@@ -4,12 +4,13 @@ import Foundation
 enum SystemWallpaperClockPolicy {
     private static let translatedNames = ["时钟", "時鐘", "时间", "時間", "日期", "日历", "日曆", "時計", "カレンダー", "日付", "reloj", "calendario", "fecha"]
     private static let namePattern = "^(?:show|hide|enable|display)?(?:clock|calendar|datetime|dateandtime|date|time|day|weekday)(?:top|bottom|left|right|text|widget|container|group|display|enabled|visible)?$"
+    private static let compoundNames = ["hourhand", "minutehand", "secondhand", "clockface", "digitalclock", "analogclock"]
 
     static func isWidgetName(_ name: String) -> Bool {
         let key = name.lowercased().filter(\.isLetter)
         return translatedNames.contains(key)
             || key.range(of: namePattern, options: .regularExpression) != nil
-            || ["hourhand", "minutehand", "secondhand", "clockface", "digitalclock", "analogclock"].contains(key)
+            || compoundNames.contains(key)
     }
 
     #if !MAS_BUILD
@@ -69,7 +70,12 @@ enum SystemWallpaperClockPolicy {
         window.__lwClockHiding = true;
         const name = /\#(namePattern)/i;
         const translated = [\#(translatedNames.map { "'\($0)'" }.joined(separator: ", "))];
-        const label = value => translated.includes(String(value || '').trim()) || name.test(String(value || '').replace(/[^a-z]/gi, ''));
+        const compound = [\#(compoundNames.map { "'\($0)'" }.joined(separator: ", "))];
+        // Same key as isWidgetName: lowercased, letters only.
+        const label = value => {
+            const key = String(value || '').toLowerCase().replace(/[^\p{L}]/gu, '');
+            return translated.includes(key) || compound.includes(key) || name.test(key);
+        };
         function hide(element) {
             element.setAttribute('data-loomscreen-clock-hidden', '');
             if (element.style.getPropertyValue('visibility') !== 'hidden' || element.style.getPropertyPriority('visibility') !== 'important') {
@@ -89,7 +95,7 @@ enum SystemWallpaperClockPolicy {
                 const time = /^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?:\s*[AP]M)?$/i.test(text);
                 const date = /^(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday))$/i.test(text);
                 const media = element.closest('[id*=player i],[class*=player i],[id*=music i],[class*=music i],[id*=duration i],[class*=duration i],[id*=countdown i],[class*=countdown i]');
-                if (named || (!media && (time || date || element.tagName === 'TIME'))) hide(element);
+                if (!media && (named || time || date || element.tagName === 'TIME')) hide(element);
             }
         }
         visit(document.body);

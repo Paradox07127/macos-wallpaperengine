@@ -71,7 +71,7 @@ extension QAControlPlane {
         }
         for (property, value) in updates {
             let matchesUnderlyingLayer = PropertyValueLogic.matchesUnderlyingLayer(
-                value: value, presetValue: descriptor.presetSnapshot[property.key], for: property
+                value: value, presetValue: descriptor.presetID == nil ? nil : descriptor.presetSnapshot[property.key], for: property
             )
             next[property.key] = matchesUnderlyingLayer ? nil : value
         }

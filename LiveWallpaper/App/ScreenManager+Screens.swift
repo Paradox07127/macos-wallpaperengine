@@ -113,7 +113,9 @@ extension ScreenManager {
                 let generation = beginExplicitWallpaperSelection(for: screen)
                 let revision = configurationStore.revision(for: screen.id)
                 Task { @MainActor [weak self] in
-                    guard await SettingsManager.shared.flushPendingWrites() else {
+                    // Only the settings write must land; another domain's failure has nothing to do with this clear.
+                    await SettingsManager.shared.flushPendingWrites()
+                    guard SettingsManager.shared.persistenceStatus.phases[.globalSettings] == .saved else {
                         Logger.error("Wallpaper clear kept its source configuration because scene settings could not be saved", category: .screenManager)
                         return
                     }
@@ -472,13 +474,22 @@ extension ScreenManager {
 
     func displaySettingsDifferFromDefaults(for screen: Screen) -> Bool {
         guard var config = getConfiguration(for: screen) else { return false }
-        if config.storedPlaybackDiffers(from: SettingsManager.shared.loadDisplayDefaults()) {
+        let displayDefaults = SettingsManager.shared.loadDisplayDefaults()
+        if config.storedPlaybackDiffers(from: displayDefaults) {
             return true
         }
         if config.playlistRotationMinutes == ScreenConfiguration.defaultPlaylistRotationMinutes {
             config.playlistRotationMinutes = nil
         }
-        return Self.resettingDisplayControls(config) != config
+        // Playback already matches, so normalizing it on both sides leaves only what resetDisplaySettings would change.
+        config.resetStoredPlayback(to: displayDefaults)
+        var reset = Self.resettingDisplayControls(config)
+        reset.savedHTMLConfig = config.savedHTMLConfig.map { Self.resetHTMLConfig(keepingOriginOf: $0) }
+        if case let .html(source, current) = config.activeWallpaper {
+            reset.activeWallpaper = .html(source: source, config: Self.resetHTMLConfig(keepingOriginOf: current))
+        }
+        reset.resetStoredPlayback(to: displayDefaults)
+        return reset != config
     }
 
     func resetPlaybackSettings(for screen: Screen) {

@@ -1,5 +1,6 @@
 import AppKit
 @testable import LiveWallpaper
+import LiveWallpaperCore
 import Testing
 import WebKit
 
@@ -35,6 +36,33 @@ struct HTMLTrackerBlockingTests {
 
         #expect(!view.hasTrackerRulesAttached)
         #expect(view.compiledTrackerRuleList == nil)
+    }
+
+    @Test("A page that asks for tracker blocking is requested only after the rule list attaches")
+    func firstLoadWaitsForTrackerRules() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lw-tracker-gate-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("<!doctype html><meta charset=\"utf-8\"><body></body>".utf8)
+            .write(to: folder.appendingPathComponent("index.html"))
+        let view = HTMLWallpaperView(frame: NSRect(x: 0, y: 0, width: 320, height: 240))
+        defer { view.cleanup() }
+        let (ready, readied) = AsyncStream<Void>.makeStream()
+        view.onReady = { _ in readied.yield() }
+        let config = HTMLConfig.default
+        #expect(config.blockTrackers && !config.requiresNetworkIsolation)
+        view.apply(config)
+        let bookmark = try #require(ResourceUtilities.createBookmark(for: folder))
+
+        view.loadSource(.folder(bookmarkData: bookmark, indexFileName: "index.html"))
+        #expect(view.webView.url == nil, "the page was requested before its tracker rule list could attach")
+
+        for await _ in ready {
+            break
+        }
+        #expect(view.hasTrackerRulesAttached)
+        #expect(view.webView.url?.scheme == FolderURLSchemeHandler.scheme)
     }
 
     private func waitUntil(_ condition: @MainActor () -> Bool) async throws {

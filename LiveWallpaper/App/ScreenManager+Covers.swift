@@ -5,18 +5,20 @@ import LiveWallpaperCore
 /// Serializes cover captures per entry so a stale in-flight capture cannot overwrite a newer one.
 @MainActor
 enum CoverCaptureGenerations {
-    private static var generations: [UUID: UInt64] = [:]
+    /// Tokens come from one process-wide counter, so dropping an entry on claim can never reissue an older token.
+    private static var lastToken: UInt64 = 0
+    private static var pending: [UUID: UInt64] = [:]
 
     static func begin(_ id: UUID) -> UInt64 {
-        let next = (generations[id] ?? 0) &+ 1
-        generations[id] = next
-        return next
+        lastToken &+= 1
+        pending[id] = lastToken
+        return lastToken
     }
 
-    /// The counter is kept after a claim: dropping it would reissue token 1 to the next capture while an
-    /// older token 1 may still be in flight. One UInt64 per entry ever captured is the whole cost.
     static func claim(_ token: UInt64, for id: UUID) -> Bool {
-        generations[id] == token
+        guard pending[id] == token else { return false }
+        pending[id] = nil
+        return true
     }
 }
 
@@ -35,11 +37,9 @@ extension ScreenManager {
             // frame was being read; that frame is not this bookmark.
             guard getConfiguration(for: screen)?.activeWallpaper == expectedContent else { return }
             guard BookmarkStore.shared.bookmarks.contains(where: { $0.id == id }) else { return }
-            // One expression, no suspension point: the file lands and its name is recorded before the orphan sweep can observe a file no entry names yet.
-            BookmarkStore.shared.setCover(
-                WallpaperCoverStore.shared.store(image, for: id),
-                for: id
-            )
+            // No suspension point between storing and naming the file, so the orphan sweep never sees an unnamed cover; a failed write keeps the old cover.
+            guard let fileName = WallpaperCoverStore.shared.store(image, for: id) else { return }
+            BookmarkStore.shared.setCover(fileName, for: id)
         }
     }
 

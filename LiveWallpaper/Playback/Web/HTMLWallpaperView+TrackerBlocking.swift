@@ -69,6 +69,7 @@ extension HTMLWallpaperView {
             }
             return
         }
+        // Covers the page already showing; a load parks in `deferUntilRuleListsAttached` until the list is on.
         Task { @MainActor [weak self] in
             guard let list = await HTMLWallpaperView.preparedTrackerRuleList(),
                   let self, trackerBlockingRequested else { return }
@@ -76,9 +77,10 @@ extension HTMLWallpaperView {
         }
     }
 
-    private func attachTrackerList(_ list: WKContentRuleList) {
-        compiledTrackerRuleList = list
+    /// Overlapping preparations can return distinct objects; only the attached one is kept, so a later remove detaches it.
+    func attachTrackerList(_ list: WKContentRuleList) {
         guard !hasTrackerRulesAttached else { return }
+        compiledTrackerRuleList = list
         webView.configuration.userContentController.add(list)
         hasTrackerRulesAttached = true
     }

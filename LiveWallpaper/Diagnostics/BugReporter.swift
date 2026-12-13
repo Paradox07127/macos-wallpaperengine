@@ -119,7 +119,7 @@ enum BugReporter {
         let colon = text(": ", "：")
         let wallpapers = snapshot.activeWallpapers.isEmpty
             ? text("(none)", "（无）")
-            : snapshot.activeWallpapers.map { LogPrivacyRedactor.scrub(LogPrivacyRedactor.sanitizedTitle($0)) }.joined(separator: text(", ", "、"))
+            : snapshot.activeWallpapers.map { escapedInline(LogPrivacyRedactor.scrub(LogPrivacyRedactor.sanitizedTitle($0))) }.joined(separator: text(", ", "、"))
         var sections = [
             "<details><summary>\(text("Diagnostic snapshot — auto-generated, please review before posting", "诊断信息 — 自动生成，提交前请自行过目"))</summary>",
         ]
@@ -153,7 +153,7 @@ enum BugReporter {
         if !extensionProcessLines.isEmpty {
             sections.append(
                 "- **\(text("System wallpaper extension processes", "系统壁纸扩展进程"))**\(text(":", "："))\n"
-                    + extensionProcessLines.map { "  - \($0)" }.joined(separator: "\n")
+                    + extensionProcessLines.map { "  - \(escapedInline($0))" }.joined(separator: "\n")
             )
         }
         sections.append("</details>")
@@ -202,6 +202,20 @@ enum BugReporter {
     }
 
     /// Fenced code block: a single ``` boundary is safer than per-line backticks because it survives `` ` `` characters embedded in the log line itself.
+    /// Author-controlled text outside a code fence, escaped so it cannot become a link, image, or HTML tag.
+    private static func escapedInline(_ value: String) -> String {
+        var escaped = ""
+        for character in value {
+            switch character {
+            case "<": escaped += "&lt;"
+            case ">": escaped += "&gt;"
+            case "\\", "`", "*", "_", "[", "]", "!", "|", "~": escaped += "\\\(character)"
+            default: escaped.append(character)
+            }
+        }
+        return escaped
+    }
+
     private static func fencedLog(_ lines: [String]) -> String {
         let fence = safeCodeFence(for: lines)
         return "\(fence)\n\(lines.joined(separator: "\n"))\n\(fence)"
