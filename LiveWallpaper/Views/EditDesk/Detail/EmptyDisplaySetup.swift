@@ -40,54 +40,36 @@ struct EmptyDisplaySetup<Accessory: View>: View {
         .animation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure, value: showsWebSetup)
     }
 
-    private let introductionWidth: CGFloat = 440
+    private let introductionWidth: CGFloat = 520
 
     private func webSetupWidth(in size: CGSize) -> CGFloat {
         min(540, size.width - 64)
     }
 
     private var introduction: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "display")
-                .font(.system(size: DesignTokens.EmptyState.iconSize, weight: .regular))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            VStack(spacing: 8) {
-                Text("Set up this display")
-                    .font(DesignTokens.Typography.pageTitle)
-                Text(verbatim: screen.name)
-                    .font(DesignTokens.Typography.body).foregroundStyle(.secondary)
-                    .lineLimit(2)
-                Text("Make this display your own.")
-                    .font(DesignTokens.Typography.body).foregroundStyle(.secondary)
-                    .padding(.top, 4)
-            }
+        ContentUnavailableView {
+            Label("No Wallpaper Yet", systemImage: "photo")
+        } description: {
+            Text("Choose a wallpaper for this display, or drop a file here.")
+        } actions: {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { setupButtons }
                 VStack(spacing: 8) { setupButtons }
             }
-            Text("Or drop a wallpaper here")
-                .font(DesignTokens.Typography.caption).foregroundStyle(.secondary)
         }
-        .padding(36)
         .frame(width: introductionWidth)
-        .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.sheet))
     }
 
     @ViewBuilder
     private var setupButtons: some View {
-        Button(action: chooseFile) {
-            Label("Import and Apply to \(screen.name)", systemImage: "folder")
-                .lineLimit(1)
-                .truncationMode(.middle)
-        }
-        .adaptiveGlassButton(.prominent, size: .large)
+        Button("Choose File", action: chooseFile)
+            .buttonStyle(.borderedProminent)
         if let chooseFromLibrary {
-            Button(action: chooseFromLibrary) { Label("Choose from Library", systemImage: "square.grid.2x2") }
-                .adaptiveGlassButton(size: .large)
+            Button("Open Wallpaper Library", action: chooseFromLibrary)
+                .buttonStyle(.bordered)
         }
-        Button { showsWebSetup = true } label: { Label("Web", systemImage: "globe") }
-            .adaptiveGlassButton(size: .large)
+        Button("Web") { showsWebSetup = true }
+            .buttonStyle(.bordered)
             .atlasRole("EmptyDisplayWeb")
     }
 }
