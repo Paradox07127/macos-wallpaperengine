@@ -91,13 +91,10 @@
 
 1. 从 [Releases](https://github.com/Paradox07127/macos-wallpaperengine/releases/latest) 下载最新 `Loomscreen-x.y.z.dmg`。
 2. 拖拽 **Loomscreen.app** 到 `/Applications`。
-3. 启动应用。0.9.3 之后的版本使用 Developer ID 签名并经过公证，macOS 会直接打开。0.9.3 及更早的版本没有公证；如果 macOS 拒绝打开这些版本，先核对发布的校验和，再清除隔离标记：
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/Loomscreen.app
-   ```
+3. 启动应用。发布版本使用 Developer ID 签名并经过公证，macOS 会直接打开。
 4. Loomscreen 常驻菜单栏，首次引导会帮你设好第一张壁纸。
 
-Pro 请下载 `Loomscreen-Pro-x.y.z.dmg`，安装 **Loomscreen Pro.app**，并将上述命令路径改为 `"/Applications/Loomscreen Pro.app"`。应用内更新由 Sparkle 完成，也可手动替换。
+Pro 请下载 `Loomscreen-Pro-x.y.z.dmg`，安装 **Loomscreen Pro.app**。应用内更新由 Sparkle 完成，也可手动替换。
 
 安装细节、权限弹窗与更新方式：[docs/zh-Hans/install.md](docs/zh-Hans/install.md) · 首次配置全流程：[docs/zh-Hans/quick-start.md](docs/zh-Hans/quick-start.md)
 

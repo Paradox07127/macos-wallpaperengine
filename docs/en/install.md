@@ -12,35 +12,16 @@
 
 ### If macOS refuses to open the download
 
-Releases after 0.9.3 are signed with **Developer ID** and **notarized**, so
-Gatekeeper opens them without extra steps. If one of them is still refused,
-the download is probably damaged: download it again and compare checksums.
-
-Version 0.9.3 and earlier use **Apple Development signing** and are **not
-notarized**, so Gatekeeper may block a manually downloaded copy. First compare
-the DMG with the published checksum, in the folder containing both downloaded
-files:
+Releases are signed with **Developer ID** and **notarized**, so Gatekeeper
+opens them without extra steps. If a download is still refused, it is probably
+damaged: download it again and compare it with the published checksum, in the
+folder containing both downloaded files:
 
 ```bash
 shasum -a 256 -c Loomscreen-x.y.z.dmg.sha256
 ```
 
-Use the Pro filename for its checksum. If the verified copy is still blocked,
-clear quarantine on the installed app you chose:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/Loomscreen.app
-```
-
-For Pro:
-
-```bash
-xattr -dr com.apple.quarantine "/Applications/Loomscreen Pro.app"
-```
-
-Reopen the app. This is a fallback for a trusted manual download of 0.9.3 or
-earlier, not a repair for every launch failure. In-app Sparkle updates normally
-handle quarantine during installation.
+Use the Pro filename for its checksum.
 
 ## System permission prompts
 

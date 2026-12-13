@@ -126,9 +126,6 @@ Start in **Workshop** to search, filter, sort and inspect public wallpapers; pub
 3. **Steam Web API key** — enables API-backed browsing, creator metadata and preset lists; public browsing and download-by-link can be used without it. Get a key at [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey). New keys are stored in the login Keychain; older file-based keys migrate when Keychain access succeeds.
 4. **Engine assets** — scenes reference shared Wallpaper Engine assets; Loomscreen downloads them once via SteamCMD and can check for updates on launch (**Settings → Workshop**).
 
-The first-run recovery described above is in current source and is newer than
-the published 0.9.0b2 package.
-
 Sign in with your Steam account through the guided flow; Steam Guard is supported.
 Downloads use the authorized Steam library and subscription sync makes your
 subscribed items available in the app. You can also link local project folders,

@@ -47,8 +47,8 @@ body:
     id: app-version
     attributes:
       label: 应用版本
-      description: 从诊断信息里看，或者 设置 → 关于（例如 `0.5.4 (1)`）。
-      placeholder: "0.5.4 (1)"
+      description: 从诊断信息里看，或者 设置 → 关于（例如 `1.1.0`）。
+      placeholder: "1.1.0"
     validations:
       required: true
 

@@ -6,8 +6,7 @@ This is the maintainer checklist for a manual Pro or Lite DMG release. Public bu
 signed with the team's Developer ID Application certificate, notarized, and
 distributed from GitHub Releases as DMGs. The app and the DMG each carry a
 stapled notarization ticket, so Gatekeeper opens a downloaded copy without a
-Terminal step. Releases up to 0.9.3 used Apple Development signing
-and were not notarized.
+Terminal step.
 
 The following DMG workflow applies to Pro and Lite. The third target, `LoomscreenAppStore`, uses a separate [App Store release workflow](app-store.md); increment its `CURRENT_PROJECT_VERSION` for every upload.
 

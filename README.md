@@ -91,13 +91,10 @@ Its identity, exclusions and release workflow are documented in [App Store relea
 
 1. Download the latest `Loomscreen-x.y.z.dmg` from [Releases](https://github.com/Paradox07127/macos-wallpaperengine/releases/latest).
 2. Drag **Loomscreen.app** into `/Applications`.
-3. Launch it. Releases after 0.9.3 are signed with Developer ID and notarized, so macOS opens them directly. Version 0.9.3 and earlier are not notarized; if macOS refuses to open one of those, verify its published checksum and clear quarantine:
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/Loomscreen.app
-   ```
+3. Launch it. Releases are signed with Developer ID and notarized, so macOS opens them directly.
 4. Loomscreen lives in your menu bar; onboarding helps set up your first wallpaper.
 
-For Pro, download `Loomscreen-Pro-x.y.z.dmg`, install **Loomscreen Pro.app**, and use `"/Applications/Loomscreen Pro.app"` in the command above. In-app updates use Sparkle; manual replacement remains available.
+For Pro, download `Loomscreen-Pro-x.y.z.dmg` and install **Loomscreen Pro.app**. In-app updates use Sparkle; manual replacement remains available.
 
 Details, permission prompts, and updates: [docs/en/install.md](docs/en/install.md) · First-run walkthrough: [docs/en/quick-start.md](docs/en/quick-start.md)
 

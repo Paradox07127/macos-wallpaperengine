@@ -45,8 +45,8 @@ body:
     id: app-version
     attributes:
       label: App version
-      description: From the diagnostic snapshot, or Settings → About (e.g. `0.5.4 (1)`).
-      placeholder: "0.5.4 (1)"
+      description: From the diagnostic snapshot, or Settings → About (e.g. `1.1.0`).
+      placeholder: "1.1.0"
     validations:
       required: true
 

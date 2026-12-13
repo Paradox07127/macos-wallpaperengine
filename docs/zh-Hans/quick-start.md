@@ -85,8 +85,6 @@
 3. **Steam Web API key** —— 用于 API 浏览、作者资料和预设列表；公共浏览与按链接下载可在没有 key 时使用。在 [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey) 申请。新 key 保存到登录钥匙串；旧文件 key 在钥匙串访问成功后迁移。
 4. **引擎资源** —— 场景会引用 Wallpaper Engine 的共享资源；Loomscreen 通过 SteamCMD 一次性下载，并可在启动时检查更新（**设置 → 创意工坊**）。
 
-上述首装恢复已在当前源码实现，已发布的 0.9.0b2 安装包尚未包含这次修复。
-
 按引导登录 Steam 账号，支持 Steam Guard。下载进入授权的 Steam 库，订阅同步让已订阅内容
 出现在应用里。也可链接本地项目文件夹，就地读取资源。标签/作者页面仍保留其他浏览筛选条件。
 

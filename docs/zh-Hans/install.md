@@ -10,30 +10,15 @@
 
 ### 如果 macOS 拒绝打开下载的应用
 
-0.9.3 之后的版本使用 **Developer ID 签名**并**经过公证**，Gatekeeper 会直接放行。
-如果这些版本仍被拒绝，下载的文件可能已损坏：重新下载并核对校验和。
-
-0.9.3 及更早的版本使用 **Apple Development 签名**，**没有公证**，手动下载的副本
-可能被 Gatekeeper 拦截。先在同时放有 DMG 与校验文件的目录中，核对随发布提供的校验和：
+发布版本使用 **Developer ID 签名**并**经过公证**，Gatekeeper 会直接放行。
+如果下载的文件仍被拒绝，它可能已损坏：重新下载，并在同时放有 DMG 与校验文件的目录中，
+核对随发布提供的校验和：
 
 ```bash
 shasum -a 256 -c Loomscreen-x.y.z.dmg.sha256
 ```
 
-Pro 使用对应的 Pro 文件名。确认下载正确后，如果仍被拦截，可清除已安装应用的隔离标记：
-
-```bash
-xattr -dr com.apple.quarantine /Applications/Loomscreen.app
-```
-
-Pro：
-
-```bash
-xattr -dr com.apple.quarantine "/Applications/Loomscreen Pro.app"
-```
-
-然后重新打开。这只适用于可信的 0.9.3 及更早版本的手动下载，不是所有启动失败的通用修复。
-应用内 Sparkle 更新通常会在安装时处理隔离标记。
+Pro 使用对应的 Pro 文件名。
 
 ## 系统权限提示
 
