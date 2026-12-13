@@ -104,7 +104,6 @@ struct OverlaysSettingsView: View {
             title: "Temperature"
         ) {
             HStack(spacing: DesignTokens.Spacing.sm) {
-                SettingsPageLink(.weatherLocation)
                 GlassSegmentedPicker(
                     selection: Binding(
                         get: { temperatureFahrenheit },

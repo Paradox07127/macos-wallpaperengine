@@ -6,7 +6,6 @@ import Testing
 @Suite("Settings page links")
 struct SettingsPageLinkTests {
     private static let expected: [(SettingsCrossLink, SettingsNavigation, SettingsSearchAnchor)] = [
-        (.weatherLocation, .integrations, .integrationsWeather),
         (.storageOverview, .storage, .storageDashboard),
         (.systemWallpaperStorage, .systemWallpaper, .systemWallpaperStorage),
         (.sceneResources, .workshopSetup, .workshopAssets),
@@ -54,6 +53,5 @@ struct SettingsPageLinkTests {
         #expect(!SettingsCrossLink.sceneResources.isAvailable(in: lite))
         #expect(SettingsCrossLink.storageOverview.isAvailable(in: pro))
         #expect(SettingsCrossLink.sceneResources.isAvailable(in: pro))
-        #expect(SettingsCrossLink.weatherLocation.isAvailable(in: lite))
     }
 }

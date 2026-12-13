@@ -53,44 +53,31 @@ enum WorkshopLegalContent {
 }
 
 struct WorkshopLegalSection: View {
-    @State private var fold = WorkshopSettingsFold(anchor: .workshopLegal)
-    @Environment(\.settingsSearchMarks) private var searchMarks
-    @Environment(\.settingsSearchRequest) private var searchRequest
-
     var body: some View {
         Section {
-            DisclosureDivider(
-                Text(fold.isExpanded ? "Hide details" : "Show details"),
-                isExpanded: Binding(get: { fold.isExpanded }, set: { fold.setByUser($0) })
-            )
-            .onChange(of: searchMarks, initial: true) { _, marks in fold.reveal(marks) }
-            .onChange(of: searchRequest) { fold.reveal(searchMarks) }
-
-            if fold.isExpanded {
-                ForEach(WorkshopLegalContent.points) { point in
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                        Text(point.title)
-                            .font(DesignTokens.Typography.bodyEmphasized)
-                        Text(point.body)
-                            .font(DesignTokens.Typography.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.vertical, DesignTokens.Spacing.xxs)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                    .settingsSearchRow(point.title)
+            ForEach(WorkshopLegalContent.points) { point in
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                    Text(point.title)
+                        .font(DesignTokens.Typography.bodyEmphasized)
+                    Text(point.body)
+                        .font(DesignTokens.Typography.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(.vertical, DesignTokens.Spacing.xxs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .settingsSearchRow(point.title)
+            }
 
-                HStack(spacing: DesignTokens.Spacing.md) {
-                    ForEach(WorkshopLegalContent.references) { reference in
-                        ExternalLinkButton(reference.title) {
-                            NSWorkspace.shared.open(reference.url)
-                        }
-                        .fixedSize()
+            HStack(spacing: DesignTokens.Spacing.md) {
+                ForEach(WorkshopLegalContent.references) { reference in
+                    ExternalLinkButton(reference.title) {
+                        NSWorkspace.shared.open(reference.url)
                     }
-                    Spacer(minLength: 0)
+                    .fixedSize()
                 }
+                Spacer(minLength: 0)
             }
         } header: {
             SettingsSearchSectionHeader("Privacy & terms", anchor: .workshopLegal)

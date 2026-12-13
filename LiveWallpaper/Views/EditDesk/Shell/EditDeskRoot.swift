@@ -231,6 +231,8 @@ struct EditDeskRoot: View {
             initialNavigation: initialNavigation,
             initialAddWallpaperRequest: initialAddWallpaperRequest,
             initialOnboardingRequested: initialOnboardingRequested,
+            launchPage: UserDefaults.appScoped().string(forKey: EditDeskPreferences.launchPage)
+                .flatMap(LaunchPage.init(rawValue:)) ?? EditDeskPreferences.launchPageDefault,
             isWorkshopAvailable: { [featureCatalog] in featureCatalog.isEnabled(.wpeImport) }
         )
         self.router = router

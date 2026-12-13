@@ -49,6 +49,7 @@ final class EditDeskRouter {
         initialNavigation: Navigation?,
         initialAddWallpaperRequest: AddWallpaperRequest?,
         initialOnboardingRequested: Bool = false,
+        launchPage: LaunchPage = .home,
         isWorkshopAvailable: @escaping () -> Bool
     ) {
         self.isWorkshopAvailable = isWorkshopAvailable
@@ -60,6 +61,12 @@ final class EditDeskRouter {
             settingsSelection = .general
         case let .screen(id):
             detailDisplayID = id
+        case nil where initialAddWallpaperRequest == nil:
+            page = switch launchPage {
+            case .home: .home
+            case .library: .library
+            case .workshop: isWorkshopAvailable() ? .workshop : .home
+            }
         case nil:
             break
         }

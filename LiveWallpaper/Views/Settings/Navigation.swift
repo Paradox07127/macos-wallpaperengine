@@ -188,7 +188,7 @@ enum SettingsNavigation: String, CaseIterable, Hashable, Identifiable {
             title: "Appearance",
             systemImage: "paintbrush",
             keywords: [
-                "theme", "dark", "light", "background", "tile size", "shelf style",
+                "theme", "dark", "light", "background", "tile size", "shelf style", "launch", "startup page",
                 "外观", "外觀", "外観", "apariencia", "架子样式",
             ]
         ),
@@ -204,6 +204,13 @@ enum SettingsNavigation: String, CaseIterable, Hashable, Identifiable {
                 "帧率", "屏幕默认", "显示默认", "影格率", "フレームレート",
                 "fotogramas",
             ]
+        ),
+        SettingsNavigationItem(
+            destination: .overlays,
+            group: .setup,
+            title: "Overlays",
+            systemImage: "square.on.square.badge.person.crop",
+            keywords: overlaysKeywords
         ),
         SettingsNavigationItem(
             destination: .shortcuts,
@@ -234,13 +241,6 @@ enum SettingsNavigation: String, CaseIterable, Hashable, Identifiable {
                 "weather", "location", "rain", "snow", "fog", "conditions",
                 "天气", "位置", "天氣", "天気", "clima",
             ]
-        ),
-        SettingsNavigationItem(
-            destination: .overlays,
-            group: .playback,
-            title: "Overlays",
-            systemImage: "square.on.square.badge.person.crop",
-            keywords: overlaysKeywords
         ),
         SettingsNavigationItem(
             destination: .systemWallpaper,
@@ -384,7 +384,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     SettingsNavigationSearchTarget(
                         label: "Video",
                         anchor: .displayDefaultsVideo,
-                        rows: ["Mute", "Volume", "Frame Rate", "Scaling", "Color Space"],
+                        rows: ["Volume", "Frame Rate", "Scaling", "Color Space"],
                         keywords: [
                             "video", "frame rate", "fps", "volume", "mute", "scaling",
                             "span displays", "color space", "帧率", "影格率", "フレームレート",
@@ -397,7 +397,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     SettingsNavigationSearchTarget(
                         label: "Web",
                         anchor: .displayDefaultsWeb,
-                        rows: ["Mute audio", "Volume", "Frame Rate", "Interaction"],
+                        rows: ["Volume", "Frame Rate", "Interaction"],
                         keywords: [
                             "web", "html", "interaction", "pointer", "click", "mute audio",
                             "web audio",
@@ -410,7 +410,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     SettingsNavigationSearchTarget(
                         label: "Scene",
                         anchor: .displayDefaultsScene,
-                        rows: ["Mute", "Volume", "Frame Rate", "Scaling", "Follow Cursor", "Interaction"],
+                        rows: ["Volume", "Frame Rate", "Scaling", "Follow Cursor", "Interaction"],
                         keywords: [
                             "scene", "wallpaper engine", "frame rate", "fps", "scaling",
                             "interaction", "follow cursor",
@@ -490,14 +490,13 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     label: "Library & Shelf",
                     anchor: .appearanceLibrary,
                     rows: [
-                        "Library tile size", "Shelf style", "Wallpaper order", "Autoplay preview on hover",
-                        "Home opens as",
+                        "Library tile size", "Shelf style", "Autoplay preview on hover", "Open at launch",
                     ],
                     keywords: [
                         "tile size", "library",
-                        "shelf style", "facing in", "crate", "folders", "fan", "focus row", "wallpaper order",
-                        "sort", "autoplay preview", "hover", "home default",
-                        "架子样式", "两侧朝中", "木箱", "文件夹", "扇形", "焦点横排", "主界面默认态",
+                        "shelf style", "facing in", "crate", "folders", "fan", "focus row",
+                        "autoplay preview", "hover", "launch", "startup page",
+                        "架子样式", "两侧朝中", "木箱", "文件夹", "扇形", "焦点横排",
                         "兩側朝中", "資料夾", "焦點橫排", "内向き", "クレート", "フォルダ", "フォーカス",
                         "hacia dentro", "cajón", "carpetas", "abanico", "fila con foco",
                     ] + ["Facing In", "Crate", "Folders", "Fan", "Focus Row"].flatMap(\.localizedInEveryLanguage)

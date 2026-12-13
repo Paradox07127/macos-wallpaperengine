@@ -3,14 +3,12 @@ import LiveWallpaperCore
 import SwiftUI
 
 enum SettingsCrossLink: CaseIterable {
-    case weatherLocation
     case storageOverview
     case systemWallpaperStorage
     case sceneResources
 
     var destination: SettingsNavigation {
         switch self {
-        case .weatherLocation: .integrations
         case .storageOverview: .storage
         case .systemWallpaperStorage: .systemWallpaper
         case .sceneResources: .workshopSetup
@@ -19,7 +17,6 @@ enum SettingsCrossLink: CaseIterable {
 
     var anchor: SettingsSearchAnchor {
         switch self {
-        case .weatherLocation: .integrationsWeather
         case .storageOverview: .storageDashboard
         case .systemWallpaperStorage: .systemWallpaperStorage
         case .sceneResources: .workshopAssets
@@ -61,7 +58,7 @@ struct SettingsPageLink: View {
             if link.isAvailable(in: featureCatalog),
                let item = SettingsNavigation.allItems.first(where: { $0.destination == link.destination }) {
                 let page = Text(LocalizedStringKey(item.title))
-                button(link == .weatherLocation ? Text("Weather Location") : page) {
+                button(page) {
                     if let router {
                         link.open(in: router)
                     }

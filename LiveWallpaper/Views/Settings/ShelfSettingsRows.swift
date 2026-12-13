@@ -4,10 +4,9 @@ import SwiftUI
 struct ShelfSettingsRows: View {
     @AppStorage(EditDeskPreferences.shelfStyle, store: .appScoped())
     private var shelfStyleRaw = EditDeskPreferences.shelfStyleDefault.rawValue
-    @AppStorage(EditDeskPreferences.homeDefaultState, store: .appScoped())
-    private var homeDefaultRaw = EditDeskPreferences.homeDefaultStateDefault.rawValue
-    @AppStorage(EditDeskPreferences.libraryOrder, store: .appScoped())
-    private var libraryOrderRaw = EditDeskPreferences.libraryOrderDefault.rawValue
+    @AppStorage(EditDeskPreferences.launchPage, store: .appScoped())
+    private var launchPageRaw = EditDeskPreferences.launchPageDefault.rawValue
+    @Environment(\.featureCatalog) private var featureCatalog
 
     var body: some View {
         rows
@@ -19,14 +18,10 @@ struct ShelfSettingsRows: View {
             shelfStylePicker
         }
 
-        SettingRow(icon: "arrow.up.arrow.down", iconColor: .orange, title: "Wallpaper order") {
-            libraryOrderPicker
-        }
-
         HoverAutoplayPreviewRow()
 
-        SettingRow(icon: "rectangle.bottomthird.inset.filled", iconColor: .teal, title: "Home opens as") {
-            homeDefaultPicker
+        SettingRow(icon: "rectangle.bottomthird.inset.filled", iconColor: .teal, title: "Open at launch") {
+            launchPagePicker
         }
     }
 
@@ -62,32 +57,31 @@ struct ShelfSettingsRows: View {
         }
     }
 
-    private var libraryOrderPicker: some View {
-        Picker("", selection: choice($libraryOrderRaw, or: EditDeskPreferences.libraryOrderDefault)) {
-            ForEach(SavedLibraryModel.Sort.allCases, id: \.self) { order in
-                Text(LibraryChipsRow.sortTitle(order)).tag(order)
+    private var launchPagePicker: some View {
+        let workshopAvailable = featureCatalog.isEnabled(.wpeImport)
+        let options = LaunchPage.allCases.filter { $0 != .workshop || workshopAvailable }
+        let selection = Binding<LaunchPage>(
+            get: {
+                let stored = LaunchPage(rawValue: launchPageRaw) ?? EditDeskPreferences.launchPageDefault
+                return options.contains(stored) ? stored : .home
+            },
+            set: { launchPageRaw = $0.rawValue }
+        )
+        return Picker("", selection: selection) {
+            ForEach(options, id: \.self) { page in
+                Text(Self.launchPageTitle(page)).tag(page)
             }
         }
         .labelsHidden()
         .fixedSize()
-        .accessibilityLabel(Text("Wallpaper order"))
+        .accessibilityLabel(Text("Open at launch"))
     }
 
-    private var homeDefaultPicker: some View {
-        Picker("", selection: choice($homeDefaultRaw, or: EditDeskPreferences.homeDefaultStateDefault)) {
-            ForEach(HomeDefaultState.allCases, id: \.self) { option in
-                Text(Self.homeDefaultTitle(option)).tag(option)
-            }
-        }
-        .labelsHidden()
-        .fixedSize()
-        .accessibilityLabel(Text("Home opens as"))
-    }
-
-    private static func homeDefaultTitle(_ state: HomeDefaultState) -> LocalizedStringKey {
-        switch state {
-        case .hidden: "Hidden shelf"
-        case .halfOpen: "Half-open shelf"
+    private static func launchPageTitle(_ page: LaunchPage) -> LocalizedStringKey {
+        switch page {
+        case .home: "Home"
+        case .library: "Library"
+        case .workshop: "Workshop"
         }
     }
 }

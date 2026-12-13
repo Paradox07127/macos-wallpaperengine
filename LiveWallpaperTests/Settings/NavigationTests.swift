@@ -67,20 +67,16 @@ struct NavigationTests {
     }
 
     #if !LITE_BUILD
-    @Test("A search that finds a folded diagnostics row opens the fold and leaves the privacy fold shut")
+    @Test("A search that finds a folded diagnostics row opens the fold")
     func searchOpensFoldedDiagnostics() throws {
         let item = try #require(SettingsNavigation.allItems.first { $0.destination == .workshopSetup })
         let focus = try #require(item.searchFocus(matching: "Code signature", capabilities: .pro.withWorkshopOnline()))
-        let marks = SettingsSearchMarks(rows: focus.rows)
         var diagnostics = WorkshopSettingsFold(anchor: .workshopDiagnostics)
-        var legal = WorkshopSettingsFold(anchor: .workshopLegal)
 
-        diagnostics.reveal(marks)
-        legal.reveal(marks)
+        diagnostics.reveal(SettingsSearchMarks(rows: focus.rows))
 
         #expect(focus.anchor == .workshopDiagnostics)
         #expect(diagnostics.isExpanded)
-        #expect(!legal.isExpanded)
     }
 
     @Test("Every diagnostics row search can find is a probe row that marks itself under the same key")

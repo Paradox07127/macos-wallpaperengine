@@ -82,8 +82,6 @@ struct HomePage: View {
     @State private var itemNameDraft = ""
     @AppStorage(EditDeskPreferences.shelfStyle, store: .appScoped())
     private var shelfStyleRaw = EditDeskPreferences.shelfStyleDefault.rawValue
-    @AppStorage(EditDeskPreferences.homeDefaultState, store: .appScoped())
-    private var homeDefaultRaw = EditDeskPreferences.homeDefaultStateDefault.rawValue
     @AppStorage(EditDeskPreferences.homeRipples, store: .appScoped())
     private var homeRipples = EditDeskPreferences.homeRipplesDefault
 
@@ -496,10 +494,6 @@ struct HomePage: View {
             syncDisplays()
             if router.page == .library {
                 stage.setProgress(2, animated: false)
-            } else if HomeDefaultState(rawValue: homeDefaultRaw) == .halfOpen, stage.progress == 0,
-                      pageGuide?.context != .overview, screenManager.wallpapersGloballyEnabled {
-                // Off, the stage stays at rest: the banner that turns wallpapers back on only shows there.
-                stage.setProgress(1, animated: false)
             }
         }
         // These closures capture this view, whose state owns the objects holding them: left set, the page is never freed.

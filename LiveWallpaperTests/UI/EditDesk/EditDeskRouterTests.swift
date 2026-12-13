@@ -50,6 +50,40 @@ struct EditDeskRouterTests {
         #expect(router.page == .home)
     }
 
+    @Test("Launch page preference picks the first page", arguments: [
+        (LaunchPage.home, true, EditDeskRouter.Page.home),
+        (.library, true, .library),
+        (.workshop, true, .workshop),
+        (.workshop, false, .home),
+    ])
+    func launchPage(_ preference: LaunchPage, workshopAvailable: Bool, expected: EditDeskRouter.Page) {
+        let router = EditDeskRouter(
+            initialNavigation: nil, initialAddWallpaperRequest: nil,
+            launchPage: preference, isWorkshopAvailable: { workshopAvailable }
+        )
+        #expect(router.page == expected)
+    }
+
+    @Test("Explicit navigation and add requests override the launch page preference")
+    func launchPageYieldsToExplicitNavigation() {
+        let settings = EditDeskRouter(
+            initialNavigation: .general, initialAddWallpaperRequest: nil,
+            launchPage: .library, isWorkshopAvailable: { true }
+        )
+        #expect(settings.page == .settings)
+        let screen = EditDeskRouter(
+            initialNavigation: .screen(42), initialAddWallpaperRequest: nil,
+            launchPage: .workshop, isWorkshopAvailable: { true }
+        )
+        #expect(screen.page == .home)
+        #expect(screen.detailDisplayID == 42)
+        let adding = EditDeskRouter(
+            initialNavigation: nil, initialAddWallpaperRequest: .init(kind: "any", targetDisplayID: nil),
+            launchPage: .workshop, isWorkshopAvailable: { true }
+        )
+        #expect(adding.page == .home)
+    }
+
     @Test("Screen refresh clears vanished detail and editor displays while preserving present ones")
     func screensRefreshed() {
         let router = makeRouter(.screen(42))
