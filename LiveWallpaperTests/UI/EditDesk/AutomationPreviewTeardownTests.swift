@@ -50,6 +50,7 @@ private struct MountedAutomationPage: View {
                 presentation: DetailAutomationPresentation(entered: true, segments: segments, close: {})
             )
             .environment(manager)
+            .environment(\.accessibilityEnabled, true)
         }
     }
 }
@@ -79,25 +80,23 @@ struct AutomationPreviewTeardownTests {
             }
         }
 
-        /// Clicks the first queue row's play button. SwiftUI backs a list row's buttons with AppKit controls that carry
-        /// no label AppKit can read, so it is found by place: the row ends with Preview, then Remove.
+        /// Runs the first crate record's Preview on This Display accessibility action, the route VoiceOver and Full
+        /// Keyboard Access take in place of the record's context menu.
         func previewTrial() async throws {
-            var buttons: [NSControl] = []
+            let language = AppLanguagePreference.current(in: .appScoped()).localizationBundle()
+            let name = String(localized: "Preview on This Display", bundle: language)
+            var action: NSAccessibilityCustomAction?
             try await settle(for: .seconds(3)) {
-                let row = Self.table(in: host)?.rowView(atRow: 0, makeIfNecessary: false)
-                buttons = row.map { row in Self.controls(in: row).sorted { row.convert($0.bounds, from: $0).minX < row.convert($1.bounds, from: $1).minX } } ?? []
-                return buttons.count >= 2
+                action = Self.customAction(named: name, in: host)
+                return action != nil
             }
-            try #require(buttons.count >= 2, "the queue list never showed a row with its Preview and Remove buttons")
-            buttons[buttons.count - 2].performClick(nil)
+            let preview = try #require(action, "no crate record offered Preview on This Display")
+            try #require(preview.handler?() == true)
         }
 
-        private static func table(in view: NSView) -> NSTableView? {
-            view as? NSTableView ?? view.subviews.lazy.compactMap(table).first
-        }
-
-        private static func controls(in view: NSView) -> [NSControl] {
-            view.subviews.flatMap { [$0 as? NSControl].compactMap(\.self) + controls(in: $0) }
+        private static func customAction(named name: String, in node: AnyObject) -> NSAccessibilityCustomAction? {
+            node.accessibilityCustomActions?()?.first { $0.name == name }
+                ?? (node.accessibilityChildren?() ?? []).lazy.compactMap { customAction(named: name, in: $0 as AnyObject) }.first
         }
 
         /// Return is Save's key equivalent.

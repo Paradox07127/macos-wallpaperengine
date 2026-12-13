@@ -23,6 +23,8 @@ struct PlaylistCrate: View {
     /// Called with a record's queue index.
     let onPreview: (Int) -> Void
     let onAdd: () -> Void
+    /// Drawn in a record's top-right corner, given its queue index.
+    let badge: (Int) -> AnyView
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hoveredID: Record.ID?
@@ -119,6 +121,7 @@ struct PlaylistCrate: View {
         .accessibilityLabel(Text(verbatim: record.title))
         .accessibilityValue(isPlaying ? Text("Now playing") : Text(verbatim: ""))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction(named: Text("Preview on This Display")) { onPreview(index) }
         .accessibilityAction(named: Text("Move Up")) {
             if index > 0 {
                 onStep(index, -1)
@@ -130,10 +133,16 @@ struct PlaylistCrate: View {
             }
         }
         .highPriorityGesture(liftGesture(record, index: index, fit: fit))
+        // Undoing the slot's scale keeps the corner controls one size along the whole row, as the queue tab does.
         .overlay(alignment: .topTrailing) {
-            if hoveredID == record.id, lift == nil {
-                removeButton(index: index, scale: 1 / scale)
+            HStack(spacing: 6) {
+                if hoveredID == record.id, lift == nil {
+                    removeButton(index: index)
+                }
+                badge(index)
             }
+            .scaleEffect(1 / scale, anchor: .topTrailing)
+            .padding(PlaylistCrate.cardInset + 10)
         }
         .onHover { inside in hover(record.id, inside) }
         .contextMenu {
@@ -149,8 +158,7 @@ struct PlaylistCrate: View {
         .zIndex(layer)
     }
 
-    /// `scale` undoes the slot's scale so the glyph reads at one size along the whole row, as the queue tab does.
-    private func removeButton(index: Int, scale: CGFloat) -> some View {
+    private func removeButton(index: Int) -> some View {
         Button {
             removeHovered = false
             onRemove(index)
@@ -165,8 +173,6 @@ struct PlaylistCrate: View {
         .onHover { removeHovered = $0 }
         .help(Text("Remove"))
         .accessibilityLabel(Text("Remove"))
-        .scaleEffect(scale, anchor: .topTrailing)
-        .padding(PlaylistCrate.cardInset + 10)
     }
 
     /// Sits in the slot after the last record and never takes part in a drag.

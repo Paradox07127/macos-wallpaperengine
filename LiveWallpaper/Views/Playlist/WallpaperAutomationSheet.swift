@@ -930,7 +930,8 @@ struct WallpaperAutomationSheet: View {
                         preview = (entry.id, manager.automaticSwitchMark(for: screen.displayFingerprint)?.serial)
                         Self.startTrial(entry, shownBeforeTrial: &shownBeforeTrial, manager: manager, screen: screen)
                     },
-                    onAdd: { picking = .queue }
+                    onAdd: { picking = .queue },
+                    badge: { AnyView(failureBadge(queue[$0])) }
                 )
             }
         }
