@@ -8,7 +8,6 @@ struct WidgetSettingsPopover: View {
     let placement: MonitorWidgetPlacement
     let onUpdate: (MonitorWidgetPlacement) -> Void
     let onRemove: () -> Void
-    /// The Edit Desk inspector: grouped `SettingRow`s, and removal lives in the inspector's header.
     var embedded = false
 
     var body: some View {

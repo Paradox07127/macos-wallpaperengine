@@ -231,6 +231,9 @@ struct OverlayWorkspace: View {
             // Outside the per-display identity: rebuilt mid-swipe, it would count the rest of the gesture as a second step.
             .background(DetailSwipeNavigator(enabled: true, navigate: swipe))
             .overlay { settings }
+            .onChange(of: session.inspectorRequest) {
+                if settingsPanel == .collapsed { settingsPanel = .small }
+            }
             .onChange(of: session.selection) { _, selection in
                 guard let selection else { return }
                 let rect = if case let .widget(id) = selection, let placement = interaction.placements.first(where: { $0.id == id }) {
