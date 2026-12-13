@@ -205,7 +205,10 @@ struct FiltersToggle: View {
         .adaptiveGlassButton(activeCount > 0 ? .prominent : .regular, shape: .capsule, size: .large)
         .help(Text("Filter options"))
         .accessibilityLabel(Text("Filters"))
-        .accessibilityValue(activeCount > 0 ? Text("\(activeCount) active") : Text("None active"))
+        .accessibilityValue(
+            Text(isExpanded ? "Expanded" : "Collapsed") + Text(verbatim: ", ")
+                + (activeCount > 0 ? Text("\(activeCount) active") : Text("None active"))
+        )
     }
 }
 
