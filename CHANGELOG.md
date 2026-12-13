@@ -12,6 +12,43 @@ schema, UI layout, or feature gating.
 Entries identify Pro-only features where applicable. Versioned entries describe
 what shipped at that time; current behavior is documented in `docs/`.
 
+## [1.1.0] — 2026-12-13
+
+### Added
+
+- Wallpaper options float over the preview as a collapsible, draggable glass
+  panel.
+- A pull-up widget library with live previews; widget settings open beside the
+  widget.
+- The effect layer is a row in the Layers list; a hide-overlays toggle on the
+  overlay page and in each menu bar display row keeps its state across
+  relaunches.
+- Combinable library filters in a collapsible row.
+- Wallpaper automation saves edits as they happen, with Revert and one undo
+  step per visit.
+- A file-missing wallpaper error that offers to choose a new source.
+
+### Changed
+
+- System Wallpaper moved into Settings; Settings open from a gear beside the
+  page guide.
+- Storage, Workshop, Performance, Advanced and About settings are grouped form
+  sections with fewer rows.
+- The page guides were rewritten for the new interface.
+- The Workshop time frame is part of the sort menu and is remembered.
+- Displays that share a name are numbered.
+- Interface wording in all nine languages follows Apple's terms.
+
+### Fixed
+
+- Unreadable settings, bookmark and scheme archives are never overwritten;
+  exports and imports report the sections they skipped.
+- Detail swipes no longer capture scrolling in the options panel.
+- A settings-only playlist save no longer cancels an in-flight wallpaper pick.
+- Wallpaper transitions, the Steam connector and gate scripts handle cancelled
+  and degenerate input.
+- Scenes that draw nothing start from opaque black (Pro).
+
 ## [1.0.4] — 2026-12-03
 
 ### Added
@@ -1681,6 +1718,7 @@ codebase, distributed via GitHub Releases.
   `CFBundleName` to "LiveWallpaper" for every locale, which used to
   override Loomscreen's hard-coded display name at runtime.
 
+[1.1.0]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.4...loomscreen-v1.1.0
 [1.0.4]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.3...loomscreen-v1.0.4
 [1.0.3]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.2...loomscreen-v1.0.3
 [1.0.2]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.1...loomscreen-v1.0.2
