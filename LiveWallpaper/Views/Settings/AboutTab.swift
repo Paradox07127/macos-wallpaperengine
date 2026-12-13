@@ -60,14 +60,6 @@ extension GeneralSettingsView {
                 #if !MAS_BUILD
                 UpdateStatusLine()
                     .padding(.top, 2)
-
-                HStack(spacing: 6) {
-                    Text("Update channel")
-                        .font(DesignTokens.Typography.caption)
-                        .foregroundStyle(.secondary)
-                    updateChannelPicker
-                        .controlSize(.small)
-                }
                 #endif
             }
         }

@@ -306,7 +306,7 @@ enum SettingsNavigation: String, CaseIterable, Hashable, Identifiable {
     ]
     private static let advancedKeywords = ["logs", "diagnostics"]
     private static let advancedRows = [
-        "Copy Diagnostic Summary", "Export Diagnostics", "Report a Bug", "Log Files", "Reset All Settings",
+        "Copy Diagnostic Summary", "Export Diagnostics", "Log Files", "Reset All Settings",
     ]
     private static let aboutKeywords = ["version", "website", "privacy", "report bug", "welcome tour"]
     private static let aboutRows = ["Website", "Privacy Policy", "Report a Bug", "Welcome Tour"]
@@ -321,11 +321,21 @@ enum SettingsNavigation: String, CaseIterable, Hashable, Identifiable {
         "在截屏与共享中显示壁纸", "在截圖與共享中顯示桌布",
         "画面キャプチャに壁紙を表示", "Mostrar el fondo en capturas de pantalla",
     ]
+    #if LITE_BUILD
     private static let advancedKeywords = ["logs", "diagnostics", "privacy", "hardware", "analytics"]
     private static let advancedRows = [
-        "Copy Diagnostic Summary", "Export Diagnostics", "Report a Bug", "Log Files",
+        "Copy Diagnostic Summary", "Export Diagnostics", "Log Files",
         "Share anonymous hardware info", "Reset All Settings",
     ]
+    #else
+    private static let advancedKeywords = [
+        "logs", "diagnostics", "privacy", "hardware", "analytics", "multithreaded", "rendering",
+    ]
+    private static let advancedRows = [
+        "Copy Diagnostic Summary", "Export Diagnostics", "Log Files", "Multithreaded rendering",
+        "Share anonymous hardware info", "Reset All Settings",
+    ]
+    #endif
     private static let aboutKeywords = ["version", "github", "report bug", "welcome tour"]
     private static let aboutRows = ["View on GitHub", "Discussions", "Report a Bug", "Welcome Tour"]
     private static let overlaysKeywords = [
@@ -502,8 +512,8 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     label: "Performance & Battery",
                     anchor: .performancePause,
                     rows: [
-                        "Pause on full-screen apps", "Pause when an app window is visible", "Pause in Low Power Mode",
-                        "Pause when windows cover the desktop", "Pause on battery", "Application Pause Rules",
+                        "Pause when covered by windows", "Pause in Low Power Mode", "Pause on battery",
+                        "Application Pause Rules",
                     ],
                     keywords: [
                         "pause", "full-screen", "fullscreen", "battery", "low power",
@@ -516,14 +526,8 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     SettingsNavigationSearchTarget(
                         label: "Rendering",
                         anchor: .performanceRendering,
-                        rows: [
-                            "Adaptive frame rate", "MetalFX upscaling", "3D anti-aliasing", "HDR output",
-                            "Multithreaded rendering",
-                        ],
-                        keywords: [
-                            "frame rate", "fps", "adaptive", "metalfx", "upscaling", "anti-aliasing", "msaa",
-                            "hdr", "multithreaded", "rendering",
-                        ]
+                        rows: ["Adaptive frame rate", "MetalFX upscaling", "HDR output"],
+                        keywords: ["frame rate", "fps", "adaptive", "metalfx", "upscaling", "hdr", "rendering"]
                     )
                 )
             }

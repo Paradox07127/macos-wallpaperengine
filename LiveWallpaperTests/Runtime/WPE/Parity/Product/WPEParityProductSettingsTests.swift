@@ -6,14 +6,6 @@ import Metal
 import XCTest
 
 final class WPEParityProductSettingsTests: XCTestCase {
-    func testResolverDownshiftsAndNeverUpsamplesOrEnablesInvalidInput() {
-        XCTAssertEqual(WPEParityProductSettings.resolveMSAASampleCount(requested: 8, supports: { $0 == 4 }), 4)
-        XCTAssertEqual(WPEParityProductSettings.resolveMSAASampleCount(requested: 2, supports: { $0 == 4 }), 1)
-        XCTAssertEqual(WPEParityProductSettings.resolveMSAASampleCount(requested: 8, supports: { _ in false }), 1)
-        XCTAssertEqual(WPEParityProductSettings.resolveMSAASampleCount(requested: 3, supports: { _ in true }), 1)
-        XCTAssertEqual(WPEParityProductSettings.resolveMSAASampleCount(requested: 1, supports: { _ in true }), 1)
-    }
-
     func testFactoryCombinesMacDefaultAuthorHDRAndRawPresetWithDeviceLimit() throws {
         let suite = try TestScratch.defaultsSuite(prefix: "WPEParityProductSettingsTests")
         defer { suite.discard() }
@@ -30,29 +22,13 @@ final class WPEParityProductSettingsTests: XCTestCase {
         XCTAssertEqual(initial.colorCorrection.lut, "Looks/Warm")
         XCTAssertEqual(initial.colorCorrection.lutAmount, 0.25)
 
-        // AppStorage and the load-time factory read the same numeric preference key.
-        suite.defaults.set(NSNumber(value: 8.0), forKey: WPEParityProductSettings.msaaSampleCountDefaultsKey)
+        suite.defaults.set(8, forKey: "loomscreen.wallpapers.parityMSAASampleCount.v1")
         let resolved = try WPEParityProductSettings.make(descriptor: descriptor, device: device,
                                                          defaults: suite.defaults, bloomEnabled: false)
         XCTAssertFalse(resolved.bloom)
         XCTAssertTrue(resolved.hdrPostProcessing)
         XCTAssertEqual(resolved.colorCorrection, initial.colorCorrection)
-        XCTAssertTrue([1, 2, 4, 8].contains(resolved.msaaSampleCount))
-        XCTAssertTrue(device.supportsTextureSampleCount(resolved.msaaSampleCount))
-        XCTAssertFalse([2, 4, 8].contains { $0 > resolved.msaaSampleCount && device.supportsTextureSampleCount($0) },
-                       "the highest supported count at or below the request must be selected")
-    }
-
-    func testMalformedMacPreferenceFallsBackWithoutCoercion() throws {
-        let suite = try TestScratch.defaultsSuite(prefix: "WPEParityProductSettingsTests")
-        defer { suite.discard() }
-        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        suite.defaults.set(4.5, forKey: WPEParityProductSettings.msaaSampleCountDefaultsKey)
-        XCTAssertEqual(try WPEParityProductSettings.make(descriptor: descriptor(), device: device,
-                                                         defaults: suite.defaults).msaaSampleCount, 1)
-        suite.defaults.set("4", forKey: WPEParityProductSettings.msaaSampleCountDefaultsKey)
-        XCTAssertEqual(try WPEParityProductSettings.make(descriptor: descriptor(), device: device,
-                                                         defaults: suite.defaults).msaaSampleCount, 1)
+        XCTAssertEqual(resolved.msaaSampleCount, 1, "a sample count saved by the removed picker is ignored")
     }
 
     func testFactoryCarriesTheOffscreenScaleTierPreference() throws {

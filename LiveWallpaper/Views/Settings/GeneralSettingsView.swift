@@ -43,7 +43,7 @@ struct GeneralSettingsView: View {
     @State var showAppExceptions = false
     @State var showInDock: Bool
     @State var wallpaperVisibleInScreenCapture: Bool
-    /// MB for the Slider; step snaps to multiples of 32; converted to bytes on persist.
+    /// Per-display budget in MB; 0 streams from disk. Converted to bytes on persist.
     @State var videoCacheBudgetMB: Double
 
     @State var audioResponseEnabled: Bool
@@ -53,7 +53,6 @@ struct GeneralSettingsView: View {
     /// Unset and 1.0 both mean upscaling off.
     @AppStorage(WPEMetalFXSpatialUpscaler.renderScaleDefaultsKey, store: .appScoped()) var metalFXRenderScale = 1.0
     @AppStorage(WPEDisplayHDROutput.defaultsKey, store: .appScoped()) var displayHDROutputEnabled = false
-    @AppStorage(WPEParityProductSettings.msaaSampleCountDefaultsKey, store: .appScoped()) var parityMSAASampleCount = WPEParityProductSettings.defaultMSAASampleCount
     #endif
     @State var weatherLocation: WeatherLocationPreference
     @State var locationAuthorizationStatus: CLAuthorizationStatus = .notDetermined

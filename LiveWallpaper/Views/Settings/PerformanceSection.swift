@@ -5,25 +5,19 @@ extension GeneralSettingsView {
     @ViewBuilder
     var performanceSection: some View {
         Section {
-            SettingRow(icon: "macwindow.badge.plus", iconColor: .purple, title: "Pause on full-screen apps") {
-                Toggle("", isOn: $pauseOnFullScreen)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .onChange(of: pauseOnFullScreen) { _, _ in updateGlobalSettings() }
-                    .accessibilityLabel(Text("Pause on full-screen apps"))
-            }
-
-            SettingRow(
-                icon: "macwindow",
-                iconColor: .purple,
-                title: "Pause when an app window is visible",
-                info: "Pauses only displays with a visible app window, even a small one. Other displays keep playing. Resumes when the last window is minimized, closed, or moved away."
-            ) {
-                Toggle("", isOn: $pauseOnAppWindow)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .onChange(of: pauseOnAppWindow) { _, _ in updateGlobalSettings() }
-                    .accessibilityLabel(Text("Pause when an app window is visible"))
+            SettingRow(icon: "macwindow", iconColor: .purple, title: "Pause when covered by windows") {
+                Toggle("", isOn: Binding(
+                    get: { pauseOnFullScreen && pauseOnAppWindow && pauseOnWindowOcclusion },
+                    set: { isOn in
+                        pauseOnFullScreen = isOn
+                        pauseOnAppWindow = isOn
+                        pauseOnWindowOcclusion = isOn
+                        updateGlobalSettings()
+                    }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .accessibilityLabel(Text("Pause when covered by windows"))
             }
 
             SettingRow(
@@ -36,20 +30,6 @@ extension GeneralSettingsView {
                     .toggleStyle(.switch)
                     .onChange(of: pauseInLowPowerMode) { _, _ in updateGlobalSettings() }
                     .accessibilityLabel(Text("Pause in Low Power Mode"))
-            }
-
-            SettingRow(
-                icon: "rectangle.on.rectangle",
-                iconColor: .purple,
-                title: "Pause when windows cover the desktop",
-                info: "Pauses when windows cover about \(0.85, format: .percent) of the display; resumes when the desktop is revealed."
-            ) {
-                Toggle("", isOn: $pauseOnWindowOcclusion)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .onChange(of: pauseOnWindowOcclusion) { _, _ in updateGlobalSettings() }
-                    .accessibilityLabel(Text("Pause when windows cover the desktop"))
-                    .accessibilityHint(Text("Pause when other apps' windows cover at least 85 percent of a display"))
             }
 
             SettingRow(icon: "bolt.circle.fill", iconColor: .yellow, title: "Pause on battery") {
@@ -113,25 +93,6 @@ extension GeneralSettingsView {
                 }
             }
 
-            SettingRow(
-                icon: "cube.transparent",
-                iconColor: .blue,
-                title: "3D anti-aliasing",
-                subtitle: "New scene pipeline only. Changes reload wallpapers."
-            ) {
-                Picker("", selection: $parityMSAASampleCount) {
-                    Text("Off").tag(1)
-                    Text(verbatim: "2×").tag(2)
-                    Text(verbatim: "4×").tag(4)
-                    Text(verbatim: "8×").tag(8)
-                }
-                .labelsHidden()
-                .fixedSize()
-                .onChange(of: parityMSAASampleCount) { _, _ in screenManager.reloadAllScreens() }
-                .accessibilityLabel(Text("3D anti-aliasing"))
-                .accessibilityHint(Text("New scene pipeline only. Changes reload wallpapers."))
-            }
-
             if WPEDisplayHDROutput.hasEDRCapableScreen {
                 SettingRow(
                     icon: "sun.max",
@@ -147,21 +108,6 @@ extension GeneralSettingsView {
                         .accessibilityHint(Text("Scene wallpapers only. HDR scenes can render brighter than white on HDR displays. Changes reload wallpapers."))
                 }
             }
-
-            SettingRow(
-                icon: "cpu",
-                iconColor: .indigo,
-                title: "Multithreaded rendering",
-                info: "Scene wallpapers only. Disable for troubleshooting; changes reload wallpapers."
-            ) {
-                Toggle("", isOn: $offMainRenderEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .onChange(of: offMainRenderEnabled) { _, _ in screenManager.reloadAllScreens() }
-                    .accessibilityLabel(Text("Multithreaded rendering"))
-                    .accessibilityHint(Text("Scene wallpapers only. Disable for troubleshooting; changes reload wallpapers."))
-            }
-
         } header: {
             SettingsSearchSectionHeader("Rendering", anchor: .performanceRendering)
         }
@@ -174,37 +120,17 @@ extension GeneralSettingsView {
                 title: "Video preload (RAM)",
                 info: "Uses memory per display to reduce disk reads. When off, videos stream from disk."
             ) {
-                VStack(alignment: .trailing, spacing: 4) {
-                    HStack(spacing: DesignTokens.Inspector.sliderValueSpacing) {
-                        Text("Off")
-                            .font(DesignTokens.Typography.caption)
-                            .foregroundStyle(.secondary)
-
-                        CoalescedSlider(
-                            value: videoCacheBudgetMB,
-                            in: 0 ... Double(GlobalSettings.maxVideoCacheBytes / (1024 * 1024)),
-                            step: 32,
-                            owner: "videoCacheBudgetMB",
-                            sizing: .flexible(minimum: 0, maximum: .infinity),
-                            accessibilityLabel: Text("Video preload (RAM)"),
-                            accessibilityValue: { Text(verbatim: videoCacheValueLabel(forMB: $0)) },
-                            write: { newValue in
-                                videoCacheBudgetMB = (newValue / 32).rounded() * 32
-                                updateGlobalSettings()
-                            },
-                            readout: { _ in
-                                Text("1 GB")
-                                    .font(DesignTokens.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        )
+                // Any non-zero budget reads as on, so a custom value survives until the user flips the switch.
+                Toggle("", isOn: Binding(
+                    get: { videoCacheBudgetMB > 0 },
+                    set: { isOn in
+                        videoCacheBudgetMB = isOn ? Double(GlobalSettings.defaultVideoCacheBytes / (1024 * 1024)) : 0
+                        updateGlobalSettings()
                     }
-                    .frame(width: DesignTokens.Settings.sliderWidth)
-
-                    Text(videoCacheValueLabel)
-                        .font(DesignTokens.Typography.metric)
-                        .foregroundStyle(.secondary)
-                }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .accessibilityLabel(Text("Video preload (RAM)"))
             }
         } header: {
             SettingsSearchSectionHeader("Memory", anchor: .performanceMemory)
@@ -216,25 +142,5 @@ extension GeneralSettingsView {
             return "No apps added"
         }
         return "Active for \(applicationRules.count) apps"
-    }
-
-    /// `150 MB · 300 MB total` (per-screen · total). Off collapses to
-    /// "Streaming only" to avoid a misleading "0 MB total".
-    private var videoCacheValueLabel: String {
-        videoCacheValueLabel(forMB: videoCacheBudgetMB)
-    }
-
-    private func videoCacheValueLabel(forMB videoCacheBudgetMB: Double) -> String {
-        guard videoCacheBudgetMB > 0 else {
-            return String(localized: "Streaming only", bundle: .appLanguage, comment: "Video cache budget set to off / stream from disk.")
-        }
-
-        let perScreenMB = Int(videoCacheBudgetMB)
-        let screenCount = max(screenManager.screens.count, 1)
-        if screenCount == 1 {
-            return "\(perScreenMB) MB"
-        }
-        let totalMB = perScreenMB * screenCount
-        return String(localized: "\(perScreenMB) MB · \(totalMB) MB total", bundle: .appLanguage, comment: "Video cache budget subtitle: per-screen budget then the multi-screen total.")
     }
 }

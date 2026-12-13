@@ -27,16 +27,6 @@ extension GeneralSettingsView {
             }
 
             SettingRow(
-                icon: "ladybug",
-                iconColor: DesignTokens.Colors.Status.danger,
-                title: "Report a Bug"
-            ) {
-                Button("Open") { presentBugReport() }
-                    .fixedSize()
-                    .accessibilityLabel(Text("Report a bug"))
-            }
-
-            SettingRow(
                 icon: "doc.text.magnifyingglass",
                 iconColor: .orange,
                 title: "Log Files"
@@ -45,6 +35,22 @@ extension GeneralSettingsView {
                     .fixedSize()
                     .accessibilityLabel(Text("Show logs in Finder"))
             }
+
+            #if !LITE_BUILD
+            SettingRow(
+                icon: "cpu",
+                iconColor: .indigo,
+                title: "Multithreaded rendering",
+                info: "Scene wallpapers only. Disable for troubleshooting; changes reload wallpapers."
+            ) {
+                Toggle("", isOn: $offMainRenderEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .onChange(of: offMainRenderEnabled) { _, _ in screenManager.reloadAllScreens() }
+                    .accessibilityLabel(Text("Multithreaded rendering"))
+                    .accessibilityHint(Text("Scene wallpapers only. Disable for troubleshooting; changes reload wallpapers."))
+            }
+            #endif
 
             #if !MAS_BUILD
             SettingRow(
