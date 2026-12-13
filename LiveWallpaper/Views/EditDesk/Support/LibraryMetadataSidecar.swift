@@ -35,10 +35,13 @@ final class LibraryMetadataSidecar {
         let revision: String?
     }
 
+    private static let metadataGate = PreviewWorkGate(limit: 2)
     private let fileURL: URL
     private let probe: Probe
     private var records: [Key: LibraryMetadata.Video]
     private var pending: [Key: Task<LibraryMetadata.Video?, Never>] = [:]
+    private var writeTask: Task<Void, Never>?
+    private var needsWrite = false
 
     init(
         directory: ConfigurationDirectory = ConfigurationDirectory(),
@@ -53,13 +56,15 @@ final class LibraryMetadataSidecar {
 
     func cached(for bookmark: WallpaperBookmark) -> LibraryMetadata? {
         guard case .video = bookmark.content else { return .notApplicable }
-        guard let (key, _) = resource(for: bookmark) else { return nil }
+        guard let (key, _) = Self.resource(for: bookmark) else { return nil }
         return records[key].map(LibraryMetadata.video)
     }
 
     func metadata(for bookmark: WallpaperBookmark) async -> LibraryMetadata? {
         guard case .video = bookmark.content else { return .notApplicable }
-        guard let (key, url) = resource(for: bookmark) else { return nil }
+        guard let (key, url) = await PreviewWorkGate.shared.runDetached({
+            Self.resource(for: bookmark)
+        }), !Task.isCancelled else { return nil }
         if let record = records[key] {
             return .video(record)
         }
@@ -68,20 +73,49 @@ final class LibraryMetadataSidecar {
         }
 
         let probe = probe
-        let task = Task.detached(priority: .utility) {
-            let didStart = url.startAccessingSecurityScopedResource()
-            defer {
-                if didStart {
-                    url.stopAccessingSecurityScopedResource()
+        let task = Task.detached(priority: .utility) { () -> LibraryMetadata.Video? in
+            await Self.metadataGate.run {
+                guard !Task.isCancelled else { return nil }
+                let didStart = url.startAccessingSecurityScopedResource()
+                defer {
+                    if didStart {
+                        url.stopAccessingSecurityScopedResource()
+                    }
                 }
+                return try? await probe(url, key.entryName)
             }
-            return try? await probe(url, key.entryName)
         }
         pending[key] = task
         let record = await task.value
         pending[key] = nil
         guard let record else { return nil }
         records[key] = record
+        await persist()
+        return .video(record)
+    }
+
+    private func persist() async {
+        needsWrite = true
+        if let writeTask {
+            await writeTask.value
+            return
+        }
+        let task = Task { @MainActor in
+            defer { writeTask = nil }
+            while needsWrite {
+                needsWrite = false
+                let snapshot = records
+                let url = fileURL
+                await Task.detached(priority: .utility) {
+                    Self.write(snapshot, to: url)
+                }.value
+            }
+        }
+        writeTask = task
+        await task.value
+    }
+
+    private nonisolated static func write(_ records: [Key: LibraryMetadata.Video], to fileURL: URL) {
         do {
             try FileManager.default.createDirectory(
                 at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true
@@ -90,10 +124,9 @@ final class LibraryMetadataSidecar {
         } catch {
             Logger.warning("Library metadata write failed: \(error.localizedDescription)", category: .ui)
         }
-        return .video(record)
     }
 
-    private func resource(for bookmark: WallpaperBookmark) -> (Key, URL)? {
+    private nonisolated static func resource(for bookmark: WallpaperBookmark) -> (Key, URL)? {
         guard case let .video(bookmarkData, entryName) = bookmark.content,
               case let .success(resolved) = SecurityScopedBookmarkResolver.shared.resolve(
                   bookmarkData, target: .transient
@@ -104,7 +137,7 @@ final class LibraryMetadataSidecar {
         )
     }
 
-    private static func revision(of url: URL) -> String? {
+    private nonisolated static func revision(of url: URL) -> String? {
         let scoped = url.startAccessingSecurityScopedResource()
         defer {
             if scoped {

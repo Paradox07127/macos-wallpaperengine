@@ -165,6 +165,7 @@ struct NowPlayingBadge: Equatable {
 
     /// nil when the wallpaper is set on none of `displays`.
     init?(on ids: [StageDisplay.ID], among displays: [StageDisplay]) {
+        guard !ids.isEmpty else { return nil }
         // A switched-off placeholder keeps its ID while its wallpaper no longer reaches any screen.
         let set = displays.filter { ids.contains($0.id) && $0.state != .switchedOff }.sorted { $0.frame.minX < $1.frame.minX }
         guard !set.isEmpty else { return nil }
@@ -299,7 +300,19 @@ final class EditDeskStageModel {
     // MARK: SwiftUI → stage
 
     var displays: [StageDisplay] = []
-    var shelfItems: [StageCard] = []
+    private var cards: [StageCard] = []
+    @ObservationIgnored private(set) var shelfRevision = 0
+    @ObservationIgnored private(set) var thumbnailRevision = 0
+    @ObservationIgnored private var retainedThumbnails = IndexSet()
+    var shelfItems: [StageCard] {
+        get { cards }
+        set {
+            shelfRevision &+= 1
+            retainedThumbnails = IndexSet(newValue.indices.filter { newValue[$0].thumbnail != nil })
+            cards = newValue
+        }
+    }
+
     var shelfStyle: ShelfStyle = .crate
     var gridTileSize: LibraryTileSize = .defaultSize
     var reduceMotion = false
@@ -309,7 +322,8 @@ final class EditDeskStageModel {
     /// True while a modal or the detail page is open, or a library card is being dragged: the stage ignores wheel and clicks.
     var interactionBlocked = false
     /// Only the wallpaper grid reports this; other library pages do not hand scrolls to the stage.
-    var gridAtTop = false
+    @ObservationIgnored weak var gridScrollTracker: LibraryScrollTracker?
+    var gridAtTop: Bool { gridScrollTracker != nil && gridScrollOffset <= 0.5 }
     /// Height of the display banner above the grid's first row inside its scroll view;
     /// the stage lands its cards that much lower.
     var gridContentInset: CGFloat = 0
@@ -532,36 +546,40 @@ final class EditDeskStageModel {
 
     /// Clears thumbnails outside the kept band (a card holds its image strongly), fills bare cards inside it from `cached`, and returns those still bare, ascending.
     func refreshShelfThumbnails(cached: (Int) -> CGImage?) -> [Int] {
-        let kept = keptThumbnailIndices
+        var kept = IndexSet(integersIn: thumbnailRange.clamped(to: cards.indices))
+        kept.insert(integersIn: visibleGridRange.clamped(to: cards.indices))
+        for index in retainedThumbnails.subtracting(kept) where cards[index].thumbnail != nil {
+            thumbnailRevision &+= 1
+            cards[index].thumbnail = nil
+        }
+        retainedThumbnails = kept
         var missing: [Int] = []
-        for index in shelfItems.indices {
-            if !kept.contains(index) {
-                if shelfItems[index].thumbnail != nil {
-                    shelfItems[index].thumbnail = nil
-                }
-            } else if shelfItems[index].thumbnail == nil {
-                if let image = cached(index) {
-                    shelfItems[index].thumbnail = image
-                } else {
-                    missing.append(index)
-                }
+        for index in kept where cards[index].thumbnail == nil {
+            if let image = cached(index) {
+                thumbnailRevision &+= 1
+                cards[index].thumbnail = image
+            } else {
+                missing.append(index)
             }
         }
         return missing
     }
 
     /// Hands a finished decode to its card unless the card has left the kept band meanwhile; the image stays in the cache for the next refresh.
-    func landThumbnail(_ image: CGImage, for id: StageCard.ID) {
-        guard let index = shelfItems.firstIndex(where: { $0.id == id }), keptThumbnailIndices.contains(index) else { return }
-        shelfItems[index].thumbnail = image
+    func landThumbnail(_ image: CGImage, for id: StageCard.ID, at index: Int) {
+        guard cards.indices.contains(index), cards[index].id == id,
+              keepsThumbnail(at: index), cards[index].thumbnail !== image else { return }
+        retainedThumbnails.insert(index)
+        thumbnailRevision &+= 1
+        cards[index].thumbnail = image
     }
 
-    private var keptThumbnailIndices: Set<Int> {
-        var kept = Set(visibleGridRange.clamped(to: shelfItems.indices))
-        if !visibleShelfRange.isEmpty {
-            let lead = Self.thumbnailLead
-            kept.formUnion((visibleShelfRange.lowerBound - lead ..< visibleShelfRange.upperBound + lead).clamped(to: shelfItems.indices))
-        }
-        return kept
+    private var thumbnailRange: Range<Int> {
+        guard !visibleShelfRange.isEmpty else { return 0 ..< 0 }
+        return (visibleShelfRange.lowerBound - Self.thumbnailLead) ..< (visibleShelfRange.upperBound + Self.thumbnailLead)
+    }
+
+    private func keepsThumbnail(at index: Int) -> Bool {
+        visibleGridRange.contains(index) || thumbnailRange.contains(index)
     }
 }

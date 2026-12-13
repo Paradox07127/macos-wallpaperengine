@@ -9,6 +9,7 @@ final class LibraryGridPreview {
     /// The tile whose `settledHover` last reported the pointer resting on it; nil once it left.
     var settledID: LibraryItem.ID?
     var reduceMotion = false
+    var isScrolling = false
     /// A tile drag, or a page presented over the grid.
     var obscured = false
     /// Settings → hover to play preview, read whenever a tile asks.
@@ -27,10 +28,27 @@ final class LibraryGridPreview {
     }
 
     func plays(_ id: LibraryItem.ID, displaysGIF: Bool) -> Bool {
-        ShelfPreviewPlayback.plays(
-            displaysGIF: displaysGIF, hoverSettled: settledID == id, autoplayEnabled: autoplayEnabled(),
+        guard displaysGIF, settledID == id, !isScrolling else { return false }
+        return ShelfPreviewPlayback.plays(
+            displaysGIF: displaysGIF, hoverSettled: true, autoplayEnabled: autoplayEnabled(),
             reduceMotion: reduceMotion, obscured: obscured
         )
+    }
+
+    func animate(_ thumbnail: LibraryGridTile.Thumbnail, display: @MainActor (CGImage) -> Void) async {
+        let size = Int(max(thumbnail.pixelSize.width, thumbnail.pixelSize.height))
+        guard let origin = thumbnail.request.scenePreviewOrigin,
+              let frames = await load(origin, size), !frames.images.isEmpty else { return }
+        var index = 0
+        while !Task.isCancelled {
+            display(frames.images[index])
+            do {
+                try await Task.sleep(for: .seconds(frames.delays[index]))
+            } catch {
+                return
+            }
+            index = (index + 1) % frames.images.count
+        }
     }
 }
 
@@ -57,18 +75,8 @@ struct LibraryGridTilePicture: View {
             .scaledToFill()
             .task(id: plays) {
                 frame = nil
-                let maxPixelSize = Int(max(thumbnail.pixelSize.width, thumbnail.pixelSize.height))
-                guard plays, let preview, let origin, let frames = await preview.load(origin, maxPixelSize) else { return }
-                var index = 0
-                while !Task.isCancelled {
-                    frame = frames.images[index]
-                    do {
-                        try await Task.sleep(for: .seconds(frames.delays[index]))
-                    } catch {
-                        return
-                    }
-                    index = (index + 1) % frames.images.count
-                }
+                guard plays, let preview else { return }
+                await preview.animate(thumbnail) { frame = $0 }
             }
     }
 }

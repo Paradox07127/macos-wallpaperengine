@@ -27,6 +27,19 @@ public enum DisplayFingerprint {
     public static func edid(vendor: UInt32, model: UInt32, serial: UInt32) -> String {
         "\(vendor):\(model):\(serial)"
     }
+
+    /// The key this display used before UUIDs were adopted, when that differs
+    /// from the key it uses now. Callers move stored settings across once.
+    public static func legacyKey(
+        vendor: UInt32,
+        model: UInt32,
+        serial: UInt32,
+        current: String
+    ) -> String? {
+        guard vendor != 0 || model != 0 || serial != 0 else { return nil }
+        let legacy = edid(vendor: vendor, model: model, serial: serial)
+        return legacy == current ? nil : legacy
+    }
 }
 
 public extension NSScreen {
@@ -38,6 +51,16 @@ public extension NSScreen {
             serial: CGDisplaySerialNumber(displayID),
             uuid: Self.displayUUID(for: displayID),
             localizedName: localizedName
+        )
+    }
+
+    var legacyDisplayFingerprint: String? {
+        guard let displayID = displayNumber else { return nil }
+        return DisplayFingerprint.legacyKey(
+            vendor: CGDisplayVendorNumber(displayID),
+            model: CGDisplayModelNumber(displayID),
+            serial: CGDisplaySerialNumber(displayID),
+            current: displayFingerprint
         )
     }
 

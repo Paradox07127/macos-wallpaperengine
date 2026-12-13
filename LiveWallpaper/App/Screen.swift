@@ -23,6 +23,9 @@ final class Screen: Identifiable, Hashable {
     let pixelSize: CGSize?
     let nsScreen: NSScreen
     let displayFingerprint: String
+    /// Set only for panels whose key changed when UUID identity was adopted;
+    /// `ScreenManager` uses it once to move their stored settings across.
+    let legacyDisplayFingerprint: String?
 
     // MARK: - Unified Runtime Session
 
@@ -479,6 +482,7 @@ final class Screen: Identifiable, Hashable {
             : screenName
 
         self.displayFingerprint = nsScreen.displayFingerprint
+        legacyDisplayFingerprint = nsScreen.legacyDisplayFingerprint
     }
 
     /// Diagonal in inches from the panel's EDID physical size. Nil when the

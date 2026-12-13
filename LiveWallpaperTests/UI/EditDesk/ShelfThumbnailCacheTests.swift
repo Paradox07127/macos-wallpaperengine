@@ -21,8 +21,6 @@ struct ShelfThumbnailCacheTests {
         var frameVideos: [WallpaperContent] = []
         #if !LITE_BUILD
         var scene: CGImage?
-        /// What the card-sized cover decode hands back; logged with the long side it was asked for.
-        var coverThumbnail: CGImage?
         var workshopContent: WallpaperContent?
         #endif
         /// While true a cover decode is logged but does not return, so a test can look at the tiles before it lands.
@@ -56,15 +54,15 @@ struct ShelfThumbnailCacheTests {
                 self.calls.append("scene")
                 return self.scene
             }
-            sources.coverThumbnail = { name, maxPixelSize in
-                self.calls.append("coverThumbnail:\(name):\(maxPixelSize)")
-                return self.coverThumbnail
-            }
             sources.workshopContent = { _ in
                 self.calls.append("content")
                 return self.workshopContent
             }
             #endif
+            sources.coverThumbnail = { name, size in
+                self.calls.append("thumbnail:\(name):\(Int(size.width))x\(Int(size.height))")
+                return self.cover
+            }
             return sources
         }
     }
@@ -107,7 +105,7 @@ struct ShelfThumbnailCacheTests {
         let image = try #require(await cache.image(request, pixelSize: size, scale: 2))
         #expect(cache.cached(request, pixelSize: size, scale: 2) === image)
         #expect(await cache.image(request, pixelSize: size, scale: 2) === image)
-        #expect(fixture.calls == ["cover:cover.png"])
+        #expect(fixture.calls == ["thumbnail:cover.png:200x112"])
     }
 
     #if !LITE_BUILD
@@ -131,7 +129,7 @@ struct ShelfThumbnailCacheTests {
             WallpaperBookmark(label: "", content: .scene(scene), wpeOrigin: origin, coverFileName: "cover.png")
         )
         _ = try #require(await cache.image(request, pixelSize: size, scale: 2))
-        #expect(fixture.calls == ["cover:cover.png"], Comment(rawValue: "\(fixture.calls)"))
+        #expect(fixture.calls == ["thumbnail:cover.png:200x112"], Comment(rawValue: "\(fixture.calls)"))
         #expect(request.scenePreviewOrigin == origin, "a bookmark drawing its saved cover no longer names its scene")
     }
     #endif

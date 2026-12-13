@@ -256,7 +256,7 @@ struct WallpaperEngineImportServiceTests {
     }
 
     @Test("Source-folder content makes one bookmark per source folder, entry file and kind")
-    func sourceFolderContentReusesCreatedBookmarks() throws {
+    func sourceFolderContentReusesCreatedBookmarks() async throws {
         let fileManager = FileManager.default
         let rootURL = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? fileManager.removeItem(at: rootURL) }
@@ -297,7 +297,15 @@ struct WallpaperEngineImportServiceTests {
         _ = resolver.content(for: second)
         #expect(made.urls.count == 2, "a second source folder reused the first one's bookmark")
         _ = resolver.content(for: otherEntry)
-        #expect(made.urls.count == 3, "another entry file in the same folder reused the first entry's bookmark")
+        try #require(made.urls.count == 3, "another entry file in the same folder reused the first entry's bookmark")
+
+        async let poster = WPECachedContentResolver.previewVideo(for: first)
+        async let details = WPECachedContentResolver.previewVideo(for: otherEntry)
+        let previews = await (poster, details)
+        #expect(previews.0 == .video(bookmarkData: Data(made.urls[0].path.utf8)))
+        #expect(previews.1 == .video(bookmarkData: Data(made.urls[2].path.utf8)))
+        try fileManager.removeItem(at: made.urls[0])
+        #expect(await WPECachedContentResolver.previewVideo(for: first) == nil)
     }
 
     private func makeFixture(

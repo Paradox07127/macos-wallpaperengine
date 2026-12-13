@@ -68,6 +68,7 @@ final class SavedLibraryModel {
         /// Content is nil for installed rows, which match by origin instead.
         var nowPlaying: @MainActor (WallpaperContent?, WPEHistoryEntry?) -> [CGDirectDisplayID] = { _, _ in [] }
         var workshopContent: @MainActor (WPEHistoryEntry) -> WallpaperContent? = { _ in nil }
+        var previewVideo: (@MainActor (WPEOrigin) async -> WallpaperContent?)?
         /// The revision of the saved cover of the import `entry` shows; nil while it has none.
         var workshopCoverRevision: @MainActor (WPEHistoryEntry) -> Int? = { _ in nil }
         /// The `tags` of a project's `project.json`; empty when the file cannot be read.
@@ -113,6 +114,7 @@ final class SavedLibraryModel {
             #if !LITE_BUILD
             inputs.history = { SettingsManager.shared.loadGlobalSettings().recentWPEImports }
             inputs.workshopContent = { WPECachedContentResolver().content(for: $0.origin) }
+            inputs.previewVideo = { await WPECachedContentResolver.previewVideo(for: $0) }
             inputs.workshopCoverRevision = { entry in
                 WallpaperCoverStore.workshopFileName(workshopID: entry.origin.workshopID, importedAt: entry.importedAt)
                     .flatMap { WallpaperCoverStore.shared.revision(of: $0) }
@@ -179,16 +181,29 @@ final class SavedLibraryModel {
 
     var filter: Filter?
     #if !LITE_BUILD
-    var updatedWorkshopIDs: Set<String> = []
+    var updatedWorkshopIDs: Set<String> = [] {
+        didSet { rowsRevision &+= 1 }
+    }
     #endif
     var query = ""
-    private(set) var items: [LibraryItem] = []
-    private(set) var bookmarkedIDs: Set<LibraryItem.ID> = []
+
+    private(set) var items: [LibraryItem] = [] {
+        didSet { rowsRevision &+= 1 }
+    }
+
+    private(set) var bookmarkedIDs: Set<LibraryItem.ID> = [] {
+        didSet { rowsRevision &+= 1 }
+    }
+
     #if !MAS_BUILD
     private(set) var aerialsStatus = AerialsState()
     #endif
+
     /// Each row's last use when the current browse began; nil while none is open.
-    private var usageSnapshot: [LibraryItem.ID: Date]?
+    private var usageSnapshot: [LibraryItem.ID: Date]? {
+        didSet { rowsRevision &+= 1 }
+    }
+
     #if !LITE_BUILD
     private struct SearchTagSource: Hashable {
         let origin: WPEOrigin
@@ -202,7 +217,10 @@ final class SavedLibraryModel {
     }
 
     /// Project tags by source, from `loadSearchTags()`; empty while a read is in flight or when it failed.
-    private var tagsBySource: [SearchTagSource: [String]] = [:]
+    private var tagsBySource: [SearchTagSource: [String]] = [:] {
+        didSet { rowsRevision &+= 1 }
+    }
+
     @ObservationIgnored private var searchTagSources: [LibraryItem.ID: SearchTagSource] = [:]
     #endif
     @ObservationIgnored private let inputs: Inputs
@@ -334,9 +352,42 @@ final class SavedLibraryModel {
         }
     }
 
+    @MainActor private struct RowsKey: Equatable {
+        let revision: Int
+        let chip: Chip
+        let sort: Sort
+        let filter: Filter?
+        let query: String
+        let language: AppLanguagePreference?
+        let locale: Locale
+        #if !LITE_BUILD
+        let namesRevision = WPEPropertyLabelTranslator.wallpaperNames.revision
+        #endif
+    }
+
+    private var rowsRevision = 0
+    @ObservationIgnored private var visibleCache: (key: RowsKey, rows: [LibraryItem])?
+
     var visibleItems: [LibraryItem] {
-        chipItems.filter { matches($0, filter) && (query.isEmpty || matchesQuery($0)) }.sorted { lhs, rhs in
-            switch sort {
+        let key = RowsKey(
+            revision: rowsRevision, chip: chip, sort: sort, filter: filter, query: query,
+            language: query.isEmpty ? nil : .current, locale: .current
+        )
+        if let visibleCache, visibleCache.key == key { return visibleCache.rows }
+        let rows = sortedRows()
+        visibleCache = (key, rows)
+        return rows
+    }
+
+    private func sortedRows() -> [LibraryItem] {
+        let search = Search(query)
+        let activeFilter = filter
+        let order = sort
+        let rows = activeFilter == nil && search == nil ? chipItems : chipItems.filter {
+            matches($0, activeFilter) && matchesQuery($0, search)
+        }
+        return rows.sorted { lhs, rhs in
+            switch order {
             case .recentlyUsed: return recentlyUsed(lhs, rhs)
             case .dateAdded:
                 if lhs.createdAt != rhs.createdAt {
@@ -362,7 +413,8 @@ final class SavedLibraryModel {
     /// The rows `filter` would list under the current chip and search.
     func count(of filter: Filter) -> Int {
         #if !LITE_BUILD
-        chipItems.count { matches($0, filter) && (query.isEmpty || matchesQuery($0)) }
+        let search = Search(query)
+        return chipItems.count { matches($0, filter) && matchesQuery($0, search) }
         #endif
     }
 
@@ -401,27 +453,45 @@ final class SavedLibraryModel {
     }
     #endif
 
-    private func matchesQuery(_ item: LibraryItem) -> Bool {
-        if item.title.range(of: query, options: .caseInsensitive) != nil
-            || item.title.translatedWallpaperName.range(of: query, options: .caseInsensitive) != nil
-            || queryIsWhole(item.kind.localizedName) {
-            return true
+    private struct Search {
+        let text: String
+        let trimmed: String
+        let kinds: [LibraryItem.Kind]
+
+        @MainActor init?(_ text: String) {
+            guard !text.isEmpty else { return nil }
+            self.text = text
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            self.trimmed = trimmed
+            kinds = [LibraryItem.Kind.video, .web, .scene, .aerial].filter {
+                Self.isWhole(trimmed, $0.localizedName)
+            }
         }
+
+        func contains(_ value: String) -> Bool {
+            value.range(of: text, options: .caseInsensitive) != nil
+        }
+
+        static func isWhole(_ trimmed: String, _ name: String) -> Bool {
+            trimmed.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }
+    }
+
+    private func matchesQuery(_ item: LibraryItem, _ search: Search?) -> Bool {
+        guard let search else { return true }
+        if search.kinds.contains(item.kind) || search.contains(item.title) { return true }
+        let translated = item.title.translatedWallpaperName
+        if translated != item.title, search.contains(translated) { return true }
         #if !LITE_BUILD
         guard let origin = Self.workshopOrigin(of: item) else { return false }
-        if origin.workshopID.range(of: query, options: .caseInsensitive) != nil || queryIsWhole(origin.localizedDisplayTypeName) {
+        if search.contains(origin.workshopID) || Search.isWhole(search.trimmed, origin.localizedDisplayTypeName) {
             return true
         }
         let tags = searchTagSources[item.id].flatMap { tagsBySource[$0] } ?? []
-        return tags.contains { $0.range(of: query, options: .caseInsensitive) != nil }
+        return tags.contains(where: search.contains)
         #else
         return false
         #endif
-    }
-
-    /// Whole name only, ignoring case and diacritics: as a substring, one typed CJK character would list every row of a type.
-    private func queryIsWhole(_ name: String) -> Bool {
-        query.trimmingCharacters(in: .whitespacesAndNewlines).compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
     }
 
     /// Deliberately not part of `refresh()`: that runs on every store change, this reads the whole
@@ -745,15 +815,32 @@ final class SavedLibraryModel {
         let requested = Set(ids)
         for item in items where requested.contains(item.id) && (item.kind == .video || item.kind == .aerial) {
             guard !Task.isCancelled else { return }
-            guard let bookmark = metadataBookmark(for: item.source) else { continue }
-            let metadata = await inputs.probeMetadata(bookmark)
-            guard !Task.isCancelled else { return }
-            guard let index = items.firstIndex(where: { $0.id == item.id && $0.source == item.source }) else { continue }
-            // `_modify` on an @Observable property notifies even for an equal value.
-            if items[index].metadata != metadata {
-                items[index].metadata = metadata
-            }
+            await probeMetadata(for: item)
         }
+    }
+
+    func probeMetadata(for item: LibraryItem) async {
+        guard !Task.isCancelled, item.kind == .video || item.kind == .aerial,
+              let bookmark = await previewBookmark(for: item.source), !Task.isCancelled else { return }
+        let metadata = await inputs.probeMetadata(bookmark)
+        guard !Task.isCancelled,
+              let index = items.firstIndex(where: { $0.id == item.id && $0.source == item.source }) else { return }
+        // `_modify` on an @Observable property notifies even for an equal value.
+        if items[index].metadata != metadata {
+            items[index].metadata = metadata
+        }
+    }
+
+    private func previewBookmark(for source: LibraryItem.Source) async -> WallpaperBookmark? {
+        #if !LITE_BUILD
+        if case let .workshop(entry) = source, let previewVideo = inputs.previewVideo {
+            guard entry.origin.originalType == .video else { return nil }
+            if let bookmark = savedVideo(for: entry) { return bookmark }
+            guard let content = await previewVideo(entry.origin) else { return nil }
+            return WallpaperBookmark(label: entry.origin.title, content: content, wpeOrigin: entry.origin)
+        }
+        #endif
+        return metadataBookmark(for: source)
     }
 
     private func metadataBookmark(for source: LibraryItem.Source) -> WallpaperBookmark? {
@@ -764,11 +851,7 @@ final class SavedLibraryModel {
         #if !LITE_BUILD
         case let .workshop(entry):
             guard entry.origin.originalType == .video else { return nil }
-            if let bookmark = inputs.bookmarks().first(where: {
-                $0.wpeOrigin?.workshopID == entry.id && $0.content.wallpaperType == .video
-            }) {
-                return bookmark
-            }
+            if let bookmark = savedVideo(for: entry) { return bookmark }
             guard let content = inputs.workshopContent(entry) else { return nil }
             return WallpaperBookmark(label: entry.origin.title, content: content, wpeOrigin: entry.origin)
         #endif
@@ -776,9 +859,15 @@ final class SavedLibraryModel {
     }
 
     #if !LITE_BUILD
+    private func savedVideo(for entry: WPEHistoryEntry) -> WallpaperBookmark? {
+        inputs.bookmarks().first {
+            $0.wpeOrigin?.workshopID == entry.id && $0.content.wallpaperType == .video
+        }
+    }
+
     /// The video a Workshop row plays when its project is one; nil for every other row.
-    func workshopVideo(for item: LibraryItem) -> WallpaperContent? {
-        guard case .workshop = item.source, let content = metadataBookmark(for: item.source)?.content,
+    func workshopVideo(for item: LibraryItem) async -> WallpaperContent? {
+        guard case .workshop = item.source, let content = await previewBookmark(for: item.source)?.content,
               case .video = content else { return nil }
         return content
     }

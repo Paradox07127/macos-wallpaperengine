@@ -4,10 +4,6 @@ import SwiftUI
 struct SettingsDetailContent: View {
     @Binding var selection: SettingsNavigation?
     @Binding var pendingSearchAnchor: SettingsSearchAnchor?
-    /// The sidebar's search text; empty when the sidebar is not searching.
-    var searchText = ""
-    /// The sidebar's count of picked search results.
-    var searchRequest = 0
     @Environment(\.featureCatalog) private var featureCatalog
 
     var body: some View {
@@ -68,9 +64,18 @@ struct SettingsDetailContent: View {
                     .settingsSearchAnchorScroller(page: .about, pendingSearchAnchor: $pendingSearchAnchor)
             }
         }
-        .environment(\.settingsSearchQuery, searchText)
-        .environment(\.settingsSearchRequest, searchRequest)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentColumnBackground()
+    }
+}
+
+struct SettingsSearchContext: ViewModifier {
+    @Binding var searchText: String
+    @Binding var searchRequest: Int
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.settingsSearchQuery, searchText)
+            .environment(\.settingsSearchRequest, searchRequest)
     }
 }

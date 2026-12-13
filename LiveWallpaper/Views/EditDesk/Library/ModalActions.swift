@@ -24,7 +24,7 @@ final class ModalActions {
         var cancelUpdate: @MainActor (UInt64) -> Void = { _ in }
         var deleteInstalled: @MainActor (WPEHistoryEntry, InstalledLibraryModel) -> Void = { _, _ in }
         /// The video a Workshop row plays when its project is one; its still is a frame of that file.
-        var workshopVideo: @MainActor (LibraryItem) -> WallpaperContent? = { _ in nil }
+        var workshopVideo: @MainActor (LibraryItem) async -> WallpaperContent? = { _ in nil }
         /// Displays running this very copy as itself; the row's `onDisplays` also counts another copy or a variant.
         var runningOn: @MainActor (WPEHistoryEntry) -> [CGDirectDisplayID] = { _ in [] }
         #endif
@@ -36,7 +36,7 @@ final class ModalActions {
                 screenManager.screens.map { Display(id: $0.id, name: $0.name, frame: $0.frame) }
             }
             #if !LITE_BUILD
-            inputs.workshopVideo = { library.workshopVideo(for: $0) }
+            inputs.workshopVideo = { await library.workshopVideo(for: $0) }
             inputs.runningOn = { entry in
                 screenManager.screens.compactMap { screen in
                     guard let configuration = screenManager.getConfiguration(for: screen) else { return nil }
@@ -249,7 +249,9 @@ final class ModalActions {
         #if LITE_BUILD
         return await thumbnails.still(request, box: box)
         #else
-        return await thumbnails.still(request, box: box, video: inputs.workshopVideo(item))
+        let video = await inputs.workshopVideo(item)
+        guard !Task.isCancelled else { return nil }
+        return await thumbnails.still(request, box: box, video: video)
         #endif
     }
 

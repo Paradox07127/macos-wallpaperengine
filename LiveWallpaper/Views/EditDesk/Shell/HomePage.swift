@@ -835,7 +835,7 @@ struct HomePage: View {
         withAnimation(DesignTokens.motion(reduceMotion, .easeOut(duration: Self.libraryFadeDuration)), completionCriteria: .removed) {
             libraryGridOpacity = 1
         } completion: {
-            guard generation == libraryHandoffGeneration, isLibraryOpen, !stage.leavingLibrary else { return }
+            guard generation == libraryHandoffGeneration, isLibraryOpen else { return }
             stage.gridCoversCards = true
         }
     }
@@ -1065,6 +1065,109 @@ struct HomePage: View {
     }
 
     private var wallpaperGrid: some View {
+        Group {
+            #if DEBUG
+            if usesCollectionView || usesNativeCards, let library, libraryGridContent == .grid, libraryTargetScreen == nil,
+               NSScroller.preferredScrollerStyle == .overlay {
+                collectionGrid(library)
+            } else {
+                scrollingLibrary
+            }
+            #else
+            scrollingLibrary
+            #endif
+        }
+        .onChange(of: interactionLock, initial: true) { gridPreview.obscured = $1 }
+        .onChange(of: reduceMotion, initial: true) { gridPreview.reduceMotion = $1 }
+        .libraryScrollBars {
+            // Reserves the chips row's band; the row itself stays on `shelfChrome` so it can ride the stage in flight.
+            Color.clear
+                .frame(height: StageGeometry.gridTop - StageGeometry.topBarHeight)
+        } bottom: {
+            if let library, !library.items.isEmpty {
+                LibraryStatusBar(summary: statusSummary(library))
+                    #if DEBUG
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { libraryFooterHeight = $0 }
+                    #endif
+            }
+        }
+    }
+
+    #if DEBUG
+    @State private var libraryFooterHeight: CGFloat = 0
+    var usesCollectionView = LibraryCollectionView.enabled
+    var usesNativeCards = LibraryCollectionView.nativeCards
+
+    private func nativeCard(_ item: LibraryItem, library: SavedLibraryModel) -> LibraryNativeCard.Content {
+        LibraryNativeCard.Content(
+            thumbnail: gridThumbnail(for: item), cache: thumbnails,
+            badges: item.cardBadges(among: stage.displays, updatedWorkshopIDs: updatedWorkshopIDs, preferences: cardPreferences),
+            preview: gridPreview, drag: libraryDrag,
+            payload: { item.isSupported ? dragPayload(for: item) : nil },
+            menu: { libraryMenu(for: item) },
+            probe: { await library.probeMetadata(for: item) },
+            activate: { quick in
+                if quick {
+                    quickApply(item.id)
+                } else {
+                    openLibraryItem(item.id)
+                }
+            }
+        )
+    }
+
+    private func collectionGrid(_ library: SavedLibraryModel) -> some View {
+        let extendsUnderBars = if #available(macOS 26, *) { true } else { false }
+        let top = extendsUnderBars ? StageGeometry.gridTop - StageGeometry.topBarHeight : 0
+        let bottom = extendsUnderBars ? libraryFooterHeight : 0
+        let makeCard: @MainActor (LibraryItem) -> LibraryNativeCard.Content = { nativeCard($0, library: library) }
+        return LibraryCollectionView(
+            items: library.visibleItems, tileSize: tileSize, topInset: top, bottomInset: bottom, stage: stage, preview: gridPreview,
+            native: usesNativeCards ? makeCard : nil
+        ) { item, index in
+            AnyView(libraryButton(item, library: library) {
+                StageGeometry.gridFrame(
+                    index: index, windowWidth: stage.stageSize.width, size: stage.gridTileSize,
+                    scrollOffset: stage.gridScrollOffset
+                ).origin
+            })
+        }
+        .padding(.top, -top)
+        .padding(.bottom, -bottom)
+    }
+    #endif
+
+    private func libraryButton(
+        _ item: LibraryItem, library: SavedLibraryModel, tileOrigin: (@MainActor () -> CGPoint)? = nil
+    ) -> some View {
+        let badges = item.cardBadges(
+            among: stage.displays, updatedWorkshopIDs: updatedWorkshopIDs, preferences: cardPreferences
+        )
+        return Button {
+            // VoiceOver's VO key includes ⌥, so only a mouse click may count as an ⌥-click.
+            if NSApp.currentEvent?.type == .leftMouseUp, NSApp.currentEvent?.modifierFlags.contains(.option) == true {
+                quickApply(item.id)
+            } else {
+                openLibraryItem(item.id)
+            }
+        } label: {
+            LibraryGridTile(
+                item: item, thumbnail: gridThumbnail(for: item), thumbnails: thumbnails, badges: badges,
+                preview: gridPreview
+            )
+        }
+        .buttonStyle(.plain)
+        .libraryDragSource(libraryDrag, enabled: item.isSupported, tileOrigin: tileOrigin) { dragPayload(for: item) }
+        .contextMenu {
+            WallpaperMenuRows(sections: libraryMenu(for: item))
+        }
+        .accessibilityLabel(Text(verbatim: badges.accessibilityLabel(title: item.title.translatedWallpaperName, kind: item.kind)))
+        .accessibilityValue(Text(verbatim: item.statusBadge ?? ""))
+        .accessibilityAction(named: Text("Apply")) { quickApply(item.id) }
+        .task(id: item.source) { await library.probeMetadata(for: item) }
+    }
+
+    private var scrollingLibrary: some View {
         GeometryReader { geometry in
             ScrollView {
                 // Spaced explicitly: `gridContentInset` has to know how far down the first row starts.
@@ -1114,31 +1217,7 @@ struct HomePage: View {
                             initialWidth: stage.stageSize.width - 2 * DesignTokens.LibraryGrid.horizontalPadding
                         ) {
                             ForEach(library.visibleItems) { item in
-                                let badges = item.cardBadges(
-                                    among: stage.displays, updatedWorkshopIDs: updatedWorkshopIDs, preferences: cardPreferences
-                                )
-                                Button {
-                                    // VoiceOver's VO key includes ⌥, so only a mouse click may count as an ⌥-click.
-                                    if NSApp.currentEvent?.type == .leftMouseUp, NSApp.currentEvent?.modifierFlags.contains(.option) == true {
-                                        quickApply(item.id)
-                                    } else {
-                                        openLibraryItem(item.id)
-                                    }
-                                } label: {
-                                    LibraryGridTile(
-                                        item: item, thumbnail: gridThumbnail(for: item), thumbnails: thumbnails, badges: badges,
-                                        preview: gridPreview
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                                .libraryDragSource(libraryDrag, enabled: item.isSupported) { dragPayload(for: item) }
-                                .contextMenu {
-                                    WallpaperMenuRows(sections: libraryMenu(for: item))
-                                }
-                                .accessibilityLabel(Text(verbatim: badges.accessibilityLabel(title: item.title.translatedWallpaperName, kind: item.kind)))
-                                .accessibilityValue(Text(verbatim: item.statusBadge ?? ""))
-                                .accessibilityAction(named: Text("Apply")) { quickApply(item.id) }
-                                .task(id: item.id) { await library.probeMetadata(for: [item.id]) }
+                                libraryButton(item, library: library)
                             }
                         }
                         .libraryGridPadding()
@@ -1156,20 +1235,13 @@ struct HomePage: View {
                 )
                 // The reader sits inside the bars' safe-area insets, so this is the height left between them.
                 .frame(minHeight: library?.visibleItems.isEmpty == true ? geometry.size.height : nil)
+                .background {
+                    LibraryScrollBridge(stage: stage, preview: gridPreview)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .modifier(GridTopReporter(atTop: { stage.gridAtTop = $0 }, offset: { stage.gridScrollOffset = $0 }))
-            .onChange(of: interactionLock, initial: true) { gridPreview.obscured = $1 }
-            .onChange(of: reduceMotion, initial: true) { gridPreview.reduceMotion = $1 }
-        }
-        .libraryScrollBars {
-            // Reserves the chips row's band; the row itself stays on `shelfChrome` so it can ride the stage in flight.
-            Color.clear
-                .frame(height: StageGeometry.gridTop - StageGeometry.topBarHeight)
-        } bottom: {
-            if let library, !library.items.isEmpty {
-                LibraryStatusBar(summary: statusSummary(library))
-            }
         }
     }
 
@@ -1774,17 +1846,20 @@ struct HomePage: View {
         WPEPropertyLabelTranslator.wallpaperNames.retainPersisted(Set(library.items.map(\.title)))
         WPEPropertyLabelTranslator.wallpaperNames.enqueue(labels: visible.map(\.title), persist: true)
         #endif
-        let scale = NSScreen.main?.backingScaleFactor ?? 2
         stage.shelfRenderBudget = shelfCapacity
         // The whole library goes on the shelf; the stage builds layers for the slice it draws and
         // reports it back so only those previews get decoded.
+        var kindNames: [LibraryItem.Kind: String] = [:]
+        let displays = stage.displays
         stage.shelfItems = visible.map { item in
-            StageCard(
+            let name = kindNames[item.kind] ?? item.kind.localizedName
+            kindNames[item.kind] = name
+            return StageCard(
                 id: item.id,
                 title: item.title.translatedWallpaperName,
-                metaLine: metaLine(for: item),
-                thumbnail: item.thumbnail.flatMap { thumbnails.cached($0, pixelSize: Self.thumbnailPixelSize, scale: scale) },
-                nowPlaying: NowPlayingBadge(on: item.onDisplays, among: stage.displays),
+                metaLine: metaLine(for: item, kindName: name),
+                thumbnail: nil,
+                nowPlaying: NowPlayingBadge(on: item.onDisplays, among: displays),
                 isDraggable: item.isSupported,
                 statusBadge: item.statusBadge,
                 previewOrigin: item.thumbnail?.scenePreviewOrigin
@@ -1797,48 +1872,51 @@ struct HomePage: View {
         guard let library else { return }
         let visible = library.visibleItems
         // Indices only line up while the shelf mirrors these rows; `syncShelf()` calls back in after rebuilding it.
-        guard !visible.isEmpty, stage.shelfItems.map(\.id) == visible.map(\.id) else { return }
+        guard !visible.isEmpty, stage.shelfItems.count == visible.count else { return }
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         let grid = stage.visibleGridRange.clamped(to: visible.indices)
-        func land(_ request: ShelfThumbnailCache.Request, pixelSize: CGSize, on id: StageCard.ID, tile: LibraryGridTile.Thumbnail?) {
+        func land(_ request: ShelfThumbnailCache.Request, pixelSize: CGSize, at index: Int, tile: LibraryGridTile.Thumbnail?) {
+            let id = visible[index].id
             Task { @MainActor in
-                guard let image = await thumbnails.image(request, pixelSize: pixelSize, scale: scale),
-                      let item = library.visibleItems.first(where: { $0.id == id }),
+                guard let image = await thumbnails.image(request, pixelSize: pixelSize, scale: scale) else { return }
+                let rows = library.visibleItems
+                guard rows.indices.contains(index), rows[index].id == id,
                       // The model, not `tileSize`: this copy of the page was taken when the decode started.
                       Self.decodeIsCurrent(
-                          request, tile: tile, item: item, stageWidth: stage.stageSize.width, tileSize: stage.gridTileSize,
+                          request, tile: tile, item: rows[index], stageWidth: stage.stageSize.width, tileSize: stage.gridTileSize,
                           scale: NSScreen.main?.backingScaleFactor ?? 2
                       )
                 else { return }
-                stage.landThumbnail(image, for: id)
+                stage.landThumbnail(image, for: id, at: index)
             }
         }
         // A card leaving a scrolled grid may never have been on the shelf: the tile's own decode is what it showed.
         let missing = stage.refreshShelfThumbnails {
-            visible[$0].thumbnail.flatMap { thumbnails.cached($0, pixelSize: Self.thumbnailPixelSize, scale: scale) }
+            guard visible[$0].id == stage.shelfItems[$0].id else { return nil }
+            return visible[$0].thumbnail.flatMap { thumbnails.cached($0, pixelSize: Self.thumbnailPixelSize, scale: scale) }
                 ?? gridThumbnail(for: visible[$0]).flatMap { Self.gridImage($0, in: thumbnails) }
         }
-        for index in missing where !grid.contains(index) {
+        for index in missing where !grid.contains(index) && stage.shelfItems[index].id == visible[index].id {
             if let request = visible[index].thumbnail {
-                land(request, pixelSize: Self.thumbnailPixelSize, on: visible[index].id, tile: nil)
+                land(request, pixelSize: Self.thumbnailPixelSize, at: index, tile: nil)
             }
         }
         // A card bound for the grid wears its tile's own decode, which is the image that tile mounts with.
-        for index in grid {
+        for index in grid where stage.shelfItems[index].id == visible[index].id {
             guard let tile = gridThumbnail(for: visible[index]) else { continue }
             if let image = thumbnails.cached(tile.request, pixelSize: tile.pixelSize, scale: tile.scale) {
                 if stage.shelfItems[index].thumbnail !== image {
-                    stage.landThumbnail(image, for: visible[index].id)
+                    stage.landThumbnail(image, for: visible[index].id, at: index)
                 }
             } else {
-                land(tile.request, pixelSize: tile.pixelSize, on: visible[index].id, tile: tile)
+                land(tile.request, pixelSize: tile.pixelSize, at: index, tile: tile)
             }
         }
     }
 
     /// GAP_ANALYSIS §6: `视频 · 4K · 1:32`, `网页 · 域名`, `场景`, `Aerial · 地点`.
-    private func metaLine(for item: LibraryItem) -> String {
-        var parts = [item.kind.localizedName]
+    private func metaLine(for item: LibraryItem, kindName: String) -> String {
+        var parts = [kindName]
         switch item.source {
         case let .bookmark(bookmark):
             if case let .html(source, _) = bookmark.content, case let .url(url) = source, let host = url.host() {
@@ -2184,36 +2262,5 @@ private struct CoveredByDetail: ViewModifier {
             .accessibilityHidden(covered)
             // The curve the detail's own top bar and inspector come in on.
             .animation(DesignTokens.Motion.detailChrome(reduceMotion: reduceMotion), value: covered)
-    }
-}
-
-/// Tells the stage whether the grid sits at its top, which is what lets a pull-down hand the
-/// gesture back to it, and how far it is scrolled, which is where the cards leave from. Below
-/// macOS 15 there is no scroll geometry: the handoff stays off and the cards leave from the top.
-private struct GridTopReporter: ViewModifier {
-    let atTop: (Bool) -> Void
-    let offset: (CGFloat) -> Void
-
-    func body(content: Content) -> some View {
-        if #available(macOS 15, *) {
-            content
-                .onScrollGeometryChange(for: Bool.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top <= 0.5
-                } action: { _, isAtTop in
-                    atTop(isAtTop)
-                }
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    max(0, geometry.contentOffset.y + geometry.contentInsets.top)
-                } action: { _, scrolled in
-                    offset(scrolled)
-                }
-                .onAppear {
-                    atTop(true)
-                    offset(0)
-                }
-                .onDisappear { atTop(false) }
-        } else {
-            content.onAppear { atTop(false) }
-        }
     }
 }

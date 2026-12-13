@@ -43,6 +43,18 @@ struct WallpaperCoverStoreTests {
         #expect(!names.contains(orphanName))
     }
 
+    @Test("Card cover reads preserve enough portrait pixels to fill the tile without caching the full poster")
+    func cardCoverDecode() async throws {
+        let (writer, root) = try Self.makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let name = try #require(writer.store(Self.solidImage(.green, size: NSSize(width: 400, height: 600)), for: UUID()))
+        let reader = WallpaperCoverStore(directory: ConfigurationDirectory(root: root))
+        let tile = try #require(await reader.cover(named: name, filling: CGSize(width: 160, height: 90)))
+        #expect(tile.width == 160 && tile.height == 240)
+        let full = try #require(await reader.cover(named: name))
+        #expect(full.size.width >= 400 && full.size.height >= 600)
+    }
+
     @Test func concurrentColdReadsPreserveImages() async throws {
         let (writer, root) = try Self.makeStore()
         defer { try? FileManager.default.removeItem(at: root) }

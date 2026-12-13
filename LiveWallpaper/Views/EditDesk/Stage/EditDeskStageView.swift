@@ -26,6 +26,8 @@ final class EditDeskStageView: NSView {
 
     private var displays: [StageDisplay] = []
     private var cards: [StageCard] = []
+    private var shelfRevision = 0
+    private var thumbnailRevision = 0
     /// Identity/order changes rebuild this; presentation changes read fresh values from `cards`.
     private var cardIndexByID: [StageCard.ID: Int] = [:]
     #if DEBUG
@@ -274,7 +276,10 @@ final class EditDeskStageView: NSView {
             }
             styleFocusID = cards[min(max(index, 0), cards.count - 1)].id
         }
-        let cardsChanged = cards != nextCards
+        let cardsChanged = shelfRevision != model.shelfRevision && cards != nextCards
+        let imagesChanged = thumbnailRevision != model.thumbnailRevision
+        shelfRevision = model.shelfRevision
+        thumbnailRevision = model.thumbnailRevision
         let cardIDsChanged = cardsChanged && !cards.elementsEqual(nextCards, by: { $0.id == $1.id })
         let changed = displays != nextDisplays || cardsChanged
         if displays.map(\.frame) != nextDisplays.map(\.frame) {
@@ -300,6 +305,7 @@ final class EditDeskStageView: NSView {
         }
         if cardIDsChanged {
             let live = Set(nextCards.lazy.map(\.id))
+            cardAccessibility = cardAccessibility.filter { live.contains($0.key) }
             for id in Array(cardLayers.keys) where !live.contains(id) {
                 cardLayers.removeValue(forKey: id)?.layer.removeFromSuperlayer()
             }
@@ -310,11 +316,16 @@ final class EditDeskStageView: NSView {
             }
             reserve.removeAll()
         }
-        if cardsChanged {
+        if cardIDsChanged {
             for nextCard in nextCards where cardLayers[nextCard.id] != nil {
                 if card(for: nextCard.id) != nextCard {
                     cardLayers[nextCard.id]?.update(card: nextCard, palette: palette)
                 }
+            }
+        } else if cardsChanged || imagesChanged {
+            for (id, tile) in cardLayers {
+                guard let index = cardIndexByID[id], cards[index] != nextCards[index] else { continue }
+                tile.update(card: nextCards[index], palette: palette)
             }
         }
         if cardIDsChanged {
@@ -327,6 +338,7 @@ final class EditDeskStageView: NSView {
             #endif
             cardWindow = 0 ..< 0
             gridWindow = 0 ..< 0
+            visibleCardIndices.removeAll(keepingCapacity: true)
         }
         displays = nextDisplays
         cards = nextCards
@@ -706,7 +718,10 @@ final class EditDeskStageView: NSView {
         guard window != cardWindow || grid != gridWindow else { return }
         cardWindow = window
         gridWindow = grid
-        let wanted = Set(cards[window].map(\.id)).union(cards[grid].map(\.id))
+        var indices = IndexSet(integersIn: window)
+        indices.insert(integersIn: grid)
+        visibleCardIndices = Array(indices)
+        let wanted = Set(visibleCardIndices.lazy.map { self.cards[$0].id })
         for (id, tile) in cardLayers where !wanted.contains(id) {
             cardLayers[id] = nil
             // Recycled, not rebuilt: a fast flick crosses a slot boundary every few frames and
@@ -751,9 +766,7 @@ final class EditDeskStageView: NSView {
     /// Both runs, each index once and in ascending order — sorted, since leaving a scrolled grid puts its
     /// window past the shelf's. Layers are coordinated by card identity, so an index in both must not be
     /// built, ranked or exposed twice.
-    private var visibleCardIndices: [Int] {
-        (Array(gridWindow) + cardWindow.filter { !gridWindow.contains($0) }).sorted()
-    }
+    private var visibleCardIndices: [Int] = []
 
     /// The centred styles' middle slot. Driven by the row offset, never by hover — moving the run
     /// under the pointer would re-enter the hover feedback loop.
@@ -1149,7 +1162,7 @@ final class EditDeskStageView: NSView {
             }
             // SwiftUI takes over on the snap event, once the last staggered card has landed. Toward the
             // grid only the cards are drawn, so the global spring's tail is not waited out.
-            if snapInFlight, cardsHaveLanded, progress.isSettled || (staggerToGrid && progress.target == 2) {
+            if snapInFlight, progress.isSettled || (staggerToGrid && progress.target == 2), cardsHaveLanded {
                 finishSnap()
             }
             for shell in displayLayers.values {
@@ -1206,7 +1219,7 @@ final class EditDeskStageView: NSView {
                 forName: NSWindow.didChangeScreenNotification, object: window, queue: .main
             ) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    guard let self, self.displayLink != nil else { return }
+                    guard let self, self.attached else { return }
                     self.stopDisplayLink()
                     self.startDisplayLinkIfNeeded()
                 }
@@ -1227,6 +1240,8 @@ final class EditDeskStageView: NSView {
 
     func detach() {
         attached = false
+        screenObserver.map(NotificationCenter.default.removeObserver)
+        screenObserver = nil
         removeGridScrollMonitor()
         touchObserver?.remove()
         touchObserver = nil
@@ -2128,9 +2143,7 @@ final class EditDeskStageView: NSView {
     }
 
     private func rebuildAccessibility() {
-        let liveCards = Set(cards.map(\.id))
         let liveDisplays = Set(displays.map(\.id))
-        cardAccessibility = cardAccessibility.filter { liveCards.contains($0.key) }
         displayAccessibility = displayAccessibility.filter { liveDisplays.contains($0.key) }
         accessibilityExposure = accessibilityExposureNow
         accessibilityItems = (accessibilityExposure.displays ? displays : []).map { display in
@@ -2317,7 +2330,7 @@ private final class StageAccessibilityElement: NSAccessibilityElement {
 
 /// Holds the host's closures for as long as AppKit shows the menu; an item's tag indexes its closure.
 @MainActor
-private final class StageContextMenu: NSMenu {
+final class StageContextMenu: NSMenu {
     private var actions: [@MainActor () -> Void] = []
 
     /// `sections` as `StageMenuItem.visible` leaves them.

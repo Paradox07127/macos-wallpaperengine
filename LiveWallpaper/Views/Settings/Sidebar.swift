@@ -71,10 +71,9 @@ struct SettingsSidebar: View {
                 }
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
-                .onChange(of: selection, initial: true) { _, destination in
-                    if let destination {
-                        proxy.scrollTo(destination, anchor: .center)
-                    }
+                .onChange(of: selection, initial: true) { previous, destination in
+                    guard let destination, previous != destination || destination != searchResults.first?.destination else { return }
+                    proxy.scrollTo(destination)
                 }
             }
         }
@@ -203,6 +202,7 @@ private struct SettingsSidebarSearchField: View {
 
 private struct SettingsSidebarRow: View {
     let result: SettingsNavigationSearchResult
+    @Environment(\.locale) private var locale
 
     var body: some View {
         HStack(spacing: SettingsSidebarMetrics.rowContentSpacing) {
@@ -211,7 +211,7 @@ private struct SettingsSidebarRow: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                Text(LocalizedStringKey(result.title))
+                Text(verbatim: String(localized: String.LocalizationValue(result.title), bundle: .appLanguage, locale: locale))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
 

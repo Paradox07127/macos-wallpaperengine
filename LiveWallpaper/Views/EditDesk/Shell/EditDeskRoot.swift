@@ -230,7 +230,8 @@ struct EditDeskRoot: View {
             pageGuide.startTour(progress: progress, router: router, from: page)
         }
         #endif
-        if progress.handled.isEmpty, !progress.hasPresentedTour {
+        if initialNavigation == nil, initialAddWallpaperRequest == nil,
+           progress.handled.isEmpty, !progress.hasPresentedTour {
             router.onboardingRequested = true
         }
         Self.consumeOnboardingRequest(router: router, progress: progress, pageGuide: pageGuide)
@@ -349,10 +350,12 @@ private struct SettingsPageLayout: View {
                     Divider()
                     SettingsDetailContent(
                         selection: $router.settingsSelection,
-                        pendingSearchAnchor: $router.pendingSettingsSearchAnchor,
-                        searchText: router.settingsSearchText,
-                        searchRequest: router.settingsSearchRequest
+                        pendingSearchAnchor: $router.pendingSettingsSearchAnchor
                     )
+                    .modifier(SettingsSearchContext(
+                        searchText: $router.settingsSearchText,
+                        searchRequest: $router.settingsSearchRequest
+                    ))
                 }
             }
         }

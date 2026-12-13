@@ -1529,7 +1529,9 @@ struct WallpaperAutomationSheet: View {
 
     private func move(_ index: Int, by offset: Int) {
         guard queue.indices.contains(index + offset) else { return }
-        withAnimation(.easeInOut(duration: 0.18)) { queue.swapAt(index, index + offset) }
+        withAnimation(DesignTokens.motion(reduceMotion, .easeInOut(duration: 0.18))) {
+            queue.swapAt(index, index + offset)
+        }
     }
 
     private func addSlot() {

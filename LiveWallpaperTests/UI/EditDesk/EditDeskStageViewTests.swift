@@ -542,8 +542,8 @@ struct EditDeskStageViewTests {
         )
     }
 
-    @Test("The grid takes over once every card sits within half a point of its tile, not after the springs finish creeping")
-    func gridTakesOverWhenTheCardsHaveLanded() throws {
+    @Test("Grid handoff stays within half a point after reversing a flight", arguments: [60.0, 120.0])
+    func gridTakesOverWhenTheCardsHaveLanded(hz: Double) throws {
         let model = makeModel()
         model.reduceMotion = false
         let view = EditDeskStageView(model: model)
@@ -552,16 +552,28 @@ struct EditDeskStageViewTests {
         view.layoutSubtreeIfNeeded()
         model.setProgress(1, animated: false)
         model.setProgress(2, animated: true)
+        for _ in 0 ..< Int(hz / 8) {
+            view.advance(dt: 1 / hz)
+        }
+        let frames = view.cardLayers.mapValues(\.frame)
+        model.setProgress(1, animated: true)
+        for (id, frame) in frames {
+            #expect(view.cardLayers[id]?.frame == frame)
+        }
+        for _ in 0 ..< Int(hz / 15) {
+            view.advance(dt: 1 / hz)
+        }
+        model.setProgress(2, animated: true)
         var elapsed = 0.0
         while model.snappedIndex != 2, elapsed < 4 {
-            view.advance(dt: 1 / 120)
-            elapsed += 1 / 120
+            view.advance(dt: 1 / hz)
+            elapsed += 1 / hz
         }
         try #require(model.snappedIndex == 2)
         #expect(elapsed < 0.7, Comment(rawValue: "the grid waited \(elapsed)s after the release"))
         let atHandover = Dictionary(uniqueKeysWithValues: view.cardLayers.map { ($0.key, $0.value.frame) })
-        for _ in 0 ..< 240 {
-            view.advance(dt: 1 / 120)
+        for _ in 0 ..< Int(hz * 2) {
+            view.advance(dt: 1 / hz)
         }
         for (id, frame) in atHandover {
             let settled = try #require(view.cardLayers[id]).frame

@@ -9,6 +9,22 @@ import Testing
 @MainActor
 @Suite("Saved library model")
 struct SavedLibraryModelTests {
+    @Test("Search matches the whole localized type and keeps the original text for title fragments")
+    func localizedKindSearch() {
+        let kind = LibraryItem.Kind.video.localizedName
+        let model = SavedLibraryModel(inputs: inputs([bookmark("12345")]))
+        model.query = "  \(kind)  "
+        #expect(model.visibleItems.map(\.title) == ["12345"])
+        if kind.count > 1 {
+            model.query = String(kind.dropLast())
+            #expect(model.visibleItems.isEmpty)
+        }
+        model.query = " 234 "
+        #expect(model.visibleItems.isEmpty)
+        model.query = "234"
+        #expect(model.visibleItems.map(\.title) == ["12345"])
+    }
+
     private func bookmark(_ title: String, used: Double? = nil, created: Double = 0) -> WallpaperBookmark {
         WallpaperBookmark(
             label: title, content: .video(bookmarkData: Data(title.utf8)),
@@ -101,10 +117,16 @@ struct SavedLibraryModelTests {
     #if !LITE_BUILD
     @Test("A search finds a row by its translated name")
     func searchFindsTranslatedName() {
-        let title = "夕阳下的海边小镇"
-        WPEPropertyLabelTranslator.wallpaperNames.store([(title, "Seaside town at sunset")])
+        let title = "夕阳下的海边小镇 \(UUID())"
         let model = SavedLibraryModel(inputs: inputs([bookmark(title), bookmark("Alpha")]))
         model.query = "seaside"
+        #expect(model.visibleItems.isEmpty)
+        let changed = OSAllocatedUnfairLock(initialState: false)
+        _ = withObservationTracking { model.visibleItems } onChange: {
+            changed.withLock { $0 = true }
+        }
+        WPEPropertyLabelTranslator.wallpaperNames.store([(title, "Seaside town at sunset")])
+        #expect(changed.withLock { $0 })
         #expect(model.visibleItems.map(\.title) == [title], "the row is not found by its translated name")
     }
     #endif
@@ -120,8 +142,9 @@ struct SavedLibraryModelTests {
             return bookmark.id != missing.id
         }
         let model = SavedLibraryModel(inputs: source)
+        #expect(model.visibleItems.filter(\.isSourceMissing).isEmpty)
         await model.probeSources()
-        #expect(model.items.filter(\.isSourceMissing).map(\.id) == ["bookmark:\(missing.id)"])
+        #expect(model.visibleItems.filter(\.isSourceMissing).map(\.id) == ["bookmark:\(missing.id)"])
         let probed = probes
         model.refresh()
         #expect(probes == probed, "an unchanged row was probed again")

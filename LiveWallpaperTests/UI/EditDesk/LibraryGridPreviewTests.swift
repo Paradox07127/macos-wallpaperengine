@@ -164,7 +164,7 @@ private final class GridPreviewHost {
     private(set) var loads: [Int] = []
 
     /// `listsProjects`: the library also lists the Workshop projects, `.covered` with a blue saved cover.
-    init(listsProjects: Bool = false) throws {
+    init(listsProjects: Bool = false, native: Bool = false) throws {
         scenes = try GridPreviewScenes()
         manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
             restoreSavedWallpapers: false, startAutomation: false,
@@ -199,7 +199,10 @@ private final class GridPreviewHost {
         library = SavedLibraryModel(inputs: inputs)
         let router = EditDeskRouter(initialNavigation: nil, initialAddWallpaperRequest: nil, isWorkshopAvailable: { false })
         router.select(.library)
-        let page = HomePage(router: router, toasts: EditDeskToastCenter(), library: library, gridPreview: preview)
+        var page = HomePage(router: router, toasts: EditDeskToastCenter(), library: library, gridPreview: preview)
+        #if DEBUG
+        page.usesNativeCards = native
+        #endif
         let hosting = NSHostingView(rootView: page.environment(manager).environment(\._accessibilityReduceTransparency, true))
         hosting.sizingOptions = []
         window = ParkedTestWindow(
@@ -247,7 +250,7 @@ private final class GridPreviewHost {
     }
 
     /// The library grid's scroll view: the only one as wide as the window.
-    private var grid: NSScrollView? {
+    var grid: NSScrollView? {
         Self.views(host).lazy.compactMap { $0 as? NSScrollView }
             .first { $0.window != nil && $0.convert($0.bounds, to: nil).width > window.frame.width * 0.9 }
     }
@@ -407,9 +410,9 @@ private extension CGPoint {
 @MainActor
 struct LibraryGridPreviewTests {
 
-    @Test("A settled GIF tile plays at its own pixel size; settling on another moves the preview there; leaving stops it", .timeLimit(.minutes(1)))
-    func settledTilePlaysItsGIF() async throws {
-        let host = try GridPreviewHost()
+    @Test("A settled GIF tile plays at its own pixel size; settling on another moves the preview there; leaving stops it", .timeLimit(.minutes(1)), arguments: [false, true])
+    func settledTilePlaysItsGIF(native: Bool) async throws {
+        let host = try GridPreviewHost(native: native)
         defer { host.close() }
         try await host.settleOnLibrary()
         let gif = try host.tile(.gif)
@@ -423,6 +426,14 @@ struct LibraryGridPreviewTests {
         #expect(played, "the settled GIF tile never played")
         let sizes = host.loads
         #expect(sizes == [gif.pixelSize], Comment(rawValue: "frames asked for at \(sizes), the tile is \(gif.pixelSize) px"))
+
+        let scroll = try #require(host.grid)
+        NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: scroll)
+        let paused = await host.settle { (try? host.hue(at: gif.sample)) == .cyan && host.preview.isScrolling }
+        #expect(paused)
+        NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: scroll)
+        let resumed = await host.plays(at: gif.sample)
+        #expect(resumed)
 
         host.preview.settledID = other.id
         let moved = await host.plays(at: other.sample)
@@ -438,9 +449,9 @@ struct LibraryGridPreviewTests {
         #expect(stopped, Comment(rawValue: "after the pointer left, the tile showed \(after)"))
     }
 
-    @Test("A settled tile searched out of the grid forgets the pointer: searched back in, it stays on its poster", .timeLimit(.minutes(1)))
-    func searchedOutTileForgetsItsHover() async throws {
-        let host = try GridPreviewHost()
+    @Test("A settled tile searched out of the grid forgets the pointer: searched back in, it stays on its poster", .timeLimit(.minutes(1)), arguments: [false, true])
+    func searchedOutTileForgetsItsHover(native: Bool) async throws {
+        let host = try GridPreviewHost(native: native)
         defer { host.close() }
         try await host.settleOnLibrary()
         let gif = try host.tile(.gif)

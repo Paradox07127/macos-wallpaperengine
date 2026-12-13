@@ -100,7 +100,7 @@ final class ShelfThumbnailCache {
 
         #if !LITE_BUILD
         var scene: @MainActor (WPEOrigin, CGSize) async -> CGImage? = { origin, pixelSize in
-            await Task.detached(priority: .utility) { () -> CGImage? in
+            await PreviewWorkGate.shared.runDetached { () -> CGImage? in
                 guard origin.previewFileName != nil,
                       let resolved = try? SecurityScopedBookmarkResolver.shared
                       .resolve(origin.sourceFolderBookmark, target: .transient).get(),
@@ -117,16 +117,15 @@ final class ShelfThumbnailCache {
                         kCGImageSourceThumbnailMaxPixelSize: Int(max(pixelSize.width, pixelSize.height)),
                     ] as CFDictionary)
                 }
-            }.value
+            }
         }
 
-        /// A saved cover decoded straight to at most the given long side, outside the store's full-size cache.
-        var coverThumbnail: @MainActor (String, Int) async -> CGImage? = { name, maxPixelSize in
-            await WallpaperCoverStore.shared.cover(named: name, maxPixelSize: maxPixelSize)
-        }
-
-        var workshopContent: @MainActor (WPEOrigin) -> WallpaperContent? = { WPECachedContentResolver().content(for: $0) }
+        var workshopContent: @MainActor (WPEOrigin) async -> WallpaperContent? = { await WPECachedContentResolver.previewVideo(for: $0) }
         #endif
+
+        var coverThumbnail: @MainActor (String, CGSize) async -> CGImage? = { name, size in
+            await WallpaperCoverStore.shared.cover(named: name, filling: size)
+        }
     }
 
     private final class Key: NSObject {
@@ -186,9 +185,9 @@ final class ShelfThumbnailCache {
         let task = Task { () -> CGImage? in
             defer { inFlight[key] = nil }
             guard let source = await sourceImage(for: request, pixelSize: pixelSize) else { return nil }
-            let image = await Task.detached(priority: .utility) {
+            let image = await PreviewWorkGate.shared.runDetached {
                 Self.downscale(source, pixelSize: pixelSize)
-            }.value
+            }
             if let image {
                 cache.setObject(image, forKey: key, cost: image.bytesPerRow * image.height)
             }
@@ -231,7 +230,7 @@ final class ShelfThumbnailCache {
     private func sourceImage(for request: Request, pixelSize: CGSize) async -> CGImage? {
         switch request {
         case let .bookmark(bookmark):
-            if let name = bookmark.coverFileName, let image = await sources.cover(name) {
+            if let name = bookmark.coverFileName, let image = await sources.coverThumbnail(name, pixelSize) {
                 return image
             }
             switch bookmark.content {
@@ -259,11 +258,11 @@ final class ShelfThumbnailCache {
         case let .workshop(entry, coverRevision):
             if coverRevision != nil,
                let name = WallpaperCoverStore.workshopFileName(workshopID: entry.origin.workshopID, importedAt: entry.importedAt),
-               let image = await sources.coverThumbnail(name, Int(max(pixelSize.width, pixelSize.height))) {
+               let image = await sources.coverThumbnail(name, pixelSize) {
                 return image
             }
             if entry.origin.originalType == .video,
-               case let .video(data, packageEntryName)? = sources.workshopContent(entry.origin),
+               case let .video(data, packageEntryName)? = await sources.workshopContent(entry.origin),
                let image = await sources.videoFrame(data, packageEntryName, pixelSize) {
                 return image
             }

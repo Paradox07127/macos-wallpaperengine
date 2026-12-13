@@ -6,6 +6,7 @@ import Testing
 @MainActor
 @Suite("HTMLConfig write-through binding")
 struct HTMLConfigWriteThroughTests {
+    @MainActor
     private final class Store {
         var config = HTMLConfig.default
         var commits: [HTMLConfig] = []

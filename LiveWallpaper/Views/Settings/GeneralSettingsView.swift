@@ -31,7 +31,7 @@ struct GeneralSettingsView: View {
     #endif
     @State var globalPauseOnBattery: Bool
     @State var startOnLogin: Bool
-    @State var loginItemStatus: SMAppService.Status
+    @State var loginItemStatus: SMAppService.Status = .notRegistered
     @State var loginItemStatusRefreshPending = false
     @State private var loginItemStatusRefreshGeneration = 0
     @State var preservePlaybackOnLock: Bool
@@ -56,7 +56,7 @@ struct GeneralSettingsView: View {
     @AppStorage(WPEParityProductSettings.msaaSampleCountDefaultsKey, store: .appScoped()) var parityMSAASampleCount = WPEParityProductSettings.defaultMSAASampleCount
     #endif
     @State var weatherLocation: WeatherLocationPreference
-    @State var locationAuthorizationStatus: CLAuthorizationStatus
+    @State var locationAuthorizationStatus: CLAuthorizationStatus = .notDetermined
     @State var weatherStatusRefreshPending = false
     @State private var weatherStatusRefreshGeneration = 0
 
@@ -97,8 +97,6 @@ struct GeneralSettingsView: View {
         _audioResponseEnabled = State(initialValue: settings.audioResponseEnabled)
         _adaptiveFrameRateEnabled = State(initialValue: settings.adaptiveFrameRateEnabled)
         _weatherLocation = State(initialValue: settings.weatherLocation)
-        _loginItemStatus = State(initialValue: Self.initialLoginItemStatus(for: page))
-        _locationAuthorizationStatus = State(initialValue: Self.initialLocationAuthorizationStatus(for: page))
     }
 
     var body: some View {
@@ -106,6 +104,47 @@ struct GeneralSettingsView: View {
             .frame(minWidth: 500, minHeight: 400)
             .contentColumnBackground()
             .onAppear { refreshSystemStatusIndicators() }
+    }
+
+    private var generalPage: some View {
+        settingsForm { generalSection }
+            .alert(
+                "Login Item",
+                isPresented: Binding(
+                    get: { loginItemAlert != nil },
+                    set: {
+                        if !$0 {
+                            loginItemAlert = nil
+                        }
+                    }
+                )
+            ) {
+                if case .requiresApproval = loginItemAlert {
+                    Button("Open System Settings") {
+                        SMAppService.openSystemSettingsLoginItems()
+                        loginItemAlert = nil
+                    }
+                    Button("OK", role: .cancel) { loginItemAlert = nil }
+                } else {
+                    Button("OK", role: .cancel) { loginItemAlert = nil }
+                }
+            } message: {
+                Text(verbatim: loginItemAlert?.userFacingMessage ?? "")
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .loginItemRegistrationDidFail)) { note in
+                if let reason = note.userInfo?["reason"] as? LoginItemFailure {
+                    loginItemAlert = reason
+                    loginItemStatusRefreshPending = false
+                    loginItemStatus = SMAppService.mainApp.status
+                    if startOnLogin {
+                        startOnLogin = false
+                    }
+                }
+            }
+    }
+
+    private var backupPage: some View {
+        withConfigurationExport(settingsForm { backupSection })
             .alert(
                 "Import Configuration?",
                 isPresented: Binding(
@@ -144,48 +183,24 @@ struct GeneralSettingsView: View {
                 Text(verbatim: importFeedback ?? "")
             }
             .errorAlert("Import Failed", message: $importErrorMessage)
+            .fileImporter(
+                isPresented: $isPresentingImporter,
+                allowedContentTypes: [ConfigurationBundle.contentType],
+                allowsMultipleSelection: false
+            ) { result in
+                handleImportResult(result)
+            }
+    }
+
+    private func withConfigurationExport(_ content: some View) -> some View {
+        content
             .errorAlert("Export Failed", message: $exportErrorMessage)
             .errorAlert("Configuration Exported", message: $exportSkippedNotice)
-            .errorAlert("Diagnostics Export Failed", message: $diagnosticsExportErrorMessage)
-            .alert(
-                "Login Item",
-                isPresented: Binding(
-                    get: { loginItemAlert != nil },
-                    set: {
-                        if !$0 {
-                            loginItemAlert = nil
-                        }
-                    }
-                )
-            ) {
-                if case .requiresApproval = loginItemAlert {
-                    Button("Open System Settings") {
-                        SMAppService.openSystemSettingsLoginItems()
-                        loginItemAlert = nil
-                    }
-                    Button("OK", role: .cancel) { loginItemAlert = nil }
-                } else {
-                    Button("OK", role: .cancel) { loginItemAlert = nil }
-                }
-            } message: {
-                Text(verbatim: loginItemAlert?.userFacingMessage ?? "")
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .loginItemRegistrationDidFail)) { note in
-                guard page == .general else { return }
-                if let reason = note.userInfo?["reason"] as? LoginItemFailure {
-                    loginItemAlert = reason
-                    loginItemStatusRefreshPending = false
-                    loginItemStatus = SMAppService.mainApp.status
-                    if startOnLogin {
-                        startOnLogin = false
-                    }
-                }
-            }
             .fileExporter(
                 isPresented: $isPresentingExporter,
                 document: exportDocument,
                 contentType: ConfigurationBundle.contentType,
-                defaultFilename: ConfigurationPorter.suggestedExportFileName()
+                defaultFilename: isPresentingExporter ? ConfigurationPorter.suggestedExportFileName() : nil
             ) { result in
                 let skippedCount = exportDocument?.unreadableSections.count ?? 0
                 exportDocument = nil
@@ -203,13 +218,12 @@ struct GeneralSettingsView: View {
                     exportErrorMessage = error.localizedDescription
                 }
             }
-            .fileImporter(
-                isPresented: $isPresentingImporter,
-                allowedContentTypes: [ConfigurationBundle.contentType],
-                allowsMultipleSelection: false
-            ) { result in
-                handleImportResult(result)
-            }
+    }
+
+    private var advancedPage: some View {
+        withBugReport(withConfigurationExport(settingsForm { advancedSection }))
+            .confirmDestructive($pendingDestructive)
+            .errorAlert("Diagnostics Export Failed", message: $diagnosticsExportErrorMessage)
             .fileExporter(
                 isPresented: $isPresentingDiagnosticsExporter,
                 document: diagnosticsDocument,
@@ -224,11 +238,19 @@ struct GeneralSettingsView: View {
                     diagnosticsExportErrorMessage = error.localizedDescription
                 }
             }
+    }
+
+    private func withBugReport(_ content: some View) -> some View {
+        content
             .infoOverlay(item: $pendingBugReport) { report, close in
                 AppLanguageScope(defaults: .appScoped()) {
                     ReportBugSheet(report: report, onDismiss: close)
                 }
             }
+    }
+
+    private var performancePage: some View {
+        settingsForm { performanceSection }
             .infoOverlay(isPresented: $showAppExceptions) { close in
                 AppLanguageScope(defaults: .appScoped()) {
                     AppExceptionsSheet(rules: $applicationRules, onChange: updateGlobalSettings, onDismiss: close)
@@ -242,29 +264,20 @@ struct GeneralSettingsView: View {
     private var contentForPage: some View {
         switch page {
         case .general:
-            settingsForm {
-                generalSection
-            }
+            generalPage
         case .performancePower:
-            settingsForm {
-                performanceSection
-            }
+            performancePage
         case .integrations:
             settingsForm {
                 audioResponseSection
                 weatherSection
             }
         case .backupRestore:
-            settingsForm {
-                backupSection
-            }
+            backupPage
         case .advanced:
-            settingsForm {
-                advancedSection
-            }
-            .confirmDestructive($pendingDestructive)
+            advancedPage
         case .about:
-            aboutTab
+            withBugReport(aboutTab)
         }
     }
 
@@ -292,16 +305,6 @@ struct GeneralSettingsView: View {
         case .performancePower, .backupRestore, .advanced, .about:
             []
         }
-    }
-
-    private static func initialLoginItemStatus(for page: GeneralSettingsPage) -> SMAppService.Status {
-        guard page == .general else { return .notRegistered }
-        return SMAppService.mainApp.status
-    }
-
-    private static func initialLocationAuthorizationStatus(for page: GeneralSettingsPage) -> CLAuthorizationStatus {
-        guard page == .integrations else { return .notDetermined }
-        return CLLocationManager().authorizationStatus
     }
 
     func scheduleSystemStatusRefresh(_ scope: SystemStatusScope) {

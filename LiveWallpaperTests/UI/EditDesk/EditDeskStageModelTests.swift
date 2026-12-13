@@ -56,8 +56,10 @@ struct EditDeskStageModelTests {
         model.report(visibleShelfRange: 0 ..< 10)
         let image = try Self.makeImage()
 
-        model.landThumbnail(image, for: "card-5")
-        model.landThumbnail(image, for: "card-30")
+        model.landThumbnail(image, for: "card-5", at: 5)
+        model.landThumbnail(image, for: "card-30", at: 30)
+        model.landThumbnail(image, for: "card-5", at: 6)
+        #expect(model.shelfItems[6].thumbnail == nil)
         #expect(model.shelfItems[5].thumbnail === image)
         #expect(model.shelfItems[30].thumbnail == nil, "A late decode keeps its image alive on a card nobody is looking at")
     }

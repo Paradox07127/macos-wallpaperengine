@@ -169,6 +169,7 @@ struct SecurityInspector: View {
     }
 }
 
+@MainActor
 extension Binding<HTMLConfig> {
     func writingThrough<Field: Equatable>(
         _ keyPath: WritableKeyPath<HTMLConfig, Field>,

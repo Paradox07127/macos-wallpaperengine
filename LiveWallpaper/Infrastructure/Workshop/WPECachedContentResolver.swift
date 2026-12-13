@@ -69,12 +69,43 @@ struct WPECachedContentResolver {
         return created
     }
 
+    private struct PreviewKey: Hashable {
+        let origin: WPEOrigin
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(origin.workshopID)
+        }
+    }
+
+    private static var previewVideos: [PreviewKey: Task<WallpaperContent?, Never>] = [:]
+
+    static func previewVideo(for origin: WPEOrigin) async -> WallpaperContent? {
+        guard !Task.isCancelled, origin.originalType == .video,
+              origin.resourceLocation == .sourceFolder || origin.resourceLocation == .cache,
+              let entryFile = origin.entryFile, !entryFile.isEmpty else { return nil }
+        let key = PreviewKey(origin: origin)
+        if let pending = previewVideos[key] { return await pending.value }
+        let task = Task {
+            defer { previewVideos[key] = nil }
+            let folder = await LibraryContentLocator.resolvePreviewBookmark(origin.sourceFolderBookmark)
+            let resolver = WPECachedContentResolver()
+            return folder.flatMap { resolver.sourceFolderContent(for: origin, folderURL: $0.url, entryFile: entryFile) }
+                ?? resolver.cacheContent(for: origin)
+        }
+        previewVideos[key] = task
+        return await task.value
+    }
+
     private func sourceFolderContent(for origin: WPEOrigin) -> WallpaperContent? {
         guard origin.originalType == .video || origin.originalType == .web,
               let entryFile = origin.entryFile, !entryFile.isEmpty else { return nil }
         guard let folderURL = try? SecurityScopedBookmarkResolver.shared
             .resolve(origin.sourceFolderBookmark, target: .transient).get().url
         else { return nil }
+        return sourceFolderContent(for: origin, folderURL: folderURL, entryFile: entryFile)
+    }
+
+    private func sourceFolderContent(for origin: WPEOrigin, folderURL: URL, entryFile: String) -> WallpaperContent? {
         let didStart = folderURL.startAccessingSecurityScopedResource()
         defer { if didStart { folderURL.stopAccessingSecurityScopedResource() } }
 

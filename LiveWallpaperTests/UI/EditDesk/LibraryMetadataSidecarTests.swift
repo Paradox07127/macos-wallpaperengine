@@ -39,6 +39,26 @@ struct LibraryMetadataSidecarTests {
         ))
     }
 
+    @Test("Concurrent entries can acquire video slots and remain cached after reopening", .timeLimit(.minutes(1)))
+    func concurrentWrites() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = ConfigurationDirectory(root: root)
+        let sample = Self.sample
+        let store = LibraryMetadataSidecar(directory: directory) { _, _ in
+            await PreviewWorkGate.video.run { sample }
+        }
+        let entries = try (0 ..< 12).map { try bookmark(at: root, entryName: "clip-\($0).mp4") }
+        let tasks = entries.map { item in Task { await store.metadata(for: item) } }
+        for task in tasks {
+            #expect(await task.value == .video(sample))
+        }
+        let reopened = LibraryMetadataSidecar(directory: directory)
+        for entry in entries {
+            #expect(reopened.cached(for: entry) == .video(sample))
+        }
+    }
+
     @Test("A failed probe stores nothing and the next read retries")
     func retriesFailure() async throws {
         let root = try makeRoot()

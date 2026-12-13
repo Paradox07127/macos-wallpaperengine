@@ -75,12 +75,19 @@ final class WallpaperCoverStore {
         return image
     }
 
-    /// Decoded straight to at most `maxPixelSize` on the long side and not cached: cards ask for many covers at
-    /// once, and full-size decodes would push each other out of `cache`.
-    func cover(named fileName: String, maxPixelSize: Int) async -> CGImage? {
+    func cover(named fileName: String, filling box: CGSize) async -> CGImage? {
+        guard box.width.isFinite, box.height.isFinite, box.width > 0, box.height > 0, !Task.isCancelled else { return nil }
+        let generation = readGenerations[fileName] ?? UUID()
+        readGenerations[fileName] = generation
         let url = root.appendingPathComponent(fileName, isDirectory: false)
-        return await readGate.runDetached {
-            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let decoded: CGImage? = await readGate.runDetached {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                  let width = info[kCGImagePropertyPixelWidth] as? Int, width > 0,
+                  let height = info[kCGImagePropertyPixelHeight] as? Int, height > 0 else { return nil }
+            let scale = min(1, max(box.width / CGFloat(width), box.height / CGFloat(height)))
+            let longSide = ceil(CGFloat(max(width, height)) * scale)
+            let maxPixelSize = Int(min(longSide, 2 * max(box.width, box.height), 8192))
             return CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
@@ -88,6 +95,11 @@ final class WallpaperCoverStore {
                 kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
             ] as CFDictionary)
         }
+        guard !Task.isCancelled else { return nil }
+        guard readGenerations[fileName] == generation else {
+            return cache.object(forKey: fileName as NSString)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        }
+        return decoded
     }
 
     /// New with every write of `fileName`; nil while no such cover is stored.
