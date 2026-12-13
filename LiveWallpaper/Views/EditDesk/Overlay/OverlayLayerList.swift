@@ -8,6 +8,7 @@ enum OverlayLayerKind: Equatable {
     case widget(MonitorWidgetKind)
     case clock
     case music
+    case effect
 }
 
 /// The trailing control of a layer row. A board widget's row removes it; its shown/hidden switch sits beside this.
@@ -46,12 +47,14 @@ enum OverlayInspectorContent: Equatable {
     case widget(UUID)
     case music
     case clock
+    case effect
     case empty
 }
 
 enum OverlayLayerList {
     static func rows(
-        placements: [MonitorWidgetPlacement], boardEnabled: Bool, clockEnabled: Bool, musicEnabled: Bool
+        placements: [MonitorWidgetPlacement], boardEnabled: Bool, clockEnabled: Bool, musicEnabled: Bool,
+        effectEnabled: Bool, selection: OverlaySelection?
     ) -> [OverlayLayerRow] {
         let clock = OverlayLayerRow(selection: .clock, kind: .clock, action: .toggle(isOn: clockEnabled))
         #if MAS_BUILD
@@ -62,11 +65,14 @@ enum OverlayLayerList {
         return [OverlayLayerRow(selection: .board, kind: .board, action: .toggle(isOn: boardEnabled))]
             + placements.filter(\.kind.isAvailableInEdition).map {
                 OverlayLayerRow(selection: .widget($0.id), kind: .widget($0.kind), action: .remove)
-            } + singletons
+            }
+            // Disabled singleton layers are available in the add strip, rather than empty rows.
+            + singletons.filter { $0.action == .toggle(isOn: true) || $0.selection == selection }
+            + [OverlayLayerRow(selection: .effect, kind: .effect, action: .toggle(isOn: effectEnabled))]
     }
 
     static func layerCount(_ rows: [OverlayLayerRow]) -> Int {
-        rows.count { $0.kind != .board }
+        rows.count { $0.kind != .board && ($0.kind != .effect || $0.action == .toggle(isOn: true)) }
     }
 
     #if MAS_BUILD
@@ -91,6 +97,7 @@ enum OverlayLayerList {
         case let .widget(id): .widget(id)
         case .music: .music
         case .clock: .clock
+        case .effect: .effect
         case nil: .empty
         }
     }

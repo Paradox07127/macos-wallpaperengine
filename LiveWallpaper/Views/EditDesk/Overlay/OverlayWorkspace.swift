@@ -143,15 +143,9 @@ struct OverlayWorkspace: View {
         OverlayLayerList.rows(placements: interaction.placements,
                               boardEnabled: session.boardEnabled,
                               clockEnabled: session.overlay.clock.enabled,
-                              musicEnabled: session.overlay.music.enabled)
-            .filter { row in
-                // Disabled singleton layers are available in the add strip, rather than empty rows.
-                // The widget group has no add-strip entry, so it always stays.
-                if row.kind != .board, case let .toggle(isOn) = row.action {
-                    return isOn || row.selection == session.selection
-                }
-                return true
-            }
+                              musicEnabled: session.overlay.music.enabled,
+                              effectEnabled: session.effectVisible,
+                              selection: session.selection)
     }
 
     /// The canvas under a strip it never takes; the strip's panels open over the canvas.
@@ -174,8 +168,6 @@ struct OverlayWorkspace: View {
                 .help(Text(session.boardEnabled ? "Hide Overlays" : "Show Overlays"))
                 .accessibilityLabel(Text(session.boardEnabled ? "Hide Overlays" : "Show Overlays"))
                 .frame(height: OverlayWorkspaceLayout.panelTitleHeight)
-                OverlayEffectPanel(session: session, screen: screen, availableHeight: editorHeight, copyLayer: copyLayer)
-                    .frame(minWidth: 0, maxWidth: OverlayEffectPanel.width)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Picker("", selection: $previewMode) {
@@ -237,17 +229,18 @@ struct OverlayWorkspace: View {
            let title = ObjectInspector.title(for: selection, placements: interaction.placements) {
             WallpaperOptionsPanel(mode: $settingsPanel, bottomLimit: nil, title: Text(verbatim: title),
                                   showLabel: Text("Show details"), hideLabel: Text("Hide details"),
-                                  anchor: anchor(for: selection, in: box), anchorID: selection) { width in
+                                  anchor: Self.anchor(for: selection, in: box, session: session), anchorID: selection) { width in
                 ObjectInspector(session: session, screen: screen, screenManager: screenManager,
-                                placements: interaction.placements, width: width)
+                                placements: interaction.placements, width: width, copyLayer: copyLayer)
             }
         }
     }
 
-    private func anchor(for selection: OverlaySelection, in box: CGRect) -> CGRect? {
+    static func anchor(for selection: OverlaySelection, in box: CGRect, session: OverlayEditorSession) -> CGRect? {
+        let interaction = session.interaction
         let rect: CGRect
         switch selection {
-        case .board:
+        case .board, .effect:
             return nil
         case let .widget(id):
             guard let placement = interaction.placements.first(where: { $0.id == id }) else { return nil }

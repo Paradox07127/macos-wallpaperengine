@@ -22,6 +22,15 @@ struct LayerNavigator: View {
         }
         .frame(height: height, alignment: .top)
         .clipped()
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+            let current = rows.firstIndex { $0.selection == session.selection }
+            let next = press.key == .upArrow ? (current ?? rows.count) - 1 : (current ?? -1) + 1
+            guard rows.indices.contains(next) else { return .ignored }
+            session.select(rows[next].selection)
+            return .handled
+        }
     }
 }
 
@@ -39,9 +48,15 @@ private struct OverlayLayerRowView: View {
                 session.requestInspector()
             } label: {
                 HStack(spacing: DesignTokens.EditDesk.Spacing.s8) {
-                    Circle()
-                        .fill(dotColor)
-                        .frame(width: 6, height: 6)
+                    if row.kind == .effect {
+                        Image(systemName: "sparkles")
+                            .font(DesignTokens.EditDesk.Typography.footnote)
+                            .foregroundStyle(DesignTokens.EditDesk.Colors.textSecondary)
+                    } else {
+                        Circle()
+                            .fill(dotColor)
+                            .frame(width: 6, height: 6)
+                    }
                     Text(verbatim: name)
                         .font(DesignTokens.EditDesk.Typography.body)
                         .foregroundStyle(DesignTokens.EditDesk.Colors.textPrimary)
@@ -88,6 +103,7 @@ private struct OverlayLayerRowView: View {
         case .board: .monitor
         case .clock: .clock
         case .music: .music
+        case .effect: .weather
         case .widget: nil
         }
     }
@@ -120,7 +136,7 @@ private struct OverlayLayerRowView: View {
 
     private var hasSettings: Bool {
         switch row.kind {
-        case .board, .clock, .music: true
+        case .board, .clock, .music, .effect: true
         case .widget: false
         }
     }
@@ -130,6 +146,7 @@ private struct OverlayLayerRowView: View {
         case .board: session.setBoardEnabled(isOn)
         case .clock: session.setClockEnabled(isOn)
         case .music: session.setMusicEnabled(isOn)
+        case .effect: session.setEffectVisible(isOn)
         case .widget: break
         }
     }
@@ -158,6 +175,7 @@ private struct OverlayLayerRowView: View {
         case let .widget(kind): WidgetFactory.displayName(kind)
         case .clock: String(localized: "Clock", bundle: .appLanguage)
         case .music: String(localized: "Music", bundle: .appLanguage)
+        case .effect: String(localized: "Effect Layer", bundle: .appLanguage)
         }
     }
 
@@ -165,7 +183,7 @@ private struct OverlayLayerRowView: View {
         switch row.kind {
         case .board, .widget: DesignTokens.EditDesk.Colors.sceneGroupLayers
         case .clock: DesignTokens.EditDesk.Colors.sceneGroupColors
-        case .music: DesignTokens.EditDesk.Colors.success
+        case .music, .effect: DesignTokens.EditDesk.Colors.success
         }
     }
 }

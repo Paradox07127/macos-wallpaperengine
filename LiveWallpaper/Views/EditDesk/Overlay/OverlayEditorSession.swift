@@ -4,7 +4,7 @@ import LiveWallpaperCore
 import Observation
 
 enum OverlaySelection: Hashable {
-    case board, widget(UUID), music, clock
+    case board, widget(UUID), music, clock, effect
 }
 
 /// Position-only history: restoring a move must not revert style, size, enable state or other objects.
@@ -14,7 +14,7 @@ struct OverlayObjectPosition: Equatable {
 
     static func read(_ selection: OverlaySelection, in overlay: MonitorOverlayConfiguration) -> Self? {
         switch selection {
-        case .board: return nil
+        case .board, .effect: return nil
         case let .widget(id):
             guard overlay.enabled, let item = overlay.board.widgets.first(where: { $0.id == id }), !item.isHidden else { return nil }
             return Self(x: item.x, y: item.y)
@@ -29,7 +29,7 @@ struct OverlayObjectPosition: Equatable {
         guard Self.read(selection, in: overlay) != nil else { return nil }
         var next = overlay
         switch selection {
-        case .board: return nil
+        case .board, .effect: return nil
         case let .widget(id):
             guard let index = next.board.widgets.firstIndex(where: { $0.id == id }) else { return nil }
             next.board.widgets[index].x = x
@@ -435,7 +435,7 @@ final class OverlayEditorSession {
         case .clock:
             wasOn = overlay.clock.enabled
             setClockEnabled(true)
-        case .board, .widget:
+        case .board, .widget, .effect:
             return
         }
         select(selection)
@@ -468,7 +468,7 @@ final class OverlayEditorSession {
         switch selection {
         case .music: setMusicEnabled(false)
         case .clock: setClockEnabled(false)
-        case .board, .widget: return
+        case .board, .widget, .effect: return
         }
     }
 
@@ -605,7 +605,7 @@ final class OverlayEditorSession {
         switch selection {
         case .music: return OverlayGeometry.musicRect(overlay.music, logicalSize: logicalSize, safeArea: safeArea)
         case .clock: return OverlayGeometry.clockRect(overlay.clock, logicalSize: logicalSize, safeArea: safeArea)
-        case .board, .widget: return .zero
+        case .board, .widget, .effect: return .zero
         }
     }
 
@@ -673,7 +673,7 @@ final class OverlayEditorSession {
             if next != latest.clock {
                 store.writeClock(next, for: identity)
             }
-        case .board, .widget: break
+        case .board, .widget, .effect: break
         }
         if let onObjectMoved, let before, let persisted = store.read(identity)?.overlay,
            let after = OverlayObjectPosition.read(drag.selection, in: persisted), before != after {
@@ -761,7 +761,7 @@ final class OverlayEditorSession {
             if next != latest.clock {
                 store.writeClock(next, for: identity)
             }
-        case .board, .widget:
+        case .board, .widget, .effect:
             return false
         }
         select(selection)

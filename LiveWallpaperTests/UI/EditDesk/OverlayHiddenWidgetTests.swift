@@ -20,16 +20,15 @@ struct OverlayHiddenWidgetTests {
     func layerSwitchTogglesHidden() async throws {
         let fixture = LayersFixture(widgets: [Self.shown])
         defer { fixture.close() }
-        // Rows run Widgets, the widget, Clock, Music; the effect layer has its own panel.
         let before = await fixture.switches()
-        #expect(before.count == 4, "the panel shows \(before.count) switches, not one per row")
-        try #require(before.count == 4)
+        #expect(before.count == 3, "the panel shows \(before.count) switches, not one per row")
+        try #require(before.count == 3)
         before[1].performClick(nil)
         #expect(await fixture.settle { fixture.session.interaction.placements.first?.isHidden == true }, "the switch did not hide the widget")
         fixture.session.flushPendingEdits()
         #expect(fixture.store.snapshot.overlay.board.widgets.first?.isHidden == true, "the hidden widget was not saved")
         let after = await fixture.switches()
-        try #require(after.count == 4)
+        try #require(after.count == 3)
         after[1].performClick(nil)
         #expect(await fixture.settle { fixture.session.interaction.placements.first?.isHidden == false }, "the switch did not show the widget again")
     }
@@ -70,7 +69,7 @@ struct OverlayHiddenWidgetTests {
                 featureCatalog: FeatureCatalog(capabilities: .pro), originReconciler: PreservingOriginReconciler()
             ))
             let rows = OverlayLayerList.rows(placements: session.interaction.placements, boardEnabled: true,
-                                             clockEnabled: false, musicEnabled: false)
+                                             clockEnabled: false, musicEnabled: false, effectEnabled: false, selection: nil)
             let size = CGSize(width: 220, height: CGFloat(rows.count) * OverlayWorkspaceLayout.rowHeight)
             let host = NSHostingView(rootView: LayerNavigator(session: session, rows: rows, height: size.height)
                 .frame(width: size.width, height: size.height)
