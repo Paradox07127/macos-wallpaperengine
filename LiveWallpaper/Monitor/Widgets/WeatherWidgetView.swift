@@ -12,6 +12,7 @@ enum WeatherWidgetOptions {
 
 struct WeatherWidgetView: View {
     let context: MonitorWidgetContext
+    var sampleReading: WeatherReactiveService.WeatherReading?
 
     @Environment(\.monitorWeather) private var weather
     @Environment(\.monitorSuspended) private var suspended
@@ -22,7 +23,7 @@ struct WeatherWidgetView: View {
     }
 
     private var reading: WeatherReactiveService.WeatherReading? {
-        Self.shownReading(weather)
+        sampleReading ?? Self.shownReading(weather)
     }
 
     private var scene: WeatherScene? {

@@ -37,6 +37,7 @@ struct DisplayDetailHost: View {
     @Environment(\.featureCatalog) private var featureCatalog
     @Environment(PageGuideSession.self) private var pageGuide: PageGuideSession?
     @Environment(EditDeskUndoStack.self) private var undo: EditDeskUndoStack?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var coordinator: DetailTransitionCoordinator?
     @State private var section: DetailSection = .wallpaper
     /// The side the shown display's preview enters from, set as each switch is requested.
@@ -146,6 +147,18 @@ struct DisplayDetailHost: View {
     private func detail(for screen: Screen, id: CGDirectDisplayID) -> some View {
         let status = heroStatus(screen)
         let preview = previewState(for: screen)
+        #if !LITE_BUILD
+        let scene = preview.showsAttempt ? nil : DetailSceneStatus(screen: screen, configuration: screenManager.getConfiguration(for: screen))
+        let bannersShown: [Bool] = scene.map { scene in
+            let renderFailed = if case .error = scene.state { true } else { false }
+            return [renderFailed, EngineAssetsBanner.shouldShow(
+                isFeatureEnabled: featureCatalog.isEnabled(.wpeImport),
+                hasEngineAssets: WorkshopStepState.hasEngineAssets(
+                    library: WPEEngineAssetsLibrary.shared, installer: WPEEngineAssetsInstaller.shared
+                )
+            )]
+        } ?? []
+        #endif
         return DisplayDetail(
             displayName: screen.name,
             tags: tags(current: id),
@@ -174,6 +187,9 @@ struct DisplayDetailHost: View {
             optionsPanel: $optionsPanel,
             automation: automation(for: screen)
         )
+        #if !LITE_BUILD
+        .animation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure, value: bannersShown)
+        #endif
         .dropDestination(for: URL.self) { urls, _ in
             !showAutomation && !infoOverlayPresented && section == .wallpaper && dropFiles(urls, screen)
         }

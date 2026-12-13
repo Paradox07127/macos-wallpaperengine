@@ -285,7 +285,7 @@ struct PasteSheet: View {
     private func copyDiagnostic(for rowID: UUID) {
         guard let payload = model.diagnosticPayload(for: rowID) else { return }
         if payload.copyToPasteboard() {
-            withAnimation(.easeOut(duration: 0.18)) { toastVisible = true }
+            withAnimation(DesignTokens.Motion.feedback) { toastVisible = true }
         }
     }
 

@@ -231,7 +231,9 @@ struct OverlayLibraryPreview: View {
         Group {
             switch item {
             case let .widget(kind):
-                if let size, kind != .weather {
+                if let size, kind == .weather {
+                    scaled(WeatherWidgetView(context: Self.context(kind, size), sampleReading: OverlayLibrarySample.weather), to: frame)
+                } else if let size {
                     scaled(WidgetFactory.tile(context: Self.context(kind, size)), to: frame)
                 } else {
                     MonitorWidgetNameTile(kind: kind, cellHeight: frame.height,

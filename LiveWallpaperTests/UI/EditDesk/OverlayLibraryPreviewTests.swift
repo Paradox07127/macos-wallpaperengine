@@ -35,4 +35,18 @@ struct OverlayLibraryPreviewTests {
         try? await Task.sleep(for: .milliseconds(300))
         #expect(await Runtime.shared.debugActiveLeaseCount == leasesBefore, "building the previews leased the live monitor")
     }
+
+    @Test("Every weather size builds the real tile on the sample reading, never the live service")
+    func weatherDrawsSampleReading() {
+        func weatherTiles(in value: Any) -> [WeatherWidgetView] {
+            if let tile = value as? WeatherWidgetView { return [tile] }
+            return Mirror(reflecting: value).children.flatMap { weatherTiles(in: $0.value) }
+        }
+        for size in MonitorWidgetKind.weather.allowedSizes {
+            let tiles = weatherTiles(in: OverlayLibraryPreview(item: .widget(.weather), size: size).body)
+            #expect(tiles.count == 1, "weather \(size) shows the icon card instead of the weather tile")
+            #expect(tiles.allSatisfy { $0.sampleReading == OverlayLibrarySample.weather },
+                    "weather \(size) would read the live weather service instead of the sample reading")
+        }
+    }
 }

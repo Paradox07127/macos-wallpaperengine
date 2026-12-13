@@ -4,6 +4,11 @@ import Foundation
 enum OverlayLibrarySample {
     static let board = MonitorBoardPreviewFixture.sample()
 
+    static let weather = WeatherReactiveService.WeatherReading(
+        locationLabel: nil, condition: .clear, intensity: .moderate, isDaylight: true, wind: nil,
+        particleEffect: .none, effectAdjustments: .neutral, fetchedAt: board.capturedAt
+    )
+
     #if !MAS_BUILD
     static let music: MonitorSnapshot = {
         var snapshot = board.snapshot

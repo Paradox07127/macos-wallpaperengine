@@ -586,7 +586,7 @@ struct BrowsePane: View {
                 surface: .chrome
             )
             .padding(DesignTokens.Spacing.md)
-            .transition(.move(edge: .top).combined(with: .opacity))
+            .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
         }
     }
 
