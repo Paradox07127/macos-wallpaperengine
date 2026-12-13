@@ -80,8 +80,6 @@ struct AutomationPreviewTeardownTests {
             }
         }
 
-        /// Runs the first crate record's Preview on This Display accessibility action, the route VoiceOver and Full
-        /// Keyboard Access take in place of the record's context menu.
         func previewTrial() async throws {
             let language = AppLanguagePreference.current(in: .appScoped()).localizationBundle()
             let name = String(localized: "Preview on This Display", bundle: language)

@@ -16,20 +16,15 @@ struct PlaylistCrate: View {
     @Binding var selectedID: Record.ID?
     /// `List.onMove`'s contract: source indices, and the destination offset in the original array.
     let onMove: (IndexSet, Int) -> Void
-    /// A record's queue index and -1 (Move Up) or +1 (Move Down).
     let onStep: (Int, Int) -> Void
-    /// Called with a record's queue index.
     let onRemove: (Int) -> Void
-    /// Called with a record's queue index.
     let onPreview: (Int) -> Void
     let onAdd: () -> Void
-    /// Drawn in a record's top-right corner, given its queue index.
     let badge: (Int) -> AnyView
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hoveredID: Record.ID?
     @State private var addHovered = false
-    /// Only the hovered record shows its remove button, so one flag covers the row.
     @State private var removeHovered = false
     @State private var lift: Lift?
 
@@ -133,7 +128,6 @@ struct PlaylistCrate: View {
             }
         }
         .highPriorityGesture(liftGesture(record, index: index, fit: fit))
-        // Undoing the slot's scale keeps the corner controls one size along the whole row, as the queue tab does.
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 6) {
                 if hoveredID == record.id, lift == nil {
@@ -175,7 +169,6 @@ struct PlaylistCrate: View {
         .accessibilityLabel(Text("Remove"))
     }
 
-    /// Sits in the slot after the last record and never takes part in a drag.
     private func addCard(offset: Int, fit: CanvasFit) -> some View {
         let shape = RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous)
         var slot = Self.slot(offset)

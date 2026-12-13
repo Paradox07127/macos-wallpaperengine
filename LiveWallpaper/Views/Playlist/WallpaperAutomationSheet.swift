@@ -566,7 +566,6 @@ struct WallpaperAutomationSheet: View {
                     Label(Self.modeTitle(mode), systemImage: symbol)
                 } else {
                     Text(Self.modeTitle(mode))
-                        // Sits in the 2pt gap after the segment's 14pt padding, between Single and the automatic modes.
                         .overlay(alignment: .trailing) {
                             Divider().frame(height: 14).offset(x: 15)
                         }
@@ -940,7 +939,6 @@ struct WallpaperAutomationSheet: View {
         }
     }
 
-    /// The page's playback options, centred on a glass capsule just above the bottom edge.
     private func floatingBar(@ViewBuilder _ content: () -> some View) -> some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
             content()
