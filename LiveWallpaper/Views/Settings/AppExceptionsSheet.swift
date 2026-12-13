@@ -37,10 +37,6 @@ struct AppExceptionsSheet: View {
                 ForEach($rules) { $rule in
                     ruleRow($rule)
                 }
-                .onDelete { offsets in
-                    rules.remove(atOffsets: offsets)
-                    onChange()
-                }
             }
             .listStyle(.inset)
         }
@@ -60,14 +56,29 @@ struct AppExceptionsSheet: View {
             )) {
                 Text("When frontmost").tag(ApplicationPerformanceRule.Trigger.frontmost)
                 Text("While running").tag(ApplicationPerformanceRule.Trigger.running)
-                Text("Never pause").tag(ApplicationPerformanceRule.Trigger.neverPause)
                 Text("Mute when frontmost").tag(ApplicationPerformanceRule.Trigger.muteWhileFrontmost)
             }
             .labelsHidden()
             .fixedSize()
             .accessibilityLabel(Text("Pause trigger for \(rule.wrappedValue.displayName)"))
+            Button {
+                removeRule(rule.wrappedValue)
+            } label: {
+                Image(systemName: "minus.circle")
+            }
+            .buttonStyle(.borderless)
+            .help(Text("Remove \(rule.wrappedValue.displayName)"))
+            .accessibilityLabel(Text("Remove \(rule.wrappedValue.displayName)"))
         }
         .padding(.vertical, 2)
+        .contextMenu {
+            Button("Remove") { removeRule(rule.wrappedValue) }
+        }
+    }
+
+    private func removeRule(_ rule: ApplicationPerformanceRule) {
+        rules.removeAll { $0.bundleID == rule.bundleID }
+        onChange()
     }
 
     private var footer: some View {

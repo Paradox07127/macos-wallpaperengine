@@ -4,8 +4,6 @@ public struct ApplicationPerformanceRule: Codable, Equatable, Sendable, Identifi
     public enum Trigger: String, Codable, Sendable {
         case frontmost
         case running
-        /// Veto auto fullscreen/occlusion/battery while frontmost; safety pauses still win.
-        case neverPause
         case muteWhileFrontmost
     }
 

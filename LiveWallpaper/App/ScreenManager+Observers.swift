@@ -373,8 +373,7 @@ extension ScreenManager {
         let profile = resolveAndApplyPerformanceState(
             to: screen,
             settings: settings,
-            applicationRuleActive: applicationRules.shouldPause,
-            frontmostExcluded: applicationRules.frontmostExcluded
+            applicationRuleActive: applicationRules.shouldPause
         )
         setAudioMutedByApplicationRule(applicationRules.shouldMuteAudio)
         refreshAppNapAssertion()
@@ -392,11 +391,9 @@ extension ScreenManager {
     private func resolveAndApplyPerformanceState(
         to screen: Screen,
         settings: GlobalSettings,
-        applicationRuleActive: Bool,
-        frontmostExcluded: Bool
+        applicationRuleActive: Bool
     ) -> WallpaperPerformanceProfile {
-        let inputs = policyInputs(for: screen, settings: settings, applicationRuleActive: applicationRuleActive,
-                                  frontmostExcluded: frontmostExcluded)
+        let inputs = policyInputs(for: screen, settings: settings, applicationRuleActive: applicationRuleActive)
         let decision = WallpaperPolicyEngine.decision(inputs: inputs, settings: settings)
         let profile = decision.profile
         // Feed the screen's machine — the same instance the installed session adopted as its intent source — and take the reasons from its outputs, so the UI's explanation cannot drift from what sessions act on.
@@ -503,8 +500,7 @@ extension ScreenManager {
     private func policyInputs(
         for screen: Screen,
         settings: GlobalSettings,
-        applicationRuleActive: Bool,
-        frontmostExcluded: Bool
+        applicationRuleActive: Bool
     ) -> WallpaperPolicyInputs {
         WallpaperPolicyInputs(
             powerSource: powerMonitor.currentPowerSource,
@@ -518,7 +514,6 @@ extension ScreenManager {
             isUserAbsent: isUserAbsent,
             memoryPressureLevel: memoryPressureLevel,
             isLowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
-            isFrontmostExcludedByRule: frontmostExcluded,
             respondsToThermalThrottle: Self.respondsToThermalThrottle(screen.runtimeSession),
             hasAppWindow: fullScreenDetector.appWindowScreens[screen.id] ?? false
         )
@@ -543,8 +538,7 @@ extension ScreenManager {
             resolveAndApplyPerformanceState(
                 to: screen,
                 settings: settings,
-                applicationRuleActive: applicationRules.shouldPause,
-                frontmostExcluded: applicationRules.frontmostExcluded
+                applicationRuleActive: applicationRules.shouldPause
             )
         }
         setAudioMutedByApplicationRule(applicationRules.shouldMuteAudio)

@@ -3,12 +3,10 @@ import Foundation
 /// Why a wallpaper stopped or slowed down; carried alongside the profile so the UI can
 /// name the condition holding playback down.
 public enum WallpaperSuspendReason: String, Equatable, Hashable, Sendable, CaseIterable {
-    // Safety: not governed by user settings, cannot be vetoed by `.neverPause`.
     case userAbsent
     case memoryPressure
     case thermal
 
-    // Discretionary: each gated by its own setting, vetoable by `.neverPause`.
     case applicationRule
     case lowPowerMode
     case battery

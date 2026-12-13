@@ -14,7 +14,6 @@ extension WallpaperPolicyInputs {
         isUserAbsent: Bool = false,
         memoryPressureLevel: SystemMemoryPressureLevel = .normal,
         isLowPowerMode: Bool = false,
-        isFrontmostExcludedByRule: Bool = false,
         respondsToThermalThrottle: Bool = true
     ) -> WallpaperPolicyInputs {
         WallpaperPolicyInputs(
@@ -26,7 +25,6 @@ extension WallpaperPolicyInputs {
             isUserAbsent: isUserAbsent,
             memoryPressureLevel: memoryPressureLevel,
             isLowPowerMode: isLowPowerMode,
-            isFrontmostExcludedByRule: isFrontmostExcludedByRule,
             respondsToThermalThrottle: respondsToThermalThrottle
         )
     }

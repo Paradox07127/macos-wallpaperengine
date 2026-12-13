@@ -11,8 +11,6 @@ struct WallpaperPolicyInputs {
     /// Graded, not boolean: `warning` throttles while `critical` suspends.
     var memoryPressureLevel: SystemMemoryPressureLevel
     var isLowPowerMode: Bool = false
-    /// Vetoes discretionary suspension without overriding safety suspension.
-    var isFrontmostExcludedByRule: Bool = false
     /// Video has no throttle knob; a thermal throttle is escalated to the suspend that shipped before the throttle tier existed.
     var respondsToThermalThrottle: Bool = true
     var hasAppWindow: Bool = false
@@ -46,7 +44,6 @@ enum WallpaperPolicyEngine {
         if settings.pauseOnAppWindow, inputs.hasAppWindow {
             discretionary.insert(.appWindow)
         }
-        if inputs.isFrontmostExcludedByRule { discretionary.removeAll() }
 
         var throttle: Set<WallpaperSuspendReason> = []
         if shouldThrottleForThermal(inputs.thermalState) { throttle.insert(.thermal) }

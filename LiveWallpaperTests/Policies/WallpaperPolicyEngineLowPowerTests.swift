@@ -15,20 +15,6 @@ struct WallpaperPolicyEngineLowPowerTests {
         #expect(profile == .quality)
     }
 
-    @Test("Safety suspends still win over a neverPause app in Low Power Mode")
-    func safetyStillWinsInLowPower() {
-        let settings = GlobalSettings(pauseInLowPowerMode: true)
-        let profile = WallpaperPolicyEngine.decision(
-            inputs: .test(
-                thermalState: .critical,
-                isLowPowerMode: true,
-                isFrontmostExcludedByRule: true
-            ),
-            settings: settings
-        ).profile
-        #expect(profile == .suspended)
-    }
-
     @Test("An install predating the key gets the shipping default, and an explicit opt-out survives")
     func decodeDefaults() throws {
         let legacy = try JSONDecoder().decode(GlobalSettings.self, from: Data("{}".utf8))

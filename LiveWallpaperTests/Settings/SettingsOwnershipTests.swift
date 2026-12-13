@@ -57,7 +57,7 @@ struct GeneralSettingsOwnershipCharacterizationTests {
                 ApplicationPerformanceRule(
                     bundleID: "com.example.ui08",
                     displayName: "UI-08 Fixture",
-                    trigger: .neverPause
+                    trigger: .running
                 ),
             ],
             videoCacheMaxBytesPerScreen: 320 * 1024 * 1024,

@@ -5,12 +5,11 @@ import Testing
 
 @Suite("Application performance rules")
 struct ApplicationPerformanceRuleTests {
-    @Test("Running rules share one snapshot and preserve the independent exclusion")
+    @Test("Running rules share one snapshot")
     func runningRulesShareSnapshot() {
         let rules = [
             ApplicationPerformanceRule(bundleID: "com.example.missing", displayName: "Missing", trigger: .running),
             ApplicationPerformanceRule(bundleID: "com.example.background", displayName: "Background", trigger: .running),
-            ApplicationPerformanceRule(bundleID: "com.example.front", displayName: "Front", trigger: .neverPause),
         ]
         var snapshots = 0
         let result = ApplicationPerformanceRuleEngine.evaluate(frontmostBundleID: "com.example.front", rules: rules) {
@@ -18,49 +17,7 @@ struct ApplicationPerformanceRuleTests {
             return ["com.example.background"]
         }
         #expect(result.shouldPause)
-        #expect(result.frontmostExcluded)
         #expect(snapshots == 1)
-    }
-
-    @Test("A frontmost neverPause exception vetoes discretionary pauses but not safety ones")
-    func neverPauseVetoesDiscretionaryOnly() {
-        let vetoed = WallpaperPolicyEngine.decision(
-            inputs: WallpaperPolicyInputs(
-                powerSource: .battery(level: 0.4),
-                isHiddenByFullScreen: true,
-                isWindowOccluding: false,
-                isApplicationRuleActive: true,
-                thermalState: .nominal,
-                isUserAbsent: false,
-                memoryPressureLevel: .normal,
-                isLowPowerMode: true,
-                isFrontmostExcludedByRule: true
-            ),
-            settings: GlobalSettings(
-                globalPauseOnBattery: true,
-                pauseOnFullScreen: true,
-                pauseInLowPowerMode: true
-            )
-        )
-        #expect(vetoed.profile == WallpaperPerformanceProfile.quality, "neverPause must veto every discretionary reason at once")
-        #expect(vetoed.suspendReasons.isEmpty)
-
-        let safety = WallpaperPolicyEngine.decision(
-            inputs: WallpaperPolicyInputs(
-                powerSource: .external,
-                isHiddenByFullScreen: false,
-                isWindowOccluding: false,
-                isApplicationRuleActive: true,
-                thermalState: .critical,
-                isUserAbsent: false,
-                memoryPressureLevel: .normal,
-                isLowPowerMode: false,
-                isFrontmostExcludedByRule: true
-            ),
-            settings: GlobalSettings()
-        )
-        #expect(safety.profile == .suspended)
-        #expect(safety.suspendReasons == [.thermal])
     }
 
     @Test("GlobalSettings defaults to no rules and round-trips through Codable")

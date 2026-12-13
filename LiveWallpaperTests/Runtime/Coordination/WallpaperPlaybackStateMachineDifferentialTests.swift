@@ -31,47 +31,43 @@ struct WallpaperPlaybackStateMachineDifferentialTests {
                             for isApplicationRuleActive in bools {
                                 for isUserAbsent in bools {
                                     for isLowPowerMode in bools {
-                                        for isFrontmostExcludedByRule in bools {
-                                            let inputs = WallpaperPolicyInputs(
-                                                powerSource: isOnBattery ? .battery(level: 0.5) : .external,
-                                                isHiddenByFullScreen: isHiddenByFullScreen,
-                                                isWindowOccluding: isWindowOccluding,
-                                                isApplicationRuleActive: isApplicationRuleActive,
-                                                thermalState: thermalState,
-                                                isUserAbsent: isUserAbsent,
-                                                memoryPressureLevel: memoryLevel,
-                                                isLowPowerMode: isLowPowerMode,
-                                                isFrontmostExcludedByRule: isFrontmostExcludedByRule
-                                            )
-                                            let decision = WallpaperPolicyEngine.decision(
-                                                inputs: inputs,
-                                                settings: settings
-                                            )
-                                            let outputs = machine.policyChanged(decision)
-                                            combinations += 1
+                                        let inputs = WallpaperPolicyInputs(
+                                            powerSource: isOnBattery ? .battery(level: 0.5) : .external,
+                                            isHiddenByFullScreen: isHiddenByFullScreen,
+                                            isWindowOccluding: isWindowOccluding,
+                                            isApplicationRuleActive: isApplicationRuleActive,
+                                            thermalState: thermalState,
+                                            isUserAbsent: isUserAbsent,
+                                            memoryPressureLevel: memoryLevel,
+                                            isLowPowerMode: isLowPowerMode
+                                        )
+                                        let decision = WallpaperPolicyEngine.decision(
+                                            inputs: inputs,
+                                            settings: settings
+                                        )
+                                        let outputs = machine.policyChanged(decision)
+                                        combinations += 1
 
-                                            let label = "thermal=\(thermalState) memory=\(memoryLevel) "
-                                                + "battery=\(isOnBattery) fs=\(isHiddenByFullScreen) "
-                                                + "occl=\(isWindowOccluding) appRule=\(isApplicationRuleActive) "
-                                                + "absent=\(isUserAbsent) lpm=\(isLowPowerMode) "
-                                                + "veto=\(isFrontmostExcludedByRule)"
-                                            #expect(
-                                                outputs.policyProfile == decision.profile,
-                                                "policyProfile diverged: \(label)"
-                                            )
-                                            #expect(
-                                                outputs.suspendReasons == decision.suspendReasons,
-                                                "suspendReasons diverged: \(label)"
-                                            )
-                                            #expect(
-                                                outputs.throttleActive == !decision.throttleReasons.isEmpty,
-                                                "throttleActive diverged: \(label)"
-                                            )
-                                            #expect(
-                                                machine.userIntendsToPlay,
-                                                "policy event rewrote intent: \(label)"
-                                            )
-                                        }
+                                        let label = "thermal=\(thermalState) memory=\(memoryLevel) "
+                                            + "battery=\(isOnBattery) fs=\(isHiddenByFullScreen) "
+                                            + "occl=\(isWindowOccluding) appRule=\(isApplicationRuleActive) "
+                                            + "absent=\(isUserAbsent) lpm=\(isLowPowerMode)"
+                                        #expect(
+                                            outputs.policyProfile == decision.profile,
+                                            "policyProfile diverged: \(label)"
+                                        )
+                                        #expect(
+                                            outputs.suspendReasons == decision.suspendReasons,
+                                            "suspendReasons diverged: \(label)"
+                                        )
+                                        #expect(
+                                            outputs.throttleActive == !decision.throttleReasons.isEmpty,
+                                            "throttleActive diverged: \(label)"
+                                        )
+                                        #expect(
+                                            machine.userIntendsToPlay,
+                                            "policy event rewrote intent: \(label)"
+                                        )
                                     }
                                 }
                             }
@@ -81,7 +77,6 @@ struct WallpaperPlaybackStateMachineDifferentialTests {
             }
         }
 
-        // 4 thermal x 3 memory x 2^6 reason inputs x 2 neverPause veto.
-        #expect(combinations == 1536)
+        #expect(combinations == 768)
     }
 }
