@@ -66,7 +66,7 @@ struct SavedLibraryModelTests {
         let probe = Probe()
         var input = inputs([bookmark("First"), bookmark("Second")])
         input.probeMetadata = { await probe.read($0) }
-        let suite = "SavedLibraryModelTests.sizeProbe.\(UUID().uuidString)"
+        let suite = "SavedLibraryModelTests.\(#function)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = SavedLibraryModel(inputs: input, defaults: defaults)
@@ -100,7 +100,7 @@ struct SavedLibraryModelTests {
 
     @Test("The library order survives a new model and follows a write to its key", .timeLimit(.minutes(1)))
     func libraryOrderPersists() async throws {
-        let suite = "SavedLibraryModelTests.order.\(UUID().uuidString)"
+        let suite = "SavedLibraryModelTests.\(#function)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         let settings = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
