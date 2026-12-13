@@ -126,14 +126,14 @@ extension GeneralSettingsView {
                 icon: "lock.display",
                 iconColor: .blue,
                 title: "Keep a video frame as the desktop picture",
-                subtitle: "While your Mac is unlocked, the current frame of a playing video becomes the macOS desktop picture every minute on displays with On Lock turned on. The last frame stays after you lock, pause or quit; it isn't restored automatically."
+                subtitle: "While your Mac is unlocked, the current frame of a playing video becomes the macOS desktop picture every minute on displays with On Lock turned on. The last frame stays while the Mac is locked or the video is paused; your own desktop picture comes back when you turn this off, clear the wallpaper or quit."
             ) {
                 Toggle("", isOn: $preservePlaybackOnLock)
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .onChange(of: preservePlaybackOnLock) { _, _ in updateGlobalSettings() }
                     .accessibilityLabel(Text("Keep a video frame as the desktop picture"))
-                    .accessibilityHint(Text("While your Mac is unlocked, the current frame of a playing video becomes the macOS desktop picture every minute on displays with On Lock turned on. The last frame stays after you lock, pause or quit; it isn't restored automatically."))
+                    .accessibilityHint(Text("While your Mac is unlocked, the current frame of a playing video becomes the macOS desktop picture every minute on displays with On Lock turned on. The last frame stays while the Mac is locked or the video is paused; your own desktop picture comes back when you turn this off, clear the wallpaper or quit."))
             }
             #endif
 

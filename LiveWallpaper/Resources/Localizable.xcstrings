@@ -10323,6 +10323,65 @@
         }
       }
     },
+    "While your Mac is unlocked, the current frame of a playing video becomes the macOS desktop picture every minute on displays with On Lock turned on. The last frame stays while the Mac is locked or the video is paused; your own desktop picture comes back when you turn this off, clear the wallpaper or quit." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange Ihr Mac entsperrt ist, wird bei Monitoren mit aktiviertem „Beim Sperren“ jede Minute das aktuelle Videobild als macOS-Schreibtischhintergrund gesetzt. Das letzte Bild bleibt bestehen, solange der Mac gesperrt oder das Video pausiert ist; Ihr eigener Hintergrund kehrt zurück, wenn Sie dies ausschalten, das Hintergrundbild entfernen oder die App beenden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While your Mac is unlocked, the current frame of a playing video becomes the macOS desktop picture every minute on displays with On Lock turned on. The last frame stays while the Mac is locked or the video is paused; your own desktop picture comes back when you turn this off, clear the wallpaper or quit."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras el Mac está desbloqueado, el fotograma actual del vídeo en reproducción se convierte cada minuto en la imagen del escritorio de macOS en las pantallas con Al bloquear activado. El último fotograma se mantiene mientras el Mac está bloqueado o el vídeo en pausa; tu propia imagen de escritorio vuelve al desactivar esta opción, quitar el fondo o salir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque votre Mac est déverrouillé, l’image courante de la vidéo en lecture devient chaque minute le fond d’écran macOS des moniteurs où « Au verrouillage » est activé. La dernière image reste tant que le Mac est verrouillé ou la vidéo en pause ; votre propre fond d’écran revient lorsque vous désactivez cette option, effacez le fond ou quittez l’app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac のロック解除中は、「ロック時」がオンのディスプレイで、再生中の動画の現在のフレームを毎分 macOS のデスクトップ画像に設定します。ロック中や一時停止中は最後のフレームが残ります。この設定をオフにする、壁紙を消去する、または終了すると、元のデスクトップ画像に戻ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac의 잠금이 해제되어 있는 동안 ‘잠금 시’가 켜진 디스플레이에서는 재생 중인 비디오의 현재 프레임이 매분 macOS 데스크탑 이미지로 설정됩니다. Mac이 잠겨 있거나 비디오가 일시 정지된 동안에는 마지막 프레임이 유지되며, 이 설정을 끄거나 배경화면을 지우거나 종료하면 원래 데스크탑 이미지로 돌아갑니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto o Mac estiver desbloqueado, o quadro atual de um vídeo em reprodução será definido a cada minuto como imagem de mesa do macOS nos monitores com Ao Bloquear ativado. O último quadro permanece enquanto o Mac estiver bloqueado ou o vídeo pausado; sua imagem de mesa volta quando você desativa esta opção, limpa o papel de parede ou encerra o app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 解锁时，每分钟将正在播放的视频当前帧设为 macOS 墙纸（仅限已打开“锁屏时”的显示器）。锁屏或暂停期间保留最后一帧；关闭此项、清除壁纸或退出时恢复你原来的墙纸。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 解鎖時，每分鐘將正在播放的影片目前影格設為 macOS 背景圖片（僅限已開啟「鎖定時」的顯示器）。鎖定或暫停期間保留最後一個影格；關閉此項、清除背景或結束時恢復你原本的背景圖片。"
+          }
+        }
+      }
+    },
     "Your saved settings couldn't be read, so new changes aren't saved over them." : {
       "comment" : "Edit Desk notice when a saved settings file can't be read, so writes over it are refused.",
       "extractionState" : "manual",
@@ -149838,65 +149897,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "執行中"
-          }
-        }
-      }
-    },
-    "While your Mac is unlocked, the current frame of a playing video becomes the macOS desktop picture every minute on displays with On Lock turned on. The last frame stays after you lock, pause or quit; it isn't restored automatically." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solange Ihr Mac entsperrt ist, wird bei Monitoren mit aktiviertem „Beim Sperren“ jede Minute das aktuelle Videobild als macOS-Schreibtischhintergrund gesetzt. Nach dem Sperren, Pausieren oder Beenden bleibt das letzte Bild bestehen; der vorherige Hintergrund wird nicht automatisch wiederhergestellt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "While your Mac is unlocked, the current frame of a playing video becomes the macOS desktop picture every minute on displays with On Lock turned on. The last frame stays after you lock, pause or quit; it isn't restored automatically."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mientras el Mac está desbloqueado, el fotograma actual del vídeo en reproducción se convierte cada minuto en la imagen del escritorio de macOS en las pantallas con Al bloquear activado. El último fotograma se mantiene al bloquear, pausar o salir; no se restaura automáticamente."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lorsque votre Mac est déverrouillé, l’image courante de la vidéo en lecture devient chaque minute le fond d’écran macOS des moniteurs où « Au verrouillage » est activé. Après verrouillage, pause ou fermeture de l’app, la dernière image reste en place ; l’ancien fond d’écran n’est pas restauré automatiquement."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac のロック解除中は、「ロック時」がオンのディスプレイで、再生中の動画の現在のフレームを毎分 macOS のデスクトップ画像に設定します。ロック、一時停止、終了後も最後のフレームが残り、自動では元に戻りません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac의 잠금이 해제되어 있는 동안 ‘잠금 시’가 켜진 디스플레이에서는 재생 중인 비디오의 현재 프레임이 매분 macOS 데스크탑 이미지로 설정됩니다. 잠금, 일시 정지 또는 종료 후에도 마지막 프레임이 유지되며 이전 이미지는 자동으로 복원되지 않습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enquanto o Mac estiver desbloqueado, o quadro atual de um vídeo em reprodução será definido a cada minuto como imagem de mesa do macOS nos monitores com Ao Bloquear ativado. O último quadro permanece após bloquear, pausar ou encerrar; a imagem anterior não é restaurada automaticamente."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac 解锁时，每分钟将正在播放的视频当前帧设为 macOS 墙纸（仅限已打开“锁屏时”的显示器）。锁屏、暂停或退出后仍保留最后一帧，不会自动还原。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac 解鎖時，每分鐘將正在播放的影片目前影格設為 macOS 背景圖片（僅限已開啟「鎖定時」的顯示器）。鎖定、暫停或結束後仍保留最後一個影格，不會自動還原。"
           }
         }
       }

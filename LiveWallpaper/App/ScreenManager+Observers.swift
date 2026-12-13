@@ -608,6 +608,11 @@ extension ScreenManager {
         updateFullScreenFallbackPolling()
         refreshPerformancePolicyForAllScreens()
         applyWallpaperCapturePolicy()
+        if featureCatalog.isEnabled(.lockScreenSnapshots), !SettingsManager.shared.loadGlobalSettings().preservePlaybackOnLock {
+            for screen in screens {
+                restoreOriginalDesktopPicture(for: screen)
+            }
+        }
         captureDesktopSnapshotsForLockIfNeeded()
     }
 

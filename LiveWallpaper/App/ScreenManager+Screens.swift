@@ -132,6 +132,7 @@ extension ScreenManager {
     private func finishClearingWallpaper(for screen: Screen) {
         releaseRuntimeSession(screen)
         configurationController.remove(for: screen.id)
+        restoreOriginalDesktopPicture(for: screen)
         notifyWallpaperSessionChanged()
         NotificationCenter.default.post(name: .wallpaperSelectionCleared, object: self,
                                         userInfo: [Notification.clearedDisplayIDKey: screen.id])
@@ -522,6 +523,7 @@ extension ScreenManager {
         }
 
         restoreProposedWallpaperSession(for: screen, configuration: config)
+        restoreOriginalDesktopPicture(for: screen)
         Logger.info("Reset display settings for screen \(screen.id)", category: .screenManager)
     }
 

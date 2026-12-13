@@ -1,15 +1,18 @@
 import AppKit
 import Foundation
 @testable import LiveWallpaper
+import LiveWallpaperCore
 import Testing
 
 @MainActor
-@Suite("Desktop picture restore")
+@Suite("Desktop picture restore", .serialized)
 struct DesktopPictureRestoreTests {
     @MainActor
     private final class Workspace {
         var current: URL?
+        var options: [NSWorkspace.DesktopImageOptionKey: Any] = [:]
         var installed: [URL] = []
+        var installedOptions: [[NSWorkspace.DesktopImageOptionKey: Any]] = []
     }
 
     private let workspace = Workspace()
@@ -27,8 +30,10 @@ struct DesktopPictureRestoreTests {
         restorer = DesktopPictureRestorer(
             defaults: defaults,
             currentPicture: { _ in workspace.current },
-            install: { url, _ in
+            currentOptions: { _ in workspace.options },
+            install: { url, _, options in
                 workspace.installed.append(url)
+                workspace.installedOptions.append(options)
                 workspace.current = url
             }
         )
@@ -48,6 +53,45 @@ struct DesktopPictureRestoreTests {
         #expect(workspace.installed == [original], "the captured frame stayed as the desktop picture")
         #expect(workspace.current == original)
         #expect(defaults.dictionaryRepresentation().keys.allSatisfy { !$0.hasPrefix("desktopPictureOriginal.") })
+    }
+
+    @Test("Restoring puts back the scaling, clipping and fill colour the user's picture had")
+    func restoreKeepsOriginalOptions() throws {
+        let screen = try #require(NSScreen.screens.first)
+        let original = try makeOriginal()
+        defer { cleanUp(original) }
+        workspace.current = original
+        workspace.options = [
+            .imageScaling: NSNumber(value: NSImageScaling.scaleProportionallyUpOrDown.rawValue),
+            .allowClipping: NSNumber(value: false),
+            .fillColor: NSColor(srgbRed: 0.2, green: 0.4, blue: 0.6, alpha: 1),
+        ]
+
+        restorer.rememberOriginal(for: screen)
+        workspace.current = capture
+        workspace.options = [:]
+        restorer.restoreOriginal(for: screen)
+
+        let options = try #require(workspace.installedOptions.first, "the original was not reinstalled")
+        #expect(options[.imageScaling] as? NSNumber == NSNumber(value: NSImageScaling.scaleProportionallyUpOrDown.rawValue),
+                "the original came back with the default scaling")
+        #expect(options[.allowClipping] as? NSNumber == NSNumber(value: false))
+        #expect(options[.fillColor] as? NSColor == NSColor(srgbRed: 0.2, green: 0.4, blue: 0.6, alpha: 1))
+        #expect(defaults.dictionaryRepresentation().keys.allSatisfy { !$0.hasPrefix("desktopPictureOriginal.") })
+    }
+
+    @Test("A record saved before options were kept still restores, with default options")
+    func recordWithoutOptionsRestores() throws {
+        let screen = try #require(NSScreen.screens.first)
+        let original = try makeOriginal()
+        defer { cleanUp(original) }
+        defaults.set(original, forKey: "desktopPictureOriginal.\(screen.displayFingerprint)")
+        workspace.current = capture
+
+        restorer.restoreOriginal(for: screen)
+
+        #expect(workspace.installed == [original])
+        #expect(workspace.installedOptions.first?.isEmpty == true)
     }
 
     @Test("A picture the user chose after the capture is left alone and the record is dropped")
@@ -101,6 +145,66 @@ struct DesktopPictureRestoreTests {
         #expect(workspace.installed.isEmpty, "a missing original was installed or its record outlived the first restore")
     }
 
+    @Test("Resetting a display's settings puts its own desktop picture back")
+    func resetDisplaySettingsRestores() throws {
+        try expectManagerRestores(displayID: 0xD5C0_0001) { manager, screen in
+            manager.resetDisplaySettings(for: screen)
+        }
+    }
+
+    @Test("Turning the desktop picture setting off puts every display's own picture back")
+    func globalSwitchOffRestores() throws {
+        try #require(!SettingsManager.shared.loadGlobalSettings().preservePlaybackOnLock)
+        try expectManagerRestores(displayID: 0xD5C0_0002) { manager, _ in
+            manager.handleGlobalSettingsChanged()
+        }
+    }
+
+    @Test("Clearing a display's wallpaper puts its own desktop picture back")
+    func clearWallpaperRestores() throws {
+        try expectManagerRestores(displayID: 0xD5C0_0003) { manager, screen in
+            manager.clearWallpaperForScreen(screen)
+        }
+    }
+
+    private func expectManagerRestores(
+        displayID: UInt32, _ action: (ScreenManager, Screen) -> Void
+    ) throws {
+        let nsScreen = RestoreTestScreen(displayID: displayID)
+        let screen = Screen(nsScreen: nsScreen)
+        let state = ScreenManagerFixtureState()
+        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
+            restoreSavedWallpapers: false, startAutomation: false,
+            powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
+            playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: [screen]),
+            configurationStore: WallpaperConfigurationStore(persistence: state), userPauseState: state,
+            featureCatalog: FeatureCatalog(capabilities: .lite), originReconciler: PreservingOriginReconciler()
+        ))
+        defer { manager.tearDownForTermination() }
+        manager.wallpapersGloballyEnabled = false
+        var configuration = ScreenConfiguration(screenID: screen.id, wallpaper: .video(bookmarkData: Data([7])))
+        configuration.displayFingerprint = screen.displayFingerprint
+        configuration.setAsLockScreen = true
+        manager.configurationStore.save(configuration)
+
+        let original = try makeOriginal()
+        defer { try? FileManager.default.removeItem(at: original) }
+        let workspace = workspace
+        let probe = DesktopPictureRestorer(
+            currentPicture: { _ in workspace.current },
+            currentOptions: { _ in [:] },
+            install: { url, _, _ in workspace.installed.append(url) }
+        )
+        workspace.current = original
+        probe.rememberOriginal(for: nsScreen)
+
+        action(manager, screen)
+        workspace.current = capture
+        probe.restoreOriginal(for: nsScreen)
+
+        #expect(workspace.installed.isEmpty, "the captured frame stayed as the desktop picture")
+    }
+
     private func makeOriginal() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("original-\(UUID().uuidString).png")
         try Data().write(to: url)
@@ -110,5 +214,38 @@ struct DesktopPictureRestoreTests {
     private func cleanUp(_ url: URL) {
         try? FileManager.default.removeItem(at: url)
         defaults.removePersistentDomain(forName: suiteName)
+    }
+}
+
+private final class RestoreTestScreen: NSScreen {
+    let displayID: UInt32
+
+    init(displayID: UInt32) {
+        self.displayID = displayID
+        super.init()
+    }
+
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    override var frame: NSRect {
+        NSRect(x: 0, y: 0, width: 800, height: 600)
+    }
+
+    override var visibleFrame: NSRect {
+        frame
+    }
+
+    override var deviceDescription: [NSDeviceDescriptionKey: Any] {
+        [NSDeviceDescriptionKey("NSScreenNumber"): displayID]
+    }
+
+    override var localizedName: String {
+        "Restore test"
+    }
+
+    override var maximumFramesPerSecond: Int {
+        60
     }
 }

@@ -34,6 +34,34 @@ struct DesktopPictureFrameExtractorTests {
         #expect(Self.files(for: screenID) == files)
     }
 
+    @Test("Restoring the user's picture while a capture decodes keeps that capture off the desktop", .timeLimit(.minutes(1)))
+    func restoreSupersedesInFlightCapture() async throws {
+        let screen = try #require(NSScreen.screens.first)
+        let screenID = try #require(screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID)
+        let image = try Self.image(width: 1)
+        let probe = Probe()
+        defer {
+            for url in probe.installedURLs {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+        let capture = Task {
+            await DesktopPictureFrameExtractor.applyFrame(
+                { await withCheckedContinuation { probe.olderFrame = $0 } }, screenID: screenID, nsScreen: screen,
+                install: { url, _ in try probe.record(url) }
+            )
+        }
+        while probe.olderFrame == nil {
+            await Task.yield()
+        }
+
+        DesktopPictureRestorer(currentPicture: { _ in nil }).restoreOriginal(for: screen)
+        probe.olderFrame?.resume(returning: image)
+
+        #expect(await capture.value == .superseded)
+        #expect(probe.installedURLs.isEmpty, "the capture was installed after the user's picture was restored")
+    }
+
     @MainActor
     private final class Probe {
         var olderFrame: CheckedContinuation<CGImage, Never>?

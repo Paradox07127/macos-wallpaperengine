@@ -50,7 +50,7 @@ enum DesktopPictureFrameExtractor {
     }
 
     /// Newest request number per screen; a request that finds a larger one after its decode is stale.
-    private static var latestRequest: [CGDirectDisplayID: UInt64] = [:]
+    fileprivate static var latestRequest: [CGDirectDisplayID: UInt64] = [:]
 
     /// `frame` and `install` are the two side effects tests replace.
     static func applyFrame(
@@ -148,30 +148,52 @@ enum DesktopPictureFrameExtractor {
 struct DesktopPictureRestorer {
     var defaults: UserDefaults = .appScoped()
     var currentPicture: @MainActor (NSScreen) -> URL? = { NSWorkspace.shared.desktopImageURL(for: $0) }
-    var install: @MainActor (URL, NSScreen) throws -> Void = { url, screen in
-        try NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: [:])
+    var currentOptions: @MainActor (NSScreen) -> [NSWorkspace.DesktopImageOptionKey: Any] = {
+        NSWorkspace.shared.desktopImageOptions(for: $0) ?? [:]
+    }
+
+    var install: @MainActor (URL, NSScreen, [NSWorkspace.DesktopImageOptionKey: Any]) throws -> Void = { url, screen, options in
+        try NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: options)
     }
 
     var picturesDirectory = DesktopPictureFrameExtractor.picturesDirectory
 
     func rememberOriginal(for screen: NSScreen) {
         guard let current = currentPicture(screen), !isCapture(current) else { return }
-        defaults.set(current, forKey: key(for: screen))
+        let key = key(for: screen)
+        defaults.set(current, forKey: key)
+        let options = Dictionary(uniqueKeysWithValues: currentOptions(screen).map { ($0.key.rawValue, $0.value) })
+        defaults.set(
+            try? NSKeyedArchiver.archivedData(withRootObject: options, requiringSecureCoding: true),
+            forKey: key + ".options"
+        )
     }
 
     func restoreOriginal(for screen: NSScreen) {
+        if let screenID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID {
+            DesktopPictureFrameExtractor.latestRequest[screenID, default: 0] &+= 1
+        }
         let key = key(for: screen)
         guard let original = defaults.url(forKey: key) else { return }
         if let current = currentPicture(screen), isCapture(current),
            FileManager.default.fileExists(atPath: original.path) {
+            let archived = defaults.data(forKey: key + ".options").flatMap {
+                try? NSKeyedUnarchiver.unarchivedObject(
+                    ofClasses: [NSDictionary.self, NSString.self, NSNumber.self, NSColor.self], from: $0
+                ) as? [String: Any]
+            } ?? [:]
+            let options = Dictionary(uniqueKeysWithValues: archived.map {
+                (NSWorkspace.DesktopImageOptionKey(rawValue: $0.key), $0.value)
+            })
             do {
-                try install(original, screen)
+                try install(original, screen, options)
             } catch {
                 Logger.error("Failed to restore desktop picture: \(error.localizedDescription)", category: .screenManager)
                 return
             }
         }
         defaults.removeObject(forKey: key)
+        defaults.removeObject(forKey: key + ".options")
     }
 
     private func isCapture(_ url: URL) -> Bool {

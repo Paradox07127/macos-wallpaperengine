@@ -321,7 +321,7 @@ struct PlaybackControls: View {
             isOn: syncToLockScreen,
             binding: syncToLockScreenBinding,
             label: Text("Keep a video frame as the desktop picture"),
-            help: Text("While your Mac is unlocked, the current frame of a playing video becomes the macOS desktop picture every minute on displays with On Lock turned on. The last frame stays after you lock, pause or quit; it isn't restored automatically."),
+            help: Text("While your Mac is unlocked, the current frame of a playing video becomes the macOS desktop picture every minute on displays with On Lock turned on. The last frame stays while the Mac is locked or the video is paused; your own desktop picture comes back when you turn this off, clear the wallpaper or quit."),
             badge: lockScreenExtracted
         )
     }
