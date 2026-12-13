@@ -98,9 +98,6 @@ struct DisplayDetailHost: View {
             .onChange(of: router.pendingDetailSection, initial: true) { openPendingSection() }
             .onChange(of: coordinator?.busy ?? false, initial: true) { _, value in
                 busy = value
-                if !value, let libraryHandoff {
-                    openLibrary(libraryHandoff)
-                }
             }
             .onChange(of: coordinator?.presentedDisplayID) { _, id in
                 if let id {
@@ -311,6 +308,10 @@ struct DisplayDetailHost: View {
         coordinator.onRelease = {
             overlaySession = nil
             onPresentationClosed()
+            // Here, not on `busy`: a covered close raises and drops it in one turn, which SwiftUI can coalesce away.
+            if let libraryHandoff {
+                openLibrary(libraryHandoff)
+            }
         }
         coordinator.request(id, covered: coveredPresentation)
     }

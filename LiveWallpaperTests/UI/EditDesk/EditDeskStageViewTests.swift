@@ -74,6 +74,25 @@ struct EditDeskStageViewTests {
         #expect(view.debugCardLookupRebuildCount == rebuilds)
     }
 
+    @Test("Emptying the shelf reports empty visible ranges instead of keeping the old ones")
+    func emptiedShelfReportsEmptyRanges() {
+        let model = makeModel()
+        let view = EditDeskStageView(model: model)
+        defer { view.detach() }
+        view.frame = CGRect(origin: .zero, size: StageGeometry.designWindow)
+        view.layoutSubtreeIfNeeded()
+        model.setProgress(1, animated: false)
+        view.advance(dt: 1.0 / 60)
+        #expect(!model.visibleShelfRange.isEmpty)
+
+        model.shelfItems = []
+        view.needsLayout = true
+        view.layoutSubtreeIfNeeded()
+        view.advance(dt: 1.0 / 60)
+        #expect(model.visibleShelfRange.isEmpty, "the stage left \(model.visibleShelfRange) reported for an empty shelf")
+        #expect(model.visibleGridRange.isEmpty)
+    }
+
     @Test("⌥-click on a shelf card asks to apply it; a plain click still opens it", .timeLimit(.minutes(1)))
     func optionClickAppliesTheCard() async throws {
         let model = makeModel()

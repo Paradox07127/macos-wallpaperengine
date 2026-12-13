@@ -183,6 +183,74 @@ struct EditDeskUndoStackTests {
         #expect(await stack.undo()?.stepID == stepID)
     }
 
+    @Test("A page holding its own revert makes Edit › Undo available on an empty history")
+    func pageRevertEnablesUndo() {
+        let stack = stack()
+        #expect(!stack.canUndo)
+        stack.pageRevert = {}
+        #expect(stack.canUndo, "Undo reads as unavailable while ⌘Z would run the page's revert")
+    }
+
+    @Test("While a page holds its own revert, Redo is unavailable and leaves the history alone", .timeLimit(.minutes(1)))
+    func pageRevertBlocksRedo() async throws {
+        let stack = stack()
+        apply(Self.page("B"), on: [manager.left], in: stack)
+        _ = try #require(await stack.undo())
+        let restores = manager.restores.count
+        stack.pageRevert = {}
+
+        #expect(!stack.canRedo)
+        #expect(await stack.redo() == nil)
+        #expect(stack.redoSteps.count == 1, "Redo ran a step behind the page that owns editing")
+        #expect(manager.restores.count == restores)
+    }
+
+    @Test("Undoing an automation edit puts back only the automation settings; a later playback change stays", .timeLimit(.minutes(1)))
+    func automationUndoKeepsOtherSettings() async throws {
+        let stack = stack()
+        let before = try #require(manager.configuration(on: manager.left))
+        manager.editAutomation(on: manager.left) { $0.shufflePlaylist.toggle() }
+        stack.recordAutomationEdit(restoring: before, on: manager.left)
+        manager.toggleMuted(on: manager.left)
+
+        let undone = try #require(await stack.undo())
+        #expect(undone.restored == [manager.left.name])
+        let restored = try #require(manager.configuration(on: manager.left))
+        #expect(restored.shufflePlaylist == before.shufflePlaylist)
+        #expect(restored.muted != before.muted, "the undo rolled back a playback change made after the automation edit")
+
+        _ = try #require(await stack.redo())
+        #expect(manager.configuration(on: manager.left)?.shufflePlaylist != before.shufflePlaylist)
+        #expect(manager.configuration(on: manager.left)?.muted != before.muted)
+    }
+
+    @Test("An automation edit recorded while a preview was on screen still undoes once the earlier wallpaper is back", .timeLimit(.minutes(1)))
+    func automationUndoIgnoresTheClosingPreview() async throws {
+        let stack = stack()
+        let before = try #require(manager.configuration(on: manager.left))
+        manager.editAutomation(on: manager.left) { $0.playlistLoops.toggle() }
+        manager.show(Self.page("Preview"), on: manager.left)
+        stack.recordAutomationEdit(restoring: before, on: manager.left)
+        manager.show(before.activeWallpaper, on: manager.left)
+
+        let undone = try #require(await stack.undo())
+        #expect(undone.skipped.isEmpty, "the preview the page put back read as a later wallpaper change")
+        #expect(manager.configuration(on: manager.left)?.playlistLoops == before.playlistLoops)
+    }
+
+    @Test("An automation edit whose settings changed again afterward is skipped", .timeLimit(.minutes(1)))
+    func automationUndoSkipsLaterSettings() async throws {
+        let stack = stack()
+        let before = try #require(manager.configuration(on: manager.left))
+        manager.editAutomation(on: manager.left) { $0.playlistLoops.toggle() }
+        stack.recordAutomationEdit(restoring: before, on: manager.left)
+        manager.editAutomation(on: manager.left) { $0.playlistAutoAdvance.toggle() }
+
+        let undone = try #require(await stack.undo())
+        #expect(undone.skipped == [.init(name: manager.left.name, reason: .changedAfterward)])
+        #expect(manager.configuration(on: manager.left)?.playlistAutoAdvance != before.playlistAutoAdvance)
+    }
+
     @Test("A deadline whose sleep ends after its wait did cannot resume the next command's wait")
     func deadlineResumesOnlyItsOwnWait() throws {
         let source = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Support/EditDeskUndoStack.swift")
@@ -421,6 +489,39 @@ final class UndoTestManager: UndoRestoring {
 
     func toggleMuted(on screen: Screen) {
         configurations[screen.id]?.muted.toggle()
+    }
+
+    func editAutomation(on screen: Screen, _ edit: (inout ScreenConfiguration) -> Void) {
+        guard var configuration = configurations[screen.id] else { return }
+        edit(&configuration)
+        configurations[screen.id] = configuration
+    }
+
+    func updateWallpaperAutomation(
+        queue: [WallpaperQueueEntry], slots: [ScheduleSlot], fallback: WallpaperQueueEntry?, mode: WallpaperMode,
+        rotationMinutes: Int?, autoAdvance: Bool, loops: Bool, alignsToClock: Bool,
+        shuffle: Bool, libraryShuffleRotationMinutes: Int?, libraryShuffleExcludedIDs: [String]?,
+        previewedEntryID _: WallpaperQueueEntry.ID?, for screen: Screen
+    ) {
+        editAutomation(on: screen) { configuration in
+            configuration.wallpaperQueue = queue
+            configuration.scheduleSlots = slots.isEmpty ? nil : slots
+            if let fallback {
+                configuration.scheduleFallback = fallback
+            }
+            configuration.wallpaperMode = mode
+            configuration.playlistRotationMinutes = rotationMinutes
+            configuration.playlistAutoAdvance = autoAdvance
+            configuration.playlistLoops = loops
+            configuration.playlistAlignsToClock = alignsToClock
+            configuration.shufflePlaylist = shuffle
+            if let libraryShuffleRotationMinutes {
+                configuration.libraryShuffleRotationMinutes = libraryShuffleRotationMinutes
+            }
+            if let libraryShuffleExcludedIDs {
+                configuration.libraryShuffleExcludedIDs = libraryShuffleExcludedIDs
+            }
+        }
     }
 
     func updateSceneDescriptor(_ descriptor: SceneDescriptor, for screen: Screen) async {

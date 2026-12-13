@@ -149,9 +149,8 @@ struct EditDeskMinimumWindowTests {
         }
         #expect(!host.dragStrips.isEmpty, "\(step): no top bar is on the page")
         for strip in host.dragStrips {
-            // A detail strip is a zero-height line through its bar's middle; the home bar's region is the bar.
-            let line = host.frame(of: strip)
-            let bar = CGRect(x: line.minX, y: line.midY - DetailGeometry.topBarHeight / 2, width: line.width, height: DetailGeometry.topBarHeight)
+            let bar = host.frame(of: strip)
+            #expect(bar.height >= DetailGeometry.topBarHeight - 0.5, "\(step): a top bar drags the window only from \(describe(bar))")
             #expect(inside(bar, size), "\(step): the top bar sits at \(describe(bar)) in a \(size) window")
         }
     }
@@ -161,10 +160,10 @@ struct EditDeskMinimumWindowTests {
         let host = MinimumHost()
         defer { host.close() }
         host.router.showDetail(host.screen.id, section: .overlay)
-        await host.settle(seconds: 3) { host.canvasColumn != nil && host.dragStrips.count == 3 }
+        await host.settle(seconds: 3) { host.canvasColumn != nil && host.dragStrips.count == 2 }
         try #require(host.canvasColumn != nil, "the overlay workspace never mounted")
         // The home top bar stays mounted, hidden, under the detail page.
-        try #require(host.dragStrips.count == 3, "the detail top bar never mounted")
+        try #require(host.dragStrips.count == 2, "the detail top bar never mounted")
         await host.shrinkToMinimum()
         Self.expectMinimum(host, "overlay")
         let size = host.host.bounds.size

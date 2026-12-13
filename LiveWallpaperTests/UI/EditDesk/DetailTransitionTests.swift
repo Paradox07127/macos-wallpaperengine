@@ -44,6 +44,19 @@ struct DetailTransitionTests {
         #expect(released == nil, "the waiting transition kept the coordinator alive")
     }
 
+    @Test("A close in the same turn as an open from idle leaves nothing presented")
+    func sameTurnOpenAndCloseShowsNothing() async throws {
+        let stage = FakeStage()
+        let coordinator = DetailTransitionCoordinator(stage: stage)
+        var shown: [CGDirectDisplayID] = []
+        coordinator.onShow = { shown.append($0) }
+        coordinator.request(1)
+        coordinator.request(nil)
+        try await settle { !coordinator.busy }
+        #expect(coordinator.shownDisplayID == nil && coordinator.phase == .idle, "the queued open survived the close")
+        #expect(shown.isEmpty)
+    }
+
     private func settle(_ condition: () -> Bool) async throws {
         for _ in 0 ..< 200 {
             if condition() {

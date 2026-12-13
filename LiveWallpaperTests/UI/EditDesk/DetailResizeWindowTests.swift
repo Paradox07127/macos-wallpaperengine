@@ -142,9 +142,8 @@ struct DetailResizeWindowTests {
         #expect(host.host.bounds.size == size, "\(step): the window's content is \(host.host.bounds.size)")
         #expect(host.stage?.model.stageSize == size, "\(step): the stage reports \(String(describing: host.stage?.model.stageSize))")
         for strip in host.dragStrips {
-            // Each strip is a zero-height line through the bar's middle; the bar's buttons take its full height.
-            let line = host.frame(of: strip)
-            let bar = CGRect(x: line.minX, y: line.midY - DetailGeometry.topBarHeight / 2, width: line.width, height: DetailGeometry.topBarHeight)
+            let bar = host.frame(of: strip)
+            #expect(bar.height >= DetailGeometry.topBarHeight - 0.5, "\(step): a top bar drags the window only from \(describe(bar))")
             #expect(inside(bar, size), "\(step): the top bar sits at \(describe(bar)) in a \(size) window")
         }
         guard let column = host.canvasColumn else {
@@ -162,10 +161,10 @@ struct DetailResizeWindowTests {
         let host = ResizeHost(size: Self.large)
         defer { host.close() }
         host.router.showDetail(host.screen.id, section: .overlay)
-        await host.settle(seconds: 3) { host.canvasColumn != nil && host.dragStrips.count == 3 }
+        await host.settle(seconds: 3) { host.canvasColumn != nil && host.dragStrips.count == 2 }
         try #require(host.canvasColumn != nil, "the overlay workspace never mounted")
         // The home top bar stays mounted, hidden, under the detail page.
-        try #require(host.dragStrips.count == 3, "the detail top bar never mounted")
+        try #require(host.dragStrips.count == 2, "the detail top bar never mounted")
         await host.settle(seconds: 0.5)
         Self.expectFits(host, Self.large, "before")
 

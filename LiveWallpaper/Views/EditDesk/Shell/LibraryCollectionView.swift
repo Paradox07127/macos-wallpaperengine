@@ -55,6 +55,8 @@ struct LibraryCollectionView: NSViewRepresentable {
         fileprivate let layout = LibraryCollectionLayout()
         fileprivate var source: LibraryCollectionView?
         fileprivate var environment: EnvironmentValues?
+        /// Every item made so far: AppKit keeps prepared items off screen too, and shows them again without asking.
+        private let made = NSHashTable<NSCollectionViewItem>.weakObjects()
 
         let tracker = LibraryScrollTracker()
 
@@ -67,7 +69,7 @@ struct LibraryCollectionView: NSViewRepresentable {
             if changed {
                 grid.reloadData()
             } else {
-                for item in grid.visibleItems() {
+                for item in made.allObjects {
                     if let index = grid.indexPath(for: item)?.item {
                         configure(item, at: index)
                     }
@@ -82,6 +84,7 @@ struct LibraryCollectionView: NSViewRepresentable {
         func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
             let identifier = source?.native == nil ? LibraryCollectionItem.identifier : LibraryNativeCard.identifier
             let item = collectionView.makeItem(withIdentifier: identifier, for: indexPath)
+            made.add(item)
             configure(item, at: indexPath.item)
             return item
         }
@@ -125,8 +128,11 @@ private final class LibraryCollectionItem: NSCollectionViewItem {
 
 final class LibraryCollectionLayout: NSCollectionViewLayout {
     private var size = LibraryTileSize.defaultSize
-    private var top: CGFloat = 0
-    private var bottom: CGFloat = 0
+    /// The bands of the scroll view under the top and bottom bars, where nothing can be seen or clicked.
+    private(set) var top: CGFloat = 0
+    private(set) var bottom: CGFloat = 0
+    /// The viewport width the current layout was prepared for; a scroll changes only the viewport's origin.
+    private var preparedWidth: CGFloat = 0
 
     func configure(size: LibraryTileSize, top: CGFloat, bottom: CGFloat) {
         guard self.size != size || self.top != top || self.bottom != bottom else { return }
@@ -149,8 +155,13 @@ final class LibraryCollectionLayout: NSCollectionViewLayout {
         return CGSize(width: width, height: max(height, grid.enclosingScrollView?.contentSize.height ?? 0))
     }
 
+    override func prepare() {
+        super.prepare()
+        preparedWidth = width
+    }
+
     override func shouldInvalidateLayout(forBoundsChange newBounds: NSRect) -> Bool {
-        newBounds.size != collectionView?.bounds.size
+        newBounds.width != preparedWidth
     }
 
     private func frame(at index: Int) -> CGRect {

@@ -22,11 +22,10 @@ struct TopBar<Trailing: View>: View {
     @State private var guideGroupWidth: CGFloat = 0
 
     private var budget: TopBarBudget.Layout {
-        let guideGroupExtra = max(0, guideGroupWidth - DesignTokens.iconButtonDiameter(.large))
-        return TopBarBudget.layout(
+        TopBarBudget.layout(
             windowWidth: windowWidth, pillWidth: pillWidth,
             capsuleWidth: OnboardingCapsuleFit.width(progress: progress),
-            statusWidth: statusWidth, pageControlsWidth: pageControlsWidth + guideGroupExtra
+            statusWidth: statusWidth, pageControlsWidth: pageControlsWidth, guideWidth: guideGroupWidth
         )
     }
 

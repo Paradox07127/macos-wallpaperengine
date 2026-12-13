@@ -26,13 +26,15 @@ private struct Fold: ViewModifier, Animatable {
     private static let bleed = DesignTokens.Spacing.xl
 
     func body(content: Content) -> some View {
-        FoldLayout(fraction: fraction) { content }
+        // An overshooting curve carries the interpolated value past either end; a height can't go negative or past full.
+        let shown = min(max(fraction, 0), 1)
+        FoldLayout(fraction: shown) { content }
             .mask {
                 Rectangle().padding(EdgeInsets(
-                    top: -Self.bleed, leading: -Self.bleed, bottom: fraction < 1 ? 0 : -Self.bleed, trailing: -Self.bleed
+                    top: -Self.bleed, leading: -Self.bleed, bottom: shown < 1 ? 0 : -Self.bleed, trailing: -Self.bleed
                 ))
             }
-            .opacity(fraction)
+            .opacity(shown)
     }
 }
 

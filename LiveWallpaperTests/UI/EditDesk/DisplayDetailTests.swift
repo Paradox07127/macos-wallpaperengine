@@ -28,6 +28,16 @@ struct DisplayDetailTests {
         #expect(swipe(&tracker, dx: -20, events: 6, from: 2) == [.next])
     }
 
+    @Test("A cancelled gesture never steps, even when its last delta would cross the threshold")
+    func cancelledSwipeNeverSteps() {
+        var tracker = DetailSwipeTracker()
+        #expect(swipe(&tracker, dx: 18, events: 5, from: 1).isEmpty, "90pt of travel stays under the threshold")
+        let step = tracker.handle(
+            hasPhase: true, began: false, ended: false, cancelled: true, timestamp: 1.06, startsInside: true, dx: 20, dy: 0
+        )
+        #expect(step == nil, "the system's cancellation counted as a completed swipe")
+    }
+
     @Test("The overlay canvas reports its drop frame from outside its per-display identity, so a switch's slide cannot skew a landing")
     func dropFrameOutlivesDisplaySwitches() throws {
         let source = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Overlay/OverlayWorkspace.swift")

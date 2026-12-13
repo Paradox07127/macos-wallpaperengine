@@ -134,6 +134,57 @@ struct ShelfThumbnailCacheTests {
     }
     #endif
 
+    @MainActor
+    private final class HeldDecode {
+        var holding = true
+        var started = 0
+        var cancelled = 0
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !condition(), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    @Test("Cancelling the last card waiting for a thumbnail cancels its decode; another card still waiting keeps it", .timeLimit(.minutes(1)))
+    func lastWaiterCancelsTheDecode() async throws {
+        let cover = try makeImage()
+        let decode = HeldDecode()
+        var sources = ShelfThumbnailCache.Sources()
+        sources.coverThumbnail = { _, _ in
+            decode.started += 1
+            while decode.holding, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            if Task.isCancelled {
+                decode.cancelled += 1
+            }
+            return cover
+        }
+        let cache = ShelfThumbnailCache(sources: sources)
+        let request = ShelfThumbnailCache.Request.bookmark(bookmark(cover: "held.png"))
+        let first = Task { await cache.image(request, pixelSize: size, scale: 2) }
+        let second = Task { await cache.image(request, pixelSize: size, scale: 2) }
+        await waitUntil { decode.started == 1 }
+
+        first.cancel()
+        for _ in 0 ..< 20 {
+            await Task.yield()
+        }
+        #expect(decode.cancelled == 0, "cancelling one card cancelled the decode another card still waits for")
+        second.cancel()
+        await waitUntil { decode.cancelled == 1 }
+        #expect(decode.cancelled == 1, "the decode kept running with no card waiting for it")
+
+        decode.holding = false
+        _ = await first.value
+        _ = await second.value
+        #expect(await cache.image(request, pixelSize: size, scale: 2) != nil)
+        #expect(decode.started == 2, "a new request joined the cancelled decode")
+    }
+
     // MARK: The modal's still
 
     @Test("The modal's still keeps the whole picture: a square fits the box and a wide one fits its width")

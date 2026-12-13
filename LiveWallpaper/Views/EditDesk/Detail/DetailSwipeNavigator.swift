@@ -44,7 +44,7 @@ struct DetailSwipeNavigator: NSViewRepresentable {
                     let step = self.tracker.handle(
                         hasPhase: !event.phase.isEmpty,
                         began: event.phase.contains(.began) || event.phase.contains(.mayBegin),
-                        ended: event.phase.contains(.ended) || event.phase.contains(.cancelled),
+                        ended: event.phase.contains(.ended), cancelled: event.phase.contains(.cancelled),
                         timestamp: event.timestamp,
                         startsInside: self.bounds.contains(self.convert(event.locationInWindow, from: nil)),
                         dx: event.scrollingDeltaX * (event.isDirectionInvertedFromDevice ? 1 : -1),
@@ -74,9 +74,11 @@ struct DetailSwipeTracker {
     private var tracking = false
     private var lastEventTime: TimeInterval = 0
 
-    /// `began` / `ended`: the event's phase opens (`.began`, `.mayBegin`) or closes (`.ended`, `.cancelled`) a gesture.
+    /// `began` / `ended`: the event's phase opens (`.began`, `.mayBegin`) or completes (`.ended`) a gesture.
+    /// `cancelled`: the system aborted the gesture; its last delta never counts toward a step.
     mutating func handle(
-        hasPhase: Bool, began: Bool, ended: Bool, timestamp: TimeInterval, startsInside: Bool, dx: CGFloat, dy: CGFloat
+        hasPhase: Bool, began: Bool, ended: Bool, cancelled: Bool = false, timestamp: TimeInterval, startsInside: Bool,
+        dx: CGFloat, dy: CGFloat
     ) -> DetailSwipeStep? {
         // Only phaseless events split on 0.25s of silence: fingers can rest mid-gesture between phased events.
         let begins = began || (!hasPhase && timestamp - lastEventTime > 0.25)
@@ -86,6 +88,10 @@ struct DetailSwipeTracker {
             gesture = DetailSwipeGesture()
         }
         guard tracking else { return nil }
+        guard !cancelled else {
+            tracking = false
+            return nil
+        }
         let step = gesture.update(dx: dx, dy: dy)
         if ended || step != nil {
             tracking = false

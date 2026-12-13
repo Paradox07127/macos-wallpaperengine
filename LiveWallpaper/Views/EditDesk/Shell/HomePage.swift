@@ -1088,7 +1088,7 @@ struct HomePage: View {
 
     private func collectionGrid(_ library: SavedLibraryModel) -> some View {
         let extendsUnderBars = if #available(macOS 26, *) { true } else { false }
-        let top = extendsUnderBars ? StageGeometry.gridTop - StageGeometry.topBarHeight : 0
+        let top = extendsUnderBars ? StageGeometry.gridTop - StageGeometry.topBarHeight + libraryFilterPanelInset : 0
         let bottom = extendsUnderBars ? libraryFooterHeight : 0
         let makeCard: @MainActor (LibraryItem) -> LibraryNativeCard.Content = { nativeCard($0, library: library) }
         return LibraryCollectionView(
@@ -1098,7 +1098,7 @@ struct HomePage: View {
             AnyView(libraryButton(item, library: library) {
                 StageGeometry.gridFrame(
                     index: index, windowWidth: stage.stageSize.width, size: stage.gridTileSize,
-                    scrollOffset: stage.gridScrollOffset
+                    contentInset: gridContentInset, scrollOffset: stage.gridScrollOffset
                 ).origin
             })
         }
@@ -2093,8 +2093,8 @@ struct HomePage: View {
             } else if shakesDisplay {
                 stage.shake(display: screen.id)
             }
-        default:
-            // Not a rejection: the batch import reports its progress and result on its own card.
+        case .applied, .registeredPreset, .importingLibrary:
+            // Not rejections, so nothing shakes; a batch import reports its progress and result on its own card.
             break
         }
         switch report.outcome {

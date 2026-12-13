@@ -38,6 +38,8 @@ final class DetailTransitionCoordinator {
     private var transition: Task<Void, Never>?
     private var generation = 0
     private var coveredPresentation = false
+    /// The latest request's target, set as it is made; `shownDisplayID` moves only once its task runs.
+    private var requestedDisplayID: CGDirectDisplayID?
 
     init(stage: any DetailStageFlying) {
         self.stage = stage
@@ -82,9 +84,10 @@ final class DetailTransitionCoordinator {
     func request(_ target: CGDirectDisplayID?, covered: Bool = false) {
         // Shown or flying in: the running hand-off completes on its own. Returning: the cancelled
         // task never hands the hero over, so the return must finish and the tile fly again.
-        if target == shownDisplayID, phase != .returning {
+        if target == shownDisplayID, target == requestedDisplayID, phase != .returning {
             return
         }
+        requestedDisplayID = target
         transition?.cancel()
         layoutWaiter?.continuation.resume(returning: nil)
         layoutWaiter = nil
@@ -113,6 +116,8 @@ final class DetailTransitionCoordinator {
                 }
             }
             if coveredPresentation {
+                // Superseded before it ran: the newer request starts from the state this one never touched.
+                guard !Task.isCancelled else { return }
                 if let target {
                     if !directSwitch {
                         shownDisplayID = target
@@ -146,6 +151,7 @@ final class DetailTransitionCoordinator {
                 phase = .shown
                 return
             }
+            guard !Task.isCancelled else { return }
             if let current = shownDisplayID {
                 phase = .returning
                 heroVisible = false

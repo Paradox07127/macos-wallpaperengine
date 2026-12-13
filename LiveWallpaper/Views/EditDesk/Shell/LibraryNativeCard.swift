@@ -43,7 +43,10 @@ final class LibraryNativeCard: NSCollectionViewItem {
         guard next >= 0, next < grid.numberOfItems(inSection: path.section) else { return }
         let destination = IndexPath(item: next, section: path.section)
         guard let frame = layout.layoutAttributesForItem(at: destination)?.frame else { return }
-        grid.scrollToVisible(frame)
+        // Grown by the bands under the bars, so the card lands where it can be seen and clicked.
+        grid.scrollToVisible(CGRect(
+            x: frame.minX, y: frame.minY - layout.top, width: frame.width, height: frame.height + layout.top + layout.bottom
+        ))
         grid.layoutSubtreeIfNeeded()
         if let target = grid.item(at: destination)?.view {
             grid.window?.makeFirstResponder(target)
@@ -127,7 +130,7 @@ final class LibraryNativeCard: NSCollectionViewItem {
             setAccessibilityCustomActions([
                 NSAccessibilityCustomAction(name: String(localized: "Apply", bundle: .appLanguage)) { [weak self] in
                     MainActor.assumeIsolated {
-                        guard let self, self.visible, let content = self.content, content.drag.payload == nil else { return false }
+                        guard let self, self.canActivate, let content = self.content else { return false }
                         content.activate(true)
                         return true
                     }
@@ -179,6 +182,10 @@ final class LibraryNativeCard: NSCollectionViewItem {
                 marks = nextMarks
                 observe()
             }
+            // Ending the interaction ended the hover too, and a pointer that stays put sends no new mouseEntered.
+            if changed, pointerInside {
+                scheduleHover()
+            }
             setAccessibilityLabel(content.badges.accessibilityLabel(title: name, kind: item.kind))
             setAccessibilityValue(detail)
             needsLayout = true
@@ -194,7 +201,13 @@ final class LibraryNativeCard: NSCollectionViewItem {
         private var still: CGImage?
         private var displayingFrame = false
         private var visible = false
+        private var pointerInside = false
         private var marks: [String] = []
+
+        /// Activation and quick apply wait out a drag: the drag's own drop decides what happens.
+        private var canActivate: Bool {
+            visible && !dragging && content?.drag.payload == nil
+        }
 
         func showPoster(_ image: CGImage?) {
             still = image
@@ -203,6 +216,7 @@ final class LibraryNativeCard: NSCollectionViewItem {
 
         func reset() {
             stopInteraction()
+            pointerInside = false
             rowID = nil
             content = nil
             showPoster(nil)
@@ -267,6 +281,7 @@ final class LibraryNativeCard: NSCollectionViewItem {
             super.viewDidMoveToWindow()
             if window == nil {
                 stopInteraction()
+                pointerInside = false
             } else if !visible {
                 observe()
             }
@@ -281,6 +296,11 @@ final class LibraryNativeCard: NSCollectionViewItem {
         }
 
         override func mouseEntered(with _: NSEvent) {
+            pointerInside = true
+            scheduleHover()
+        }
+
+        private func scheduleHover() {
             hoverTask?.cancel()
             hoverTask = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(150))
@@ -295,7 +315,10 @@ final class LibraryNativeCard: NSCollectionViewItem {
             if let rowID { content?.preview.settle(rowID, hovering: false) }
         }
 
-        override func mouseExited(with _: NSEvent) { leave() }
+        override func mouseExited(with _: NSEvent) {
+            pointerInside = false
+            leave()
+        }
 
         override func menu(for _: NSEvent) -> NSMenu? {
             guard let content else { return nil }
@@ -351,19 +374,20 @@ final class LibraryNativeCard: NSCollectionViewItem {
                 super.keyDown(with: event)
                 return
             }
-            if !event.isARepeat { content.activate(flags == .option) }
+            if !event.isARepeat, canActivate { content.activate(flags == .option) }
         }
 
         override func acceptsFirstMouse(for _: NSEvent?) -> Bool { true }
 
         @objc private func clicked() {
             window?.makeFirstResponder(self)
+            guard canActivate else { return }
             let event = NSApp.currentEvent
             content?.activate(event?.type == .leftMouseUp && event?.modifierFlags.contains(.option) == true)
         }
 
         override func accessibilityPerformPress() -> Bool {
-            guard visible, let content, content.drag.payload == nil else { return false }
+            guard canActivate, let content else { return false }
             content.activate(false)
             return true
         }

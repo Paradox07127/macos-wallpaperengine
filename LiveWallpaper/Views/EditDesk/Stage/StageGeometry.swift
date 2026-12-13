@@ -47,7 +47,7 @@ enum StageGeometry {
     static let cardRowBottomInset: CGFloat = 157
     static let cardRowMinLeading: CGFloat = 48
     static let shelfPerspective: CGFloat = 500
-    /// Cards the shelf shows at once; the band is this many slots wide. Also the settings default.
+    /// Cards the shelf shows at once; the band is this many slots wide.
     static let shelfCapacity = 20
     /// The fan: cards 2.3° apart round a 1500pt circle, its top 18pt above the row's middle so the
     /// sinking ends stay in the window. A card is whole to 13° off the middle and gone by 16°.
@@ -104,8 +104,8 @@ enum StageGeometry {
     /// How far off the half-open state the wave still runs. Wide enough to cover a settle tail and
     /// a gesture frozen just short of the state, narrow enough that it is gone by the grid.
     static let waveProgressBand = 0.08
-    /// The wave eases in over this far above or below the card row: short of `chipRowGap`, so
-    /// pointing at the filter row lifts nothing.
+    /// The wave eases in over this far above or below the card row. Above, it reaches into the filter
+    /// row's band, which holds nothing to point at only because that row is hidden on the shelf.
     static let waveApproach: CGFloat = 30
     /// How far past the band's end a card takes to fade out; one crate slot.
     static let bandFade: CGFloat = 48
@@ -314,7 +314,7 @@ enum StageGeometry {
     }
 
     /// Top of the band a Finder file joins the library through. Fixed at the half-open filter row's
-    /// top, not the current one: that sits 8pt off the bottom at p = 0, where the band has to raise the shelf.
+    /// top, not the current one: at p = 0 that is below the window, where the band has to raise the shelf.
     static func shelfDropTop(windowSize: CGSize) -> CGFloat {
         chipRowTop(progress: 1, windowSize: windowSize)
     }
@@ -857,8 +857,6 @@ enum StageGeometry {
         return t * t * (3 - 2 * t)
     }
 
-    /// Grabbable footprint: the card's own corners run through the very matrix `ShelfCardLayer`
-    /// builds, so the hit area can never drift from what is drawn.
     /// The pose a card has at `hover` ∈ 0…1. `ShelfCardLayer` draws this and `hitRect` measures it,
     /// so the hover lean exists once: a second copy drifts apart at p > 1, where `gridMix` cancels
     /// the lean but leaves the hit rect claiming the full turn.
@@ -877,6 +875,8 @@ enum StageGeometry {
         return placement
     }
 
+    /// Grabbable footprint: the card's own corners run through the very matrix `ShelfCardLayer`
+    /// builds, so the hit area can never drift from what is drawn.
     static func hitShape(
         _ placement: CardPlacement, style: ShelfStyle, hover: CGFloat = 0, gridMix: CGFloat = 0
     ) -> CardShape {

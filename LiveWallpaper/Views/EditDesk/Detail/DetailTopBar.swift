@@ -27,12 +27,12 @@ struct DetailTopBar: View {
                     icon("chevron.left", actions.backLabel, action: actions.back)
                 }
                 displayPicker
-                Spacer(minLength: DesignTokens.Spacing.sm).background(WindowDragRegion())
+                Spacer(minLength: DesignTokens.Spacing.sm)
             }
             .frame(maxWidth: .infinity)
             sectionPicker.pageGuideTarget(.detailLayers)
             HStack(spacing: DesignTokens.Spacing.md) {
-                Spacer(minLength: DesignTokens.Spacing.sm).background(WindowDragRegion())
+                Spacer(minLength: DesignTokens.Spacing.sm)
                 AdaptiveGlassContainer(spacing: GlassToolbarMetrics.containerSpacing) {
                     HStack(spacing: GlassToolbarMetrics.groupSpacing) {
                         if section != .overlay {
@@ -49,6 +49,7 @@ struct DetailTopBar: View {
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
         .frame(height: DesignTokens.EditDesk.Spacing.topBar)
+        .background(WindowDragRegion())
         .accessibilityElement(children: .contain)
         .onChange(of: tags.first(where: \.isCurrent)?.id) {
             bookmarkPresented = false

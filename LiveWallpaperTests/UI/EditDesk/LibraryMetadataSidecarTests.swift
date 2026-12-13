@@ -16,6 +16,25 @@ struct LibraryMetadataSidecarTests {
         }
     }
 
+    /// Holds every probe that enters until `release()`.
+    private actor ProbeLatch {
+        private(set) var started: [String] = []
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        private var released = false
+
+        func enter(_ name: String) async {
+            started.append(name)
+            guard !released else { return }
+            await withCheckedContinuation { waiting.append($0) }
+        }
+
+        func release() {
+            released = true
+            waiting.forEach { $0.resume() }
+            waiting.removeAll()
+        }
+    }
+
     private static let sample = LibraryMetadata.Video(
         resolution: CGSize(width: 3840, height: 2160), isHDR: true,
         duration: 92, fileSize: 123_456, probedAt: Date(timeIntervalSince1970: 1234)
@@ -101,5 +120,64 @@ struct LibraryMetadataSidecarTests {
         #expect(store.cached(for: bookmark) == nil, "the record keyed on the old revision must not answer for the new file")
         #expect(await store.metadata(for: bookmark) == .video(second))
         #expect(await counter.count == 2)
+    }
+
+    @Test("A queued probe whose only caller was cancelled never runs", .timeLimit(.minutes(1)))
+    func cancelledCallerWithdrawsQueuedProbe() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let latch = ProbeLatch()
+        let sample = Self.sample
+        let store = LibraryMetadataSidecar(directory: ConfigurationDirectory(root: root)) { _, entryName in
+            await latch.enter(entryName ?? "")
+            return sample
+        }
+        let blocking = try ["a.mp4", "b.mp4"].map { name in
+            let item = try bookmark(at: root, entryName: name)
+            return Task { await store.metadata(for: item) }
+        }
+        while await latch.started.count < 2 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let queued = try bookmark(at: root, entryName: "queued.mp4")
+        let waiter = Task { await store.metadata(for: queued) }
+        // Long enough for the bookmark to resolve and the probe to queue behind the two held slots.
+        try await Task.sleep(for: .milliseconds(300))
+        waiter.cancel()
+        await latch.release()
+        for task in blocking {
+            _ = await task.value
+        }
+        #expect(await waiter.value == nil)
+        #expect(await !latch.started.contains("queued.mp4"), "a probe nobody waits for still ran")
+    }
+
+    @Test("Every caller sharing a probe returns only once its record is cached and written", .timeLimit(.minutes(1)))
+    func sharedProbeReturnsAfterPersisting() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = ConfigurationDirectory(root: root)
+        let latch = ProbeLatch()
+        let sample = Self.sample
+        let store = LibraryMetadataSidecar(directory: directory) { _, _ in
+            await latch.enter("shared")
+            return sample
+        }
+        let item = try bookmark(at: root)
+        let callers = (0 ..< 2).map { _ in
+            Task { () -> [LibraryMetadata?] in
+                let value = await store.metadata(for: item)
+                return [value, store.cached(for: item), LibraryMetadataSidecar(directory: directory).cached(for: item)]
+            }
+        }
+        while await latch.started.isEmpty {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        await latch.release()
+        for caller in callers {
+            #expect(await caller.value == [.video(sample), .video(sample), .video(sample)], "a caller returned before its record was cached and written")
+        }
+        #expect(await latch.started.count == 1)
     }
 }

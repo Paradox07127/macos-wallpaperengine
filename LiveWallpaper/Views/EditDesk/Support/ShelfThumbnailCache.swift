@@ -159,7 +159,14 @@ final class ShelfThumbnailCache {
     private var stills: [(key: Key, image: CGImage)] = []
     private static let stillLimit = 3
 
-    private var inFlight: [Key: Task<CGImage?, Never>] = [:]
+    /// A decode shared by every card asking for its key; cancelled once the last of them stops waiting.
+    private struct Production {
+        let id: UUID
+        let task: Task<CGImage?, Never>
+        var waiters: Int
+    }
+
+    private var inFlight: [Key: Production] = [:]
     private var stillsInFlight: [Key: Task<CGImage?, Never>] = [:]
     private let sources: Sources
 
@@ -179,22 +186,45 @@ final class ShelfThumbnailCache {
         if let image = cache.object(forKey: key) {
             return image
         }
-        if let task = inFlight[key] {
-            return await task.value
+        let production: Production
+        if let joined = inFlight[key] {
+            production = joined
+            inFlight[key]?.waiters += 1
+        } else {
+            let id = UUID()
+            production = Production(id: id, task: Task { () -> CGImage? in
+                defer {
+                    if inFlight[key]?.id == id {
+                        inFlight[key] = nil
+                    }
+                }
+                guard let source = await sourceImage(for: request, pixelSize: pixelSize) else { return nil }
+                let image = await PreviewWorkGate.shared.runDetached {
+                    Self.downscale(source, pixelSize: pixelSize)
+                }
+                if let image {
+                    cache.setObject(image, forKey: key, cost: image.bytesPerRow * image.height)
+                }
+                return image
+            }, waiters: 1)
+            inFlight[key] = production
         }
-        let task = Task { () -> CGImage? in
-            defer { inFlight[key] = nil }
-            guard let source = await sourceImage(for: request, pixelSize: pixelSize) else { return nil }
-            let image = await PreviewWorkGate.shared.runDetached {
-                Self.downscale(source, pixelSize: pixelSize)
-            }
-            if let image {
-                cache.setObject(image, forKey: key, cost: image.bytesPerRow * image.height)
-            }
-            return image
+        let id = production.id
+        return await withTaskCancellationHandler {
+            await production.task.value
+        } onCancel: {
+            Task { @MainActor in self.leave(production: id) }
         }
-        inFlight[key] = task
-        return await task.value
+    }
+
+    private func leave(production id: UUID) {
+        guard let (key, production) = inFlight.first(where: { $0.value.id == id }) else { return }
+        guard production.waiters > 1 else {
+            inFlight[key] = nil
+            production.task.cancel()
+            return
+        }
+        inFlight[key]?.waiters -= 1
     }
 
     /// The modal's still: the whole picture inside `box` (pixels), never enlarged past its source's own pixels.

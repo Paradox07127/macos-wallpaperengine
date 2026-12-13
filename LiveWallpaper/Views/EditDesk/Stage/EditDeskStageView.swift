@@ -39,6 +39,8 @@ final class EditDeskStageView: NSView {
     /// `cardWindow`: a scrolled row puts the two runs hundreds of cards apart, and one span
     /// covering both is the whole library.
     private var gridWindow = 0 ..< 0
+    /// False after the card identities change: the reset windows match an empty result, which must still reach the model.
+    private var windowsReported = true
     private var reserve: [ShelfCardLayer] = []
     private static let reserveLimit = 8
     private var shelfStyle = ShelfStyle.crate
@@ -329,6 +331,7 @@ final class EditDeskStageView: NSView {
             }
         }
         if cardIDsChanged {
+            // Identity, not count: an equal-count swap keeps the window equal, and a reconcile that bailed out on it would leave the shelf blank.
             let focusedID = focusedCardIndex.map { cards[$0].id }
             cardIndexByID = Dictionary(nextCards.enumerated().map { ($0.element.id, $0.offset) },
                                        uniquingKeysWith: { first, _ in first })
@@ -338,6 +341,7 @@ final class EditDeskStageView: NSView {
             #endif
             cardWindow = 0 ..< 0
             gridWindow = 0 ..< 0
+            windowsReported = false
             visibleCardIndices.removeAll(keepingCapacity: true)
         }
         displays = nextDisplays
@@ -553,6 +557,7 @@ final class EditDeskStageView: NSView {
             resolveHover()
         }
         let hovered = hoveredIndex
+        // A band, not `== 1`: the settle tail and a gesture frozen a hair off the state would drop the wave mid-motion.
         let wave = !model.interactionBlocked && flights.isEmpty
             && !model.reduceMotion && abs(progress.value - 1) < StageGeometry.waveProgressBand
         if wave, !style.isCentred, let centre = slotPosition(atX: pointer?.x) ?? hovered.map(CGFloat.init) {
@@ -715,9 +720,10 @@ final class EditDeskStageView: NSView {
                 contentInset: model.gridContentInset
             )
         }
-        guard window != cardWindow || grid != gridWindow else { return }
+        guard window != cardWindow || grid != gridWindow || !windowsReported else { return }
         cardWindow = window
         gridWindow = grid
+        windowsReported = true
         var indices = IndexSet(integersIn: window)
         indices.insert(integersIn: grid)
         visibleCardIndices = Array(indices)
@@ -1497,6 +1503,7 @@ final class EditDeskStageView: NSView {
         let rest = StageGeometry.hitShape(placement, style: style)
         guard !model.reduceMotion else { return rest }
         placement.lift(by: StageGeometry.waveLift(style: style, index: index, hovered: index))
+        // The settled pose, never the animating one: a target moving under the pointer re-triggers the hover that started it.
         let lifted = StageGeometry.hitShape(placement, style: style, hover: 1)
         return rest.union(lifted)
     }

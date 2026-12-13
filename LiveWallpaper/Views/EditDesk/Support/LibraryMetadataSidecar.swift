@@ -39,7 +39,7 @@ final class LibraryMetadataSidecar {
     private let fileURL: URL
     private let probe: Probe
     private var records: [Key: LibraryMetadata.Video]
-    private var pending: [Key: Task<LibraryMetadata.Video?, Never>] = [:]
+    private let probes = PreviewRequestPool<LibraryMetadata.Video>(gate: LibraryMetadataSidecar.metadataGate)
     private var writeTask: Task<Void, Never>?
     private var needsWrite = false
 
@@ -68,14 +68,10 @@ final class LibraryMetadataSidecar {
         if let record = records[key] {
             return .video(record)
         }
-        if let task = pending[key] {
-            return await task.value.map(LibraryMetadata.video)
-        }
-
         let probe = probe
-        let task = Task.detached(priority: .utility) { () -> LibraryMetadata.Video? in
-            await Self.metadataGate.run {
-                guard !Task.isCancelled else { return nil }
+        // Stored and written inside the shared request, so every caller it answers returns with the record on disk.
+        return await probes.value(for: "\(key.path)|\(key.entryName ?? "")|\(key.revision ?? "")") { [weak self] in
+            let record = await Task.detached(priority: .utility) { () -> LibraryMetadata.Video? in
                 let didStart = url.startAccessingSecurityScopedResource()
                 defer {
                     if didStart {
@@ -83,15 +79,12 @@ final class LibraryMetadataSidecar {
                     }
                 }
                 return try? await probe(url, key.entryName)
-            }
-        }
-        pending[key] = task
-        let record = await task.value
-        pending[key] = nil
-        guard let record else { return nil }
-        records[key] = record
-        await persist()
-        return .video(record)
+            }.value
+            guard let self, let record else { return nil }
+            records[key] = record
+            await persist()
+            return record
+        }.map(LibraryMetadata.video)
     }
 
     private func persist() async {

@@ -19,6 +19,12 @@ protocol UndoRestoring: WallpaperApplying {
     func weatherOverlay(for screen: Screen) -> WeatherOverlayConfiguration
     func updateSceneDescriptor(_ descriptor: SceneDescriptor, for screen: Screen) async
     func automaticSwitchMark(for fingerprint: String) -> AutomaticSwitchMark?
+    func updateWallpaperAutomation(
+        queue: [WallpaperQueueEntry], slots: [ScheduleSlot], fallback: WallpaperQueueEntry?, mode: WallpaperMode,
+        rotationMinutes: Int?, autoAdvance: Bool, loops: Bool, alignsToClock: Bool,
+        shuffle: Bool, libraryShuffleRotationMinutes: Int?, libraryShuffleExcludedIDs: [String]?,
+        previewedEntryID: WallpaperQueueEntry.ID?, for screen: Screen
+    )
 }
 
 /// The Edit Desk window's undo history: what each change replaced, put back through the product restore path.
@@ -88,6 +94,46 @@ final class EditDeskUndoStack {
         case movement(MovementEdit)
         case objects(ObjectsEdit)
         case scene(SceneEdit)
+        case automation(AutomationEdit)
+    }
+
+    /// One display's playlist, schedule and library shuffle settings; what plays leaves them alone.
+    struct AutomationSettings: Equatable {
+        let mode: WallpaperMode
+        let queue: [WallpaperQueueEntry]
+        let slots: [ScheduleSlot]
+        let fallback: WallpaperQueueEntry?
+        let rotationMinutes: Int?
+        let autoAdvance: Bool
+        let loops: Bool
+        let alignsToClock: Bool
+        let shuffle: Bool
+        let libraryShuffleRotationMinutes: Int
+        let libraryShuffleExcludedIDs: [String]
+
+        init(_ configuration: ScreenConfiguration) {
+            mode = configuration.wallpaperMode
+            queue = configuration.effectiveWallpaperQueue
+            slots = configuration.scheduleSlots ?? []
+            fallback = configuration.scheduleFallback
+            rotationMinutes = configuration.playlistRotationMinutes
+            autoAdvance = configuration.playlistAutoAdvance
+            loops = configuration.playlistLoops
+            alignsToClock = configuration.playlistAlignsToClock
+            shuffle = configuration.shufflePlaylist
+            libraryShuffleRotationMinutes = configuration.libraryShuffleRotationMinutes
+            libraryShuffleExcludedIDs = configuration.libraryShuffleExcludedIDs
+        }
+    }
+
+    /// One display's automation settings, committed the way the automation page commits them.
+    struct AutomationEdit {
+        let fingerprint: String
+        let name: String
+        /// What running the step commits.
+        let settings: AutomationSettings
+        /// The settings right after the change; other settings there mean the step no longer fits this display.
+        let expected: AutomationSettings
     }
 
     struct MovementEdit {
@@ -178,7 +224,8 @@ final class EditDeskUndoStack {
     private(set) var undoSteps: [Step] = []
     private(set) var redoSteps: [Step] = []
     var commandsSuppressed = false
-    @ObservationIgnored var pageRevert: (@MainActor () -> Void)?
+    /// While set, the page that set it owns editing: Undo runs this instead of a step, and Redo is off.
+    var pageRevert: (@MainActor () -> Void)?
     /// Posts the line announcing a step a `record…` call added, with that step's Undo button.
     @ObservationIgnored var onRecord: (@MainActor (_ text: String, _ stepID: UUID) -> Void)?
     @ObservationIgnored private let manager: any UndoRestoring
@@ -246,7 +293,7 @@ final class EditDeskUndoStack {
 
     @discardableResult
     func redo() async -> Outcome? {
-        guard !commandsSuppressed else { return nil }
+        guard !commandsSuppressed, pageRevert == nil else { return nil }
         return await enqueue { await self.run(isRedo: true, expecting: nil) }
     }
 
@@ -266,11 +313,11 @@ final class EditDeskUndoStack {
     }
 
     var canUndo: Bool {
-        !commandsSuppressed && (!undoSteps.isEmpty || overlayEditor?.hasUnrecordedMovement == true)
+        !commandsSuppressed && (pageRevert != nil || !undoSteps.isEmpty || overlayEditor?.hasUnrecordedMovement == true)
     }
 
     var canRedo: Bool {
-        !commandsSuppressed && !redoSteps.isEmpty
+        !commandsSuppressed && pageRevert == nil && !redoSteps.isEmpty
     }
 
     /// Appends immediately, so Undo is available before the board's disk debounce runs.
@@ -356,12 +403,13 @@ final class EditDeskUndoStack {
         record(action, .scene(edit), announcing: text)
     }
 
+    /// `before`: the display's configuration when the automation page opened; only its automation settings go back.
     func recordAutomationEdit(restoring before: ScreenConfiguration, on screen: Screen) {
-        append(Step(id: UUID(), action: .editAutomation, change: .displays([Display(
-            fingerprint: screen.displayFingerprint, name: screen.name, configuration: before, overlay: nil,
-            shown: manager.getConfiguration(for: screen)?.activeWallpaper,
-            switchSerial: manager.automaticSwitchMark(for: screen.displayFingerprint)?.serial
-        )])))
+        guard let after = manager.getConfiguration(for: screen) else { return }
+        append(Step(id: UUID(), action: .editAutomation, change: .automation(AutomationEdit(
+            fingerprint: screen.displayFingerprint, name: screen.name,
+            settings: AutomationSettings(before), expected: AutomationSettings(after)
+        ))))
     }
 
     private func record(_ action: Action, _ change: Change, announcing text: String) {
@@ -466,6 +514,8 @@ final class EditDeskUndoStack {
             await restore(edit)
         case let .scene(edit):
             await restore(edit)
+        case let .automation(edit):
+            restore(edit)
         }
         if let change = ran.inverse {
             let inverse = Step(id: UUID(), action: step.action, change: change)
@@ -656,6 +706,28 @@ final class EditDeskUndoStack {
             switchSerial: manager.automaticSwitchMark(for: edit.fingerprint)?.serial, flush: edit.flush
         )
         return Ran(inverse: .scene(inverse), restored: [screen.name])
+    }
+
+    private func restore(_ edit: AutomationEdit) -> Ran {
+        guard let screen = connectedScreen(edit.fingerprint) else {
+            return Ran(skipped: [.init(name: edit.name, reason: .disconnected)])
+        }
+        guard let configuration = manager.getConfiguration(for: screen), AutomationSettings(configuration) == edit.expected else {
+            return Ran(skipped: [.init(name: screen.name, reason: .changedAfterward)])
+        }
+        let settings = edit.settings
+        manager.updateWallpaperAutomation(
+            queue: settings.queue, slots: settings.slots, fallback: settings.fallback, mode: settings.mode,
+            rotationMinutes: settings.rotationMinutes, autoAdvance: settings.autoAdvance, loops: settings.loops,
+            alignsToClock: settings.alignsToClock, shuffle: settings.shuffle,
+            libraryShuffleRotationMinutes: settings.libraryShuffleRotationMinutes,
+            libraryShuffleExcludedIDs: settings.libraryShuffleExcludedIDs, previewedEntryID: nil, for: screen
+        )
+        let inverse = AutomationEdit(
+            fingerprint: edit.fingerprint, name: screen.name, settings: AutomationSettings(configuration),
+            expected: AutomationSettings(manager.getConfiguration(for: screen) ?? configuration)
+        )
+        return Ran(inverse: .automation(inverse), restored: [screen.name])
     }
 
     private func activeScene(on screen: Screen) -> SceneDescriptor? {

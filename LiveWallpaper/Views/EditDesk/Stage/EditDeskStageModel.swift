@@ -324,8 +324,8 @@ final class EditDeskStageModel {
     /// Only the wallpaper grid reports this; other library pages do not hand scrolls to the stage.
     @ObservationIgnored weak var gridScrollTracker: LibraryScrollTracker?
     var gridAtTop: Bool { gridScrollTracker != nil && gridScrollOffset <= 0.5 }
-    /// Height of the display banner above the grid's first row inside its scroll view;
-    /// the stage lands its cards that much lower.
+    /// What the library stacks above the grid's first row inside its scroll view: the expanded filter
+    /// panel and the display banner. The stage lands its cards that much lower.
     var gridContentInset: CGFloat = 0
     /// How far the mounted grid is scrolled from its top, in points. Not observed: it changes on every
     /// scroll frame, and the stage reads it only as it starts to leave the library.
