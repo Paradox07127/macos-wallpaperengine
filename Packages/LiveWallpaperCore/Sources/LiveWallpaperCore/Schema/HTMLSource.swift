@@ -69,7 +69,7 @@ public enum HTMLSource: Codable, Equatable, Sendable {
         guard let host = url.host?.lowercased() else { return nil }
 
         if host == "youtu.be" {
-            let id = url.lastPathComponent
+            let id = url.path.split(separator: "/").first.map(String.init) ?? ""
             return isPlausibleVideoID(id) ? id : nil
         }
 

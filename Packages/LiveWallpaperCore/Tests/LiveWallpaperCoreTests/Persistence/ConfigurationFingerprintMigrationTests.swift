@@ -179,6 +179,19 @@ struct ConfigurationFingerprintMigrationTests {
         #expect(store.loadAll().allSatisfy { $0.displayFingerprint == "13929:15830:0" })
     }
 
+    @Test("Two legacy rows sharing the preferred screen ID are a tie and stay unmigrated")
+    func refusesTiedScreenIDMatches() {
+        let store = WallpaperConfigurationStore(
+            persistence: DuplicateTolerantConfigPersistence([
+                makeVideoConfig(screenID: 5, fingerprint: "13929:15830:0"),
+                makeVideoConfig(screenID: 5, fingerprint: "13929:15830:0"),
+            ])
+        )
+
+        #expect(store.migrateFingerprint(from: "13929:15830:0", to: "uuid:PANEL-A", preferring: 5) == false)
+        #expect(store.loadAll().allSatisfy { $0.displayFingerprint == "13929:15830:0" })
+    }
+
     @Test("Migration is a no-op when the display has nothing stored")
     func migrationWithoutStoredConfigIsANoOp() {
         let store = WallpaperConfigurationStore(persistence: InMemoryConfigPersistence())

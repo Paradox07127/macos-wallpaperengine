@@ -240,7 +240,9 @@ public struct ScreenConfiguration: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         screenID = try c.decode(UInt32.self, forKey: .screenID)
-        playbackSpeed = try c.decodeIfPresent(Double.self, forKey: .playbackSpeed) ?? 1.0
+        playbackSpeed = try DisplayPlaybackDefaults.clampedPlaybackSpeed(
+            c.decodeIfPresent(Double.self, forKey: .playbackSpeed) ?? 1.0
+        )
         fitMode = try c.decodeIfPresent(VideoFitMode.self, forKey: .fitMode) ?? .aspectFill
         sceneSpanGroupID = try c.decodeIfPresent(UUID.self, forKey: .sceneSpanGroupID)
         videoDisplayMode = try c.decodeIfPresent(VideoDisplayMode.self, forKey: .videoDisplayMode) ?? .perDisplay

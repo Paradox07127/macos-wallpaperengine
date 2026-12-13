@@ -2,20 +2,19 @@ import Foundation
 
 /// Mirrors `Logger` output into a rotated file at `~/Library/Logs/LiveWallpaper/runtime.log`.
 /// Only notice+ is admitted, so `notice` means "shows up in a user's bug report".
-/// `@unchecked Sendable`: `lock` guards `writeHandle`, `cachedSize` and the formatter; `fileURL` is only set in init.
+/// `@unchecked Sendable`: `lock` guards `writeHandle`, `cachedSize` and the formatter; everything else is `let`.
 public final class LogFileSink: @unchecked Sendable {
     public static let shared = LogFileSink()
 
     /// `nil` only if the Logs directory could not be created. Under the
     /// app sandbox this resolves to the container — see `tailCommandHint`.
-    public private(set) var fileURL: URL?
+    public let fileURL: URL?
 
     /// Pasteable `tail -f` line with the resolved container path so sandbox
     /// redirection isn't a surprise. `nil` when no log file is available.
     public var tailCommandHint: String? {
         guard let url = fileURL else { return nil }
-        let quoted = url.path.contains(" ") ? "\"\(url.path)\"" : url.path
-        return "tail -f \(quoted)"
+        return "tail -f '\(url.path.replacingOccurrences(of: "'", with: #"'\''"#))'"
     }
 
     private let lock = NSLock()
@@ -92,8 +91,12 @@ public final class LogFileSink: @unchecked Sendable {
     private func appendUnlocked(_ entry: String, to url: URL) {
         guard let data = entry.data(using: .utf8) else { return }
         guard let handle = openWriteHandleUnlocked(url) else {
-            try? data.write(to: url, options: .atomic)
-            cachedSize = UInt64(data.count)
+            // Only a missing log is recreated; an existing one we can't open keeps its history.
+            if !FileManager.default.fileExists(atPath: url.path),
+               FileManager.default.createFile(atPath: url.path, contents: data,
+                                              attributes: [.posixPermissions: NSNumber(value: Int16(0o600))]) {
+                cachedSize = UInt64(data.count)
+            }
             return
         }
         do {
@@ -108,7 +111,11 @@ public final class LogFileSink: @unchecked Sendable {
     private func openWriteHandleUnlocked(_ url: URL) -> FileHandle? {
         if let handle = writeHandle { return handle }
         guard let handle = try? FileHandle(forWritingTo: url) else { return nil }
-        _ = try? handle.seekToEnd()
+        // A handle left at offset 0 would overwrite the oldest entries.
+        guard (try? handle.seekToEnd()) != nil else {
+            try? handle.close()
+            return nil
+        }
         writeHandle = handle
         return handle
     }
@@ -131,14 +138,12 @@ public final class LogFileSink: @unchecked Sendable {
             try? fm.moveItem(at: src, to: dst)
         }
         let firstRotated = url.deletingPathExtension().appendingPathExtension("1.log")
-        try? fm.moveItem(at: url, to: firstRotated)
+        // Until the active log is moved aside it stays the only copy: keep appending and retry next time.
+        guard (try? fm.moveItem(at: url, to: firstRotated)) != nil else { return }
         // moveItem keeps the source's mode — re-tighten in case the current
         // log predates the 0600 policy.
         try? fm.setAttributes([.posixPermissions: NSNumber(value: Int16(0o600))], ofItemAtPath: firstRotated.path)
-        try? Data().write(to: url, options: .atomic)
-        // `.atomic` writes via temp file + rename, landing on umask permissions —
-        // reapply 0600 so a rotated file isn't laxer than the original.
-        try? fm.setAttributes([.posixPermissions: NSNumber(value: Int16(0o600))], ofItemAtPath: url.path)
+        fm.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: NSNumber(value: Int16(0o600))])
         cachedSize = 0
     }
 

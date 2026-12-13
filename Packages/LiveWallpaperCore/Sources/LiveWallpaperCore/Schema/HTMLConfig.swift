@@ -66,8 +66,6 @@ public struct HTMLConfig: Codable, Equatable, Sendable {
 
     public static let `default` = HTMLConfig()
 
-    public static let minAudioVolume: Double = 0
-    public static let maxAudioVolume: Double = 1
     /// Scale clamp: <0.1 is invisible; >3 clips heavily.
     public static let minTransformScale: Double = 0.1
     public static let maxTransformScale: Double = 3.0

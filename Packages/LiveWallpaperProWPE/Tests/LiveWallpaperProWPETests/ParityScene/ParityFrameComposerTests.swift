@@ -57,6 +57,33 @@ struct ParityFrameComposerTests {
         }
     }
 
+    @Test func postBackbufferMayOnlyOmitTheInitialClear() throws {
+        let scene = WPEParitySceneFrameBuilder.build(ParitySceneFixtures.scene([ParitySceneFixtures.layer()]))
+        let post = WPEParityPostProcessBuilder.build(bloomConfig())
+        func replacingBackbuffer(_ change: (WPELogicalResource) -> WPELogicalResource) -> WPEParityPostProcessFrame {
+            let resources = post.resources.map { $0.id == "backbuffer" ? change($0) : $0 }
+            return WPEParityPostProcessFrame(resources: resources, operations: post.operations, draws: post.draws)
+        }
+        let merged = try WPEParityFrameComposer.merge(scene, post)
+        #expect(merged.resources.first { $0.id == "backbuffer" } == scene.resources.first { $0.id == "backbuffer" })
+        let conflicts = [
+            replacingBackbuffer { WPELogicalResource(id: $0.id, width: $0.width, height: $0.height, format: $0.format,
+                                                     mipCount: 2, lifetime: $0.lifetime) },
+            replacingBackbuffer { WPELogicalResource(id: $0.id, width: $0.width, height: $0.height, format: $0.format,
+                                                     sampleCount: 4, lifetime: $0.lifetime) },
+            replacingBackbuffer { WPELogicalResource(id: $0.id, width: $0.width, height: $0.height, format: $0.format,
+                                                     lifetime: .frameTransient) },
+            replacingBackbuffer { WPELogicalResource(id: $0.id, width: $0.width, height: $0.height, format: $0.format,
+                                                     lifetime: $0.lifetime,
+                                                     initialClear: WPEClearColor(red: 1, green: 0, blue: 1, alpha: 1)) },
+        ]
+        for conflicting in conflicts {
+            #expect(throws: WPEParityFrameCompositionError.conflictingResource("backbuffer")) {
+                try WPEParityFrameComposer.merge(scene, conflicting)
+            }
+        }
+    }
+
     @Test func mismatchedBackbufferAndSamplesThrow() {
         let scene = ParitySceneFixtures.scene([ParitySceneFixtures.layer()])
         #expect(throws: WPEParityFrameCompositionError.backbufferMismatch(scene: "1920x1080 rgba8unorm",

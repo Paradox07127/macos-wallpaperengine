@@ -81,8 +81,9 @@ public final class WallpaperConfigurationStore {
         guard !all.contains(where: { $0.displayFingerprint == current }) else { return false }
 
         let candidates = all.indices.filter { all[$0].displayFingerprint == legacy }
-        guard let index = candidates.first(where: { all[$0].screenID == screenID })
-            ?? (candidates.count == 1 ? candidates.first : nil)
+        let screenMatches = candidates.filter { all[$0].screenID == screenID }
+        guard let index = screenMatches.isEmpty && candidates.count == 1 ? candidates.first
+            : screenMatches.count == 1 ? screenMatches.first : nil
         else { return false }
 
         all[index].displayFingerprint = current

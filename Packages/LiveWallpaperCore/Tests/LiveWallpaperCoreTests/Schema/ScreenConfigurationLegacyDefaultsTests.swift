@@ -39,6 +39,17 @@ struct ScreenConfigurationLegacyDefaultsTests {
         #expect(decodedVideo.frameRateLimit == .matchDisplay)
     }
 
+    @Test("A stored playback speed outside the supported range decodes clamped", arguments: [
+        (0.0, 0.25), (-3.0, 0.25), (9.0, 4.0), (1.5, 1.5),
+    ])
+    func storedPlaybackSpeedIsClamped(stored: Double, expected: Double) throws {
+        let configuration = ScreenConfiguration(screenID: 4, wallpaper: .video(bookmarkData: Data([1])))
+        var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(configuration)) as? [String: Any])
+        object["playbackSpeed"] = stored
+        let decoded = try JSONDecoder().decode(ScreenConfiguration.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(decoded.playbackSpeed == expected)
+    }
+
     @Test("Library shuffle exclusions round-trip and an empty list writes no key")
     func libraryShuffleExclusionsRoundTrip() throws {
         var configuration = ScreenConfiguration(screenID: 4, wallpaper: .video(bookmarkData: Data([1])))

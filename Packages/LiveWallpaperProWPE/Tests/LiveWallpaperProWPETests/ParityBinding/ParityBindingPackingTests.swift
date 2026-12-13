@@ -217,7 +217,8 @@ final class ParityBindingPackingTests: XCTestCase {
         XCTAssertThrowsError(try four.write(.vector([1, 2, 3, 4]), to: "v"))
     }
 
-    func testDirectWriterMatchesThePackerBytesAndErrors() throws {
+    /// Every case runs through the packer and through the direct writer at an odd, prefilled base.
+    func testWriterProducesExactBytesAndErrorsAtAnyAlignment() throws {
         let variables = [
             variable("f"), variable("i", offset: 4, type: .int), variable("u", offset: 8, type: .uint),
             variable("b", offset: 12, type: .bool),
@@ -233,39 +234,83 @@ final class ParityBindingPackingTests: XCTestCase {
         let matrix23 = WPECBufferValue.matrix(WPEFloatMatrix(columns: [[1, 2], [3, 4], [5, 6]]))
         let matrix33 = WPECBufferValue.matrix(WPEFloatMatrix(columns: [SIMD3<Float>(1, 2, 3), SIMD3(4, 5, 6),
                                                                        SIMD3(7, 8, 9)]))
-        let values: [WPECBufferValue] = [
-            .float(-2.5), .int(.min), .uint(.max), .bool(true), .vector([1, 2, 3]), .vector([1, 2]),
-            .intVector([-1, 7]), .uintVector([.max, 1, 2, 3]), matrix23, matrix33,
-            .matrix(WPEFloatMatrix(columns: [[1, 2], [3], [4, 5]])),
-            .array([.vector([1, 2, 3]), .vector([4, 5, 6])]), .array([.vector([1, 2, 3])]),
-            .array([.vector([1, 2, 3]), .vector([4, 5, 6]), .vector([7, 8, 9])]), .array([.vector([1, 2, 3]), .float(1)]),
-            .array([matrix33, matrix33]), .array([.array([.float(1)])]),
+        let jagged = WPECBufferValue.matrix(WPEFloatMatrix(columns: [[1, 2], [3], [4, 5]]))
+        let v123 = WPECBufferValue.vector([1, 2, 3])
+        let v456 = WPECBufferValue.vector([4, 5, 6])
+        func f(_ value: Float) -> UInt32 { value.bitPattern }
+        let rowMajor33: [Int: UInt32] = [0: f(1), 4: f(4), 8: f(7), 16: f(2), 20: f(5), 24: f(8),
+                                         32: f(3), 36: f(6), 40: f(9)]
+        let successes: [(String, WPECBufferValue, [Int: UInt32])] = [
+            ("f", .float(-2.5), [0: f(-2.5)]),
+            ("i", .int(.min), [4: 0x8000_0000]),
+            ("u", .uint(.max), [8: 0xFFFF_FFFF]),
+            ("b", .bool(true), [12: 1]),
+            ("v3", v123, [16: f(1), 20: f(2), 24: f(3)]),
+            ("i2", .intVector([-1, 7]), [32: 0xFFFF_FFFF, 36: 7]),
+            ("u4", .uintVector([.max, 1, 2, 3]), [48: 0xFFFF_FFFF, 52: 1, 56: 2, 60: 3]),
+            ("columns", matrix23, [64: f(1), 68: f(2), 80: f(3), 84: f(4), 96: f(5), 100: f(6)]),
+            ("rows", matrix23, [112: f(1), 116: f(3), 120: f(5), 128: f(2), 132: f(4), 136: f(6)]),
+            ("array", .array([v123, v456]), [144: f(1), 148: f(2), 152: f(3), 160: f(4), 164: f(5), 168: f(6)]),
+            ("array", .array([v123]), [144: f(1), 148: f(2), 152: f(3)]),
+            ("matrices", .array([matrix33, matrix33]),
+             rowMajor33.reduce(into: [:]) { words, entry in
+                 words[176 + entry.key] = entry.value
+                 words[224 + entry.key] = entry.value
+             }),
         ]
-        func outcome(_ body: () throws -> Void) -> WPEParityBindingError? {
+        let failures: [(String, WPECBufferValue, WPEParityBindingError)] = [
+            ("f", .int(1), .typeMismatch("f")),
+            ("f", .vector([1, 2]), .shapeMismatch("f")),
+            ("f", .array([.float(1)]), .shapeMismatch("f")),
+            ("i", .uint(1), .typeMismatch("i")),
+            ("b", .float(1), .typeMismatch("b")),
+            ("v3", .vector([1, 2]), .shapeMismatch("v3")),
+            ("v3", .float(1), .shapeMismatch("v3")),
+            ("i2", .vector([1, 2]), .typeMismatch("i2")),
+            ("u4", .intVector([1, 2, 3, 4]), .typeMismatch("u4")),
+            ("columns", matrix33, .shapeMismatch("columns")),
+            ("columns", .vector([1, 2, 3]), .shapeMismatch("columns")),
+            ("rows", jagged, .shapeMismatch("rows")),
+            ("array", v123, .shapeMismatch("array")),
+            ("array", .array([v123, v456, v123]), .shapeMismatch("array")),
+            ("array", .array([v123, .float(1)]), .shapeMismatch("array")),
+            ("array", .array([v123, .vector([1, 2])]), .shapeMismatch("array")),
+            ("array", .array([.array([.float(1)])]), .shapeMismatch("array")),
+            ("matrices", .array([matrix33, matrix23]), .shapeMismatch("matrices")),
+        ]
+        let fill: UInt8 = 0xA5
+        func expectedBytes(_ words: [Int: UInt32], over background: UInt8) -> [UInt8] {
+            var bytes = [UInt8](repeating: background, count: layout.size)
+            for (offset, word) in words {
+                for byte in 0 ..< 4 {
+                    bytes[offset + byte] = UInt8(truncatingIfNeeded: word >> (byte * 8))
+                }
+            }
+            return bytes
+        }
+        func check(_ name: String, _ value: WPECBufferValue, words: [Int: UInt32], error expected: WPEParityBindingError?) throws {
+            let variable = try XCTUnwrap(layout[name])
+            var packer = WPECBufferPacker(layout: layout)
+            var direct = [UInt8](repeating: fill, count: layout.size + 1)
+            var packError: WPEParityBindingError?
+            var directError: WPEParityBindingError?
+            do { try packer.write(value, to: name) } catch { packError = error as? WPEParityBindingError }
             do {
-                try body()
-                return nil
+                try direct.withUnsafeMutableBytes { try WPECBufferWriter.write(value, to: variable, at: $0.baseAddress! + 1) }
             } catch {
-                return error as? WPEParityBindingError
+                directError = error as? WPEParityBindingError
             }
+            XCTAssertEqual(packError, expected, "\(name) \(value)")
+            XCTAssertEqual(directError, expected, "\(name) \(value)")
+            XCTAssertEqual(packer.bytes, expectedBytes(words, over: 0), "\(name) \(value)")
+            XCTAssertEqual(Array(direct.dropFirst()), expectedBytes(words, over: fill), "\(name) \(value)")
         }
-        var matched = 0
-        for variable in variables {
-            for value in values {
-                var packer = WPECBufferPacker(layout: layout)
-                var direct = [UInt8](repeating: 0, count: layout.size)
-                let packed = outcome { try packer.write(value, to: variable.name) }
-                let written = outcome {
-                    try direct.withUnsafeMutableBytes { try WPECBufferWriter.write(value, to: variable, at: $0.baseAddress!) }
-                }
-                XCTAssertEqual(written, packed, "\(variable.name) \(value)")
-                if packed == nil {
-                    XCTAssertEqual(direct, packer.bytes, "\(variable.name) \(value)")
-                    matched += 1
-                }
-            }
+        for (name, value, words) in successes {
+            try check(name, value, words: words, error: nil)
         }
-        XCTAssertEqual(matched, variables.count + 1)
+        for (name, value, expected) in failures {
+            try check(name, value, words: [:], error: expected)
+        }
     }
 
     func testInvalidReflectedLayoutsAreRejected() throws {
