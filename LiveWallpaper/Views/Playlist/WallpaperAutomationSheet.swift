@@ -508,6 +508,7 @@ struct WallpaperAutomationSheet: View {
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
             .help(backLabel)
+            .keyboardShortcut(.cancelAction)
             breadcrumbChevron
             if let picking {
                 Button {
