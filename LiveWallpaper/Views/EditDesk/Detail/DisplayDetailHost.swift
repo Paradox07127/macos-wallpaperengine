@@ -42,9 +42,7 @@ struct DisplayDetailHost: View {
     /// The side the shown display's preview enters from, set as each switch is requested.
     @State private var switchEdge: HorizontalEdge = .trailing
     @AppStorage("loomscreen.editDesk.inspectorWidth", store: .appScoped()) private var inspectorWidth = Double(DesignTokens.Inspector.defaultWidth)
-    @AppStorage("loomscreen.editDesk.inspectorVisible", store: .appScoped()) private var inspectorVisible = true
-    /// The overlay inspector opens and closes with its selection, so it has its own value: sharing the one
-    /// above would hide the wallpaper inspector on every display after one visit to the overlays.
+    @AppStorage("loomscreen.editDesk.wallpaperOptionsPanel", store: .appScoped()) private var optionsPanel = WallpaperOptionsPanelMode.small
     @State private var overlayInspectorVisible = false
     @AppStorage("loomscreen.editDesk.layersVisible", store: .appScoped()) private var layersVisible = true
     @State private var liveInspectorWidth: Double?
@@ -177,8 +175,7 @@ struct DisplayDetailHost: View {
             wallpaperStatus: { wallpaperStatus(for: screen, preview: preview) },
             screen: screen, webTransform: webTransform(for: screen),
             switchEdge: switchEdge,
-            inspectorVisible: sectionInspectorVisible,
-            inspectorWidth: shownInspectorWidth, liveInspectorWidth: $liveInspectorWidth,
+            optionsPanel: $optionsPanel,
             automation: automation(for: screen)
         )
         .dropDestination(for: URL.self) { urls, _ in
@@ -244,10 +241,6 @@ struct DisplayDetailHost: View {
             router.libraryTarget = displayID
             router.select(.library)
         }
-    }
-
-    private var sectionInspectorVisible: Binding<Bool> {
-        section == .overlay ? $overlayInspectorVisible : $inspectorVisible
     }
 
     private var shownInspectorWidth: Binding<Double> {
@@ -593,7 +586,8 @@ struct DisplayDetailHost: View {
             inspectorPanelWidth: width,
             isColorExpanded: $isColorExpanded,
             showsResetDisplaySettings: screenManager.displaySettingsDifferFromDefaults(for: screen),
-            onResetDisplaySettings: { requestResetDisplaySettings(for: screen) }
+            onResetDisplaySettings: { requestResetDisplaySettings(for: screen) },
+            twoColumnSceneSettings: optionsPanel == .large
         )
     }
 

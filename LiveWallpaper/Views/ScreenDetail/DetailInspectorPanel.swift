@@ -11,7 +11,10 @@ struct DetailInspectorPanel: View {
     @Binding var isColorExpanded: Bool
     let showsResetDisplaySettings: Bool
     let onResetDisplaySettings: () -> Void
+    var twoColumnSceneSettings = false
     #if !LITE_BUILD
+    @State private var sceneQuery = ""
+    @State private var sceneSectionTags: [SceneSettingsSectionTag] = []
     @State private var wpeProjectCustomSettingsSchema: WallpaperEngineProjectPropertySchema?
     @State private var wpeSceneCustomSettingsSchema: WallpaperEngineProjectPropertySchema?
     /// A nil schema means "loading" until the read finishes, and "this scene has
@@ -28,7 +31,8 @@ struct DetailInspectorPanel: View {
         inspectorPanelWidth: CGFloat,
         isColorExpanded: Binding<Bool>,
         showsResetDisplaySettings: Bool,
-        onResetDisplaySettings: @escaping () -> Void
+        onResetDisplaySettings: @escaping () -> Void,
+        twoColumnSceneSettings: Bool = false
     ) {
         self.screen = screen
         _draft = draft
@@ -38,6 +42,7 @@ struct DetailInspectorPanel: View {
         _isColorExpanded = isColorExpanded
         self.showsResetDisplaySettings = showsResetDisplaySettings
         self.onResetDisplaySettings = onResetDisplaySettings
+        self.twoColumnSceneSettings = twoColumnSceneSettings
         // A memoized answer renders on the panel's first frame instead of behind the loading placeholder.
         let current = draft.wrappedValue
         if current.selectedWallpaperType == .scene,
@@ -50,6 +55,32 @@ struct DetailInspectorPanel: View {
     #endif
 
     var body: some View {
+        ScrollViewReader { proxy in
+            VStack(spacing: 0) {
+                #if !LITE_BUILD
+                if sceneSettingsSchema != nil {
+                    sceneSearchHeader(proxy)
+                }
+                #endif
+                settingsScroll
+            }
+        }
+        .frame(width: inspectorPanelWidth)
+        .fixedSize(horizontal: true, vertical: false)
+        .clipped()
+        .accessibilityLabel(Text("Wallpaper Properties"))
+        #if !LITE_BUILD
+        .onPreferenceChange(SceneSettingsSectionTagsKey.self) { sceneSectionTags = $0 }
+        .task(id: wpeProjectCustomSettingsLoadKey) {
+            await loadWPEProjectCustomSettingsSchema()
+        }
+        .task(id: wpeSceneCustomSettingsLoadKey) {
+            await loadWPESceneCustomSettingsSchema()
+        }
+        #endif
+    }
+
+    private var settingsScroll: some View {
         ScrollView {
             VStack(spacing: DesignTokens.Spacing.md) {
                 if draft.selectedWallpaperType == .video {
@@ -89,12 +120,13 @@ struct DetailInspectorPanel: View {
                 #if !LITE_BUILD
                 if draft.selectedWallpaperType == .scene, draft.sceneDescriptor != nil {
                     displayGroup
-                    if let schema = wpeSceneCustomSettingsSchema,
-                       schema.properties.contains(where: WPESceneCustomSettingsCard.isSceneSettingCandidate) {
+                    if let schema = sceneSettingsSchema {
                         WPESceneCustomSettingsCard(
                             screen: screen,
                             schema: schema,
-                            descriptor: sceneDescriptorBinding
+                            descriptor: sceneDescriptorBinding,
+                            query: sceneQuery,
+                            twoColumns: twoColumnSceneSettings
                         )
                     } else if let failure = wpeSceneSettingsFailure {
                         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
@@ -122,21 +154,36 @@ struct DetailInspectorPanel: View {
             .padding(.horizontal, DesignTokens.Inspector.horizontalPadding(for: inspectorPanelWidth))
             .padding(.vertical, DesignTokens.Spacing.md)
         }
-        .frame(width: inspectorPanelWidth)
-        .fixedSize(horizontal: true, vertical: false)
-        .clipped()
-        .accessibilityLabel(Text("Wallpaper Properties"))
-        #if !LITE_BUILD
-        .task(id: wpeProjectCustomSettingsLoadKey) {
-            await loadWPEProjectCustomSettingsSchema()
-        }
-        .task(id: wpeSceneCustomSettingsLoadKey) {
-            await loadWPESceneCustomSettingsSchema()
-        }
-        #endif
     }
 
     #if !LITE_BUILD
+    private var sceneSettingsSchema: WallpaperEngineProjectPropertySchema? {
+        guard draft.selectedWallpaperType == .scene, draft.sceneDescriptor != nil,
+              let schema = wpeSceneCustomSettingsSchema,
+              schema.properties.contains(where: WPESceneCustomSettingsCard.isSceneSettingCandidate) else { return nil }
+        return schema
+    }
+
+    private func sceneSearchHeader(_ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            LibrarySearchField(text: $sceneQuery, prompt: "Search for a setting", minWidth: 0, idealWidth: inspectorPanelWidth, maxWidth: .infinity)
+            if !sceneSectionTags.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: DesignTokens.Spacing.xs) {
+                        ForEach(sceneSectionTags) { tag in
+                            FilterChip(title: Text(verbatim: tag.title), isSelected: false) {
+                                tag.reveal()
+                                proxy.scrollTo(tag.rowID, anchor: .top)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, DesignTokens.Inspector.horizontalPadding(for: inspectorPanelWidth))
+        .padding(.top, DesignTokens.Spacing.md)
+    }
+
     private var sceneDescriptorBinding: Binding<SceneDescriptor> {
         Binding(
             get: {

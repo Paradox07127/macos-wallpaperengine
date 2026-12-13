@@ -4,6 +4,7 @@ import SwiftUI
 
 enum DetailPreviewSpace {
     static let name = "display-detail-window"
+    static let hero = "display-detail-hero"
 }
 
 struct DetailPreviewFrameKey: PreferenceKey {
@@ -90,15 +91,14 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
     var webTransform: DetailWebTransform?
     /// The side the shown display's preview slides in from when another display is switched to.
     var switchEdge: HorizontalEdge = .trailing
-    @Binding var inspectorVisible: Bool
-    @Binding var inspectorWidth: Double
-    @Binding var liveInspectorWidth: Double?
+    @Binding var optionsPanel: WallpaperOptionsPanelMode
     /// The page shown over the workspace, top bar included; nil while none is.
     var automation: DetailAutomation?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var chromeVisible = false
     @State private var automationEntered = false
+    @State private var heroHUDTop: CGFloat?
     @Namespace private var segments
 
     var body: some View {
@@ -153,22 +153,18 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
             }
             .opacity(heroVisible ? 1 : 0)
         } else {
-            InspectorSplit(
-                isMounted: !isEmpty, isVisible: inspectorVisible && !isEmpty,
-                animationTrigger: inspectorVisible, reduceMotion: reduceMotion,
-                storedWidth: $inspectorWidth, liveWidth: $liveInspectorWidth,
-                mainFloor: 460,
-                onClose: { inspectorVisible = false },
-                main: { wallpaperPreview }, inspector: { width in
-                    inspector(width)
-                        .pageGuideTarget(.inspector)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .overlay(alignment: .leading) { Divider() }
-                        .contentColumnBackground()
-                        .opacity(chromeVisible ? 1 : 0)
-                        .offset(x: reduceMotion ? 0 : (automationEntered ? width : (chromeVisible ? 0 : 16)))
-                }
-            )
+            wallpaperPreview
+        }
+    }
+
+    @ViewBuilder
+    private func optionsOverlay(bottomLimit: CGFloat?) -> some View {
+        if !isEmpty {
+            WallpaperOptionsPanel(mode: $optionsPanel, bottomLimit: bottomLimit) { width in
+                inspector(width)
+                    .pageGuideTarget(.inspector)
+            }
+            .opacity(chromeVisible ? 1 : 0)
         }
     }
 
@@ -179,6 +175,7 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                     if preview.showsAttempt {
                         wallpaperStatus()
                             .background(previewMeasurement)
+                            .overlay { optionsOverlay(bottomLimit: nil) }
                     } else {
                         VStack(spacing: 0) {
                             wallpaperStatus()
@@ -205,8 +202,11 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                             displayBar(screen)
                                                 .frame(width: box.width)
                                         }
-                                        DetailHero(status: hero, image: heroImage, size: box.size, hud: hud,
-                                                   playback: actions.playback, webTransform: webTransform)
+                                        DetailHero(status: hero, image: heroImage, size: box.size, hud: {
+                                            hud().onGeometryChange(for: CGFloat.self,
+                                                                   of: { $0.frame(in: .named(DetailPreviewSpace.hero)).minY },
+                                                                   action: { heroHUDTop = $0 })
+                                        }, playback: actions.playback, webTransform: webTransform)
                                             .background(previewMeasurement)
                                             .overlay(alignment: .topTrailing) {
                                                 GlassIconButton("arrow.clockwise", action: actions.recapture)
@@ -216,6 +216,8 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                             }
                                     }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .coordinateSpace(name: DetailPreviewSpace.hero)
+                                    .overlay { optionsOverlay(bottomLimit: heroHUDTop) }
                                 }
                             }
                         }

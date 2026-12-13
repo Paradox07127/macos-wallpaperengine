@@ -8,6 +8,8 @@ struct WPESceneCustomSettingsCard: View {
     var schema: WallpaperEngineProjectPropertySchema
     @Binding var descriptor: SceneDescriptor
     var attemptID: UUID?
+    var query = ""
+    var twoColumns = false
 
     @Environment(ScreenManager.self) private var screenManager
     /// nil = no undo stack in the environment; edits are not recorded.
@@ -20,7 +22,8 @@ struct WPESceneCustomSettingsCard: View {
     var body: some View {
         VStack(spacing: 0) {
             if let owner {
-                SceneSettingsCardContent(owner: owner, translator: translator, isExpanded: $isExpanded)
+                SceneSettingsCardContent(owner: owner, translator: translator, isExpanded: $isExpanded,
+                                         query: query, twoColumns: twoColumns)
             }
         }
         .onAppear {
@@ -199,6 +202,8 @@ struct SceneSettingsCardContent: View {
     let owner: SceneSettingsOwner
     let translator: WPEPropertyLabelTranslator
     @Binding var isExpanded: Bool
+    var query = ""
+    var twoColumns = false
 
     var body: some View {
         GroupBox {
@@ -212,13 +217,33 @@ struct SceneSettingsCardContent: View {
                 content: {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                         presetWell
-                        SceneSettingsRows(owner: owner, translator: translator)
+                        SceneSettingsRows(owner: owner, translator: translator, query: query, twoColumns: twoColumns)
                     }
                 }
             )
         }
         .groupBoxStyle(ContainerGroupBoxStyle())
         .wpePropertyLabelTranslation(translator)
+        .preference(key: SceneSettingsSectionTagsKey.self, value: sectionTags)
+    }
+
+    private var sectionTags: [SceneSettingsSectionTag] {
+        guard let sections = owner.editor.presentation?.sections, !sections.isEmpty,
+              sections.map(\.id) != [WPEProjectSettingsPresentation.ungroupedSectionID] else { return [] }
+        let editor = owner.editor
+        let expand = $isExpanded
+        return sections.map { section in
+            let id = section.id
+            return SceneSettingsSectionTag(
+                rowID: WPEProjectSettingsPresentation.SettingsRow.sectionHeader(section).id,
+                title: translator.displayText(for: section.title)
+            ) {
+                expand.wrappedValue = true
+                if !editor.expandedSections.contains(id) {
+                    editor.toggleSection(id)
+                }
+            }
+        }
     }
 
     var presetWell: some View {
@@ -254,18 +279,55 @@ struct SceneSettingsCardContent: View {
     }
 }
 
+struct SceneSettingsSectionTag: Identifiable, Equatable, Sendable {
+    let rowID: String
+    let title: String
+    let reveal: @MainActor @Sendable () -> Void
+
+    var id: String { rowID }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.rowID == rhs.rowID && lhs.title == rhs.title
+    }
+}
+
+struct SceneSettingsSectionTagsKey: PreferenceKey {
+    static let defaultValue: [SceneSettingsSectionTag] = []
+    static func reduce(value: inout [SceneSettingsSectionTag], nextValue: () -> [SceneSettingsSectionTag]) {
+        value += nextValue()
+    }
+}
+
 struct SceneSettingsRows: View {
     private typealias ValueLogic = PropertyValueLogic
     let owner: SceneSettingsOwner
     let translator: WPEPropertyLabelTranslator
     var isConsole = false
+    var query = ""
+    var twoColumns = false
     private var editor: WPESceneCustomSettingsCard.Editor {
         owner.editor
     }
 
     var body: some View {
         if let presentation = editor.presentation {
-            settingsList(rows: editor.rows, values: presentation.values)
+            let rows = query.isEmpty
+                ? editor.rows
+                : Self.rows(of: presentation, matching: query, displayName: translator.displayText(for:))
+            settingsList(rows: rows, values: presentation.values)
+        }
+    }
+
+    static func rows(
+        of presentation: WPEProjectSettingsPresentation,
+        matching query: String,
+        displayName: (String) -> String
+    ) -> [WPEProjectSettingsPresentation.SettingsRow] {
+        let showsHeaders = presentation.sections.map(\.id) != [WPEProjectSettingsPresentation.ungroupedSectionID]
+        return presentation.sections.flatMap { section -> [WPEProjectSettingsPresentation.SettingsRow] in
+            let matches = section.properties.filter { displayName($0.displayText).localizedStandardContains(query) }
+            guard !matches.isEmpty else { return [] }
+            return (showsHeaders ? [.sectionHeader(section)] : []) + matches.map { .property($0) }
         }
     }
 
@@ -281,13 +343,38 @@ struct SceneSettingsRows: View {
         }
 
         return LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                settingRowView(
-                    for: row,
-                    values: values,
-                    showsDivider: index < rows.count - 1,
-                    showsSectionAffiliation: showsSectionAffiliation
-                )
+            if twoColumns {
+                let runs = rows.reduce(into: [[WPEProjectSettingsPresentation.SettingsRow]]()) { runs, row in
+                    if case .property = row, case .property? = runs.last?.last {
+                        runs[runs.count - 1].append(row)
+                    } else {
+                        runs.append([row])
+                    }
+                }
+                ForEach(runs, id: \.[0].id) { run in
+                    if case .sectionHeader = run[0] {
+                        settingRowView(for: run[0], values: values, showsDivider: true,
+                                       showsSectionAffiliation: showsSectionAffiliation)
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: DesignTokens.Spacing.md, alignment: .top),
+                                            GridItem(.flexible(), alignment: .top)],
+                                  alignment: .leading, spacing: 0) {
+                            ForEach(run) { row in
+                                settingRowView(for: row, values: values, showsDivider: true,
+                                               showsSectionAffiliation: showsSectionAffiliation)
+                            }
+                        }
+                    }
+                }
+            } else {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    settingRowView(
+                        for: row,
+                        values: values,
+                        showsDivider: index < rows.count - 1,
+                        showsSectionAffiliation: showsSectionAffiliation
+                    )
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

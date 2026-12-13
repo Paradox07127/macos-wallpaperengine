@@ -103,8 +103,7 @@ struct TitleBarStripHitTests {
             },
             overlayCanvas: { _ in Color.clear },
             wallpaperStatus: { EmptyView() },
-            inspectorVisible: .constant(true),
-            inspectorWidth: .constant(372), liveInspectorWidth: .constant(nil)
+            optionsPanel: .constant(.small)
         )
     }
 

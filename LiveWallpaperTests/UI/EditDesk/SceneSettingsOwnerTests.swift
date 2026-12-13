@@ -77,6 +77,20 @@ struct SceneSettingsOwnerTests {
         owner.commitTask?.cancel()
     }
 
+    @Test("A search keeps only the settings whose shown name matches, under their group's header, whether or not the group is open")
+    func searchFiltersRowsByShownName() throws {
+        let harness = try Harness()
+        let editor = harness.owner.editor
+        if editor.expandedSections.contains("layers") {
+            editor.toggleSection("layers")
+        }
+        #expect(!editor.rows.contains { $0.id == "property:clouds" })
+        let presentation = try #require(editor.presentation)
+        let rows = SceneSettingsRows.rows(of: presentation, matching: "cloud", displayName: { $0.uppercased() })
+        #expect(rows.map(\.id) == ["section:layers", "property:clouds"])
+        #expect(SceneSettingsRows.rows(of: presentation, matching: "missing", displayName: { $0 }).isEmpty)
+    }
+
     private static func schema() throws -> WallpaperEngineProjectPropertySchema {
         let json = #"{"general":{"properties":{"layers":{"type":"group","text":"Layers","order":0},"stars":{"type":"bool","text":"Stars","value":true,"order":1},"clouds":{"type":"bool","text":"Clouds","value":true,"order":2},"effects":{"type":"group","text":"Effects","order":3},"gain":{"type":"slider","text":"Gain","value":0,"min":0,"max":1,"order":4},"colors":{"type":"group","text":"Colors","order":5},"tint":{"type":"color","text":"Tint","value":"1 1 1","order":6}}}}"#
         return try WallpaperEngineProjectPropertySchema.parse(data: Data(json.utf8))
