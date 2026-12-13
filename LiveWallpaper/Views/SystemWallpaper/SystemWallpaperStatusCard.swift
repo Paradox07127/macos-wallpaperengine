@@ -34,7 +34,7 @@ struct SystemWallpaperStatusCard: View {
                 tint: DesignTokens.Colors.Status.warning,
                 symbol: "exclamationmark.triangle.fill",
                 title: Text("Another copy of Loomscreen provides the system wallpaper"),
-                message: Text("Quit the other copy, or remove its registration in Settings › System Wallpaper › Manage Extension Registrations."),
+                message: Text("Quit the other copy, or remove its registration in Manage Extension Registrations."),
                 surface: .content
             )
         case .extensionDisabled:
@@ -42,7 +42,7 @@ struct SystemWallpaperStatusCard: View {
                 tint: DesignTokens.Colors.Status.warning,
                 symbol: "exclamationmark.triangle.fill",
                 title: Text("The Loomscreen wallpaper extension is turned off"),
-                message: Text("Open Settings › System Wallpaper › Manage Extension Registrations and choose Re-register and Restart."),
+                message: Text("In Manage Extension Registrations, choose Re-register and Restart."),
                 surface: .content
             )
         case .translocated:

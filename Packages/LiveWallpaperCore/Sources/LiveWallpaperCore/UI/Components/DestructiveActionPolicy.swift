@@ -127,7 +127,7 @@ public enum DestructiveAction: Identifiable, Equatable {
             )
         case .clearAllStorageCaches(let byteSize):
             return String(
-                localized: "Deletes \(byteSize) of cache files that Loomscreen rebuilds when needed: scene video textures, Workshop search results and previews, translated shaders, compressed textures, converted audio and web page caches. Wallpapers, settings, cookies and website data are kept.",
+                localized: "Deletes about \(byteSize) of cache files that Loomscreen rebuilds when needed: scene video textures, Workshop search results and previews, translated shaders, compressed textures, converted audio and web page caches. Wallpapers, settings, cookies and website data are kept.",
                 bundle: .appLanguage, comment: "Destructive confirm message. Placeholder is a formatted byte size."
             )
         case let .applyConfigurationToAllDisplays(count, mentionsMusicOverlay):
@@ -184,7 +184,7 @@ public enum DestructiveAction: Identifiable, Equatable {
                 )
         case .disconnectAerialsLibrary:
             return String(
-                localized: "LiveWallpaper will release its read access to the local Apple Aerials folder. Existing aerial wallpapers stay applied; you'll need to reconnect to browse the library again.",
+                localized: "Loomscreen will release its read access to the local Apple Aerials folder. Existing aerial wallpapers stay applied; you'll need to reconnect to browse the library again.",
                 bundle: .appLanguage, comment: "Destructive confirm message for disconnecting the Aerials library."
             )
         case .forgetSteamWebAPIKey:

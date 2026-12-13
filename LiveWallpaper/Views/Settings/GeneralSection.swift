@@ -225,7 +225,7 @@ extension GeneralSettingsView {
             return String(localized: "Launch at login is enabled", bundle: .appLanguage, comment: "Help text when launch-at-login is on.")
         case .requiresApproval:
             return String(
-                localized: "Approve LiveWallpaper in Login Items",
+                localized: "Approve Loomscreen in Login Items",
                 bundle: .appLanguage, comment: "Help text prompting approval in System Settings → Login Items."
             )
         case .notRegistered:

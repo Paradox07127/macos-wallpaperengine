@@ -633,7 +633,7 @@ enum SystemMetricsSamplers {
         limit: Int,
         includeIO: Bool = false
     ) -> TopProcessesResult {
-        let pids = CodexProcessProbe.allPIDs()
+        let pids = ProcessTable.allPIDs()
         guard !pids.isEmpty else { return TopProcessesResult(samples: [], ioSamples: [], counters: [:]) }
 
         var counters: [Int32: ProcessCPUCounters] = [:]
@@ -836,7 +836,7 @@ enum SystemMetricsSamplers {
 
     #if !MAS_BUILD
     static func sampleANE(limit: Int = 5) -> ANESample {
-        let pids = CodexProcessProbe.allPIDs()
+        let pids = ProcessTable.allPIDs()
         guard !pids.isEmpty else {
             return ANESample(processes: [], hasFootprint: nil, totalFootprintBytes: 0)
         }

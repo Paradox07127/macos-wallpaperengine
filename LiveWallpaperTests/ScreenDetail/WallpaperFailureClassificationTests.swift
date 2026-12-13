@@ -30,6 +30,13 @@ struct WallpaperFailureClassificationTests {
         #expect(subject.recovery(workshopID: nil, canChooseSource: true) == [.retry])
     }
 
+    @Test("A missing video file asks for the source again instead of a retry")
+    func missingFileOffersChooseSource() {
+        let subject = WallpaperFailureCause.runtime(.fileMissing(URL(fileURLWithPath: "/tmp/gone.mov")))
+        #expect(subject.failureClass == .needsParts)
+        #expect(subject.recovery(workshopID: nil, canChooseSource: true) == [.chooseSource])
+    }
+
     @Test("Only a real Steam id earns a Workshop link")
     func workshopLinkRequiresNumericID() {
         let subject = cause("scene.parse", canRetry: false)

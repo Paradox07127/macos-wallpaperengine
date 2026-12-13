@@ -262,7 +262,7 @@ enum BugReporter {
     private static func runningExecutables() -> [(pid: Int32, path: String)] {
         // PROC_PIDPATHINFO_MAXSIZE; the macro does not import into Swift.
         var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
-        return CodexProcessProbe.allPIDs().compactMap { pid in
+        return ProcessTable.allPIDs().compactMap { pid in
             let length = buffer.withUnsafeMutableBytes { proc_pidpath(pid, $0.baseAddress, UInt32($0.count)) }
             guard length > 0, let path = String(bytes: buffer.prefix(Int(length)), encoding: .utf8) else { return nil }
             return (pid: pid, path: path)

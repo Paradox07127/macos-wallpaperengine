@@ -101,16 +101,17 @@ struct DisplayPageLinks: View {
     @Environment(EditDeskRouter.self) private var router: EditDeskRouter?
 
     var body: some View {
+        let entries = Array(zip(screens, Self.distinctNames(screens.map(\.name))))
         ViewThatFits(in: .horizontal) {
             HStack(spacing: DesignTokens.Spacing.md) {
-                ForEach(screens) { screen in
-                    SettingsPageLink(display: screen.id, name: screen.name, section: section)
+                ForEach(entries, id: \.0.id) { screen, name in
+                    SettingsPageLink(display: screen.id, name: name, section: section)
                 }
             }
             Menu("Displays") {
-                ForEach(screens) { screen in
+                ForEach(entries, id: \.0.id) { screen, name in
                     Button { router?.showDetail(screen.id, section: section) } label: {
-                        Label { Text(verbatim: screen.name) } icon: { Image(systemName: "display") }
+                        Label { Text(verbatim: name) } icon: { Image(systemName: "display") }
                     }
                 }
             }
@@ -118,5 +119,16 @@ struct DisplayPageLinks: View {
             .fixedSize()
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    static func distinctNames(_ names: [String]) -> [String] {
+        let counts = Dictionary(names.map { ($0, 1) }, uniquingKeysWith: +)
+        var numbered: [String: Int] = [:]
+        return names.map { name in
+            guard counts[name, default: 0] > 1 else { return name }
+            numbered[name, default: 0] += 1
+            let number = numbered[name, default: 0]
+            return String(localized: "\(name) (\(number))", bundle: .appLanguage)
+        }
     }
 }

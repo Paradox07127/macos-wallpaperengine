@@ -46,7 +46,7 @@ struct SystemSamplersV2Tests {
 
     @Test("allPIDs treats proc_listallpids's return value as a PID count, not a byte count")
     func allPIDsReadsWholeProcessTable() {
-        let pids = CodexProcessProbe.allPIDs()
+        let pids = ProcessTable.allPIDs()
         let reported = Int(proc_listallpids(nil, 0))
         #expect(pids.contains(ProcessInfo.processInfo.processIdentifier))
         #expect(pids.count > reported / 2)

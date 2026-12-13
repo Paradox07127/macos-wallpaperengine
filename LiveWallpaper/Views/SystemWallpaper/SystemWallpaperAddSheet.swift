@@ -163,7 +163,7 @@ struct SystemWallpaperAddSheet: View {
     /// Accumulate per-item errors because later successes clear the service's `lastError`.
     private func publishSelection() {
         let chosen = candidates.filter { selection.contains($0.id) }
-        guard !chosen.isEmpty else { return }
+        guard !chosen.isEmpty, service.status != .systemIncompatible else { return }
         isPublishing = true
         failures = []
         Task { @MainActor in

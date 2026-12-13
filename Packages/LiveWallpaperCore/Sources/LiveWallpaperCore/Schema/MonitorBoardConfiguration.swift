@@ -186,7 +186,7 @@ public struct MonitorBoardConfiguration: Codable, Equatable, Sendable {
     public var mouseInteractionEnabled: Bool
     public var reduceMotionOverride: Bool?
 
-    public static let currentSchemaVersion = 4
+    public static let currentSchemaVersion = 5
     public static let `default` = MonitorBoardConfiguration()
 
     /// Renderer-facing clamp (0.2…2 Hz), independent of what is persisted.
@@ -263,11 +263,32 @@ public struct MonitorBoardConfiguration: Codable, Equatable, Sendable {
         mouseInteractionEnabled = try c.decodeIfPresent(Bool.self, forKey: .mouseInteractionEnabled) ?? false
         reduceMotionOverride = try c.decodeIfPresent(Bool.self, forKey: .reduceMotionOverride)
 
-        // The bump only records the newest schema a re-encoded board has been through:
-        // v4's `gridColumns` normalization is gone.
-        if schemaVersion < 4 {
-            schemaVersion = 4
+        if schemaVersion < 5 {
+            widgets = widgets.map(Self.snappingLegacyHistoryWindow)
+            schemaVersion = 5
         }
+    }
+
+    private static func snappingLegacyHistoryWindow(_ placement: MonitorWidgetPlacement) -> MonitorWidgetPlacement {
+        let key = "historyWindow"
+        guard case let .number(raw)? = placement.options[key] else { return placement }
+        var next = placement
+        switch placement.kind {
+        case .disk, .memory:
+            if raw.isFinite, raw > 0 {
+                let seconds = raw.rounded()
+                next.options[key] = .number(seconds < 45 ? 30 : seconds < 90 ? 60 : 120)
+            } else {
+                next.options.removeValue(forKey: key)
+            }
+        case .gpu:
+            if ![30, 60, 120].contains(raw) {
+                next.options.removeValue(forKey: key)
+            }
+        default:
+            break
+        }
+        return next
     }
 
     public func encode(to encoder: Encoder) throws {

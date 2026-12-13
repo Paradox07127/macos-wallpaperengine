@@ -181,6 +181,66 @@
         }
       }
     },
+    "%@ was moved or deleted. Choose the file again." : {
+      "comment" : "Runtime error message when the wallpaper file no longer exists. The placeholder is a file name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde verschoben oder gelöscht. Wählen Sie die Datei erneut aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ was moved or deleted. Choose the file again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se ha movido o eliminado. Vuelve a elegir el archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a été déplacé ou supprimé. Sélectionnez à nouveau le fichier."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は移動または削除されました。ファイルを選び直してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@이(가) 이동되었거나 삭제되었습니다. 파일을 다시 선택하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ foi movido ou apagado. Escolha o arquivo novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已被移动或删除。请重新选择该文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已被移動或刪除。請重新選擇該檔案。"
+          }
+        }
+      }
+    },
     "%lld of %lld checks passed" : {
       "localizations" : {
         "de" : {
@@ -400,6 +460,125 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 未連接，已略過。"
+          }
+        }
+      }
+    },
+    "%lld sections weren't exported because their saved files are unreadable." : {
+      "comment" : "Export alert message: how many backup sections were left out because their saved files can't be read. xcstrings provides a pluralized variant.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Bereich wurde nicht exportiert, weil seine gespeicherte Datei nicht lesbar ist."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Bereiche wurden nicht exportiert, weil ihre gespeicherten Dateien nicht lesbar sind."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld section wasn't exported because its saved file is unreadable."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sections weren't exported because their saved files are unreadable."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sección no se ha exportado porque su archivo guardado no se puede leer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld secciones no se han exportado porque sus archivos guardados no se pueden leer."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld section n'a pas été exportée, car son fichier enregistré est illisible."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sections n'ont pas été exportées, car leurs fichiers enregistrés sont illisibles."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存ファイルを読み取れないため、%lld 項目をエクスポートできませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장 파일을 읽을 수 없어 %lld개 항목을 내보내지 못했습니다."
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seção não foi exportada porque o arquivo salvo não pôde ser lido."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seções não foram exportadas porque os arquivos salvos não puderam ser lidos."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 项因存档无法读取未导出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 項因存檔無法讀取未匯出。"
           }
         }
       }
@@ -755,6 +934,65 @@
         }
       }
     },
+    "Approve Loomscreen in Login Items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätigen Sie Loomscreen in Anmeldeelementen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approve Loomscreen in Login Items"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprobar Loomscreen en Elementos de inicio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approuver Loomscreen dans les éléments de connexion"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログイン項目で Loomscreen を承認してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로그인 항목에서 Loomscreen을 승인하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprovar Loomscreen em Itens de Login"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在登录项中批准 Loomscreen"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在登入項目中核准 Loomscreen"
+          }
+        }
+      }
+    },
     "Browse Workshop" : {
       "localizations" : {
         "de" : {
@@ -985,64 +1223,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「更換桌布」會開啟選單：「從桌布庫選擇」會以此顯示器為目標開啟桌布庫，也可改為匯入檔案或輸入網址。只有此顯示器會變更。"
-          }
-        }
-      }
-    },
-    "Changes apply right away" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Änderungen gelten sofort"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changes apply right away"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los cambios se aplican al instante"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les modifications s’appliquent immédiatement"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "変更はすぐに適用されます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "변경 사항은 즉시 적용됩니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As alterações são aplicadas na hora"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更改即时生效"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "變更立即生效"
           }
         }
       }
@@ -2814,61 +2994,61 @@
         }
       }
     },
-    "Deletes %@ of cache files that Loomscreen rebuilds when needed: scene video textures, Workshop search results and previews, translated shaders, compressed textures, converted audio and web page caches. Wallpapers, settings, cookies and website data are kept." : {
+    "Deletes about %@ of cache files that Loomscreen rebuilds when needed: scene video textures, Workshop search results and previews, translated shaders, compressed textures, converted audio and web page caches. Wallpapers, settings, cookies and website data are kept." : {
       "comment" : "Destructive confirm message. Placeholder is a formatted byte size.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Löscht %@ an Cache-Dateien, die Loomscreen bei Bedarf neu erstellt: Szenen-Videotexturen, Workshop-Suchergebnisse und -Vorschauen, übersetzte Shader, komprimierte Texturen, konvertiertes Audio und Webseiten-Caches. Hintergrundbilder, Einstellungen, Cookies und Website-Daten bleiben erhalten."
+            "value" : "Löscht etwa %@ an Cache-Dateien, die Loomscreen bei Bedarf neu erstellt: Szenen-Videotexturen, Workshop-Suchergebnisse und -Vorschauen, übersetzte Shader, komprimierte Texturen, konvertiertes Audio und Webseiten-Caches. Hintergrundbilder, Einstellungen, Cookies und Website-Daten bleiben erhalten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deletes %@ of cache files that Loomscreen rebuilds when needed: scene video textures, Workshop search results and previews, translated shaders, compressed textures, converted audio and web page caches. Wallpapers, settings, cookies and website data are kept."
+            "value" : "Deletes about %@ of cache files that Loomscreen rebuilds when needed: scene video textures, Workshop search results and previews, translated shaders, compressed textures, converted audio and web page caches. Wallpapers, settings, cookies and website data are kept."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elimina %@ de archivos de caché que Loomscreen reconstruye cuando hace falta: texturas de vídeo de escenas, resultados de búsqueda y vistas previas del Workshop, shaders traducidos, texturas comprimidas, audio convertido y cachés de páginas web. Se conservan los fondos de pantalla, los ajustes, las cookies y los datos de sitios web."
+            "value" : "Elimina unos %@ de archivos de caché que Loomscreen reconstruye cuando hace falta: texturas de vídeo de escenas, resultados de búsqueda y vistas previas del Workshop, shaders traducidos, texturas comprimidas, audio convertido y cachés de páginas web. Se conservan los fondos de pantalla, los ajustes, las cookies y los datos de sitios web."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprime %@ de fichiers de cache que Loomscreen recrée au besoin : textures vidéo des scènes, résultats de recherche et aperçus du Workshop, shaders traduits, textures compressées, audio converti et caches de pages web. Les fonds d’écran, les réglages, les cookies et les données des sites web sont conservés."
+            "value" : "Supprime environ %@ de fichiers de cache que Loomscreen recrée au besoin : textures vidéo des scènes, résultats de recherche et aperçus du Workshop, shaders traduits, textures compressées, audio converti et caches de pages web. Les fonds d’écran, les réglages, les cookies et les données des sites web sont conservés."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loomscreen が必要に応じて再構築するキャッシュファイル %@ を削除します。対象はシーンのビデオテクスチャ、ワークショップの検索結果とプレビュー、変換済みシェーダ、圧縮テクスチャ、変換済みオーディオ、Web ページのキャッシュです。壁紙、設定、Cookie、Web サイトのデータは保持されます。"
+            "value" : "Loomscreen が必要に応じて再構築するキャッシュファイル約 %@ を削除します。対象はシーンのビデオテクスチャ、ワークショップの検索結果とプレビュー、変換済みシェーダ、圧縮テクスチャ、変換済みオーディオ、Web ページのキャッシュです。壁紙、設定、Cookie、Web サイトのデータは保持されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loomscreen이 필요할 때 다시 만드는 캐시 파일 %@을(를) 삭제합니다. 장면 비디오 텍스처, 창작마당 검색 결과와 미리보기, 변환된 셰이더, 압축 텍스처, 변환된 오디오, 웹 페이지 캐시가 대상입니다. 배경화면, 설정, 쿠키 및 웹사이트 데이터는 유지됩니다."
+            "value" : "Loomscreen이 필요할 때 다시 만드는 캐시 파일 약 %@을(를) 삭제합니다. 장면 비디오 텍스처, 창작마당 검색 결과와 미리보기, 변환된 셰이더, 압축 텍스처, 변환된 오디오, 웹 페이지 캐시가 대상입니다. 배경화면, 설정, 쿠키 및 웹사이트 데이터는 유지됩니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apaga %@ de arquivos de cache que o Loomscreen recria quando necessário: texturas de vídeo de cenas, resultados de busca e prévias do Workshop, shaders traduzidos, texturas comprimidas, áudio convertido e caches de páginas web. Papéis de parede, ajustes, cookies e dados de sites são mantidos."
+            "value" : "Apaga cerca de %@ de arquivos de cache que o Loomscreen recria quando necessário: texturas de vídeo de cenas, resultados de busca e prévias do Workshop, shaders traduzidos, texturas comprimidas, áudio convertido e caches de páginas web. Papéis de parede, ajustes, cookies e dados de sites são mantidos."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将删除 %@ 可由 Loomscreen 按需重建的缓存文件：场景视频纹理、创意工坊搜索结果与预览图、转译后的着色器、压缩纹理、转换后的音频以及网页缓存。壁纸、设置、Cookie 和网站数据会保留。"
+            "value" : "将删除约 %@ 可由 Loomscreen 按需重建的缓存文件：场景视频纹理、创意工坊搜索结果与预览图、转译后的着色器、压缩纹理、转换后的音频以及网页缓存。壁纸、设置、Cookie 和网站数据会保留。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "將刪除 %@ 可由 Loomscreen 依需要重建的快取檔案：場景影片材質、工作坊搜尋結果與預覽圖、轉譯後的著色器、壓縮材質、轉換後的音訊以及網頁快取。桌布、設定、Cookie 和網站資料會保留。"
+            "value" : "將刪除約 %@ 可由 Loomscreen 依需要重建的快取檔案：場景影片材質、工作坊搜尋結果與預覽圖、轉譯後的著色器、壓縮材質、轉換後的音訊以及網頁快取。桌布、設定、Cookie 和網站資料會保留。"
           }
         }
       }
@@ -3109,60 +3289,60 @@
         }
       }
     },
-    "Each change here applies to this display as you make it; there is no Save button. Revert at the top right puts back the automation you had when you opened this page. After you leave, Undo reverses the whole visit in one step." : {
+    "Each valid change here applies to this display as you make it; there is no Save button. A schedule with overlapping slots or a slot without a wallpaper takes effect only once you fix it. Revert at the top right puts back the automation you had when you opened this page. After you leave, Undo reverses the whole visit in one step." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jede Änderung hier gilt sofort für diesen Monitor; es gibt keine Taste „Sichern“. „Zurücksetzen“ oben rechts stellt die Automatik wieder her, die beim Öffnen dieser Seite galt. Nach dem Verlassen macht „Rückgängig“ den gesamten Besuch in einem Schritt rückgängig."
+            "value" : "Jede gültige Änderung hier gilt sofort für diesen Monitor; es gibt keine Taste „Sichern“. Ein Zeitplan mit überlappenden Zeitfenstern oder einem Zeitfenster ohne Hintergrundbild wird erst wirksam, wenn Sie ihn korrigieren. „Zurücksetzen“ oben rechts stellt die Automatik wieder her, die beim Öffnen dieser Seite galt. Nach dem Verlassen macht „Rückgängig“ den gesamten Besuch in einem Schritt rückgängig."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Each change here applies to this display as you make it; there is no Save button. Revert at the top right puts back the automation you had when you opened this page. After you leave, Undo reverses the whole visit in one step."
+            "value" : "Each valid change here applies to this display as you make it; there is no Save button. A schedule with overlapping slots or a slot without a wallpaper takes effect only once you fix it. Revert at the top right puts back the automation you had when you opened this page. After you leave, Undo reverses the whole visit in one step."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada cambio aquí se aplica a esta pantalla en cuanto lo haces; no hay botón Guardar. Revertir, arriba a la derecha, recupera la automatización que tenías al abrir esta página. Al salir, Deshacer revierte toda la visita en un solo paso."
+            "value" : "Cada cambio válido aquí se aplica a esta pantalla en cuanto lo haces; no hay botón Guardar. Una programación con franjas superpuestas o con una franja sin fondo de pantalla solo se aplica cuando la corriges. Revertir, arriba a la derecha, recupera la automatización que tenías al abrir esta página. Al salir, Deshacer revierte toda la visita en un solo paso."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque modification s’applique à ce moniteur dès que vous la faites ; il n’y a pas de bouton Enregistrer. Revenir, en haut à droite, rétablit l’automatisation en place à l’ouverture de cette page. Après votre départ, Annuler annule toute la visite en une seule étape."
+            "value" : "Chaque modification valide s’applique à ce moniteur dès que vous la faites ; il n’y a pas de bouton Enregistrer. Une planification avec des créneaux qui se chevauchent ou un créneau sans fond d’écran ne s’applique qu’une fois corrigée. Revenir, en haut à droite, rétablit l’automatisation en place à l’ouverture de cette page. Après votre départ, Annuler annule toute la visite en une seule étape."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ここでの変更は操作したときにすぐこのディスプレイに適用され、「保存」ボタンはありません。右上のボタンで、このページを開いたときの自動切り替えに戻せます。ページを離れたあとは、「取り消す」でこの訪問中の変更全体を一度に取り消せます。"
+            "value" : "ここでの有効な変更は操作したときにすぐこのディスプレイに適用され、「保存」ボタンはありません。時間帯が重なっていたり、壁紙のない時間帯があったりするスケジュールは、修正するまで適用されません。右上のボタンで、このページを開いたときの自動切り替えに戻せます。ページを離れたあとは、「取り消す」でこの訪問中の変更全体を一度に取り消せます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "여기서 변경한 내용은 즉시 이 디스플레이에 적용되며 저장 버튼은 없습니다. 오른쪽 위의 되돌리기는 이 페이지를 열었을 때의 자동화 설정으로 되돌립니다. 페이지를 떠난 후에는 실행 취소로 이번 방문의 모든 변경을 한 번에 취소할 수 있습니다."
+            "value" : "여기서 변경한 유효한 내용은 즉시 이 디스플레이에 적용되며 저장 버튼은 없습니다. 시간대가 겹치거나 배경화면이 없는 시간대가 있는 일정은 수정해야 적용됩니다. 오른쪽 위의 되돌리기는 이 페이지를 열었을 때의 자동화 설정으로 되돌립니다. 페이지를 떠난 후에는 실행 취소로 이번 방문의 모든 변경을 한 번에 취소할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada alteração aqui é aplicada a este monitor assim que você a faz; não há botão Salvar. Reverter, no canto superior direito, restaura a automação que estava ativa quando você abriu esta página. Depois que você sai, Desfazer reverte toda a visita de uma vez."
+            "value" : "Cada alteração válida aqui é aplicada a este monitor assim que você a faz; não há botão Salvar. Uma programação com horários sobrepostos ou com um horário sem papel de parede só entra em vigor depois que você a corrige. Reverter, no canto superior direito, restaura a automação que estava ativa quando você abriu esta página. Depois que você sai, Desfazer reverte toda a visita de uma vez."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此处的每项更改都会在操作时立即应用到此显示器，没有“保存”按钮。右上角的“还原”可恢复打开此页面时的自动切换设置。离开此页面后，“撤销”可一步撤回整个编辑过程中的全部更改。"
+            "value" : "此处的每项有效更改都会在操作时立即应用到此显示器，没有“保存”按钮。计划中的时段重叠或有时段未选壁纸时，需修正后才会生效。右上角的“还原”可恢复打开此页面时的自动切换设置。离开此页面后，“撤销”可一步撤回整个编辑过程中的全部更改。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此處的每項變更都會在操作時立即套用到此顯示器，沒有「儲存」按鈕。右上角的「還原」可恢復開啟此頁面時的自動切換設定。離開此頁面後，「還原」可一步撤回整個編輯過程中的所有變更。"
+            "value" : "此處的每項有效變更都會在操作時立即套用到此顯示器，沒有「儲存」按鈕。排程中的時段重疊或有時段未選桌布時，需修正後才會生效。右上角的「還原」可恢復開啟此頁面時的自動切換設定。離開此頁面後，「還原」可一步撤回整個編輯過程中的所有變更。"
           }
         }
       }
@@ -3341,6 +3521,66 @@
         }
       }
     },
+    "File not found: %@" : {
+      "comment" : "Runtime error title. The placeholder is the file name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei nicht gefunden: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File not found: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encuentra el archivo: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier introuvable : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ が見つかりません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일을 찾을 수 없음: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivo não encontrado: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到文件：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到檔案：%@"
+          }
+        }
+      }
+    },
     "File permission expired. Choose the source again to restore access." : {
       "comment" : "Runtime error message.",
       "extractionState" : "manual",
@@ -3397,6 +3637,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檔案權限已過期。請重新選取來源以恢復存取權限。"
+          }
+        }
+      }
+    },
+    "For your security, Loomscreen does not run executable workshop projects." : {
+      "comment" : "Wallpaper Engine fallback warning body.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Ihrer Sicherheit führt Loomscreen keine ausführbaren Workshop-Projekte aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For your security, Loomscreen does not run executable workshop projects."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por tu seguridad, Loomscreen no ejecuta proyectos ejecutables del Workshop."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour votre sécurité, Loomscreen n’exécute pas les projets exécutables du Workshop."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全のため、Loomscreen は実行可能なワークショッププロジェクトを実行しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "당신의 보안을 위해 Loomscreen은 실행 가능한 창작마당 프로젝트를 실행하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para sua segurança, Loomscreen não executa projetos do Workshop executáveis."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为了你的安全，Loomscreen 不会运行可执行的创意工坊项目。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為了安全起見，Loomscreen 不會執行可執行的工作坊專案。"
           }
         }
       }
@@ -3852,6 +4151,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在「列表」中，可拖移唱片調整順序，按一下「+」卡片加入更多，並從唱片的選單中選擇「在此顯示器上試播」來試播；底部的控制列可設定間隔、「對齊鐘點」「自動播放」「循環」和「隨機播放」。在「排程」中，選擇時段可設定其桌布和時間，拖移圓弧兩端調整，或按兩下空白時段加入新時段；「未排程的時段」涵蓋一天中的其餘時間。在「隨機播放」中，按一下牌堆可抽取下一張桌布；設為不播放的桌布不會被抽到。"
+          }
+        }
+      }
+    },
+    "In Manage Extension Registrations, choose Re-register and Restart." : {
+      "comment" : "System Wallpaper status card: how to turn the switched-off wallpaper extension back on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählen Sie unter „Verwaltung von Erweiterungsregistrierungen“ die Option „Neuregistrieren und neu starten“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Manage Extension Registrations, choose Re-register and Restart."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Gestionar registros de la extensión, elige Volver a registrar y reiniciar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Gérer les inscriptions aux extensions, choisissez Réenregistrer et redémarrer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「拡張機能の登録を管理」で「再登録して再起動」を選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확장 등록 관리에서 재등록 및 재시작을 선택합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em Gerenciar Registros de Extensões, escolha Re-registrar e Reiniciar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“管理扩展注册”中选择“重新注册并重启”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「管理延伸功能註冊」中選擇「重新註冊並重新啟動」。"
           }
         }
       }
@@ -4378,6 +4736,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loomscreen 從不要求「完全取用磁碟」權限。對 Steam 收藏庫的存取僅來自你選擇的那一個資料夾，以安全範圍書籤的形式保存。"
+          }
+        }
+      }
+    },
+    "Loomscreen will release its read access to the local Apple Aerials folder. Existing aerial wallpapers stay applied; you'll need to reconnect to browse the library again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen gibt den Lesezugriff auf den lokalen Ordner der Apple-Luftaufnahmen auf. Bereits angewendete Luftaufnahmen bleiben aktiv; zum erneuten Durchsuchen der Mediathek müssen Sie den Ordner wieder verbinden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen will release its read access to the local Apple Aerials folder. Existing aerial wallpapers stay applied; you'll need to reconnect to browse the library again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen liberará el acceso de lectura a la carpeta local de vistas aéreas de Apple. Los fondos de vistas aéreas ya aplicados se mantienen; tendrás que volver a conectar para explorar la biblioteca de vistas aéreas de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen abandonne son autorisation de lecture du dossier local des vues aériennes Apple. Les fonds déjà appliqués restent actifs ; il faudra reconnecter le dossier pour parcourir la bibliothèque."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen は Apple の空撮のローカルフォルダへの読み取りアクセスを解除します。適用中の空撮壁紙はそのまま維持されます。空撮ライブラリを再度表示するには再接続が必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen이 로컬 Apple 항공 영상 폴더의 읽기 권한을 해제합니다. 이미 적용한 항공 영상은 유지됩니다. 라이브러리를 다시 탐색하려면 폴더를 다시 연결해야 합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Loomscreen deixará de acessar a pasta local de vistas aéreas da Apple. As que já estiverem aplicadas permanecerão ativas; será necessário reconectar a pasta para explorar a biblioteca novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen 将释放对本地 Apple 航拍文件夹的读取权限。已应用的航拍壁纸保持不变；如需再次浏览航拍库，请重新连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loomscreen 將釋放對本機 Apple 空照圖資料夾的讀取權限。已套用的空照圖桌布保持不變；如需再次瀏覽空照圖庫，請重新連線。"
           }
         }
       }
@@ -5898,6 +6315,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放控制權限遭拒。可在「系統設定 › 隱私權與安全性 › 自動化」中啟用。"
+          }
+        }
+      }
+    },
+    "Quit the other copy, or remove its registration in Manage Extension Registrations." : {
+      "comment" : "System Wallpaper status card: how to stop another app copy from providing the system wallpaper.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden Sie die andere Kopie oder entfernen Sie ihre Registrierung unter „Verwaltung von Erweiterungsregistrierungen“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit the other copy, or remove its registration in Manage Extension Registrations."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cierra la otra copia o elimina su registro en Gestionar registros de la extensión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quittez l'autre copie, ou supprimez son enregistrement dans Gérer les inscriptions aux extensions."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もう一方を終了するか、「拡張機能の登録を管理」でその登録を削除してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 사본을 닫거나 확장 등록 관리에서 등록을 제거합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerre a outra cópia ou remova o registro dela em Gerenciar Registros de Extensões."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出另一个 Loomscreen 副本，或在“管理扩展注册”中移除其注册。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束另一個 Loomscreen 副本，或在「管理延伸功能註冊」中移除其註冊。"
           }
         }
       }
@@ -7865,6 +8341,64 @@
         }
       }
     },
+    "Valid changes apply right away" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gültige Änderungen gelten sofort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valid changes apply right away"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los cambios válidos se aplican al instante"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les modifications valides s’appliquent immédiatement"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有効な変更はすぐに適用されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유효한 변경 사항은 즉시 적용됩니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterações válidas são aplicadas na hora"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有效的更改即时生效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有效的變更立即生效"
+          }
+        }
+      }
+    },
     "Visuals that respond to audio need Audio Response turned on in Settings." : {
       "comment" : "Shown on the Music overlay page when the global Audio Response switch is off.",
       "extractionState" : "manual",
@@ -8207,6 +8741,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "桌布順序"
+          }
+        }
+      }
+    },
+    "Your saved settings couldn't be read, so new changes aren't saved over them." : {
+      "comment" : "Edit Desk notice when a saved settings file can't be read, so writes over it are refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihre gespeicherten Einstellungen konnten nicht gelesen werden; neue Änderungen werden deshalb nicht darüber gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your saved settings couldn't be read, so new changes aren't saved over them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer los ajustes guardados, así que los cambios nuevos no se guardan encima."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos réglages enregistrés n’ont pas pu être lus ; les nouvelles modifications ne sont donc pas enregistrées par-dessus."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存済みの設定を読み取れなかったため、新しい変更は上書き保存されません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장된 설정을 읽을 수 없어 새 변경 사항을 그 위에 저장하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os ajustes salvos, então as novas alterações não são salvas por cima deles."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取已保存的设置，因此新的更改不会覆盖保存。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取已儲存的設定，因此新的變更不會覆蓋儲存。"
           }
         }
       }
@@ -13393,125 +13987,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 秒"
-          }
-        }
-      }
-    },
-    "%lld sections weren't exported because their saved files are damaged." : {
-      "comment" : "Export alert message: how many backup sections were left out because their saved files can't be read. xcstrings provides a pluralized variant.",
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Bereich wurde nicht exportiert, weil seine gespeicherte Datei beschädigt ist."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Bereiche wurden nicht exportiert, weil ihre gespeicherten Dateien beschädigt sind."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld section wasn't exported because its saved file is damaged."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld sections weren't exported because their saved files are damaged."
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld sección no se ha exportado porque su archivo guardado está dañado."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld secciones no se han exportado porque sus archivos guardados están dañados."
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld section n'a pas été exportée, car son fichier enregistré est endommagé."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld sections n'ont pas été exportées, car leurs fichiers enregistrés sont endommagés."
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存ファイルが破損しているため、%lld 項目をエクスポートできませんでした。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "저장 파일이 손상되어 %lld개 항목을 내보내지 못했습니다."
-          }
-        },
-        "pt-BR" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld seção não foi exportada porque o arquivo salvo está danificado."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld seções não foram exportadas porque os arquivos salvos estão danificados."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 项因存档损坏未导出。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 項因存檔損毀未匯出。"
           }
         }
       }
@@ -24375,65 +24850,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在套用…"
-          }
-        }
-      }
-    },
-    "Approve LiveWallpaper in Login Items" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bestätigen Sie Loomscreen in Anmeldeelementen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Approve Loomscreen in Login Items"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aprobar Loomscreen en Elementos de inicio"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Approuver Loomscreen dans les éléments de connexion"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ログイン項目で Loomscreen を承認してください"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로그인 항목에서 Loomscreen을 승인하세요"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aprovar Loomscreen em Itens de Login"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请在登录项中批准 Loomscreen"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請在登入項目中核准 Loomscreen"
           }
         }
       }
@@ -60106,65 +60522,6 @@
         }
       }
     },
-    "For your security, LiveWallpaper does not run executable workshop projects." : {
-      "comment" : "Wallpaper Engine fallback warning body.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zu Ihrer Sicherheit führt Loomscreen keine ausführbaren Workshop-Projekte aus."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "For your security, Loomscreen does not run executable workshop projects."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Por tu seguridad, Loomscreen no ejecuta proyectos ejecutables del Workshop."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pour votre sécurité, Loomscreen n’exécute pas les projets exécutables du Workshop."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安全のため、Loomscreen は実行可能なワークショッププロジェクトを実行しません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "당신의 보안을 위해 Loomscreen은 실행 가능한 창작마당 프로젝트를 실행하지 않습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para sua segurança, Loomscreen não executa projetos do Workshop executáveis."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "为了你的安全，Loomscreen 不会运行可执行的创意工坊项目。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "為了安全起見，Loomscreen 不會執行可執行的工作坊專案。"
-          }
-        }
-      }
-    },
     "Force every display to re-render its wallpaper." : {
       "comment" : "Global shortcut action description.",
       "extractionState" : "manual",
@@ -71241,65 +71598,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "即時視圖"
-          }
-        }
-      }
-    },
-    "LiveWallpaper will release its read access to the local Apple Aerials folder. Existing aerial wallpapers stay applied; you'll need to reconnect to browse the library again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loomscreen gibt den Lesezugriff auf den lokalen Ordner der Apple-Luftaufnahmen auf. Bereits angewendete Luftaufnahmen bleiben aktiv; zum erneuten Durchsuchen der Mediathek müssen Sie den Ordner wieder verbinden."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loomscreen will release its read access to the local Apple Aerials folder. Existing aerial wallpapers stay applied; you'll need to reconnect to browse the library again."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loomscreen liberará el acceso de lectura a la carpeta local de vistas aéreas de Apple. Los fondos de vistas aéreas ya aplicados se mantienen; tendrás que volver a conectar para explorar la biblioteca de vistas aéreas de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loomscreen abandonne son autorisation de lecture du dossier local des vues aériennes Apple. Les fonds déjà appliqués restent actifs ; il faudra reconnecter le dossier pour parcourir la bibliothèque."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loomscreen は Apple の空撮のローカルフォルダへの読み取りアクセスを解除します。適用中の空撮壁紙はそのまま維持されます。空撮ライブラリを再度表示するには再接続が必要です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loomscreen이 로컬 Apple 항공 영상 폴더의 읽기 권한을 해제합니다. 이미 적용한 항공 영상은 유지됩니다. 라이브러리를 다시 탐색하려면 폴더를 다시 연결해야 합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Loomscreen deixará de acessar a pasta local de vistas aéreas da Apple. As que já estiverem aplicadas permanecerão ativas; será necessário reconectar a pasta para explorar a biblioteca novamente."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loomscreen 将释放对本地 Apple 航拍文件夹的读取权限。已应用的航拍壁纸保持不变；如需再次浏览航拍库，请重新连接。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loomscreen 將釋放對本機 Apple 空照圖資料夾的讀取權限。已套用的空照圖桌布保持不變；如需再次瀏覽空照圖庫，請重新連線。"
           }
         }
       }
@@ -87040,65 +87338,6 @@
         }
       }
     },
-    "Open Settings › System Wallpaper › Manage Extension Registrations and choose Re-register and Restart." : {
-      "comment" : "System Wallpaper status card: how to turn the switched-off wallpaper extension back on.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie Einstellungen › Systemhintergrund › Erweiterungsregistrierungen verwalten und wählen Sie „Neuregistrieren und neu starten“."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Settings › System Wallpaper › Manage Extension Registrations and choose Re-register and Restart."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Ajustes › Fondo del sistema › Gestionar registros de la extensión y elige Volver a registrar y reiniciar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Réglages › Fond d'écran du système › Gérer les enregistrements d'extensions et choisissez Réenregistrer et redémarrer."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「設定 › システム壁紙 › 拡張機能の登録を管理」を開き、「再登録して再起動」を選択してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "설정 › 시스템 배경화면 › 확장 프로그램 등록 관리를 열고 재등록 및 재시작을 선택합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Ajustes › Papel de Parede do Sistema › Gerenciar Registros de Extensões e escolha Re-registrar e Reiniciar."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开“设置 › 系统壁纸 › 管理扩展注册”，然后选择“重新注册并重启”。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟「設定 › 系統桌布 › 管理延伸功能註冊」，然後選擇「重新註冊並重新啟動」。"
-          }
-        }
-      }
-    },
     "Open Shortcuts" : {
       "localizations" : {
         "de" : {
@@ -95926,65 +96165,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "結束 %@"
-          }
-        }
-      }
-    },
-    "Quit the other copy, or remove its registration in Settings › System Wallpaper › Manage Extension Registrations." : {
-      "comment" : "System Wallpaper status card: how to stop another app copy from providing the system wallpaper.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beenden Sie die andere Kopie oder entfernen Sie ihre Registrierung unter Einstellungen › Systemhintergrund › Erweiterungsregistrierungen verwalten."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quit the other copy, or remove its registration in Settings › System Wallpaper › Manage Extension Registrations."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cierra la otra copia o elimina su registro en Ajustes › Fondo del sistema › Gestionar registros de la extensión."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quittez l'autre copie, ou supprimez son enregistrement dans Réglages › Fond d'écran du système › Gérer les enregistrements d'extensions."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "もう一方を終了するか、「設定 › システム壁紙 › 拡張機能の登録を管理」でその登録を削除してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 사본을 닫거나 설정 › 시스템 배경화면 › 확장자 등록 관리에서 등록을 제거합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Encerre a outra cópia ou remova o registro dela em Ajustes › Papel de Parede do Sistema › Gerenciar Registros de Extensões."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "退出另一个 Loomscreen 副本，或在“设置 › 系统壁纸 › 管理扩展注册”中移除其注册。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "結束另一個 Loomscreen 副本，或在「設定 › 系統桌布 › 管理延伸功能註冊」中移除其註冊。"
           }
         }
       }
@@ -150612,66 +150792,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "工作坊桌布"
-          }
-        }
-      }
-    },
-    "workshop.sort.most_popular_with_window" : {
-      "comment" : "Workshop sort button: sort name, then the Most Popular window (Steam's Workshop_BrowseSort_Combined).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ (%2$@)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ (%2$@)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ (%2$@)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ (%2$@)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@（%2$@）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ (%2$@)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ (%2$@)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@（%2$@）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@（%2$@）"
           }
         }
       }

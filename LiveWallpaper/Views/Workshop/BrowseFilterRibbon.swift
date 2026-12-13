@@ -48,27 +48,38 @@ struct BrowseFilterRibbon: View {
 
     private var sortMenu: some View {
         LibrarySortControl(label: Text(verbatim: sortLabel)) {
-            ForEach(sortOptions) { option in
-                if option == .mostPopular {
-                    Menu {
-                        ForEach(WorkshopTimeFrame.allCases) { timeFrame in
-                            Toggle(timeFrame.title, isOn: Binding(
-                                get: { viewModel.preferredSort == .mostPopular && viewModel.preferredTimeFrame == timeFrame },
-                                set: { _ in viewModel.updateTimeFrame(timeFrame) }
-                            ))
+            Menu {
+                Picker(selection: Binding<WorkshopTimeFrame?>(
+                    get: {
+                        switch viewModel.preferredSort {
+                        case .mostPopular: viewModel.preferredTimeFrame
+                        case .topRated: .allTime
+                        default: nil
                         }
-                    } label: {
-                        Text(verbatim: option.title)
-                    } primaryAction: {
-                        viewModel.updateSort(.mostPopular)
+                    },
+                    set: { if let timeFrame = $0 { viewModel.updateTimeFrame(timeFrame) } }
+                )) {
+                    ForEach(WorkshopTimeFrame.allCases) { timeFrame in
+                        Text(verbatim: timeFrame.title).tag(Optional(timeFrame))
                     }
-                } else {
-                    Toggle(option.title, isOn: Binding(
-                        get: { viewModel.preferredSort == option },
-                        set: { _ in viewModel.updateSort(option) }
-                    ))
+                } label: {
+                    EmptyView()
                 }
+                .pickerStyle(.inline)
+            } label: {
+                Text(verbatim: WorkshopSortMode.mostPopular.title)
             }
+            Picker(selection: Binding<WorkshopSortMode?>(
+                get: { viewModel.preferredSort == .mostPopular ? nil : viewModel.preferredSort },
+                set: { if let sort = $0 { viewModel.updateSort(sort) } }
+            )) {
+                ForEach(sortOptions.filter { $0 != .mostPopular }) { option in
+                    Text(verbatim: option.title).tag(Optional(option))
+                }
+            } label: {
+                EmptyView()
+            }
+            .pickerStyle(.inline)
         }
         .disabled(controlsDisabled)
         .help(Text("Sort criteria"))

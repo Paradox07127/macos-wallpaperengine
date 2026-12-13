@@ -81,8 +81,9 @@ struct DisplayDefaultsView: View {
                     .buttonStyle(.bordered)
             } else {
                 Menu("Rename Display") {
-                    ForEach(screenManager.screens) { screen in
-                        Button { renamingScreen = screen } label: { Text(verbatim: screen.name) }
+                    let screens = screenManager.screens
+                    ForEach(Array(zip(screens, DisplayPageLinks.distinctNames(screens.map(\.name)))), id: \.0.id) { screen, name in
+                        Button { renamingScreen = screen } label: { Text(verbatim: name) }
                     }
                 }
             }

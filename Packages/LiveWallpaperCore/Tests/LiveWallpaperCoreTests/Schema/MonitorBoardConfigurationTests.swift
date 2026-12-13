@@ -99,24 +99,63 @@ struct MonitorBoardConfigurationTests {
         #expect(infPlacement.y == 0)
     }
 
-    // MARK: - Schema migration (→ v4)
-
-    @Test("A v2 board advances to schema v4 on decode")
-    func v2BoardMigratesToV4() throws {
+    @Test("A v2 board advances to the current schema on decode")
+    func v2BoardMigratesToCurrent() throws {
         let json = """
         { "schemaVersion": 2, "gridColumns": 12 }
         """.data(using: .utf8)!
         let decoded = try JSONDecoder().decode(MonitorBoardConfiguration.self, from: json)
-        #expect(decoded.schemaVersion == 4)
+        #expect(decoded.schemaVersion == MonitorBoardConfiguration.currentSchemaVersion)
     }
 
-    @Test("A v3 board advances to schema v4 on decode")
-    func v3BoardMigratesToV4() throws {
+    @Test("A v3 board advances to the current schema on decode")
+    func v3BoardMigratesToCurrent() throws {
         let json = """
         { "schemaVersion": 3, "gridColumns": 8 }
         """.data(using: .utf8)!
         let decoded = try JSONDecoder().decode(MonitorBoardConfiguration.self, from: json)
-        #expect(decoded.schemaVersion == 4)
+        #expect(decoded.schemaVersion == MonitorBoardConfiguration.currentSchemaVersion)
+    }
+
+    private func historyWindows(decoding json: String) throws -> [MonitorWidgetOptionValue?] {
+        let decoded = try JSONDecoder().decode(MonitorBoardConfiguration.self, from: Data(json.utf8))
+        return decoded.widgets.map { $0.options["historyWindow"] }
+    }
+
+    @Test("A v4 board's free-form Disk and Memory windows snap to the nearest picker choice")
+    func v4DiskAndMemoryWindowsSnapToChoices() throws {
+        let windows = try historyWindows(decoding: """
+        { "schemaVersion": 4, "widgets": [
+          { "kind": "disk", "size": "m", "options": { "historyWindow": 45 } },
+          { "kind": "disk", "size": "m", "options": { "historyWindow": 10 } },
+          { "kind": "memory", "size": "l", "options": { "historyWindow": 600 } },
+          { "kind": "memory", "size": "m", "options": { "historyWindow": 89.4 } },
+          { "kind": "memory", "size": "m", "options": { "historyWindow": -5 } },
+          { "kind": "cpu", "size": "m", "options": { "historyWindow": 45 } }
+        ] }
+        """)
+        #expect(windows == [.number(60), .number(30), .number(120), .number(60), nil, .number(45)])
+    }
+
+    @Test("A v4 board's GPU window that only rounds to a choice falls back to the default, as it did")
+    func v4GPUWindowNeedsAnExactChoice() throws {
+        let windows = try historyWindows(decoding: """
+        { "schemaVersion": 4, "widgets": [
+          { "kind": "gpu", "size": "m", "options": { "historyWindow": 30.4 } },
+          { "kind": "gpu", "size": "m", "options": { "historyWindow": 120 } }
+        ] }
+        """)
+        #expect(windows == [nil, .number(120)])
+    }
+
+    @Test("A board already on the current schema keeps its windows as written")
+    func currentSchemaWindowsAreUntouched() throws {
+        let windows = try historyWindows(decoding: """
+        { "schemaVersion": \(MonitorBoardConfiguration.currentSchemaVersion), "widgets": [
+          { "kind": "disk", "size": "m", "options": { "historyWindow": 45 } }
+        ] }
+        """)
+        #expect(windows == [.number(45)])
     }
 
     // MARK: - packedPlacements geometry invariants

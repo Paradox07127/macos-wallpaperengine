@@ -213,7 +213,7 @@ struct GeneralSettingsView: View {
                     Logger.info("Configuration export completed", category: .settings)
                     if skippedCount > 0 {
                         exportSkippedNotice = String(
-                            localized: "\(skippedCount) sections weren't exported because their saved files are damaged.",
+                            localized: "\(skippedCount) sections weren't exported because their saved files are unreadable.",
                             bundle: .appLanguage, locale: AppLanguagePreference.current.locale,
                             comment: "Export alert message: how many backup sections were left out because their saved files can't be read. xcstrings provides a pluralized variant."
                         )

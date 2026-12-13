@@ -275,7 +275,13 @@ final class WallpaperVideoPlayer {
             accessToken = url.startAccessingSecurityScopedResource()
         }
         if !accessToken {
-            guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
+            do {
+                _ = try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))
+            } catch CocoaError.fileReadNoSuchFile {
+                Logger.error("Video file is missing: \(url.lastPathComponent)", category: .videoPlayer)
+                reportError(.fileMissing(url))
+                return
+            } catch {
                 Logger.error("Failed to access security scoped resource: \(url.lastPathComponent)", category: .videoPlayer)
                 reportError(.fileAccessDenied(url))
                 return

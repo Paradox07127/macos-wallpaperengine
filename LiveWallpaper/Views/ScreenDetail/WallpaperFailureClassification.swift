@@ -80,6 +80,7 @@ extension WallpaperFailureCause {
     private static let sourceRelinkCodes: Set<String> = [
         "NSCocoaErrorDomain.257",
         "runtime.fileAccessDenied",
+        "runtime.fileMissing",
         "runtime.sandboxRevoked",
         "scene.cache_missing",
         "scene.source_unavailable",

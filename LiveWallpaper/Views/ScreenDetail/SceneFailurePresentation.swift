@@ -177,7 +177,7 @@ extension FallbackReason {
         case .unsupportedType:
             switch originalType {
             case .application:
-                return String(localized: "For your security, LiveWallpaper does not run executable workshop projects.", defaultValue: "For your security, LiveWallpaper does not run executable workshop projects.", bundle: .appLanguage, comment: "Wallpaper Engine fallback warning body.")
+                return String(localized: "For your security, Loomscreen does not run executable workshop projects.", defaultValue: "For your security, Loomscreen does not run executable workshop projects.", bundle: .appLanguage, comment: "Wallpaper Engine fallback warning body.")
             case .scene:
                 return String(localized: "This scene requires rendering features that Loomscreen does not support. Other wallpapers continue playing.", defaultValue: "This scene requires rendering features that Loomscreen does not support. Other wallpapers continue playing.", bundle: .appLanguage, comment: "Scene fallback warning body.")
             default:

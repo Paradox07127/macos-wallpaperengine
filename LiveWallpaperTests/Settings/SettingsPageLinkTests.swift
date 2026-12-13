@@ -38,6 +38,14 @@ struct SettingsPageLinkTests {
         }
     }
 
+    @Test("Displays that share a name are numbered in list order; a unique name is left alone")
+    func sharedDisplayNamesAreNumbered() {
+        let names = DisplayPageLinks.distinctNames(["Studio Display", "Built-in Retina Display", "Studio Display"])
+        #expect(names[1] == "Built-in Retina Display")
+        #expect(names[0].hasPrefix("Studio Display") && names[0].contains("1") && !names[0].contains("2"))
+        #expect(names[2].hasPrefix("Studio Display") && names[2].contains("2") && !names[2].contains("1"))
+    }
+
     @Test("A link to a page the edition lacks is unavailable")
     func linkFollowsPageAvailability() {
         let lite = FeatureCatalog(capabilities: .lite)

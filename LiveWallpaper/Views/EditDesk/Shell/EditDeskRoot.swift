@@ -173,9 +173,16 @@ struct EditDeskRoot: View {
     }
 
     @ViewBuilder private var persistenceFailureNotice: some View {
-        if SettingsManager.shared.persistenceStatus.hasFailure {
+        let manager = SettingsManager.shared
+        if manager.persistenceStatus.hasFailure {
             HStack {
-                Text("Your latest changes aren't saved yet. Keep Loomscreen open and retry.")
+                if SettingsPersistenceDomain.allCases.contains(where: {
+                    manager.isArchiveUnreadable($0) && manager.persistenceStatus.phases[$0]?.error != nil
+                }) {
+                    Text("Your saved settings couldn't be read, so new changes aren't saved over them.")
+                } else {
+                    Text("Your latest changes aren't saved yet. Keep Loomscreen open and retry.")
+                }
                 Spacer()
                 Button("Retry Save") {
                     Task { await SettingsManager.shared.flushPendingWrites() }

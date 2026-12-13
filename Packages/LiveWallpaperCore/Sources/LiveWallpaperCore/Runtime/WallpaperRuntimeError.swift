@@ -3,6 +3,7 @@ import Foundation
 /// User-visible session errors (`runtimeError` → RuntimeErrorBanner).
 public enum WallpaperRuntimeError: Error, Equatable, Sendable {
     case fileAccessDenied(URL)
+    case fileMissing(URL)
     case mediaNotPlayable(URL, code: Int?)
     case webNavigationFailed(URL, code: Int?, description: String)
     case networkOffline
@@ -16,6 +17,8 @@ public enum WallpaperRuntimeError: Error, Equatable, Sendable {
         switch self {
         case .fileAccessDenied(let url):
             return String(localized: "Cannot access \(url.lastPathComponent). Choose the source again to restore permission.", bundle: .appLanguage, comment: "Runtime error message. The placeholder is a file name.")
+        case let .fileMissing(url):
+            return String(localized: "\(url.lastPathComponent) was moved or deleted. Choose the file again.", bundle: .appLanguage, comment: "Runtime error message when the wallpaper file no longer exists. The placeholder is a file name.")
         case .mediaNotPlayable(let url, let code):
             if let code {
                 return String(localized: "The video \(url.lastPathComponent) cannot be played (error \(code)).", bundle: .appLanguage, comment: "Runtime error message. Placeholders are file name and error code.")
@@ -46,7 +49,7 @@ public enum WallpaperRuntimeError: Error, Equatable, Sendable {
 
     public var canRetry: Bool {
         switch self {
-        case .fileAccessDenied, .sandboxRevoked:
+        case .fileAccessDenied, .fileMissing, .sandboxRevoked:
             return false
         case .mediaNotPlayable, .webNavigationFailed, .networkOffline,
              .wallpaperPreparationFailed, .sceneRenderingFailed:
@@ -58,7 +61,7 @@ public enum WallpaperRuntimeError: Error, Equatable, Sendable {
 
     public var severity: Severity {
         switch self {
-        case .fileAccessDenied, .sandboxRevoked, .mediaNotPlayable, .sceneRenderingFailed:
+        case .fileAccessDenied, .fileMissing, .sandboxRevoked, .mediaNotPlayable, .sceneRenderingFailed:
             return .error
         case .webNavigationFailed:
             return .warning
@@ -73,6 +76,8 @@ public enum WallpaperRuntimeError: Error, Equatable, Sendable {
         switch self {
         case .fileAccessDenied(let url):
             return String(localized: "Cannot access \(url.lastPathComponent)", bundle: .appLanguage, comment: "Runtime error title. The placeholder is the file name.")
+        case let .fileMissing(url):
+            return String(localized: "File not found: \(url.lastPathComponent)", bundle: .appLanguage, comment: "Runtime error title. The placeholder is the file name.")
         case .mediaNotPlayable(let url, _):
             return String(localized: "Video unavailable: \(url.lastPathComponent)", bundle: .appLanguage, comment: "Runtime error title. The placeholder is the file name.")
         case .webNavigationFailed(let url, _, _):
@@ -91,8 +96,9 @@ public enum WallpaperRuntimeError: Error, Equatable, Sendable {
 
     public var subtitlePath: String? {
         switch self {
-        case .fileAccessDenied(let url),
-             .mediaNotPlayable(let url, _):
+        case let .fileAccessDenied(url),
+             let .fileMissing(url),
+             let .mediaNotPlayable(url, _):
             return middleTruncated(url.path, maxLength: 60)
         case .webNavigationFailed(let url, _, _):
             return middleTruncated(url.absoluteString, maxLength: 60)
@@ -104,8 +110,9 @@ public enum WallpaperRuntimeError: Error, Equatable, Sendable {
 
     public var accessibilityDetail: String {
         switch self {
-        case .fileAccessDenied(let url),
-             .mediaNotPlayable(let url, _):
+        case let .fileAccessDenied(url),
+             let .fileMissing(url),
+             let .mediaNotPlayable(url, _):
             return url.path
         case .webNavigationFailed(let url, _, _):
             return url.absoluteString

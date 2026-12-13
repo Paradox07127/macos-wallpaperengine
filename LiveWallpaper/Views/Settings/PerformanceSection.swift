@@ -18,6 +18,26 @@ enum CoveredPauseToggle {
     }
 }
 
+@MainActor
+enum VideoPreloadToggle {
+    static var lastEnabledBytes = GlobalSettings.defaultVideoCacheBytes
+
+    static func binding(bytesPerScreen: Binding<Int>, commit: @escaping () -> Void) -> Binding<Bool> {
+        Binding(
+            get: { bytesPerScreen.wrappedValue > 0 },
+            set: { isOn in
+                if isOn {
+                    bytesPerScreen.wrappedValue = lastEnabledBytes
+                } else {
+                    lastEnabledBytes = bytesPerScreen.wrappedValue
+                    bytesPerScreen.wrappedValue = 0
+                }
+                commit()
+            }
+        )
+    }
+}
+
 extension GeneralSettingsView {
     @ViewBuilder
     var performanceSection: some View {
@@ -71,12 +91,9 @@ extension GeneralSettingsView {
                 title: "Video preload (RAM)",
                 info: "Uses memory per display to reduce disk reads. When off, videos stream from disk."
             ) {
-                Toggle("", isOn: Binding(
-                    get: { videoCacheMaxBytesPerScreen > 0 },
-                    set: { isOn in
-                        videoCacheMaxBytesPerScreen = isOn ? GlobalSettings.defaultVideoCacheBytes : 0
-                        updateGlobalSettings()
-                    }
+                Toggle("", isOn: VideoPreloadToggle.binding(
+                    bytesPerScreen: $videoCacheMaxBytesPerScreen,
+                    commit: updateGlobalSettings
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
