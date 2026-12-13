@@ -112,6 +112,7 @@ protocol WallpaperApplying {
     func isCurrentPreparation(generation: Int?, attemptID: UUID?, on screen: Screen) -> Bool
     /// Moves with every write of `screen`'s stored configuration, a write that repeats its content included.
     func configurationRevision(for screen: Screen) -> UInt64
+    func noteManualWallpaperApplied()
     #if !LITE_BUILD
     func beginSceneApply(
         descriptor: SceneDescriptor, origin: WPEOrigin?, for screen: Screen,
@@ -285,6 +286,9 @@ final class ApplyRouter {
                 }
             )
         #endif
+        }
+        if outcome == .applied {
+            manager.noteManualWallpaperApplied()
         }
         // Re-entering span copies this screen's wallpaper across the others, so it is only safe
         // while nothing else has changed anywhere and this request is still the current one.

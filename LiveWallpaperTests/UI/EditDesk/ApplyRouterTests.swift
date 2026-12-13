@@ -36,6 +36,59 @@ struct ApplyRouterTests {
         #expect(bookmarks.bookmarks.isEmpty)
     }
 
+    @Test("Only an apply that lands is reported as a manual pick", .timeLimit(.minutes(1)))
+    func onlyLandedApplyIsReportedAsManualPick() async {
+        let missing = WallpaperBookmark(label: "Missing", content: .video(bookmarkData: Data()))
+        _ = await router().apply(.bookmark(missing), to: manager.screen)
+        #expect(manager.manualApplies == 0, "a failed apply was reported as a manual pick")
+
+        let report = await router().apply(.html(.inline("picked")), to: manager.screen)
+        #expect(report.outcome == .applied)
+        #expect(manager.manualApplies == 1, "a landed apply was not reported as a manual pick")
+    }
+
+    @Test("A crash-recovery launch resumes automation and screen-refresh restore after a manual pick, not after an automatic switch")
+    func manualPickEndsCrashRecovery() async {
+        let nsScreen = ApplyTestNSScreen()
+        nsScreen.displayID = 0xC4A5_0001
+        let screen = Screen(nsScreen: nsScreen)
+        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
+            restoreSavedWallpapers: false, startAutomation: false, startsInCrashRecovery: true,
+            powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
+            playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: [screen]),
+            featureCatalog: FeatureCatalog(capabilities: .lite), originReconciler: PreservingOriginReconciler()
+        ))
+        defer {
+            manager.tearDownForTermination()
+            manager.configurationStore.remove(for: screen.id)
+        }
+        manager.wallpapersGloballyEnabled = true
+        let entries = ["A", "B"].map { WallpaperQueueEntry(id: $0, title: $0, content: .html(source: .inline($0), config: .default)) }
+        var configuration = ScreenConfiguration(screenID: screen.id, wallpaper: entries[0].content)
+        configuration.displayFingerprint = screen.displayFingerprint
+        configuration.wallpaperMode = .playlist
+        configuration.wallpaperQueue = entries
+        configuration.playlistRotationMinutes = 30
+        manager.configurationStore.save(configuration)
+
+        _ = await manager.prepareAutomationWallpaper(
+            ScreenConfiguration(screenID: screen.id, wallpaper: .video(bookmarkData: Data([7]))),
+            for: screen, source: .playlist, isStillIntended: { true }
+        )
+        let heldAfterAutomaticSwitch = manager.isInCrashRecovery
+        let automationAfterAutomaticSwitch = manager.automationCoordinator.hasActiveTaskForTesting
+        #expect(heldAfterAutomaticSwitch, "an automatic switch ended crash recovery")
+        #expect(!automationAfterAutomaticSwitch)
+
+        manager.noteManualWallpaperApplied()
+        let heldAfterManualPick = manager.isInCrashRecovery
+        let restoresOnRefresh = manager.restoresSavedWallpapersOnScreenRefresh
+        let automationAfterManualPick = manager.automationCoordinator.hasActiveTaskForTesting
+        #expect(!heldAfterManualPick)
+        #expect(restoresOnRefresh, "screen refresh still skips saved wallpapers")
+        #expect(automationAfterManualPick, "automation did not start")
+    }
+
     @Test("A scheme repeating the content on screen reads as applied only once the scheme itself is committed", .timeLimit(.minutes(1)))
     func schemeWithShownContentWaitsForItsCommit() async {
         let manager = NeverConfirmingWallpaperApplying()
@@ -549,6 +602,12 @@ private class RecordingWallpaperApplying: WallpaperApplying {
 
     func configurationRevision(for screen: Screen) -> UInt64 {
         revisions[screen.id] ?? 0
+    }
+
+    var manualApplies = 0
+
+    func noteManualWallpaperApplied() {
+        manualApplies += 1
     }
 
     func notify(screenID: CGDirectDisplayID) {

@@ -300,6 +300,8 @@ final class DeferredWallpaperApplying: WallpaperApplying, DeferredApplyScreenRes
         revisions[screen.id] ?? 0
     }
 
+    func noteManualWallpaperApplied() {}
+
     func beginSceneApply(
         descriptor _: SceneDescriptor, origin _: WPEOrigin?, for _: Screen,
         completion: @escaping @MainActor (ApplyOutcome) -> Void

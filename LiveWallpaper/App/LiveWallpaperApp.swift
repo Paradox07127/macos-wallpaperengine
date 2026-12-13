@@ -61,6 +61,7 @@ struct AppStartupPlan: Equatable {
         screenManagerOptions = ScreenManagerStartupOptions(
             restoreSavedWallpapers: restoresSavedWallpapers,
             startAutomation: runtimeOptions.shouldStartAutomation && !skipsWallpaperRestore,
+            startsInCrashRecovery: skipsWallpaperRestore,
             playsOpening: restoresSavedWallpapers,
             memoryPressureWatcher: SystemMemoryPressureWatcher.shared,
             seedsUserAbsenceAtLaunch: !runtimeOptions.isTesting,
@@ -72,6 +73,7 @@ struct AppStartupPlan: Equatable {
         screenManagerOptions = ScreenManagerStartupOptions(
             restoreSavedWallpapers: restoresSavedWallpapers,
             startAutomation: runtimeOptions.shouldStartAutomation && !skipsWallpaperRestore,
+            startsInCrashRecovery: skipsWallpaperRestore,
             playsOpening: restoresSavedWallpapers,
             memoryPressureWatcher: SystemMemoryPressureWatcher.shared,
             seedsUserAbsenceAtLaunch: !runtimeOptions.isTesting,

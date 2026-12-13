@@ -9,10 +9,13 @@ struct AppRuntimeOptionsTests {
     func crashRecoveryLaunchStartsNoAutomation() {
         let options = AppRuntimeOptions(arguments: ["LiveWallpaper"], environment: [:], isXCTestLoaded: false)
 
-        #expect(AppStartupPlan(runtimeOptions: options).screenManagerOptions.startAutomation == true)
+        let normal = AppStartupPlan(runtimeOptions: options)
+        #expect(normal.screenManagerOptions.startAutomation == true)
+        #expect(normal.screenManagerOptions.startsInCrashRecovery == false)
         let recovery = AppStartupPlan(runtimeOptions: options, skipsWallpaperRestore: true)
         #expect(recovery.screenManagerOptions.restoreSavedWallpapers == false)
         #expect(recovery.screenManagerOptions.startAutomation == false)
+        #expect(recovery.screenManagerOptions.startsInCrashRecovery == true)
     }
 
     @Test("UI testing argument disables live wallpaper startup")

@@ -577,6 +577,8 @@ final class UndoTestManager: UndoRestoring {
         revisions[screen.id] ?? 0
     }
 
+    func noteManualWallpaperApplied() {}
+
     #if !LITE_BUILD
     func beginSceneApply(
         descriptor _: SceneDescriptor, origin _: WPEOrigin?, for _: Screen,

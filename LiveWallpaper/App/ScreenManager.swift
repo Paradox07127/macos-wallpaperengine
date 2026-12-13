@@ -53,7 +53,8 @@ final class ScreenManager {
     @ObservationIgnored let fullScreenDetector: any FullScreenDetecting
     @ObservationIgnored private let playableVideoLoader: any PlayableVideoLoading
     @ObservationIgnored let memoryPressureWatcher: any MemoryPressureWatching
-    @ObservationIgnored let restoresSavedWallpapersOnScreenRefresh: Bool
+    @ObservationIgnored private(set) var restoresSavedWallpapersOnScreenRefresh: Bool
+    @ObservationIgnored private(set) var isInCrashRecovery: Bool
     @ObservationIgnored var openingBatch: WallpaperOpeningBatch?
     @ObservationIgnored var lastScreenSignatures: [CGDirectDisplayID: ScreenConfigurationSignature] = [:]
     let wallpaperLoads = WallpaperLoadState()
@@ -415,6 +416,7 @@ final class ScreenManager {
         absenceRevalidationGrace = startupOptions.absenceRevalidationGrace
         absenceRevalidationPollInterval = startupOptions.absenceRevalidationPollInterval
         restoresSavedWallpapersOnScreenRefresh = startupOptions.restoreSavedWallpapers
+        isInCrashRecovery = startupOptions.startsInCrashRecovery
         displaySettings = DisplaySettingsCoordinator()
 
         Logger.debug("ScreenManager initializing", category: .screenManager)
@@ -468,14 +470,25 @@ final class ScreenManager {
         }
         refreshScreens()
         if startupOptions.startAutomation {
-            if featureCatalog.isEnabled(.playlists) || featureCatalog.isEnabled(.scheduleAutomation) {
-                automationOrchestrator.startMonitoring()
-            }
-            if featureCatalog.isEnabled(.weatherReactive) {
-                startWeatherMonitoring()
-            }
+            startAutomation()
         }
         Logger.debug("ScreenManager initialization complete", category: .screenManager)
+    }
+
+    func noteManualWallpaperApplied() {
+        guard isInCrashRecovery else { return }
+        isInCrashRecovery = false
+        restoresSavedWallpapersOnScreenRefresh = true
+        startAutomation()
+    }
+
+    private func startAutomation() {
+        if featureCatalog.isEnabled(.playlists) || featureCatalog.isEnabled(.scheduleAutomation) {
+            automationOrchestrator.startMonitoring()
+        }
+        if featureCatalog.isEnabled(.weatherReactive) {
+            startWeatherMonitoring()
+        }
     }
 
     // MARK: - Public Interface
