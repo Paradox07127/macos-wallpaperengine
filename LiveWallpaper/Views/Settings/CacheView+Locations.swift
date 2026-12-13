@@ -32,7 +32,7 @@ extension AppStorageLocation.Kind {
         }
     }
 
-    var detail: LocalizedStringKey {
+    var detail: String.LocalizationValue {
         switch self {
         case .video: "Extracted scene video textures. Up to 2 GB; leased files stay until playback releases them."
         case .query: "Search results and item metadata. Up to 100 MB; refreshed from Steam after clearing."

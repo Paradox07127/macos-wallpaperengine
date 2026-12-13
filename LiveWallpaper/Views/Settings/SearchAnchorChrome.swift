@@ -24,13 +24,6 @@ extension View {
     ) -> some View {
         modifier(SettingsSearchAnchorScrollModifier(page: page, pendingSearchAnchor: pendingSearchAnchor))
     }
-
-    func settingsSearchAnchorTarget(
-        _ anchor: SettingsSearchAnchor,
-        cornerRadius: CGFloat = DesignTokens.Corner.sm
-    ) -> some View {
-        modifier(SettingsSearchAnchorTargetModifier(anchor: anchor, cornerRadius: cornerRadius))
-    }
 }
 
 struct SettingsSearchSectionHeader: View {
@@ -160,34 +153,5 @@ private struct SettingsSearchAnchorScrollModifier: ViewModifier {
 
     private func move(_ change: () -> Void) {
         withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.disclosure), change)
-    }
-}
-
-private struct SettingsSearchAnchorTargetModifier: ViewModifier {
-    let anchor: SettingsSearchAnchor
-    let cornerRadius: CGFloat
-
-    @Environment(\.highlightedSettingsSearchAnchor) private var highlightedAnchor
-
-    func body(content: Content) -> some View {
-        content
-            .id(anchor)
-            .background {
-                if isHighlighted {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(DesignTokens.Colors.accent.opacity(DesignTokens.Opacity.dragFill))
-                }
-            }
-            .overlay {
-                if isHighlighted {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .stroke(DesignTokens.Colors.accent.opacity(DesignTokens.Opacity.quietStroke), lineWidth: 1)
-                }
-            }
-            .animation(DesignTokens.Motion.feedback, value: isHighlighted)
-    }
-
-    private var isHighlighted: Bool {
-        highlightedAnchor == anchor
     }
 }

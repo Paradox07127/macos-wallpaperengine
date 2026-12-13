@@ -124,7 +124,7 @@ public enum DestructiveAction: Identifiable, Equatable {
             )
         case .clearAllStorageCaches(let byteSize):
             return String(
-                localized: "Removes \(byteSize) of reclaimable cache files. Active wallpapers keep their source assignments and rebuild cached files when needed.",
+                localized: "Deletes \(byteSize) of cache files that Loomscreen rebuilds when needed: scene video textures, Workshop search results and previews, translated shaders, compressed textures, converted audio and web page caches. Wallpapers, settings, cookies and website data are kept.",
                 bundle: .appLanguage, comment: "Destructive confirm message. Placeholder is a formatted byte size."
             )
         case let .applyConfigurationToAllDisplays(count, mentionsMusicOverlay):

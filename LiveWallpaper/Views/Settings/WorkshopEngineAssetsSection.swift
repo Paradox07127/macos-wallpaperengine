@@ -166,14 +166,14 @@ struct WorkshopEngineAssetsSection: View {
 
             Button("Unlink", role: .destructive) { showingRemoveConfirm = true }
                 .fixedSize()
-                .tint(DesignTokens.Colors.Status.danger)
+                .destructiveControlTint()
                 .help(Text("Stop using the linked Wallpaper Engine assets"))
                 .confirmationDialog(
                     Text("Unlink Wallpaper Engine assets?"),
                     isPresented: $showingRemoveConfirm,
                     titleVisibility: .visible
                 ) {
-                    Button("Unlink", role: .destructive) { engineInstaller.remove() }
+                    Button("Unlink") { engineInstaller.remove() }
                     Button("Cancel", role: .cancel) {}
                 } message: {
                     Text("Loomscreen will stop using these Wallpaper Engine assets. Files in your Steam library will be kept. Scene wallpapers may have missing textures or effects until assets are linked again.")
@@ -191,9 +191,9 @@ struct WorkshopEngineAssetsSection: View {
                 engineAssets.clearAccess()
                 engineInstaller.clearTransientStatus()
             }
-                .fixedSize()
-                .tint(DesignTokens.Colors.Status.danger)
-                .help(Text("Remove access to the Wallpaper Engine install folder"))
+            .fixedSize()
+            .destructiveControlTint()
+            .help(Text("Remove access to the Wallpaper Engine install folder"))
         }
     }
 

@@ -31,7 +31,7 @@ extension GeneralSettingsView {
                 iconColor: .orange,
                 title: "Log Files"
             ) {
-                Button("Show in Finder") { revealLogFolder() }
+                ExternalLinkButton("Show in Finder") { revealLogFolder() }
                     .fixedSize()
                     .accessibilityLabel(Text("Show logs in Finder"))
             }
@@ -76,7 +76,8 @@ extension GeneralSettingsView {
                 title: "Reset All Settings",
                 subtitle: "Restore global preferences, per-display setup, bookmarks, and schemes to their defaults."
             ) {
-                Button("Reset") { confirmResetAllSettings() }
+                Button("Reset", role: .destructive) { confirmResetAllSettings() }
+                    .destructiveControlTint()
                     .fixedSize()
                     .accessibilityLabel(Text("Reset all settings"))
             }

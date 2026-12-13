@@ -4,6 +4,14 @@ import LiveWallpaperCore
 import SwiftUI
 
 extension WPECacheManagementView {
+    private enum RowAction {
+        case clear(AppStorageMeasurement)
+        case link(SettingsCrossLink)
+        case wallpaperLocations
+        case reveal(URL)
+        case none
+    }
+
     private func diskColor(_ kind: AppStorageLocation.Kind) -> Color {
         switch kind {
         case .video, .configuration: DesignTokens.Colors.accent
@@ -52,7 +60,8 @@ extension WPECacheManagementView {
                 canRevealInFinder: inventory?.engineAssetsURL != nil,
                 canClear: false,
                 status: inventory?.isIncomplete == true ? .partial : .complete,
-                detail: "Shared scene materials, models, and shaders. Required by scenes that reference these files."
+                detail: "Shared scene materials, models, and shaders. Required by scenes that reference these files.",
+                link: .sceneResources
             ),
         ]
         if #available(macOS 26.0, *) {
@@ -68,7 +77,8 @@ extension WPECacheManagementView {
                     canRevealInFinder: true,
                     canClear: false,
                     status: .complete,
-                    detail: "Video copies used by macOS. Remove videos from System Wallpaper to free space."
+                    detail: "Video copies used by macOS. Remove videos from System Wallpaper to free space.",
+                    link: .systemWallpaperStorage
                 )
             )
         }
@@ -111,109 +121,107 @@ extension WPECacheManagementView {
         }
     }
 
+    private var hasMeasured: Bool {
+        inventory != nil
+    }
+
+    @ViewBuilder
     var storageSection: some View {
-        // Grouped macOS forms ignore listRowBackground; a header carries no row background.
-        Section {} header: {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                HStack {
-                    SettingsSearchSectionHeader("Storage", anchor: .storageDashboard)
-                    Spacer()
-                    Button {
-                        exportService.refresh()
-                        Task { await refreshStats() }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                    .buttonStyle(.borderless)
-                    .help(Text("Refresh"))
-                    .accessibilityLabel(Text("Refresh"))
-                    .disabled(isLoading || isClearing)
+        Section {
+            StorageSummary(
+                rings: [
+                    StorageRingSpec(id: "storage", title: "Storage", items: storageDiskItems),
+                    StorageRingSpec(id: "caches", title: "Caches", items: cacheDiskItems),
+                ],
+                isMeasured: hasMeasured,
+                formatBytes: formattedDiskBytes,
+                hoveredItemID: $hoveredItemID,
+                selectedItemID: $selectedItemID
+            )
+            ForEach(hasMeasured ? StorageDiskItem.listed(storageDiskItems) : storageDiskItems) { item in
+                storageItemRow(item)
+            }
+        } header: {
+            HStack {
+                SettingsSearchSectionHeader("Storage", anchor: .storageDashboard)
+                Spacer()
+                Button {
+                    exportService.refresh()
+                    Task { await refreshStats() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
                 }
-                StorageRingsCard(
-                    rings: [
-                        StorageRingSpec(id: "storage", title: "Storage", items: storageDiskItems),
-                        StorageRingSpec(id: "caches", title: "Caches", items: cacheDiskItems),
-                    ],
-                    isLoading: isLoading,
-                    formatBytes: formattedDiskBytes,
-                    hoveredItemID: $hoveredItemID,
-                    selectedItemID: $selectedItemID
-                )
-                storageItemsCard
-                cacheItemsCard
+                .buttonStyle(.borderless)
+                .help(Text("Refresh"))
+                .accessibilityLabel(Text("Refresh"))
+                .disabled(isLoading || isClearing)
             }
         }
-    }
 
-    private var storageItemsCard: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                Text("Storage")
-                    .font(DesignTokens.Typography.sectionTitle)
-                    .padding(.bottom, DesignTokens.Spacing.xs)
-
-                // Before the first measurement every row reads 0 bytes; hiding them then would empty the card.
-                let items = isLoading ? storageDiskItems : StorageDiskItem.listed(storageDiskItems)
-                let total = items.reduce(0) { $0 + $1.bytes }
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 {
-                        Divider()
-                    }
-                    storageItemRow(item: item, total: total)
+        Section {
+            if hasMeasured {
+                ForEach(StorageDiskItem.listed(cacheDiskItems)) { item in
+                    storageItemRow(item)
                 }
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-        }
-        .groupBoxStyle(ContainerGroupBoxStyle())
-    }
-
-    private var cacheItemsCard: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                HStack {
-                    Text("Caches")
-                        .font(DesignTokens.Typography.sectionTitle)
-                    Spacer()
-                    Text("Memory Caches").font(DesignTokens.Typography.caption).foregroundStyle(DesignTokens.Colors.textSecondary)
-                        .settingsSearchRow("Memory Caches")
-                    StorageInfoButton {
-                        infoNote("Decoded images, library thumbnails, scene textures, animation frames, compiled Metal pipelines and recent query results live in memory. They do not count toward disk storage and are released by their owners or when Loomscreen quits.")
-                    }
-                    if isClearing {
-                        ProgressView().controlSize(.small)
-                    }
-                    Button("Clear All Caches", role: .destructive) { confirmClearAllCaches() }
-                        .buttonStyle(.borderless).destructiveControlTint()
-                        .disabled(isLoading || isClearing || clearableBytes == 0)
+        } header: {
+            HStack {
+                SettingsSearchSectionHeader("Caches", anchor: .storageCaches)
+                Spacer()
+                if isClearing {
+                    ProgressView().controlSize(.small)
                 }
-                .padding(.bottom, DesignTokens.Spacing.xs)
+                Button("Clear All Caches", role: .destructive) { confirmClearAllCaches() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .destructiveControlTint()
+                    .disabled(isLoading || isClearing || clearableBytes == 0)
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                 if let cleared = lastStorageFreedBytes {
-                    Group {
-                        if let freed = cleared {
-                            Text("Freed \(Int64(clamping: freed), format: .byteCount(style: .file)).")
-                        } else {
-                            Text("Freed space could not be measured.")
-                        }
+                    if let freed = cleared {
+                        Text("Freed \(Int64(clamping: freed), format: .byteCount(style: .file)).")
+                    } else {
+                        Text("Freed space could not be measured.")
                     }
-                    .font(DesignTokens.Typography.caption).foregroundStyle(DesignTokens.Colors.textSecondary)
                 }
-
-                ForEach(Array((isLoading ? cacheDiskItems : StorageDiskItem.listed(cacheDiskItems)).enumerated()), id: \.element.id) { index, item in
-                    if index > 0 {
-                        Divider()
-                    }
-                    storageItemRow(item: item, total: totalBytes, showsClearSlot: true)
+                HStack(spacing: DesignTokens.Spacing.xs) {
+                    Text("Memory Caches")
+                        .settingsSearchRow("Memory Caches")
+                    InfoTooltipButton(text: "Decoded images, library thumbnails, scene textures, animation frames, compiled Metal pipelines and recent query results live in memory. They do not count toward disk storage and are released by their owners or when Loomscreen quits.")
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .font(DesignTokens.Typography.caption)
+            .foregroundStyle(DesignTokens.Colors.textSecondary)
         }
-        .groupBoxStyle(ContainerGroupBoxStyle())
-        .settingsSearchAnchorTarget(.storageCaches)
     }
 
-    private func storageItemRow(item: StorageDiskItem, total: UInt64, showsClearSlot: Bool = false) -> some View {
+    private func action(for item: StorageDiskItem) -> RowAction {
+        if item.canClear, let measurement = item.measurement {
+            return .clear(measurement)
+        }
+        if let link = item.link, link.isAvailable(in: featureCatalog) {
+            return .link(link)
+        }
+        if item.id == "wallpapers" {
+            return .wallpaperLocations
+        }
+        if item.canRevealInFinder, let url = item.url {
+            return .reveal(url)
+        }
+        return .none
+    }
+
+    private func storageItemRow(_ item: StorageDiskItem) -> some View {
         let isHovered = hoveredItemID == item.id
         let isSelected = selectedItemID == item.id
+        let rowAction = action(for: item)
+        let cannotReveal = item.status == .missing || item.status == .unavailable
 
         return StorageSearchTitleReader(item: item) { searchTitle in
             SettingRow(
@@ -221,76 +229,39 @@ extension WPECacheManagementView {
                 iconColor: item.color,
                 title: searchTitle,
                 valueSubtitle: displayPath(for: item),
-                titleBadge: statusBadge(for: item.status, canReveal: item.canRevealInFinder)
+                titleBadge: statusBadge(for: item.status, canReveal: item.canRevealInFinder),
+                info: item.detail
             ) {
                 HStack(spacing: DesignTokens.Spacing.sm) {
-                    Text(verbatim: shareText(bytes: item.bytes, total: total))
-                        .font(DesignTokens.Typography.caption)
-                        .foregroundStyle(DesignTokens.Colors.textSecondary)
-                        .monospacedDigit()
-                        .frame(minWidth: 42, alignment: .trailing)
+                    switch rowAction {
+                    case let .clear(measurement):
+                        Button("Clear", role: .destructive) { pendingCache = measurement }
+                            .buttonStyle(.bordered)
+                            .destructiveControlTint()
+                            .fixedSize()
+                            .disabled(isLoading || isClearing || item.bytes == 0)
+                            .accessibilityLabel(Text("Clear Cache") + Text(verbatim: " · ") + Text(item.title))
+                    case let .link(link):
+                        SettingsPageLink(link)
+                    case .wallpaperLocations:
+                        wallpaperLocationMenu
+                    case let .reveal(url):
+                        ExternalLinkButton("Show in Finder") { openFolder(url, scopeRoot: item.scopeRootURL) }
+                            .fixedSize()
+                            .disabled(cannotReveal)
+                    case .none:
+                        EmptyView()
+                    }
 
                     Text(verbatim: (item.status == .partial ? "≥ " : "") + formattedDiskBytes(item.bytes))
                         .font(DesignTokens.Typography.metric)
                         .foregroundStyle(DesignTokens.Colors.textPrimary)
                         .monospacedDigit()
                         .frame(minWidth: 64, alignment: .trailing)
-
-                    Group {
-                        if item.id == "wallpapers" {
-                            wallpaperLocationMenu
-                        } else if item.canRevealInFinder, let url = item.url {
-                            Button {
-                                openFolder(url, scopeRoot: item.scopeRootURL)
-                            } label: {
-                                Image(systemName: "folder")
-                            }
-                            .buttonStyle(.borderless)
-                            .help(Text("Open Folder"))
-                            .accessibilityLabel(Text("Open Folder"))
-                            .disabled(item.status == .missing || item.status == .unavailable)
-                        } else {
-                            Color.clear
-                        }
-                    }
-                    .frame(width: Self.actionSlotWidth)
-
-                    if showsClearSlot {
-                        Group {
-                            if item.canClear, let measurement = item.measurement {
-                                Button(role: .destructive) {
-                                    pendingCache = measurement
-                                } label: {
-                                    Image(systemName: "trash")
-                                }
-                                .buttonStyle(.borderless)
-                                .destructiveControlTint()
-                                .help(Text("Clear Cache"))
-                                .accessibilityLabel(Text("Clear Cache") + Text(verbatim: " · ") + Text(item.title))
-                                .disabled(isLoading || isClearing || item.bytes == 0)
-                            } else {
-                                Color.clear
-                            }
-                        }
-                        .frame(width: Self.actionSlotWidth)
-                    }
-
-                    Group {
-                        if item.id == "wallpapers" {
-                            StorageInfoButton { linkedSourcesPopover }
-                        } else if let detail = item.detail {
-                            StorageInfoButton {
-                                itemDetailPopover(item, detail: detail)
-                            }
-                        } else {
-                            Color.clear
-                        }
-                    }
-                    .frame(width: Self.actionSlotWidth)
+                        .redacted(reason: hasMeasured ? [] : .placeholder)
                 }
             }
         }
-        .help(item.detail.map { Text($0) } ?? Text(item.title))
         .padding(.horizontal, DesignTokens.Spacing.xs)
         .background {
             if isHovered || isSelected {
@@ -301,6 +272,17 @@ extension WPECacheManagementView {
             }
         }
         .contentShape(Rectangle())
+        .contextMenu {
+            switch rowAction {
+            case .clear, .link:
+                if item.canRevealInFinder, let url = item.url {
+                    Button("Show in Finder") { openFolder(url, scopeRoot: item.scopeRootURL) }
+                        .disabled(cannotReveal)
+                }
+            case .wallpaperLocations, .reveal, .none:
+                EmptyView()
+            }
+        }
         .settledHover { hov in
             hoveredItemID = hov ? item.id : (hoveredItemID == item.id ? nil : hoveredItemID)
         }
@@ -322,18 +304,11 @@ extension WPECacheManagementView {
         }
     }
 
-    private static let actionSlotWidth: CGFloat = 18
-
     private func displayPath(for item: StorageDiskItem) -> String? {
         guard let url = item.url else { return nil }
         let rawPath = url.path(percentEncoded: false)
         // NSHomeDirectory() is the sandbox container; abbreviate only the real home.
         return StorageDiskItem.abbreviatingHome(rawPath, home: SystemWallpaperPaths.realHomeDirectory.path)
-    }
-
-    private func shareText(bytes: UInt64, total: UInt64) -> String {
-        let fraction = total > 0 ? Double(bytes) / Double(total) : 0
-        return fraction.formatted(.percent.precision(.fractionLength(1)))
     }
 
     private func statusBadge(for status: AppStorageMeasurement.Status, canReveal: Bool) -> SettingRowTitleBadge? {
@@ -368,97 +343,8 @@ extension WPECacheManagementView {
         }
     }
 
-    private func itemDetailPopover(_ item: StorageDiskItem, detail: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            HStack {
-                Label {
-                    Text(item.title)
-                        .font(DesignTokens.Typography.bodyEmphasized)
-                } icon: {
-                    Image(systemName: item.icon)
-                        .foregroundStyle(item.color)
-                }
-                Spacer()
-                Text(verbatim: formattedDiskBytes(item.bytes))
-                    .font(DesignTokens.Typography.metricEmphasized)
-            }
-
-            Text(detail)
-                .font(DesignTokens.Typography.caption)
-                .foregroundStyle(DesignTokens.Colors.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if let url = item.url {
-                Divider()
-                Text(verbatim: url.path(percentEncoded: false))
-                    .font(DesignTokens.Typography.codeCaption)
-                    .foregroundStyle(DesignTokens.Colors.textSecondary)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: 300, alignment: .leading)
-            }
-
-            if item.canRevealInFinder || item.canClear {
-                Divider()
-                HStack {
-                    if item.canRevealInFinder, let url = item.url {
-                        Button {
-                            openFolder(url, scopeRoot: item.scopeRootURL)
-                        } label: {
-                            Label("Open Folder", systemImage: "folder")
-                        }
-                        .buttonStyle(.borderless)
-                        .disabled(item.status == .missing || item.status == .unavailable)
-                    }
-                    Spacer()
-                    if item.canClear, let measurement = item.measurement {
-                        Button("Clear Cache", role: .destructive) {
-                            pendingCache = measurement
-                        }
-                        .buttonStyle(.borderless)
-                        .destructiveControlTint()
-                        .disabled(isLoading || isClearing || item.bytes == 0)
-                    }
-                }
-            }
-        }
-        .frame(width: 280)
-    }
-
     private func formattedDiskBytes(_ bytes: UInt64) -> String {
         byteFormatter.string(fromByteCount: Int64(clamping: bytes))
-    }
-
-    private var linkedSourcesPopover: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            infoNote("Steam downloads, local imports and linked Apple Aerials. Each location is counted once. Choose a location to reveal its files in Finder.")
-            ScrollView {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                    if let url = inventory?.projectsRootURL {
-                        Button { openFolder(url, scopeRoot: inventory?.projectsScopeRootURL) } label: {
-                            Text("Workshop Wallpapers") + Text(verbatim: " · " + formattedDiskBytes(inventory?.projectsTotalBytes ?? 0))
-                        }
-                        .buttonStyle(.borderless)
-                    }
-                    ForEach(linkedSources) { source in
-                        Button {
-                            guard case let .success(resolved) = SecurityScopedBookmarkResolver.shared.resolve(source.bookmark, target: .transient) else { return }
-                            SecurityScopedBookmarkResolver.withScopedAccess(resolved.url) { _ in
-                                NSWorkspace.shared.activateFileViewerSelecting([resolved.url])
-                            }
-                        } label: {
-                            let bytes = storageMeasurements.first { $0.location.kind == .localWallpapers && $0.location.url == source.url }?.bytes ?? 0
-                            Label { Text(verbatim: source.url.lastPathComponent + " · " + formattedDiskBytes(bytes)) } icon: { Image(systemName: "folder") }
-                        }
-                        .buttonStyle(.borderless).help(source.url.path(percentEncoded: false))
-                    }
-                }
-            }
-            .frame(maxHeight: 180)
-            if unresolvedSources > 0 {
-                infoNote("Some source bookmarks could not be resolved. Reconnect them in the Wallpaper Library.")
-            }
-        }
-        .frame(width: 300)
     }
 
     private var wallpaperLocationMenu: some View {
@@ -491,14 +377,22 @@ extension WPECacheManagementView {
                     Text(measurement.location.kind.title) + Text(verbatim: " · " + formattedDiskBytes(measurement.bytes))
                 }
             }
+            if unresolvedSources > 0 {
+                Divider()
+                Text("Some source bookmarks could not be resolved. Reconnect them in the Wallpaper Library.")
+            }
         } label: {
-            Image(systemName: "folder")
+            HStack(spacing: DesignTokens.Spacing.xs) {
+                Text("Show in Finder")
+                Image(systemName: "arrow.up.right")
+            }
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.bordered)
         .menuIndicator(.hidden)
+        .fixedSize()
         .atlasRole("StorageLocationMenu")
         .disabled(isLoading || (inventory?.projectsRootURL == nil && linkedSources.isEmpty && !storageMeasurements.contains { $0.location.kind == .legacyScenes && $0.bytes > 0 }))
-        .help(Text("Show Wallpaper Files"))
         .accessibilityLabel(Text("Show Wallpaper Files"))
     }
 }

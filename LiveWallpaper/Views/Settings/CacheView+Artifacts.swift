@@ -18,17 +18,13 @@ extension WPECacheManagementView {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
-                    Button(role: .destructive) {
+                    Button("Delete test artifacts", role: .destructive) {
                         confirmPurgeTestArtifacts()
-                    } label: {
-                        Label("Delete test artifacts", systemImage: "hammer")
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
                     .destructiveControlTint()
-                    StorageInfoButton {
-                        infoNote("Temporary test files in the app container. Deleting them does not affect wallpapers or settings.")
-                    }
+                    InfoTooltipButton(text: "Temporary test files in the app container. Deleting them does not affect wallpapers or settings.")
                 }
             } header: {
                 Text("Test Artifacts (Debug)")

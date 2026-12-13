@@ -157,7 +157,7 @@ struct GeneralSettingsView: View {
                 Button("Cancel", role: .cancel) {
                     pendingImportBundle = nil
                 }
-                Button("Import", role: .destructive) { applyPendingImport() }
+                Button("Import") { applyPendingImport() }
                 Button("Export Current Configuration First") {
                     pendingImportBundle = nil
                     beginExportFromAlert()

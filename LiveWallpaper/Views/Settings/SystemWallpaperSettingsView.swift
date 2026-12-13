@@ -101,11 +101,14 @@ struct SystemWallpaperSettingsView: View {
                             try? service.clearLibrary()
                         }
                     }
+                    .destructiveControlTint()
                     .disabled(service.items.isEmpty)
                     .fixedSize()
                 }
             } header: {
                 SettingsSearchSectionHeader("Storage", anchor: .systemWallpaperStorage)
+            } footer: {
+                SettingsPageLink(.storageOverview)
             }
 
             SystemWallpaperMaintenanceSection(service: service, showingRegistrations: $showingRegistrations)

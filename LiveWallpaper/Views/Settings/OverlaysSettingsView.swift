@@ -15,6 +15,7 @@ struct OverlaysSettingsView: View {
     private var widgetLiquidGlass = MonitorPanelAppearance.defaultGlass
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(ScreenManager.self) private var screenManager
 
     var body: some View {
         Form {
@@ -24,6 +25,8 @@ struct OverlaysSettingsView: View {
                 widgetGlassRow
             } header: {
                 SettingsSearchSectionHeader("Widgets", anchor: .overlaysAppearance)
+            } footer: {
+                DisplayPageLinks(screens: screenManager.screens, section: .overlay)
             }
 
             #if !MAS_BUILD
@@ -31,6 +34,8 @@ struct OverlaysSettingsView: View {
                 temperatureUnitRow
             } header: {
                 SettingsSearchSectionHeader("Units", anchor: .overlaysUnits)
+            } footer: {
+                SettingsPageLink(.weatherLocation)
             }
             #endif
         }

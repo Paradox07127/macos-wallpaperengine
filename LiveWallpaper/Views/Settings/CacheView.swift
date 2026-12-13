@@ -36,6 +36,7 @@ struct WPECacheManagementView: View {
     @Environment(SteamCMDDoctorService.self) var doctorService
     /// Includes the separate video copies used by macOS System Wallpaper.
     @Environment(WallpaperExportService.self) var exportService
+    @Environment(\.featureCatalog) var featureCatalog
 
     init(
         pendingSearchAnchor: Binding<SettingsSearchAnchor?> = .constant(nil)
@@ -78,19 +79,11 @@ struct WPECacheManagementView: View {
         } message: { measurement in
             Text(measurement.location.kind.title)
                 + Text(verbatim: " · " + byteFormatter.string(fromByteCount: Int64(clamping: measurement.bytes)))
-                + Text(verbatim: "\n\n")
-                + Text(measurement.location.kind.detail)
+                + Text(verbatim: "\n\n" + String(localized: measurement.location.kind.detail, bundle: .appLanguage) + " ")
+                + Text("Wallpapers and settings are kept.")
         }
         .confirmDestructive($pendingDestructive)
         .errorAlert("Cache Error", message: $errorMessage)
-    }
-
-    func infoNote(_ key: LocalizedStringKey) -> some View {
-        Text(key)
-            .font(DesignTokens.Typography.caption)
-            .foregroundStyle(DesignTokens.Colors.textSecondary)
-            .frame(maxWidth: 300, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     private static let storageByteFormatter: ByteCountFormatter = {

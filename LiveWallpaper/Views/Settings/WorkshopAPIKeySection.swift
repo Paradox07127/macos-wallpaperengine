@@ -68,7 +68,7 @@ struct WorkshopAPIKeySection: View {
                         Task { await model.forget() }
                     }
                 }
-                .tint(DesignTokens.Colors.Status.danger)
+                .destructiveControlTint()
                 .help(Text(verbatim: WorkshopAPIKeyOwnershipInfo.forgetTooltip))
             }
         } else {

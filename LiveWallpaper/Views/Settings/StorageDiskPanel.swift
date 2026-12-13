@@ -14,7 +14,8 @@ struct StorageDiskItem: Identifiable {
     var canRevealInFinder: Bool = true
     var canClear: Bool = false
     var status: AppStorageMeasurement.Status = .complete
-    var detail: LocalizedStringKey?
+    var detail: String.LocalizationValue?
+    var link: SettingsCrossLink?
     var measurement: AppStorageMeasurement?
 
     func matchesSearchKey(_ key: String) -> Bool {
@@ -46,7 +47,7 @@ struct StorageDiskItem: Identifiable {
 
     /// Drops rows measured as empty; a size that is unknown (`.unavailable`, `.partial`) is not zero.
     static func listed(_ items: [StorageDiskItem]) -> [StorageDiskItem] {
-        items.filter { $0.bytes > 0 || $0.status == .partial || $0.status == .unavailable }
+        items.filter { $0.bytes > 0 || $0.status == .partial || $0.status == .unavailable }.sorted { $0.bytes > $1.bytes }
     }
 }
 
@@ -103,19 +104,22 @@ struct StorageRingSpec: Identifiable {
     let title: LocalizedStringKey
     let items: [StorageDiskItem]
 
+    var total: UInt64 {
+        items.reduce(0) { $0 + $1.bytes }
+    }
+
     var isTotalPartial: Bool {
         StorageDiskItem.summaryStatus(
             inventoryIncomplete: false, componentStatuses: items.map(\.status), unresolvedSources: 0
         ) == .partial
     }
 
-    /// Non-empty items, largest first: the ring's slices and the legend rows, in that order.
-    var legend: [StorageDiskItem] {
+    var slices: [StorageDiskItem] {
         items.filter { $0.bytes > 0 }.sorted { $0.bytes > $1.bytes }
     }
 }
 
-private struct StorageDonutRing: View {
+struct StorageDonutRing: View {
     let title: LocalizedStringKey
     let items: [StorageDiskItem]
     let total: UInt64
@@ -193,87 +197,4 @@ private struct StorageDonutRing: View {
     }
 }
 
-/// A ring beside a legend that names each of its slices in full.
-private struct StorageLegendRing: View {
-    let spec: StorageRingSpec
-    let isLoading: Bool
-    let formatBytes: (UInt64) -> String
-    @Binding var hoveredItemID: String?
-    @Binding var selectedItemID: String?
-
-    private static let diameter: CGFloat = 128
-
-    var body: some View {
-        let legend = spec.legend
-        HStack(spacing: DesignTokens.Spacing.lg) {
-            StorageDonutRing(title: spec.title, items: legend, total: spec.items.reduce(0) { $0 + $1.bytes },
-                             isTotalPartial: spec.isTotalPartial, isLoading: isLoading,
-                             formatBytes: formatBytes, hoveredItemID: $hoveredItemID, selectedItemID: $selectedItemID)
-                .frame(width: Self.diameter, height: Self.diameter)
-
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                if !isLoading {
-                    ForEach(legend) { legendRow($0) }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func legendRow(_ item: StorageDiskItem) -> some View {
-        let isActive = hoveredItemID == item.id || selectedItemID == item.id
-        return Button {
-            selectedItemID = (selectedItemID == item.id ? nil : item.id)
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
-                Text(Image(systemName: "circle.fill"))
-                    .foregroundStyle(item.color)
-                    .imageScale(.small)
-                Text(item.title)
-                    .foregroundStyle(isActive ? DesignTokens.Colors.textPrimary : DesignTokens.Colors.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                Spacer(minLength: DesignTokens.Spacing.sm)
-                Text(verbatim: formatBytes(item.bytes))
-                    .foregroundStyle(DesignTokens.Colors.textPrimary)
-                    .monospacedDigit()
-                    .fixedSize()
-            }
-            .font(DesignTokens.Typography.caption)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .settledHover { isHov in
-            hoveredItemID = isHov ? item.id : (hoveredItemID == item.id ? nil : hoveredItemID)
-        }
-        .help(Text(item.title))
-        .accessibilityLabel(Text(item.title))
-        .accessibilityValue(Text(verbatim: formatBytes(item.bytes)))
-        .accessibilityAddTraits(selectedItemID == item.id ? .isSelected : [])
-    }
-}
-
-struct StorageRingsCard: View {
-    let rings: [StorageRingSpec]
-    let isLoading: Bool
-    let formatBytes: (UInt64) -> String
-    @Binding var hoveredItemID: String?
-    @Binding var selectedItemID: String?
-
-    var body: some View {
-        GroupBox {
-            HStack(spacing: DesignTokens.Spacing.md) {
-                ForEach(Array(rings.enumerated()), id: \.element.id) { index, spec in
-                    if index > 0 {
-                        Divider()
-                    }
-                    StorageLegendRing(spec: spec, isLoading: isLoading, formatBytes: formatBytes,
-                                      hoveredItemID: $hoveredItemID, selectedItemID: $selectedItemID)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-        }
-        .groupBoxStyle(ContainerGroupBoxStyle())
-    }
-}
 #endif
