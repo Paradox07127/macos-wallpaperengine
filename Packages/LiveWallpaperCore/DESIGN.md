@@ -201,7 +201,6 @@ Tokens for Edit Desk. Values are literal px/hex, not the Dynamic Type scale abov
 | `Typography.body` | 13pt |
 | `Typography.cardTitle` | 12pt semibold |
 | `Typography.stageTitle` | 15pt semibold |
-| `Typography.modalTitle` | alias of `DesignTokens.Typography.modalTitle` (22pt semibold) |
 | `Typography.navItem` | 13pt |
 | `Typography.floatName` | 11pt semibold |
 | `Typography.dropLabel` | 12pt bold |

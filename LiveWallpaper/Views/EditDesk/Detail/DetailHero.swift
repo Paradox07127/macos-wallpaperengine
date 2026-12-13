@@ -98,7 +98,7 @@ struct DetailHero<HUD: View>: View {
             ZStack {
                 DesignTokens.Colors.surfaceRaised
                 Image(systemName: "photo")
-                    .font(DesignTokens.EditDesk.Typography.modalTitle)
+                    .font(DesignTokens.Typography.modalTitle)
                     .foregroundStyle(DesignTokens.EditDesk.Colors.textTertiary)
             }
         }

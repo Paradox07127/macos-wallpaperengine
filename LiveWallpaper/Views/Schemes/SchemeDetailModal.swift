@@ -157,7 +157,7 @@ struct SchemeDetailModal: View {
                 .scaledToFit()
         } else {
             Image(systemName: shown.iconName)
-                .font(DesignTokens.EditDesk.Typography.modalTitle)
+                .font(DesignTokens.Typography.modalTitle)
                 .foregroundStyle(DesignTokens.EditDesk.Colors.textTertiary)
         }
     }

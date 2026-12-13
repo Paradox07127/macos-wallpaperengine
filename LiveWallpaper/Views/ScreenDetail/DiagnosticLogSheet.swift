@@ -71,6 +71,7 @@ struct DiagnosticLogSheet: View {
         VStack(spacing: 0) {
             header
             terminal
+            SheetFooterBar(primaryTitle: "Done", primaryAction: onDismiss)
         }
         .frame(minWidth: 540, idealWidth: 680, minHeight: 380, idealHeight: 540)
         // Keyed on the log: without the id the sheet keeps the first colourised
@@ -85,7 +86,7 @@ struct DiagnosticLogSheet: View {
                 .foregroundStyle(tint)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Diagnostic Log")
-                    .font(DesignTokens.Typography.modalTitle)
+                    .font(DesignTokens.Typography.sheetTitle)
                 Text(verbatim: title)
                     .font(DesignTokens.Typography.caption)
                     .foregroundStyle(.secondary)
@@ -116,10 +117,6 @@ struct DiagnosticLogSheet: View {
             .buttonStyle(.bordered)
             .controlSize(.small)
             .tint(copied == .scene ? DesignTokens.Colors.Status.active : tint)
-            Button("Done", action: onDismiss)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .keyboardShortcut(.defaultAction)
         }
         .padding(DesignTokens.Spacing.cardInset)
         .background(tint.opacity(0.08))

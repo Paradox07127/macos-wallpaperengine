@@ -113,7 +113,7 @@ struct EditDeskModalChrome<Panel: View>: View {
     private var header: some View {
         HStack(alignment: .top, spacing: DesignTokens.Spacing.sm) {
             Text(verbatim: title.translatedWallpaperName)
-                .font(DesignTokens.EditDesk.Typography.modalTitle)
+                .font(DesignTokens.Typography.modalTitle)
                 .lineLimit(2)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, minHeight: ModalGeometry.iconButtonSize, alignment: .leading)

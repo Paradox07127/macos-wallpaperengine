@@ -139,7 +139,7 @@ struct WallpaperModal: View {
                 .scaledToFit()
         } else {
             Image(systemName: Self.placeholderSymbol(content.kind))
-                .font(DesignTokens.EditDesk.Typography.modalTitle)
+                .font(DesignTokens.Typography.modalTitle)
                 .foregroundStyle(DesignTokens.EditDesk.Colors.textTertiary)
         }
     }

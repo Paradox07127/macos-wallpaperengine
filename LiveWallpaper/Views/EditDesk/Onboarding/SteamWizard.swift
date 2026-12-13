@@ -43,7 +43,7 @@ struct SteamWizard: View {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 HStack(alignment: .top) {
                     Text("Download Workshop wallpapers with your own Steam account")
-                        .font(DesignTokens.Typography.modalTitle)
+                        .font(DesignTokens.Typography.sheetTitle)
                         .foregroundStyle(DesignTokens.EditDesk.Colors.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
@@ -63,7 +63,17 @@ struct SteamWizard: View {
                 Spacer(minLength: 0)
             }
             .padding(DesignTokens.Spacing.xl)
-            footer
+            SheetFooterBar(
+                primaryTitle: primaryTitle,
+                primaryAction: primaryAction,
+                primaryDisabled: setupController.isSteamCMDBusy || doctor.accountStepState == .working,
+                cancelTitle: "Close",
+                cancelAction: onDismiss,
+                leading: {
+                    Button("Import a Local Folder", action: importLocalFolder)
+                        .buttonStyle(.bordered)
+                }
+            )
         }
         .frame(width: SteamWizardMetrics.size.width, height: SteamWizardMetrics.size.height)
         .background(DesignTokens.EditDesk.Colors.console)
@@ -174,51 +184,6 @@ struct SteamWizard: View {
         doctor.accountStepState == .notStarted
             ? Text(verbatim: "—")
             : Text(doctor.accountStepState.statusText)
-    }
-
-    // MARK: Footer
-
-    /// Built here rather than with `SheetFooterBar`: that bar's secondary slot owns Escape, and
-    /// Escape must close the wizard, not open a folder picker.
-    private var footer: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: DesignTokens.Spacing.md) {
-                closeButton
-                Spacer(minLength: 0)
-                importButton
-                primaryButton
-            }
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                importButton
-                HStack(spacing: DesignTokens.Spacing.md) {
-                    closeButton
-                    Spacer(minLength: 0)
-                    primaryButton
-                }
-            }
-        }
-        .padding(DesignTokens.Spacing.lg)
-    }
-
-    private var closeButton: some View {
-        Button("Close", action: onDismiss)
-            .buttonStyle(.bordered)
-            .keyboardShortcut(.cancelAction)
-            .fixedSize()
-    }
-
-    private var importButton: some View {
-        Button("Import a Local Folder", action: importLocalFolder)
-            .buttonStyle(.bordered)
-            .fixedSize()
-    }
-
-    private var primaryButton: some View {
-        Button(primaryTitle, action: primaryAction)
-            .buttonStyle(.borderedProminent)
-            .keyboardShortcut(.defaultAction)
-            .disabled(setupController.isSteamCMDBusy || doctor.accountStepState == .working)
-            .fixedSize()
     }
 
     private var step: SteamWizardStep {

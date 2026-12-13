@@ -777,7 +777,6 @@ public enum DesignTokens {
             public static let body = Font.system(size: 13)
             public static let cardTitle = Font.system(size: 12, weight: .semibold)
             public static let stageTitle = Font.system(size: 15, weight: .semibold)
-            public static let modalTitle = DesignTokens.Typography.modalTitle
             public static let navItem = Font.system(size: 13)
             public static let floatName = Font.system(size: 11, weight: .semibold)
             public static let dropLabel = Font.system(size: 12, weight: .bold)
