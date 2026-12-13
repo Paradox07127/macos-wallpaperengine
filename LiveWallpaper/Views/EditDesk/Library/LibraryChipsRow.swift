@@ -70,10 +70,7 @@ struct LibraryChipsRow: View {
                 }
                 #endif
                 groupDivider
-                Button("Reset") { filter = SavedLibraryModel.Filter() }
-                    .font(DesignTokens.EditDesk.Typography.body)
-                    .adaptiveGlassButton(.regular, shape: .capsule, size: .large)
-                    .atlasRole("LibraryFilterReset")
+                FilterResetButton("Reset") { filter = SavedLibraryModel.Filter() }
             }
         }
     }
@@ -217,6 +214,23 @@ struct FiltersToggle: View {
                 + (activeCount > 0 ? Text("\(activeCount) active") : Text("None active"))
         )
         .atlasRole("LibraryFiltersToggle")
+    }
+}
+
+struct FilterResetButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(title, action: action)
+            .font(DesignTokens.EditDesk.Typography.body)
+            .adaptiveGlassButton(.regular, shape: .capsule, size: .large)
+            .atlasRole("LibraryFilterReset")
     }
 }
 

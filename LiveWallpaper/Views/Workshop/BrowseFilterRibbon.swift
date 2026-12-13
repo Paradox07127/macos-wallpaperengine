@@ -161,6 +161,9 @@ struct BrowseFilterRibbon: View {
                                     viewModel.toggleMiscellaneous(tag)
                                 }
                             }
+                            if viewModel.activeFilterCount > 0 {
+                                FilterResetButton("Clear filters") { viewModel.resetFilters() }
+                            }
                         }
                     }
                 }
@@ -172,13 +175,6 @@ struct BrowseFilterRibbon: View {
             }
             .frame(height: min(filterRowsHeight, Self.maxRowsHeight))
             .onPreferenceChange(FilterRowsHeightKey.self) { filterRowsHeight = $0 }
-
-            if viewModel.activeFilterCount > 0 {
-                Button("Clear filters") { viewModel.resetFilters() }
-                    .buttonStyle(.borderless)
-                    .controlSize(.small)
-                    .padding(.leading, WorkshopFilterLayout.labelWidth + DesignTokens.Spacing.sm)
-            }
         }
         .padding(.horizontal, DesignTokens.LibraryFilterBar.horizontalPadding)
         .padding(.bottom, DesignTokens.Spacing.sm)

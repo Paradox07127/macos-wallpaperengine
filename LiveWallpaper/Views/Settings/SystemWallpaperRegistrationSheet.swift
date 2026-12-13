@@ -92,19 +92,20 @@ struct SystemWallpaperRegistrationSheet: View {
             .scrollContentBackground(.hidden)
 
             SheetFooterBar(
-                primaryTitle: primaryTitle,
-                primaryAction: { confirmsRepair = true },
-                primaryDisabled: maintenance.isBusy || report?.outcome != .inspected,
-                cancelTitle: "Done",
-                cancelAction: onDismiss,
+                primaryTitle: "Done",
+                primaryAction: onDismiss,
                 leading: {
                     Button("Copy Report", action: copyReport)
                         .disabled(report == nil)
+                    Button(primaryTitle, role: removalCount > 0 ? .destructive : nil) { confirmsRepair = true }
+                        .buttonStyle(.bordered)
+                        .disabled(maintenance.isBusy || report?.outcome != .inspected)
                 }
             )
         }
         .frame(width: 620, height: 560)
         .background(DesignTokens.Colors.pageBackground)
+        .onExitCommand(perform: onDismiss)
         .task { await maintenance.inspect() }
         .alert(primaryTitle, isPresented: $confirmsRepair) {
             Button(primaryTitle) { Task { await maintenance.recover(service: service, repair: true) } }

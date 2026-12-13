@@ -75,11 +75,13 @@ struct AppExceptionsSheet: View {
             primaryTitle: "Done",
             primaryAction: onDismiss
         ) {
-            GlassIconButton("plus", size: .regular) {
-                addApp()
+            if !rules.isEmpty {
+                GlassIconButton("plus", size: .regular) {
+                    addApp()
+                }
+                .help(Text("Add an application"))
+                .accessibilityLabel(Text("Add an application"))
             }
-            .help(Text("Add an application"))
-            .accessibilityLabel(Text("Add an application"))
         }
     }
 

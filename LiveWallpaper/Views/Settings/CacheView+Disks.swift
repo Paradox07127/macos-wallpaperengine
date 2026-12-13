@@ -393,7 +393,6 @@ extension WPECacheManagementView {
         }
         .menuStyle(.button)
         .buttonStyle(.bordered)
-        .menuIndicator(.hidden)
         .fixedSize()
         .atlasRole("StorageLocationMenu")
         .disabled(isLoading || (!hasLocations && unresolvedSources == 0))

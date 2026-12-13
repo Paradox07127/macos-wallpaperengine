@@ -10,14 +10,8 @@ func steamAccountMenuItems(
     onSignIn: @escaping () -> Void
 ) -> some View {
     ForEach(accounts) { account in
-        Button {
-            onSelect(account)
-        } label: {
-            if account.accountName == current {
-                Label(account.accountName, systemImage: "checkmark")
-            } else {
-                Text(account.accountName)
-            }
+        Toggle(isOn: Binding(get: { account.accountName == current }, set: { _ in onSelect(account) })) {
+            Text(account.accountName)
         }
     }
     Divider()
