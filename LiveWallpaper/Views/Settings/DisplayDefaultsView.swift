@@ -101,10 +101,10 @@ struct DisplayDefaultsView: View {
             Text(verbatim: screen.name)
         }
         return RoundedRectangle(cornerRadius: DesignTokens.Corner.sm, style: .continuous)
-            .fill(DesignTokens.Colors.surfaceRaised.opacity(0.72))
+            .fill(.quaternary)
             .overlay {
                 RoundedRectangle(cornerRadius: DesignTokens.Corner.sm, style: .continuous)
-                    .stroke(DesignTokens.Colors.separator.opacity(0.55), lineWidth: DesignTokens.Card.strokeWidth)
+                    .stroke(DesignTokens.Colors.separator, lineWidth: DesignTokens.Card.strokeWidth)
             }
             .overlay {
                 VStack(spacing: 2) {
@@ -158,37 +158,47 @@ struct DisplayDefaultsView: View {
         }
     }
 
-    @ViewBuilder
     private func audioRows(for kind: DisplayDefaultsKind) -> some View {
-        SettingRow(
-            icon: "speaker.slash",
-            iconColor: .blue,
-            title: kind == .html ? "Mute audio" : "Mute"
-        ) {
-            Toggle("", isOn: playbackBinding(\.muted, for: kind))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .accessibilityLabel(Text(kind == .html ? "Mute audio by default" : "Mute by default"))
-        }
-
-        SettingRow(
-            icon: "speaker.wave.2",
+        let current = playback(for: kind)
+        return SettingRow(
+            icon: current.muted ? "speaker.slash" : "speaker.wave.2",
             iconColor: .blue,
             title: "Volume"
         ) {
             CoalescedSlider(
-                value: playback(for: kind).videoVolume,
+                value: PlaybackControls.audioSliderValue(volume: current.videoVolume, muted: current.muted),
                 in: 0 ... 1,
                 owner: kind,
                 sizing: .fixed(DesignTokens.Settings.sliderWidth),
                 accessibilityLabel: Text("Default volume"),
-                accessibilityValue: { Text("\(Int(($0 * 100).rounded())) percent") },
-                write: { playbackBinding(\.videoVolume, for: kind).wrappedValue = $0 },
+                accessibilityValue: { live in
+                    if PlaybackControls.audioIsMuted(atSliderValue: live) {
+                        Text("Muted", comment: "Audio level display when the wallpaper is muted")
+                    } else {
+                        Text("\(PlaybackControls.audioPercent(atSliderValue: live)) percent", comment: "Audio level accessibility value, e.g. \"35 percent\".")
+                    }
+                },
+                write: { sliderValue in
+                    var next = playback(for: kind)
+                    if PlaybackControls.audioIsMuted(atSliderValue: sliderValue) {
+                        next.muted = true
+                    } else {
+                        next.muted = false
+                        next.videoVolume = PlaybackControls.audioVolume(atSliderValue: sliderValue)
+                    }
+                    setPlayback(next, for: kind)
+                },
                 readout: { live in
-                    Text(verbatim: "\(Int((live * 100).rounded()))%")
-                        .font(DesignTokens.Typography.metric)
-                        .foregroundStyle(.secondary)
-                        .frame(width: DesignTokens.Inspector.sliderValueWidth, alignment: .trailing)
+                    Group {
+                        if PlaybackControls.audioIsMuted(atSliderValue: live) {
+                            Text("Muted", comment: "Audio level display when the wallpaper is muted")
+                        } else {
+                            Text(verbatim: "\(PlaybackControls.audioPercent(atSliderValue: live))%")
+                        }
+                    }
+                    .font(DesignTokens.Typography.metric)
+                    .foregroundStyle(.secondary)
+                    .frame(width: DesignTokens.Inspector.sliderValueWidth, alignment: .trailing)
                 }
             )
         }
@@ -206,9 +216,9 @@ struct DisplayDefaultsView: View {
             FrameRateControl(
                 value: playbackBinding(\.frameRateLimit, for: kind),
                 displayFramesPerSecond: displayFrameRate,
-                layout: .presets,
                 accessibilityLabel: Text("Default frame rate")
             )
+            .frame(width: 280)
             .id(kind)
         }
     }

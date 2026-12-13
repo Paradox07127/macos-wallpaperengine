@@ -80,19 +80,11 @@ enum FrameRateTextEntry {
     }
 }
 
-public enum FrameRateControlLayout: Sendable {
-    /// Value readout, custom field, non-linear slider and preset markers on three lines.
-    case slider
-    /// One line: a segment per preset plus the custom field.
-    case presets
-}
-
 /// Shared by per-display playback and display defaults. A drag edits local state;
 /// release, a preset click, or a submitted text value commits through the binding.
 public struct FrameRateControl: View {
     @Binding private var value: FrameRateLimit
     private let displayFramesPerSecond: Int
-    private let layout: FrameRateControlLayout
     private let accessibilityLabel: Text
     @State private var draggingPosition: Double?
     @State private var draggingChoice: FrameRateLimit?
@@ -107,12 +99,10 @@ public struct FrameRateControl: View {
     public init(
         value: Binding<FrameRateLimit>,
         displayFramesPerSecond: Int,
-        layout: FrameRateControlLayout = .slider,
         accessibilityLabel: Text = Text("Frame rate limit")
     ) {
         _value = value
         self.displayFramesPerSecond = displayFramesPerSecond
-        self.layout = layout
         self.accessibilityLabel = accessibilityLabel
     }
 
@@ -135,12 +125,7 @@ public struct FrameRateControl: View {
     }
 
     public var body: some View {
-        Group {
-            switch layout {
-            case .slider: sliderLayout
-            case .presets: presetsLayout
-            }
-        }
+        sliderLayout
         .onAppear { resetInput() }
         .onChange(of: value) { _, _ in
             cancelPendingCommit()
@@ -204,38 +189,6 @@ public struct FrameRateControl: View {
                     .foregroundStyle(DesignTokens.Colors.Status.danger)
             }
         }
-    }
-
-    /// A non-preset value (custom, or a target above this panel) highlights no segment; the field still shows it.
-    private var presetsLayout: some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
-            GlassSegmentedPicker(selection: presetSelection, values: scale.presets) { preset, isSelected in
-                Text(verbatim: preset == .matchDisplay ? preset.title : String(preset.rawValue))
-                    .font(isSelected ? DesignTokens.Typography.bodyEmphasized : DesignTokens.Typography.body)
-                    .monospacedDigit()
-            }
-            .frame(width: CGFloat(scale.presets.count) * Self.presetSegmentWidth)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(accessibilityLabel)
-            if invalidInput {
-                Image(systemName: "exclamationmark.circle")
-                    .foregroundStyle(DesignTokens.Colors.Status.danger)
-                    .help(inputHelp)
-                    .accessibilityLabel(inputHelp)
-            }
-            // A Form would stack the field's title above it and make the row two lines tall.
-            customEntryField
-                .labelsHidden()
-        }
-    }
-
-    private static let presetSegmentWidth: CGFloat = 44
-
-    /// The stored target, not the clamped readout: a 120 saved on a 60 Hz panel highlights no segment
-    /// (the segments stop at the panel), and a tap on 60 is then an explicit choice rather than a
-    /// silent overwrite of a value another display still uses.
-    private var presetSelection: Binding<FrameRateLimit> {
-        Binding(get: { value }, set: { commit($0) })
     }
 
     private var customEntryField: some View {
