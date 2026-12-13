@@ -151,7 +151,9 @@ struct PlaylistCrate: View {
             Button("Move Down", systemImage: "arrow.down") { onStep(index, 1) }
                 .disabled(index == records.count - 1)
             Divider()
-            Button("Remove", systemImage: "trash", role: .destructive) { onRemove(index) }
+            Button(role: .destructive) { onRemove(index) } label: {
+                Label { Text("Remove").foregroundStyle(DesignTokens.Colors.Status.danger) } icon: { Image(systemName: "trash") }
+            }
         }
         .crateTransform(Slot(center: center, scale: scale, tilt: slot.tilt, roll: slot.roll), fit: fit)
         .zIndex(layer)

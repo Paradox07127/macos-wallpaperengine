@@ -641,60 +641,60 @@
         }
       }
     },
-    "A wallpaper that fails to load is retried once, then marked Skipped. In List, click its Skipped badge to include it again; in Library Shuffle, choose Excluded and Skipped in the bottom bar, then Enable Again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed." : {
+    "A wallpaper that fails to load is retried once, then marked Skipped. In List, click its Skipped badge to include it again; in Library Shuffle, click Excluded and Skipped, the button with a count at the right of the bottom bar, then Enable Again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed." : {
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Hintergrundbild, das nicht geladen werden kann, wird einmal erneut versucht und dann als „Übersprungen“ markiert. Klicken Sie in „Liste“ auf sein Abzeichen „Übersprungen“, um es wieder einzubeziehen; wählen Sie in „Mediathek-Zufallswiedergabe“ in der unteren Leiste „Ausgeschlossen und übersprungen“ und dann „Wieder aktivieren“. Die Automatik pausiert, während der Bildschirm gesperrt ist oder der Monitor ruht, und holt verpasste Wechsel nicht nach."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A wallpaper that fails to load is retried once, then marked Skipped. In List, click its Skipped badge to include it again; in Library Shuffle, choose Excluded and Skipped in the bottom bar, then Enable Again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si un fondo no se carga, se reintenta una vez y luego se marca como Omitido. En Lista, haz clic en su distintivo Omitido para incluirlo de nuevo; en Aleatorio de toda la biblioteca, elige Excluidos y omitidos en la barra inferior y luego Volver a activar. La automatización se pausa con la pantalla bloqueada o en reposo, y no recupera los cambios perdidos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un fond d’écran qui ne se charge pas est réessayé une fois, puis marqué Ignoré. Dans Liste, cliquez sur son badge Ignoré pour l’inclure à nouveau ; dans Lecture aléatoire de la bibliothèque, choisissez Exclus et ignorés dans la barre du bas, puis Activer à nouveau. L’automatisation se met en pause lorsque l’écran est verrouillé ou que le moniteur est en veille, et ne rattrape pas les changements manqués."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "読み込みに失敗した壁紙は 1 回再試行され、再び失敗すると「スキップ済み」になります。「リスト」では「スキップ済み」バッジをクリックすると再び対象に含めます。「ライブラリ全体をランダム再生」では下部のバーで「除外とスキップ」を選び、「再び有効にする」を選びます。Mac のロック中やディスプレイのスリープ中は自動切り替えが一時停止し、見逃した切り替えは再生しません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "불러오지 못한 배경화면은 한 번 다시 시도한 후 건너뜀으로 표시됩니다. 목록에서는 건너뜀 배지를 클릭하면 다시 포함되고, 라이브러리 임의 재생에서는 아래쪽 막대에서 제외 및 건너뜀을 선택한 다음 다시 활성화를 선택하세요. 화면이 잠기거나 디스플레이가 잠자기 상태일 때 자동화는 일시 중지되며, 놓친 변경 사항을 다시 재생하지 않습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um papel de parede que não carrega é tentado novamente uma vez e depois marcado como Ignorado. Em Lista, clique no selo Ignorado para incluí-lo de novo; em Reprodução aleatória da biblioteca, escolha Excluídos e ignorados na barra inferior e depois Ativar novamente. A automação pausa enquanto a tela está bloqueada ou o monitor está em repouso e não recupera as trocas perdidas."
+            "value" : "A wallpaper that fails to load is retried once, then marked Skipped. In List, click its Skipped badge to include it again; in Library Shuffle, click Excluded and Skipped, the button with a count at the right of the bottom bar, then Enable Again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "壁纸加载失败时会重试一次，再次失败后标记为“已跳过”。在“列表”中，点按其“已跳过”标记可将其重新纳入；在“壁纸库随机”中，从底部控制条选择“不播放与已跳过”，再选择“重新启用”。锁屏或显示器睡眠期间，自动切换会暂停，且不会补播错过的切换。"
+            "value" : "壁纸加载失败时会重试一次，再次失败后标记为“已跳过”。在“列表”中，点按其“已跳过”标记可将其重新纳入；在“壁纸库随机”中，点按底部控制条右侧带数字的“不播放与已跳过”按钮，再选择“重新启用”。锁屏或显示器睡眠期间，自动切换会暂停，且不会补播错过的切换。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "桌布載入失敗時會重試一次，再次失敗後標記為「已略過」。在「列表」中，按一下其「已略過」標記可將其重新納入；在「桌布庫隨機」中，從底部控制列選擇「不播放與已略過」，再選擇「重新啟用」。鎖定螢幕或顯示器睡眠期間，自動切換會暫停，且不會補播錯過的切換。"
+            "value" : "桌布載入失敗時會重試一次，再次失敗後標記為「已略過」。在「列表」中，按一下其「已略過」標記可將其重新納入；在「桌布庫隨機」中，按一下底部控制列右側帶數字的「不播放與已略過」按鈕，再選擇「重新啟用」。鎖定螢幕或顯示器睡眠期間，自動切換會暫停，且不會補播錯過的切換。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み込みに失敗した壁紙は 1 回再試行され、再び失敗すると「スキップ済み」になります。「リスト」では「スキップ済み」バッジをクリックすると再び対象に含めます。「ライブラリ全体をランダム再生」では下部のバー右端にある数字付きの「除外とスキップ」ボタンをクリックし、「再び有効にする」を選びます。Mac のロック中やディスプレイのスリープ中は自動切り替えが一時停止し、見逃した切り替えは再生しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "불러오지 못한 배경화면은 한 번 다시 시도한 후 건너뜀으로 표시됩니다. 목록에서는 건너뜀 배지를 클릭하면 다시 포함되고, 라이브러리 임의 재생에서는 아래쪽 막대 오른쪽의 숫자가 표시된 제외 및 건너뜀 버튼을 클릭한 다음 다시 활성화를 선택하세요. 화면이 잠기거나 디스플레이가 잠자기 상태일 때 자동화는 일시 중지되며, 놓친 변경 사항을 다시 재생하지 않습니다."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si un fondo no se carga, se reintenta una vez y luego se marca como Omitido. En Lista, haz clic en su distintivo Omitido para incluirlo de nuevo; en Aleatorio de toda la biblioteca, haz clic en Excluidos y omitidos, el botón con un número a la derecha de la barra inferior, y luego en Volver a activar. La automatización se pausa con la pantalla bloqueada o en reposo, y no recupera los cambios perdidos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un fond d’écran qui ne se charge pas est réessayé une fois, puis marqué Ignoré. Dans Liste, cliquez sur son badge Ignoré pour l’inclure à nouveau ; dans Lecture aléatoire de la bibliothèque, cliquez sur Exclus et ignorés, le bouton avec un nombre à droite de la barre du bas, puis sur Activer à nouveau. L’automatisation se met en pause lorsque l’écran est verrouillé ou que le moniteur est en veille, et ne rattrape pas les changements manqués."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Hintergrundbild, das nicht geladen werden kann, wird einmal erneut versucht und dann als „Übersprungen“ markiert. Klicken Sie in „Liste“ auf sein Abzeichen „Übersprungen“, um es wieder einzubeziehen; klicken Sie in „Mediathek-Zufallswiedergabe“ auf „Ausgeschlossen und übersprungen“, die Taste mit einer Zahl rechts in der unteren Leiste, und dann auf „Wieder aktivieren“. Die Automatik pausiert, während der Bildschirm gesperrt ist oder der Monitor ruht, und holt verpasste Wechsel nicht nach."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um papel de parede que não carrega é tentado novamente uma vez e depois marcado como Ignorado. Em Lista, clique no selo Ignorado para incluí-lo de novo; em Reprodução aleatória da biblioteca, clique em Excluídos e ignorados, o botão com um número à direita da barra inferior, e depois em Ativar novamente. A automação pausa enquanto a tela está bloqueada ou o monitor está em repouso e não recupera as trocas perdidas."
           }
         }
       }
@@ -757,6 +757,64 @@
         }
       }
     },
+    "Add to Download List" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to Download List"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入下载列表"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入下載列表"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードリストに追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다운로드 목록에 추가"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir a la lista de descargas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à la liste de téléchargements"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Downloadliste hinzufügen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar à lista de downloads"
+          }
+        }
+      }
+    },
     "Add Widget at the bottom opens the widget library; you can also pull the handle up. Choose a type on the left, then click a size to add it or drag it onto the canvas." : {
       "localizations" : {
         "de" : {
@@ -805,6 +863,237 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "底部的「加入小工具」會開啟小工具目錄，也可以向上拖移把手開啟。在左側選擇類型，然後按一下某個尺寸加入，或將其拖到畫布上。"
+          }
+        }
+      }
+    },
+    "Added %lld wallpapers to the playlist on %@" : {
+      "comment" : "Toast after wallpapers selected in the library were added to a display's playlist; it offers Undo. Placeholders are the number added and a display name.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld wallpaper to the playlist on %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Added %lld wallpapers to the playlist on %@"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "已将 %1$lld 张壁纸加入“%2$@”的播放列表"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "已将 %1$lld 张壁纸加入“%2$@”的播放列表"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "已將 %1$lld 張桌布加入「%2$@」的播放列表"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "已將 %1$lld 張桌布加入「%2$@」的播放列表"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "「%2$@」のプレイリストに壁紙を %1$lld 件追加しました"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "「%2$@」のプレイリストに壁紙を %1$lld 件追加しました"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%2$@의 재생목록에 배경화면 %1$lld개를 추가했습니다"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%2$@의 재생목록에 배경화면 %1$lld개를 추가했습니다"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se añadió %1$lld fondo a la playlist de %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se añadieron %1$lld fondos a la playlist de %2$@"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld fond d’écran ajouté à la liste de lecture de %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld fonds d’écran ajoutés à la liste de lecture de %2$@"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld fonds d’écran ajoutés à la liste de lecture de %2$@"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Hintergrundbild zur Wiedergabeliste von %2$@ hinzugefügt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Hintergrundbilder zur Wiedergabeliste von %2$@ hinzugefügt"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld papel de parede adicionado à lista de reprodução de %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld papéis de parede adicionados à lista de reprodução de %2$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "All time slots are filled" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All time slots are filled"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时段已排满"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時段已排滿"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての時間帯が埋まっています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 시간대가 채워져 있습니다"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las franjas están ocupadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les créneaux sont occupés"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Zeitfenster sind belegt"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os horários estão ocupados"
           }
         }
       }
@@ -1162,6 +1451,64 @@
         }
       }
     },
+    "Browsing is free. Downloading needs a Steam account that owns Wallpaper Engine." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browsing is free. Downloading needs a Steam account that owns Wallpaper Engine."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浏览免费。下载需要拥有 Wallpaper Engine 的 Steam 账户。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "瀏覽免費。下載需要擁有 Wallpaper Engine 的 Steam 帳號。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閲覧は無料です。ダウンロードには Wallpaper Engine を所有している Steam アカウントが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "둘러보기는 무료입니다. 다운로드하려면 Wallpaper Engine을 보유한 Steam 계정이 필요합니다."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explorar es gratis. Para descargar se necesita una cuenta de Steam que tenga Wallpaper Engine."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La navigation est gratuite. Le téléchargement nécessite un compte Steam qui possède Wallpaper Engine."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stöbern ist kostenlos. Zum Laden brauchen Sie einen Steam-Account, der Wallpaper Engine besitzt."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navegar é gratuito. Para baixar, é preciso uma conta Steam que tenha o Wallpaper Engine."
+          }
+        }
+      }
+    },
     "Cannot access %@. Choose the source again to restore permission." : {
       "comment" : "Runtime error message. The placeholder is a file name.",
       "extractionState" : "manual",
@@ -1280,60 +1627,60 @@
         }
       }
     },
-    "Change Wallpaper opens a menu: Choose from Library opens Wallpaper Library with this display as the target, or import a file or enter a web address instead. Only this display changes." : {
+    "Change Wallpaper, the swapping rectangles icon at the top right, opens a menu: Choose from Library opens Wallpaper Library with this display as the target, or import a file or enter a web address instead. Only this display changes." : {
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Hintergrund ändern“ öffnet ein Menü: „Aus der Mediathek wählen“ öffnet die Mediathek mit diesem Monitor als Ziel; alternativ importieren Sie eine Datei oder geben eine Webadresse ein. Nur dieser Monitor ändert sich."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change Wallpaper opens a menu: Choose from Library opens Wallpaper Library with this display as the target, or import a file or enter a web address instead. Only this display changes."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar fondo abre un menú: Elegir de la biblioteca de fondos abre Biblioteca de fondos con esta pantalla como destino; también puedes importar un archivo o introducir una dirección web. Solo cambia esta pantalla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changer de fond d’écran ouvre un menu : Choisir dans la bibliothèque ouvre la Bibliothèque avec ce moniteur comme cible ; vous pouvez aussi importer un fichier ou saisir une adresse web. Seul ce moniteur change."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「壁紙を変更」でメニューが開きます。「壁紙ライブラリから選択」では、このディスプレイを対象に壁紙ライブラリを開きます。代わりにファイルを読み込んだり、Web アドレスを入力したりすることもできます。変更されるのはこのディスプレイだけです。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "배경화면 변경을 누르면 메뉴가 열립니다. 라이브러리에서 선택은 이 디스플레이를 대상으로 배경화면 라이브러리를 열며, 대신 파일을 가져오거나 웹 주소를 입력할 수도 있습니다. 이 디스플레이만 변경됩니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alterar papel de parede abre um menu: Escolha na Biblioteca abre a Biblioteca com este monitor como destino; também é possível importar um arquivo ou inserir um endereço da web. Só este monitor muda."
+            "value" : "Change Wallpaper, the swapping rectangles icon at the top right, opens a menu: Choose from Library opens Wallpaper Library with this display as the target, or import a file or enter a web address instead. Only this display changes."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“更换壁纸”会打开菜单：“从壁纸库选择”会以此显示器为目标打开壁纸库，也可改为导入文件或输入网址。只有此显示器会发生变化。"
+            "value" : "右上角的“更换壁纸”（两个交换的矩形图标）会打开菜单：“从壁纸库选择”会以此显示器为目标打开壁纸库，也可改为导入文件或输入网址。只有此显示器会发生变化。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「更換桌布」會開啟選單：「從桌布庫選擇」會以此顯示器為目標開啟桌布庫，也可改為匯入檔案或輸入網址。只有此顯示器會變更。"
+            "value" : "右上角的「更換桌布」（兩個交換的矩形圖示）會開啟選單：「從桌布庫選擇」會以此顯示器為目標開啟桌布庫，也可改為匯入檔案或輸入網址。只有此顯示器會變更。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右上の「壁紙を変更」（入れ替わる 2 つの四角形）でメニューが開きます。「壁紙ライブラリから選択」では、このディスプレイを対象に壁紙ライブラリを開きます。代わりにファイルを読み込んだり、Web アドレスを入力したりすることもできます。変更されるのはこのディスプレイだけです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오른쪽 위의 배경화면 변경(서로 바뀌는 사각형 아이콘)을 누르면 메뉴가 열립니다. 라이브러리에서 선택은 이 디스플레이를 대상으로 배경화면 라이브러리를 열며, 대신 파일을 가져오거나 웹 주소를 입력할 수도 있습니다. 이 디스플레이만 변경됩니다."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar fondo, el icono de rectángulos que se intercambian arriba a la derecha, abre un menú: Elegir de la biblioteca de fondos abre Biblioteca de fondos con esta pantalla como destino; también puedes importar un archivo o introducir una dirección web. Solo cambia esta pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de fond d’écran, l’icône de rectangles qui s’échangent en haut à droite, ouvre un menu : Choisir dans la bibliothèque ouvre la Bibliothèque avec ce moniteur comme cible ; vous pouvez aussi importer un fichier ou saisir une adresse web. Seul ce moniteur change."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Hintergrund ändern“, das Symbol mit zwei tauschenden Rechtecken oben rechts, öffnet ein Menü: „Aus der Mediathek wählen“ öffnet die Mediathek mit diesem Monitor als Ziel; alternativ importieren Sie eine Datei oder geben eine Webadresse ein. Nur dieser Monitor ändert sich."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alterar papel de parede, o ícone de retângulos trocando de lugar no canto superior direito, abre um menu: Escolha na Biblioteca abre a Biblioteca com este monitor como destino; também é possível importar um arquivo ou inserir um endereço da web. Só este monitor muda."
           }
         }
       }
@@ -1633,60 +1980,60 @@
         }
       }
     },
-    "Click a display to open its Wallpaper and Overlays pages. Drop a file onto a display to apply it only there. Point at a display to pause or resume it; while a playlist runs, Previous and Next also appear there and in the menu bar. Its context menu reloads or renames the display, applies its wallpaper to other displays, or clears it." : {
+    "Click a display to open its Wallpaper and Overlays pages. Drop a file onto a display to apply it only there. Point at a display to pause or resume it; while a playlist runs, Previous and Next skip buttons also appear there and in the menu bar. Its context menu reloads or renames the display, applies its wallpaper to other displays, or clears it." : {
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klicken Sie auf einen Monitor, um seine Seiten „Hintergrundbild“ und „Überlagerungen“ zu öffnen. Ziehen Sie eine Datei darauf, um sie nur dort anzuwenden. Zeigen Sie auf einen Monitor, um ihn anzuhalten oder fortzusetzen; bei laufender Wiedergabeliste erscheinen dort und in der Menüleiste auch Vorheriger und Nächster. Das Kontextmenü lädt den Monitor neu oder benennt ihn um, wendet sein Hintergrundbild auf andere Monitore an oder entfernt es."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Click a display to open its Wallpaper and Overlays pages. Drop a file onto a display to apply it only there. Point at a display to pause or resume it; while a playlist runs, Previous and Next also appear there and in the menu bar. Its context menu reloads or renames the display, applies its wallpaper to other displays, or clears it."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haz clic en una pantalla para abrir sus páginas Fondo de pantalla y Superposiciones. Arrastra un archivo a una pantalla para aplicarlo solo allí. Pasa el puntero sobre una pantalla para pausarla o reanudarla; con una playlist en curso, Fondo anterior y Fondo siguiente también aparecen allí y en la barra de menús. Su menú contextual recarga o renombra la pantalla, aplica su fondo a otras pantallas o lo quita."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cliquez sur un moniteur pour ouvrir ses pages Fond d’écran et Superpositions. Déposez-y un fichier pour l’appliquer uniquement à ce moniteur. Survolez un moniteur pour le mettre en pause ou le reprendre ; pendant une liste de lecture, Précédent et Suivant y apparaissent aussi, ainsi que dans la barre des menus. Le menu contextuel recharge ou renomme le moniteur, applique son fond d’écran aux autres moniteurs ou le retire."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスプレイをクリックすると「壁紙」と「オーバーレイ」のページを開きます。ファイルをドロップするとそのディスプレイだけに適用します。ディスプレイにポインタを重ねると一時停止や再開ができます。プレイリストの再生中は、そこにもメニューバーにも「前の壁紙」「次の壁紙」が表示されます。コンテキストメニューでは、ディスプレイの再読み込みや名前の変更、壁紙をほかのディスプレイに適用、壁紙のクリアができます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "디스플레이를 클릭하면 배경화면 및 오버레이 페이지가 열립니다. 디스플레이에 파일을 드래그하면 해당 디스플레이에만 적용됩니다. 디스플레이를 가리키면 일시 중지하거나 다시 시작할 수 있습니다. 플레이리스트가 실행되는 동안 이전 및 다음 버튼도 해당 디스플레이와 메뉴 표시줄에 나타납니다. 컨텍스트 메뉴에서는 디스플레이를 다시 불러오거나 이름을 변경하고, 배경화면을 다른 디스플레이에 적용하거나 지울 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clique em um monitor para abrir as páginas Papel de parede e Sobreposições. Solte um arquivo nele para aplicá-lo somente ali. Passe o ponteiro sobre um monitor para pausá-lo ou retomá-lo; com uma lista de reprodução ativa, Anterior e Próximo também aparecem ali e na barra de menus. O menu de contexto recarrega ou renomeia o monitor, aplica seu papel de parede a outros monitores ou o remove."
+            "value" : "Click a display to open its Wallpaper and Overlays pages. Drop a file onto a display to apply it only there. Point at a display to pause or resume it; while a playlist runs, Previous and Next skip buttons also appear there and in the menu bar. Its context menu reloads or renames the display, applies its wallpaper to other displays, or clears it."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点按显示器可打开其“壁纸”和“叠加层”页面。将文件拖到某台显示器上只会应用到该显示器。将指针移到显示器上可暂停或继续播放；播放列表运行时，该处还会出现“上一张”和“下一张”，菜单栏中也提供这两项。右键菜单可重新加载或重命名显示器、将其壁纸应用到其他显示器，或清除壁纸。"
+            "value" : "点按显示器可打开其“壁纸”和“叠加层”页面。将文件拖到某台显示器上只会应用到该显示器。将指针移到显示器上可暂停或继续播放；播放列表运行时，该处还会出现“上一张”和“下一张”两个跳转按钮，菜单栏中也提供这两项。右键菜单可重新加载或重命名显示器、将其壁纸应用到其他显示器，或清除壁纸。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按一下顯示器可開啟其「桌布」和「疊加層」頁面。將檔案拖到某台顯示器上只會套用至該顯示器。將指標移到顯示器上可暫停或繼續播放；播放列表執行時，該處還會出現「上一張」和「下一張」，選單列中也提供這兩項。右鍵選單可重新載入或重新命名顯示器、將其桌布套用到其他顯示器，或清除桌布。"
+            "value" : "按一下顯示器可開啟其「桌布」和「疊加層」頁面。將檔案拖到某台顯示器上只會套用至該顯示器。將指標移到顯示器上可暫停或繼續播放；播放列表執行時，該處還會出現「上一張」和「下一張」兩個跳轉按鈕，選單列中也提供這兩項。右鍵選單可重新載入或重新命名顯示器、將其桌布套用到其他顯示器，或清除桌布。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスプレイをクリックすると「壁紙」と「オーバーレイ」のページを開きます。ファイルをドロップするとそのディスプレイだけに適用します。ディスプレイにポインタを重ねると一時停止や再開ができます。プレイリストの再生中は、そこにもメニューバーにも「前の壁紙」「次の壁紙」のスキップボタンが表示されます。コンテキストメニューでは、ディスプレイの再読み込みや名前の変更、壁紙をほかのディスプレイに適用、壁紙のクリアができます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "디스플레이를 클릭하면 배경화면 및 오버레이 페이지가 열립니다. 디스플레이에 파일을 드래그하면 해당 디스플레이에만 적용됩니다. 디스플레이를 가리키면 일시 중지하거나 다시 시작할 수 있습니다. 플레이리스트가 실행되는 동안 이전 및 다음 건너뛰기 버튼도 해당 디스플레이와 메뉴 표시줄에 나타납니다. 컨텍스트 메뉴에서는 디스플레이를 다시 불러오거나 이름을 변경하고, 배경화면을 다른 디스플레이에 적용하거나 지울 수 있습니다."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en una pantalla para abrir sus páginas Fondo de pantalla y Superposiciones. Arrastra un archivo a una pantalla para aplicarlo solo allí. Pasa el puntero sobre una pantalla para pausarla o reanudarla; con una playlist en curso, los botones de salto Fondo anterior y Fondo siguiente también aparecen allí y en la barra de menús. Su menú contextual recarga o renombra la pantalla, aplica su fondo a otras pantallas o lo quita."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur un moniteur pour ouvrir ses pages Fond d’écran et Superpositions. Déposez-y un fichier pour l’appliquer uniquement à ce moniteur. Survolez un moniteur pour le mettre en pause ou le reprendre ; pendant une liste de lecture, les boutons de saut Précédent et Suivant y apparaissent aussi, ainsi que dans la barre des menus. Le menu contextuel recharge ou renomme le moniteur, applique son fond d’écran aux autres moniteurs ou le retire."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicken Sie auf einen Monitor, um seine Seiten „Hintergrundbild“ und „Überlagerungen“ zu öffnen. Ziehen Sie eine Datei darauf, um sie nur dort anzuwenden. Zeigen Sie auf einen Monitor, um ihn anzuhalten oder fortzusetzen; bei laufender Wiedergabeliste erscheinen dort und in der Menüleiste auch die Sprungtasten „Vorheriger“ und „Nächster“. Das Kontextmenü lädt den Monitor neu oder benennt ihn um, wendet sein Hintergrundbild auf andere Monitore an oder entfernt es."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique em um monitor para abrir as páginas Papel de parede e Sobreposições. Solte um arquivo nele para aplicá-lo somente ali. Passe o ponteiro sobre um monitor para pausá-lo ou retomá-lo; com uma lista de reprodução ativa, os botões de salto Anterior e Próximo também aparecem ali e na barra de menus. O menu de contexto recarrega ou renomeia o monitor, aplica seu papel de parede a outros monitores ou o remove."
           }
         }
       }
@@ -2043,54 +2390,118 @@
         }
       }
     },
-    "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's widgets, clock and music while the effect layer keeps its own switch. Neither touches the wallpaper." : {
+    "Copy This Layer to Other Displays" : {
       "localizations" : {
-        "de" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Auf andere Anzeigen kopieren“ fordert eine Bestätigung an und ersetzt dann die Überlagerungen auf jedem anderen angeschlossenen Monitor. Das rote Kreuz an einem ausgewählten Widget entfernt dieses Widget, und „Alle entfernen“ unter „Ebenen“ löscht Widgets, Uhr und Musik dieses Monitors, während die Effektschicht ihren eigenen Schalter behält. Beides lässt das Hintergrundbild unberührt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiar a otras pantallas pide confirmación y luego reemplaza las superposiciones de todas las demás pantallas conectadas. La cruz roja de un widget seleccionado lo quita, y Eliminar todo en Capas borra los widgets, el reloj y la música de esta pantalla, mientras que la capa de efectos conserva su propio interruptor. Ninguno de los dos afecta al fondo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copier vers d’autres écrans demande une confirmation, puis remplace les superpositions de tous les autres moniteurs connectés. La croix rouge d’un widget sélectionné supprime ce widget, et Supprimer tout dans Calques efface les widgets, l’horloge et la musique de ce moniteur, tandis que la couche d’effet garde son propre commutateur. Aucun des deux ne touche au fond d’écran."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「ほかのディスプレイにコピー」は確認のあと、接続中のほかのすべてのディスプレイのオーバーレイを置き換えます。選択したウィジェットの赤い × はそのウィジェットを削除し、「レイヤー」の「すべて削除」はこのディスプレイのウィジェット、時計、音楽を消去し、エフェクトレイヤーは独自のスイッチのまま残ります。どちらも壁紙には影響しません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 디스플레이로 복사는 확인 후 연결된 다른 모든 디스플레이의 오버레이를 교체합니다. 선택한 위젯의 빨간색 X는 해당 위젯을 제거하고, 레이어의 모두 제거는 이 디스플레이의 위젯, 시계, 음악을 지우며 효과 레이어는 자체 스위치를 그대로 유지합니다. 둘 다 배경화면에는 영향을 주지 않습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiar para Outros Displays pede confirmação e, em seguida, substitui as sobreposições em todos os outros monitores conectados. O X vermelho em um widget selecionado remove esse widget, e Remover Todos em Camadas apaga os widgets, o relógio e a música deste monitor, enquanto a Camada de Efeito mantém o próprio interruptor. Nenhum dos dois afeta o papel de parede."
+            "value" : "Copy This Layer to Other Displays"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“复制到其他显示器”会先请求确认，再替换其他所有已连接显示器上的叠加层。所选小组件上的红色叉号会移除该小组件，“图层”中的“全部移除”会清除此显示器的小组件、时钟和音乐，效果层仍由自己的开关控制。两者都不影响壁纸。"
+            "value" : "将此图层复制到其他显示器"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「複製到其他顯示器」會先要求確認，再取代其他所有已連接顯示器上的疊加層。所選小工具上的紅色叉號會移除該小工具，「圖層」中的「全部移除」會清除此顯示器的小工具、時鐘和音樂，效果層仍由自己的開關控制。兩者都不影響桌布。"
+            "value" : "將此圖層複製到其他顯示器"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このレイヤーをほかのディスプレイにコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 레이어를 다른 디스플레이로 복사"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar esta capa a otras pantallas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier ce calque vers d’autres écrans"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Ebene auf andere Anzeigen kopieren"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar esta camada para outros displays"
+          }
+        }
+      }
+    },
+    "Copy to Other Displays, the overlapping squares icon at the top right, asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's widgets, clock and music while the effect layer keeps its own switch. Neither touches the wallpaper." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy to Other Displays, the overlapping squares icon at the top right, asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's widgets, clock and music while the effect layer keeps its own switch. Neither touches the wallpaper."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右上角的“复制到其他显示器”（重叠方块图标）会先请求确认，再替换其他所有已连接显示器上的叠加层。所选小组件上的红色叉号会移除该小组件，“图层”中的“全部移除”会清除此显示器的小组件、时钟和音乐，效果层仍由自己的开关控制。两者都不影响壁纸。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右上角的「複製到其他顯示器」（重疊方塊圖示）會先要求確認，再取代其他所有已連接顯示器上的疊加層。所選小工具上的紅色叉號會移除該小工具，「圖層」中的「全部移除」會清除此顯示器的小工具、時鐘和音樂，效果層仍由自己的開關控制。兩者都不影響桌布。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右上の「ほかのディスプレイにコピー」（重なり合う四角形）は確認のあと、接続中のほかのすべてのディスプレイのオーバーレイを置き換えます。選択したウィジェットの赤い × はそのウィジェットを削除し、「レイヤー」の「すべて削除」はこのディスプレイのウィジェット、時計、音楽を消去し、エフェクトレイヤーは独自のスイッチのまま残ります。どちらも壁紙には影響しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오른쪽 위의 다른 디스플레이로 복사(서로 겹친 사각형 아이콘)는 확인 후 연결된 다른 모든 디스플레이의 오버레이를 교체합니다. 선택한 위젯의 빨간색 X는 해당 위젯을 제거하고, 레이어의 모두 제거는 이 디스플레이의 위젯, 시계, 음악을 지우며 효과 레이어는 자체 스위치를 그대로 유지합니다. 둘 다 배경화면에는 영향을 주지 않습니다."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar a otras pantallas, el icono de cuadrados superpuestos arriba a la derecha, pide confirmación y luego reemplaza las superposiciones de todas las demás pantallas conectadas. La cruz roja de un widget seleccionado lo quita, y Eliminar todo en Capas borra los widgets, el reloj y la música de esta pantalla, mientras que la capa de efectos conserva su propio interruptor. Ninguno de los dos afecta al fondo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier vers d’autres écrans, l’icône de carrés superposés en haut à droite, demande une confirmation, puis remplace les superpositions de tous les autres moniteurs connectés. La croix rouge d’un widget sélectionné supprime ce widget, et Supprimer tout dans Calques efface les widgets, l’horloge et la musique de ce moniteur, tandis que la couche d’effet garde son propre commutateur. Aucun des deux ne touche au fond d’écran."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Auf andere Anzeigen kopieren“, das Symbol mit überlappenden Quadraten oben rechts, fordert eine Bestätigung an und ersetzt dann die Überlagerungen auf jedem anderen angeschlossenen Monitor. Das rote Kreuz an einem ausgewählten Widget entfernt dieses Widget, und „Alle entfernen“ unter „Ebenen“ löscht Widgets, Uhr und Musik dieses Monitors, während die Effektschicht ihren eigenen Schalter behält. Beides lässt das Hintergrundbild unberührt."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar para Outros Displays, o ícone de quadrados sobrepostos no canto superior direito, pede confirmação e, em seguida, substitui as sobreposições em todos os outros monitores conectados. O X vermelho em um widget selecionado remove esse widget, e Remover Todos em Camadas apaga os widgets, o relógio e a música deste monitor, enquanto a Camada de Efeito mantém o próprio interruptor. Nenhum dos dois afeta o papel de parede."
           }
         }
       }
@@ -3934,60 +4345,60 @@
         }
       }
     },
-    "Each valid change here applies to this display as you make it; there is no Save button. A schedule with overlapping slots or a slot without a wallpaper takes effect only once you fix it. Revert at the top right puts back the automation you had when you opened this page. After you leave, Undo reverses the whole visit in one step." : {
+    "Each valid change here applies to this display as you make it; there is no Save button. A schedule with overlapping slots or a slot without a wallpaper takes effect only once you fix it. The Revert button (curved arrow) at the top right puts back the automation you had when you opened this page. After you leave, Undo reverses the whole visit in one step." : {
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jede gültige Änderung hier gilt sofort für diesen Monitor; es gibt keine Taste „Sichern“. Ein Zeitplan mit überlappenden Zeitfenstern oder einem Zeitfenster ohne Hintergrundbild wird erst wirksam, wenn Sie ihn korrigieren. „Zurücksetzen“ oben rechts stellt die Automatik wieder her, die beim Öffnen dieser Seite galt. Nach dem Verlassen macht „Rückgängig“ den gesamten Besuch in einem Schritt rückgängig."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Each valid change here applies to this display as you make it; there is no Save button. A schedule with overlapping slots or a slot without a wallpaper takes effect only once you fix it. Revert at the top right puts back the automation you had when you opened this page. After you leave, Undo reverses the whole visit in one step."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada cambio válido aquí se aplica a esta pantalla en cuanto lo haces; no hay botón Guardar. Una programación con franjas superpuestas o con una franja sin fondo de pantalla solo se aplica cuando la corriges. Revertir, arriba a la derecha, recupera la automatización que tenías al abrir esta página. Al salir, Deshacer revierte toda la visita en un solo paso."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaque modification valide s’applique à ce moniteur dès que vous la faites ; il n’y a pas de bouton Enregistrer. Une planification avec des créneaux qui se chevauchent ou un créneau sans fond d’écran ne s’applique qu’une fois corrigée. Revenir, en haut à droite, rétablit l’automatisation en place à l’ouverture de cette page. Après votre départ, Annuler annule toute la visite en une seule étape."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ここでの有効な変更は操作したときにすぐこのディスプレイに適用され、「保存」ボタンはありません。時間帯が重なっていたり、壁紙のない時間帯があったりするスケジュールは、修正するまで適用されません。右上のボタンで、このページを開いたときの自動切り替えに戻せます。ページを離れたあとは、「取り消す」でこの訪問中の変更全体を一度に取り消せます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "여기서 변경한 유효한 내용은 즉시 이 디스플레이에 적용되며 저장 버튼은 없습니다. 시간대가 겹치거나 배경화면이 없는 시간대가 있는 일정은 수정해야 적용됩니다. 오른쪽 위의 되돌리기는 이 페이지를 열었을 때의 자동화 설정으로 되돌립니다. 페이지를 떠난 후에는 실행 취소로 이번 방문의 모든 변경을 한 번에 취소할 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada alteração válida aqui é aplicada a este monitor assim que você a faz; não há botão Salvar. Uma programação com horários sobrepostos ou com um horário sem papel de parede só entra em vigor depois que você a corrige. Reverter, no canto superior direito, restaura a automação que estava ativa quando você abriu esta página. Depois que você sai, Desfazer reverte toda a visita de uma vez."
+            "value" : "Each valid change here applies to this display as you make it; there is no Save button. A schedule with overlapping slots or a slot without a wallpaper takes effect only once you fix it. The Revert button (curved arrow) at the top right puts back the automation you had when you opened this page. After you leave, Undo reverses the whole visit in one step."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此处的每项有效更改都会在操作时立即应用到此显示器，没有“保存”按钮。计划中的时段重叠或有时段未选壁纸时，需修正后才会生效。右上角的“还原”可恢复打开此页面时的自动切换设置。离开此页面后，“撤销”可一步撤回整个编辑过程中的全部更改。"
+            "value" : "此处的每项有效更改都会在操作时立即应用到此显示器，没有“保存”按钮。计划中的时段重叠或有时段未选壁纸时，需修正后才会生效。右上角的“还原”按钮（弯箭头）可恢复打开此页面时的自动切换设置。离开此页面后，“撤销”可一步撤回整个编辑过程中的全部更改。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此處的每項有效變更都會在操作時立即套用到此顯示器，沒有「儲存」按鈕。排程中的時段重疊或有時段未選桌布時，需修正後才會生效。右上角的「還原」可恢復開啟此頁面時的自動切換設定。離開此頁面後，「還原」可一步撤回整個編輯過程中的所有變更。"
+            "value" : "此處的每項有效變更都會在操作時立即套用到此顯示器，沒有「儲存」按鈕。排程中的時段重疊或有時段未選桌布時，需修正後才會生效。右上角的「還原」按鈕（彎箭頭）可恢復開啟此頁面時的自動切換設定。離開此頁面後，「還原」可一步撤回整個編輯過程中的所有變更。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここでの有効な変更は操作したときにすぐこのディスプレイに適用され、「保存」ボタンはありません。時間帯が重なっていたり、壁紙のない時間帯があったりするスケジュールは、修正するまで適用されません。右上の曲がった矢印のボタンで、このページを開いたときの自動切り替えに戻せます。ページを離れたあとは、「取り消す」でこの訪問中の変更全体を一度に取り消せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여기서 변경한 유효한 내용은 즉시 이 디스플레이에 적용되며 저장 버튼은 없습니다. 시간대가 겹치거나 배경화면이 없는 시간대가 있는 일정은 수정해야 적용됩니다. 오른쪽 위의 되돌리기 버튼(구부러진 화살표)은 이 페이지를 열었을 때의 자동화 설정으로 되돌립니다. 페이지를 떠난 후에는 실행 취소로 이번 방문의 모든 변경을 한 번에 취소할 수 있습니다."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada cambio válido aquí se aplica a esta pantalla en cuanto lo haces; no hay botón Guardar. Una programación con franjas superpuestas o con una franja sin fondo de pantalla solo se aplica cuando la corriges. El botón Revertir (flecha curva), arriba a la derecha, recupera la automatización que tenías al abrir esta página. Al salir, Deshacer revierte toda la visita en un solo paso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque modification valide s’applique à ce moniteur dès que vous la faites ; il n’y a pas de bouton Enregistrer. Une planification avec des créneaux qui se chevauchent ou un créneau sans fond d’écran ne s’applique qu’une fois corrigée. Le bouton Revenir (flèche courbe), en haut à droite, rétablit l’automatisation en place à l’ouverture de cette page. Après votre départ, Annuler annule toute la visite en une seule étape."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede gültige Änderung hier gilt sofort für diesen Monitor; es gibt keine Taste „Sichern“. Ein Zeitplan mit überlappenden Zeitfenstern oder einem Zeitfenster ohne Hintergrundbild wird erst wirksam, wenn Sie ihn korrigieren. Die Taste „Zurücksetzen“ (gebogener Pfeil) oben rechts stellt die Automatik wieder her, die beim Öffnen dieser Seite galt. Nach dem Verlassen macht „Rückgängig“ den gesamten Besuch in einem Schritt rückgängig."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada alteração válida aqui é aplicada a este monitor assim que você a faz; não há botão Salvar. Uma programação com horários sobrepostos ou com um horário sem papel de parede só entra em vigor depois que você a corrige. O botão Reverter (seta curva), no canto superior direito, restaura a automação que estava ativa quando você abriu esta página. Depois que você sai, Desfazer reverte toda a visita de uma vez."
           }
         }
       }
@@ -4796,6 +5207,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "首頁"
+          }
+        }
+      }
+    },
+    "Import Video File" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import Video File"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入视频文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入影片檔案"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画ファイルを読み込む"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 파일 가져오기"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar archivo de vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer un fichier vidéo"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videodatei importieren"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar arquivo de vídeo"
+          }
+        }
+      }
+    },
+    "Import Video Files" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import Video Files"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入视频文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入影片檔案"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画ファイルを読み込む"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "동영상 파일 가져오기"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar archivos de vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer des fichiers vidéo"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videodateien importieren"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar arquivos de vídeo"
           }
         }
       }
@@ -6310,6 +6837,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要處理"
+          }
+        }
+      }
+    },
+    "No results for “%@” in Sessions" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No results for “%@” in Sessions"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话中没有与“%@”匹配的结果"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工作階段中沒有與「%@」相符的結果"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セッションに「%@」に一致する項目はありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세션에서 “%@” 검색 결과 없음"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay resultados para «%@» en Sesiones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun résultat pour «%@» dans les sessions"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Ergebnisse für „%@“ in Sitzungen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem resultados para \"%@\" em Sessões"
           }
         }
       }
@@ -8084,6 +8669,64 @@
         }
       }
     },
+    "Return to Overview to adjust the result. Use the Scheme button (stacked squares) at the top right of the display's page to save its current configuration for later." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return to Overview to adjust the result. Use the Scheme button (stacked squares) at the top right of the display's page to save its current configuration for later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回全景调整应用结果。使用显示器页面右上角的“方案”按钮（叠放方块图标）保存当前配置，方便以后使用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回全景調整套用結果。使用顯示器頁面右上角的「方案」按鈕（疊放方塊圖示）儲存目前設定，方便日後使用。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "概要に戻って適用結果を調整します。ディスプレイのページ右上にある「構成」ボタン（重なった四角形）で現在の設定を保存し、後で再利用できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "결과를 조정하려면 개요로 돌아가십시오. 디스플레이 페이지 오른쪽 위의 구성 버튼(겹쳐진 사각형)을 사용하여 나중에 사용할 수 있도록 현재 설정을 저장하십시오."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a Vista general para ajustar el resultado. El botón Esquema (cuadrados apilados), arriba a la derecha de la página de la pantalla, guarda su configuración actual."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenez à Vue d’ensemble pour ajuster le résultat. Le bouton Configuration (carrés empilés), en haut à droite de la page du moniteur, enregistre sa configuration actuelle."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kehren Sie zur Übersicht zurück, um das Ergebnis anzupassen. Die Profil-Schaltfläche (gestapelte Quadrate) oben rechts auf der Monitorseite sichert seine aktuelle Einrichtung."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volte para Visão Geral para ajustar o resultado. Use o botão Configuração (quadrados empilhados), no canto superior direito da página do monitor, para salvar sua configuração atual para mais tarde."
+          }
+        }
+      }
+    },
     "Scene buttons receive clicks and the rest of this display's desktop works as usual. When off, the scene receives no clicks." : {
       "comment" : "Scene Interaction tooltip. On: only the scene's buttons take clicks and the rest of the selected display's desktop keeps working. Off: the scene takes no clicks at all.",
       "extractionState" : "manual",
@@ -9394,6 +10037,64 @@
         }
       }
     },
+    "The four icons at the top right are, from left to right: Wallpaper Automation (calendar with clock), Bookmark, Scheme (stacked squares) and Apply to All Displays (overlapping squares). Wallpaper Automation switches this display by list, schedule or library shuffle. Bookmark marks the wallpaper; Scheme saves the display setup without copying source files. Apply to All Displays affects every connected display—check the target first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The four icons at the top right are, from left to right: Wallpaper Automation (calendar with clock), Bookmark, Scheme (stacked squares) and Apply to All Displays (overlapping squares). Wallpaper Automation switches this display by list, schedule or library shuffle. Bookmark marks the wallpaper; Scheme saves the display setup without copying source files. Apply to All Displays affects every connected display—check the target first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右上角的四个图标从左到右依次为：壁纸自动切换（带时钟的日历）、添加书签、方案（叠放方块）和应用到所有显示器（重叠方块）。“壁纸自动切换”可按列表、计划或壁纸库随机切换此显示器的壁纸。“添加书签”标记壁纸；“方案”保存显示器配置，不复制原始文件。“应用到所有显示器”会影响所有已连接的显示器，请先核对目标。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右上角的四個圖示從左到右依序為：桌布自動切換（附時鐘的日曆）、加入書籤、方案（疊放方塊）和套用到所有顯示器（重疊方塊）。「桌布自動切換」可依列表、排程或桌布庫隨機切換此顯示器的桌布。「加入書籤」標記桌布；「方案」儲存顯示器設定，不複製原始檔案。「套用到所有顯示器」會影響所有已連接的顯示器，請先核對目標。"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右上の 4 つのアイコンは左から順に、「壁紙の自動切り替え」（時計付きカレンダー）、「ブックマーク」、「構成」（重なった四角形）、「すべてのディスプレイに適用」（重なり合う四角形）です。「壁紙の自動切り替え」では、リスト、スケジュール、ライブラリのシャッフルでこのディスプレイの壁紙を切り替えます。「ブックマーク」は壁紙に印を付け、「構成」はソースファイルをコピーせずにディスプレイ設定を保存します。「すべてのディスプレイに適用」は接続中のすべてのディスプレイに影響するため、先に対象を確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오른쪽 위의 아이콘 네 개는 왼쪽부터 배경화면 자동화(시계가 있는 달력), 북마크, 구성(겹쳐진 사각형), 모든 디스플레이에 적용(서로 겹친 사각형)입니다. 배경화면 자동화는 목록, 일정 또는 라이브러리 임의 재생으로 이 디스플레이의 배경화면을 전환합니다. 북마크는 배경화면을 표시하고, 구성은 소스 파일을 복사하지 않고 디스플레이 설정을 저장합니다. 모든 디스플레이에 적용은 연결된 모든 디스플레이에 영향을 주므로 먼저 대상을 확인하세요."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los cuatro iconos de arriba a la derecha son, de izquierda a derecha: Cambio automático de fondo (calendario con reloj), Marcador, Esquema (cuadrados apilados) y Aplicar a todas las pantallas (cuadrados superpuestos). Cambio automático de fondo cambia esta pantalla por lista, programación o aleatorio de la biblioteca. Marcador marca el fondo; Esquema guarda la configuración de la pantalla sin copiar los archivos de origen. Aplicar a todas las pantallas afecta a todas las pantallas conectadas; comprueba primero el destino."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les quatre icônes en haut à droite sont, de gauche à droite : Automatisation des fonds (calendrier avec horloge), Signet, Configuration (carrés empilés) et Appliquer à tous les moniteurs (carrés superposés). Automatisation des fonds change ce moniteur par liste, programmation ou lecture aléatoire de la bibliothèque. Signet marque le fond d’écran ; Configuration enregistre la configuration du moniteur sans copier les fichiers sources. Appliquer à tous les moniteurs agit sur chaque moniteur connecté ; vérifiez d’abord la cible."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die vier Symbole oben rechts sind von links nach rechts: „Hintergrundautomatik“ (Kalender mit Uhr), „Lesezeichen“, „Profil“ (gestapelte Quadrate) und „Auf alle Monitore anwenden“ (überlappende Quadrate). „Hintergrundautomatik“ wechselt diesen Monitor per Liste, Zeitplan oder Mediathek-Zufallswiedergabe. „Lesezeichen“ markiert das Hintergrundbild; „Profil“ speichert die Monitoreinrichtung, ohne Quelldateien zu kopieren. „Auf alle Monitore anwenden“ betrifft jeden angeschlossenen Monitor – prüfen Sie zuerst das Ziel."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os quatro ícones no canto superior direito são, da esquerda para a direita: Automação de fundos (calendário com relógio), Marcador, Configuração (quadrados empilhados) e Aplicar a todos os monitores (quadrados sobrepostos). Automação de fundos troca o papel de parede deste monitor por lista, programação ou ordem aleatória da biblioteca. Marcador marca o papel de parede; Configuração salva os ajustes do monitor sem copiar os arquivos de origem. Aplicar a todos os monitores afeta todos os monitores conectados; confira o destino antes."
+          }
+        }
+      }
+    },
     "The plus button at the top right adds files to the library without changing a display. Use search, open Filters to narrow by source, bookmarks or recent use, and choose a sort order from the menu beside the plus button. Local files stay in their original location; keep them available." : {
       "localizations" : {
         "de" : {
@@ -10207,64 +10908,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "頂部的「桌布」和「疊加層」用於在此顯示器的桌布與其上方的小工具之間切換。返回箭頭旁的顯示器選單可選擇其他顯示器；返回箭頭可回到「全景」。"
-          }
-        }
-      }
-    },
-    "Wallpaper Automation switches this display by list, schedule or library shuffle. Bookmark marks the wallpaper; Scheme saves the display setup without copying source files. Apply to All Displays affects every connected display—check the target first." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Hintergrundautomatik“ wechselt diesen Monitor per Liste, Zeitplan oder Mediathek-Zufallswiedergabe. „Lesezeichen“ markiert das Hintergrundbild; „Profil“ speichert die Monitoreinrichtung, ohne Quelldateien zu kopieren. „Auf alle Monitore anwenden“ betrifft jeden angeschlossenen Monitor – prüfen Sie zuerst das Ziel."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wallpaper Automation switches this display by list, schedule or library shuffle. Bookmark marks the wallpaper; Scheme saves the display setup without copying source files. Apply to All Displays affects every connected display—check the target first."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambio automático de fondo cambia esta pantalla por lista, programación o aleatorio de la biblioteca. Marcador marca el fondo; Esquema guarda la configuración de la pantalla sin copiar los archivos de origen. Aplicar a todas las pantallas afecta a todas las pantallas conectadas; comprueba primero el destino."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatisation des fonds change ce moniteur par liste, programmation ou lecture aléatoire de la bibliothèque. Signet marque le fond d’écran ; Configuration enregistre la configuration du moniteur sans copier les fichiers sources. Appliquer à tous les moniteurs agit sur chaque moniteur connecté ; vérifiez d’abord la cible."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「壁紙の自動切り替え」では、リスト、スケジュール、ライブラリのシャッフルでこのディスプレイの壁紙を切り替えます。「ブックマーク」は壁紙に印を付け、「構成」はソースファイルをコピーせずにディスプレイ設定を保存します。「すべてのディスプレイに適用」は接続中のすべてのディスプレイに影響するため、先に対象を確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "배경화면 자동화는 목록, 일정 또는 라이브러리 임의 재생으로 이 디스플레이의 배경화면을 전환합니다. 북마크는 배경화면을 표시하고, 구성은 소스 파일을 복사하지 않고 디스플레이 설정을 저장합니다. 모든 디스플레이에 적용은 연결된 모든 디스플레이에 영향을 주므로 먼저 대상을 확인하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automação de fundos troca o papel de parede deste monitor por lista, programação ou ordem aleatória da biblioteca. Marcador marca o papel de parede; Configuração salva os ajustes do monitor sem copiar os arquivos de origem. Aplicar a todos os monitores afeta todos os monitores conectados; confira o destino antes."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“壁纸自动切换”可按列表、计划或壁纸库随机切换此显示器的壁纸。“添加书签”标记壁纸；“方案”保存显示器配置，不复制原始文件。“应用到所有显示器”会影响所有已连接的显示器，请先核对目标。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「桌布自動切換」可依列表、排程或桌布庫隨機切換此顯示器的桌布。「加入書籤」標記桌布；「方案」儲存顯示器設定，不複製原始檔案。「套用到所有顯示器」會影響所有已連接的顯示器，請先核對目標。"
           }
         }
       }
@@ -21485,65 +22128,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加入桌布庫"
-          }
-        }
-      }
-    },
-    "Add to List" : {
-      "comment" : "Button in the Add from Steam Workshop sheet that turns the pasted links into list rows.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zur Liste hinzufügen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add to List"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir a la lista"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter à la liste"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リストに追加"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "목록에 추가"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adicionar à Lista"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加到列表"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入列表"
           }
         }
       }
@@ -35381,122 +35965,6 @@
         }
       }
     },
-    "Choose Video" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video auswählen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose Video"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elegir vídeo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir une vidéo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ビデオを選択"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동영상 선택"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escolher vídeo"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择视频"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選擇影片"
-          }
-        }
-      }
-    },
-    "Choose Videos" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Videos auswählen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose Videos"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elegir vídeos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir des vidéos"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "動画を選択"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동영상 선택"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escolher vídeos"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择视频"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選擇影片"
-          }
-        }
-      }
-    },
     "Choose Wallpaper" : {
       "localizations" : {
         "de" : {
@@ -37369,58 +37837,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按一下以顯示"
-          }
-        }
-      }
-    },
-    "Click to show/hide · Option-click to show only this" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klicken zum Ein-/Ausblenden · Bei gedrückter Wahltaste klicken, um nur dieses Objekt zu zeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haz clic para mostrar u ocultar · Clic con Opción para mostrar solo esto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cliquer pour afficher ou masquer · Option-clic pour n’afficher que cet objet"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリックで表示/非表示 · Optionクリックでこれだけを表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "클릭하여 표시/숨기기 · Option-클릭하여 이 항목만 표시"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clique para mostrar/ocultar · Option + clique para mostrar só este item"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点按显示/隐藏 · 按住 Option 键点按仅显示此项"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按一下顯示/隱藏 · 按住 Option 鍵按一下僅顯示此項"
           }
         }
       }
@@ -64880,64 +65296,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "大雪"
-          }
-        }
-      }
-    },
-    "Hidden" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ausgeblendet"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hidden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oculto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Masqué"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "非表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "가려짐"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oculto"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已隐藏"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已隱藏"
           }
         }
       }
@@ -107037,65 +107395,6 @@
         }
       }
     },
-    "Return to Overview to adjust the result. Use the display's Scheme button to save its current configuration for later." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kehren Sie zur Übersicht zurück, um das Ergebnis anzupassen. Die Profil-Schaltfläche des Monitors sichert seine aktuelle Einrichtung."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Return to Overview to adjust the result. Use the display's Scheme button to save its current configuration for later."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vuelve a Vista general para ajustar el resultado. El botón Esquema de la pantalla guarda su configuración actual."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Revenez à Vue d’ensemble pour ajuster le résultat. Le bouton Configuration du moniteur enregistre sa configuration actuelle."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "概要に戻って適用結果を調整します。ディスプレイの「構成」ボタンで現在の設定を保存し、後で再利用できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "결과를 조정하려면 개요로 돌아가십시오. 표시기의 구성 버튼을 사용하여 나중에 사용할 수 있도록 현재 설정을 저장하십시오."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volte para Visão Geral para ajustar o resultado. Use o botão Configuração da tela para salvar sua configuração atual para mais tarde."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "返回全景调整应用结果。使用显示器详情中的“方案”按钮保存当前配置，方便以后使用。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "返回全景調整套用結果。使用顯示器詳細資訊中的「方案」按鈕儲存目前設定，方便日後使用。"
-          }
-        }
-      }
-    },
     "Return to your displays" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -116889,58 +117188,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示整個系統的 CPU 與記憶體用量"
-          }
-        }
-      }
-    },
-    "Shown" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Angezeigt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrados"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Montré"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "表示中"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보여짐"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrado"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已显示"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已顯示"
           }
         }
       }

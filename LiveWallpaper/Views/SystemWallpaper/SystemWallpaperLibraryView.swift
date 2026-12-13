@@ -279,7 +279,9 @@ struct SystemWallpaperTile: View {
                     }
                     Divider()
                 }
-                Button("Remove from System Wallpaper", role: .destructive, action: onRemove)
+                Button(role: .destructive, action: onRemove) {
+                    Text("Remove from System Wallpaper").foregroundStyle(DesignTokens.Colors.Status.danger)
+                }
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(accessibilityLabel)
