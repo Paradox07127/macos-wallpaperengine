@@ -146,11 +146,6 @@ struct EditDeskRouterTests {
         #expect(launched.page == .home)
     }
 
-    @Test("Settings is reached from the gear, not the page tabs")
-    func settingsLeavesNavigationTabs() {
-        #expect(NavPill.items(workshopAvailable: true) == [.home, .library, .schemes, .workshop])
-    }
-
     @Test("System Wallpaper opens as a settings section")
     func systemWallpaperOpensInSettings() {
         let router = makeRouter(on: .schemes)

@@ -53,30 +53,6 @@ struct SettingsManagerTests {
         await TestScratch.discard(root, flushing: manager)
     }
 
-    @Test("An upgrade turns the app-window pause off once and saves it")
-    func upgradeTurnsAppWindowPauseOffOnce() async throws {
-        let scratch = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.AppWindowPauseUpgrade")
-        defer { scratch.discard() }
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("AppWindowPauseUpgrade-\(UUID())", isDirectory: true)
-        let directory = ConfigurationDirectory(root: root)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try Data(#"{"pauseOnAppWindow":true}"#.utf8).write(to: directory.url(for: .globalSettings))
-
-        let upgraded = SettingsManager(directory: directory, defaults: scratch.defaults)
-        #expect(!upgraded.loadGlobalSettings().pauseOnAppWindow, "an upgrade kept a pause the settings page can no longer turn off")
-        await upgraded.waitForPendingWrites()
-        let stored = try #require(AtomicFileStore<GlobalSettings>(fileURL: directory.url(for: .globalSettings)).read())
-        #expect(!stored.pauseOnAppWindow, "the upgrade did not save the turned-off pause")
-
-        var settings = upgraded.loadGlobalSettings()
-        settings.pauseOnAppWindow = true
-        upgraded.saveGlobalSettings(settings)
-        await upgraded.waitForPendingWrites()
-        let relaunched = SettingsManager(directory: directory, defaults: scratch.defaults)
-        #expect(relaunched.loadGlobalSettings().pauseOnAppWindow, "a later launch turned the pause off again")
-        await TestScratch.discard(root, flushing: upgraded, relaunched)
-    }
-
     @Test("An unreadable settings archive is not migrated or written over")
     func unreadableSettingsAreNotMigrated() async throws {
         let scratch = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.AppWindowPauseUnreadable")

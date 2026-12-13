@@ -12,8 +12,6 @@ public final class FullScreenDetector {
     /// once). Distinct from `hiddenScreens`, which needs a single window over the whole display.
     public private(set) var occludedScreens: [CGDirectDisplayID: Bool] = [:]
 
-    public private(set) var appWindowScreens: [CGDirectDisplayID: Bool] = [:]
-
     /// Union-coverage fraction (0...1) behind `occludedScreens`, quantized to
     /// `occlusionFractionStep` so observers only wake on meaningful change.
     public private(set) var occlusionFractions: [CGDirectDisplayID: CGFloat] = [:]
@@ -29,7 +27,6 @@ public final class FullScreenDetector {
     @ObservationIgnored private var cancellables = Set<AnyCancellable>()
     @ObservationIgnored private var pollTimer: AnyCancellable?
     @ObservationIgnored private let pollInterval: TimeInterval
-    @ObservationIgnored private var tracksAppWindows = false
     @ObservationIgnored private let mouseUps = PassthroughSubject<Void, Never>()
     @ObservationIgnored private var mouseUpMonitors: [Any] = []
 
@@ -144,23 +141,12 @@ public final class FullScreenDetector {
         }
     }
 
-    /// Window moves, closes and minimization need a short fallback scan, only while opted in.
-    public func setAppWindowTrackingEnabled(_ enabled: Bool) {
-        guard tracksAppWindows != enabled else { return }
-        tracksAppWindows = enabled
-        if isFallbackPollingEnabled {
-            stopPolling()
-            startPollingIfNeeded()
-        }
-    }
-
     private func startPollingIfNeeded() {
         guard pollTimer == nil else { return }
 
         // pollInterval/6 = 5s leeway at the shipped 30s interval, letting the
         // OS coalesce the fallback tick with other wakeups.
-        let interval = tracksAppWindows ? min(3, pollInterval) : pollInterval
-        pollTimer = Timer.publish(every: interval, tolerance: interval / 6, on: .main, in: .common)
+        pollTimer = Timer.publish(every: pollInterval, tolerance: pollInterval / 6, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in self?.checkFullScreenState() }
     }
@@ -181,16 +167,12 @@ public final class FullScreenDetector {
     private func checkFullScreenState() {
         let screens = NSScreen.screens
         let screenFrames: [(id: CGDirectDisplayID, frame: CGRect)] = screens.compactMap { screen in
-            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else {
-                return nil
-            }
+            guard let id = screen.displayNumber else { return nil }
             return (id, CGDisplayBounds(id))
         }
         // CG bounds are top-left origin, so the notch inset comes off the top edge.
         let safeAreaFrames: [CGDirectDisplayID: CGRect] = Dictionary(uniqueKeysWithValues: screens.compactMap { screen in
-            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else {
-                return nil
-            }
+            guard let id = screen.displayNumber else { return nil }
             let bounds = CGDisplayBounds(id)
             let top = screen.safeAreaInsets.top
             return (id, CGRect(x: bounds.minX, y: bounds.minY + top, width: bounds.width, height: bounds.height - top))
@@ -222,11 +204,8 @@ public final class FullScreenDetector {
             for key in result.keys {
                 result[key] = systemFullScreen; occlusion[key] = systemFullScreen; fractions[key] = systemFullScreen ? 1 : 0
             }
-            // Only the app-window opt-in may scan here; otherwise the system flag is the whole answer.
-            guard tracksAppWindows else {
-                updateIfChanged(result, occlusion, fractions)
-                return
-            }
+            updateIfChanged(result, occlusion, fractions)
+            return
         }
 
         guard let windowList = windowList() else {
@@ -354,7 +333,7 @@ public final class FullScreenDetector {
             fractions[screenID] = min(1, max(0, quantized))
             occlusion[screenID] = fraction >= 0.85
         }
-        updateIfChanged(fullScreen, occlusion, fractions, appWindows: coverage.mapValues { $0 > 0 })
+        updateIfChanged(fullScreen, occlusion, fractions)
     }
 
     /// Union area, overlaps counted once: sweep the compressed x-edges and merge the
@@ -411,12 +390,8 @@ public final class FullScreenDetector {
     private func updateIfChanged(
         _ newFullScreen: [CGDirectDisplayID: Bool],
         _ newOcclusion: [CGDirectDisplayID: Bool],
-        _ newFractions: [CGDirectDisplayID: CGFloat],
-        appWindows: [CGDirectDisplayID: Bool] = [:]
+        _ newFractions: [CGDirectDisplayID: CGFloat]
     ) {
-        if appWindows != appWindowScreens {
-            appWindowScreens = appWindows
-        }
         if newFullScreen != hiddenScreens {
             hiddenScreens = newFullScreen
         }

@@ -170,7 +170,7 @@ struct DesktopPictureRestorer {
     }
 
     func restoreOriginal(for screen: NSScreen) {
-        if let screenID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID {
+        if let screenID = screen.displayNumber {
             DesktopPictureFrameExtractor.latestRequest[screenID, default: 0] &+= 1
         }
         let key = key(for: screen)

@@ -9,52 +9,6 @@ import WebKit
 @Suite("ScreenManager ↔ PlaybackCoordinator coordination", .serialized)
 @MainActor
 struct ScreenManagerCoordinationTests {
-    @Test("App-window policy pauses only the occupied display and resumes without changing user intent")
-    func appWindowPauseIsPerDisplay() {
-        let screens = [UInt32(0xEDFA_0101), UInt32(0xEDFA_0102)].map { id in
-            let display = AppWindowPauseTestScreen(displayID: id)
-            return Screen(nsScreen: display, displayPixelSize: { _ in nil })
-        }
-        let detector = FakeFullScreenDetector()
-        let previous = SettingsManager.shared.loadGlobalSettings()
-        defer { SettingsManager.shared.saveGlobalSettings(previous) }
-        var settings = GlobalSettings(pauseOnFullScreen: false, pauseOnWindowOcclusion: false, pauseOnAppWindow: true, pauseInLowPowerMode: false)
-        SettingsManager.shared.saveGlobalSettings(settings)
-        let state = ScreenManagerFixtureState()
-        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
-            restoreSavedWallpapers: false, startAutomation: false,
-            powerMonitor: FakePowerMonitor(), fullScreenDetector: detector,
-            playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: screens),
-            configurationStore: WallpaperConfigurationStore(persistence: state), userPauseState: state,
-            featureCatalog: FeatureCatalog(capabilities: .pro)
-        ))
-        defer { manager.tearDownForTermination() }
-        manager.wallpapersGloballyEnabled = true
-        let sessions = screens.map { screen in
-            let session = TestRuntimeSession(wallpaperType: .html)
-            screen.installRuntimeSession(session)
-            return session
-        }
-        for occupied in screens {
-            detector.appWindowScreens = [occupied.id: true]
-            for (screen, session) in zip(screens, sessions) {
-                manager.applyPerformancePolicy(to: screen)
-                #expect(session.appliedProfiles.last == (screen.id == occupied.id ? .suspended : .quality))
-            }
-        }
-        detector.appWindowScreens = [:]
-        for (screen, session) in zip(screens, sessions) {
-            manager.applyPerformancePolicy(to: screen)
-            #expect(session.appliedProfiles.last == .quality)
-        }
-        settings.pauseOnAppWindow = false
-        SettingsManager.shared.saveGlobalSettings(settings)
-        detector.appWindowScreens = [screens[0].id: true]
-        manager.applyPerformancePolicy(to: screens[0])
-        #expect(sessions[0].appliedProfiles.last == .quality)
-        #expect(state.loadGlobalSettings().pausedDisplayKeys.isEmpty)
-    }
-
     @Test("A prepared wallpaper follows a refreshed Screen, but not removal or a newer selection",
           arguments: [false, true], ["refresh", "disconnect", "new-selection"])
     func preparedWallpaperFollowsDisplayRefresh(hasOutgoing: Bool, change: String) async throws {
@@ -1068,27 +1022,5 @@ private final class TestRuntimeSession: WallpaperRuntimeSession, HTMLWallpaperCo
     func applyHTMLConfig(_ config: HTMLConfig) -> Bool {
         appliedHTMLConfigs.append(config)
         return true
-    }
-}
-
-@MainActor
-private final class AppWindowPauseTestScreen: NSScreen {
-    nonisolated let displayID: UInt32
-
-    init(displayID: UInt32) {
-        self.displayID = displayID
-        super.init()
-    }
-
-    override var frame: NSRect {
-        NSRect(x: 0, y: 0, width: 1000, height: 1000)
-    }
-
-    override var deviceDescription: [NSDeviceDescriptionKey: Any] {
-        [NSDeviceDescriptionKey("NSScreenNumber"): displayID]
-    }
-
-    override var localizedName: String {
-        "App-window pause fixture"
     }
 }

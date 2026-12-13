@@ -471,8 +471,7 @@ final class Screen: Identifiable, Hashable {
         self.nsScreen = nsScreen
         self.frame = nsScreen.frame
 
-        self.id = (nsScreen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32)
-            ?? UInt32(truncatingIfNeeded: Self.generateFallbackID(for: nsScreen))
+        id = nsScreen.displayNumber ?? UInt32(truncatingIfNeeded: Self.generateFallbackID(for: nsScreen))
 
         pixelSize = displayPixelSize(id)
 

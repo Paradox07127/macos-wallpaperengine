@@ -12,7 +12,7 @@ struct SystemWallpaperDisplayList: View {
     private var rows: [(status: SystemWallpaperDisplayStatus, name: String)] {
         guard let coordinator = service.followCoordinator else { return [] }
         let names = Dictionary(NSScreen.screens.compactMap { screen -> (UInt32, String)? in
-            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 else { return nil }
+            guard let id = screen.displayNumber else { return nil }
             return (id, screen.localizedName)
         }, uniquingKeysWith: { first, _ in first })
         return SystemWallpaperDisplayStatus.evaluate(

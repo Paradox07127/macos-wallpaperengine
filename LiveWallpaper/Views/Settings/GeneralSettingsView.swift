@@ -21,7 +21,6 @@ struct GeneralSettingsView: View {
     }
 
     @Environment(ScreenManager.self) var screenManager
-    /// The Edit Desk's undo history; nil in the old settings window.
     @Environment(EditDeskUndoStack.self) var undo: EditDeskUndoStack?
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @AppStorage(AppLanguagePreference.storageKey, store: .appScoped()) var appLanguageRawValue = AppLanguagePreference.system.rawValue
@@ -39,7 +38,6 @@ struct GeneralSettingsView: View {
     @State var pauseOnFullScreen: Bool
     @State var pauseOnWindowOcclusion: Bool
     @State var windowOcclusionPauseFraction: Double
-    @State var pauseOnAppWindow: Bool
     @State var pauseInLowPowerMode: Bool
     @State var applicationRules: [ApplicationPerformanceRule]
     @State var showAppExceptions = false
@@ -90,7 +88,6 @@ struct GeneralSettingsView: View {
         _pauseOnFullScreen = State(initialValue: settings.pauseOnFullScreen)
         _pauseOnWindowOcclusion = State(initialValue: settings.pauseOnWindowOcclusion)
         _windowOcclusionPauseFraction = State(initialValue: settings.windowOcclusionPauseFraction)
-        _pauseOnAppWindow = State(initialValue: settings.pauseOnAppWindow)
         _pauseInLowPowerMode = State(initialValue: settings.pauseInLowPowerMode)
         _applicationRules = State(initialValue: settings.applicationPerformanceRules)
         _showInDock = State(initialValue: settings.showInDock)
@@ -392,7 +389,6 @@ struct GeneralSettingsView: View {
         pauseOnFullScreen = settings.pauseOnFullScreen
         pauseOnWindowOcclusion = settings.pauseOnWindowOcclusion
         windowOcclusionPauseFraction = settings.windowOcclusionPauseFraction
-        pauseOnAppWindow = settings.pauseOnAppWindow
         pauseInLowPowerMode = settings.pauseInLowPowerMode
         applicationRules = settings.applicationPerformanceRules
         showInDock = settings.showInDock
@@ -418,7 +414,6 @@ struct GeneralSettingsView: View {
                 pauseOnFullScreen: pauseOnFullScreen,
                 pauseOnWindowOcclusion: pauseOnWindowOcclusion,
                 windowOcclusionPauseFraction: windowOcclusionPauseFraction,
-                pauseOnAppWindow: pauseOnAppWindow,
                 pauseInLowPowerMode: pauseInLowPowerMode,
                 applicationPerformanceRules: applicationRules,
                 showInDock: showInDock,

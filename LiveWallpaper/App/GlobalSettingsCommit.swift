@@ -12,7 +12,6 @@ enum GlobalSettingsCommit {
         var pauseOnFullScreen: Bool
         var pauseOnWindowOcclusion: Bool
         var windowOcclusionPauseFraction: Double
-        var pauseOnAppWindow: Bool
         var pauseInLowPowerMode: Bool
         var applicationPerformanceRules: [ApplicationPerformanceRule]
         var showInDock: Bool
@@ -49,7 +48,6 @@ enum GlobalSettingsCommit {
         settings.pauseOnFullScreen = fields.pauseOnFullScreen
         settings.pauseOnWindowOcclusion = fields.pauseOnWindowOcclusion
         settings.windowOcclusionPauseFraction = fields.windowOcclusionPauseFraction
-        settings.pauseOnAppWindow = fields.pauseOnAppWindow
         settings.pauseInLowPowerMode = fields.pauseInLowPowerMode
         settings.applicationPerformanceRules = fields.applicationPerformanceRules
         settings.showInDock = fields.showInDock
@@ -134,7 +132,6 @@ extension GlobalSettingsCommit.GeneralPageFields {
             pauseOnFullScreen: settings.pauseOnFullScreen,
             pauseOnWindowOcclusion: settings.pauseOnWindowOcclusion,
             windowOcclusionPauseFraction: settings.windowOcclusionPauseFraction,
-            pauseOnAppWindow: settings.pauseOnAppWindow,
             pauseInLowPowerMode: settings.pauseInLowPowerMode,
             applicationPerformanceRules: settings.applicationPerformanceRules,
             showInDock: settings.showInDock,

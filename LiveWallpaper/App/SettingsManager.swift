@@ -156,7 +156,6 @@ final class SettingsManager {
         )
 
         migrateLegacyWeatherOverlaysIfNeeded()
-        migrateRetiredAppWindowPauseIfNeeded()
     }
 
     // MARK: - Screen Configurations
@@ -792,15 +791,6 @@ final class SettingsManager {
         settings.weatherOverlays = migrated
         saveGlobalSettings(settings)
         Logger.info("Copied legacy weather layers out of display configurations", category: .settings)
-    }
-
-    func migrateRetiredAppWindowPauseIfNeeded() {
-        var settings = loadGlobalSettings()
-        guard settings.migrationVersion < GlobalSettings.currentMigrationVersion else { return }
-        settings.pauseOnAppWindow = false
-        settings.migrationVersion = GlobalSettings.currentMigrationVersion
-        saveGlobalSettings(settings)
-        Logger.info("Turned off the app-window pause the settings page no longer offers", category: .settings)
     }
 
     // MARK: - User Preferences

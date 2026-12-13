@@ -49,6 +49,18 @@ struct GlobalSettingsTests {
         #expect(decoded.applicationPerformanceRules.map(\.bundleID) == ["com.apple.Safari"])
     }
 
+    @Test("Settings saved with the retired app-window pause still load, and saving drops its keys")
+    func retiredAppWindowPauseKeysAreIgnored() throws {
+        let stored = Data(#"{"pauseOnAppWindow":true,"migrationVersion":1,"pauseOnFullScreen":false}"#.utf8)
+
+        let decoded = try JSONDecoder().decode(GlobalSettings.self, from: stored)
+
+        #expect(!decoded.pauseOnFullScreen)
+        let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded)) as? [String: Any])
+        #expect(object["pauseOnAppWindow"] == nil)
+        #expect(object["migrationVersion"] == nil)
+    }
+
     private func makeHistoryEntry(_ workshopID: String) -> WPEHistoryEntry {
         WPEHistoryEntry(
             origin: WPEOrigin(

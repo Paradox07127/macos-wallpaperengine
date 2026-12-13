@@ -88,7 +88,6 @@ extension ConfigurationPorter {
             manager.reconcileScenePresetSnapshots()
         }
         manager.migrateLegacyWeatherOverlaysIfNeeded()
-        manager.migrateRetiredAppWindowPauseIfNeeded()
 
         var renamedLibraryBookmarks: [String: String] = [:]
         var refusedBookmarks = false

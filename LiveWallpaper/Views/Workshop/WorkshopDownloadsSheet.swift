@@ -48,7 +48,8 @@ struct WorkshopDownloadsSheet: View {
     }
 
     private func downloadRow(_ itemID: UInt64) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+        let isFailed = if case .failed = downloads.phase(for: itemID) { true } else { false }
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Spacing.sm) {
                 Text(verbatim: downloads.titles[itemID] ?? String(itemID))
                     .font(DesignTokens.Typography.bodyEmphasized)
@@ -58,17 +59,12 @@ struct WorkshopDownloadsSheet: View {
                     Button("Cancel") { queue.cancel(itemID) }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                } else if case .failed = downloads.phase(for: itemID) {
+                } else if isFailed || downloads.cancelledItems.contains(itemID) {
                     Button("Retry") { queue.retry(itemID, using: doctor) }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                         .disabled(!doctor.isDownloadReady)
-                        .help(Text(verbatim: doctor.downloadBlockerMessage ?? ""))
-                } else if downloads.cancelledItems.contains(itemID) {
-                    Button("Retry") { queue.retry(itemID, using: doctor) }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .disabled(!doctor.isDownloadReady)
+                        .help(Text(verbatim: isFailed ? doctor.downloadBlockerMessage ?? "" : ""))
                 } else if downloads.phase(for: itemID) == .idle, downloads.retryRequest(for: itemID) != nil {
                     Button("Download") { queue.retry(itemID, using: doctor) }
                         .buttonStyle(.bordered)

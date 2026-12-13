@@ -342,9 +342,6 @@ extension ScreenManager {
         withObservationTracking {
             _ = fullScreenDetector.hiddenScreens
             _ = fullScreenDetector.occludedScreens
-            _ = fullScreenDetector.appWindowScreens
-            // Adaptive throttle reacts to partial coverage below the 0.85
-            // pause cutoff, so track the (quantized) fraction too.
             _ = fullScreenDetector.occlusionFractions
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
@@ -514,8 +511,7 @@ extension ScreenManager {
             isUserAbsent: isUserAbsent,
             memoryPressureLevel: memoryPressureLevel,
             isLowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
-            respondsToThermalThrottle: Self.respondsToThermalThrottle(screen.runtimeSession),
-            hasAppWindow: fullScreenDetector.appWindowScreens[screen.id] ?? false
+            respondsToThermalThrottle: Self.respondsToThermalThrottle(screen.runtimeSession)
         )
     }
 
@@ -589,7 +585,6 @@ extension ScreenManager {
         )
         let shouldEnablePolling = wallpaperPolicyNeedsPolling || hasEnabledDesktopMonitorOverlay
 
-        fullScreenDetector.setAppWindowTrackingEnabled(globalSettings.pauseOnAppWindow)
         fullScreenDetector.setFallbackPollingEnabled(shouldEnablePolling)
     }
 

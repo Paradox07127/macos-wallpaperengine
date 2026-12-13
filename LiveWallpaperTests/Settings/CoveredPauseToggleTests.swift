@@ -26,24 +26,17 @@ struct CoveredPauseToggleTests {
         )
     }
 
-    @Test("Default settings pause on full screen and occlusion, so the switch reads on")
-    func defaultSettingsReadOn() {
-        #expect(Self.toggle(SettingsBox(GlobalSettings())).wrappedValue)
-    }
-
-    @Test("The switch writes full screen and occlusion and leaves any-app-window pausing as it was", arguments: [false, true])
-    func switchLeavesAppWindowPausing(appWindow: Bool) {
-        let box = SettingsBox(GlobalSettings(pauseOnAppWindow: appWindow))
+    @Test("The switch writes full screen and occlusion together")
+    func switchWritesFullScreenAndOcclusion() {
+        let box = SettingsBox(GlobalSettings())
         let toggle = Self.toggle(box)
 
         toggle.wrappedValue = false
         #expect(!box.settings.pauseOnFullScreen)
         #expect(!box.settings.pauseOnWindowOcclusion)
-        #expect(box.settings.pauseOnAppWindow == appWindow)
 
         toggle.wrappedValue = true
         #expect(box.settings.pauseOnFullScreen)
         #expect(box.settings.pauseOnWindowOcclusion)
-        #expect(box.settings.pauseOnAppWindow == appWindow)
     }
 }

@@ -91,7 +91,7 @@ enum ScreenPresentation {
         let model = model(of: screen)
         // Looked up by ID, not read off `screen.nsScreen`: an NSScreen no display backs traps on the EDR getter.
         let live = NSScreen.screens.first {
-            $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID == screen.id
+            $0.displayNumber == screen.id
         }
         let badge = badgeText(
             kind: model.kind, systemName: model.systemName,

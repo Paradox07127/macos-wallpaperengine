@@ -15,7 +15,7 @@ public struct ScreenConfigurationSignature: Equatable, Hashable, Sendable {
     public let maximumPotentialEDR: Int
 
     public init(screen: NSScreen) {
-        let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) ?? 0
+        let id = screen.displayNumber ?? 0
         let f = screen.frame
         self.displayID = id
         self.originX = Self.quantize(f.origin.x)

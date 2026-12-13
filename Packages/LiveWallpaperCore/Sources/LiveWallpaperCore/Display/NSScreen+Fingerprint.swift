@@ -64,7 +64,7 @@ public extension NSScreen {
         )
     }
 
-    private var displayNumber: CGDirectDisplayID? {
+    var displayNumber: CGDirectDisplayID? {
         deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
     }
 

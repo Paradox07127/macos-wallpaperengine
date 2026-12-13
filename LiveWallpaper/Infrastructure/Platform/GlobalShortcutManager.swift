@@ -278,12 +278,7 @@ final class GlobalShortcutManager {
         guard let nsScreen = NSScreen.screens.first(where: { $0.frame.contains(mouseLocation) }) else {
             return nil
         }
-        return manager.screens.first { $0.id == screenIDFromNSScreen(nsScreen) }
-    }
-
-    private func screenIDFromNSScreen(_ screen: NSScreen) -> CGDirectDisplayID {
-        let key = NSDeviceDescriptionKey("NSScreenNumber")
-        return (screen.deviceDescription[key] as? NSNumber)?.uint32Value ?? 0
+        return manager.screens.first { $0.id == (nsScreen.displayNumber ?? 0) }
     }
 
     // MARK: - Modifier Translation

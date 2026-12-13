@@ -13,7 +13,6 @@ struct WallpaperPolicyInputs {
     var isLowPowerMode: Bool = false
     /// Video has no throttle knob; a thermal throttle is escalated to the suspend that shipped before the throttle tier existed.
     var respondsToThermalThrottle: Bool = true
-    var hasAppWindow: Bool = false
 }
 
 enum WallpaperPolicyEngine {
@@ -40,9 +39,6 @@ enum WallpaperPolicyEngine {
         }
         if shouldApplyWindowOcclusionPolicy(globalSettings: settings, isWindowOccluding: inputs.isWindowOccluding) {
             discretionary.insert(.windowOcclusion)
-        }
-        if settings.pauseOnAppWindow, inputs.hasAppWindow {
-            discretionary.insert(.appWindow)
         }
 
         var throttle: Set<WallpaperSuspendReason> = []
@@ -109,7 +105,7 @@ enum WallpaperPolicyEngine {
         hasConfiguredSceneSessions: Bool
     ) -> Bool {
         // Adaptive FPS poll only when a scene session is live (skip video/HTML-only).
-        let coverageRule = (globalSettings.pauseOnFullScreen || globalSettings.pauseOnWindowOcclusion || globalSettings.pauseOnAppWindow)
+        let coverageRule = (globalSettings.pauseOnFullScreen || globalSettings.pauseOnWindowOcclusion)
             && hasConfiguredWallpaperSessions
         let adaptiveRule = globalSettings.adaptiveFrameRateEnabled && hasConfiguredSceneSessions
         return coverageRule || adaptiveRule

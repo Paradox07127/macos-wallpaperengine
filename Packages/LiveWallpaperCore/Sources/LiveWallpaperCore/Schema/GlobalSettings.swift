@@ -13,8 +13,6 @@ public struct GlobalSettings: Codable, Sendable {
     public var pauseOnFullScreen: Bool
     public var pauseOnWindowOcclusion: Bool
     public var windowOcclusionPauseFraction: Double
-    /// Pause only displays with a visible ordinary app window. Opt-in.
-    public var pauseOnAppWindow: Bool
     public var pauseInLowPowerMode: Bool
     /// Dock + Cmd+Tab (`.regular`) vs menu-bar-only (`.accessory`); live, no relaunch.
     public var showInDock: Bool
@@ -77,9 +75,6 @@ public struct GlobalSettings: Codable, Sendable {
     public var workshopDefaultSort: String = "mostPopular"
     public var workshopDefaultTimeFrame: String = "oneWeek"
 
-    public var migrationVersion: Int = GlobalSettings.currentMigrationVersion
-    public static let currentMigrationVersion = 1
-
     public static let defaultVideoCacheBytes: Int = 150 * 1024 * 1024
     /// Settings slider ceiling (RAM / auto-policy guard).
     public static let maxVideoCacheBytes: Int = 1024 * 1024 * 1024
@@ -97,7 +92,6 @@ public struct GlobalSettings: Codable, Sendable {
         pauseOnFullScreen: Bool = true,
         pauseOnWindowOcclusion: Bool = true,
         windowOcclusionPauseFraction: Double = 0.85,
-        pauseOnAppWindow: Bool = false,
         pauseInLowPowerMode: Bool = true,
         showInDock: Bool = true,
         weatherLocation: WeatherLocationPreference = .default,
@@ -125,7 +119,6 @@ public struct GlobalSettings: Codable, Sendable {
         self.pauseOnFullScreen = pauseOnFullScreen
         self.pauseOnWindowOcclusion = pauseOnWindowOcclusion
         self.windowOcclusionPauseFraction = windowOcclusionPauseFraction
-        self.pauseOnAppWindow = pauseOnAppWindow
         self.pauseInLowPowerMode = pauseInLowPowerMode
         self.showInDock = showInDock
         self.weatherLocation = weatherLocation
@@ -158,7 +151,6 @@ public struct GlobalSettings: Codable, Sendable {
         pauseOnWindowOcclusion = (try? c.decodeIfPresent(Bool.self, forKey: .pauseOnWindowOcclusion)) ?? true
         let storedOcclusionFraction = (try? c.decodeIfPresent(Double.self, forKey: .windowOcclusionPauseFraction)) ?? 0.85
         windowOcclusionPauseFraction = min(1, max(0.5, storedOcclusionFraction))
-        pauseOnAppWindow = (try? c.decodeIfPresent(Bool.self, forKey: .pauseOnAppWindow)) ?? false
         // Absent → true. When the retired `pauseInGameMode` key is present, inherit it: switching
         // that off was opting out of this too. Read but never re-encoded.
         if let stored = (try? c.decodeIfPresent(Bool.self, forKey: .pauseInLowPowerMode)) ?? nil {
@@ -193,7 +185,6 @@ public struct GlobalSettings: Codable, Sendable {
         showsWorkshopPresetsInBrowse = (try? c.decodeIfPresent(Bool.self, forKey: .showsWorkshopPresetsInBrowse)) ?? false
         workshopDefaultSort = (try? c.decodeIfPresent(String.self, forKey: .workshopDefaultSort)) ?? "mostPopular"
         workshopDefaultTimeFrame = (try? c.decodeIfPresent(String.self, forKey: .workshopDefaultTimeFrame)) ?? "oneWeek"
-        migrationVersion = (try? c.decodeIfPresent(Int.self, forKey: .migrationVersion)) ?? 0
     }
 
     /// Skip malformed elements; absent/non-array → empty.

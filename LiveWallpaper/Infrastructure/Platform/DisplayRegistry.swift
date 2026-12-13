@@ -1,4 +1,5 @@
 import AppKit
+import LiveWallpaperCore
 
 @MainActor
 protocol DisplayRegistering: AnyObject {
@@ -15,8 +16,6 @@ final class DisplayRegistry {
     }
 
     func findNSScreen(for screenID: CGDirectDisplayID) -> NSScreen? {
-        NSScreen.screens.first { nsScreen in
-            (nsScreen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) == screenID
-        }
+        NSScreen.screens.first { $0.displayNumber == screenID }
     }
 }
