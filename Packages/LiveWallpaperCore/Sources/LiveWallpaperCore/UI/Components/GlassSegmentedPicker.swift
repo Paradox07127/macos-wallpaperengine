@@ -1,9 +1,6 @@
 import SwiftUI
 
-/// `.flat` for in-content hosts on an opaque background; `.glass` only for a
-/// picker that genuinely floats over a preview.
 public enum GlassSegmentedShell: Sendable, Equatable {
-    case glass
     case flat
     case editDesk
 }
@@ -46,8 +43,6 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
         .atlasRole("GlassSegmentedPicker")
 
         switch shell {
-        case .glass:
-            row.adaptiveGlassSurface(.capsule, interactive: true)
         case .flat:
             row.background(Capsule().fill(Color.gray.opacity(0.18)))
         case .editDesk:
@@ -105,13 +100,12 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
         guard isSelected else { return .clear }
         switch shell {
         case .editDesk: return DesignTokens.EditDesk.Colors.fillSelectedNavItem
-        case .flat, .glass: return GlassSegmentedShell.flatSelectionFill(appearsActive: appearsActive)
+        case .flat: return GlassSegmentedShell.flatSelectionFill(appearsActive: appearsActive)
         }
     }
 }
 
 public extension GlassSegmentedShell {
-    /// Selected `.flat`/`.glass` segment; also the on state of preview toggles that sit beside one.
     static func flatSelectionFill(appearsActive: Bool) -> Color {
         // `accentColor` stays blue in an inactive window; a native segmented control greys its selection there.
         appearsActive ? Color.accentColor.opacity(0.35) : Color.gray.opacity(0.35)

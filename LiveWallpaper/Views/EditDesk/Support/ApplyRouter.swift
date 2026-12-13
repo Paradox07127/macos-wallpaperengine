@@ -15,8 +15,6 @@ enum ApplyIntent {
     case installedWorkshop(WPEHistoryEntry)
     #endif
 
-    /// Reads a drop the way the old detail page did: two or more videos become a playlist, anything
-    /// else goes by its first file. nil for an empty drop.
     @MainActor
     static func drop(_ urls: [URL]) -> ApplyIntent? {
         guard let first = urls.first else { return nil }

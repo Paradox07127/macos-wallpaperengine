@@ -7,8 +7,6 @@ struct ObjectInspector: View {
     let screenManager: ScreenManager
     let placements: [MonitorWidgetPlacement]
     let width: CGFloat
-    /// Copies one top-level layer's kind to the other displays, given its name; nil offers no copy.
-    var copyLayer: ((OverlayKind, String) -> Void)?
 
     static func title(for selection: OverlaySelection?, placements: [MonitorWidgetPlacement]) -> String? {
         switch OverlayLayerList.inspectorContent(for: selection) {
@@ -25,7 +23,6 @@ struct ObjectInspector: View {
         }
     }
 
-    /// The wallpaper inspector's inset, so both columns start their groups on the same edge.
     private var padding: CGFloat {
         DesignTokens.Inspector.horizontalPadding(for: width)
     }
@@ -59,7 +56,7 @@ struct ObjectInspector: View {
                 ClockOverlaySection(screen: screen, screenManager: screenManager)
             }
         case .effect:
-            EffectLayerSettings(session: session, screen: screen, screenManager: screenManager, width: width, copyLayer: copyLayer)
+            EffectLayerSettings(session: session, screen: screen, screenManager: screenManager, width: width)
         #if MAS_BUILD
         case .music, .empty:
             EmptyView()
@@ -89,7 +86,6 @@ private struct EffectLayerSettings: View {
     let screen: Screen
     let screenManager: ScreenManager
     let width: CGFloat
-    let copyLayer: ((OverlayKind, String) -> Void)?
 
     /// `OverlaysInspectorPanel` edits a draft in place; the session's copy is read-only here, so
     /// the panel gets a local mirror that is reseeded whenever the applied configuration changes.
@@ -107,12 +103,6 @@ private struct EffectLayerSettings: View {
             onWeatherWindChange: { on in write { screenManager.setWeatherWind(on, for: screen) } },
             onWeatherIntensityChange: { on in write { screenManager.setWeatherIntensity(on, for: screen) } }
         )
-        .contextMenu {
-            if let copyLayer {
-                Button("Copy This Layer to Other Displays") { copyLayer(.weather, String(localized: "Effect Layer", bundle: .appLanguage)) }
-                    .disabled(screenManager.screens.count < 2)
-            }
-        }
         .onAppear { draft = session.draft }
         .onChange(of: session.draft) { draft = session.draft }
     }

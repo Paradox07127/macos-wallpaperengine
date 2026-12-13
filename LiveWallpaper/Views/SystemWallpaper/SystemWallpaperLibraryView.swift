@@ -270,40 +270,43 @@ struct SystemWallpaperTile: View {
             .galleryTileChrome(isHovering: isHovering, reduceMotion: reduceMotion)
             .settledHover { isHovering = $0 }
             .contextMenu {
-                if let onUpdate {
-                    Button("Update Wallpaper Copy", action: onUpdate)
-                }
-                if let videoURL {
-                    Button("Show in Finder") {
-                        NSWorkspace.shared.activateFileViewerSelecting([videoURL])
-                    }
-                    Divider()
-                }
-                Button(role: .destructive, action: onRemove) {
-                    Text("Remove from System Wallpaper").foregroundStyle(DesignTokens.Colors.Status.danger)
-                }
+                WallpaperMenuRows(sections: menuSections)
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(accessibilityLabel)
     }
 
     private var overflowButton: some View {
-        LibraryTileOverflowButton { dismiss in
-            if let onUpdate {
-                Button("Update Wallpaper Copy") { dismiss(); onUpdate() }
-            }
-            if let videoURL {
-                Button("Show in Finder") {
-                    dismiss()
-                    NSWorkspace.shared.activateFileViewerSelecting([videoURL])
-                }
-            }
-            Button("Remove from System Wallpaper", role: .destructive) {
-                dismiss()
-                onRemove()
-            }
-            .destructiveControlTint()
+        LibraryTileOverflowButton { _ in
+            WallpaperMenuRows(sections: menuSections)
         }
+    }
+
+    private var menuSections: [[StageMenuItem]] {
+        Self.menuSections(videoURL: videoURL, onUpdate: onUpdate.map { update in { update() } }, onRemove: { onRemove() })
+    }
+
+    static func menuSections(
+        videoURL: URL?,
+        onUpdate: (@MainActor () -> Void)?,
+        onRemove: @escaping @MainActor () -> Void
+    ) -> [[StageMenuItem]] {
+        [
+            [
+                StageMenuItem(
+                    title: String(localized: "Update Wallpaper Copy", bundle: .appLanguage), isEnabled: onUpdate != nil
+                ) { onUpdate?() },
+                StageMenuItem(title: String(localized: "Show in Finder", bundle: .appLanguage), isEnabled: videoURL != nil) {
+                    if let videoURL {
+                        NSWorkspace.shared.activateFileViewerSelecting([videoURL])
+                    }
+                },
+            ],
+            [StageMenuItem(
+                title: String(localized: "Remove from System Wallpaper", bundle: .appLanguage),
+                isEnabled: true, isDestructive: true, action: onRemove
+            )],
+        ]
     }
 
     private var isLegacy: Bool {

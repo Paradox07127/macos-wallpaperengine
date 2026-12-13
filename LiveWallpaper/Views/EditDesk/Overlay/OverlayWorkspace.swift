@@ -214,7 +214,7 @@ struct OverlayWorkspace: View {
                                   anchor: Self.anchor(for: selection, in: box, session: session),
                                   anchorID: [AnyHashable(screen.id), AnyHashable(selection)]) { width in
                 ObjectInspector(session: session, screen: screen, screenManager: screenManager,
-                                placements: interaction.placements, width: width, copyLayer: copyLayer)
+                                placements: interaction.placements, width: width)
             }
         }
     }

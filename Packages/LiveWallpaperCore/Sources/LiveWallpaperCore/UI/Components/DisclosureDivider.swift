@@ -48,7 +48,6 @@ public struct DisclosureDivider: View {
 
 private struct PillStyle: ButtonStyle {
     let isHovered: Bool
-    private static let minimumHitHeight: CGFloat = 28
 
     func makeBody(configuration: Configuration) -> some View {
         let wash = configuration.isPressed ? DesignTokens.Opacity.activeFill : isHovered ? DesignTokens.Opacity.hoverFill : 0
@@ -58,7 +57,7 @@ private struct PillStyle: ButtonStyle {
                 Capsule().fill(DesignTokens.Colors.textPrimary.opacity(wash))
             }
             .overlay(Capsule().strokeBorder(DesignTokens.Colors.separator, lineWidth: 0.5))
-            .frame(minHeight: Self.minimumHitHeight)
+            .frame(minHeight: DesignTokens.minimumHitSize)
             .contentShape(Rectangle())
     }
 }

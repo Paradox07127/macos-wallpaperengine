@@ -71,7 +71,6 @@ private enum InfoOverlayScrim {
     /// Dark needs the heavier value: over a dark window a light scrim barely dims the
     /// white text behind it, which then competes with the card's own text.
     static func color(_ colorScheme: ColorScheme) -> Color {
-        // Decorative scrim: literal alpha by design, like the other media scrims.
         Color.black.opacity(colorScheme == .dark ? 0.45 : 0.28)
     }
 }

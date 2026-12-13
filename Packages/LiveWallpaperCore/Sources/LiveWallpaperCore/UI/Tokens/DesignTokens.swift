@@ -166,7 +166,6 @@ public enum DesignTokens {
     public enum Glyph {
         public static let selectionCheck = Font.system(size: 9, weight: .bold)
         public static let searchMagnifier = Font.system(size: 12, weight: .medium)
-        public static let toastDismiss = Font.system(size: 10, weight: .bold)
         public static let statusBadge = Font.system(size: 8, weight: .semibold)
         public static let previewControl = Font.system(size: 15, weight: .medium)
         public static let previewControlBadge = Font.system(size: 8)
@@ -515,6 +514,8 @@ public enum DesignTokens {
     public static func motion(_ reduceMotion: Bool, _ animation: Animation) -> Animation? {
         reduceMotion ? nil : animation
     }
+
+    public static let minimumHitSize: CGFloat = 28
 
     /// `GlassIconButton`'s circle: the one glass draws around a square symbol at that size;
     /// 20 and 28 are the HIG macOS minimum and default control sizes.

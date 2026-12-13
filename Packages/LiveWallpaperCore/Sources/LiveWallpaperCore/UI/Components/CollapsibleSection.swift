@@ -10,10 +10,6 @@ public struct CollapsibleSection<Content: View, TrailingAccessory: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static var minimumHitSize: CGFloat {
-        28
-    }
-
     public init(
         title: LocalizedStringKey,
         systemImage: String,
@@ -42,7 +38,7 @@ public struct CollapsibleSection<Content: View, TrailingAccessory: View>: View {
                             .foregroundStyle(DesignTokens.Colors.textPrimary)
                         Spacer(minLength: 0)
                     }
-                    .frame(minHeight: Self.minimumHitSize)
+                    .frame(minHeight: DesignTokens.minimumHitSize)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -63,7 +59,7 @@ public struct CollapsibleSection<Content: View, TrailingAccessory: View>: View {
                         .font(DesignTokens.EditDesk.Typography.floatName)
                         .foregroundStyle(DesignTokens.Colors.textSecondary)
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        .frame(width: Self.minimumHitSize, height: Self.minimumHitSize)
+                        .frame(width: DesignTokens.minimumHitSize, height: DesignTokens.minimumHitSize)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
