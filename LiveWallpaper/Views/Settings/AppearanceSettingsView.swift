@@ -80,9 +80,9 @@ struct AppearanceSettingsView: View {
 
     private static func settingIconStyleTitle(_ style: SettingRowIconStyle) -> LocalizedStringKey {
         switch style {
-        case .color: "Color"
+        case .color: "Multicolor"
         case .monochrome: "Monochrome"
-        case .hidden: "Hidden"
+        case .hidden: "None"
         }
     }
 

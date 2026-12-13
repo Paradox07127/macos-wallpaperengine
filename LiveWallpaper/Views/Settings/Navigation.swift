@@ -564,9 +564,9 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     label: "Global Shortcuts",
                     anchor: .shortcutsGlobal,
                     rows: [
-                        "Play / Pause All Wallpapers", "Next Wallpaper (Active Display)",
-                        "Previous Wallpaper (Active Display)", "Toggle Mute", "Toggle Interaction",
-                        "Show / Hide All Wallpapers", "Reload All Wallpapers", "Open Settings Window",
+                        "Play / Pause All Wallpapers", "Pause / Resume Display Under Pointer",
+                        "Next Wallpaper (Active Display)", "Previous Wallpaper (Active Display)", "Toggle Mute",
+                        "Toggle Interaction", "Show / Hide All Wallpapers", "Reload All Wallpapers", "Open Loomscreen",
                     ],
                     keywords: ["global shortcuts", "hotkeys", "keyboard", "bindings", "热键", "键盘"]
                 )
