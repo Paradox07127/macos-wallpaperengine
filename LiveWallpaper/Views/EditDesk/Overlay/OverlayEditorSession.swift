@@ -569,10 +569,12 @@ final class OverlayEditorSession {
         flushPendingEdits()
         guard let snapshot = store.read(identity) else { return }
         let hiddenKey = Self.hiddenLayersKey(identity)
-        if var hidden = defaults.dictionary(forKey: hiddenKey).map(HiddenLayers.init) {
+        if var hidden = defaults.dictionary(forKey: hiddenKey).map(HiddenLayers.init), hidden.effect != .none {
             hidden.clock = false
             hidden.music = false
             defaults.set(hidden.saved, forKey: hiddenKey)
+        } else {
+            defaults.removeObject(forKey: hiddenKey)
         }
         let removed = OverlayObjects(overlay: snapshot.overlay)
         // Straight to the store: through the canvas each widget would be reported to `onWidgetsRemoved` on its own.
