@@ -8,6 +8,7 @@ struct WorkshopDownloadsSheet: View {
     @Environment(ScreenManager.self) private var screenManager
     let onConnectSteam: () -> Void
     let onApply: (UInt64, CGDirectDisplayID) -> Void
+    let onShowInLibrary: (WPEHistoryEntry) -> Void
     let onDismiss: () -> Void
     @State private var downloads = WorkshopDownloadCoordinator.shared
     @State private var queue = WorkshopDownloadQueue.shared
@@ -84,6 +85,11 @@ struct WorkshopDownloadsSheet: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .fixedSize()
+                    if let entry = WorkshopModalWiring.loadLibraryEntry(for: itemID) {
+                        Button("Show in Library") { onShowInLibrary(entry) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
                 }
                 if !queue.isQueued(itemID), !downloads.isBusy(itemID) {
                     Button {

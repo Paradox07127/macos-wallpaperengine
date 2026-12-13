@@ -27,6 +27,7 @@ final class EditDeskRouter {
     var pendingSettingsSearchAnchor: SettingsSearchAnchor?
     var settingsSearchRequest = 0
     var pendingAddWallpaper: AddWallpaperRequest?
+    var pendingLibraryItem: String?
     var pendingFailureID: UUID?
     var pendingDetailSection: DetailSection?
     var pendingOnboardingStep: OnboardingProgress.Page?
@@ -148,6 +149,11 @@ final class EditDeskRouter {
         detailDisplayID = id
         pendingFailureID = failureID
         pendingDetailSection = section
+    }
+
+    func showLibraryItem(_ itemID: String) {
+        select(.library)
+        pendingLibraryItem = itemID
     }
 
     func closeDetail() {

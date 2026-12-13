@@ -187,6 +187,10 @@ struct WorkshopPage: View {
                                     confirm: { page.pendingReplacement = $0 }
                                 ).press(screenID, itemID: itemID)
                             },
+                            onShowInLibrary: { entry in
+                                close()
+                                page.router.showLibraryItem("workshop:\(entry.id)")
+                            },
                             onDismiss: close
                         )
                     }

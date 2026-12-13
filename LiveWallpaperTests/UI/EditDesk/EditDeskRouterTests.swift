@@ -123,6 +123,14 @@ struct EditDeskRouterTests {
         #expect(router.libraryTarget == nil)
     }
 
+    @Test("Showing a library item opens the library page with that item requested")
+    func showLibraryItemRequestsItemOnLibrary() {
+        let router = makeRouter(on: .workshop)
+        router.showLibraryItem("workshop:42")
+        #expect(router.page == .library)
+        #expect(router.pendingLibraryItem == "workshop:42")
+    }
+
     @Test("Leaving settings returns to the page settings was opened from")
     func leaveSettingsReturnsToPreviousPage() {
         let router = makeRouter(on: .schemes)

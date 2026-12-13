@@ -616,6 +616,11 @@ struct HomePage: View {
             }
         }
         .onChange(of: router.pendingAddWallpaper, initial: true) { consumeAddWallpaperRequest() }
+        .onChange(of: router.pendingLibraryItem, initial: true) { _, itemID in
+            guard let itemID else { return }
+            router.pendingLibraryItem = nil
+            openLibraryItem(itemID)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .screensRefreshed)) { _ in syncDisplays() }
         // Switching HDR keeps the layout signature, so ScreenManager skips its refresh and never posts `.screensRefreshed`.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in syncDisplays() }
