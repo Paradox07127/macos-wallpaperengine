@@ -1,7 +1,7 @@
 #if !LITE_BUILD
 import Foundation
 
-final class WPEMetalFrameSubmissionPool: @unchecked Sendable {
+final class WPEMetalFrameSubmissionPool: @unchecked Sendable { // `freeSlots` is only touched under `lock`; `semaphore` is immutable.
     private let semaphore: DispatchSemaphore
     private let lock = NSLock()
     private var freeSlots: [Int]
@@ -34,7 +34,7 @@ final class WPEMetalFrameSubmissionPool: @unchecked Sendable {
     }
 }
 
-final class WPEMetalFrameSubmissionLease: @unchecked Sendable {
+final class WPEMetalFrameSubmissionLease: @unchecked Sendable { // Mutable counters/flags are only touched under `lock`; `slot` and `pool` are immutable.
     let slot: Int
 
     private let pool: WPEMetalFrameSubmissionPool

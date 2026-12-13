@@ -372,11 +372,24 @@ final class VideoRenderer: @unchecked Sendable {
             sourceURL = url
             isDeepPaused = false
             openReader(url: url)
-            queue.asyncAfter(deadline: .now() + 5) { [weak self] in
-                guard let self, requestGeneration == generation, !didSignalFirstFrame, failureHandler != nil else { return }
-                reportFailure("video.firstFrameTimeout")
-            }
+            armFirstFrameTimeout(generation: generation)
         }
+    }
+
+    private func armFirstFrameTimeout(generation: UInt64) {
+        let retriesAtArm = decodeRetryCount
+        queue.asyncAfter(deadline: .now() + 5) { [weak self] in
+            self?.firstFrameTimeoutFired(generation: generation, retriesAtArm: retriesAtArm)
+        }
+    }
+
+    private func firstFrameTimeoutFired(generation: UInt64, retriesAtArm: Int) {
+        guard requestGeneration == generation, !didSignalFirstFrame, failureHandler != nil else { return }
+        guard decodeRetryWork == nil, decodeRetryCount == retriesAtArm else {
+            armFirstFrameTimeout(generation: generation)
+            return
+        }
+        reportFailure("video.firstFrameTimeout")
     }
 
     private func openReader(url: URL, from startTime: CMTime = .zero) {

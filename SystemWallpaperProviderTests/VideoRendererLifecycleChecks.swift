@@ -39,6 +39,24 @@ extension VideoRenderer {
         }
     }
 
+    func fixtureFirstFrameTimeout(retriesAtArm: Int, retriesSpent: Int, retryQueued: Bool,
+                                  _ callback: @escaping @Sendable (String) -> Void) async {
+        await withCheckedContinuation { continuation in
+            queue.async { [self] in
+                requestGeneration &+= 1
+                sourceURL = URL(fileURLWithPath: "/fixture.mov")
+                failureHandler = callback
+                failureReported = false
+                didSignalFirstFrame = false
+                decodeRetryCount = retriesSpent
+                decodeRetryWork = retryQueued ? DispatchWorkItem {} : nil
+                firstFrameTimeoutFired(generation: requestGeneration, retriesAtArm: retriesAtArm)
+                decodeRetryWork = nil
+                continuation.resume()
+            }
+        }
+    }
+
     func fixtureRun(_ work: DispatchWorkItem) async {
         queue.async(execute: work)
         await fixtureDrain()
@@ -335,6 +353,16 @@ private func snapshotMatches(_ surface: IOSurface, red: Bool) -> Bool {
         check(schedule.delays == backoff, "a sixth decode retry was scheduled")
         check(retryLog.codes == ["video.decoderFailed"], "exhausted decode retries reported \(retryLog.codes)")
         retrying.stopSync()
+
+        let timeoutLog = FailureLog()
+        let stalled = VideoRenderer { _, _, _ in }
+        await stalled.fixtureFirstFrameTimeout(retriesAtArm: 3, retriesSpent: 3, retryQueued: true) { timeoutLog.record($0) }
+        check(timeoutLog.count == 0, "first-frame timeout fired while a decode retry was queued: \(timeoutLog.codes)")
+        await stalled.fixtureFirstFrameTimeout(retriesAtArm: 3, retriesSpent: 4, retryQueued: false) { timeoutLog.record($0) }
+        check(timeoutLog.count == 0, "first-frame timeout fired before a decode retry had its own wait: \(timeoutLog.codes)")
+        await stalled.fixtureFirstFrameTimeout(retriesAtArm: 4, retriesSpent: 4, retryQueued: false) { timeoutLog.record($0) }
+        check(timeoutLog.codes == ["video.firstFrameTimeout"], "a stall after the last decode retry reported \(timeoutLog.codes)")
+        stalled.stopSync()
 
         let cancelSchedule = RetrySchedule()
         let cancelling = VideoRenderer { _, delay, work in cancelSchedule.record(delay, work) }

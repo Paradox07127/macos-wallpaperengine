@@ -27,6 +27,26 @@ struct WallpaperEngineProjectPropertiesTests {
         #expect(try WallpaperEngineProject.read(from: folder).type == .unknown)
     }
 
+    @Test("An entry file of a type the Mac cannot play is unsupported, not malformed", arguments: [
+        #"{"file":"wallpaper.png","type":"image"}"#, #"{"file":"wallpaper.jpg","type":"scene"}"#,
+    ])
+    func unplayableEntryFileIsUnsupported(manifest: String) throws {
+        let folder = try makeProjectFolder(manifest: manifest)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        #expect(try WallpaperEngineProject.read(from: folder).type == .unknown)
+    }
+
+    @Test("A declared type that disagrees with a playable entry file is malformed")
+    func declaredTypeMismatchIsMalformed() throws {
+        let folder = try makeProjectFolder(manifest: #"{"file":"scene.json","type":"video"}"#)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        #expect(throws: WPEProjectError.manifestMalformed("Project type does not match its entry file")) {
+            try WallpaperEngineProject.read(from: folder)
+        }
+    }
+
     @Test("Condition budget and unterminated strings fail without executing author code")
     func conditionBudgetAndMalformedLiteral() {
         for condition in [String(repeating: "true||", count: 10000) + "false",

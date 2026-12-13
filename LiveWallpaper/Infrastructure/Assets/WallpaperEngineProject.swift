@@ -100,7 +100,7 @@ struct WallpaperEngineProject: Sendable, Equatable {
             let isRemoteEntry = ["http://", "https://", "www.", "edge://"].contains { file.lowercased().hasPrefix($0) }
             type = isRemoteEntry ? .unknown : Self.typeOfEntryFile(file)
             // Windows ignores `type` and plays by the entry file, so a disagreeing `type` would run something else here.
-            if !isRemoteEntry, let declared = Self.trimmed(decoded.type), declared.lowercased() != type.rawValue {
+            if type != .unknown, let declared = Self.trimmed(decoded.type), declared.lowercased() != type.rawValue {
                 throw WPEProjectError.manifestMalformed("Project type does not match its entry file")
             }
         } else if declaresPreset, !decoded.fileKeyPresent {

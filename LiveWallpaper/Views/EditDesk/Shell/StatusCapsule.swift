@@ -471,8 +471,6 @@ struct StatusCapsule: View {
     }
 }
 
-/// Follows `ShortcutsView`'s `KeyCaptureMonitor`: the coordinator owns the token so `deinit`
-/// can drop it from a nonisolated context, and SwiftUI's teardown drops it too.
 private struct StatusPanelDismissMonitor: NSViewRepresentable {
     let isExpanded: Bool
     let panelFrame: CGRect
