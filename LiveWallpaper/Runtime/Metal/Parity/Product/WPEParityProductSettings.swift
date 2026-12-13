@@ -3,9 +3,11 @@ import CoreFoundation
 import Foundation
 import LiveWallpaperCore
 import LiveWallpaperProWPE
+import Metal
 
 /// Resolves product preferences once, when a scene is loaded or reloaded.
 enum WPEParityProductSettings {
+    static let msaaSampleCountDefaultsKey = "loomscreen.wallpapers.parityMSAASampleCount.v1"
     /// A Mac resource policy, not Wallpaper Engine's Windows default.
     static let defaultMSAASampleCount = 1
     static let mipMappedFrameBufferDefaultsKey = "loomscreen.wallpapers.parityMipMappedFrameBufferQuality.v1"
@@ -19,14 +21,29 @@ enum WPEParityProductSettings {
                      defaults: UserDefaults = .appScoped(), bloomEnabled: Bool = true,
                      displayHDR: Bool = false, maximumPotentialEDR: CGFloat = 1) throws -> WPEParityProgramSettings {
         let correction = try WPEParityColorCorrection(presetSnapshot: descriptor.presetSnapshot)
+        let device = MTLCreateSystemDefaultDevice()
+        let samples = resolveMSAASampleCount(requested: requestedMSAASampleCount(defaults: defaults),
+                                             supports: { device?.supportsTextureSampleCount($0) ?? false })
         let savers = WPEParityResourceSaverFlags.resolve(defaults: defaults)
         return WPEParityProgramSettings(bloom: bloomEnabled, hdrPostProcessing: true,
-                                        msaaSampleCount: defaultMSAASampleCount,
+                                        msaaSampleCount: samples,
                                         mipMappedFrameBufferEnabled: requestedMipMappedFrameBuffer(defaults: defaults),
                                         colorCorrection: correction, displayHDR: displayHDR,
                                         maximumPotentialEDR: Float(maximumPotentialEDR),
                                         offscreenScaleTier: savers.offscreenScaleTier,
                                         renderTargetAliasing: savers.renderTargetAliasing)
+    }
+
+    static func resolveMSAASampleCount(requested: Int, supports: (Int) -> Bool) -> Int {
+        guard [1, 2, 4, 8].contains(requested) else { return defaultMSAASampleCount }
+        return [8, 4, 2].first { $0 <= requested && supports($0) } ?? defaultMSAASampleCount
+    }
+
+    private static func requestedMSAASampleCount(defaults: UserDefaults) -> Int {
+        guard let number = defaults.object(forKey: msaaSampleCountDefaultsKey) as? NSNumber,
+              CFGetTypeID(number) != CFBooleanGetTypeID(),
+              let count = Int(exactly: number.doubleValue) else { return defaultMSAASampleCount }
+        return count
     }
 
     private static func requestedMipMappedFrameBuffer(defaults: UserDefaults) -> Bool {

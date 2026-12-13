@@ -1,4 +1,5 @@
 import CoreGraphics
+@testable import LiveWallpaper
 @testable import LiveWallpaperCore
 import Testing
 
@@ -23,5 +24,12 @@ struct FullScreenOcclusionTests {
         let plain = CGRect(x: 0, y: 0, width: 1920, height: 1080)
         let zoomed = CGRect(x: 0, y: 30, width: 1920, height: 1050)
         #expect(!FullScreenDetector.windowFillsDisplay(zoomed, display: plain, safeArea: plain))
+    }
+
+    @Test("Covered area at the chosen threshold pauses; one step below does not")
+    func coveredAreaThreshold() {
+        #expect(ScreenManager.isWindowOccluding(occlusionFraction: 0.6, threshold: 0.6))
+        #expect(ScreenManager.isWindowOccluding(occlusionFraction: 0.6 - 1e-12, threshold: 0.6))
+        #expect(!ScreenManager.isWindowOccluding(occlusionFraction: 0.55, threshold: 0.6))
     }
 }

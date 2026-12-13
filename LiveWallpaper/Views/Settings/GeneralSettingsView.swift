@@ -23,6 +23,7 @@ struct GeneralSettingsView: View {
     @Environment(ScreenManager.self) var screenManager
     /// The Edit Desk's undo history; nil in the old settings window.
     @Environment(EditDeskUndoStack.self) var undo: EditDeskUndoStack?
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @AppStorage(AppLanguagePreference.storageKey, store: .appScoped()) var appLanguageRawValue = AppLanguagePreference.system.rawValue
     #if !MAS_BUILD
     @State var checksUpdatesAtLaunch: Bool = SparkleUpdaterController.shared.automaticallyChecksForUpdates
@@ -37,6 +38,7 @@ struct GeneralSettingsView: View {
     @State var preservePlaybackOnLock: Bool
     @State var pauseOnFullScreen: Bool
     @State var pauseOnWindowOcclusion: Bool
+    @State var windowOcclusionPauseFraction: Double
     @State var pauseOnAppWindow: Bool
     @State var pauseInLowPowerMode: Bool
     @State var applicationRules: [ApplicationPerformanceRule]
@@ -52,6 +54,7 @@ struct GeneralSettingsView: View {
     /// Unset and 1.0 both mean upscaling off.
     @AppStorage(WPEMetalFXSpatialUpscaler.renderScaleDefaultsKey, store: .appScoped()) var metalFXRenderScale = 1.0
     @AppStorage(WPEDisplayHDROutput.defaultsKey, store: .appScoped()) var displayHDROutputEnabled = false
+    @AppStorage(WPEParityProductSettings.msaaSampleCountDefaultsKey, store: .appScoped()) var parityMSAASampleCount = WPEParityProductSettings.defaultMSAASampleCount
     #endif
     @State var weatherLocation: WeatherLocationPreference
     @State var locationAuthorizationStatus: CLAuthorizationStatus = .notDetermined
@@ -86,6 +89,7 @@ struct GeneralSettingsView: View {
         _preservePlaybackOnLock = State(initialValue: settings.preservePlaybackOnLock)
         _pauseOnFullScreen = State(initialValue: settings.pauseOnFullScreen)
         _pauseOnWindowOcclusion = State(initialValue: settings.pauseOnWindowOcclusion)
+        _windowOcclusionPauseFraction = State(initialValue: settings.windowOcclusionPauseFraction)
         _pauseOnAppWindow = State(initialValue: settings.pauseOnAppWindow)
         _pauseInLowPowerMode = State(initialValue: settings.pauseInLowPowerMode)
         _applicationRules = State(initialValue: settings.applicationPerformanceRules)
@@ -387,6 +391,7 @@ struct GeneralSettingsView: View {
         preservePlaybackOnLock = settings.preservePlaybackOnLock
         pauseOnFullScreen = settings.pauseOnFullScreen
         pauseOnWindowOcclusion = settings.pauseOnWindowOcclusion
+        windowOcclusionPauseFraction = settings.windowOcclusionPauseFraction
         pauseOnAppWindow = settings.pauseOnAppWindow
         pauseInLowPowerMode = settings.pauseInLowPowerMode
         applicationRules = settings.applicationPerformanceRules
@@ -412,6 +417,7 @@ struct GeneralSettingsView: View {
                 startOnLogin: startOnLogin,
                 pauseOnFullScreen: pauseOnFullScreen,
                 pauseOnWindowOcclusion: pauseOnWindowOcclusion,
+                windowOcclusionPauseFraction: windowOcclusionPauseFraction,
                 pauseOnAppWindow: pauseOnAppWindow,
                 pauseInLowPowerMode: pauseInLowPowerMode,
                 applicationPerformanceRules: applicationRules,

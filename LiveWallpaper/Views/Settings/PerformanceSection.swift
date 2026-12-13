@@ -47,10 +47,32 @@ extension GeneralSettingsView {
                     fullScreen: $pauseOnFullScreen,
                     windowOcclusion: $pauseOnWindowOcclusion,
                     commit: updateGlobalSettings
-                ))
+                ).animation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure))
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .accessibilityLabel(Text("Pause when covered by windows"))
+            }
+
+            if pauseOnFullScreen, pauseOnWindowOcclusion {
+                SettingRow(icon: "rectangle.dashed", iconColor: .purple, title: "Covered area") {
+                    CoalescedSlider(
+                        value: windowOcclusionPauseFraction,
+                        in: 0.5 ... 1.0,
+                        step: 0.05,
+                        owner: "windowOcclusionPauseFraction",
+                        sizing: .fixed(DesignTokens.Settings.sliderWidth),
+                        accessibilityLabel: Text("Covered area"),
+                        accessibilityValue: { Text("\(Int(($0 * 100).rounded())) percent") },
+                        write: { newValue in
+                            windowOcclusionPauseFraction = newValue
+                            updateGlobalSettings()
+                        },
+                        readout: { live in
+                            Text(verbatim: "\(Int((live * 100).rounded()))%")
+                        }
+                    )
+                }
+                .foldTransition()
             }
 
             SettingRow(
@@ -139,6 +161,25 @@ extension GeneralSettingsView {
                     .accessibilityLabel(Text("MetalFX upscaling"))
                     .accessibilityHint(Text("Reduces scene resolution; may use more power in lightweight scenes. Changes reload wallpapers."))
                 }
+            }
+
+            SettingRow(
+                icon: "cube.transparent",
+                iconColor: .blue,
+                title: "Anti-aliasing",
+                info: "Smooths the edges of 3D models in scenes. Higher settings use more GPU. Changes reload wallpapers."
+            ) {
+                Picker("", selection: $parityMSAASampleCount) {
+                    Text("Off").tag(1)
+                    Text(verbatim: "2×").tag(2)
+                    Text(verbatim: "4×").tag(4)
+                    Text(verbatim: "8×").tag(8)
+                }
+                .labelsHidden()
+                .fixedSize()
+                .onChange(of: parityMSAASampleCount) { _, _ in screenManager.reloadAllScreens() }
+                .accessibilityLabel(Text("Anti-aliasing"))
+                .accessibilityHint(Text("Smooths the edges of 3D models in scenes. Higher settings use more GPU. Changes reload wallpapers."))
             }
 
             if WPEDisplayHDROutput.hasEDRCapableScreen {

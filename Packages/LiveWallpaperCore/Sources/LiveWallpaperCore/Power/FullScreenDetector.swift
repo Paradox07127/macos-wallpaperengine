@@ -30,6 +30,8 @@ public final class FullScreenDetector {
     @ObservationIgnored private var pollTimer: AnyCancellable?
     @ObservationIgnored private let pollInterval: TimeInterval
     @ObservationIgnored private var tracksAppWindows = false
+    @ObservationIgnored private let mouseUps = PassthroughSubject<Void, Never>()
+    @ObservationIgnored private var mouseUpMonitors: [Any] = []
 
     // MARK: - Initialization
 
@@ -74,17 +76,50 @@ public final class FullScreenDetector {
     // MARK: - Setup
 
     private func setupNotifications() {
-        NSWorkspace.shared.notificationCenter
-            .publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
+        let workspace = NSWorkspace.shared.notificationCenter
+        let workspaceEvents: [Notification.Name] = [
+            NSWorkspace.activeSpaceDidChangeNotification,
+            NSWorkspace.didActivateApplicationNotification,
+            NSWorkspace.didHideApplicationNotification,
+            NSWorkspace.didUnhideApplicationNotification,
+            NSWorkspace.didLaunchApplicationNotification,
+            NSWorkspace.didTerminateApplicationNotification,
+            NSWorkspace.screensDidWakeNotification,
+        ]
+        Publishers.MergeMany(workspaceEvents.map { workspace.publisher(for: $0) })
+            .merge(with: NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification))
+            .map { _ in () }
+            .merge(with: mouseUps)
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in self?.scanIfDemanded() }
+            .sink { [weak self] in self?.scanIfDemanded() }
             .store(in: &cancellables)
 
-        NSWorkspace.shared.notificationCenter
-            .publisher(for: NSWorkspace.didActivateApplicationNotification)
-            .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in self?.scanIfDemanded() }
+        mouseUps
+            .debounce(for: .milliseconds(700), scheduler: DispatchQueue.main)
+            .sink { [weak self] in self?.scanIfDemanded() }
             .store(in: &cancellables)
+    }
+
+    private func installMouseUpMonitors() {
+        guard mouseUpMonitors.isEmpty else { return }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp, handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.mouseUps.send() }
+        }) {
+            mouseUpMonitors.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.mouseUps.send() }
+            return event
+        }) {
+            mouseUpMonitors.append(local)
+        }
+    }
+
+    private func removeMouseUpMonitors() {
+        for monitor in mouseUpMonitors {
+            NSEvent.removeMonitor(monitor)
+        }
+        mouseUpMonitors.removeAll()
     }
 
     /// Gated on the same demand as the fallback timer; `checkNow()` bypasses it and
@@ -101,9 +136,11 @@ public final class FullScreenDetector {
     public func setFallbackPollingEnabled(_ enabled: Bool) {
         if enabled {
             startPollingIfNeeded()
+            installMouseUpMonitors()
             checkFullScreenState()
         } else {
             stopPolling()
+            removeMouseUpMonitors()
         }
     }
 
@@ -122,7 +159,7 @@ public final class FullScreenDetector {
 
         // pollInterval/6 = 5s leeway at the shipped 30s interval, letting the
         // OS coalesce the fallback tick with other wakeups.
-        let interval = tracksAppWindows ? min(1, pollInterval) : pollInterval
+        let interval = tracksAppWindows ? min(3, pollInterval) : pollInterval
         pollTimer = Timer.publish(every: interval, tolerance: interval / 6, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in self?.checkFullScreenState() }
@@ -135,6 +172,7 @@ public final class FullScreenDetector {
 
     public func stop() {
         stopPolling()
+        removeMouseUpMonitors()
         cancellables.removeAll()
     }
 
@@ -312,7 +350,7 @@ public final class FullScreenDetector {
         for (screenID, fraction) in coverage {
             // Floor, not round, so a quantized value never exceeds true coverage - rounding
             // would shift the policy's 0.5/0.4 thresholds to ~0.475/0.375.
-            let quantized = (fraction / Self.occlusionFractionStep).rounded(.down) * Self.occlusionFractionStep
+            let quantized = (fraction / Self.occlusionFractionStep + 1e-9).rounded(.down) * Self.occlusionFractionStep
             fractions[screenID] = min(1, max(0, quantized))
             occlusion[screenID] = fraction >= 0.85
         }

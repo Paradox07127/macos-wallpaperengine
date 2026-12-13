@@ -63,6 +63,21 @@ struct GlobalSettingsTests {
         )
     }
 
+    @Test("Settings saved before the covered-area threshold existed pause at 85 percent")
+    func missingCoveredAreaThresholdDecodesToDefault() throws {
+        let decoded = try JSONDecoder().decode(GlobalSettings.self, from: Data("{}".utf8))
+        #expect(decoded.windowOcclusionPauseFraction == 0.85)
+    }
+
+    @Test("A stored covered-area threshold outside 50...100 percent is clamped", arguments: [
+        (0.1, 0.5), (0.6, 0.6), (1.7, 1.0),
+    ])
+    func outOfRangeCoveredAreaThresholdIsClamped(stored: Double, expected: Double) throws {
+        let json = Data(#"{"windowOcclusionPauseFraction": \#(stored)}"#.utf8)
+        let decoded = try JSONDecoder().decode(GlobalSettings.self, from: json)
+        #expect(decoded.windowOcclusionPauseFraction == expected)
+    }
+
     @Test("An explicit opt-out on the retired game/Low-Power toggle carries forward")
     func retiredOptOutCarriesForward() throws {
         let legacy = Data("""

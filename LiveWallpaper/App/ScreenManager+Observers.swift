@@ -395,7 +395,7 @@ extension ScreenManager {
         applicationRuleActive: Bool,
         frontmostExcluded: Bool
     ) -> WallpaperPerformanceProfile {
-        let inputs = policyInputs(for: screen, applicationRuleActive: applicationRuleActive,
+        let inputs = policyInputs(for: screen, settings: settings, applicationRuleActive: applicationRuleActive,
                                   frontmostExcluded: frontmostExcluded)
         let decision = WallpaperPolicyEngine.decision(inputs: inputs, settings: settings)
         let profile = decision.profile
@@ -502,13 +502,17 @@ extension ScreenManager {
     /// Snapshots the current *raw* system state for `screen`.
     private func policyInputs(
         for screen: Screen,
+        settings: GlobalSettings,
         applicationRuleActive: Bool,
         frontmostExcluded: Bool
     ) -> WallpaperPolicyInputs {
         WallpaperPolicyInputs(
             powerSource: powerMonitor.currentPowerSource,
             isHiddenByFullScreen: fullScreenDetector.isDesktopHidden(for: screen.id),
-            isWindowOccluding: fullScreenDetector.isDesktopOccluded(for: screen.id),
+            isWindowOccluding: Self.isWindowOccluding(
+                occlusionFraction: fullScreenDetector.occlusionFraction(for: screen.id),
+                threshold: settings.windowOcclusionPauseFraction
+            ),
             isApplicationRuleActive: applicationRuleActive,
             thermalState: ProcessInfo.processInfo.thermalState,
             isUserAbsent: isUserAbsent,
@@ -518,6 +522,10 @@ extension ScreenManager {
             respondsToThermalThrottle: Self.respondsToThermalThrottle(screen.runtimeSession),
             hasAppWindow: fullScreenDetector.appWindowScreens[screen.id] ?? false
         )
+    }
+
+    static func isWindowOccluding(occlusionFraction: Double, threshold: Double) -> Bool {
+        occlusionFraction >= threshold - 1e-6
     }
 
     static func respondsToThermalThrottle(_ session: (any WallpaperRuntimeSession)?) -> Bool {

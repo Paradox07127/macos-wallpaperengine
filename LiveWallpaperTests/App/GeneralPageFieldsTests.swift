@@ -11,7 +11,7 @@ struct GeneralPageFieldsTests {
         let keys = GlobalSettingsCommit.GeneralPageFields.settingsKeys
         #expect(keys == [
             "globalPauseOnBattery", "preservePlaybackOnLock", "startOnLogin", "pauseOnFullScreen",
-            "pauseOnWindowOcclusion", "pauseOnAppWindow", "pauseInLowPowerMode", "applicationPerformanceRules",
+            "pauseOnWindowOcclusion", "windowOcclusionPauseFraction", "pauseOnAppWindow", "pauseInLowPowerMode", "applicationPerformanceRules",
             "showInDock", "wallpaperVisibleInScreenCapture", "videoCacheMaxBytesPerScreen",
             "audioResponseEnabled", "adaptiveFrameRateEnabled", "weatherLocation",
         ])

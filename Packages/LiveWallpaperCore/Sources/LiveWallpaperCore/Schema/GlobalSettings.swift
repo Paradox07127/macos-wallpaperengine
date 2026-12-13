@@ -11,8 +11,8 @@ public struct GlobalSettings: Codable, Sendable {
     public var preservePlaybackOnLock: Bool
     public var startOnLogin: Bool
     public var pauseOnFullScreen: Bool
-    /// Pause when non-system windows cover ≥85% of a display.
     public var pauseOnWindowOcclusion: Bool
+    public var windowOcclusionPauseFraction: Double
     /// Pause only displays with a visible ordinary app window. Opt-in.
     public var pauseOnAppWindow: Bool
     public var pauseInLowPowerMode: Bool
@@ -96,6 +96,7 @@ public struct GlobalSettings: Codable, Sendable {
         startOnLogin: Bool = false,
         pauseOnFullScreen: Bool = true,
         pauseOnWindowOcclusion: Bool = true,
+        windowOcclusionPauseFraction: Double = 0.85,
         pauseOnAppWindow: Bool = false,
         pauseInLowPowerMode: Bool = true,
         showInDock: Bool = true,
@@ -123,6 +124,7 @@ public struct GlobalSettings: Codable, Sendable {
         self.startOnLogin = startOnLogin
         self.pauseOnFullScreen = pauseOnFullScreen
         self.pauseOnWindowOcclusion = pauseOnWindowOcclusion
+        self.windowOcclusionPauseFraction = windowOcclusionPauseFraction
         self.pauseOnAppWindow = pauseOnAppWindow
         self.pauseInLowPowerMode = pauseInLowPowerMode
         self.showInDock = showInDock
@@ -154,6 +156,8 @@ public struct GlobalSettings: Codable, Sendable {
         pauseOnFullScreen = try c.decodeIfPresent(Bool.self, forKey: .pauseOnFullScreen) ?? true
         // Predates-key installs → true; explicit false still wins once encoded.
         pauseOnWindowOcclusion = (try? c.decodeIfPresent(Bool.self, forKey: .pauseOnWindowOcclusion)) ?? true
+        let storedOcclusionFraction = (try? c.decodeIfPresent(Double.self, forKey: .windowOcclusionPauseFraction)) ?? 0.85
+        windowOcclusionPauseFraction = min(1, max(0.5, storedOcclusionFraction))
         pauseOnAppWindow = (try? c.decodeIfPresent(Bool.self, forKey: .pauseOnAppWindow)) ?? false
         // Absent → true. When the retired `pauseInGameMode` key is present, inherit it: switching
         // that off was opting out of this too. Read but never re-encoded.

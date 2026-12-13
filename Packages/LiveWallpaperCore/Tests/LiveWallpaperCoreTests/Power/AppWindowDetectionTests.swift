@@ -20,6 +20,14 @@ struct AppWindowDetectionTests {
         ]
     }
 
+    @Test("A coverage that is an exact multiple of the step keeps that step")
+    func exactCoverageQuantizesToItsOwnStep() {
+        _ = NSApplication.shared
+        let detector = FullScreenDetector()
+        detector.scanWindows([window(CGRect(x: 0, y: 0, width: 600, height: 1000))], screenFrames: displays)
+        #expect(abs((detector.occlusionFractions[1] ?? 0) - 0.6) < 1e-9)
+    }
+
     @Test("Desktop surfaces, system panels and transparent windows cannot pause themselves")
     func ignoresNonAppSurfaces() {
         _ = NSApplication.shared
