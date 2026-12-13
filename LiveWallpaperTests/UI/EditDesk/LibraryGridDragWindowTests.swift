@@ -61,13 +61,10 @@ private final class GridDragRightScreen: NSScreen {
 /// once `settleOnLibrary` returns the left display's cover is red and the right one's magenta.
 @MainActor
 private final class GridDragHost {
-    /// The strip's thumbnails are 84pt tall, centred in its 104pt panel.
-    static let stripRow = FloatLayerGeometry.panelTop + FloatLayerGeometry.panelHeight / 2
-
     struct Strip {
         let left: CGPoint
         let right: CGPoint
-        /// The right thumbnail's cover, top to bottom through its middle.
+        /// The right display's cover, top to bottom through its middle.
         let rightSpan: (top: CGFloat, bottom: CGFloat)
     }
 
@@ -238,20 +235,32 @@ private final class GridDragHost {
         return try render(from: grid)
     }
 
-    /// Thumbnail-wide runs of each display's cover along the row through the strip's middle.
+    /// Where the drop panel lays each display out in this window, top-left origin.
+    var panelDisplays: [CGDirectDisplayID: CGRect] {
+        FloatLayerGeometry.layout(
+            window: size, frames: Dictionary(uniqueKeysWithValues: manager.screens.map { ($0.id, $0.frame) })
+        ).displays
+    }
+
+    /// The row through the displays' middle; the two sit side by side, so it crosses both.
+    var displayRow: CGFloat {
+        panelDisplays[GridDragDisplays.right]?.midY ?? 0
+    }
+
+    /// Display-wide runs of each display's cover along the row through the panel's displays.
     func stripRuns() throws -> (red: [ProbeRun], magenta: [ProbeRun]) {
-        let top = FloatLayerGeometry.panelTop
-        // The strip's band alone: polling whole-window captures holds the main thread long enough to starve
-        // the strip's slide transition, so it neither arrives nor leaves within a poll's deadline.
-        let image = try render(band: CGRect(x: 0, y: top, width: size.width, height: FloatLayerGeometry.panelHeight))
-        let row = Self.stripRow - top
+        // A thin band alone: polling whole-window captures holds the main thread long enough to starve
+        // the panel's fade, so it neither arrives nor leaves within a poll's deadline.
+        let top = displayRow - 2
+        let image = try render(band: CGRect(x: 0, y: top, width: size.width, height: 4))
+        let row = displayRow - top
         return (
             image.runs(inRow: row) { $0.isRed }.filter { $0.width >= 40 },
             image.runs(inRow: row) { $0.isMagenta }.filter { $0.width >= 40 }
         )
     }
 
-    /// The strip once it has slid in: one thumbnail per display, found by its cover. nil when it never shows.
+    /// The panel once it has faded in: one display per cover. nil when it never shows.
     func strip() async throws -> Strip? {
         await settle(seconds: 0.5)
         var found: (red: [ProbeRun], magenta: [ProbeRun])?
@@ -265,8 +274,8 @@ private final class GridDragHost {
         let column = try render().verticalSpan(inColumn: rightX) { $0.isMagenta }
         let span = try #require(column)
         return Strip(
-            left: CGPoint(x: left.x + left.width / 2, y: Self.stripRow),
-            right: CGPoint(x: rightX, y: Self.stripRow),
+            left: CGPoint(x: left.x + left.width / 2, y: displayRow),
+            right: CGPoint(x: rightX, y: displayRow),
             rightSpan: span
         )
     }
@@ -285,7 +294,7 @@ private final class GridDragHost {
         stage?.model.leavingLibrary == true
     }
 
-    /// The right display's thumbnail sits on the strip's row.
+    /// The right display's cover sits on the panel's display row.
     var stripShows: Bool {
         (try? stripRuns().magenta.isEmpty) == false
     }
@@ -370,8 +379,12 @@ private final class GridDragHost {
 }
 
 private enum TileSample {
+    static func color(_ image: ProbeImage, _ point: CGPoint) -> ProbeColor {
+        image.rgb(px: Int((point.x * image.scale).rounded(.down)), Int((point.y * image.scale).rounded(.down)))
+    }
+
     static func isBlue(_ image: ProbeImage, _ point: CGPoint) -> Bool {
-        image.rgb(px: Int((point.x * image.scale).rounded(.down)), Int((point.y * image.scale).rounded(.down))).isBlue
+        color(image, point).isBlue
     }
 }
 
@@ -381,7 +394,7 @@ private extension CGPoint {
     }
 }
 
-/// A library grid tile dragged onto the S5 strip of displays the detail modal uses. Results are bound before
+/// A library grid tile dragged onto the drop panel of displays the detail modal uses. Results are bound before
 /// `#expect`: a failing expectation reflects every value in its expression, and reflecting the host's AppKit views traps.
 @Suite("Library grid drag in a window", .serialized)
 @MainActor
@@ -445,20 +458,20 @@ struct LibraryGridDragWindowTests {
         #expect(returned)
     }
 
-    @Test("A grid tile dragged onto a display in the strip applies there; a click still opens the detail", .timeLimit(.minutes(1)), arguments: [false, true])
+    @Test("A grid tile dragged onto a display in the drop panel previews and applies there; a click still opens the detail", .timeLimit(.minutes(1)), arguments: [false, true])
     func tileDropAppliesToThatDisplay(native: Bool) async throws {
         let host = GridDragHost(size: Self.size, nativeCards: native)
         defer { host.close() }
         try await host.settleOnLibrary()
         let before = try host.stripRuns()
-        #expect(before.red.isEmpty && before.magenta.isEmpty, "control: a cover colour already sits where the strip rides")
+        #expect(before.red.isEmpty && before.magenta.isEmpty, "control: a cover colour already sits where the panel puts the displays")
         NSCursor.crosshair.push()
         defer { NSCursor.pop() }
         let tile = try host.tileCenter(0)
         await host.press(tile)
         await host.drag(through: [tile.moved(3, 0), tile.moved(20, -10), Self.midWindow])
         let found = try await host.strip()
-        let strip = try #require(found, "a tile drag never brought the display strip in")
+        let strip = try #require(found, "a tile drag never brought the drop panel in")
         let tookCursor = NSCursor.current == NSCursor.closedHand
         #expect(tookCursor, "the drag never took the cursor")
         let dragging = try host.renderGrid()
@@ -466,12 +479,20 @@ struct LibraryGridDragWindowTests {
         let otherTileBlue = try TileSample.isBlue(dragging, host.tileSample(1))
         #expect(draggedTileDimmed, "the dragged tile did not dim under the ghost")
         #expect(otherTileBlue, "control: a tile nobody drags is not blue in the render")
-        // Where the modal hangs its strip: the thumbnail centred in the panel under the window's top.
-        let top = FloatLayerGeometry.panelTop + (FloatLayerGeometry.panelHeight - FloatLayerGeometry.thumbnailHeight) / 2
-        #expect(abs(strip.rightSpan.top - top) <= 3, Comment(rawValue: "thumbnail top \(strip.rightSpan.top), expected \(top)"))
+        // The displays keep their real arrangement: side by side, left first, each as tall as the layout puts it.
+        let layout = host.panelDisplays
+        let expected = try #require(layout[GridDragDisplays.right])
+        #expect(strip.left.x < strip.right.x, "the left display was not drawn left of the right one")
+        #expect(abs(strip.rightSpan.top - expected.minY) <= 3, Comment(rawValue: "display top \(strip.rightSpan.top), expected \(expected.minY)"))
         let height = strip.rightSpan.bottom - strip.rightSpan.top
-        #expect(abs(height - FloatLayerGeometry.thumbnailHeight) <= 3, Comment(rawValue: "thumbnail height \(height)"))
+        #expect(abs(height - expected.height) <= 3, Comment(rawValue: "display height \(height), expected \(expected.height)"))
+        // The display's top-left corner: clear of the ghost both mid-window and over the display's middle.
+        let previewSample = CGPoint(x: expected.minX + 20, y: expected.minY + 20)
+        let coverBefore = try TileSample.color(host.render(), previewSample)
         await host.drag(through: [strip.right])
+        let showsPreview = await host.settle { (try? TileSample.isBlue(host.render(), previewSample)) == true }
+        #expect(coverBefore.isMagenta, "control: the right display did not show its own cover before the drag reached it")
+        #expect(showsPreview, "the display under the drag never showed the dragged wallpaper")
         await host.release(strip.right)
         let appliedRight = await host.settle { host.applied(to: GridDragDisplays.right) }
         #expect(appliedRight, "the drop on the right display applied nothing there")
@@ -480,7 +501,7 @@ struct LibraryGridDragWindowTests {
         let openedDetail = host.detailOpen
         #expect(!openedDetail, "the drag also counted as a click and opened the detail")
         let stripGone = await host.settle { !host.stripShows }
-        #expect(stripGone, "the strip stayed up after the drop")
+        #expect(stripGone, "the panel stayed up after the drop")
         let poppedOnce = NSCursor.current == NSCursor.crosshair
         #expect(poppedOnce, "the drop did not pop the drag's cursor exactly once")
 
@@ -489,7 +510,7 @@ struct LibraryGridDragWindowTests {
         #expect(clickOpens, "a click on a tile no longer opens its detail")
     }
 
-    @Test("Escape during a tile drag takes the strip away, applies nothing and keeps the library open", .timeLimit(.minutes(1)), arguments: [false, true])
+    @Test("Escape during a tile drag takes the drop panel away, applies nothing and keeps the library open", .timeLimit(.minutes(1)), arguments: [false, true])
     func escapeCancelsATileDrag(native: Bool) async throws {
         let host = GridDragHost(size: Self.size, nativeCards: native)
         defer { host.close() }
@@ -498,12 +519,12 @@ struct LibraryGridDragWindowTests {
         await host.press(tile)
         await host.drag(through: [tile.moved(3, 0), tile.moved(20, -10), Self.midWindow])
         let found = try await host.strip()
-        let strip = try #require(found, "a tile drag never brought the display strip in")
+        let strip = try #require(found, "a tile drag never brought the drop panel in")
         let locked = host.stage?.model.interactionBlocked == true
         #expect(locked, "the tile drag left the stage free to take the wheel")
         host.escape()
         let stripGone = await host.settle { !host.stripShows }
-        #expect(stripGone, "Escape left the strip up")
+        #expect(stripGone, "Escape left the panel up")
         let leftLibrary = host.leavingLibrary
         #expect(!leftLibrary, "Escape during a drag reached the page and left the library")
         await host.drag(through: [strip.right])
@@ -512,7 +533,7 @@ struct LibraryGridDragWindowTests {
         let applied = host.applied(to: GridDragDisplays.right)
         #expect(!applied, "the cancelled drag still applied")
         let stripBack = host.stripShows
-        #expect(!stripBack, "the rest of the cancelled gesture brought the strip back")
+        #expect(!stripBack, "the rest of the cancelled gesture brought the panel back")
 
         host.escape()
         let escapeReachesPage = await host.settle { host.leavingLibrary }

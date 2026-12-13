@@ -5,48 +5,39 @@ import SwiftUI
 
 /// Pure float-layer geometry and wording — kept static so tests drive it without a window.
 enum FloatLayerGeometry {
-    /// SCREENS S5: the strip rides at top 14. `ModalGeometry` reads it to keep the panel clear of it.
+    /// Read only by `LibraryGridPreviewTests.stripShows`, which no test calls.
     static let panelTop: CGFloat = 14
     static let panelHeight: CGFloat = 104
-    static let thumbnailHeight: CGFloat = 84
 
-    /// SCREENS S5 quotes 150×84 and 130×84; deriving the width from the aspect ratio instead lands
-    /// 1pt and 4pt off those, and is what keeps a portrait or ultrawide display from stretching.
-    static func thumbnailWidth(aspect: CGFloat) -> CGFloat {
-        min(max((thumbnailHeight * aspect).rounded(), 60), 150)
-    }
+    static let panelWidthShare: CGFloat = 0.85
+    static let panelHeightShare: CGFloat = 0.65
+    static let panelInset = DesignTokens.EditDesk.Spacing.gutter
+    /// A display's name row under it, and the gap between displays, so a name never sits on the display below.
+    static let nameHeight: CGFloat = 20
+    static let highlightScale: CGFloat = 1.04
 
-    /// 160pt of strip per display over the caption and the chrome around it (2×14 padding + the
-    /// 12pt gap after the caption), never wider than the window less its gutters.
-    static func stripWidth(count: Int, windowWidth: CGFloat, captionWidth: CGFloat) -> CGFloat {
-        min(windowWidth - 48, CGFloat(count) * 160 + captionWidth + 40)
-    }
-
-    /// The caption box's floor; SCREENS S5 draws it at 70, and zh/ja fit inside that.
-    static let captionMinWidth: CGFloat = 70
-
-    static let captionKey = "Drag to a display\nto apply"
-
-    static var captionWidth: CGFloat {
-        captionWidth(ofCaption: String(localized: String.LocalizationValue(captionKey), bundle: .appLanguage))
-    }
-
-    /// en needs 106pt and es 130 for the same two lines, so the run-in is measured, not assumed.
-    static func captionWidth(ofCaption caption: String) -> CGFloat {
-        // Mirrors `Typography.metaMono`: 11pt monospaced.
-        let font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
-        let widest = caption.components(separatedBy: "\n")
-            .map { ($0 as NSString).size(withAttributes: [.font: font]).width }
-            .max() ?? 0
-        return max(captionMinWidth, widest.rounded(.up))
-    }
-
-    static func needsScroll(count: Int) -> Bool {
-        count >= 5
-    }
-
-    static var highlightLabel: String {
-        String(localized: "Drop to replace", bundle: .appLanguage)
+    /// The panel centred in a `window`-sized space, and each display's rect in it, both top-left origin.
+    /// `frames` are global display frames (AppKit, y-up): the arrangement keeps their positions and proportions.
+    static func layout(
+        window: CGSize, frames: [CGDirectDisplayID: CGRect]
+    ) -> (panel: CGRect, displays: [CGDirectDisplayID: CGRect]) {
+        let panelSize = CGSize(width: window.width * panelWidthShare, height: window.height * panelHeightShare)
+        let panel = CGRect(
+            origin: CGPoint(x: (window.width - panelSize.width) / 2, y: (window.height - panelSize.height) / 2),
+            size: panelSize
+        )
+        let box = panel.insetBy(dx: panelInset, dy: panelInset)
+        let bounds = DisplayArrangementLayout.bounds(of: Array(frames.values))
+        let scale = DisplayArrangementLayout.scale(
+            bounds: bounds, in: CGSize(width: box.width, height: box.height - nameHeight)
+        )
+        let originX = box.minX + (box.width - bounds.width * scale) / 2
+        let originY = box.minY + (box.height - nameHeight - bounds.height * scale) / 2
+        let displays = frames.mapValues {
+            DisplayArrangementLayout.tileRect(for: $0, bounds: bounds, scale: scale, gap: nameHeight)
+                .offsetBy(dx: originX, dy: originY)
+        }
+        return (panel, displays)
     }
 
     static func thumbnailAccessibilityLabel(displayName: String) -> String {
@@ -54,196 +45,100 @@ enum FloatLayerGeometry {
     }
 }
 
-/// SCREENS S5: the drop strip a library drag brings in over the modal or the grid. It reports where each
-/// thumbnail landed and never hit-tests the drag itself — `LibraryDragController` owns the hit test and the apply.
+/// The drop panel a library drag brings in over the modal or the grid: the window dims and every display sits in
+/// the panel where it really is. It reports where each display landed and never hit-tests the drag itself —
+/// `LibraryDragController` owns the hit test and the apply.
 struct DisplayFloatLayer: View {
     let targets: [ModalDisplayTarget]
+    /// Global display frames by display; a target without one is not drawn.
+    let frames: [CGDirectDisplayID: CGRect]
     let highlighted: CGDirectDisplayID?
-    let windowWidth: CGFloat
+    /// The dragged wallpaper, shown inside the highlighted display.
+    let preview: CGImage?
     let onTargetFrame: (FloatTargetFrame) -> Void
-    /// The thumbnail run's frame in `EditDeskCoordinateSpace`: with ≥5 displays it clips.
-    let onRunFrame: (CGRect) -> Void
-    /// A drag is over the All Displays tile.
-    var applyAllHighlighted = false
-    /// The All Displays tile's frame in `EditDeskCoordinateSpace`, for the host's hit test.
-    var onApplyAllFrame: (CGRect) -> Void = { _ in }
-    /// false drops the All Displays tile and its divider, for a payload that only goes to one display at a time.
-    var showsAllDisplays = true
-
-    private var isScrolling: Bool {
-        FloatLayerGeometry.needsScroll(count: targets.count)
-    }
 
     var body: some View {
-        HStack(spacing: DesignTokens.EditDesk.Spacing.s12) {
-            caption
-            thumbnailRun
-            if showsAllDisplays {
-                Rectangle()
-                    .fill(DesignTokens.EditDesk.Colors.strokePanel)
-                    .frame(width: 1, height: 60)
-                applyAllTile
-            }
-        }
-        .padding(.horizontal, DesignTokens.EditDesk.Spacing.s14)
-        .frame(height: FloatLayerGeometry.panelHeight)
-        // Only the scrolling run can give width back, so the strip budget is what bounds the
-        // panel there; below the threshold the thumbnails are rigid and the panel is their size.
-        .frame(width: isScrolling
-            ? FloatLayerGeometry.stripWidth(
-                count: targets.count, windowWidth: windowWidth,
-                captionWidth: FloatLayerGeometry.captionWidth
-            )
-            : nil)
-        .background(
-            RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.floatPanel)
-                .fill(DesignTokens.EditDesk.Colors.panel)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.floatPanel)
-                .strokeBorder(DesignTokens.EditDesk.Colors.strokePanel, lineWidth: 1)
-        )
-        .shadow(
-            color: DesignTokens.EditDesk.Shadow.floatPanel.color,
-            radius: DesignTokens.EditDesk.Shadow.floatPanel.radius,
-            y: DesignTokens.EditDesk.Shadow.floatPanel.y
-        )
-    }
-
-    private var caption: some View {
-        Text(LocalizedStringKey(FloatLayerGeometry.captionKey))
-            .font(DesignTokens.EditDesk.Typography.metaMono)
-            .foregroundStyle(DesignTokens.EditDesk.Colors.textTertiary)
-            .lineLimit(3)
-            .frame(minWidth: FloatLayerGeometry.captionMinWidth, alignment: .leading)
-    }
-
-    private var thumbnailRun: some View {
-        Group {
-            if isScrolling {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    thumbnailRow
+        GeometryReader { proxy in
+            let layout = FloatLayerGeometry.layout(window: proxy.size, frames: frames)
+            ZStack(alignment: .topLeading) {
+                DesignTokens.EditDesk.Colors.modalScrim
+                Color.clear
+                    .adaptiveGlassSurface(.roundedRectangle(DesignTokens.EditDesk.Corner.floatPanel))
+                    .shadow(
+                        color: DesignTokens.EditDesk.Shadow.floatPanel.color,
+                        radius: DesignTokens.EditDesk.Shadow.floatPanel.radius,
+                        y: DesignTokens.EditDesk.Shadow.floatPanel.y
+                    )
+                    .frame(width: layout.panel.width, height: layout.panel.height)
+                    .position(x: layout.panel.midX, y: layout.panel.midY)
+                ForEach(targets) { target in
+                    if let rect = layout.displays[target.id] {
+                        FloatDisplayThumbnail(
+                            target: target,
+                            size: rect.size,
+                            preview: preview,
+                            isHighlighted: highlighted == target.id,
+                            onTargetFrame: onTargetFrame
+                        )
+                        .position(x: rect.midX, y: rect.midY)
+                        Text(verbatim: target.name)
+                            .font(DesignTokens.EditDesk.Typography.floatName)
+                            .foregroundStyle(DesignTokens.EditDesk.Colors.textSecondary)
+                            .lineLimit(1)
+                            .frame(width: rect.width, height: FloatLayerGeometry.nameHeight)
+                            .position(x: rect.midX, y: rect.maxY + FloatLayerGeometry.nameHeight / 2)
+                            .accessibilityHidden(true)
+                    }
                 }
-                .frame(maxWidth: .infinity)
-            } else {
-                thumbnailRow
             }
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(EditDeskCoordinateSpace.name)) } action: {
-            onRunFrame($0)
-        }
-    }
-
-    private var thumbnailRow: some View {
-        HStack(spacing: DesignTokens.EditDesk.Spacing.s12) {
-            ForEach(targets) { target in
-                FloatDisplayThumbnail(
-                    target: target,
-                    isHighlighted: highlighted == target.id,
-                    onTargetFrame: onTargetFrame
-                )
-            }
-        }
-    }
-
-    /// Only shown while a drag is on, so it takes a drop the way a thumbnail does and no click.
-    private var applyAllTile: some View {
-        HStack(spacing: 4) {
-            Text(verbatim: "⧉")
-            Text("All Displays")
-        }
-        .font(DesignTokens.EditDesk.Typography.chip)
-        .foregroundStyle(DesignTokens.EditDesk.Colors.textPrimary)
-        .lineLimit(1)
-        .padding(.horizontal, 10)
-        .frame(height: 30)
-        .background(
-            RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.gridCard)
-                .fill(DesignTokens.EditDesk.Colors.dropHighlight)
-                .opacity(applyAllHighlighted ? 1 : 0)
-        )
-        .adaptiveGlassSurface(.roundedRectangle(DesignTokens.EditDesk.Corner.gridCard))
-        .overlay {
-            RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.gridCard)
-                .strokeBorder(DesignTokens.EditDesk.Colors.success, lineWidth: 2)
-                .opacity(applyAllHighlighted ? 1 : 0)
-        }
-        .shadow(color: applyAllHighlighted ? DesignTokens.EditDesk.Colors.dropHighlightGlow : .clear, radius: 30)
-        .animation(DesignTokens.Motion.feedback, value: applyAllHighlighted)
         .allowsHitTesting(false)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(EditDeskCoordinateSpace.name)) } action: {
-            onApplyAllFrame($0)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: FloatLayerGeometry.thumbnailAccessibilityLabel(
-            displayName: String(localized: "All Displays", bundle: .appLanguage)
-        )))
     }
 }
 
 private struct FloatDisplayThumbnail: View {
     let target: ModalDisplayTarget
+    let size: CGSize
+    let preview: CGImage?
     let isHighlighted: Bool
     let onTargetFrame: (FloatTargetFrame) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         artwork
-            .frame(width: FloatLayerGeometry.thumbnailWidth(aspect: target.aspectRatio), height: FloatLayerGeometry.thumbnailHeight)
+            .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.chip))
-            .overlay { highlightOverlay }
-            .overlay(alignment: .bottomLeading) { name }
             .overlay(alignment: .topTrailing) { shortcutBadge }
             .overlay {
                 RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.chip)
                     .strokeBorder(
-                        isHighlighted ? DesignTokens.EditDesk.Colors.success : DesignTokens.EditDesk.Colors.strokeShell,
+                        isHighlighted ? DesignTokens.Colors.accent : DesignTokens.EditDesk.Colors.strokeShell,
                         lineWidth: isHighlighted ? 2 : 1
                     )
             }
-            .shadow(color: isHighlighted ? DesignTokens.EditDesk.Colors.dropHighlightGlow : .clear, radius: 30)
-            // The highlight is colour only, so Reduce Motion keeps a fade rather than snapping.
-            .animation(DesignTokens.Motion.feedback, value: isHighlighted)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(EditDeskCoordinateSpace.name)) } action: {
                 onTargetFrame(FloatTargetFrame(id: target.id, rect: $0))
             }
+            .scaleEffect(isHighlighted && !reduceMotion ? FloatLayerGeometry.highlightScale : 1)
+            .animation(DesignTokens.Motion.feedback, value: isHighlighted)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: FloatLayerGeometry.thumbnailAccessibilityLabel(displayName: target.name)))
-            .allowsHitTesting(false)
     }
 
     @ViewBuilder
     private var artwork: some View {
-        if let thumbnail = target.thumbnail {
+        if isHighlighted, let preview {
+            Image(decorative: preview, scale: 1)
+                .resizable()
+                .scaledToFill()
+        } else if let thumbnail = target.thumbnail {
             Image(decorative: thumbnail, scale: 1)
                 .resizable()
                 .scaledToFill()
         } else {
             DesignTokens.Colors.surfaceRaised
         }
-    }
-
-    @ViewBuilder
-    private var highlightOverlay: some View {
-        if isHighlighted {
-            RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.chip)
-                .fill(DesignTokens.EditDesk.Colors.dropHighlight)
-                .overlay {
-                    Text(verbatim: FloatLayerGeometry.highlightLabel)
-                        .font(DesignTokens.EditDesk.Typography.dropLabel)
-                        .foregroundStyle(DesignTokens.Colors.overlayForeground)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 4)
-                }
-        }
-    }
-
-    private var name: some View {
-        Text(verbatim: target.name)
-            .font(DesignTokens.EditDesk.Typography.floatName)
-            .foregroundStyle(DesignTokens.Colors.overlayForeground)
-            .lineLimit(1)
-            .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
-            .padding(6)
     }
 
     private var shortcutBadge: some View {

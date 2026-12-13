@@ -14,7 +14,7 @@ final class LibraryDragController {
         let item: LibraryItem?
         let image: CGImage?
         let applyTo: @MainActor (CGDirectDisplayID) -> Void
-        /// nil where the payload cannot go to every display at once: the strip shows no All Displays tile and none is hit.
+        /// nil where the payload cannot go to every display at once.
         let applyToAllDisplays: (@MainActor () -> Void)?
     }
 
@@ -22,15 +22,14 @@ final class LibraryDragController {
     private(set) var payload: Payload?
     /// The ghost's centre; nil while no drag shows.
     private(set) var point: CGPoint?
-    private(set) var target: ModalDropTarget?
+    /// The display the drag is over.
+    private(set) var target: CGDirectDisplayID?
     /// Every change runs the ghost's MOTION 9 miss shake once.
     private(set) var shakeTrigger = 0
-    /// Reduce Motion where the strip and ghost are drawn; kept current by their host.
+    /// Reduce Motion where the panel and ghost are drawn; kept current by their host.
     @ObservationIgnored var reduceMotion = false
+    /// Each display's frame in the drop panel, as laid out.
     @ObservationIgnored var thumbnailFrames: [CGDirectDisplayID: CGRect] = [:]
-    /// The thumbnail run's visible box; a thumbnail scrolled out of it is not a drop target.
-    @ObservationIgnored var runFrame: CGRect?
-    @ObservationIgnored var applyAllFrame: CGRect?
     @ObservationIgnored private var endTask: Task<Void, Never>?
     /// Set by Escape; the rest of that gesture's events are ignored until its release.
     @ObservationIgnored private var cancelled = false
@@ -64,12 +63,7 @@ final class LibraryDragController {
             return
         }
         if let target = dropTarget(at: point), let payload {
-            switch target {
-            case let .display(id):
-                payload.applyTo(id)
-            case .allDisplays:
-                payload.applyToAllDisplays?()
-            }
+            payload.applyTo(target)
             clear()
         } else {
             // MOTION 9: a miss shakes the ghost before it goes.
@@ -82,7 +76,7 @@ final class LibraryDragController {
         }
     }
 
-    /// The strip and ghost go now, and nothing the same gesture reports afterwards applies.
+    /// The panel and ghost go now, and nothing the same gesture reports afterwards applies.
     func cancel() {
         cancelled = true
         clear()
@@ -99,25 +93,8 @@ final class LibraryDragController {
         }
     }
 
-    private func dropTarget(at point: CGPoint) -> ModalDropTarget? {
-        Self.dropTarget(
-            at: point, thumbnails: thumbnailFrames, run: runFrame,
-            applyAll: payload?.applyToAllDisplays == nil ? nil : applyAllFrame
-        )
-    }
-
-    /// `run` is the thumbnail run's visible box: a thumbnail scrolled out of it takes no drop.
-    static func dropTarget(
-        at point: CGPoint, thumbnails: [CGDirectDisplayID: CGRect], run: CGRect?, applyAll: CGRect?
-    ) -> ModalDropTarget? {
-        let display = thumbnails.first { _, rect in
-            let visible = run.map { rect.intersection($0) } ?? rect
-            return visible.contains(point)
-        }
-        if let display {
-            return .display(display.key)
-        }
-        return applyAll?.contains(point) == true ? .allDisplays : nil
+    private func dropTarget(at point: CGPoint) -> CGDirectDisplayID? {
+        thumbnailFrames.first { $0.value.contains(point) }?.key
     }
 
     /// A local monitor sees the key before the library page's own Escape, which would leave the library.
@@ -148,41 +125,30 @@ extension LibraryDragController.Payload {
     }
 }
 
-/// SCREENS S5 and MOTION 7–9 for a `LibraryDragController`: while a drag runs the strip hangs under the window's
-/// top and the ghost follows the pointer. `targets` are the displays the dragged row can go to.
+/// MOTION 7–9 for a `LibraryDragController`: while a drag runs the drop panel sits in the middle of the dimmed
+/// window and the ghost follows the pointer. `targets` are the displays the dragged row can go to.
 struct LibraryDragOverlay: View {
     let drag: LibraryDragController
     let targets: [ModalDisplayTarget]
+    /// The panel sizes itself from the space it is given; its hosts still pass this.
     let windowWidth: CGFloat
 
-    /// SCREENS.md S5: the strip enters from −130 above its resting top.
-    private static let floatHiddenTop: CGFloat = -130
+    @Environment(ScreenManager.self) private var screenManager
 
     var body: some View {
         if drag.point != nil {
             DisplayFloatLayer(
                 targets: targets,
-                highlighted: highlightedDisplay,
-                windowWidth: windowWidth,
-                onTargetFrame: { drag.thumbnailFrames[$0.id] = $0.rect },
-                onRunFrame: { drag.runFrame = $0 },
-                applyAllHighlighted: drag.target == .allDisplays,
-                onApplyAllFrame: { drag.applyAllFrame = $0 },
-                showsAllDisplays: drag.payload?.applyToAllDisplays != nil
+                frames: Dictionary(uniqueKeysWithValues: screenManager.screens.map { ($0.id, $0.frame) }),
+                highlighted: drag.target,
+                preview: drag.payload?.image,
+                onTargetFrame: { drag.thumbnailFrames[$0.id] = $0.rect }
             )
-            .padding(.top, FloatLayerGeometry.panelTop)
-            .transition(.offset(y: Self.floatHiddenTop - FloatLayerGeometry.panelTop).combined(with: .opacity))
+            .transition(.opacity.animation(DesignTokens.Motion.modalPresentation(reduceMotion: drag.reduceMotion)))
         }
         if let point = drag.point {
             ModalDragGhost(image: drag.payload?.image, isOverTarget: drag.target != nil, shakeTrigger: drag.shakeTrigger)
                 .position(point)
-        }
-    }
-
-    private var highlightedDisplay: CGDirectDisplayID? {
-        switch drag.target {
-        case let .display(id)?: id
-        default: nil
         }
     }
 }
