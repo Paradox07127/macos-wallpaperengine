@@ -3,7 +3,7 @@
   "strings" : {
     "" : {
 
-    },
+},
     "%@ (low resolution)" : {
       "comment" : "Resolution menu item for a size that also exists as a sharper HiDPI mode. Placeholder is the size, e.g. 1920 × 1080.",
       "localizations" : {
@@ -92944,65 +92944,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用電池時已暫停"
-          }
-        }
-      }
-    },
-    "Paused while an app window is visible" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gestoppt, während ein App-Fenster sichtbar ist"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paused while an app window is visible"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En pausa mientras haya una ventana de una app visible"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrêté pendant qu'une fenêtre d'application est visible"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリのウインドウが表示されているため一時停止中"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "앱 창이 표시되는 동안 일시 중지됩니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausado enquanto uma janela de aplicativo está visível"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已暂停：有 App 窗口可见"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已暫停：有 App 視窗可見"
           }
         }
       }
