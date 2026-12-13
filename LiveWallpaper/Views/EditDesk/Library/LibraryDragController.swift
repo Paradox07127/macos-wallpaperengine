@@ -125,13 +125,13 @@ struct LibraryDragOverlay: View {
     let targets: [ModalDisplayTarget]
     let windowWidth: CGFloat
 
-    @Environment(ScreenManager.self) private var screenManager
+    @Environment(ScreenManager.self) private var screenManager: ScreenManager?
 
     var body: some View {
         if drag.point != nil {
             DisplayFloatLayer(
                 targets: targets,
-                frames: Dictionary(uniqueKeysWithValues: screenManager.screens.map { ($0.id, $0.frame) }),
+                frames: Dictionary(uniqueKeysWithValues: (screenManager?.screens ?? []).map { ($0.id, $0.frame) }),
                 highlighted: drag.target,
                 preview: drag.payload?.image,
                 onTargetFrame: { drag.thumbnailFrames[$0.id] = $0.rect }
