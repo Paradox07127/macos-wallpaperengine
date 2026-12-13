@@ -430,7 +430,7 @@ private struct WorkshopRowErrorStrip: View {
             )
         case .unknown(let detail):
             return detail.isEmpty
-                ? String(localized: "Something went wrong.", bundle: .appLanguage, comment: "Generic workshop paste error.")
+                ? String(localized: "An error occurred.", bundle: .appLanguage, comment: "Generic workshop paste error.")
                 : detail
         }
     }

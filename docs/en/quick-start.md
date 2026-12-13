@@ -120,7 +120,7 @@ Start in **Workshop** to search, filter, sort and inspect public wallpapers; pub
      yourself. Valve's signature and quarantine status are checked before
      execution, including after a SteamCMD self-update.
    - The `⋯` menu beside the buttons appears only when there is something to
-     undo: **Forget the SteamCMD I chose** goes back to automatic detection, and
+     undo: **Forget Selected SteamCMD** goes back to automatic detection, and
      **Remove the copy Loomscreen installed** deletes the managed copy after you
      confirm.
 3. **Steam Web API key** — enables API-backed browsing, creator metadata and preset lists; public browsing and download-by-link can be used without it. Get a key at [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey). New keys are stored in the login Keychain; older file-based keys migrate when Keychain access succeeds.

@@ -45,7 +45,7 @@ public enum AppError: LocalizedError, Equatable {
         case .wpeImportFailed:
             return String(
                 localized: "error.app.wpe_import_failed.recovery",
-                defaultValue: "Re-select the workshop folder and try again",
+                defaultValue: "Choose the workshop folder again, then retry",
                 bundle: .appLanguage, comment: "Recovery suggestion for Wallpaper Engine import failures."
             )
         }

@@ -681,7 +681,7 @@ private enum AgentSessionStrings {
     }
 
     static var needsYou: LocalizedStringKey {
-        "needs you"
+        "needs input"
     }
 
     static var ended: LocalizedStringKey {

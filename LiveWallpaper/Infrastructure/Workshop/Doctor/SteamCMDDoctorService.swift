@@ -654,7 +654,7 @@ final class SteamCMDDoctorService {
                 executionAuthorization = authorization
             case .failure(.untrustedBinary):
                 setProbe(.binaryIdentity, status: .red(
-                    message: String(localized: "SteamCMD isn't a verified Valve build, so it wasn't run. Re-select the official SteamCMD.", bundle: .appLanguage, comment: "SteamCMD diagnostic (Doctor) probe label or result message."),
+                    message: String(localized: "SteamCMD isn't a verified Valve build, so it wasn't run. Choose the official SteamCMD again.", bundle: .appLanguage, comment: "SteamCMD diagnostic (Doctor) probe label or result message."),
                     command: nil
                 ))
                 return
@@ -682,7 +682,7 @@ final class SteamCMDDoctorService {
                     executionAuthorization = refreshedAuthorization
                 case .failure(.untrustedBinary):
                     setProbe(.binaryIdentity, status: .red(
-                        message: String(localized: "SteamCMD isn't a verified Valve build, so it wasn't run. Re-select the official SteamCMD.", bundle: .appLanguage, comment: "SteamCMD diagnostic (Doctor) probe label or result message."),
+                        message: String(localized: "SteamCMD isn't a verified Valve build, so it wasn't run. Choose the official SteamCMD again.", bundle: .appLanguage, comment: "SteamCMD diagnostic (Doctor) probe label or result message."),
                         command: nil
                     ))
                     return
@@ -724,7 +724,7 @@ final class SteamCMDDoctorService {
             let rehashPath = binary.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
             if let currentSHA = try? await inspect(path: rehashPath).get().sha256 {
                 if let previous = lastBinarySHA256, previous != currentSHA {
-                    detail = String(localized: "SteamCMD updated itself (SHA-256 changed) — that's normal.", bundle: .appLanguage, comment: "SteamCMD diagnostic (Doctor) probe label or result message.")
+                    detail = String(localized: "SteamCMD updated itself (SHA-256 changed). This is expected.", bundle: .appLanguage, comment: "SteamCMD diagnostic (Doctor) probe label or result message.")
                 }
                 lastBinarySHA256 = currentSHA
             }
@@ -1223,7 +1223,7 @@ final class SteamCMDDoctorService {
             }
             guard let folder else {
                 return .failed(reason: String(
-                    localized: "The download didn't land in your authorized Steam library, so it wasn't imported.",
+                    localized: "The download wasn't saved to your authorized Steam library, so it wasn't imported.",
                     bundle: .appLanguage, comment: "Workshop download refused: the item directory failed containment revalidation under the authorized Steam library."
                 ))
             }

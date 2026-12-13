@@ -17,7 +17,7 @@ extension WorkshopQueryError {
             )
         case .keychainAccessDenied:
             String(
-                localized: "macOS wouldn't unlock your saved API key — allow access when it asks, or set the key again in Settings.",
+                localized: "macOS couldn't access your saved API key. Allow access when prompted, or enter the key again in Settings.",
                 bundle: .appLanguage, comment: "Workshop browse error when the keychain refused to hand over the stored API key."
             )
         case .unauthorized:

@@ -115,7 +115,7 @@ struct DetailRequiredItemsSection: View {
 
     private var transientFailureRow: some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
-            Text("Couldn’t load required items.")
+            Text("Couldn't load required items.")
                 .font(DesignTokens.Typography.caption)
                 .foregroundStyle(.secondary)
             Spacer(minLength: DesignTokens.Spacing.xs)

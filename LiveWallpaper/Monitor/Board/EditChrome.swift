@@ -421,5 +421,5 @@ enum MonitorBoardStrings {
     static var widgetSettings: LocalizedStringKey { "Widget Settings" }
     static var widgetCatalog: LocalizedStringKey { "Widget Catalog" }
     static var doneEditing: LocalizedStringKey { "Done" }
-    static var emptyBoardHint: LocalizedStringKey { "Double-click to edit, then add instruments from the catalog" }
+    static var emptyBoardHint: LocalizedStringKey { "Double-click to edit, then add widgets from the catalog" }
 }

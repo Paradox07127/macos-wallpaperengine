@@ -162,7 +162,7 @@ struct DetailPresetsSection: View {
                     .monospacedDigit()
             }
             InfoTooltipButton(
-                text: "Downloaded presets appear in this wallpaper’s scene settings, without adding a wallpaper."
+                text: "Downloaded presets appear in this wallpaper's scene settings, without adding a wallpaper."
             )
             Spacer(minLength: 0)
         }

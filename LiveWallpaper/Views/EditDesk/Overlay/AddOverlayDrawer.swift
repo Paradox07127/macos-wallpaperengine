@@ -68,7 +68,7 @@ struct AddOverlayDrawer: View {
     private var warning: LocalizedStringKey? {
         let noRoomHere = if case .noRoom? = session.addDrop { true } else { session.addDropRejected }
         if noRoomHere {
-            return "No room here. Release over a free spot."
+            return "Not enough space. Drop it in an empty area."
         }
         return boardFull ? "No room for another widget. Remove a widget or make one smaller, then try again." : nil
     }

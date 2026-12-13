@@ -89,6 +89,12 @@
       "comment" : "Privacy - AppleEvents Sending Usage Description",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tasten für Wiedergabe, Pause, Titelsprung und Positionssuche in der Ebene „Aktuelle Wiedergabe“ verwenden diese Berechtigung, um Ihren Musikplayer zu steuern."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -101,34 +107,16 @@
             "value" : "Los botones de reproducción, pausa, salto y búsqueda de la capa En reproducción usan este permiso para controlar el reproductor de música que estás escuchando."
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再生中レイヤーの再生・一時停止・スキップ・シーク操作が、この許可を使って再生中の音楽アプリを操作します。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "壁纸上“正在播放”图层的播放、暂停、切歌和进度控制，通过此权限操作你正在听的音乐播放器。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "桌布上「正在播放」圖層的播放、暫停、切歌與進度控制，透過此權限操作你正在聽的音樂播放程式。"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Tasten für Wiedergabe, Pause, Titelsprung und Positionssuche in der Ebene „Aktuelle Wiedergabe“ verwenden diese Berechtigung, um Ihren Musikplayer zu steuern."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les boutons de lecture, de pause, de changement de piste et de position du calque « À l’écoute » utilisent cette autorisation pour contrôler votre lecteur de musique."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生中レイヤーの再生・一時停止・スキップ・シーク操作が、この許可を使って再生中の音楽アプリを操作します。"
           }
         },
         "ko" : {
@@ -141,6 +129,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os botões de reproduzir, pausar, pular faixas e buscar posições na camada de música usam esta permissão para controlar o reprodutor que você está ouvindo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "壁纸上“正在播放”图层的播放、暂停、上一首、下一首和进度控制需要此权限，用于控制当前正在播放的音乐播放器。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌布上「正在播放」圖層的播放、暫停、上一首、下一首與進度控制需要此權限，用於控制目前正在播放的音樂播放程式。"
           }
         }
       }

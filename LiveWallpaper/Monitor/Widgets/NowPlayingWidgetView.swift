@@ -495,7 +495,7 @@ struct NowPlayingWidgetView: View {
     @ViewBuilder
     private func permissionNotice(in size: CGSize) -> some View {
         if showsPermissionNotice {
-            Text("Allow control in System Settings → Privacy & Security → Automation.")
+            Text("Allow control in System Settings › Privacy & Security › Automation.")
                 .font(DesignTokens.Typography.body.weight(.medium))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.white.opacity(0.92))

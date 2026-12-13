@@ -186,7 +186,7 @@ struct WorkshopEngineAssetsSection: View {
         HStack(spacing: DesignTokens.Spacing.xs) {
             Button("Change") { Task { await controller.linkEngineAssetsFolder() } }
                 .fixedSize()
-                .help(Text("Pick a different Wallpaper Engine install folder"))
+                .help(Text("Choose a different Wallpaper Engine install folder"))
             Button("Unlink", role: .destructive) {
                 engineAssets.clearAccess()
                 engineInstaller.clearTransientStatus()

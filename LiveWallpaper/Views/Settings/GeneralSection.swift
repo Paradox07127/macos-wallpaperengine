@@ -108,14 +108,14 @@ extension GeneralSettingsView {
                 icon: "dock.rectangle",
                 iconColor: .indigo,
                 title: "Show in Dock",
-                info: "When off, hides the app from the Dock and ⌘Tab. Open it from the menu bar."
+                info: "When off, hides the app from the Dock and Command-Tab. Open it from the menu bar."
             ) {
                 Toggle("", isOn: $showInDock)
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .onChange(of: showInDock) { _, _ in updateGlobalSettings() }
                     .accessibilityLabel(Text("Show in Dock"))
-                    .accessibilityHint(Text("Toggles whether the app appears in the Dock and the Cmd-Tab switcher"))
+                    .accessibilityHint(Text("Toggles whether the app appears in the Dock and the Command-Tab switcher"))
             }
         } header: {
             SettingsSearchSectionHeader("Startup", anchor: .generalStartup)

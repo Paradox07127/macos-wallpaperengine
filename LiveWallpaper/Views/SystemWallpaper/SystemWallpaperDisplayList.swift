@@ -83,14 +83,14 @@ private struct DisplayRow: View {
             label("Generation cancelled", symbol: "xmark.circle", tint: .secondary)
         case .needsRecording:
             #if LITE_BUILD
-            label("This version can’t record web wallpapers", symbol: "minus.circle", tint: .secondary)
+            label("This version can't record web wallpapers", symbol: "minus.circle", tint: .secondary)
             #else
             label("Needs a recorded video copy", symbol: "record.circle", tint: DesignTokens.Colors.Status.caution)
             #endif
         case .preparationFailed:
-            label("Couldn’t generate the copy", symbol: "exclamationmark.triangle.fill", tint: DesignTokens.Colors.Status.warning)
+            label("Couldn't generate the copy", symbol: "exclamationmark.triangle.fill", tint: DesignTokens.Colors.Status.warning)
         case .playbackFailed:
-            label("macOS couldn’t play this copy", symbol: "exclamationmark.triangle.fill", tint: DesignTokens.Colors.Status.warning)
+            label("macOS couldn't play this copy", symbol: "exclamationmark.triangle.fill", tint: DesignTokens.Colors.Status.warning)
         case .notUsingTile:
             label("Uses another system wallpaper", symbol: "minus.circle", tint: .secondary)
         }

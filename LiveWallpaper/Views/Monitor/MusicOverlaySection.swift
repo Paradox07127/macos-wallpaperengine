@@ -78,7 +78,7 @@ struct MusicOverlaySection: View {
                 // Keyed to the switch, not the live tap: demand-driven capture is legitimately
                 // idle while music is paused.
                 if !SettingsManager.shared.loadGlobalSettings().audioResponseEnabled {
-                    Text("Audio-reactive visuals need Audio Response turned on in Settings.")
+                    Text("Visuals that respond to audio need Audio Response turned on in Settings.")
                         .font(DesignTokens.Typography.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -567,14 +567,14 @@ struct MusicOverlaySection: View {
         SettingRow(
             icon: "waveform",
             iconColor: .green,
-            title: "Audio reactive",
+            title: "Audio Response",
             info: "Spectrum, glow and particles respond to system audio."
         ) {
             Toggle("", isOn: optionBinding(\.audioReactive))
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
-                .accessibilityLabel(Text("Audio reactive"))
+                .accessibilityLabel(Text("Audio Response"))
         }
     }
 
@@ -657,7 +657,7 @@ private struct MusicPlaybackPermissionCaption: View {
             for: NowPlayingMonitor.shared.currentState.playerBundleID
         ) {
         case .denied:
-            Text("Playback control denied. Enable access in System Settings → Privacy & Security → Automation.")
+            Text("Playback control denied. Enable access in System Settings › Privacy & Security › Automation.")
         case .authorized:
             EmptyView()
         case .notDetermined:

@@ -366,7 +366,7 @@ struct BrowsePane: View {
             InlineNoticeBanner(
                 tint: DesignTokens.Colors.Status.warning,
                 symbol: "exclamationmark.triangle.fill",
-                title: viewModel.failedPageTarget.map { Text("Couldn’t load page \($0).") }
+                title: viewModel.failedPageTarget.map { Text("Couldn't load page \($0).") }
                     ?? Text(verbatim: message(for: error)),
                 message: viewModel.failedPageTarget == nil ? nil : Text(verbatim: message(for: error))
             ) {
@@ -424,7 +424,7 @@ struct BrowsePane: View {
         IllustratedEmptyState(
             symbol: "exclamationmark.triangle.fill",
             verbatimTitle: message(for: error),
-            message: "Couldn’t load results from the Steam Workshop page.",
+            message: "Couldn't load results from the Steam Workshop page.",
             symbolColor: DesignTokens.Colors.Status.warning,
             primary: EmptyStateButtonAction("Retry") { Task { await viewModel.reload() } },
             secondary: EmptyStateButtonAction("Set Web API key") { onRequestKeyEntry() }
@@ -679,7 +679,7 @@ struct BrowsePane: View {
             )
         case .keychainAccessDenied:
             String(
-                localized: "macOS wouldn't unlock your saved API key — allow access when it asks, or set the key again in Settings.",
+                localized: "macOS couldn't access your saved API key. Allow access when prompted, or enter the key again in Settings.",
                 bundle: .appLanguage, comment: "Workshop browse error when the keychain refused to hand over the stored API key."
             )
         case .unauthorized:

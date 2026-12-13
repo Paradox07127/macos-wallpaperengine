@@ -50,10 +50,10 @@ extension WPECacheManagementView {
             ),
             StorageDiskItem(
                 id: "engine",
-                title: "Engine Assets",
+                title: "Wallpaper Engine Assets",
                 bytes: engineAssetBytes,
                 color: DesignTokens.Colors.accent,
-                searchTitles: ["Engine Assets"],
+                searchTitles: ["Wallpaper Engine Assets"],
                 icon: "shippingbox",
                 url: inventory?.engineAssetsURL,
                 scopeRootURL: inventory?.engineAssetsScopeRootURL,

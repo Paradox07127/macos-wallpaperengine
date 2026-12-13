@@ -43,8 +43,8 @@ public struct CollapsibleSection<Content: View, TrailingAccessory: View>: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(title))
                 .accessibilityHint(isExpanded
-                    ? Text("Tap to collapse", comment: "A11y hint for an expanded collapsible section header.")
-                    : Text("Tap to expand", comment: "A11y hint for a collapsed section header."))
+                    ? Text("Click to collapse", comment: "A11y hint for an expanded collapsible section header.")
+                    : Text("Click to expand", comment: "A11y hint for a collapsed section header."))
                 .accessibilityAddTraits(isExpanded ? [.isHeader, .isSelected] : .isHeader)
 
                 trailingAccessory()

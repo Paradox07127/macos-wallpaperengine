@@ -35,7 +35,7 @@ struct AttemptSceneProperties: View {
                     .buttonStyle(.bordered)
                     Button {
                         report = BugReporter.makeReport(activeWallpapers: [], failureContext: settingsFailure(cause: failure))
-                    } label: { Label("Report this Problem", systemImage: "ladybug") }
+                    } label: { Label("Report This Problem", systemImage: "ladybug") }
                         .buttonStyle(.borderless)
                 } else if resolved {
                     IllustratedEmptyState(symbol: "slider.horizontal.3", title: "No scene options", variant: .compact)

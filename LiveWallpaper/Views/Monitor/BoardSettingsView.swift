@@ -218,8 +218,8 @@ struct BoardSettingsView: View {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = isImport
-            ? String(localized: "Couldn’t import layout", bundle: .appLanguage, comment: "Alert title when a monitor layout file fails to import.")
-            : String(localized: "Couldn’t export layout", bundle: .appLanguage, comment: "Alert title when a monitor layout file fails to export.")
+            ? String(localized: "Couldn't import layout", bundle: .appLanguage, comment: "Alert title when a monitor layout file fails to import.")
+            : String(localized: "Couldn't export layout", bundle: .appLanguage, comment: "Alert title when a monitor layout file fails to export.")
         alert.informativeText = error.localizedDescription
         alert.addButton(withTitle: String(localized: "OK", bundle: .appLanguage, comment: "Dismiss button on the monitor layout error alert."))
         if let window = NSApp.sheetHostWindow {

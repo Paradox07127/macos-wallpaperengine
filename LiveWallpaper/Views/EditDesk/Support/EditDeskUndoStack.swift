@@ -734,7 +734,7 @@ extension EditDeskUndoStack.Outcome {
         }
         for name in failed {
             notices.append((String(
-                localized: "Couldn’t restore \(name).", bundle: .appLanguage,
+                localized: "Couldn't restore \(name).", bundle: .appLanguage,
                 comment: "Toast when Undo or Redo could not bring a display's wallpaper back. Placeholder is a display name."
             ), .failure))
         }
@@ -747,7 +747,7 @@ extension EditDeskUndoStack.Outcome.Skipped {
         switch reason {
         case .disconnected:
             String(
-                localized: "\(name) isn’t connected. Skipped.", bundle: .appLanguage,
+                localized: "\(name) isn't connected. Skipped.", bundle: .appLanguage,
                 comment: "Toast when Undo or Redo left a display alone because it is unplugged. Placeholder is a display name."
             )
         case .automaticSwitch(.schedule):

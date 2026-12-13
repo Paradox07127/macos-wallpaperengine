@@ -52,7 +52,7 @@ final class WPEEngineAssetsInstaller {
                     )
                 case .unparsedOutput:
                     String(
-                        localized: "Steam answered, but the Wallpaper Engine build number couldn't be read from its reply.",
+                        localized: "Steam responded, but the Wallpaper Engine build number couldn't be read from its reply.",
                         bundle: .appLanguage, comment: "Engine-assets update check failure cause when SteamCMD ran but its reply had no readable build number."
                     )
                 case .steamUnreachable:
@@ -205,7 +205,7 @@ final class WPEEngineAssetsInstaller {
         }
         guard let account = doctor.username, (try? doctor.resolveBinaryURL()) != nil else {
             fail(String(
-                localized: "Choose your Steam account and SteamCMD in Settings → Workshop → Steam connection first.",
+                localized: "Choose your Steam account and SteamCMD in Settings › Workshop › Steam connection first.",
                 bundle: .appLanguage, comment: "Engine-assets install blocked because the Steam connection is not configured."
             ))
             return
@@ -257,7 +257,7 @@ final class WPEEngineAssetsInstaller {
             await adoptInstall(result, doctor: doctor, attempt: attempt)
         case .loginRequired:
             doctor.noteOperationReportedLoginRequired(generation: generation)
-            fail(String(localized: "Loomscreen's Steam download session isn't connected. Connect your account in Settings → Workshop, then try again.", bundle: .appLanguage, comment: "Steam download blocked because Loomscreen's own Steam session is not signed in; shared by engine-assets and Workshop item downloads."))
+            fail(String(localized: "Loomscreen's Steam download session isn't connected. Connect your account in Settings › Workshop, then try again.", bundle: .appLanguage, comment: "Steam download blocked because Loomscreen's own Steam session is not signed in; shared by engine-assets and Workshop item downloads."))
         case .notEntitled:
             fail(String(localized: "This Steam account doesn't own Wallpaper Engine, so its assets can't be downloaded.", bundle: .appLanguage, comment: "Engine-assets download blocked: account doesn't own Wallpaper Engine."))
         case .pruneRefused:

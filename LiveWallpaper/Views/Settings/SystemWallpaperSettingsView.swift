@@ -201,7 +201,7 @@ struct SystemWallpaperSettingsView: View {
             SettingRow(
                 icon: "clock",
                 iconColor: .gray,
-                title: "Hide the wallpaper’s clock and calendar on the lock screen",
+                title: "Hide the wallpaper's clock and calendar on the lock screen",
                 info: "macOS shows its own clock there."
             ) {
                 Toggle("", isOn: Binding(
@@ -209,7 +209,7 @@ struct SystemWallpaperSettingsView: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .accessibilityLabel(Text("Hide the wallpaper’s clock and calendar on the lock screen"))
+                .accessibilityLabel(Text("Hide the wallpaper's clock and calendar on the lock screen"))
             }
         } header: {
             SettingsSearchSectionHeader("Live scenes", anchor: .systemWallpaperLiveScenes)

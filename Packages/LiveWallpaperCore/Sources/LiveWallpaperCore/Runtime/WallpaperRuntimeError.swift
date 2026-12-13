@@ -15,7 +15,7 @@ public enum WallpaperRuntimeError: Error, Equatable, Sendable {
     public var userMessage: String {
         switch self {
         case .fileAccessDenied(let url):
-            return String(localized: "Cannot access \(url.lastPathComponent). Re-pick the source to restore permission.", bundle: .appLanguage, comment: "Runtime error message. The placeholder is a file name.")
+            return String(localized: "Cannot access \(url.lastPathComponent). Choose the source again to restore permission.", bundle: .appLanguage, comment: "Runtime error message. The placeholder is a file name.")
         case .mediaNotPlayable(let url, let code):
             if let code {
                 return String(localized: "The video \(url.lastPathComponent) cannot be played (error \(code)).", bundle: .appLanguage, comment: "Runtime error message. Placeholders are file name and error code.")
@@ -29,7 +29,7 @@ public enum WallpaperRuntimeError: Error, Equatable, Sendable {
         case .networkOffline:
             return String(localized: "The network appears to be offline.", defaultValue: "The network appears to be offline.", bundle: .appLanguage, comment: "Runtime error message.")
         case .sandboxRevoked:
-            return String(localized: "File permission expired. Re-pick the source to restore access.", defaultValue: "File permission expired. Re-pick the source to restore access.", bundle: .appLanguage, comment: "Runtime error message.")
+            return String(localized: "File permission expired. Choose the source again to restore access.", defaultValue: "File permission expired. Choose the source again to restore access.", bundle: .appLanguage, comment: "Runtime error message.")
         case .wallpaperPreparationFailed(let type, let timedOut):
             let name = Self.localizedName(for: type)
             if timedOut {

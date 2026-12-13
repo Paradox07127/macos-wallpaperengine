@@ -167,7 +167,7 @@ struct WorkshopModal: View {
         if services.isKeyless {
             return WallpaperAuthorLink(
                 symbol: "arrow.up.right.square",
-                help: String(localized: "Open \(author)’s Workshop on Steam", bundle: .appLanguage)
+                help: String(localized: "Open \(author)'s Workshop on Steam", bundle: .appLanguage)
             ) { openURL(WorkshopCommunityURL.creatorWorkshop(steamID: creatorID)) }
         }
         guard let browseCreator = actions.browseCreator else { return nil }

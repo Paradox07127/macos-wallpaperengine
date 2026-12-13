@@ -182,9 +182,9 @@ enum PageGuideContext: CaseIterable {
         []
         #else
         [
-            .init(.page, "Browse before connecting", "Search the Workshop, open Filters to narrow by type, maturity, resolution or genre, and pick an order from the sort menu; Most Popular has its own time ranges. The heart button shows only wallpapers you liked. A Steam Web API key is optional; its settings explain the extra information it enables.", settingsAnchor: .workshopSetup),
+            .init(.page, "Browse before connecting", "Search the Workshop, open Filters to narrow by type, maturity, resolution or genre, and choose an order from the sort menu; Most Popular has its own time ranges. The heart button shows only wallpapers you liked. A Steam Web API key is optional; its settings explain the extra information it enables.", settingsAnchor: .workshopSetup),
             .init(.steamMenu, "Connect or import locally", "The Steam menu at the top right signs in under Steam Account, syncs subscribed wallpapers and adds items from a Workshop URL or ID. Downloads need SteamCMD and ownership of Wallpaper Engine. Import a Local Folder works without signing in."),
-            .init(.steamMenu, "Install the download component", "Open Settings › Workshop › Steam connection and choose Set up SteamCMD. Loomscreen shows the download size and location before installing. Already installed it? Use Locate automatically or Choose SteamCMD.", settingsAnchor: .workshopConnection),
+            .init(.steamMenu, "Install the download component", "Open Settings › Workshop › Steam connection and choose Set up SteamCMD. Loomscreen shows the download size and location before installing. If it's already installed, use Locate automatically or Choose SteamCMD.", settingsAnchor: .workshopConnection),
             .init(.steamMenu, "Authorize your Steam library", "In Steam connection, choose or authorize your Steam library folder. This grants Loomscreen access to local Workshop files; it does not sign you in. Follow the folder picker's instructions, then check the library status.", settingsAnchor: .workshopConnection),
             .init(.steamMenu, "Sign in and confirm Steam Guard", "Use the Steam account that owns Wallpaper Engine. Enter its account name and password, then approve Steam Guard on your phone or enter the requested email or authenticator code. Signing into the Steam app alone does not connect Loomscreen.", settingsAnchor: .workshopConnection),
             .init(.steamMenu, "API key is optional", "You can continue without a Steam Web API key. To add one, open Get a key in Workshop settings, sign in on Steam's official website, then paste your own key back here and wait for validation before saving. A key adds metadata and faster search; it does not replace SteamCMD sign-in.", settingsAnchor: .workshopSetup),
@@ -253,9 +253,9 @@ enum PageGuideContext: CaseIterable {
 
     private static var overlayLayerStep: PageGuideStep {
         #if MAS_BUILD
-        .init(.detailLayers, "Your overlay layer", "Overlays adds independent clocks, weather and widgets above the wallpaper. Choose Wallpaper in the same control to switch back; the display menu at the top left picks which screen you are editing.")
+        .init(.detailLayers, "Your overlay layer", "Overlays adds independent clocks, weather and widgets above the wallpaper. Choose Wallpaper in the same control to switch back; the display menu at the top left chooses which screen you are editing.")
         #else
-        .init(.detailLayers, "Your overlay layer", "Overlays adds independent clocks, weather, music and widgets above the wallpaper. Choose Wallpaper in the same control to switch back; the display menu at the top left picks which screen you are editing.")
+        .init(.detailLayers, "Your overlay layer", "Overlays adds independent clocks, weather, music and widgets above the wallpaper. Choose Wallpaper in the same control to switch back; the display menu at the top left chooses which screen you are editing.")
         #endif
     }
 
@@ -279,7 +279,7 @@ enum PageGuideContext: CaseIterable {
             ]
         case .library:
             [
-                .init(.libraryTools, "Import, filter and sort", "The plus button at the top right adds files to the library without changing a display. Use search, open Filters to narrow by source, bookmarks or recent use, and pick a sort order from the menu beside the plus button. Local files stay in their original location; keep them available."),
+                .init(.libraryTools, "Import, filter and sort", "The plus button at the top right adds files to the library without changing a display. Use search, open Filters to narrow by source, bookmarks or recent use, and choose a sort order from the menu beside the plus button. Local files stay in their original location; keep them available."),
                 .init(.page, "Apply a wallpaper", "Click a wallpaper for details and choose a display, or drag it onto one of the displays that appear in the middle of the window. Bookmark marks it for the Bookmarks filter; a scheme saves the display's settings and overlays too. Source files stay in their original location."),
             ] + Self.aerialsSteps
         case .saved:
@@ -305,7 +305,7 @@ enum PageGuideContext: CaseIterable {
             ]
         case .configuration:
             [
-                .init(.detailLayers, "Wallpaper and Overlays", "Wallpaper and Overlays at the top switch between this display's wallpaper and the widgets above it. The display menu beside the back arrow picks another screen; the back arrow returns to Overview."),
+                .init(.detailLayers, "Wallpaper and Overlays", "Wallpaper and Overlays at the top switch between this display's wallpaper and the widgets above it. The display menu beside the back arrow chooses another screen; the back arrow returns to Overview."),
                 Self.playbackStep,
                 .init(.playback, "Reload or clear", "Reload at the right end of the bar restarts this display's content. Clear removes its wallpaper configuration after you confirm; the source file stays where it is."),
                 .init(.optionsPanel, "Wallpaper Properties", "Wallpaper Properties floats at the top right of the preview with this wallpaper's own options. The minus button folds it into a small button; the arrows widen it to half the preview. Reset Current Display, shown once you change something, restores the defaults and keeps the wallpaper."),
@@ -315,7 +315,7 @@ enum PageGuideContext: CaseIterable {
         case .overlays:
             [
                 Self.overlayLayerStep,
-                .init(.overlayAdd, "Add a widget", "Add Overlay at the bottom opens the widget library; you can also pull the handle up. Pick a type on the left, then click a size to add it or drag it onto the canvas."),
+                .init(.overlayAdd, "Add a widget", "Add Overlay at the bottom opens the widget library; you can also pull the handle up. Choose a type on the left, then click a size to add it or drag it onto the canvas."),
                 .init(.overlayCanvas, "Edit a widget", "Click a widget on the canvas to open its settings in a panel beside it; drag the panel by its title to move it, and click the red cross on the widget to remove it. Drag to move a widget, and hold Command while dragging to place it without snapping."),
                 .init(.overlayTools, "Layers, visibility and effects", "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears them. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer switches the particle effect on or off; open it for its options."),
                 Self.overlayPreviewStep,

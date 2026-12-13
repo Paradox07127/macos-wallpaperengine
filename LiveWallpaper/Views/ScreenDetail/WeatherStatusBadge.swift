@@ -116,7 +116,7 @@ struct WeatherStatusBadge: View {
         if weatherService.locationStatus == .notDetermined {
             Text("Grant Access")
         } else {
-            Text("Open System Settings → Privacy & Security → Location Services")
+            Text("Open System Settings › Privacy & Security › Location Services")
         }
     }
 

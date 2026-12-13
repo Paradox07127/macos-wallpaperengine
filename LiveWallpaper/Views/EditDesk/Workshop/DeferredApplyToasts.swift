@@ -132,7 +132,7 @@ enum DeferredApplyToasts {
 
     static func newerSelectionText(screenName: String) -> String {
         String(
-            localized: "\(screenName) changed in the meantime, so the download wasn’t applied.",
+            localized: "\(screenName) changed in the meantime, so the download wasn't applied.",
             bundle: .appLanguage,
             comment: "Workshop deferred apply dropped because the user applied something else there. Placeholder is a display name."
         )
@@ -140,7 +140,7 @@ enum DeferredApplyToasts {
 
     static func screenUnavailableText(screenName: String) -> String {
         String(
-            localized: "\(screenName) is no longer connected, so the download wasn’t applied.",
+            localized: "\(screenName) is no longer connected, so the download wasn't applied.",
             bundle: .appLanguage,
             comment: "Workshop deferred apply dropped because the target display went away. Placeholder is a display name."
         )

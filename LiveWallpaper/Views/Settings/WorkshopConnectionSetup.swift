@@ -166,7 +166,7 @@ struct WorkshopConnectionSetup: View {
     private var binaryOverflowRoutes: [WorkshopSetupRoute] {
         var routes: [WorkshopSetupRoute] = []
         if controller.hasManualBinding {
-            routes.append(WorkshopSetupRoute(id: "steamcmd.forget", title: "Forget the SteamCMD I chose") {
+            routes.append(WorkshopSetupRoute(id: "steamcmd.forget", title: "Forget Selected SteamCMD") {
                 Task { await controller.forgetManualBinary() }
             })
         }

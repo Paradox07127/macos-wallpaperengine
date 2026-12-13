@@ -56,12 +56,12 @@ struct WorkshopSettingsView: View {
                 SettingRow(
                     icon: "tray.full",
                     iconColor: .indigo,
-                    title: "Hide items already in my library"
+                    title: "Hide items already in your library"
                 ) {
                     Toggle("", isOn: $hidesDownloadedInBrowse)
                         .labelsHidden()
                         .toggleStyle(.switch)
-                        .accessibilityLabel(Text("Hide items already in my library when browsing"))
+                        .accessibilityLabel(Text("Hide items already in your library when browsing"))
                 }
                 SettingRow(
                     icon: "square.stack.3d.up.slash",

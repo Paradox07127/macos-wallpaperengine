@@ -589,7 +589,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                 SettingsNavigationSearchTarget(
                     label: "Storage",
                     anchor: .storageDashboard,
-                    rows: ["Wallpapers", "Engine Assets", "System Wallpaper",
+                    rows: ["Wallpapers", "Wallpaper Engine Assets", "System Wallpaper",
                            "Settings & Library", "Saved Covers", "Legacy Scene Files", "Scene Diagnostics",
                            "Runtime Logs", "Web Wallpaper Data", "App Preferences", "Other App Support",
                            "Temporary Files", "System Wallpaper Metadata"] + steamCMDRows + ["Steam Sign-in Profiles",
@@ -645,7 +645,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     label: "Content",
                     anchor: .workshopContent,
                     rows: [
-                        "Blur mature thumbnails", "Hide items already in my library", "Show presets as wallpapers",
+                        "Blur mature thumbnails", "Hide items already in your library", "Show presets as wallpapers",
                         "Default sort", "Search scope",
                     ],
                     keywords: [
@@ -696,7 +696,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                         anchor: .systemWallpaperLiveScenes,
                         rows: [
                             "Scene playback", "Resolution limit", "Frame Rate",
-                            "Hide the wallpaper’s clock and calendar on the lock screen",
+                            "Hide the wallpaper's clock and calendar on the lock screen",
                         ],
                         keywords: ["resolution", "fps", "lock screen clock"]
                     ),

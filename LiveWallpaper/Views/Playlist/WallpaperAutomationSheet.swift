@@ -628,7 +628,7 @@ struct WallpaperAutomationSheet: View {
         let title = current.map { Self.rowTitle(for: $0, in: library) } ?? ""
         return artArea(
             title: "Single Wallpaper", caption: Text(verbatim: title),
-            hint: "To change it, pick another wallpaper from the library."
+            hint: "To change it, choose another wallpaper from the library."
         ) {
             if let current {
                 ScaleToFit(maximumScale: Self.singleRecordMaximumScale) {

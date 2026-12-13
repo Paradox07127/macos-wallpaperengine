@@ -425,11 +425,11 @@ final class WorkshopDownloadCoordinator {
         case let .notConfigured(reason):
             finish(itemID: itemID, title: title, phase: .failed(reason))
         case .loginRequired:
-            finish(itemID: itemID, title: title, phase: .failed(String(localized: "Loomscreen's Steam download session isn't connected. Connect your account in Settings → Workshop, then try again.", bundle: .appLanguage, comment: "Steam download blocked because Loomscreen's own Steam session is not signed in; shared by engine-assets and Workshop item downloads.")))
+            finish(itemID: itemID, title: title, phase: .failed(String(localized: "Loomscreen's Steam download session isn't connected. Connect your account in Settings › Workshop, then try again.", bundle: .appLanguage, comment: "Steam download blocked because Loomscreen's own Steam session is not signed in; shared by engine-assets and Workshop item downloads.")))
         case .untrustedBinary:
-            finish(itemID: itemID, title: title, phase: .failed(String(localized: "SteamCMD isn't a verified Valve build, so the download was blocked. Re-select the official SteamCMD in the Doctor.", bundle: .appLanguage, comment: "Workshop download blocked: unverified SteamCMD binary.")))
+            finish(itemID: itemID, title: title, phase: .failed(String(localized: "SteamCMD isn't a verified Valve build, so the download was blocked. Choose the official SteamCMD again in Settings › Workshop › Steam connection.", bundle: .appLanguage, comment: "Workshop download blocked: unverified SteamCMD binary.")))
         case .steamUnreachable:
-            finish(itemID: itemID, title: title, phase: .failed(String(localized: "Steam reported \"No Connection\" while downloading this item. Check your network and try again; Steam also answers this way when the account doesn't own Wallpaper Engine.", bundle: .appLanguage, comment: "Workshop download failed: SteamCMD reported No Connection, which is ambiguous between network and ownership.")))
+            finish(itemID: itemID, title: title, phase: .failed(String(localized: "Steam reported “No Connection” while downloading this item. Check your network and try again; Steam also answers this way when the account doesn't own Wallpaper Engine.", bundle: .appLanguage, comment: "Workshop download failed: SteamCMD reported No Connection, which is ambiguous between network and ownership.")))
         case .removedFromSteam:
             finish(itemID: itemID, title: title, phase: .failed(String(localized: "This item is no longer available on Steam.", bundle: .appLanguage, comment: "Workshop download failed: item removed from Steam.")))
         case .timedOut:
@@ -581,7 +581,7 @@ final class WorkshopDownloadCoordinator {
                 title: title,
                 message: hasBase
                     ? String(
-                        localized: "Pick it under Preset in that wallpaper's scene settings.",
+                        localized: "Choose it under Preset in that wallpaper's scene settings.",
                         bundle: .appLanguage, comment: "Workshop preset download success toast subtitle when the base wallpaper is installed."
                     )
                     : String(

@@ -194,7 +194,7 @@ struct SteamWizard: View {
         switch step {
         case .installSteamCMD: "Install SteamCMD"
         case .chooseLibrary: "Choose folder"
-        case .signIn: "Sign In →"
+        case .signIn: "Sign In"
         case .done: "Done"
         }
     }

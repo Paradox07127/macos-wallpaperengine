@@ -113,7 +113,7 @@ extension SteamCMDDoctorService {
             return
         }
         setProbe(.connector, status: .green(detail: String(
-            localized: "The background helper answered.",
+            localized: "The background helper responded.",
             bundle: .appLanguage, comment: "Connector diagnostic detail when the XPC service replies."
         )))
     }

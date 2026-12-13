@@ -36,7 +36,7 @@ enum L10n {
 
         static var appleAerialsAccessMessage: String { String(
             localized: "panel.message.apple_aerials_access",
-            defaultValue: "macOS requires one-time approval to read Apple's wallpaper folder. Click \"Grant Access\" — you do not need to pick any specific file.",
+            defaultValue: "macOS requires one-time approval to read Apple's wallpaper folder. Click “Grant Access” — you do not need to choose any specific file.",
             bundle: .appLanguage, comment: "Message shown in the folder picker for granting access to Apple's wallpaper folder."
         ) }
     }

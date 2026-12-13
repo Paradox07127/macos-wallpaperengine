@@ -44,7 +44,7 @@ struct EngineAssetsBanner: View {
                         ]
                     )
                 } label: {
-                    Label("Get Assets", systemImage: "arrow.right")
+                    Label("Get Wallpaper Engine Assets", systemImage: "arrow.right")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)

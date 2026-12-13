@@ -22,7 +22,7 @@ enum WorkshopLegalContent {
         Point(
             id: "files",
             title: "File access",
-            body: "Loomscreen never asks for Full Disk Access. Library access comes from one folder you pick, stored as a security-scoped bookmark."
+            body: "Loomscreen never asks for Full Disk Access. Library access comes from one folder you choose, stored as a security-scoped bookmark."
         ),
         Point(
             id: "signIn",

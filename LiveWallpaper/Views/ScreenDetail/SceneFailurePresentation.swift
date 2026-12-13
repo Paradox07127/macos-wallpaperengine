@@ -181,7 +181,7 @@ extension FallbackReason {
             case .scene:
                 return String(localized: "This scene requires rendering features that Loomscreen does not support. Other wallpapers continue playing.", defaultValue: "This scene requires rendering features that Loomscreen does not support. Other wallpapers continue playing.", bundle: .appLanguage, comment: "Scene fallback warning body.")
             default:
-                return String(localized: "We couldn't recognize this project type.", defaultValue: "We couldn't recognize this project type.", bundle: .appLanguage, comment: "Project fallback warning body.")
+                return String(localized: "This project type isn't recognized.", defaultValue: "This project type isn't recognized.", bundle: .appLanguage, comment: "Project fallback warning body.")
             }
         case .sceneParseFailed:
             return String(localized: "The project file is damaged or incomplete. Re-download the wallpaper in Steam.", defaultValue: "The project file is damaged or incomplete. Re-download the wallpaper in Steam.", bundle: .appLanguage, comment: "Wallpaper Engine fallback warning body.")

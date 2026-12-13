@@ -210,7 +210,7 @@ struct WallpaperFailureDetails: View {
             SheetFooterBar(primaryTitle: "Done", primaryAction: onDismiss, leading: {
                 Button {
                     report = BugReporter.makeReport(activeWallpapers: [], failureContext: failure)
-                } label: { Label("Report this Problem", systemImage: "ladybug") }
+                } label: { Label("Report This Problem", systemImage: "ladybug") }
                     .buttonStyle(.borderless)
             })
         }

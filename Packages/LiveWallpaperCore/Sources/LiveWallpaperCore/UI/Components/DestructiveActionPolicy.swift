@@ -79,7 +79,7 @@ public enum DestructiveAction: Identifiable, Equatable {
         case .removeSystemWallpaper(let title, let isInUse):
             return isInUse
                 ? String(
-                    localized: "“\(title)” is on screen right now. It stops playing and its file is deleted immediately; the desktop keeps the last frame until you pick another wallpaper in System Settings.",
+                    localized: "“\(title)” is on screen right now. It stops playing and its file is deleted immediately; the desktop keeps the last frame until you choose another wallpaper in System Settings.",
                     bundle: .appLanguage, comment: "Destructive confirm message for removing the system wallpaper that is currently displayed. Placeholder is the wallpaper title."
                 )
                 : String(

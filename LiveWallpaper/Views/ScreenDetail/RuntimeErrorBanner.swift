@@ -25,10 +25,10 @@ struct RuntimeErrorBanner: View {
                     .accessibilityHint(Text("Reloads the wallpaper content for this screen"))
             }
             if canRePick {
-                Button("Re-pick", action: onRePick)
+                Button("Choose Again", action: onRePick)
                     .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .accessibilityHint(Text("Pick a different wallpaper source"))
+                    .accessibilityHint(Text("Choose a different wallpaper source"))
             }
         }
         .padding(.horizontal, DesignTokens.Spacing.md)
