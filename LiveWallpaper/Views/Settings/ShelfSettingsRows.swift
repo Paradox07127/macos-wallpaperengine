@@ -4,12 +4,10 @@ import SwiftUI
 struct ShelfSettingsRows: View {
     @AppStorage(EditDeskPreferences.shelfStyle, store: .appScoped())
     private var shelfStyleRaw = EditDeskPreferences.shelfStyleDefault.rawValue
-    @AppStorage(EditDeskPreferences.shelfCapacity, store: .appScoped())
-    private var shelfCapacity = EditDeskPreferences.shelfCapacityDefault
-    @AppStorage(EditDeskPreferences.statusCapsuleContent, store: .appScoped())
-    private var statusCapsuleRaw = EditDeskPreferences.statusCapsuleContentDefault.rawValue
     @AppStorage(EditDeskPreferences.homeDefaultState, store: .appScoped())
     private var homeDefaultRaw = EditDeskPreferences.homeDefaultStateDefault.rawValue
+    @AppStorage(EditDeskPreferences.libraryOrder, store: .appScoped())
+    private var libraryOrderRaw = EditDeskPreferences.libraryOrderDefault.rawValue
 
     var body: some View {
         rows
@@ -21,20 +19,11 @@ struct ShelfSettingsRows: View {
             shelfStylePicker
         }
 
-        SettingRow(
-            icon: "square.stack.3d.up",
-            iconColor: .cyan,
-            title: "Cards rendered at once",
-            info: "Higher counts use more memory and GPU time."
-        ) {
-            shelfCapacityStepper
+        SettingRow(icon: "arrow.up.arrow.down", iconColor: .orange, title: "Wallpaper order") {
+            libraryOrderPicker
         }
 
         HoverAutoplayPreviewRow()
-
-        SettingRow(icon: "gauge", iconColor: .yellow, title: "Status capsule shows") {
-            statusCapsulePicker
-        }
 
         SettingRow(icon: "rectangle.bottomthird.inset.filled", iconColor: .teal, title: "Home opens as") {
             homeDefaultPicker
@@ -73,37 +62,15 @@ struct ShelfSettingsRows: View {
         }
     }
 
-    private var shelfCapacityStepper: some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
-            Text(verbatim: "\(shelfCapacity)")
-                .font(DesignTokens.Typography.metric)
-                .foregroundStyle(.secondary)
-                .frame(minWidth: DesignTokens.Spacing.xl, alignment: .trailing)
-            Stepper("Cards rendered at once", value: $shelfCapacity, in: 6 ... 24, step: 2)
-                .labelsHidden()
-                .fixedSize()
-        }
-        .accessibilityLabel(Text("Cards rendered at once"))
-        .accessibilityValue(Text(verbatim: "\(shelfCapacity)"))
-    }
-
-    private var statusCapsulePicker: some View {
-        Picker("", selection: choice($statusCapsuleRaw, or: EditDeskPreferences.statusCapsuleContentDefault)) {
-            ForEach(StatusCapsuleContent.allCases, id: \.self) { option in
-                Text(Self.statusCapsuleTitle(option)).tag(option)
+    private var libraryOrderPicker: some View {
+        Picker("", selection: choice($libraryOrderRaw, or: EditDeskPreferences.libraryOrderDefault)) {
+            ForEach(SavedLibraryModel.Sort.allCases, id: \.self) { order in
+                Text(LibraryChipsRow.sortTitle(order)).tag(order)
             }
         }
         .labelsHidden()
         .fixedSize()
-        .accessibilityLabel(Text("Status capsule shows"))
-    }
-
-    private static func statusCapsuleTitle(_ option: StatusCapsuleContent) -> LocalizedStringKey {
-        switch option {
-        case .systemHealth: "System health (CPU · GPU · memory · temperature)"
-        case .wallpapersOnly: "Wallpapers only"
-        case .hidden: "Hidden"
-        }
+        .accessibilityLabel(Text("Wallpaper order"))
     }
 
     private var homeDefaultPicker: some View {

@@ -41,10 +41,10 @@ enum StageGeometry {
 
     // MARK: Shelf row (S2)
 
-    static let cardSize = CGSize(width: 200, height: 112)
+    static let cardSize = CGSize(width: 240, height: 135)
     /// Row top above the window bottom. SCREENS S2 puts it at 172 (= 648 in the design window);
     /// that left 60pt of dead air under the cards, so the shelf sits lower and tighter.
-    static let cardRowBottomInset: CGFloat = 136
+    static let cardRowBottomInset: CGFloat = 157
     static let cardRowMinLeading: CGFloat = 48
     /// Perspective distance for each shelf card's own projection. 1100 (the design comp's value)
     /// leaves a 200pt card with an 8% taper, which reads as flat; this is close enough for the
@@ -61,12 +61,12 @@ enum StageGeometry {
     /// Focus Row: 176pt cards (0.88) whose middle one grows by a quarter, to 220pt, within one slot.
     static let focusRowRestScale: CGFloat = 0.88
     static let focusRowGrowth: CGFloat = 0.25
-    static let shelfHeight: CGFloat = 262
+    static let shelfHeight: CGFloat = 283
     /// Extra downward offset at p = 0 so the row starts below the window bottom.
-    static let shelfHiddenOffset: CGFloat = 180
+    static let shelfHiddenOffset: CGFloat = 201
     /// The filter row rides above the card row rather than sitting at a fixed y: pinned to the
     /// window's top it slides into the shelf as soon as the window gets short.
-    static let chipRowGap: CGFloat = 52
+    static let chipRowGap: CGFloat = 31
     /// The Workshop page's filter row sits at this same y.
     static let chipRowTopFull: CGFloat = topBarHeight + DesignTokens.EditDesk.Spacing.filterRowInset
     static let chipRowSwitchProgress: Double = 1.5
@@ -551,7 +551,7 @@ enum StageGeometry {
         case .focusRow:
             // A 176pt card and an 18pt gap per slot.
             ShelfMetrics(
-                pitch: 194, tiltDegrees: 0, depthStep: 0, dimStep: 0.3, maxDim: 0.3,
+                pitch: 229, tiltDegrees: 0, depthStep: 0, dimStep: 0.3, maxDim: 0.3,
                 anchorX: 0.5, hoverLift: -8, hoverDepth: 0, hoverTiltDegrees: 0
             )
         case .facingIn:

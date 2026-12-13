@@ -48,7 +48,7 @@ struct SavedLibraryModelTests {
     }
 
     @Test("Leaving Size or ending browsing stops subsequent probes and rejects the cancelled result")
-    func sizeProbeCancellationDoesNotUpdateRows() async {
+    func sizeProbeCancellationDoesNotUpdateRows() async throws {
         @MainActor final class Probe {
             var labels: [String] = []
             var continuation: CheckedContinuation<LibraryMetadata?, Never>?
@@ -66,7 +66,10 @@ struct SavedLibraryModelTests {
         let probe = Probe()
         var input = inputs([bookmark("First"), bookmark("Second")])
         input.probeMetadata = { await probe.read($0) }
-        let model = SavedLibraryModel(inputs: input)
+        let suite = "SavedLibraryModelTests.sizeProbe.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = SavedLibraryModel(inputs: input, defaults: defaults)
         model.beginBrowsing()
         model.sort = .size
         let firstDeadline = ContinuousClock.now + .seconds(3)
@@ -93,6 +96,22 @@ struct SavedLibraryModelTests {
         model.refresh()
         try? await Task.sleep(for: .milliseconds(30))
         #expect(probe.labels.count == 2, "refreshing a hidden library restarted file probes")
+    }
+
+    @Test("The library order survives a new model and follows a write to its key", .timeLimit(.minutes(1)))
+    func libraryOrderPersists() async throws {
+        let suite = "SavedLibraryModelTests.order.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let settings = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = SavedLibraryModel(inputs: inputs(), defaults: defaults)
+        #expect(model.sort == .recentlyUsed, "control: an empty store starts on Recently Used")
+        model.sort = .name
+        #expect(SavedLibraryModel(inputs: inputs(), defaults: defaults).sort == .name, "a new model forgot the order")
+
+        settings.set(SavedLibraryModel.Sort.size.rawValue, forKey: EditDeskPreferences.libraryOrder)
+        await settle { model.sort == .size }
+        #expect(model.sort == .size, "a live model missed the order written from Settings")
     }
 
 

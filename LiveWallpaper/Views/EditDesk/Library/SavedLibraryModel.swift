@@ -6,7 +6,7 @@ import Observation
 
 @MainActor @Observable
 final class SavedLibraryModel {
-    enum Sort: CaseIterable {
+    enum Sort: String, CaseIterable {
         case recentlyUsed, dateAdded, name, type, size
     }
 
@@ -167,9 +167,10 @@ final class SavedLibraryModel {
         }
     }
 
-    var sort: Sort = .recentlyUsed {
+    var sort: Sort {
         didSet {
             guard sort != oldValue else { return }
+            defaults.set(sort.rawValue, forKey: EditDeskPreferences.libraryOrder)
             restartSizeMetadataProbe()
         }
     }
@@ -219,6 +220,7 @@ final class SavedLibraryModel {
     @ObservationIgnored private var searchTagSources: [LibraryItem.ID: SearchTagSource] = [:]
     #endif
     @ObservationIgnored private let inputs: Inputs
+    @ObservationIgnored private let defaults: UserDefaults
     /// Each row's source when it was last probed and whether it was found; nothing is resolved in `refresh()`.
     @ObservationIgnored private var probedSources: [LibraryItem.ID: (source: LibraryItem.Source, available: Bool)] = [:]
     /// Rows with a probe running and the round of the newest one; only that round records a result.
@@ -230,9 +232,19 @@ final class SavedLibraryModel {
     @ObservationIgnored private var subscriptions: Set<AnyCancellable> = []
     @ObservationIgnored private var sizeMetadataTask: Task<Void, Never>?
 
-    init(inputs: Inputs) {
+    init(inputs: Inputs, defaults: UserDefaults = .appScoped()) {
         self.inputs = inputs
+        self.defaults = defaults
+        sort = Self.savedOrder(in: defaults)
         refresh()
+        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    sort = Self.savedOrder(in: self.defaults)
+                }
+            }
+            .store(in: &subscriptions)
         var names: [Notification.Name] = [.wallpaperConfigurationDidChange]
         #if !LITE_BUILD
         names.append(.wpeHistoryDidChange)
@@ -244,6 +256,11 @@ final class SavedLibraryModel {
                 }
                 .store(in: &subscriptions)
         }
+    }
+
+    private static func savedOrder(in defaults: UserDefaults) -> Sort {
+        defaults.string(forKey: EditDeskPreferences.libraryOrder).flatMap(Sort.init(rawValue:))
+            ?? EditDeskPreferences.libraryOrderDefault
     }
 
     convenience init(screenManager: ScreenManager) {

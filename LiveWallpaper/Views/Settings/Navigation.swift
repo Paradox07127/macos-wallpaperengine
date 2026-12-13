@@ -493,14 +493,14 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     label: "Library & Shelf",
                     anchor: .appearanceLibrary,
                     rows: [
-                        "Library tile size", "Shelf style", "Cards rendered at once", "Autoplay preview on hover",
-                        "Status capsule shows", "Home opens as",
+                        "Library tile size", "Shelf style", "Wallpaper order", "Autoplay preview on hover",
+                        "Home opens as",
                     ],
                     keywords: [
                         "tile size", "library",
-                        "shelf style", "facing in", "crate", "folders", "fan", "focus row", "cards rendered",
-                        "shelf capacity", "autoplay preview", "hover", "status capsule", "system health", "home default",
-                        "架子样式", "两侧朝中", "木箱", "文件夹", "扇形", "焦点横排", "状态胶囊", "主界面默认态",
+                        "shelf style", "facing in", "crate", "folders", "fan", "focus row", "wallpaper order",
+                        "sort", "autoplay preview", "hover", "home default",
+                        "架子样式", "两侧朝中", "木箱", "文件夹", "扇形", "焦点横排", "主界面默认态",
                         "兩側朝中", "資料夾", "焦點橫排", "内向き", "クレート", "フォルダ", "フォーカス",
                         "hacia dentro", "cajón", "carpetas", "abanico", "fila con foco",
                     ] + ["Facing In", "Crate", "Folders", "Fan", "Focus Row"].flatMap(\.localizedInEveryLanguage)

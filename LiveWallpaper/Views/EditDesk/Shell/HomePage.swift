@@ -82,10 +82,6 @@ struct HomePage: View {
     @State private var itemNameDraft = ""
     @AppStorage(EditDeskPreferences.shelfStyle, store: .appScoped())
     private var shelfStyleRaw = EditDeskPreferences.shelfStyleDefault.rawValue
-    @AppStorage(EditDeskPreferences.shelfCapacity, store: .appScoped())
-    private var shelfCapacity = EditDeskPreferences.shelfCapacityDefault
-    @AppStorage(EditDeskPreferences.statusCapsuleContent, store: .appScoped())
-    private var statusCapsuleRaw = EditDeskPreferences.statusCapsuleContentDefault.rawValue
     @AppStorage(EditDeskPreferences.homeDefaultState, store: .appScoped())
     private var homeDefaultRaw = EditDeskPreferences.homeDefaultStateDefault.rawValue
     @AppStorage(EditDeskPreferences.homeRipples, store: .appScoped())
@@ -176,7 +172,6 @@ struct HomePage: View {
                 // The rename path: a display's drawn name comes out of these rows. Watched on the
                 // whole library rather than the filtered rows, which also change on every keystroke.
                 .onChange(of: page.library?.items) { page.refreshAllStates() }
-                .onChange(of: page.shelfCapacity) { page.syncShelf() }
                 .onChange(of: page.stage.visibleShelfRange) { page.loadShelfThumbnails() }
                 .onChange(of: page.stage.visibleGridRange) { page.loadShelfThumbnails() }
         }
@@ -247,7 +242,7 @@ struct HomePage: View {
         func body(content: Content) -> some View {
             content
                 .onChange(of: page.stage.snappedIndex) {
-                    clearSearchAtOverview()
+                    clearFiltersOffLibrary()
                     page.syncBrowsing()
                 }
                 .onChange(of: page.presentedItemID) { page.syncBrowsing() }
@@ -255,17 +250,17 @@ struct HomePage: View {
                 .onDisappear { page.library?.endBrowsing() }
                 // Initial too: the model outlives this view, so a query can arrive with a mount on the overview.
                 .onChange(of: page.router.page, initial: true) {
-                    clearSearchAtOverview()
+                    clearFiltersOffLibrary()
                 }
                 // Initial too: rows added while another page showed have no tags read for the kept query.
                 .onChange(of: page.library?.query, initial: true) { Task { await page.library?.loadSearchTags() } }
         }
 
-        private func clearSearchAtOverview() {
-            // The shelf now has its own visible search control; retain its active query.
-            if page.router.page == .home, page.stage.snappedIndex == 0 {
-                page.library?.query = ""
-            }
+        private func clearFiltersOffLibrary() {
+            guard page.router.page == .home, page.stage.snappedIndex < 2 else { return }
+            page.library?.query = ""
+            page.library?.filter = SavedLibraryModel.Filter()
+            page.isLibraryFilterPanelExpanded = false
         }
     }
 
@@ -902,7 +897,6 @@ struct HomePage: View {
 
     private var statusCapsule: StatusCapsule {
         StatusCapsule(
-            content: StatusCapsuleContent(rawValue: statusCapsuleRaw) ?? EditDeskPreferences.statusCapsuleContentDefault,
             footerLabels: StatusCapsuleModel.footerLabels(
                 configured: screenManager.screens.filter { screenManager.getConfiguration(for: $0) != nil }.count,
                 wallpapersEnabled: screenManager.wallpapersGloballyEnabled,
@@ -924,19 +918,20 @@ struct HomePage: View {
 
     private var chipsRow: some View {
         VStack(alignment: .leading, spacing: DesignTokens.EditDesk.Spacing.s12) {
-            LibraryChipsRow(
-                sources: SavedLibraryModel.Filter.Source.displayed(in: featureCatalog),
-                filter: Binding(get: { library?.filter ?? .init() }, set: { library?.filter = $0 }),
-                isFilterPanelExpanded: $isLibraryFilterPanelExpanded,
-                searchText: queryBinding,
-                searchPrompt: featureCatalog.isEnabled(.wpeImport) ? "Search by name or tag" : "Search by name",
-                searchShortPrompt: "Search",
-                stage: stage,
-                sort: Binding(get: { library?.sort ?? .recentlyUsed }, set: { library?.sort = $0 }),
-                onImport: promptLibraryImport,
-                keepsImportOnShelf: library?.items.isEmpty == true,
-                showsAerialsControls: showsAerialsControls
-            )
+            LibraryOnlyControl(stage: stage) {
+                LibraryChipsRow(
+                    sources: SavedLibraryModel.Filter.Source.displayed(in: featureCatalog),
+                    filter: Binding(get: { library?.filter ?? .init() }, set: { library?.filter = $0 }),
+                    isFilterPanelExpanded: $isLibraryFilterPanelExpanded,
+                    searchText: queryBinding,
+                    searchPrompt: featureCatalog.isEnabled(.wpeImport) ? "Search by name or tag" : "Search by name",
+                    searchShortPrompt: "Search",
+                    stage: stage,
+                    sort: Binding(get: { library?.sort ?? .recentlyUsed }, set: { library?.sort = $0 }),
+                    onImport: promptLibraryImport,
+                    showsAerialsControls: showsAerialsControls
+                )
+            }
             shelfEmptyHint
         }
     }
@@ -1820,7 +1815,6 @@ struct HomePage: View {
         WPEPropertyLabelTranslator.wallpaperNames.retainPersisted(Set(library.items.map(\.title)))
         WPEPropertyLabelTranslator.wallpaperNames.enqueue(labels: visible.map(\.title), persist: true)
         #endif
-        stage.shelfRenderBudget = shelfCapacity
         // The whole library goes on the shelf; the stage builds layers for the slice it draws and
         // reports it back so only those previews get decoded.
         var kindNames: [LibraryItem.Kind: String] = [:]

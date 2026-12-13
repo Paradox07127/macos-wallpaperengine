@@ -38,6 +38,26 @@ struct EditDeskLibraryStateTests {
         }
     }
 
+    @Test("Folding the library back to the shelf clears its filters and search", .timeLimit(.minutes(1)))
+    func shelfShowsTheWholeLibrary() async throws {
+        let rows = ["Alpha", "Beta"].map { WallpaperBookmark(label: $0, content: .html(source: .inline($0), config: .default)) }
+        var inputs = SavedLibraryModel.Inputs()
+        inputs.bookmarks = { rows }
+
+        try await withHome(inputs) { window, router, library in
+            let opened = await Self.settle(window) { Self.stage(in: window)?.snappedIndex == 2 }
+            try #require(opened, "control: the library never opened")
+            library.filter.bookmarksOnly = true
+            library.query = "Alpha"
+            Self.stage(in: window)?.setProgress(1, animated: false)
+            let folded = await Self.settle(window) { router.page == .home && Self.stage(in: window)?.snappedIndex == 1 }
+            try #require(folded, "the stage never folded back to the shelf")
+
+            let cleared = await Self.settle(window) { library.filter == SavedLibraryModel.Filter() && library.query.isEmpty }
+            #expect(cleared, Comment(rawValue: "the shelf kept \(library.filter.activeCount) filters and the search “\(library.query)”"))
+            #expect(Self.stage(in: window)?.shelfItems.count == rows.count, "the shelf does not list the whole library")
+        }
+    }
 
     private func withHome(
         _ inputs: SavedLibraryModel.Inputs, _ body: @MainActor (NSWindow, EditDeskRouter, SavedLibraryModel) async throws -> Void

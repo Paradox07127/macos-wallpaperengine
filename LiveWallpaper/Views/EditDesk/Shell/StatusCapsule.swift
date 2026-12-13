@@ -183,7 +183,6 @@ enum StatusCapsuleModel {
 }
 
 struct StatusCapsule: View {
-    let content: StatusCapsuleContent
     let footerLabels: [StatusCapsuleFooterLabel]
     /// Read whenever the `SystemMonitor` readings redraw the capsule; the source is not observable.
     let memoryPressure: () -> SystemMemoryPressureLevel
@@ -244,43 +243,35 @@ struct StatusCapsule: View {
             }
     }
 
-    @ViewBuilder
     private var contentView: some View {
-        switch content {
-        case .hidden:
-            EmptyView()
-        case .wallpapersOnly:
-            wallpapersOnlyPanel
-        case .systemHealth:
-            // The capsule keeps its slot in the top bar and the panel hangs off it as an overlay:
-            // swapping them in place shoves the search field and pushes the panel off a small window.
-            collapsedCapsule
-                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { capsuleFrame = $0 })
-                .overlay(alignment: .topTrailing) {
-                    if isExpanded {
-                        expandedPanel
-                            .fixedSize()
-                            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { panelFrame = $0 })
-                            // Focused so Escape reaches it at all: a click does not move macOS
-                            // keyboard focus, and `onKeyPress` only fires for the focused subtree.
-                            .focusable()
-                            .focusEffectDisabled()
-                            .focused($panelFocused)
-                            .onKeyPress(.escape) {
-                                collapse()
-                                return .handled
-                            }
-                            .onAppear { panelFocused = true }
-                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
-                    }
+        // The capsule keeps its slot in the top bar and the panel hangs off it as an overlay:
+        // swapping them in place shoves the search field and pushes the panel off a small window.
+        collapsedCapsule
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { capsuleFrame = $0 })
+            .overlay(alignment: .topTrailing) {
+                if isExpanded {
+                    expandedPanel
+                        .fixedSize()
+                        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { panelFrame = $0 })
+                        // Focused so Escape reaches it at all: a click does not move macOS
+                        // keyboard focus, and `onKeyPress` only fires for the focused subtree.
+                        .focusable()
+                        .focusEffectDisabled()
+                        .focused($panelFocused)
+                        .onKeyPress(.escape) {
+                            collapse()
+                            return .handled
+                        }
+                        .onAppear { panelFocused = true }
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
                 }
-                .background(StatusPanelDismissMonitor(
-                    isExpanded: isExpanded,
-                    panelFrame: panelFrame,
-                    capsuleFrame: capsuleFrame,
-                    dismiss: { collapse() }
-                ))
-        }
+            }
+            .background(StatusPanelDismissMonitor(
+                isExpanded: isExpanded,
+                panelFrame: panelFrame,
+                capsuleFrame: capsuleFrame,
+                dismiss: { collapse() }
+            ))
     }
 
     private var expansionAnimation: Animation {
@@ -290,20 +281,6 @@ struct StatusCapsule: View {
     private func collapse() {
         guard isExpanded else { return }
         withAnimation(expansionAnimation) { isExpanded = false }
-    }
-
-    private var wallpapersOnlyPanel: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.EditDesk.Spacing.s8) {
-            headlineRow(showsChevron: false)
-            footerRow
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, DesignTokens.EditDesk.Spacing.s8)
-        .background(
-            RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.statusExpanded, style: .continuous)
-                .fill(DesignTokens.EditDesk.Colors.panel)
-        )
-        .help(noteText)
     }
 
     private var collapsedCapsule: some View {
@@ -335,7 +312,7 @@ struct StatusCapsule: View {
             // The panel covers the trigger, so its own headline carries the way back: the chevron
             // is the only affordance still on screen once the dials are up.
             Button(action: collapse) {
-                headlineRow(showsChevron: true)
+                headlineRow
             }
             .buttonStyle(.plain)
             HStack(alignment: .top, spacing: DesignTokens.EditDesk.Spacing.s8) {
@@ -376,7 +353,7 @@ struct StatusCapsule: View {
             .shadow(color: StatusCapsuleModel.dotColor(for: health).opacity(0.8), radius: 3)
     }
 
-    private func headlineRow(showsChevron: Bool) -> some View {
+    private var headlineRow: some View {
         HStack(spacing: DesignTokens.EditDesk.Spacing.s8) {
             statusDot
             Text(LocalizedStringKey(StatusCapsuleModel.headlineKey(for: health)))
@@ -384,12 +361,10 @@ struct StatusCapsule: View {
                 .foregroundStyle(DesignTokens.Colors.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            if showsChevron {
-                Spacer(minLength: DesignTokens.EditDesk.Spacing.s8)
-                Text(verbatim: "︿")
-                    .font(DesignTokens.EditDesk.Typography.metaMono)
-                    .foregroundStyle(DesignTokens.Colors.textPrimary)
-            }
+            Spacer(minLength: DesignTokens.EditDesk.Spacing.s8)
+            Text(verbatim: "︿")
+                .font(DesignTokens.EditDesk.Typography.metaMono)
+                .foregroundStyle(DesignTokens.Colors.textPrimary)
         }
     }
 
