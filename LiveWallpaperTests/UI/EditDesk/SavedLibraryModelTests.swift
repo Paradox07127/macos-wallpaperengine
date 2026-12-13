@@ -280,32 +280,55 @@ struct SavedLibraryModelTests {
         #expect(variant?.source == .bookmark(saved))
     }
 
-    @Test("Sources combine: the rows listed are exactly those from the sources left on")
-    func sourcesCombine() {
+    @Test("With no source lit every row is listed and no filter is counted")
+    func noLitSourceListsEveryRow() {
         let entry = WPEHistoryEntry(origin: origin("123"), importedAt: .distantPast)
         var source = inputs([bookmark("Local")], aerials: [aerial()])
         source.history = { [entry] }
         let model = SavedLibraryModel(inputs: source)
-        #expect(model.visibleItems.count == 3, "control: every source is on by default")
-        model.filter.sources = [.steam, .aerials]
-        #expect(Set(model.visibleItems.map(\.id)) == ["workshop:123", "aerial:/sky.mov"])
-        model.filter.sources = [.local, .aerials]
-        #expect(Set(model.visibleItems.map(\.title)) == ["Local", "sky"])
-        #expect(model.filter.activeCount == 1, "the sources count as one condition however many are off")
+        #expect(model.filter.sources.isEmpty, "a source chip starts lit")
+        #expect(model.visibleItems.count == 3, "rows were hidden with no source lit")
+        #expect(model.filter.activeCount == 0)
     }
 
-    @Test("Turning off Local leaves only Aerials where Workshop is not shown, but not where it is")
+    @Test("Lighting Steam lists only the Steam rows")
+    func lightingSteamListsOnlySteamRows() {
+        let entry = WPEHistoryEntry(origin: origin("123"), importedAt: .distantPast)
+        var source = inputs([bookmark("Local")], aerials: [aerial()])
+        source.history = { [entry] }
+        let model = SavedLibraryModel(inputs: source)
+        model.filter.sources = [.steam]
+        #expect(model.visibleItems.map(\.id) == ["workshop:123"], "lighting Steam hid the Steam rows or kept others")
+        #expect(model.filter.activeCount == 1)
+    }
+
+    @Test("Lit sources combine: the rows listed are exactly those from the sources lit")
+    func litSourcesCombine() {
+        let entry = WPEHistoryEntry(origin: origin("123"), importedAt: .distantPast)
+        var source = inputs([bookmark("Local")], aerials: [aerial()])
+        source.history = { [entry] }
+        let model = SavedLibraryModel(inputs: source)
+        model.filter.sources = [.steam, .local]
+        #expect(!model.visibleItems.contains { $0.kind == .aerial })
+        #expect(model.visibleItems.count == 2 && model.visibleItems.contains { $0.id == "workshop:123" })
+        model.filter.sources = [.steam, .aerials]
+        #expect(Set(model.visibleItems.map(\.id)) == ["workshop:123", "aerial:/sky.mov"])
+        #expect(model.filter.activeCount == 1, "the sources count as one condition however many are lit")
+    }
+
+    @Test("Lighting only Aerials leaves only Aerials; a lit Steam counts only where it is shown")
     func onlyAerialsAmongDisplayedSources() {
         var filter = SavedLibraryModel.Filter()
-        filter.sources.formSymmetricDifference([.local])
+        #expect(!filter.leavesOnlyAerials(in: FeatureCatalog(capabilities: .pro)), "nothing lit lists every source")
+        filter.sources = [.steam, .aerials]
         #expect(filter.leavesOnlyAerials(in: FeatureCatalog(capabilities: .lite)),
                 "the hidden Workshop source keeps the Aerials connection card from showing in Lite")
-        #expect(!filter.leavesOnlyAerials(in: FeatureCatalog(capabilities: .pro)), "Workshop is still on where it is shown")
-        filter.sources.formSymmetricDifference([.steam])
+        #expect(!filter.leavesOnlyAerials(in: FeatureCatalog(capabilities: .pro)), "Workshop is lit where it is shown")
+        filter.sources = [.aerials]
         #expect(filter.leavesOnlyAerials(in: FeatureCatalog(capabilities: .pro)))
     }
 
-    @Test("Narrowing the storage kinds keeps only the installed Workshop rows stored that way")
+    @Test("Lighting storage kinds keeps only the installed Workshop rows stored those ways")
     func storageFilterKeepsOnlyMatchingWorkshopRows() {
         let managed = WPEHistoryEntry(origin: origin("1", location: .cache), importedAt: .distantPast)
         let linked = WPEHistoryEntry(origin: origin("2", location: .sourceFolder), importedAt: .distantPast)
@@ -313,11 +336,14 @@ struct SavedLibraryModelTests {
         var source = inputs([bookmark("Local")], aerials: [aerial()])
         source.history = { [managed, linked, unsupported] }
         let model = SavedLibraryModel(inputs: source)
-        #expect(model.visibleItems.count == 5, "control: both storage kinds are on by default")
+        #expect(model.filter.storage.isEmpty, "a storage chip starts lit")
+        #expect(model.visibleItems.count == 5, "rows were hidden with no storage kind lit")
+        #expect(model.filter.activeCount == 0)
         model.filter.storage = [.managed]
-        #expect(model.visibleItems.map(\.id) == ["workshop:1"], "rows with no storage kind stayed under a narrowed storage filter")
-        model.filter.storage = []
-        #expect(model.visibleItems.isEmpty)
+        #expect(model.visibleItems.map(\.id) == ["workshop:1"], "rows with no storage kind stayed under a lit storage filter")
+        #expect(model.filter.activeCount == 1)
+        model.filter.storage = Set(InstalledStorageKind.allCases)
+        #expect(Set(model.visibleItems.map(\.id)) == ["workshop:1", "workshop:2"], "lit storage kinds did not combine")
     }
 
     @Test("A Workshop video row probes its current import, not a saved video from another copy of it")

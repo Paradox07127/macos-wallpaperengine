@@ -325,7 +325,7 @@ struct HomePage: View {
             content
                 .onChange(of: page.router.libraryTarget) { _, target in
                     if target != nil {
-                        page.library?.filter.sources = Set(SavedLibraryModel.Filter.Source.allCases)
+                        page.library?.filter.sources = []
                         page.library?.filter.bookmarksOnly = false
                         page.library?.filter.recentOnly = false
                     }

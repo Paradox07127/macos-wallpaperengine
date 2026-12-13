@@ -22,19 +22,19 @@ final class SavedLibraryModel {
             }
         }
 
-        var sources = Set(Source.allCases)
+        var sources: Set<Source> = []
         var bookmarksOnly = false
         var recentOnly = false
         #if !LITE_BUILD
         var needsUpdate = false
         var cantRun = false
-        var storage = Set(InstalledStorageKind.allCases)
+        var storage: Set<InstalledStorageKind> = []
         #endif
 
         var activeCount: Int {
-            var changed = [sources != Set(Source.allCases), bookmarksOnly, recentOnly]
+            var changed = [!sources.isEmpty, bookmarksOnly, recentOnly]
             #if !LITE_BUILD
-            changed += [needsUpdate, cantRun, storage != Set(InstalledStorageKind.allCases)]
+            changed += [needsUpdate, cantRun, !storage.isEmpty]
             #endif
             return changed.filter(\.self).count
         }
@@ -423,11 +423,12 @@ final class SavedLibraryModel {
         #else
         let source: Filter.Source = item.isSteam ? .steam : .local
         #endif
-        guard filter.sources.contains(source), !filter.bookmarksOnly || bookmarkedIDs.contains(item.id) else { return false }
+        guard filter.sources.isEmpty || filter.sources.contains(source),
+              !filter.bookmarksOnly || bookmarkedIDs.contains(item.id) else { return false }
         #if !LITE_BUILD
         if filter.needsUpdate, !needsUpdate(item) { return false }
         if filter.cantRun, !Self.cannotRun(item) { return false }
-        if filter.storage != Set(InstalledStorageKind.allCases) {
+        if !filter.storage.isEmpty {
             guard case let .workshop(entry) = item.source, entry.origin.resourceLocation != .unsupported else { return false }
             return filter.storage.contains { $0.matches(entry) }
         }
