@@ -4030,60 +4030,60 @@
         }
       }
     },
-    "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears them. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer switches the particle effect on or off; open it for its options." : {
+    "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears them. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer is the last row in Layers: its switch turns the particle effect on or off, and selecting the row opens its options." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Ebenen“ listet die Überlagerungen dieses Monitors auf; wählen Sie eine aus, um sie zu bearbeiten, und „Alle entfernen“ unten in der Liste löscht sie. Die Augentaste blendet alle Überlagerungen auf diesem Monitor ein oder aus und behält ihre Anordnung. „Effektschicht“ schaltet den Partikeleffekt ein oder aus; öffnen Sie sie für ihre Optionen."
+            "value" : "„Ebenen“ listet die Überlagerungen dieses Monitors auf; wählen Sie eine aus, um sie zu bearbeiten, und „Alle entfernen“ unten in der Liste löscht sie. Die Augentaste blendet alle Überlagerungen auf diesem Monitor ein oder aus und behält ihre Anordnung. „Effektschicht“ ist die letzte Zeile in „Ebenen“: Ihr Schalter schaltet den Partikeleffekt ein oder aus, und ein Klick auf die Zeile öffnet ihre Optionen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears them. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer switches the particle effect on or off; open it for its options."
+            "value" : "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears them. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer is the last row in Layers: its switch turns the particle effect on or off, and selecting the row opens its options."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Capas muestra las superposiciones de esta pantalla; selecciona una para editarla, y Eliminar todo, al final de la lista, las borra. El botón del ojo oculta o muestra todas las superposiciones de esta pantalla y conserva su disposición. Capa de efectos activa o desactiva el efecto de partículas; ábrela para ver sus opciones."
+            "value" : "Capas muestra las superposiciones de esta pantalla; selecciona una para editarla, y Eliminar todo, al final de la lista, las borra. El botón del ojo oculta o muestra todas las superposiciones de esta pantalla y conserva su disposición. Capa de efectos es la última fila de Capas: su interruptor activa o desactiva el efecto de partículas, y al seleccionar la fila se abren sus opciones."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Calques liste les superpositions de ce moniteur ; sélectionnez-en une pour la modifier, et Supprimer tout, en bas de la liste, les efface. Le bouton en forme d’œil masque ou affiche toutes les superpositions de ce moniteur et conserve leur disposition. Couche d’effet active ou désactive l’effet de particules ; ouvrez-la pour accéder à ses options."
+            "value" : "Calques liste les superpositions de ce moniteur ; sélectionnez-en une pour la modifier, et Supprimer tout, en bas de la liste, les efface. Le bouton en forme d’œil masque ou affiche toutes les superpositions de ce moniteur et conserve leur disposition. Couche d’effet est la dernière ligne de Calques : son commutateur active ou désactive l’effet de particules, et sélectionner la ligne ouvre ses options."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「レイヤー」にはこのディスプレイのオーバーレイが一覧表示されます。選択すると編集でき、リスト下部の「すべて削除」ですべて消去します。目のボタンでこのディスプレイのオーバーレイをすべて表示・非表示にでき、配置は保持されます。「エフェクトレイヤー」はパーティクルエフェクトのオン／オフを切り替え、開くとオプションを表示します。"
+            "value" : "「レイヤー」にはこのディスプレイのオーバーレイが一覧表示されます。選択すると編集でき、リスト下部の「すべて削除」ですべて消去します。目のボタンでこのディスプレイのオーバーレイをすべて表示・非表示にでき、配置は保持されます。「エフェクトレイヤー」は「レイヤー」の最後の行です。スイッチでパーティクルエフェクトのオン／オフを切り替え、行を選択するとオプションが開きます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "레이어에는 이 디스플레이의 오버레이가 나열됩니다. 하나를 선택하면 편집할 수 있고, 목록 아래쪽의 모두 제거를 누르면 모두 지워집니다. 눈 버튼은 이 디스플레이의 모든 오버레이를 숨기거나 표시하며 배치는 유지합니다. 효과 레이어는 파티클 효과를 켜거나 끄며, 열면 옵션을 볼 수 있습니다."
+            "value" : "레이어에는 이 디스플레이의 오버레이가 나열됩니다. 하나를 선택하면 편집할 수 있고, 목록 아래쪽의 모두 제거를 누르면 모두 지워집니다. 눈 버튼은 이 디스플레이의 모든 오버레이를 숨기거나 표시하며 배치는 유지합니다. 효과 레이어는 레이어 목록의 마지막 행입니다. 스위치로 파티클 효과를 켜거나 끄고, 행을 선택하면 옵션이 열립니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Camadas lista as sobreposições deste monitor; selecione uma para editá-la, e Remover Todos, no fim da lista, apaga todas. O botão de olho oculta ou mostra todas as sobreposições deste monitor e mantém o layout. Camada de Efeito liga ou desliga o efeito de partículas; abra-a para ver as opções."
+            "value" : "Camadas lista as sobreposições deste monitor; selecione uma para editá-la, e Remover Todos, no fim da lista, apaga todas. O botão de olho oculta ou mostra todas as sobreposições deste monitor e mantém o layout. Camada de Efeito é a última linha de Camadas: o interruptor liga ou desliga o efeito de partículas, e selecionar a linha abre as opções."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“图层”列出此显示器的叠加层；选择其中一个即可编辑，列表底部的“全部移除”会清除全部叠加层。眼睛按钮可隐藏或显示此显示器上的所有叠加层，并保留其布局。“效果层”可开启或关闭粒子效果；打开它可查看相关选项。"
+            "value" : "“图层”列出此显示器的叠加层；选择其中一个即可编辑，列表底部的“全部移除”会清除全部叠加层。眼睛按钮可隐藏或显示此显示器上的所有叠加层，并保留其布局。“效果层”是“图层”列表的最后一行：行上的开关可开启或关闭粒子效果，选择该行可打开其选项。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「圖層」列出此顯示器的疊加層；選擇其中一個即可編輯，列表底部的「全部移除」會清除所有疊加層。眼睛按鈕可隱藏或顯示此顯示器上的所有疊加層，並保留其配置。「效果層」可開啟或關閉粒子效果；開啟它可查看相關選項。"
+            "value" : "「圖層」列出此顯示器的疊加層；選擇其中一個即可編輯，列表底部的「全部移除」會清除所有疊加層。眼睛按鈕可隱藏或顯示此顯示器上的所有疊加層，並保留其配置。「效果層」是「圖層」列表的最後一列：列上的開關可開啟或關閉粒子效果，選擇該列可打開其選項。"
           }
         }
       }
@@ -86390,6 +86390,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟資料夾"
+          }
+        }
+      }
+    },
+    "Open %@ Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Einstellungen öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open %@ Settings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir ajustes de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@設定を開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 설정 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes de %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“%@”设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟「%@」設定"
           }
         }
       }
