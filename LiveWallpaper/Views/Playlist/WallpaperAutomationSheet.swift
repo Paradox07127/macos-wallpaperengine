@@ -558,7 +558,10 @@ struct WallpaperAutomationSheet: View {
             Label(Self.modeTitle(mode), systemImage: Self.modeSymbol(mode))
                 .overlay(alignment: .trailing) {
                     if mode == .single {
-                        Divider().frame(height: 14).offset(x: 15)
+                        Rectangle()
+                            .fill(DesignTokens.Colors.separator)
+                            .frame(width: 1, height: 14)
+                            .offset(x: DesignTokens.EditDesk.Spacing.s14 + DesignTokens.Spacing.xxs / 2 + 0.5)
                     }
                 }
                 .font(DesignTokens.EditDesk.Typography.navItem)
@@ -575,7 +578,7 @@ struct WallpaperAutomationSheet: View {
         switch mode {
         case .playlist: "List"
         case .schedule: "Schedule"
-        case .libraryShuffle: "Shuffle"
+        case .libraryShuffle: "Library Shuffle"
         case .single: "Single"
         }
     }

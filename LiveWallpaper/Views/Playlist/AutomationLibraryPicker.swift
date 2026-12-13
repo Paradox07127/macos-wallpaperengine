@@ -340,6 +340,13 @@ private struct AutomationPickerTile: View {
             .overlay { artwork }
             .aspectRatio(StageGeometry.cardAspectRatio, contentMode: .fit)
             .clipped()
+            .overlay {
+                LinearGradient(
+                    colors: [.clear, DesignTokens.EditDesk.Colors.gradientCardBottom],
+                    startPoint: .center, endPoint: .bottom
+                )
+                .allowsHitTesting(false)
+            }
             .overlay(alignment: .topLeading) {
                 if let badge {
                     ThumbnailBadge(badge)
@@ -353,12 +360,13 @@ private struct AutomationPickerTile: View {
                         .allowsHitTesting(false)
                 }
             }
-            .overlay(alignment: .bottom) {
-                ThumbnailTitleBand(
-                    title: item.title.translatedWallpaperName,
-                    isHovering: isHovering,
-                    titleColor: image == nil ? DesignTokens.Colors.textPrimary : DesignTokens.Colors.overlayForeground
-                ) { EmptyView() }
+            .overlay(alignment: .bottomLeading) {
+                Text(verbatim: item.title.translatedWallpaperName)
+                    .font(DesignTokens.EditDesk.Typography.cardTitle)
+                    .foregroundStyle(DesignTokens.Colors.overlayForeground)
+                    .lineLimit(1)
+                    .padding(DesignTokens.EditDesk.Spacing.s8)
+                    .allowsHitTesting(false)
             }
     }
 

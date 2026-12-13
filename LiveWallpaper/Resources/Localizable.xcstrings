@@ -641,60 +641,60 @@
         }
       }
     },
-    "A wallpaper that fails to load is retried once, then marked Skipped. In List, click its Skipped badge to include it again; in Shuffle, choose Excluded and Skipped in the bottom bar, then Enable Again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed." : {
+    "A wallpaper that fails to load is retried once, then marked Skipped. In List, click its Skipped badge to include it again; in Library Shuffle, choose Excluded and Skipped in the bottom bar, then Enable Again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Hintergrundbild, das nicht geladen werden kann, wird einmal erneut versucht und dann als „Übersprungen“ markiert. Klicken Sie in „Liste“ auf sein Abzeichen „Übersprungen“, um es wieder einzubeziehen; wählen Sie in „Zufallswiedergabe“ in der unteren Leiste „Ausgeschlossen und übersprungen“ und dann „Wieder aktivieren“. Die Automatik pausiert, während der Bildschirm gesperrt ist oder der Monitor ruht, und holt verpasste Wechsel nicht nach."
+            "value" : "Ein Hintergrundbild, das nicht geladen werden kann, wird einmal erneut versucht und dann als „Übersprungen“ markiert. Klicken Sie in „Liste“ auf sein Abzeichen „Übersprungen“, um es wieder einzubeziehen; wählen Sie in „Mediathek-Zufallswiedergabe“ in der unteren Leiste „Ausgeschlossen und übersprungen“ und dann „Wieder aktivieren“. Die Automatik pausiert, während der Bildschirm gesperrt ist oder der Monitor ruht, und holt verpasste Wechsel nicht nach."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A wallpaper that fails to load is retried once, then marked Skipped. In List, click its Skipped badge to include it again; in Shuffle, choose Excluded and Skipped in the bottom bar, then Enable Again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed."
+            "value" : "A wallpaper that fails to load is retried once, then marked Skipped. In List, click its Skipped badge to include it again; in Library Shuffle, choose Excluded and Skipped in the bottom bar, then Enable Again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si un fondo no se carga, se reintenta una vez y luego se marca como Omitido. En Lista, haz clic en su distintivo Omitido para incluirlo de nuevo; en Aleatorio, elige Excluidos y omitidos en la barra inferior y luego Volver a activar. La automatización se pausa con la pantalla bloqueada o en reposo, y no recupera los cambios perdidos."
+            "value" : "Si un fondo no se carga, se reintenta una vez y luego se marca como Omitido. En Lista, haz clic en su distintivo Omitido para incluirlo de nuevo; en Aleatorio de toda la biblioteca, elige Excluidos y omitidos en la barra inferior y luego Volver a activar. La automatización se pausa con la pantalla bloqueada o en reposo, y no recupera los cambios perdidos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un fond d’écran qui ne se charge pas est réessayé une fois, puis marqué Ignoré. Dans Liste, cliquez sur son badge Ignoré pour l’inclure à nouveau ; dans Lecture aléatoire, choisissez Exclus et ignorés dans la barre du bas, puis Activer à nouveau. L’automatisation se met en pause lorsque l’écran est verrouillé ou que le moniteur est en veille, et ne rattrape pas les changements manqués."
+            "value" : "Un fond d’écran qui ne se charge pas est réessayé une fois, puis marqué Ignoré. Dans Liste, cliquez sur son badge Ignoré pour l’inclure à nouveau ; dans Lecture aléatoire de la bibliothèque, choisissez Exclus et ignorés dans la barre du bas, puis Activer à nouveau. L’automatisation se met en pause lorsque l’écran est verrouillé ou que le moniteur est en veille, et ne rattrape pas les changements manqués."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "読み込みに失敗した壁紙は 1 回再試行され、再び失敗すると「スキップ済み」になります。「リスト」では「スキップ済み」バッジをクリックすると再び対象に含めます。「シャッフル」では下部のバーで「除外とスキップ」を選び、「再び有効にする」を選びます。Mac のロック中やディスプレイのスリープ中は自動切り替えが一時停止し、見逃した切り替えは再生しません。"
+            "value" : "読み込みに失敗した壁紙は 1 回再試行され、再び失敗すると「スキップ済み」になります。「リスト」では「スキップ済み」バッジをクリックすると再び対象に含めます。「ライブラリ全体をランダム再生」では下部のバーで「除外とスキップ」を選び、「再び有効にする」を選びます。Mac のロック中やディスプレイのスリープ中は自動切り替えが一時停止し、見逃した切り替えは再生しません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "불러오지 못한 배경화면은 한 번 다시 시도한 후 건너뜀으로 표시됩니다. 목록에서는 건너뜀 배지를 클릭하면 다시 포함되고, 임의 재생에서는 아래쪽 막대에서 제외 및 건너뜀을 선택한 다음 다시 활성화를 선택하세요. 화면이 잠기거나 디스플레이가 잠자기 상태일 때 자동화는 일시 중지되며, 놓친 변경 사항을 다시 재생하지 않습니다."
+            "value" : "불러오지 못한 배경화면은 한 번 다시 시도한 후 건너뜀으로 표시됩니다. 목록에서는 건너뜀 배지를 클릭하면 다시 포함되고, 라이브러리 임의 재생에서는 아래쪽 막대에서 제외 및 건너뜀을 선택한 다음 다시 활성화를 선택하세요. 화면이 잠기거나 디스플레이가 잠자기 상태일 때 자동화는 일시 중지되며, 놓친 변경 사항을 다시 재생하지 않습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um papel de parede que não carrega é tentado novamente uma vez e depois marcado como Ignorado. Em Lista, clique no selo Ignorado para incluí-lo de novo; em Reprodução aleatória, escolha Excluídos e ignorados na barra inferior e depois Ativar novamente. A automação pausa enquanto a tela está bloqueada ou o monitor está em repouso e não recupera as trocas perdidas."
+            "value" : "Um papel de parede que não carrega é tentado novamente uma vez e depois marcado como Ignorado. Em Lista, clique no selo Ignorado para incluí-lo de novo; em Reprodução aleatória da biblioteca, escolha Excluídos e ignorados na barra inferior e depois Ativar novamente. A automação pausa enquanto a tela está bloqueada ou o monitor está em repouso e não recupera as trocas perdidas."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "壁纸加载失败时会重试一次，再次失败后标记为“已跳过”。在“列表”中，点按其“已跳过”标记可将其重新纳入；在“随机播放”中，从底部控制条选择“不播放与已跳过”，再选择“重新启用”。锁屏或显示器睡眠期间，自动切换会暂停，且不会补播错过的切换。"
+            "value" : "壁纸加载失败时会重试一次，再次失败后标记为“已跳过”。在“列表”中，点按其“已跳过”标记可将其重新纳入；在“壁纸库随机”中，从底部控制条选择“不播放与已跳过”，再选择“重新启用”。锁屏或显示器睡眠期间，自动切换会暂停，且不会补播错过的切换。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "桌布載入失敗時會重試一次，再次失敗後標記為「已略過」。在「列表」中，按一下其「已略過」標記可將其重新納入；在「隨機播放」中，從底部控制列選擇「不播放與已略過」，再選擇「重新啟用」。鎖定螢幕或顯示器睡眠期間，自動切換會暫停，且不會補播錯過的切換。"
+            "value" : "桌布載入失敗時會重試一次，再次失敗後標記為「已略過」。在「列表」中，按一下其「已略過」標記可將其重新納入；在「桌布庫隨機」中，從底部控制列選擇「不播放與已略過」，再選擇「重新啟用」。鎖定螢幕或顯示器睡眠期間，自動切換會暫停，且不會補播錯過的切換。"
           }
         }
       }
@@ -4097,60 +4097,60 @@
         }
       }
     },
-    "In List, drag records to reorder them, click the + card to add more, and choose Preview on This Display from a record's menu to try one; the bar at the bottom sets the interval, Align to Clock, Auto-Advance, Loop and Shuffle. In Schedule, select a slot to choose its wallpaper and hours, drag the ends of its arc, or double-click an empty hour to add a slot; Unscheduled Hours covers the rest of the day. In Shuffle, click the deck to draw the next wallpaper; excluded wallpapers are never drawn." : {
+    "In List, drag records to reorder them, click the + card to add more, and choose Preview on This Display from a record's menu to try one; the bar at the bottom sets the interval, Align to Clock, Auto-Advance, Loop and Shuffle. In Schedule, select a slot to choose its wallpaper and hours, drag the ends of its arc, or double-click an empty hour to add a slot; Unscheduled Hours covers the rest of the day. In Library Shuffle, click the deck to draw the next wallpaper; excluded wallpapers are never drawn." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In „Liste“ ziehen Sie Platten, um sie neu zu ordnen, klicken auf die Karte „+“, um weitere hinzuzufügen, und wählen im Menü einer Platte „Vorschau auf diesem Display“, um sie auszuprobieren; die Leiste unten legt Intervall, „An Uhrzeit ausrichten“, „Automatisch weiterschalten“, „Wiederholen“ und „Zufallswiedergabe“ fest. In „Zeitplan“ wählen Sie ein Zeitfenster, um sein Hintergrundbild und seine Stunden festzulegen, ziehen die Enden seines Bogens oder doppelklicken auf eine freie Stunde, um ein Zeitfenster hinzuzufügen; „Ungeplante Stunden“ deckt den Rest des Tages ab. In „Zufallswiedergabe“ klicken Sie auf den Stapel, um das nächste Hintergrundbild zu ziehen; ausgeschlossene Hintergrundbilder werden nie gezogen."
+            "value" : "In „Liste“ ziehen Sie Platten, um sie neu zu ordnen, klicken auf die Karte „+“, um weitere hinzuzufügen, und wählen im Menü einer Platte „Vorschau auf diesem Display“, um sie auszuprobieren; die Leiste unten legt Intervall, „An Uhrzeit ausrichten“, „Automatisch weiterschalten“, „Wiederholen“ und „Zufallswiedergabe“ fest. In „Zeitplan“ wählen Sie ein Zeitfenster, um sein Hintergrundbild und seine Stunden festzulegen, ziehen die Enden seines Bogens oder doppelklicken auf eine freie Stunde, um ein Zeitfenster hinzuzufügen; „Ungeplante Stunden“ deckt den Rest des Tages ab. In „Mediathek-Zufallswiedergabe“ klicken Sie auf den Stapel, um das nächste Hintergrundbild zu ziehen; ausgeschlossene Hintergrundbilder werden nie gezogen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In List, drag records to reorder them, click the + card to add more, and choose Preview on This Display from a record's menu to try one; the bar at the bottom sets the interval, Align to Clock, Auto-Advance, Loop and Shuffle. In Schedule, select a slot to choose its wallpaper and hours, drag the ends of its arc, or double-click an empty hour to add a slot; Unscheduled Hours covers the rest of the day. In Shuffle, click the deck to draw the next wallpaper; excluded wallpapers are never drawn."
+            "value" : "In List, drag records to reorder them, click the + card to add more, and choose Preview on This Display from a record's menu to try one; the bar at the bottom sets the interval, Align to Clock, Auto-Advance, Loop and Shuffle. In Schedule, select a slot to choose its wallpaper and hours, drag the ends of its arc, or double-click an empty hour to add a slot; Unscheduled Hours covers the rest of the day. In Library Shuffle, click the deck to draw the next wallpaper; excluded wallpapers are never drawn."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En Lista, arrastra los discos para reordenarlos, haz clic en la tarjeta + para añadir más y elige Previsualizar en esta pantalla en el menú de un disco para probarlo; la barra inferior define el intervalo, Alinear con el reloj, Avance automático, Repetir y Aleatorio. En Programación, selecciona un tramo para elegir su fondo y horas, arrastra los extremos de su arco o haz doble clic en una hora libre para añadir un tramo; Horas sin programar cubre el resto del día. En Aleatorio, haz clic en la baraja para sacar el siguiente fondo; los fondos excluidos nunca salen."
+            "value" : "En Lista, arrastra los discos para reordenarlos, haz clic en la tarjeta + para añadir más y elige Previsualizar en esta pantalla en el menú de un disco para probarlo; la barra inferior define el intervalo, Alinear con el reloj, Avance automático, Repetir y Aleatorio. En Programación, selecciona un tramo para elegir su fondo y horas, arrastra los extremos de su arco o haz doble clic en una hora libre para añadir un tramo; Horas sin programar cubre el resto del día. En Aleatorio de toda la biblioteca, haz clic en la baraja para sacar el siguiente fondo; los fondos excluidos nunca salen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dans Liste, faites glisser les disques pour les réordonner, cliquez sur la carte + pour en ajouter et choisissez Aperçu sur cet écran dans le menu d’un disque pour l’essayer ; la barre du bas règle l’intervalle, Aligner sur l’horloge, Avance automatique, Boucle et Lecture aléatoire. Dans Programmation, sélectionnez un créneau pour choisir son fond et ses heures, faites glisser les extrémités de son arc ou double-cliquez sur une heure libre pour ajouter un créneau ; Heures non planifiées couvre le reste de la journée. Dans Lecture aléatoire, cliquez sur la pile pour tirer le fond suivant ; les fonds exclus ne sont jamais tirés."
+            "value" : "Dans Liste, faites glisser les disques pour les réordonner, cliquez sur la carte + pour en ajouter et choisissez Aperçu sur cet écran dans le menu d’un disque pour l’essayer ; la barre du bas règle l’intervalle, Aligner sur l’horloge, Avance automatique, Boucle et Lecture aléatoire. Dans Programmation, sélectionnez un créneau pour choisir son fond et ses heures, faites glisser les extrémités de son arc ou double-cliquez sur une heure libre pour ajouter un créneau ; Heures non planifiées couvre le reste de la journée. Dans Lecture aléatoire de la bibliothèque, cliquez sur la pile pour tirer le fond suivant ; les fonds exclus ne sont jamais tirés."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「リスト」では、レコードをドラッグして並べ替え、「+」カードをクリックして追加し、レコードのメニューから「このディスプレイでプレビュー」を選んで試せます。下部のバーで間隔、「時刻に合わせる」「自動再生」「ループ」「シャッフル」を設定します。「スケジュール」では、時間帯を選択して壁紙と時間を設定し、円弧の両端をドラッグするか、空いている時間をダブルクリックして時間帯を追加します。「未設定の時間帯」は 1 日の残りの時間に適用されます。「シャッフル」では山札をクリックすると次の壁紙を引きます。除外した壁紙が引かれることはありません。"
+            "value" : "「リスト」では、レコードをドラッグして並べ替え、「+」カードをクリックして追加し、レコードのメニューから「このディスプレイでプレビュー」を選んで試せます。下部のバーで間隔、「時刻に合わせる」「自動再生」「ループ」「シャッフル」を設定します。「スケジュール」では、時間帯を選択して壁紙と時間を設定し、円弧の両端をドラッグするか、空いている時間をダブルクリックして時間帯を追加します。「未設定の時間帯」は 1 日の残りの時間に適用されます。「ライブラリ全体をランダム再生」では山札をクリックすると次の壁紙を引きます。除外した壁紙が引かれることはありません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "목록에서는 레코드를 드래그하여 순서를 바꾸고, + 카드를 클릭하여 더 추가하며, 레코드 메뉴에서 이 디스플레이에서 미리보기를 선택하여 확인할 수 있습니다. 아래쪽 막대에서 간격, 정시에 맞추기, 자동 넘김, 반복 및 임의 재생을 설정합니다. 일정에서는 시간대를 선택하여 배경화면과 시간을 정하고, 호의 양 끝을 드래그하거나 빈 시간을 이중 클릭하여 시간대를 추가하세요. 예정되지 않은 시간은 하루의 나머지 시간에 적용됩니다. 임의 재생에서는 카드 더미를 클릭하여 다음 배경화면을 뽑을 수 있으며, 제외한 배경화면은 뽑히지 않습니다."
+            "value" : "목록에서는 레코드를 드래그하여 순서를 바꾸고, + 카드를 클릭하여 더 추가하며, 레코드 메뉴에서 이 디스플레이에서 미리보기를 선택하여 확인할 수 있습니다. 아래쪽 막대에서 간격, 정시에 맞추기, 자동 넘김, 반복 및 임의 재생을 설정합니다. 일정에서는 시간대를 선택하여 배경화면과 시간을 정하고, 호의 양 끝을 드래그하거나 빈 시간을 이중 클릭하여 시간대를 추가하세요. 예정되지 않은 시간은 하루의 나머지 시간에 적용됩니다. 라이브러리 임의 재생에서는 카드 더미를 클릭하여 다음 배경화면을 뽑을 수 있으며, 제외한 배경화면은 뽑히지 않습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Em Lista, arraste os discos para reordená-los, clique no cartão + para adicionar mais e escolha Prévia nesta tela no menu de um disco para testá-lo; a barra inferior define o intervalo, Alinhar ao relógio, Avanço automático, Repetir e Reprodução aleatória. Em Programação, selecione um período para escolher o papel de parede e os horários, arraste as pontas do arco ou clique duas vezes em uma hora livre para adicionar um período; Horários não agendados cobre o restante do dia. Em Reprodução aleatória, clique no baralho para tirar o próximo papel de parede; os excluídos nunca são sorteados."
+            "value" : "Em Lista, arraste os discos para reordená-los, clique no cartão + para adicionar mais e escolha Prévia nesta tela no menu de um disco para testá-lo; a barra inferior define o intervalo, Alinhar ao relógio, Avanço automático, Repetir e Reprodução aleatória. Em Programação, selecione um período para escolher o papel de parede e os horários, arraste as pontas do arco ou clique duas vezes em uma hora livre para adicionar um período; Horários não agendados cobre o restante do dia. Em Reprodução aleatória da biblioteca, clique no baralho para tirar o próximo papel de parede; os excluídos nunca são sorteados."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在“列表”中，可拖动唱片调整顺序，点按“+”卡片添加更多，并从唱片的菜单中选择“在此显示器上试播”来试播；底部的控制条可设置间隔、“对齐钟点”“自动播放”“循环”和“随机播放”。在“计划”中，选择时段可设置其壁纸和时间，拖动圆弧两端调整，或连按两下空白时段添加新时段；“未安排的时段”覆盖一天中的其余时间。在“随机播放”中，点按牌堆可抽取下一张壁纸；设为不播放的壁纸不会被抽到。"
+            "value" : "在“列表”中，可拖动唱片调整顺序，点按“+”卡片添加更多，并从唱片的菜单中选择“在此显示器上试播”来试播；底部的控制条可设置间隔、“对齐钟点”“自动播放”“循环”和“随机播放”。在“计划”中，选择时段可设置其壁纸和时间，拖动圆弧两端调整，或连按两下空白时段添加新时段；“未安排的时段”覆盖一天中的其余时间。在“壁纸库随机”中，点按牌堆可抽取下一张壁纸；设为不播放的壁纸不会被抽到。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在「列表」中，可拖移唱片調整順序，按一下「+」卡片加入更多，並從唱片的選單中選擇「在此顯示器上試播」來試播；底部的控制列可設定間隔、「對齊鐘點」「自動播放」「循環」和「隨機播放」。在「排程」中，選擇時段可設定其桌布和時間，拖移圓弧兩端調整，或按兩下空白時段加入新時段；「未排程的時段」涵蓋一天中的其餘時間。在「隨機播放」中，按一下牌堆可抽取下一張桌布；設為不播放的桌布不會被抽到。"
+            "value" : "在「列表」中，可拖移唱片調整順序，按一下「+」卡片加入更多，並從唱片的選單中選擇「在此顯示器上試播」來試播；底部的控制列可設定間隔、「對齊鐘點」「自動播放」「循環」和「隨機播放」。在「排程」中，選擇時段可設定其桌布和時間，拖移圓弧兩端調整，或按兩下空白時段加入新時段；「未排程的時段」涵蓋一天中的其餘時間。在「桌布庫隨機」中，按一下牌堆可抽取下一張桌布；設為不播放的桌布不會被抽到。"
           }
         }
       }
@@ -7019,60 +7019,60 @@
         }
       }
     },
-    "Single keeps the current wallpaper and never switches; the three modes to its right switch automatically. List plays the wallpapers you add in order or shuffled, by hand or on a timer. Schedule assigns wallpapers to hours of the day. Shuffle picks a random wallpaper from your whole library at each interval." : {
+    "Single keeps the current wallpaper and never switches; the three modes to its right switch automatically. List plays the wallpapers you add in order or shuffled, by hand or on a timer. Schedule assigns wallpapers to hours of the day. Library Shuffle picks a random wallpaper from your whole library at each interval." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Einzeln“ behält das aktuelle Hintergrundbild und wechselt nie; die drei Modi rechts daneben wechseln automatisch. „Liste“ spielt die hinzugefügten Hintergrundbilder der Reihe nach oder zufällig ab, manuell oder in Intervallen. „Zeitplan“ ordnet Hintergrundbilder den Stunden des Tages zu. „Zufallswiedergabe“ wählt in jedem Intervall ein zufälliges Hintergrundbild aus Ihrer gesamten Mediathek."
+            "value" : "„Einzeln“ behält das aktuelle Hintergrundbild und wechselt nie; die drei Modi rechts daneben wechseln automatisch. „Liste“ spielt die hinzugefügten Hintergrundbilder der Reihe nach oder zufällig ab, manuell oder in Intervallen. „Zeitplan“ ordnet Hintergrundbilder den Stunden des Tages zu. „Mediathek-Zufallswiedergabe“ wählt in jedem Intervall ein zufälliges Hintergrundbild aus Ihrer gesamten Mediathek."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Single keeps the current wallpaper and never switches; the three modes to its right switch automatically. List plays the wallpapers you add in order or shuffled, by hand or on a timer. Schedule assigns wallpapers to hours of the day. Shuffle picks a random wallpaper from your whole library at each interval."
+            "value" : "Single keeps the current wallpaper and never switches; the three modes to its right switch automatically. List plays the wallpapers you add in order or shuffled, by hand or on a timer. Schedule assigns wallpapers to hours of the day. Library Shuffle picks a random wallpaper from your whole library at each interval."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Único mantiene el fondo actual y nunca cambia; los tres modos a su derecha cambian automáticamente. Lista reproduce los fondos que añades en orden o al azar, a mano o por intervalos. Programación asigna fondos a las horas del día. Aleatorio elige un fondo al azar de toda tu biblioteca en cada intervalo."
+            "value" : "Único mantiene el fondo actual y nunca cambia; los tres modos a su derecha cambian automáticamente. Lista reproduce los fondos que añades en orden o al azar, a mano o por intervalos. Programación asigna fondos a las horas del día. Aleatorio de toda la biblioteca elige un fondo al azar de toda tu biblioteca en cada intervalo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unique conserve le fond d’écran actuel et ne change jamais ; les trois modes à sa droite changent automatiquement. Liste lit les fonds que vous ajoutez dans l’ordre ou au hasard, manuellement ou par intervalles. Programmation attribue des fonds aux heures de la journée. Lecture aléatoire choisit un fond au hasard dans toute votre bibliothèque à chaque intervalle."
+            "value" : "Unique conserve le fond d’écran actuel et ne change jamais ; les trois modes à sa droite changent automatiquement. Liste lit les fonds que vous ajoutez dans l’ordre ou au hasard, manuellement ou par intervalles. Programmation attribue des fonds aux heures de la journée. Lecture aléatoire de la bibliothèque choisit un fond au hasard dans toute votre bibliothèque à chaque intervalle."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「単一」は現在の壁紙を保ち、切り替えません。その右の 3 つのモードは自動で切り替えます。「リスト」は追加した壁紙を順番またはランダムに、手動または一定間隔で再生します。「スケジュール」は 1 日の時間帯に壁紙を割り当てます。「シャッフル」は間隔ごとにライブラリ全体から壁紙をランダムに選びます。"
+            "value" : "「単一」は現在の壁紙を保ち、切り替えません。その右の 3 つのモードは自動で切り替えます。「リスト」は追加した壁紙を順番またはランダムに、手動または一定間隔で再生します。「スケジュール」は 1 日の時間帯に壁紙を割り当てます。「ライブラリ全体をランダム再生」は間隔ごとにライブラリ全体から壁紙をランダムに選びます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "단일은 현재 배경화면을 유지하며 전환하지 않습니다. 오른쪽의 세 가지 모드는 자동으로 전환됩니다. 목록은 추가한 배경화면을 순서대로 또는 무작위로, 수동이나 일정 간격으로 재생합니다. 일정은 하루의 시간대에 배경화면을 지정합니다. 임의 재생은 간격마다 전체 라이브러리에서 배경화면을 무작위로 선택합니다."
+            "value" : "단일은 현재 배경화면을 유지하며 전환하지 않습니다. 오른쪽의 세 가지 모드는 자동으로 전환됩니다. 목록은 추가한 배경화면을 순서대로 또는 무작위로, 수동이나 일정 간격으로 재생합니다. 일정은 하루의 시간대에 배경화면을 지정합니다. 라이브러리 임의 재생은 간격마다 전체 라이브러리에서 배경화면을 무작위로 선택합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Único mantém o papel de parede atual e nunca troca; os três modos à direita trocam automaticamente. Lista reproduz os papéis de parede que você adiciona em ordem ou em ordem aleatória, manualmente ou por intervalo. Programação atribui papéis de parede às horas do dia. Reprodução aleatória escolhe um papel de parede ao acaso de toda a biblioteca a cada intervalo."
+            "value" : "Único mantém o papel de parede atual e nunca troca; os três modos à direita trocam automaticamente. Lista reproduz os papéis de parede que você adiciona em ordem ou em ordem aleatória, manualmente ou por intervalo. Programação atribui papéis de parede às horas do dia. Reprodução aleatória da biblioteca escolhe um papel de parede ao acaso de toda a biblioteca a cada intervalo."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“单张”保留当前壁纸，从不切换；其右侧的三种模式会自动切换。“列表”按顺序或随机播放你添加的壁纸，可手动或按间隔切换。“计划”为一天中的各个时段指定壁纸。“随机播放”在每个间隔从整个壁纸库中随机选择一张壁纸。"
+            "value" : "“单张”保留当前壁纸，从不切换；其右侧的三种模式会自动切换。“列表”按顺序或随机播放你添加的壁纸，可手动或按间隔切换。“计划”为一天中的各个时段指定壁纸。“壁纸库随机”在每个间隔从整个壁纸库中随机选择一张壁纸。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「單張」保留目前的桌布，從不切換；其右側的三種模式會自動切換。「列表」依順序或隨機播放你加入的桌布，可手動或依間隔切換。「排程」為一天中的各個時段指定桌布。「隨機播放」在每個間隔從整個桌布庫中隨機選擇一張桌布。"
+            "value" : "「單張」保留目前的桌布，從不切換；其右側的三種模式會自動切換。「列表」依順序或隨機播放你加入的桌布，可手動或依間隔切換。「排程」為一天中的各個時段指定桌布。「桌布庫隨機」在每個間隔從整個桌布庫中隨機選擇一張桌布。"
           }
         }
       }
@@ -60684,13 +60684,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "忘记"
+            "value" : "移除"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "忘記"
+            "value" : "移除"
           }
         }
       }
@@ -125490,13 +125490,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "换回上次的网页"
+            "value" : "恢复上一个网页"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "換回上次的網頁"
+            "value" : "回復上一個網頁"
           }
         }
       }
