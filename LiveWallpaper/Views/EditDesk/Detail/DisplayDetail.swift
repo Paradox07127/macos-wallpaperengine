@@ -38,6 +38,7 @@ struct DetailActions {
     var bookmark: DetailBookmarkTarget?
     /// nil while the wallpaper library is empty.
     var chooseFromLibrary: (() -> Void)?
+    var browseWorkshop: (() -> Void)?
     var importFile: () -> Void = {}
     var enterWebAddress: () -> Void = {}
     /// Present only while this display keeps a saved video (web page) it is not showing.
@@ -180,7 +181,8 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                 if let screen {
                                     EmptyDisplaySetup(screen: screen, chooseFile: actions.importFile,
                                                       applyWebSource: actions.applyWebSource,
-                                                      chooseFromLibrary: actions.chooseFromLibrary) {
+                                                      chooseFromLibrary: actions.chooseFromLibrary,
+                                                      browseWorkshop: actions.browseWorkshop) {
                                         displayBar(screen)
                                     }
                                     .background(previewMeasurement)

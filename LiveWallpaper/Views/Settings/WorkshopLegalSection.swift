@@ -77,16 +77,9 @@ struct WorkshopLegalSection: View {
 
                 HStack(spacing: DesignTokens.Spacing.md) {
                     ForEach(WorkshopLegalContent.references) { reference in
-                        Button {
+                        ExternalLinkButton(reference.title) {
                             NSWorkspace.shared.open(reference.url)
-                        } label: {
-                            HStack(spacing: DesignTokens.Spacing.xs) {
-                                Text(reference.title)
-                                Image(systemName: "arrow.up.right")
-                            }
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
                         .fixedSize()
                     }
                     Spacer(minLength: 0)

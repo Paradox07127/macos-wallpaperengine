@@ -91,16 +91,9 @@ struct SteamWebAPIKeyEditor: View {
     }
 
     private func link(_ title: LocalizedStringKey, _ url: URL) -> some View {
-        Button {
+        ExternalLinkButton(title) {
             NSWorkspace.shared.open(url)
-        } label: {
-            HStack(spacing: DesignTokens.Spacing.xs) {
-                Text(title)
-                Image(systemName: "arrow.up.right")
-            }
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
         .fixedSize()
     }
 }

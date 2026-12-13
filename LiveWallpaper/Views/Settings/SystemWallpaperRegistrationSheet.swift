@@ -131,14 +131,7 @@ struct SystemWallpaperRegistrationSheet: View {
                             .textSelection(.enabled)
                         Spacer(minLength: 0)
                         if copy.exists {
-                            Button { maintenance.reveal(copy.path) } label: {
-                                HStack(spacing: DesignTokens.Spacing.xs) {
-                                    Text("Show in Finder")
-                                    Image(systemName: "arrow.up.right")
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                            ExternalLinkButton("Show in Finder") { maintenance.reveal(copy.path) }
                         }
                     }
                 }

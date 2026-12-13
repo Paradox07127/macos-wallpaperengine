@@ -70,6 +70,7 @@ struct DisplayDetailHost: View {
         case schemes
         /// The wallpaper grid, choosing for this display.
         case wallpapers(for: CGDirectDisplayID)
+        case workshop
     }
 
     /// The top bar copies every kind; a layer row's menu copies its own, named as the row names it.
@@ -240,6 +241,8 @@ struct DisplayDetailHost: View {
         case let .wallpapers(displayID):
             router.libraryTarget = displayID
             router.select(.library)
+        case .workshop:
+            router.select(.workshop)
         }
     }
 
@@ -824,6 +827,10 @@ struct DisplayDetailHost: View {
             bookmark: bookmarkTarget(for: screen),
             chooseFromLibrary: library?.items.isEmpty == false ? {
                 libraryHandoff = .wallpapers(for: screen.id)
+                router.closeDetail()
+            } : nil,
+            browseWorkshop: featureCatalog.isEnabled(.wpeImport) ? {
+                libraryHandoff = .workshop
                 router.closeDetail()
             } : nil,
             importFile: { chooseFile(screen) },

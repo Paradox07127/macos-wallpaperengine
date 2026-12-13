@@ -8,6 +8,7 @@ struct EmptyDisplaySetup<Accessory: View>: View {
     let applyWebSource: (HTMLSource) -> Void
     /// nil while the wallpaper library is empty.
     var chooseFromLibrary: (() -> Void)?
+    var browseWorkshop: (() -> Void)?
     @ViewBuilder let accessory: Accessory
     @State private var showsWebSetup = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -68,6 +69,12 @@ struct EmptyDisplaySetup<Accessory: View>: View {
             Button("Open Wallpaper Library", action: chooseFromLibrary)
                 .buttonStyle(.bordered)
         }
+        #if !LITE_BUILD
+        if let browseWorkshop {
+            Button("Browse Workshop", action: browseWorkshop)
+                .buttonStyle(.bordered)
+        }
+        #endif
         Button("Web") { showsWebSetup = true }
             .buttonStyle(.bordered)
             .atlasRole("EmptyDisplayWeb")
