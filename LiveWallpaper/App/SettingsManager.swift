@@ -759,7 +759,8 @@ final class SettingsManager {
         }
 
         for key in defaults.dictionaryRepresentation().keys {
-            guard !Self.keysKeptAcrossReset.contains(where: { key.hasPrefix($0) }) else { continue }
+            let retired = key == "loomscreen.workshop.doctor.binaryPath"
+            guard retired || !Self.keysKeptAcrossReset.contains(where: { key.hasPrefix($0) }) else { continue }
             defaults.removeObject(forKey: key)
         }
 
