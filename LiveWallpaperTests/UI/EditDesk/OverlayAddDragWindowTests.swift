@@ -325,8 +325,7 @@ private struct DragWindowHost: View {
             OverlayWorkspace(
                 session: fixture.session, cover: nil, screen: fixture.screen,
                 size: CGSize(width: 1280, height: 764),
-                layersVisible: .constant(false), inspectorVisible: .constant(false),
-                inspectorWidth: .constant(372), liveInspectorWidth: .constant(nil),
+                layersVisible: .constant(false),
                 recapture: {}, swipe: { _ in }, switchEdge: .trailing, dragController: fixture.dragController
             )
             Button { fixture.closes += 1 } label: { EmptyView() }

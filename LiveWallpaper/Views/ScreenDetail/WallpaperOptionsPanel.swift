@@ -5,39 +5,53 @@ enum WallpaperOptionsPanelMode: String {
     case collapsed
     case small
     case large
+
+    static let margin = DesignTokens.EditDesk.Spacing.s12
+
+    func width(available: CGFloat) -> CGFloat {
+        switch self {
+        case .collapsed: DesignTokens.iconButtonDiameter(.large)
+        case .small: min(DesignTokens.Inspector.defaultWidth, available)
+        case .large: available / 2
+        }
+    }
 }
 
 struct WallpaperOptionsPanel<Content: View>: View {
     @Binding var mode: WallpaperOptionsPanelMode
     let bottomLimit: CGFloat?
+    var title = Text("Wallpaper Properties")
+    var showLabel = Text("Show Wallpaper Properties")
+    var hideLabel = Text("Hide Wallpaper Properties")
+    var edge: HorizontalEdge = .trailing
     @ViewBuilder let content: (CGFloat) -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { proxy in
-            let inset = DesignTokens.EditDesk.Spacing.s12
+            let inset = WallpaperOptionsPanelMode.margin
             let available = CGSize(width: max(0, proxy.size.width - 2 * inset),
                                    height: max(0, min(bottomLimit ?? proxy.size.height, proxy.size.height) - 2 * inset))
             Group {
                 switch mode {
                 case .collapsed:
                     GlassIconButton("slider.horizontal.3") { mode = .small }
-                        .help(Text("Show Wallpaper Properties"))
-                        .accessibilityLabel(Text("Show Wallpaper Properties"))
+                        .help(showLabel)
+                        .accessibilityLabel(showLabel)
                 case .small, .large:
                     panel(available: available)
                 }
             }
             .padding(inset)
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topTrailing)
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: edge == .leading ? .topLeading : .topTrailing)
         }
         .animation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure, value: mode)
     }
 
     @ViewBuilder
     private func panel(available: CGSize) -> some View {
-        let width = mode == .large ? available.width / 2 : min(DesignTokens.Inspector.defaultWidth, available.width)
+        let width = mode.width(available: available.width)
         let stack = VStack(spacing: 0) {
             header
             content(width)
@@ -55,13 +69,13 @@ struct WallpaperOptionsPanel<Content: View>: View {
 
     private var header: some View {
         HStack(spacing: DesignTokens.Spacing.sm) {
-            Text("Wallpaper Properties")
+            title
                 .font(DesignTokens.Typography.bodyEmphasized)
                 .lineLimit(1)
             Spacer(minLength: 0)
             GlassIconButton("minus", size: .regular) { mode = .collapsed }
-                .help(Text("Hide Wallpaper Properties"))
-                .accessibilityLabel(Text("Hide Wallpaper Properties"))
+                .help(hideLabel)
+                .accessibilityLabel(hideLabel)
             let enlarged = mode == .large
             GlassIconButton(enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", size: .regular) {
                 mode = enlarged ? .small : .large

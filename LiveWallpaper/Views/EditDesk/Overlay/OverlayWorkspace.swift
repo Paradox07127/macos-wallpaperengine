@@ -12,9 +12,6 @@ struct OverlayWorkspace: View {
     let screen: Screen
     let size: CGSize
     @Binding var layersVisible: Bool
-    @Binding var inspectorVisible: Bool
-    @Binding var inspectorWidth: Double
-    @Binding var liveInspectorWidth: Double?
     let recapture: () -> Void
     let swipe: (DetailSwipeStep) -> Void
     /// The side this display's canvas slides in from when another display is switched to.
@@ -29,10 +26,11 @@ struct OverlayWorkspace: View {
     @State private var boardFull = false
     @State private var addDrag: OverlayAddDragController
     @AppStorage(MonitorBoardPreviewMode.defaultsKey, store: .appScoped()) private var previewMode: MonitorBoardPreviewMode = .snapshot
+    @AppStorage("loomscreen.editDesk.overlaySettingsPanel", store: .appScoped()) private var settingsPanel = WallpaperOptionsPanelMode.small
+    @State private var settingsEdge: HorizontalEdge = .trailing
 
     init(session: OverlayEditorSession, cover: CGImage?, screen: Screen, size: CGSize,
-         layersVisible: Binding<Bool>, inspectorVisible: Binding<Bool>,
-         inspectorWidth: Binding<Double>, liveInspectorWidth: Binding<Double?>,
+         layersVisible: Binding<Bool>,
          recapture: @escaping () -> Void,
          swipe: @escaping (DetailSwipeStep) -> Void, switchEdge: HorizontalEdge,
          dragController: OverlayAddDragController = OverlayAddDragController(),
@@ -44,9 +42,6 @@ struct OverlayWorkspace: View {
         self.screen = screen
         self.size = size
         _layersVisible = layersVisible
-        _inspectorVisible = inspectorVisible
-        _inspectorWidth = inspectorWidth
-        _liveInspectorWidth = liveInspectorWidth
         self.recapture = recapture
         self.swipe = swipe
         self.switchEdge = switchEdge
@@ -59,21 +54,8 @@ struct OverlayWorkspace: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            InspectorSplit(
-                isMounted: true, isVisible: inspectorVisible,
-                animationTrigger: inspectorVisible, reduceMotion: reduceMotion,
-                storedWidth: $inspectorWidth, liveWidth: $liveInspectorWidth,
-                mainFloor: 320,
-                onClose: { inspectorVisible = false },
-                main: { editor }, inspector: { width in
-                    ObjectInspector(session: session, screen: screen, screenManager: screenManager,
-                                    placements: interaction.placements,
-                                    height: editorHeight, width: width)
-                        .overlay(alignment: .leading) { Divider() }
-                        .contentColumnBackground()
-                }
-            )
-            .frame(height: editorHeight)
+            editor
+                .frame(height: editorHeight)
             AddOverlayDrawer(session: session, boardFull: $boardFull) { libraryOpen = true }
                 .overlay(alignment: .top) { Divider() }
                 .contentColumnBackground()
@@ -96,15 +78,6 @@ struct OverlayWorkspace: View {
             } else {
                 stopWatchingLibraryEscape()
             }
-        }
-        .onChange(of: session.selection) { _, selection in
-            inspectorVisible = Self.inspectorVisible(inspectorVisible, after: .selectionChanged, selection: selection)
-        }
-        .onChange(of: session.inspectorRequest) {
-            inspectorVisible = Self.inspectorVisible(inspectorVisible, after: .requested, selection: session.selection)
-        }
-        .onChange(of: screen.id, initial: true) { _, _ in
-            inspectorVisible = Self.inspectorVisible(inspectorVisible, after: .displayChanged, selection: session.selection)
         }
         .onChange(of: previewMode) { _, _ in session.capturePreview() }
         .onChange(of: sessionKey) { addDrag.cancel() }
@@ -154,17 +127,11 @@ struct OverlayWorkspace: View {
         reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top))
     }
 
-    enum InspectorEvent {
-        case selectionChanged, requested, displayChanged
-    }
-
-    /// Only a click asks for the inspector: a drag or an add keeps it as it was, now showing the new selection.
-    static func inspectorVisible(_ visible: Bool, after event: InspectorEvent, selection: OverlaySelection?) -> Bool {
-        switch event {
-        case .selectionChanged: visible && selection != nil
-        case .requested: selection != nil
-        case .displayChanged: false
-        }
+    static func settingsPanelEdge(object: CGRect, column: CGSize, mode: WallpaperOptionsPanelMode) -> HorizontalEdge {
+        let margin = WallpaperOptionsPanelMode.margin
+        let width = mode.width(available: max(0, column.width - 2 * margin))
+        let panel = CGRect(x: column.width - margin - width, y: margin, width: width, height: max(0, column.height - 2 * margin))
+        return panel.intersects(object) ? .leading : .trailing
     }
 
     /// A tile drag belongs to one session: it ends when that session is detached or another display's replaces it.
@@ -263,6 +230,32 @@ struct OverlayWorkspace: View {
             } action: { addDrag.canvasFrame = $0 }
             // Outside the per-display identity: rebuilt mid-swipe, it would count the rest of the gesture as a second step.
             .background(DetailSwipeNavigator(enabled: true, navigate: swipe))
+            .overlay { settings }
+            .onChange(of: session.selection) { _, selection in
+                guard let selection else { return }
+                let rect = if case let .widget(id) = selection, let placement = interaction.placements.first(where: { $0.id == id }) {
+                    CGRect(origin: interaction.pixelOrigin(for: placement), size: interaction.footprint(for: placement))
+                } else {
+                    session.rect(for: selection)
+                }
+                let scale = OverlayGeometry.validScale(session.renderScale)
+                settingsEdge = Self.settingsPanelEdge(
+                    object: CGRect(x: box.minX + rect.minX * scale, y: box.minY + rect.minY * scale,
+                                   width: rect.width * scale, height: rect.height * scale),
+                    column: proxy.size, mode: settingsPanel
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var settings: some View {
+        if let title = ObjectInspector.title(for: session.selection, placements: interaction.placements) {
+            WallpaperOptionsPanel(mode: $settingsPanel, bottomLimit: nil, title: Text(verbatim: title),
+                                  showLabel: Text("Show details"), hideLabel: Text("Hide details"), edge: settingsEdge) { width in
+                ObjectInspector(session: session, screen: screen, screenManager: screenManager,
+                                placements: interaction.placements, width: width)
+            }
         }
     }
 

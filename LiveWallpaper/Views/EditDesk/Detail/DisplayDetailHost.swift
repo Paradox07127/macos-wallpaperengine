@@ -41,11 +41,8 @@ struct DisplayDetailHost: View {
     @State private var section: DetailSection = .wallpaper
     /// The side the shown display's preview enters from, set as each switch is requested.
     @State private var switchEdge: HorizontalEdge = .trailing
-    @AppStorage("loomscreen.editDesk.inspectorWidth", store: .appScoped()) private var inspectorWidth = Double(DesignTokens.Inspector.defaultWidth)
     @AppStorage("loomscreen.editDesk.wallpaperOptionsPanel", store: .appScoped()) private var optionsPanel = WallpaperOptionsPanelMode.small
-    @State private var overlayInspectorVisible = false
     @AppStorage("loomscreen.editDesk.layersVisible", store: .appScoped()) private var layersVisible = true
-    @State private var liveInspectorWidth: Double?
     @State private var draft = DraftState.default
     @State private var overlaySessions: [String: OverlayEditorSession] = [:]
     @State private var overlaySession: OverlayEditorSession?
@@ -164,8 +161,6 @@ struct DisplayDetailHost: View {
                 if let overlaySession {
                     OverlayWorkspace(session: overlaySession, cover: cover(id), screen: screen,
                                      size: size, layersVisible: $layersVisible,
-                                     inspectorVisible: $overlayInspectorVisible,
-                                     inspectorWidth: shownInspectorWidth, liveInspectorWidth: $liveInspectorWidth,
                                      recapture: { refreshCover(id); overlaySession.capturePreview() },
                                      swipe: { swipe($0) }, switchEdge: switchEdge,
                                      copyLayer: { requestOverlayCopy(.kind($0, name: $1)) })
@@ -244,20 +239,6 @@ struct DisplayDetailHost: View {
         case .workshop:
             router.select(.workshop)
         }
-    }
-
-    private var shownInspectorWidth: Binding<Double> {
-        Binding(
-            get: { Self.inspectorWidth(stored: inspectorWidth, windowWidth: stage.stageSize.width) },
-            set: { inspectorWidth = $0 }
-        )
-    }
-
-    /// A width the user resized to is kept; only the untouched default gives way on a minimum-size window.
-    static func inspectorWidth(stored: Double, windowWidth: CGFloat) -> Double {
-        guard stored == Double(DesignTokens.Inspector.defaultWidth),
-              windowWidth <= DesignTokens.Inspector.compactWindowWidth else { return stored }
-        return Double(DesignTokens.Inspector.compactWidth)
     }
 
     // MARK: Handshake
