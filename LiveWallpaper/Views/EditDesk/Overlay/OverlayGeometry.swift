@@ -26,12 +26,9 @@ enum OverlayGeometry {
         var guideY: MonitorSnapGuide?
     }
 
-    /// `kind` at its default size, centred on `point`: snapped the way a board drag snaps, then moved to
-    /// the nearest legal spot within one footprint. A guide the move left behind is dropped.
-    @MainActor
-    static func widgetDrop(kind: MonitorWidgetKind, at point: CGPoint, geometry: MonitorBoardGeometry,
+    static func widgetDrop(kind: MonitorWidgetKind, size widgetSize: MonitorWidgetSize, at point: CGPoint, geometry: MonitorBoardGeometry,
                            items: [MonitorBoardItem], renderScale: CGFloat, snaps: Bool) -> WidgetDrop {
-        let size = geometry.pixelSize(for: kind, size: InteractionModel.defaultSize(for: kind))
+        let size = geometry.pixelSize(for: kind, size: widgetSize)
         let free = CGPoint(x: point.x - size.width / 2, y: point.y - size.height / 2)
         let snapped = snap(freeRect: CGRect(origin: free, size: size), geometry: geometry, candidates: items,
                            renderScale: renderScale, enabled: snaps)

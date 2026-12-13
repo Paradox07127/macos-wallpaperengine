@@ -296,37 +296,39 @@ final class InteractionModel: ObservableObject {
 
     /// First-fit free position; false if the board is full.
     @discardableResult
-    func addWidget(kind: MonitorWidgetKind) -> Bool {
+    func addWidget(kind: MonitorWidgetKind, size: MonitorWidgetSize? = nil) -> Bool {
         guard isEditing else { return false }
-        let footprintSize = geometry.pixelSize(for: kind, size: Self.defaultSize(for: kind))
+        let size = size ?? Self.defaultSize(for: kind)
+        let footprintSize = geometry.pixelSize(for: kind, size: size)
         guard let origin = LayoutEngine.firstFit(
             footprint: footprintSize, geometry: geometry, items: items(excluding: nil)
         ) else {
             return false
         }
-        insert(kind, at: origin)
+        insert(kind, size: size, at: origin)
         return true
     }
 
     /// Lands a new widget at `origin` (board pixels) or on the nearest free spot within one footprint of it;
     /// false when there is none.
     @discardableResult
-    func addWidget(kind: MonitorWidgetKind, at origin: CGPoint) -> Bool {
+    func addWidget(kind: MonitorWidgetKind, size: MonitorWidgetSize? = nil, at origin: CGPoint) -> Bool {
         guard isEditing, !geometry.isDegenerate else { return false }
-        let footprintSize = geometry.pixelSize(for: kind, size: Self.defaultSize(for: kind))
+        let size = size ?? Self.defaultSize(for: kind)
+        let footprintSize = geometry.pixelSize(for: kind, size: size)
         guard let landed = LayoutEngine.land(
             freeOrigin: origin, snappedOrigin: nil, footprint: footprintSize,
             geometry: geometry, items: items(excluding: nil), ignoring: nil
         ) else {
             return false
         }
-        insert(kind, at: landed)
+        insert(kind, size: size, at: landed)
         return true
     }
 
-    private func insert(_ kind: MonitorWidgetKind, at origin: CGPoint) {
+    private func insert(_ kind: MonitorWidgetKind, size: MonitorWidgetSize, at origin: CGPoint) {
         let normalized = LayoutEngine.normalized(pixelOrigin: origin, boardSize: boardSize)
-        let placement = MonitorWidgetPlacement(kind: kind, size: Self.defaultSize(for: kind), x: normalized.x, y: normalized.y)
+        let placement = MonitorWidgetPlacement(kind: kind, size: size, x: normalized.x, y: normalized.y)
         placements.append(placement)
         select(placement.id)
         isCatalogOpen = false

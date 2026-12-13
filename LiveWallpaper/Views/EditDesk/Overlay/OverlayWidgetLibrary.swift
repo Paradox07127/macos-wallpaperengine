@@ -191,10 +191,7 @@ struct OverlayWidgetLibrary: View {
     private func add(_ item: OverlayAddItem, size: MonitorWidgetSize?) {
         switch item {
         case let .widget(kind):
-            boardFull = !session.addWidget(kind: kind)
-            if !boardFull, let size, let id = session.interaction.selectedID {
-                session.interaction.setSize(id, to: size)
-            }
+            boardFull = !session.addWidget(kind: kind, size: size)
         case .music:
             session.addSingleton(.music)
         case .clock:

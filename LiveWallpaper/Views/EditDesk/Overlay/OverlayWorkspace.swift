@@ -284,16 +284,16 @@ struct OverlayWorkspace: View {
     private func floatingLayers(availableHeight: CGFloat) -> some View {
         VStack(spacing: 0) {
             Button { layersVisible.toggle() } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: DesignTokens.Spacing.sm) {
                     Image(systemName: "square.3.layers.3d")
                     Text("Layers")
                     Text(verbatim: "\(OverlayLayerList.layerCount(rows))").foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
+                    Spacer(minLength: DesignTokens.Spacing.sm)
                     Image(systemName: "chevron.down")
                         .rotationEffect(.degrees(layersVisible ? 180 : 0))
                 }
                 .font(DesignTokens.EditDesk.Typography.body)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, DesignTokens.Spacing.md)
                 .frame(height: OverlayWorkspaceLayout.panelTitleHeight)
                 .contentShape(Rectangle())
             }
@@ -301,7 +301,7 @@ struct OverlayWorkspace: View {
             .accessibilityLabel(Text("Layers"))
             .accessibilityValue(Text(layersVisible ? "Expanded" : "Collapsed"))
             if layersVisible {
-                Divider().padding(.horizontal, 12)
+                Divider().padding(.horizontal, DesignTokens.Spacing.md)
                 LayerNavigator(session: session, rows: rows,
                                height: min(CGFloat(rows.count) * OverlayWorkspaceLayout.rowHeight,
                                            max(30, min(300, availableHeight - 76 - OverlayWorkspaceLayout.rowHeight))),
@@ -309,7 +309,7 @@ struct OverlayWorkspace: View {
                     .padding(.vertical, 6)
                     .transition(Self.panelTransition(reduceMotion: reduceMotion))
                 VStack(spacing: 0) {
-                    Divider().padding(.horizontal, 12)
+                    Divider().padding(.horizontal, DesignTokens.Spacing.md)
                     Button(role: .destructive) { session.removeAllObjects() } label: {
                         Label("Remove All", systemImage: "trash")
                     }
@@ -317,7 +317,7 @@ struct OverlayWorkspace: View {
                     .controlSize(.small)
                     .disabled(!session.hasObjects)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, DesignTokens.Spacing.md)
                     .frame(height: OverlayWorkspaceLayout.rowHeight)
                 }
                 .transition(Self.panelTransition(reduceMotion: reduceMotion))
@@ -365,10 +365,7 @@ final class OverlayAddDragController {
                 return
             }
             track(point)
-            if session.endAddDrag(commit: canvasFrame.contains(point)), let size = ghost?.size,
-               let id = session.interaction.selectedID {
-                session.interaction.setSize(id, to: size)
-            }
+            session.endAddDrag(commit: canvasFrame.contains(point))
             finish()
         }
     }
@@ -390,7 +387,7 @@ final class OverlayAddDragController {
             ? CGPoint(x: (point.x - canvasFrame.minX) / scale, y: (point.y - canvasFrame.minY) / scale)
             : nil
         let flags = NSEvent.modifierFlags
-        session.updateAddDrag(ghost.item, boardPoint: boardPoint, bypassSnap: flags.contains(.command) || flags.contains(.option))
+        session.updateAddDrag(ghost.item, size: ghost.size, boardPoint: boardPoint, bypassSnap: flags.contains(.command) || flags.contains(.option))
     }
 
     private func finish() {

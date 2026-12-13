@@ -683,7 +683,7 @@ private struct MenuBarOuterShell: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {
             content
-                .adaptiveGlassSurface(.roundedRectangle(22))
+                .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.sheet))
                 .background(MenuBarWindowChromeClearer())
         } else {
             content
@@ -752,7 +752,7 @@ private struct MenuBarDisplayRow: View {
                 } else if supportsPlayback {
                     HStack(spacing: DesignTokens.Spacing.xs) {
                         if canStepPlaylist {
-                            GlassIconButton("chevron.left", size: .regular, action: previousAction)
+                            GlassIconButton("backward.end.fill", size: .regular, action: previousAction)
                                 .accessibilityLabel(Text("Previous Wallpaper"))
                         }
 
@@ -760,7 +760,7 @@ private struct MenuBarDisplayRow: View {
                             .accessibilityLabel(Text(intendsToPlay ? "Pause" : "Play"))
 
                         if canStepPlaylist {
-                            GlassIconButton("chevron.right", size: .regular, action: nextAction)
+                            GlassIconButton("forward.end.fill", size: .regular, action: nextAction)
                                 .accessibilityLabel(Text("Next Wallpaper"))
                         }
                     }

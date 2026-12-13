@@ -160,7 +160,7 @@ struct OverlayCanvas: View {
         let active: (guides: [MonitorSnapGuide?], rect: CGRect)
         if let drag = session.drag {
             active = ([drag.snap.guideX, drag.snap.guideY], drag.rect)
-        } else if case let .widget(_, landing, guideX, guideY)? = session.addDrop {
+        } else if case let .widget(_, _, landing, guideX, guideY)? = session.addDrop {
             active = ([guideX, guideY], landing)
         } else if case let .singleton(_, rect, guideX, guideY)? = session.addDrop {
             active = ([guideX, guideY], rect)
@@ -177,7 +177,7 @@ struct OverlayCanvas: View {
     private var dropPreview: some View {
         let geometry = session.interaction.geometry
         switch session.addDrop {
-        case let .widget(kind, landing, _, _)?:
+        case let .widget(kind, _, landing, _, _)?:
             let rect = geometry.renderRect(forRawRect: landing)
             MonitorWidgetNameTile(kind: kind, cellHeight: rect.height, cornerRadius: geometry.cornerRadius)
                 .frame(width: rect.width, height: rect.height)

@@ -63,12 +63,12 @@ struct WidgetSettingsPopover: View {
         Button(role: .destructive) {
             onRemove()
         } label: {
-            Label("Remove Widget", systemImage: "trash")
-                .frame(maxWidth: .infinity)
+            Label("Remove", systemImage: "trash")
         }
-        .controlSize(.regular)
-        .buttonStyle(.borderless)
-        .destructiveControlTint()
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .tint(DesignTokens.Colors.Status.danger)
+        .help(Text("Remove"))
     }
 
     private var hasKindOptions: Bool {

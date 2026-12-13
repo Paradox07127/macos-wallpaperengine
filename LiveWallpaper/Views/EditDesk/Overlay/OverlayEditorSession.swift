@@ -189,7 +189,7 @@ final class OverlayEditorSession {
     /// raw footprint, a singleton's visible rectangle.
     enum AddDrop: Equatable {
         case outside
-        case widget(MonitorWidgetKind, landing: CGRect, guideX: MonitorSnapGuide?, guideY: MonitorSnapGuide?)
+        case widget(MonitorWidgetKind, MonitorWidgetSize, landing: CGRect, guideX: MonitorSnapGuide?, guideY: MonitorSnapGuide?)
         case noRoom(MonitorWidgetKind, footprint: CGRect)
         case singleton(OverlaySelection, rect: CGRect, guideX: MonitorSnapGuide?, guideY: MonitorSnapGuide?)
     }
@@ -412,13 +412,13 @@ final class OverlayEditorSession {
     /// `overlay.enabled` gates the whole board, so adding into a switched-off board would write a
     /// widget nothing renders. `origin` nil = the board's first free spot.
     @discardableResult
-    func addWidget(kind: MonitorWidgetKind, at origin: CGPoint? = nil) -> Bool {
+    func addWidget(kind: MonitorWidgetKind, size: MonitorWidgetSize? = nil, at origin: CGPoint? = nil) -> Bool {
         endKeyboardMove()
         if !overlay.enabled, let identity, let store {
             overlay.enabled = true
             store.writeOverlayEnabled(true, for: identity)
         }
-        let added = origin.map { interaction.addWidget(kind: kind, at: $0) } ?? interaction.addWidget(kind: kind)
+        let added = origin.map { interaction.addWidget(kind: kind, size: size, at: $0) } ?? interaction.addWidget(kind: kind, size: size)
         if added, interaction.selectedID != nil {
             landed()
         }
@@ -695,7 +695,7 @@ final class OverlayEditorSession {
     }
 
     /// `boardPoint` nil = the pointer is off the canvas.
-    func updateAddDrag(_ item: OverlayAddItem, boardPoint: CGPoint?, bypassSnap: Bool) {
+    func updateAddDrag(_ item: OverlayAddItem, size: MonitorWidgetSize? = nil, boardPoint: CGPoint?, bypassSnap: Bool) {
         guard isActive else { return }
         addDropRejected = false
         guard let point = boardPoint else {
@@ -704,10 +704,11 @@ final class OverlayEditorSession {
         }
         switch item {
         case let .widget(kind):
-            let drop = OverlayGeometry.widgetDrop(kind: kind, at: point, geometry: interaction.geometry, items: interaction.items(excluding: nil),
+            let size = size ?? InteractionModel.defaultSize(for: kind)
+            let drop = OverlayGeometry.widgetDrop(kind: kind, size: size, at: point, geometry: interaction.geometry, items: interaction.items(excluding: nil),
                                                   renderScale: renderScale, snaps: !bypassSnap)
             if let landing = drop.landing {
-                addDrop = .widget(kind, landing: CGRect(origin: landing, size: drop.footprint.size),
+                addDrop = .widget(kind, size, landing: CGRect(origin: landing, size: drop.footprint.size),
                                   guideX: drop.guideX, guideY: drop.guideY)
             } else {
                 addDrop = .noRoom(kind, footprint: drop.footprint)
@@ -734,8 +735,8 @@ final class OverlayEditorSession {
         case .noRoom:
             addDropRejected = true
             return false
-        case let .widget(kind, landing, _, _):
-            return addWidget(kind: kind, at: landing.origin)
+        case let .widget(kind, size, landing, _, _):
+            return addWidget(kind: kind, size: size, at: landing.origin)
         case let .singleton(selection, rect, _, _):
             return placeSingleton(selection, at: rect)
         }

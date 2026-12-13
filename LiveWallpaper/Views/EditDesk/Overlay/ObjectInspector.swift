@@ -50,6 +50,7 @@ struct ObjectInspector: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .tint(DesignTokens.Colors.Status.danger)
+                .help(Text("Remove"))
             }
         }
         .padding(.horizontal, padding)

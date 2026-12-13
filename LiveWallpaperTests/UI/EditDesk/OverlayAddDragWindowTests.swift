@@ -28,6 +28,12 @@ struct OverlayAddDragWindowTests {
                        y: firstPreviewOrigin.y + large.height / 2)
     }()
 
+    private static let searchField = CGPoint(
+        x: OverlayGeometry.canvasInset + OverlayWidgetLibrary.listWidth / 2,
+        y: OverlayWorkspaceLayout.topBarHeight + OverlayWidgetLibrary.gripRow + OverlayWidgetLibrary.inset
+            + DesignTokens.LibraryFilterBar.controlHeight / 2
+    )
+
     private static let onCanvas = CGPoint(x: 640, y: 300)
 
     private static func openLibrary(_ fixture: DragWindowFixture) async {
@@ -81,6 +87,47 @@ struct OverlayAddDragWindowTests {
         await fixture.click(Self.overviewLarge)
         await fixture.settle { false }
         #expect(fixture.session.interaction.placements.count == before + 1, "the library stayed open after the add")
+    }
+
+    @Test("A small preview fills the board's last small gap even though the kind's default size would not fit")
+    func smallPreviewFillsLastSmallGap() async throws {
+        let pitch = MonitorBoardMetrics.cellPitch
+        let cells = (0 ..< 6).flatMap { row in (0 ..< 9).map { column in (row, column) } }.dropLast()
+        let widgets = cells.map { row, column in
+            MonitorWidgetPlacement(kind: .cpu, size: .small, x: Double(column) * pitch / 1728, y: Double(row) * pitch / 1117)
+        }
+        let fixture = DragWindowFixture(size: Self.size, widgets: widgets)
+        defer { fixture.close() }
+        let before = fixture.session.interaction.placements.count
+        await Self.openLibrary(fixture)
+        await fixture.click(Self.searchField)
+        await fixture.type(AddOverlayTileFace.name(.widget(.weather)))
+        let small = OverlayLibraryPreview.frameSize(.widget(.weather), .small)
+        await fixture.click(CGPoint(x: Self.firstPreviewOrigin.x + small.width / 2, y: Self.firstPreviewOrigin.y + small.height / 2))
+        #expect(await fixture.settle { fixture.session.interaction.placements.count == before + 1 },
+                "the small Weather was refused although a small gap is free")
+        let added = try #require(fixture.session.interaction.placements.last)
+        #expect(added.kind == .weather)
+        #expect(added.size == .small)
+    }
+
+    @Test("Dragging a large preview over the canvas previews the landing at the large footprint")
+    func largeDragPreviewsLargeFootprint() async {
+        let fixture = DragWindowFixture(size: Self.size)
+        defer { fixture.close() }
+        await Self.openLibrary(fixture)
+        await fixture.press(Self.overviewLarge)
+        await fixture.drag(through: [
+            CGPoint(x: Self.overviewLarge.x + 20, y: Self.overviewLarge.y + 20), CGPoint(x: 500, y: 450), Self.onCanvas,
+        ])
+        #expect(await fixture.settle { fixture.session.addDrop != nil }, "the drag never reached the session")
+        guard case let .widget(_, _, landing, _, _)? = fixture.session.addDrop else {
+            Issue.record("the drop over open canvas was \(String(describing: fixture.session.addDrop)), not a landing")
+            return
+        }
+        #expect(landing.size == fixture.session.interaction.geometry.pixelSize(for: .systemOverview, size: .large))
+        await fixture.release(Self.onCanvas)
+        #expect(await fixture.settle { fixture.session.interaction.placements.last?.size == .large }, "the drop did not land large")
     }
 
     @Test("Escape closes the open library without reaching the page's Escape")
@@ -162,7 +209,7 @@ struct OverlayAddDragWindowTests {
 private final class DragWindowFixture {
     let screen = Screen(nsScreen: DragWindowTestScreen())
     let manager: ScreenManager
-    let store = DragWindowStore()
+    let store: DragWindowStore
     let otherStore = DragWindowStore(identity: OverlayEditorIdentity(displayID: 0xAD0D_0002, fingerprint: "add-drag-window-2"))
     var session: OverlayEditorSession
     let dragController = OverlayAddDragController()
@@ -170,8 +217,9 @@ private final class DragWindowFixture {
     @ObservationIgnored var closes = 0
     private let size: CGSize
 
-    init(size: CGSize) {
+    init(size: CGSize, widgets: [MonitorWidgetPlacement] = DragWindowStore.defaultWidgets) {
         self.size = size
+        store = DragWindowStore(widgets: widgets)
         manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
             restoreSavedWallpapers: false, startAutomation: false,
             powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
@@ -212,6 +260,16 @@ private final class DragWindowFixture {
             try? await Task.sleep(for: .milliseconds(10))
         }
         return condition()
+    }
+
+    func type(_ text: String) async {
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+            isARepeat: false, keyCode: 0
+        ) else { return }
+        window.sendEvent(event)
+        try? await Task.sleep(for: .milliseconds(20))
     }
 
     func click(_ point: CGPoint) async {
@@ -283,10 +341,12 @@ private struct DragWindowHost: View {
 
 @MainActor
 private final class DragWindowStore: OverlayEditorStore {
+    static let defaultWidgets = [MonitorWidgetPlacement(kind: .cpu, size: .small, x: 0.02, y: 0.7)]
     let identity: OverlayEditorIdentity
     var snapshot: OverlayEditorSnapshot
 
-    init(identity: OverlayEditorIdentity = OverlayEditorIdentity(displayID: 0xAD0D_0001, fingerprint: "add-drag-window")) {
+    init(identity: OverlayEditorIdentity = OverlayEditorIdentity(displayID: 0xAD0D_0001, fingerprint: "add-drag-window"),
+         widgets: [MonitorWidgetPlacement] = defaultWidgets) {
         self.identity = identity
         let configuration = ScreenConfiguration(
             screenID: identity.displayID, wallpaper: .html(source: .inline("Test"), config: .default)
@@ -294,7 +354,7 @@ private final class DragWindowStore: OverlayEditorStore {
         snapshot = OverlayEditorSnapshot(
             overlay: MonitorOverlayConfiguration(
                 enabled: true,
-                board: MonitorBoardConfiguration(widgets: [MonitorWidgetPlacement(kind: .cpu, size: .small, x: 0.02, y: 0.7)])
+                board: MonitorBoardConfiguration(widgets: widgets)
             ),
             configuration: configuration, logicalSize: CGSize(width: 1728, height: 1117), safeArea: .none,
             weather: WeatherOverlayConfiguration(particleEffect: .snow)
