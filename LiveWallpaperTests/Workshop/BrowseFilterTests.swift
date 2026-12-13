@@ -287,6 +287,35 @@ struct BrowseRequestShapeTests {
         )
     }
 
+    @Test("The last picked sort and window outrank the Settings default, which only seeds a first launch")
+    func lastSortChoiceOutranksSettingsDefault() async throws {
+        let suite = try TestScratch.defaultsSuite("workshop.browse.request.lastSortChoice")
+        defer { suite.discard() }
+        let (services, servicesDirectory) = Self.makeStubbedServices()
+        defer { try? FileManager.default.removeItem(at: servicesDirectory) }
+        services.hasWebAPIKey = true
+        var settings = GlobalSettings()
+        settings.workshopDefaultSort = WorkshopSortMode.newest.rawValue
+        settings.workshopDefaultTimeFrame = WorkshopTimeFrame.oneWeek.rawValue
+        func launch() -> BrowseViewModel {
+            BrowseViewModel(
+                services: services, defaults: suite.defaults, loadGlobalSettings: { settings },
+                publicSource: Self.makeStubbedPublicSource(in: servicesDirectory)
+            )
+        }
+
+        let first = launch()
+        #expect(first.preferredSort == .newest)
+        first.updateSort(.mostPopular)
+        first.updateTimeFrame(.threeMonths)
+
+        let relaunched = launch()
+        relaunched.onAppear()
+        await relaunched.appearRefresh?.value
+        #expect(relaunched.preferredSort == .mostPopular)
+        #expect(relaunched.preferredTimeFrame == .threeMonths)
+    }
+
     @Test("Returning after the key was rejected off-page rebuilds Browse for the public page")
     func onAppearReconcilesKeyPathFlippedOffPage() async throws {
         let suite = try TestScratch.defaultsSuite("workshop.browse.request.onAppearKeyPath")

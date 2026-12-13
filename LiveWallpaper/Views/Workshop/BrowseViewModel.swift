@@ -187,12 +187,9 @@ final class BrowseViewModel {
     }
 
     var preferredSort: WorkshopSortMode
-    /// Settings → Workshop's default sort: it seeds `preferredSort` and is
-    /// where clearing a Relevance search lands. Re-read on `onAppear()`.
+    /// Settings → Workshop's default sort: it seeds `preferredSort` until the user picks
+    /// one, and is where clearing a Relevance search lands. Re-read on `onAppear()`.
     @ObservationIgnored private var defaultSort: WorkshopSortMode
-    /// The pane keeps one view model for the process; a sort or window the
-    /// user picked in this session outranks a default changed in Settings.
-    @ObservationIgnored private var userChangedSortThisSession = false
     private(set) var selectedTypes: Set<WorkshopContentTypeFilter> = Set(WorkshopContentTypeFilter.selectableCases)
     private(set) var selectedAgeRatings: Set<WorkshopAgeRatingFilter> = WorkshopAgeRatingFilter.defaultSelection
     private(set) var selectedResolutions: Set<WorkshopResolutionFilter> = Set(WorkshopResolutionFilter.selectableCases)
@@ -357,8 +354,15 @@ final class BrowseViewModel {
         injectedPublicSource = publicSource
         let globalSettings = loadGlobalSettings()
         defaultSort = Self.defaultSort(from: globalSettings.workshopDefaultSort)
-        preferredSort = defaultSort
-        preferredTimeFrame = Self.defaultTimeFrame(from: globalSettings.workshopDefaultTimeFrame)
+        if let lastSort = defaults.string(forKey: Self.lastSortKey),
+           let lastTimeFrame = defaults.string(forKey: Self.lastTimeFrameKey) {
+            let saved = WorkshopSortMode(rawValue: lastSort).flatMap { $0 == .search ? nil : $0 }
+            preferredSort = saved ?? defaultSort
+            preferredTimeFrame = Self.defaultTimeFrame(from: lastTimeFrame)
+        } else {
+            preferredSort = defaultSort
+            preferredTimeFrame = Self.defaultTimeFrame(from: globalSettings.workshopDefaultTimeFrame)
+        }
         self.currentRequest = WorkshopQueryRequest(sort: .topRated, timeFrame: .allTime)
         loadPersistedFilters()
         self.currentRequest = makeRequest(page: 1)
@@ -406,7 +410,7 @@ final class BrowseViewModel {
         let sort = Self.defaultSort(from: settings.workshopDefaultSort)
         let timeFrame = Self.defaultTimeFrame(from: settings.workshopDefaultTimeFrame)
         defaultSort = sort
-        guard !userChangedSortThisSession,
+        guard defaults.string(forKey: Self.lastSortKey) == nil,
               sort != preferredSort || timeFrame != preferredTimeFrame else { return false }
         preferredSort = sort
         preferredTimeFrame = timeFrame
@@ -543,21 +547,28 @@ final class BrowseViewModel {
 
 
     func updateSort(_ sort: WorkshopSortMode) {
-        userChangedSortThisSession = true
         preferredSort = sort
+        persistSortChoice()
         scheduleAutoApply()
     }
 
-    /// Mirrors the page: its trend sort has no all-time window, so choosing
-    /// All Time there switches to Top Rated (All Time) and keeps the window.
+    /// A pick from Most Popular's window submenu. Mirrors the page: its trend sort has
+    /// no all-time window, so All Time switches to Top Rated (All Time) and keeps the window.
     func updateTimeFrame(_ timeFrame: WorkshopTimeFrame) {
-        userChangedSortThisSession = true
-        if timeFrame == .allTime, preferredSort == .mostPopular {
+        if timeFrame == .allTime {
             preferredSort = .topRated
         } else {
+            preferredSort = .mostPopular
             preferredTimeFrame = timeFrame
         }
+        persistSortChoice()
         scheduleAutoApply()
+    }
+
+    /// Relevance needs a search text, so a relaunch reads it back as the browse default.
+    private func persistSortChoice() {
+        defaults.set(preferredSort.rawValue, forKey: Self.lastSortKey)
+        defaults.set(preferredTimeFrame.rawValue, forKey: Self.lastTimeFrameKey)
     }
 
     func toggleType(_ type: WorkshopContentTypeFilter) {
@@ -677,6 +688,8 @@ final class BrowseViewModel {
 
     /// Shared with Settings › Workshop, which writes the scope this model rereads on appear.
     nonisolated static let searchTextTargetKey = "loomscreen.workshop.filter.searchTextTarget.v1"
+    private static let lastSortKey = "loomscreen.workshop.lastSort.v1"
+    private static let lastTimeFrameKey = "loomscreen.workshop.lastTimeFrame.v1"
 
     private func persistFilters() {
         defaults.set(selectedTypes.map(\.rawValue), forKey: FilterKey.types)

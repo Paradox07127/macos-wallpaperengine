@@ -45,63 +45,39 @@ struct BrowseFilterRibbon: View {
             searchField
         } sort: {
             sortMenu
-            timeFrameMenu
         } actions: {
             EmptyView()
         }
     }
 
     private var sortMenu: some View {
-        LibrarySortControl(label: Text(verbatim: sortLabel(viewModel.preferredSort))) {
-            Picker("Sort Order", selection: Binding(
-                get: { viewModel.preferredSort },
-                set: { viewModel.updateSort($0) }
-            )) {
-                ForEach(sortOptions) { option in
-                    Text(verbatim: sortLabel(option)).tag(option)
+        LibrarySortControl(label: Text(verbatim: sortLabel)) {
+            ForEach(sortOptions) { option in
+                if option == .mostPopular {
+                    // Clicking the submenu's own title re-picks Most Popular with the last window.
+                    Menu {
+                        ForEach(WorkshopTimeFrame.allCases) { timeFrame in
+                            Toggle(timeFrame.title, isOn: Binding(
+                                get: { viewModel.preferredSort == .mostPopular && viewModel.preferredTimeFrame == timeFrame },
+                                set: { _ in viewModel.updateTimeFrame(timeFrame) }
+                            ))
+                        }
+                    } label: {
+                        Text(verbatim: option.title)
+                    } primaryAction: {
+                        viewModel.updateSort(.mostPopular)
+                    }
+                } else {
+                    Toggle(option.title, isOn: Binding(
+                        get: { viewModel.preferredSort == option },
+                        set: { _ in viewModel.updateSort(option) }
+                    ))
                 }
             }
-            .labelsHidden()
-            .pickerStyle(.inline)
         }
         .disabled(controlsDisabled)
         .help(Text("Sort criteria"))
         .accessibilityLabel(Text("Sort Order"))
-    }
-
-    /// Drawn like the library's sort button: `.large` glass is `LibraryFilterBar.controlHeight` tall around a 13pt label.
-    private func menuLabel(_ title: String) -> some View {
-        HStack(spacing: DesignTokens.Spacing.xxs) {
-            Text(verbatim: title)
-            Text(verbatim: "▾")
-        }
-        .font(DesignTokens.EditDesk.Typography.body)
-    }
-
-    private var timeFrameMenu: some View {
-        Menu {
-            Picker("Time Frame", selection: Binding(
-                get: { timeFrameSelection },
-                set: { viewModel.updateTimeFrame($0) }
-            )) {
-                ForEach(WorkshopTimeFrame.allCases) { option in
-                    Text(verbatim: option.title).tag(option)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.inline)
-        } label: {
-            menuLabel(timeFrameSelection.title)
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .adaptiveGlassButton(.regular, shape: .capsule, size: .large)
-        .fixedSize()
-        .atlasRole("WorkshopTimeFrameMenu")
-        .disabled(controlsDisabled || !timeFrameApplies)
-        .help(Text("Time frame applies to Most Popular"))
-        .accessibilityLabel(Text("Time Frame"))
-        .accessibilityValue(Text(verbatim: timeFrameSelection.title))
     }
 
     // MARK: - Expanding filter panel
@@ -230,14 +206,6 @@ struct BrowseFilterRibbon: View {
         viewModel.isRateLimited
     }
 
-    private var timeFrameApplies: Bool {
-        viewModel.preferredSort == .mostPopular
-    }
-
-    private var timeFrameSelection: WorkshopTimeFrame {
-        timeFrameApplies ? viewModel.preferredTimeFrame : .allTime
-    }
-
     // MARK: - Sort / time frame options
 
     private static let browseSortOptions: [WorkshopSortMode] = [
@@ -252,13 +220,9 @@ struct BrowseFilterRibbon: View {
             : Self.browseSortOptions + [.search]
     }
 
-    private func sortLabel(_ sort: WorkshopSortMode) -> String {
-        guard sort == .mostPopular else { return sort.title }
-        return String(
-            localized: "workshop.sort.most_popular_with_window",
-            defaultValue: "\(sort.title) (\(viewModel.preferredTimeFrame.title))",
-            bundle: .appLanguage, comment: "Workshop sort button: sort name, then the Most Popular window (Steam's Workshop_BrowseSort_Combined)."
-        )
+    private var sortLabel: String {
+        let sort = viewModel.preferredSort
+        return sort == .mostPopular ? "\(sort.title) · \(viewModel.preferredTimeFrame.title)" : sort.title
     }
 }
 
