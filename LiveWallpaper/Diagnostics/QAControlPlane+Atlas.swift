@@ -8,7 +8,7 @@ import SwiftUI
 extension QAControlPlane {
     private static let pages: [String: EditDeskRouter.Page] = [
         "home": .home, "library": .library, "schemes": .schemes,
-        "systemWallpaper": .systemWallpaper, "workshop": .workshop, "settings": .settings,
+        "workshop": .workshop, "settings": .settings,
     ]
 
     func uiNavigate(_ arguments: [String: Any]) throws -> Any {
@@ -559,7 +559,7 @@ extension QAControlPlane {
              "inputSchema": ["type": "object", "properties": properties, "additionalProperties": false]]
         }
         return [
-            entry("ui.navigate", "Route the main window: page (home, library, schemes, systemWallpaper, workshop, settings) with optional settings destination and anchor, or displayID with optional section (wallpaper, overlay) for a display detail. Returns the router state read back.",
+            entry("ui.navigate", "Route the main window: page (home, library, schemes, workshop, settings) with optional settings destination and anchor, or displayID with optional section (wallpaper, overlay) for a display detail. Returns the router state read back.",
                   ["page": ["type": "string"], "settings": ["type": "string"], "anchor": ["type": "string"],
                    "displayID": ["type": "integer"], "section": ["type": "string"]]),
             entry("ui.route", "Read the main window's router state.", [:]),
@@ -571,7 +571,7 @@ extension QAControlPlane {
                   ["mode": ["type": "string", "enum": ["light", "dark", "system", "stored"]]]),
             entry("ui.controls", "Components tagged for the atlas (launch with LOOMSCREEN_ATLAS=1) that are visible now: role, label (symbol or code; absent when the component carries none), window, frame and visible rect in window points, top-left origin.",
                   ["window": window, "role": ["type": "string"]]),
-            entry("ui.guide", "Drive the main window's page guide: state; start with context (overview, library, saved, systemWallpaper, workshop, settings, configuration, overlays, automation); tour with page (starts the onboarding tour there and records it as presented); next; back; close. Returns the guide state.",
+            entry("ui.guide", "Drive the main window's page guide: state; start with context (overview, library, saved, workshop, settings, configuration, overlays, automation); tour with page (starts the onboarding tour there and records it as presented); next; back; close. Returns the guide state.",
                   ["action": ["type": "string", "enum": ["state", "start", "tour", "next", "back", "close"]],
                    "context": ["type": "string"], "page": ["type": "string"]]),
             entry("ui.click", "Post a mouse click at window points (top-left origin) through the app's event queue; it is handled after this reply.",

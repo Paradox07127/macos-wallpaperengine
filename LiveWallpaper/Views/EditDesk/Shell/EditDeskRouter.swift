@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable
 final class EditDeskRouter {
     enum Page: Hashable {
-        case home, library, schemes, systemWallpaper, workshop, settings
+        case home, library, schemes, workshop, settings
     }
 
     /// What to import and which display it lands on, in one value: as two notifications the target
@@ -32,7 +32,6 @@ final class EditDeskRouter {
     var pendingOnboardingStep: OnboardingProgress.Page?
     var onboardingRequested = false
     private let isWorkshopAvailable: () -> Bool
-    private let systemWallpaperAvailable: Bool
 
     /// The System Wallpaper page publishes through the macOS 26 wallpaper extension.
     nonisolated static var systemWallpaperSupported: Bool {
@@ -51,11 +50,9 @@ final class EditDeskRouter {
         initialNavigation: Navigation?,
         initialAddWallpaperRequest: AddWallpaperRequest?,
         initialOnboardingRequested: Bool = false,
-        isWorkshopAvailable: @escaping () -> Bool,
-        systemWallpaperAvailable: Bool = EditDeskRouter.systemWallpaperSupported
+        isWorkshopAvailable: @escaping () -> Bool
     ) {
         self.isWorkshopAvailable = isWorkshopAvailable
-        self.systemWallpaperAvailable = systemWallpaperAvailable
         pendingAddWallpaper = initialAddWallpaperRequest
         onboardingRequested = initialOnboardingRequested
         switch initialNavigation {
@@ -115,7 +112,6 @@ final class EditDeskRouter {
     func select(_ page: Page) {
         let destination: Page = switch page {
         case .workshop where !isWorkshopAvailable(): .home
-        case .systemWallpaper where !systemWallpaperAvailable: .library
         default: page
         }
         if destination != .library {

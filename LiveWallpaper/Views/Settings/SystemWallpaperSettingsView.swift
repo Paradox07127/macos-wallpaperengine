@@ -5,10 +5,11 @@ import SwiftUI
 @available(macOS 26.0, *)
 struct SystemWallpaperSettingsView: View {
     @Environment(WallpaperExportService.self) private var service
-    @Environment(EditDeskRouter.self) private var router: EditDeskRouter?
     @Environment(\.locale) private var locale
     @State private var pendingDestructive: PendingDestructive?
     @State private var showingRegistrations = false
+    @State private var showingCopies = false
+    @State private var showingAddSheet = false
     #if !LITE_BUILD
     @AppStorage(SystemWallpaperFollowPreferences.sceneMode, store: .appScoped())
     private var sceneMode: SystemWallpaperPreparationOptions.SceneMode = .live
@@ -32,6 +33,23 @@ struct SystemWallpaperSettingsView: View {
                         Button("Dismiss") { service.clearLastError() }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
+                    }
+                }
+            }
+
+            Section {
+                if service.status == .systemIncompatible {
+                    SystemWallpaperStatusLine("System Wallpaper is unavailable on this macOS version",
+                                              systemImage: "exclamationmark.triangle", tint: DesignTokens.Colors.Status.warning)
+                }
+                SystemWallpaperStatusCard(service: service)
+                SystemWallpaperDisplayList(service: service) { showingAddSheet = true }
+                if let progress = service.preparationProgress {
+                    HStack {
+                        Text(verbatim: service.preparingTitle ?? "")
+                            .lineLimit(1)
+                        ProgressView(value: progress)
+                        Button("Cancel Preparation") { service.cancelPreparation() }
                     }
                 }
             }
@@ -66,7 +84,7 @@ struct SystemWallpaperSettingsView: View {
                     title: "Storage used",
                     valueSubtitle: usedSpace
                 ) {
-                    Button("Manage in System Wallpaper") { router?.page = .systemWallpaper }
+                    Button("Manage") { showingCopies = true }
                         .fixedSize()
                 }
                 SettingRow(
@@ -96,6 +114,20 @@ struct SystemWallpaperSettingsView: View {
         .infoOverlay(isPresented: $showingRegistrations) { close in
             AppLanguageScope(defaults: .appScoped()) {
                 SystemWallpaperRegistrationSheet(service: service, onDismiss: close)
+            }
+        }
+        .sheet(isPresented: $showingCopies) {
+            AppLanguageScope(defaults: .appScoped()) {
+                VStack(spacing: 0) {
+                    SystemWallpaperLibraryView()
+                    SheetFooterBar(primaryTitle: "Done", primaryAction: { showingCopies = false })
+                }
+                .frame(width: 760, height: 600)
+            }
+        }
+        .sheet(isPresented: $showingAddSheet) {
+            AppLanguageScope(defaults: .appScoped()) {
+                SystemWallpaperAddSheet()
             }
         }
         .confirmDestructive($pendingDestructive)

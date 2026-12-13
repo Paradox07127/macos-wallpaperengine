@@ -32,12 +32,9 @@ struct EditDeskRouterTests {
         let settings = makeRouter(.general)
         settings.handle(Notification(name: .promptAddWallpaper, userInfo: ["kind": "any"]))
         #expect(settings.page == .home)
-        for page in [EditDeskRouter.Page.schemes, .systemWallpaper] {
-            let router = makeRouter()
-            router.select(page)
-            router.handle(Notification(name: .promptAddWallpaper, userInfo: ["kind": "any"]))
-            #expect(router.page == .home, Comment(rawValue: "the request waits on the \(page) page"))
-        }
+        let schemes = makeRouter(on: .schemes)
+        schemes.handle(Notification(name: .promptAddWallpaper, userInfo: ["kind": "any"]))
+        #expect(schemes.page == .home, "the request waits on the schemes page")
     }
 
     @Test("Unavailable workshop lands on home for notifications and selection")
@@ -107,16 +104,20 @@ struct EditDeskRouterTests {
 
     @Test("Settings is reached from the gear, not the page tabs")
     func settingsLeavesNavigationTabs() {
-        let items = NavPill.items(workshopAvailable: true, systemWallpaperAvailable: true)
-        #expect(items == [.home, .library, .schemes, .systemWallpaper, .workshop])
+        #expect(NavPill.items(workshopAvailable: true) == [.home, .library, .schemes, .workshop])
     }
 
-    private func makeRouter(
-        _ navigation: Navigation? = nil, on page: EditDeskRouter.Page? = nil, systemWallpaperAvailable: Bool = true
-    ) -> EditDeskRouter {
+    @Test("System Wallpaper opens as a settings section")
+    func systemWallpaperOpensInSettings() {
+        let router = makeRouter(on: .schemes)
+        router.handle(Notification(name: .openSettingsSection, userInfo: ["destination": SettingsNavigation.systemWallpaper.rawValue]))
+        #expect(router.page == .settings)
+        #expect(router.settingsSelection == .systemWallpaper)
+    }
+
+    private func makeRouter(_ navigation: Navigation? = nil, on page: EditDeskRouter.Page? = nil) -> EditDeskRouter {
         let router = EditDeskRouter(
-            initialNavigation: navigation, initialAddWallpaperRequest: nil, isWorkshopAvailable: { true },
-            systemWallpaperAvailable: systemWallpaperAvailable
+            initialNavigation: navigation, initialAddWallpaperRequest: nil, isWorkshopAvailable: { true }
         )
         if let page {
             router.select(page)

@@ -19,25 +19,6 @@ struct SystemWallpaperLibraryView: View {
             if isFunctional {
                 toolbar
             }
-            if let progress = service.preparationProgress {
-                HStack {
-                    Text(verbatim: service.preparingTitle ?? "")
-                        .lineLimit(1)
-                    ProgressView(value: progress)
-                        .frame(maxWidth: 180)
-                    Button("Cancel Preparation") { service.cancelPreparation() }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .libraryGridPadding()
-            }
-            if isFunctional {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                    SystemWallpaperStatusCard(service: service)
-                    SystemWallpaperDisplayList(service: service) { showingAddSheet = true }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .libraryGridPadding()
-            }
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

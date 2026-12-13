@@ -94,12 +94,6 @@ struct EditDeskRoot: View {
                     case .schemes:
                         SchemesPage(router: router, toasts: toasts)
                             .transition(.opacity)
-                    case .systemWallpaper:
-                        // The router turns this page away before macOS 26.
-                        if #available(macOS 26.0, *) {
-                            SystemWallpaperPage(router: router)
-                                .transition(.opacity)
-                        }
                     case .workshop:
                         #if !LITE_BUILD
                         if let workshopSession {

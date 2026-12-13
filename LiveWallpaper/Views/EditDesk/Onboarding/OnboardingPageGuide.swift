@@ -136,14 +136,13 @@ enum PageGuideTarget: Hashable {
 }
 
 enum PageGuideContext: CaseIterable {
-    case overview, library, saved, systemWallpaper, workshop, settings, configuration, overlays, automation
+    case overview, library, saved, workshop, settings, configuration, overlays, automation
 
     static func page(_ page: EditDeskRouter.Page) -> Self {
         switch page {
         case .home: .overview
         case .library: .library
         case .schemes: .saved
-        case .systemWallpaper: .systemWallpaper
         case .workshop: .workshop
         case .settings: .settings
         }
@@ -262,11 +261,6 @@ enum PageGuideContext: CaseIterable {
             [
                 .init(.page, "Display setups you saved", "A scheme recalls one display's wallpaper, playback settings and overlays. Choose a display on a scheme's card to apply it there. Bookmarked wallpapers are in Wallpaper Library under the Bookmarks filter."),
                 .init(.navigation, "Return to your displays", "Return to Overview to adjust the result. Use the display's Scheme button to save its current configuration for later."),
-            ]
-        case .systemWallpaper:
-            [
-                .init(.page, "Let macOS follow Loomscreen", "Prepare compatible wallpapers here, then choose the Loomscreen tile for each display in System Settings › Wallpaper. macOS can play the prepared content with Loomscreen closed. App effects, overlays and playback controls do not apply to system copies."),
-                .init(.page, "Manage system copies", "The item menu reveals or removes the macOS copy. Removing a system copy is different from clearing a display's live wallpaper; review the confirmation before removing it."),
             ]
         case .workshop:
             Self.workshopSteps

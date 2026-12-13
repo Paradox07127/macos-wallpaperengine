@@ -5,20 +5,14 @@ struct NavPill: View {
     @Binding var selection: EditDeskRouter.Page
     let workshopAvailable: Bool
 
-    static func items(workshopAvailable: Bool, systemWallpaperAvailable: Bool) -> [EditDeskRouter.Page] {
-        var items: [EditDeskRouter.Page] = [.home, .library, .schemes]
-        if systemWallpaperAvailable {
-            items.append(.systemWallpaper)
-        }
-        return items + (workshopAvailable ? [.workshop] : [])
+    static func items(workshopAvailable: Bool) -> [EditDeskRouter.Page] {
+        [.home, .library, .schemes] + (workshopAvailable ? [.workshop] : [])
     }
 
     var body: some View {
         GlassSegmentedPicker(
             selection: $selection,
-            values: Self.items(
-                workshopAvailable: workshopAvailable, systemWallpaperAvailable: EditDeskRouter.systemWallpaperSupported
-            ),
+            values: Self.items(workshopAvailable: workshopAvailable),
             shell: .editDesk
         ) { item, _ in
             let label = Text(Self.title(for: item))
@@ -40,7 +34,6 @@ struct NavPill: View {
         case .home: "Overview"
         case .library: "Wallpaper Library"
         case .schemes: "Schemes"
-        case .systemWallpaper: "System Wallpaper"
         case .workshop: "Workshop"
         case .settings: "Settings"
         }
