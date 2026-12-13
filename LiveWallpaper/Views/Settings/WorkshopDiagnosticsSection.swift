@@ -3,6 +3,42 @@ import AppKit
 import LiveWallpaperCore
 import SwiftUI
 
+struct WorkshopSettingsFold: Equatable {
+    let anchor: SettingsSearchAnchor
+    private(set) var isExpanded = false
+    private var isHeldClosed = false
+
+    init(anchor: SettingsSearchAnchor) {
+        self.anchor = anchor
+    }
+
+    mutating func reveal(_ marks: SettingsSearchMarks?) {
+        guard let marks else { return }
+        let foldedRows = SettingsNavigation.allItems.first { $0.destination == .workshopSetup }?
+            .searchTargets(capabilities: .pro.withWorkshopOnline())
+            .first { $0.anchor == anchor }?
+            .rows ?? []
+        if marks.rows.contains(where: foldedRows.contains) {
+            isExpanded = true
+        }
+    }
+
+    mutating func setByUser(_ expanded: Bool) {
+        isExpanded = expanded
+        isHeldClosed = !expanded
+    }
+
+    mutating func openForFailure(_ failed: Bool) {
+        if failed, !isHeldClosed {
+            isExpanded = true
+        }
+    }
+
+    mutating func recheck() {
+        isHeldClosed = false
+    }
+}
+
 struct WorkshopDiagnosticsSection: View {
     @Binding var showingCopiedToast: Bool
 
@@ -11,7 +47,17 @@ struct WorkshopDiagnosticsSection: View {
 
     @State private var showingSignIn = false
     @State private var showingSteamCMDSetup = false
-    @State private var showsProbes = false
+    @State private var fold = WorkshopSettingsFold(anchor: .workshopDiagnostics)
+    @Environment(\.settingsSearchMarks) private var searchMarks
+
+    private var failed: Bool {
+        DoctorProbeKind.allCases.contains { kind in
+            switch service.probes[kind]?.status {
+            case .yellow, .red: true
+            default: false
+            }
+        }
+    }
 
     var body: some View {
         Section {
@@ -21,12 +67,6 @@ struct WorkshopDiagnosticsSection: View {
                     return false
                 }.count
                 let total = DoctorProbeKind.allCases.count
-                let failed = DoctorProbeKind.allCases.contains { kind in
-                    switch service.probes[kind]?.status {
-                    case .yellow, .red: true
-                    default: false
-                    }
-                }
                 SteamStatusGlyph(state: failed ? .attention : passed == total ? .ready : .notStarted)
                 Text("\(passed) of \(total) checks passed")
                     .font(DesignTokens.Typography.body)
@@ -68,9 +108,21 @@ struct WorkshopDiagnosticsSection: View {
                 }
             }
 
-            DisclosureDivider(Text(showsProbes ? "Hide details" : "Show details"), isExpanded: $showsProbes)
+            DisclosureDivider(
+                Text(fold.isExpanded ? "Hide details" : "Show details"),
+                isExpanded: Binding(get: { fold.isExpanded }, set: { fold.setByUser($0) })
+            )
+            .onChange(of: searchMarks, initial: true) { _, marks in fold.reveal(marks) }
+            .onChange(of: failed, initial: true) { _, failed in fold.openForFailure(failed) }
+            .onChange(of: service.state) { _, state in
+                if state == .probing {
+                    fold.recheck()
+                } else {
+                    fold.openForFailure(failed)
+                }
+            }
 
-            if showsProbes {
+            if fold.isExpanded {
                 ForEach(DoctorProbeKind.allCases) { kind in
                     WorkshopProbeRow(
                         report: service.probes[kind]

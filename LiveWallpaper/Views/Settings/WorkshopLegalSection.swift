@@ -53,13 +53,18 @@ enum WorkshopLegalContent {
 }
 
 struct WorkshopLegalSection: View {
-    @State private var isExpanded = false
+    @State private var fold = WorkshopSettingsFold(anchor: .workshopLegal)
+    @Environment(\.settingsSearchMarks) private var searchMarks
 
     var body: some View {
         Section {
-            DisclosureDivider(Text(isExpanded ? "Hide details" : "Show details"), isExpanded: $isExpanded)
+            DisclosureDivider(
+                Text(fold.isExpanded ? "Hide details" : "Show details"),
+                isExpanded: Binding(get: { fold.isExpanded }, set: { fold.setByUser($0) })
+            )
+            .onChange(of: searchMarks, initial: true) { _, marks in fold.reveal(marks) }
 
-            if isExpanded {
+            if fold.isExpanded {
                 ForEach(WorkshopLegalContent.points) { point in
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
                         Text(point.title)

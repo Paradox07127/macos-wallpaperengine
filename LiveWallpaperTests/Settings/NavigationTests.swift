@@ -49,6 +49,39 @@ struct NavigationTests {
             )
         }
     }
+
+    #if !LITE_BUILD
+    @Test("A search that finds a folded diagnostics row opens the fold and leaves the privacy fold shut")
+    func searchOpensFoldedDiagnostics() throws {
+        let item = try #require(SettingsNavigation.allItems.first { $0.destination == .workshopSetup })
+        let focus = try #require(item.searchFocus(matching: "Code signature", capabilities: .pro.withWorkshopOnline()))
+        let marks = SettingsSearchMarks(rows: focus.rows)
+        var diagnostics = WorkshopSettingsFold(anchor: .workshopDiagnostics)
+        var legal = WorkshopSettingsFold(anchor: .workshopLegal)
+
+        diagnostics.reveal(marks)
+        legal.reveal(marks)
+
+        #expect(focus.anchor == .workshopDiagnostics)
+        #expect(diagnostics.isExpanded)
+        #expect(!legal.isExpanded)
+    }
+
+    @Test("A failed check opens the diagnostics fold until the user closes it, and again after the next run")
+    func failureOpensDiagnosticsUntilClosed() {
+        var fold = WorkshopSettingsFold(anchor: .workshopDiagnostics)
+        fold.openForFailure(true)
+        #expect(fold.isExpanded)
+
+        fold.setByUser(false)
+        fold.openForFailure(true)
+        #expect(!fold.isExpanded)
+
+        fold.recheck()
+        fold.openForFailure(true)
+        #expect(fold.isExpanded)
+    }
+    #endif
 }
 
 enum SearchEdition: String, Sendable {
