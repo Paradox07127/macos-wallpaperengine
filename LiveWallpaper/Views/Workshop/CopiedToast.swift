@@ -21,15 +21,14 @@ struct CopiedToast: View {
                     Text("Copied")
                         .font(DesignTokens.Typography.bodyEmphasized)
                 }
-                .padding(.horizontal, DesignTokens.Spacing.cardInset)
-                .padding(.vertical, 10)
-                .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.xl))
-                .shadow(color: .black.opacity(DesignTokens.Card.shadowOpacity), radius: 14, x: 0, y: 6)
+                .padding(.horizontal, DesignTokens.EditDesk.Spacing.s14)
+                .padding(.vertical, DesignTokens.EditDesk.Spacing.s8)
+                .adaptiveGlassSurface(.capsule, tint: DesignTokens.Colors.Status.active)
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 .task(id: isPresented) {
                     guard isPresented else { return }
                     try? await Task.sleep(for: .seconds(3.5))
-                    withAnimation(.easeOut(duration: DesignTokens.Motion.exitDuration)) {
+                    withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.stateChange)) {
                         isPresented = false
                     }
                 }
@@ -38,7 +37,13 @@ struct CopiedToast: View {
                 .accessibilityLabel(Text("Copied"))
             }
         }
-        .animation(.easeOut(duration: DesignTokens.Motion.exitDuration), value: isPresented)
+        .animation(
+            DesignTokens.motion(
+                reduceMotion,
+                isPresented ? DesignTokens.Motion.modalPresentation(reduceMotion: reduceMotion) : DesignTokens.Motion.stateChange
+            ),
+            value: isPresented
+        )
     }
 }
 #endif

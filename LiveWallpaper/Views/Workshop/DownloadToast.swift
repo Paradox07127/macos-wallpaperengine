@@ -20,6 +20,10 @@ struct DownloadToastHost: View {
         reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
     }
 
+    private var appear: Animation {
+        DesignTokens.Motion.modalPresentation(reduceMotion: reduceMotion)
+    }
+
     var body: some View {
         VStack {
             if let activity {
@@ -31,8 +35,8 @@ struct DownloadToastHost: View {
                     .transition(toastTransition)
             }
         }
-        .animation(.easeOut(duration: DesignTokens.Motion.exitDuration), value: shown?.token)
-        .animation(.easeOut(duration: DesignTokens.Motion.exitDuration), value: activity == nil)
+        .animation(DesignTokens.motion(reduceMotion, shown == nil ? DesignTokens.Motion.stateChange : appear), value: shown?.token)
+        .animation(DesignTokens.motion(reduceMotion, activity == nil ? DesignTokens.Motion.stateChange : appear), value: activity == nil)
         .onChange(of: center.lastEvent?.token) { _, _ in
             if let event = center.lastEvent {
                 shown = event.failure != nil && event.screenID == visibleDisplayID ? nil : event
@@ -48,7 +52,7 @@ struct DownloadToastHost: View {
             guard let event = shown, !hovering, focused == nil else { return }
             do { try await Task.sleep(for: .seconds(event.isSuccess ? 4 : 8)) } catch { return }
             guard !Task.isCancelled, shown?.token == event.token else { return }
-            withAnimation(.easeOut(duration: DesignTokens.Motion.exitDuration)) { shown = nil }
+            withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.stateChange)) { shown = nil }
         }
     }
 
@@ -88,7 +92,7 @@ struct DownloadToastHost: View {
                 Text(verbatim: event.headline)
                     .font(DesignTokens.Typography.bodyEmphasized)
                 Text(verbatim: event.title)
-                    .font(.caption)
+                    .font(DesignTokens.Typography.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -103,25 +107,25 @@ struct DownloadToastHost: View {
             if let failure = event.failure, let screenID = event.screenID {
                 Button("View Details") { onOpenFailure(failure, screenID); shown = nil }
                     .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .focused($focused, equals: .details)
             }
             if progress == nil {
-                Button {
-                    withAnimation(.easeOut(duration: DesignTokens.Motion.exitDuration)) { shown = nil }
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(DesignTokens.Glyph.toastDismiss)
-                        .foregroundStyle(.secondary)
+                GlassIconButton("xmark", size: .small) {
+                    withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.stateChange)) { shown = nil }
                 }
-                .buttonStyle(.borderless)
                 .focused($focused, equals: .dismiss)
                 .accessibilityLabel(Text("Dismiss"))
             }
         }
         .padding(.horizontal, DesignTokens.Spacing.cardInset)
-        .padding(.vertical, 10)
-        .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.xl))
-        .shadow(color: .black.opacity(DesignTokens.Card.shadowOpacity), radius: 14, x: 0, y: 6)
+        .padding(.vertical, DesignTokens.Spacing.sm)
+        .adaptiveGlassSurface(.roundedRectangle(DesignTokens.EditDesk.Corner.floatPanel))
+        .shadow(
+            color: DesignTokens.EditDesk.Shadow.floatPanel.color,
+            radius: DesignTokens.EditDesk.Shadow.floatPanel.radius,
+            y: DesignTokens.EditDesk.Shadow.floatPanel.y
+        )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: "\(event.headline): \(event.title). \(event.message)"))
     }
