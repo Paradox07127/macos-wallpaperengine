@@ -1,5 +1,6 @@
 import Foundation
 @testable import LiveWallpaper
+import os
 import Testing
 
 @Suite("VideoEffectsManager: blur radius clamp")
@@ -14,34 +15,37 @@ struct VideoEffectsManagerTests {
 
 @Suite("VideoEffectsManager: autoTimeTint hour cache", .serialized)
 struct VideoEffectsManagerWarmthCacheTests {
-    private static let calendar = Calendar(identifier: .gregorian)
+    private static let utc = TimeZone(identifier: "UTC")!
 
-    private static func date(hour: Int, minute: Int = 0, second: Int = 0) -> Date {
-        var components = DateComponents()
-        components.year = 2026
-        components.month = 1
-        components.day = 1
-        components.hour = hour
-        components.minute = minute
-        components.second = second
-        return calendar.date(from: components)!
+    private static func calendar(in zone: TimeZone) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar
     }
 
-    @Test("A time zone change invalidates the cache even though the clock moved forward")
-    func timeZoneChangeInvalidates() {
-        defer { VideoEffectsManager.currentDateProvider = Date.init }
-        VideoEffectsManager.resetWarmthCacheForTesting()
+    private static func utcDate(hour: Int, minute: Int = 0) -> Date {
+        calendar(in: utc).date(from: DateComponents(year: 2026, month: 1, day: 1, hour: hour, minute: minute))!
+    }
 
-        VideoEffectsManager.currentDateProvider = { Self.date(hour: 10) }
+    @Test("A time zone change invalidates the cache even though the clock stays inside the cached hour")
+    func timeZoneChangeInvalidates() {
+        defer { VideoEffectsManager.resetWarmthCacheForTesting() }
+        let now = OSAllocatedUnfairLock(initialState: Self.utcDate(hour: 10))
+        let zone = OSAllocatedUnfairLock(initialState: Self.utc)
+        VideoEffectsManager.resetWarmthCacheForTesting(
+            date: { now.withLock { $0 } },
+            calendar: { Self.calendar(in: zone.withLock { $0 }) }
+        )
+
         let before = VideoEffectsManager.warmthForCurrentHour()
 
-        // The clock keeps moving forward, so both bounds still hold; only the
-        // local hour changed underneath, which is what the observer is for.
+        // 10:30 UTC is still inside the cached 10:00–11:00 interval, so only the observer can drop the stale hour.
+        now.withLock { $0 = Self.utcDate(hour: 10, minute: 30) }
+        zone.withLock { $0 = TimeZone(secondsFromGMT: 8 * 3600)! }
         NotificationCenter.default.post(name: .NSSystemTimeZoneDidChange, object: nil)
-        VideoEffectsManager.currentDateProvider = { Self.date(hour: 10, minute: 30) }
         let after = VideoEffectsManager.warmthForCurrentHour()
 
         #expect(before == 6500)
-        #expect(after == 6500)
+        #expect(after == 4500, "18:30 local maps to the evening warmth; 6500 means the cached UTC hour was served")
     }
 }

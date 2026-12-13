@@ -1,4 +1,5 @@
 #if !LITE_BUILD
+import CoreAudio
 import Foundation
 import Testing
 @testable import LiveWallpaper
@@ -118,6 +119,24 @@ struct SystemAudioCaptureServiceTests {
         }
         #expect(left == [0.1, 0.2, 0.3])
         #expect(right == [0.1, 0.2, 0.3])
+    }
+
+    @available(macOS 14.2, *)
+    @Test("Planar frame count stops at the shorter plane so the right plane is never over-read")
+    func planarFrameCountUsesShorterPlane() {
+        var leftSamples = [Float](repeating: 0, count: 8)
+        var rightSamples = [Float](repeating: 0, count: 5)
+        leftSamples.withUnsafeMutableBytes { leftBytes in
+            rightSamples.withUnsafeMutableBytes { rightBytes in
+                let left = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(leftBytes.count), mData: leftBytes.baseAddress)
+                let right = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(rightBytes.count), mData: rightBytes.baseAddress)
+                let withoutData = AudioBuffer(mNumberChannels: 1, mDataByteSize: 0, mData: nil)
+                #expect(SystemAudioCaptureService.planarFrameCount(left: left, right: right) == 5)
+                #expect(SystemAudioCaptureService.planarFrameCount(left: right, right: left) == 5)
+                #expect(SystemAudioCaptureService.planarFrameCount(left: left, right: withoutData) == 8)
+                #expect(SystemAudioCaptureService.planarFrameCount(left: left, right: nil) == 8)
+            }
+        }
     }
 }
 #endif

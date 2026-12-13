@@ -72,8 +72,7 @@ extension PlaybackCoordinator {
                 fingerprint: liveScreen.displayFingerprint
               ),
               case .video(let bookmarkData, let packageEntryName) = configuration.activeWallpaper,
-              let playerURL = player.videoURL,
-              bookmarkResolves(to: playerURL, bookmark: bookmarkData),
+              bookmarkResolves(to: player.videoURL, bookmark: bookmarkData),
               packageEntryName == player.packageEntryName else {
             return false
         }

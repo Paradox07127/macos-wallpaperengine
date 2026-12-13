@@ -303,6 +303,15 @@ struct WPEDisplayRenderActorTests {
         #expect(value == 42)
     }
 
+    @Test("a load that finds the renderer torn down ends as cancelled, not as a successful load")
+    func loadAfterTeardownThrowsCancellation() async {
+        let actor = WPEDisplayRenderActor(label: "test.actor.load-after-teardown")
+        await actor.teardownRenderer()
+
+        await #expect(throws: CancellationError.self) { try await actor.load() }
+        #expect(await actor.shutdown())
+    }
+
 
     #if !LITE_BUILD
 

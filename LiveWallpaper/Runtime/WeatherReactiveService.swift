@@ -102,6 +102,7 @@ final class WeatherReactiveService {
     /// the in-flight fetch without tearing down the hourly poll cycle.
     /// Written only on the main actor; `deinit` is the only other access.
     @ObservationIgnored nonisolated(unsafe) private var fetchTask: Task<Void, Never>?
+    @ObservationIgnored private var fetchGeneration = 0
     /// `nonisolated(unsafe)`: only mutated from MainActor code, but deinit
     /// (released on an arbitrary queue) also touches it, which Swift 6 can't prove safe.
     @ObservationIgnored nonisolated(unsafe) private var preferenceObserver: NSObjectProtocol?
@@ -160,7 +161,9 @@ final class WeatherReactiveService {
                 } catch {
                     return
                 }
+                // stopMonitoring may have run between the wake and this hop.
                 await MainActor.run {
+                    guard !Task.isCancelled else { return }
                     self?.startFetch(force: false)
                 }
             }
@@ -197,8 +200,13 @@ final class WeatherReactiveService {
     private func startFetch(force: Bool) {
         guard !isShutdown else { return }
         fetchTask?.cancel()
+        fetchGeneration &+= 1
+        let generation = fetchGeneration
         fetchTask = Task { [weak self] in
             await self?.fetchWeatherIfPossible(force: force)
+            // A superseded fetch can finish after its replacement started; only the current one owns the handle.
+            guard let self, fetchGeneration == generation else { return }
+            fetchTask = nil
         }
     }
 
@@ -221,7 +229,7 @@ final class WeatherReactiveService {
     // MARK: - Weather Fetch (Open-Meteo)
 
     private func fetchWeatherIfPossible(force: Bool) async {
-        guard !isShutdown else { return }
+        guard !Task.isCancelled, !isShutdown else { return }
         if Self.isStale(lastSuccess: lastSuccessfulUpdate, now: Date()) {
             currentReading = nil
         }

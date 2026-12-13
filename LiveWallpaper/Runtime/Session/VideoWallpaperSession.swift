@@ -276,7 +276,6 @@ final class VideoWallpaperSession: WallpaperRuntimeSession,
 
     func retry() async {
         guard let oldPlayer = player,
-              let url = oldPlayer.videoURL,
               !effectsWorkIsActiveProvider(oldPlayer) else {
             return
         }
@@ -287,7 +286,7 @@ final class VideoWallpaperSession: WallpaperRuntimeSession,
         let expectedColorSpace = oldPlayer.currentColorSpacePreference
 
         let replacement = retryPlayerFactory(
-            url,
+            oldPlayer.videoURL,
             oldPlayer.currentWindowFrame,
             oldPlayer.currentFitMode,
             oldPlayer.packageEntryName

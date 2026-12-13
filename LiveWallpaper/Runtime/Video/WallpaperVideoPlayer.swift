@@ -93,7 +93,7 @@ final class WallpaperVideoPlayer {
     // MARK: - Public Properties
 
     private(set) var player: AVQueuePlayer?
-    let videoURL: URL?
+    let videoURL: URL
     /// scene.pkg entry name for in-place package playback (no extraction).
     private(set) var packageEntryName: String?
     private(set) var isMuted: Bool = true
@@ -525,7 +525,8 @@ final class WallpaperVideoPlayer {
 
                 if let item, let output, boundItem === item {
                     if item.status == .failed {
-                        if runtimeError == nil, let url = videoURL {
+                        if runtimeError == nil {
+                            let url = videoURL
                             // AVFoundation fills `item.error` when the status turns failed. Reading only the status would leave the reader with a later generic preparation failure instead of the codec or file fault.
                             let failure = item.error
                                 .map { Self.makeRuntimeError(from: $0, url: url) }
@@ -822,9 +823,7 @@ final class WallpaperVideoPlayer {
                     return
                 }
                 Logger.warning("Playback item failed (code: \(nsError.code)): \(error.localizedDescription)", category: .videoPlayer)
-                if let url = self.videoURL {
-                    reportError(Self.makeRuntimeError(from: error, url: url))
-                }
+                reportError(Self.makeRuntimeError(from: error, url: videoURL))
             }
             .store(in: &cleanupTasks)
     }
@@ -1449,21 +1448,22 @@ final class WallpaperVideoPlayer {
         guard hibernation.coverDidPresent(true, generation: hibernation.generation)
             == .releaseResources else { return true }
         let stillTime = stillFrame.time
-        hibernationResumePoint = if let url = videoURL, stillTime.isNumeric, stillTime.seconds > 0 {
-            (url, stillTime)
+        hibernationResumePoint = if stillTime.isNumeric, stillTime.seconds > 0 {
+            (videoURL, stillTime)
         } else {
             nil
         }
         retirePlaybackState(preservingEffects: true)
         Logger.info(
-            "Video wallpaper hibernated: \(videoURL?.lastPathComponent ?? "<unknown>")",
+            "Video wallpaper hibernated: \(videoURL.lastPathComponent)",
             category: .videoPlayer
         )
         return true
     }
 
     private func resumeFromHibernationIfNeeded() {
-        guard !isCleanedUp, let url = videoURL else { return }
+        guard !isCleanedUp else { return }
+        let url = videoURL
         // `.rebuild` only from `.hibernated`; `.keepCover` means a rebuild is
         // already running under the still frame and must not be restarted.
         guard hibernation.requestRestore() == .rebuild else { return }
@@ -1537,7 +1537,7 @@ final class WallpaperVideoPlayer {
 
         if inMemoryAssetLoader != nil {
             Logger.info(
-                "Releasing in-memory video cache for \(videoURL?.lastPathComponent ?? "<unknown>")",
+                "Releasing in-memory video cache for \(videoURL.lastPathComponent)",
                 category: .videoPlayer
             )
         }
@@ -1571,8 +1571,8 @@ final class WallpaperVideoPlayer {
     }
 
     private func stopAccessingResource() {
-        if accessToken, let url = videoURL {
-            url.stopAccessingSecurityScopedResource()
+        if accessToken {
+            videoURL.stopAccessingSecurityScopedResource()
             accessToken = false
         }
     }
@@ -1604,7 +1604,7 @@ final class WallpaperVideoPlayer {
     deinit {
         let url = videoURL
         let hadAccess = accessToken
-        if hadAccess, let url {
+        if hadAccess {
             Task { @MainActor in
                 url.stopAccessingSecurityScopedResource()
             }

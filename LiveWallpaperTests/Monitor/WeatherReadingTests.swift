@@ -178,6 +178,75 @@ struct WeatherReadingTests {
             #expect(service.currentWind?.speedKPH == 1e100)
         }
     }
+
+    @Test("A finished refresh leaves no active work behind", .timeLimit(.minutes(1)))
+    func finishedRefreshClearsActiveWork() async {
+        await withManualLocation {
+            let provider = SwitchableLocationProvider(Self.place("Alpha", latitude: 10))
+            let service = WeatherReactiveService(locationProvider: provider) { _ in Self.clearJSON }
+            defer { service.shutdown() }
+            service.refresh()
+            #expect(await settle { service.locationStatus == .available && !service.hasActiveWork },
+                    "A completed fetch would keep reporting active work")
+        }
+    }
+
+    @Test("A superseded fetch finishing late does not hide the newer fetch still running", .timeLimit(.minutes(1)))
+    func supersededFetchKeepsNewerWorkActive() async {
+        await withManualLocation {
+            let (started, startedContinuation) = AsyncStream<Void>.makeStream()
+            let (bravoGate, bravoGateContinuation) = AsyncStream<Void>.makeStream()
+            let (charlieGate, charlieGateContinuation) = AsyncStream<Void>.makeStream()
+            let (bravoReturned, bravoReturnedContinuation) = AsyncStream<Void>.makeStream()
+            let provider = SwitchableLocationProvider(Self.place("Bravo", latitude: 20))
+            let service = WeatherReactiveService(locationProvider: provider) { url in
+                startedContinuation.yield()
+                let gate = Self.isFor(url, latitude: 20) ? bravoGate : charlieGate
+                // An unstructured task ignores the fetch's cancellation, as URLSession does.
+                await Task {
+                    for await _ in gate {
+                        break
+                    }
+                }.value
+                if Self.isFor(url, latitude: 20) {
+                    bravoReturnedContinuation.yield()
+                }
+                throw URLError(.cancelled)
+            }
+            defer { service.shutdown() }
+            var startedIterator = started.makeAsyncIterator()
+            service.refresh()
+            _ = await startedIterator.next()
+            provider.resolution = Self.place("Charlie", latitude: 30)
+            service.refresh()
+            _ = await startedIterator.next()
+
+            bravoGateContinuation.yield()
+            var bravoReturnedIterator = bravoReturned.makeAsyncIterator()
+            _ = await bravoReturnedIterator.next()
+            // Gives Bravo's task time to unwind; it must never clear Charlie's handle, so this waits out the poll.
+            _ = await settle { !service.hasActiveWork }
+            #expect(service.hasActiveWork, "Bravo's completion would clear the handle of Charlie's fetch")
+
+            charlieGateContinuation.yield()
+            #expect(await settle { !service.hasActiveWork })
+        }
+    }
+
+    @Test("A fetch cancelled before it starts touches no observable state", .timeLimit(.minutes(1)))
+    func fetchCancelledBeforeStartLeavesStateAlone() async {
+        await withManualLocation {
+            let provider = SwitchableLocationProvider(Self.place("Alpha", latitude: 10))
+            let service = WeatherReactiveService(locationProvider: provider) { _ in Self.clearJSON }
+            defer { service.shutdown() }
+            // Both run before the fetch task gets the main actor, so the task starts already cancelled.
+            service.refresh()
+            service.stopMonitoring()
+            #expect(await settle { provider.resolveCount > 0 || service.locationStatus != .notDetermined } == false)
+            #expect(service.locationStatus == .notDetermined, "A cancelled fetch would leave the status stuck on fetching")
+            #expect(provider.resolveCount == 0)
+        }
+    }
 }
 
 private final class SwitchableLocationProvider: WeatherLocationProviding {

@@ -117,18 +117,24 @@ final class VideoEffectsManager {
 
     // MARK: - Time-of-Day Warmth
 
-    /// Test-only clock seam; production always resolves the real time.
-    nonisolated(unsafe) static var currentDateProvider: () -> Date = Date.init
-
-    /// Guards the three `nonisolated(unsafe)` statics below: `warmthForCurrentHour` runs on AVFoundation's per-frame filtering callback, whose delivery thread isn't documented as serial.
+    /// Guards the five `nonisolated(unsafe)` statics below: `warmthForCurrentHour` runs on AVFoundation's per-frame filtering callback, whose delivery thread isn't documented as serial.
     private nonisolated static let warmthCacheLock = NSLock()
+    /// Test-only clock seams, read and written only under `warmthCacheLock`; production resolves the real time and `Calendar.current`.
+    private nonisolated(unsafe) static var currentDateProvider: @Sendable () -> Date = Date.init
+    private nonisolated(unsafe) static var calendarProvider: @Sendable () -> Calendar = { Calendar.current }
     private nonisolated(unsafe) static var cachedWarmth: Double = 6500
     private nonisolated(unsafe) static var cacheValidFrom: Date = .distantFuture
     private nonisolated(unsafe) static var cacheExpiresAt: Date = .distantPast
 
-    nonisolated static func resetWarmthCacheForTesting() {
+    /// Called with no arguments, restores the production clock.
+    nonisolated static func resetWarmthCacheForTesting(
+        date: @escaping @Sendable () -> Date = Date.init,
+        calendar: @escaping @Sendable () -> Calendar = { Calendar.current }
+    ) {
         warmthCacheLock.lock()
         defer { warmthCacheLock.unlock() }
+        currentDateProvider = date
+        calendarProvider = calendar
         invalidateWarmthCacheLocked()
     }
 
@@ -146,18 +152,18 @@ final class VideoEffectsManager {
         }
 
     nonisolated static func warmthForCurrentHour() -> Double {
-        let now = currentDateProvider()
         _ = timeZoneObserver
 
         warmthCacheLock.lock()
         defer { warmthCacheLock.unlock() }
+        let now = currentDateProvider()
 
         // Lower bound as well as upper: an NTP correction moves `now` backwards, and an upper-bound-only check would serve the stale hour until real time caught up.
         if now >= cacheValidFrom, now < cacheExpiresAt {
             return cachedWarmth
         }
 
-        let calendar = Calendar.current
+        let calendar = calendarProvider()
         let hour = calendar.component(.hour, from: now)
         cachedWarmth = Self.warmth(forHour: hour)
         cacheValidFrom = calendar.dateInterval(of: .hour, for: now)?.start ?? now

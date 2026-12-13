@@ -96,7 +96,7 @@ extension PlaybackCoordinator {
         for item in candidates where !spannedScreenIDs.contains(item.screen.id) {
             guard spanDeclinedReasons[item.screen.id] == nil else { continue }
             let title = LogPrivacyRedactor.sanitizedTitle(
-                item.player.videoURL?.lastPathComponent ?? "unknown"
+                item.player.videoURL.lastPathComponent
             )
             spanDeclinedReasons[item.screen.id] =
                 "no other display is playing the same file (\(title)), so the group has one member"

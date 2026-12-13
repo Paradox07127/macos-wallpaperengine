@@ -295,12 +295,13 @@ final class SystemAudioCaptureService: @unchecked Sendable {
             // Non-interleaved: buffer0=L, buffer1=R.
             let leftBuffer = bufferList[0]
             guard let leftRaw = leftBuffer.mData else { return }
-            let frameCount = Int(leftBuffer.mDataByteSize) / MemoryLayout<Float>.stride
+            let rightBuffer = bufferList.count > 1 ? bufferList[1] : nil
+            let frameCount = planarFrameCount(left: leftBuffer, right: rightBuffer)
             guard frameCount > 0 else { return }
             ensureScratch(context, frameCount: frameCount)
             let leftSource = UnsafePointer(leftRaw.assumingMemoryBound(to: Float.self))
             var rightSource: UnsafePointer<Float>?
-            if bufferList.count > 1, let rightRaw = bufferList[1].mData {
+            if let rightRaw = rightBuffer?.mData {
                 rightSource = UnsafePointer(rightRaw.assumingMemoryBound(to: Float.self))
             }
             context.scratchLeft.withUnsafeMutableBufferPointer { left in
@@ -359,6 +360,13 @@ final class SystemAudioCaptureService: @unchecked Sendable {
                 right[index] = source[index * channelCount + 1]
             }
         }
+    }
+
+    /// Frames readable from both planes; a right plane without data is absent and gets the left duplicated.
+    static func planarFrameCount(left: AudioBuffer, right: AudioBuffer?) -> Int {
+        let leftFrames = Int(left.mDataByteSize) / MemoryLayout<Float>.stride
+        guard let right, right.mData != nil else { return leftFrames }
+        return min(leftFrames, Int(right.mDataByteSize) / MemoryLayout<Float>.stride)
     }
 
     /// Planar → stereo L/R (missing right duplicates left).
