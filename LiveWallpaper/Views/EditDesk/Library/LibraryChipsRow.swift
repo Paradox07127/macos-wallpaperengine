@@ -303,10 +303,7 @@ extension LibrarySortControl where Label == Text {
     VStack(spacing: 24) {
         ForEach([CGFloat(920), CGFloat(760)], id: \.self) { width in
             LibraryToolbarRow {
-                FilterChip(title: Text("All"), isSelected: true) {}
-                FilterChip(title: Text("Video"), isSelected: false) {}
-                FilterChip(title: Text("Scene"), isSelected: false) {}
-                FilterChip(title: Text("Web"), isSelected: false) {}
+                FiltersToggle(isExpanded: .constant(false), activeCount: 0)
             } search: {
                 LibrarySearchField(text: .constant(""), prompt: "Search wallpapers")
             } sort: {
