@@ -109,7 +109,7 @@ struct SettingsSidebarSearchField: View {
     var body: some View {
         HStack(spacing: SettingsSidebarMetrics.searchContentSpacing) {
             Image(systemName: "magnifyingglass")
-                .font(DesignTokens.Typography.captionEmphasized)
+                .font(DesignTokens.Glyph.searchMagnifier)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
 
@@ -130,16 +130,10 @@ struct SettingsSidebarSearchField: View {
             }
         }
         .padding(.horizontal, DesignTokens.Spacing.md)
-        .padding(.vertical, DesignTokens.Spacing.sm)
+        .padding(.vertical, DesignTokens.Spacing.xs)
         .frame(maxWidth: .infinity, minHeight: SettingsSidebarMetrics.searchMinHeight)
-        .background {
-            Capsule()
-                .fill(DesignTokens.Colors.surfaceRaised.opacity(0.72))
-        }
-        .overlay {
-            Capsule()
-                .stroke(DesignTokens.Colors.separator.opacity(DesignTokens.Opacity.strongStroke), lineWidth: 1)
-        }
+        .background(Capsule().fill(DesignTokens.Colors.textPrimary.opacity(0.04)))
+        .overlay(Capsule().strokeBorder(DesignTokens.Colors.textPrimary.opacity(0.10), lineWidth: 0.5))
     }
 
     private struct Input: NSViewRepresentable {
@@ -224,7 +218,7 @@ private struct SettingsSidebarRow: View {
 
 private enum SettingsSidebarMetrics {
     static let searchContentSpacing = DesignTokens.Spacing.sm
-    static let searchMinHeight: CGFloat = 30
+    static let searchMinHeight = DesignTokens.LibraryFilterBar.controlHeight
     static let rowContentSpacing = DesignTokens.Spacing.sm
     static let rowIconWidth: CGFloat = 18
 }

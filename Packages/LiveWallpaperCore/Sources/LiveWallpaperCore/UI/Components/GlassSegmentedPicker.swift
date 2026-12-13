@@ -5,11 +5,7 @@ import SwiftUI
 public enum GlassSegmentedShell: Sendable, Equatable {
     case glass
     case flat
-    /// Edit Desk nav pill / library segment control (SCREENS S1): native glass shell,
-    /// selected fill `.16`, item height 26 with horizontal padding 14, outer padding 3, gap 2.
     case editDesk
-    /// Icon-only display detail tabs, as tall as the `GlassToolbarMetrics.height` groups beside them.
-    case detail
 }
 
 /// The app's toolbar tabs stay stock `.segmented` on purpose.
@@ -41,12 +37,12 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
     }
 
     public var body: some View {
-        let row = HStack(spacing: shell == .detail ? DesignTokens.Spacing.xxs : (shell == .editDesk ? 2 : 0)) {
+        let row = HStack(spacing: shell == .editDesk ? 2 : 0) {
             ForEach(values, id: \.self) { value in
                 segment(value)
             }
         }
-        .padding(shell == .detail ? Self.detailInset : (shell == .editDesk ? 3 : 2))
+        .padding(shell == .editDesk ? Self.editDeskInset : 2)
         .atlasRole("GlassSegmentedPicker")
 
         switch shell {
@@ -54,7 +50,7 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
             row.adaptiveGlassSurface(.capsule, interactive: true)
         case .flat:
             row.background(Capsule().fill(Color.gray.opacity(0.18)))
-        case .editDesk, .detail:
+        case .editDesk:
             // One container so the selected glass samples the shell's glass instead of rendering over it blind.
             AdaptiveGlassContainer {
                 row.adaptiveGlassSurface(.capsule, interactive: true)
@@ -62,12 +58,12 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
         }
     }
 
-    private static var detailInset: CGFloat {
-        DesignTokens.Spacing.xxs
+    private static var editDeskInset: CGFloat {
+        3
     }
 
-    private static var detailSegmentHeight: CGFloat {
-        GlassToolbarMetrics.height - 2 * detailInset
+    private static var editDeskSegmentHeight: CGFloat {
+        GlassToolbarMetrics.height - 2 * editDeskInset
     }
 
     private func segment(_ value: Value) -> some View {
@@ -78,10 +74,10 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
             }
         } label: {
             label(value, isSelected)
-                .frame(maxWidth: shell == .editDesk || shell == .detail ? nil : .infinity)
-                .frame(width: shell == .detail ? 40 : nil, height: shell == .detail ? Self.detailSegmentHeight : (shell == .editDesk ? 26 : nil))
+                .frame(maxWidth: shell == .editDesk ? nil : .infinity)
+                .frame(height: shell == .editDesk ? Self.editDeskSegmentHeight : nil)
                 .padding(.horizontal, shell == .editDesk ? 14 : 0)
-                .padding(.vertical, shell == .editDesk || shell == .detail ? 0 : 3)
+                .padding(.vertical, shell == .editDesk ? 0 : 3)
                 .background(selectionBacking(isSelected: isSelected))
                 .contentShape(Capsule())
         }
@@ -94,7 +90,7 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
     /// `matchedGeometryEffect`: each page builds its own nav pill, and `glassEffectID` cannot morph across containers.
     @ViewBuilder
     private func selectionBacking(isSelected: Bool) -> some View {
-        if shell == .editDesk || shell == .detail {
+        if shell == .editDesk {
             if isSelected {
                 AdaptiveGlassSelectionCapsule(fill: segmentFill(isSelected: true))
                     .matchedGeometryEffect(id: "selectedSegment", in: backingNamespace)
@@ -113,7 +109,6 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
         guard isSelected else { return .clear }
         switch shell {
         case .editDesk: return DesignTokens.EditDesk.Colors.fillSelectedNavItem
-        case .detail: return DesignTokens.EditDesk.Colors.fillSelectedChip
         case .flat, .glass: return GlassSegmentedShell.flatSelectionFill(appearsActive: appearsActive)
         }
     }

@@ -454,7 +454,7 @@ struct WallpaperAutomationSheet: View {
         HStack(spacing: DesignTokens.Spacing.md) {
             HStack(spacing: DesignTokens.Spacing.md) {
                 // Clears the window's traffic lights, as the detail's own bar does.
-                Color.clear.frame(width: 68)
+                Color.clear.frame(width: DesignTokens.EditDesk.Spacing.trafficLightReserve)
                 GlassToolbarGroup {
                     GlassToolbarItem("chevron.left", action: requestClose)
                         .help(backLabel)
@@ -470,7 +470,6 @@ struct WallpaperAutomationSheet: View {
             HStack(spacing: DesignTokens.Spacing.sm) {
                 Spacer(minLength: DesignTokens.Spacing.sm).background(WindowDragRegion())
                 if picking == nil {
-                    PageGuideButton(context: .automation)
                     if let error {
                         Text(verbatim: error)
                             .font(DesignTokens.Typography.caption)
@@ -478,19 +477,26 @@ struct WallpaperAutomationSheet: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
-                    GlassToolbarGroup {
-                        GlassToolbarItem("arrow.uturn.backward", action: revert)
-                            .help(Text("Revert"))
-                            .accessibilityLabel(Text("Revert"))
-                            .disabled(draft == loadedDraft)
+                    AdaptiveGlassContainer(spacing: GlassToolbarMetrics.containerSpacing) {
+                        HStack(spacing: GlassToolbarMetrics.groupSpacing) {
+                            GlassToolbarGroup {
+                                GlassToolbarItem("arrow.uturn.backward", action: revert)
+                                    .help(Text("Revert"))
+                                    .accessibilityLabel(Text("Revert"))
+                                    .disabled(draft == loadedDraft)
+                            }
+                            .pageGuideTarget(.automationFooter)
+                            GlassToolbarGroup {
+                                PageGuideButton(context: .automation, grouped: true)
+                            }
+                        }
                     }
-                    .pageGuideTarget(.automationFooter)
                 }
             }
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, DesignTokens.Spacing.lg)
-        .frame(height: DetailGeometry.topBarHeight)
+        .frame(height: DesignTokens.EditDesk.Spacing.topBar)
         .accessibilityElement(children: .contain)
     }
 

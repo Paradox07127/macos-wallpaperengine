@@ -354,8 +354,8 @@ private struct SettingsPageLayout: View {
         ZStack {
             SettingsSidebarSearchField(text: $router.settingsSearchText)
                 .frame(width: Self.searchFieldWidth)
-            HStack(spacing: DesignTokens.EditDesk.Spacing.s12) {
-                Color.clear.frame(width: 68)
+            HStack(spacing: DesignTokens.Spacing.md) {
+                Color.clear.frame(width: DesignTokens.EditDesk.Spacing.trafficLightReserve)
                 GlassToolbarGroup {
                     GlassToolbarItem("chevron.left") { router.leaveSettings() }
                         .help(Text("Back"))

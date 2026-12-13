@@ -756,8 +756,8 @@ public enum DesignTokens {
             public static let s14: CGFloat = 14
             public static let gutter: CGFloat = 24
             public static let topBar: CGFloat = 56
-            /// The top bar's page pill: `GlassSegmentedPicker`'s `.editDesk` shell, 26pt items in 3pt padding.
-            public static let navPillHeight: CGFloat = 32
+            public static let trafficLightReserve: CGFloat = 68
+            public static let navPillHeight = GlassToolbarMetrics.height
             /// A page's filter row sits this far under the top bar.
             public static let filterRowInset: CGFloat = DesignTokens.Spacing.xs
             /// From a filter row's lower edge to the top of the first row of cards under it.

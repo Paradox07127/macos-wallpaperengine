@@ -20,19 +20,19 @@ struct DetailTopBar: View {
     @State private var schemeStore = SchemeStore.shared
 
     var body: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Color.clear.frame(width: 68)
+        HStack(spacing: DesignTokens.Spacing.md) {
+            HStack(spacing: DesignTokens.Spacing.md) {
+                Color.clear.frame(width: DesignTokens.EditDesk.Spacing.trafficLightReserve)
                 GlassToolbarGroup {
                     icon("chevron.left", actions.backLabel, action: actions.back)
                 }
                 displayPicker
-                Spacer(minLength: 8).background(WindowDragRegion())
+                Spacer(minLength: DesignTokens.Spacing.sm).background(WindowDragRegion())
             }
             .frame(maxWidth: .infinity)
             sectionPicker.pageGuideTarget(.detailLayers)
-            HStack(spacing: 12) {
-                Spacer(minLength: 8).background(WindowDragRegion())
+            HStack(spacing: DesignTokens.Spacing.md) {
+                Spacer(minLength: DesignTokens.Spacing.sm).background(WindowDragRegion())
                 AdaptiveGlassContainer(spacing: GlassToolbarMetrics.containerSpacing) {
                     HStack(spacing: GlassToolbarMetrics.groupSpacing) {
                         if section != .overlay {
@@ -47,8 +47,8 @@ struct DetailTopBar: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 16)
-        .frame(height: DetailGeometry.topBarHeight)
+        .padding(.horizontal, DesignTokens.Spacing.lg)
+        .frame(height: DesignTokens.EditDesk.Spacing.topBar)
         .accessibilityElement(children: .contain)
         .onChange(of: tags.first(where: \.isCurrent)?.id) {
             bookmarkPresented = false

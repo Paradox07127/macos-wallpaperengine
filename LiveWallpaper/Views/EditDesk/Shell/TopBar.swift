@@ -21,10 +21,6 @@ struct TopBar<Trailing: View>: View {
     @State private var pageControlsWidth: CGFloat = 0
     @State private var guideGroupWidth: CGFloat = 0
 
-    private static var trafficLightReserve: CGFloat {
-        68
-    }
-
     private var budget: TopBarBudget.Layout {
         let guideGroupExtra = max(0, guideGroupWidth - DesignTokens.iconButtonDiameter(.large))
         return TopBarBudget.layout(
@@ -42,7 +38,7 @@ struct TopBar<Trailing: View>: View {
                 .pageGuideTarget(.navigation)
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { pillWidth = $0 }
             HStack(spacing: 0) {
-                Color.clear.frame(width: Self.trafficLightReserve)
+                Color.clear.frame(width: DesignTokens.EditDesk.Spacing.trafficLightReserve)
                 Spacer(minLength: 0)
                 trailingContent
             }
@@ -53,7 +49,7 @@ struct TopBar<Trailing: View>: View {
     }
 
     private var trailingContent: some View {
-        HStack(spacing: DesignTokens.EditDesk.Spacing.s12) {
+        HStack(spacing: DesignTokens.Spacing.md) {
             if budget.showsCapsule {
                 OnboardingCapsule()
             }

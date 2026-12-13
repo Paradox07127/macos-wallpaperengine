@@ -190,7 +190,8 @@ Tokens for Edit Desk. Values are literal px/hex, not the Dynamic Type scale abov
 | `Spacing.s14` | 14 |
 | `Spacing.gutter` | 24 |
 | `Spacing.topBar` | 56 |
-| `Spacing.navPillHeight` | 32 |
+| `Spacing.navPillHeight` | 36 (`GlassToolbarMetrics.height`) |
+| `Spacing.trafficLightReserve` | 68 |
 | `Spacing.filterRowInset` | `Spacing.xs` (4) |
 | `Spacing.filterRowToCards` | `Spacing.sm` + `LibraryGrid.verticalPadding` (22) |
 | `Spacing.workshopCardBandTop` | 24 |

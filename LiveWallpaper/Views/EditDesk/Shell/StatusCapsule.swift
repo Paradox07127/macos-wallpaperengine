@@ -295,7 +295,7 @@ struct StatusCapsule: View {
                     .lineLimit(1)
             }
             .padding(.horizontal, DesignTokens.EditDesk.Spacing.s12)
-            .frame(height: DesignTokens.LibraryFilterBar.controlHeight)
+            .frame(height: GlassToolbarMetrics.height)
             .adaptiveGlassSurface(.capsule, interactive: true)
             .contentShape(Capsule())
         }
