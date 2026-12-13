@@ -89,7 +89,6 @@ struct WallpaperAutomationSheet: View {
     @State private var loadedDraft: Draft?
     @State private var confirmingDiscard = false
     @State private var selectedQueueID: WallpaperQueueEntry.ID?
-    @State private var hoveredQueueID: WallpaperQueueEntry.ID?
     @State private var hoveredSlotID: UUID?
     @State private var fallbackHovered = false
     /// Crate records and deck cards, keyed by `LibraryItem.id`; by entry id for an entry the library has no item for.
@@ -256,12 +255,6 @@ struct WallpaperAutomationSheet: View {
     /// The library card's title for the same wallpaper; the entry's own title only when the library has no match.
     static func rowTitle(for entry: WallpaperQueueEntry, in library: SavedLibraryModel) -> String {
         matchingItem(entry, in: library)?.title.translatedWallpaperName ?? entry.displayTitle
-    }
-
-    /// A Workshop video's folder is its numeric ID, so only local videos name theirs.
-    static func rowSubtitle(_ metadata: RowMetadata, for entry: WallpaperQueueEntry) -> String {
-        guard entry.origin != nil else { return metadata.subtitle }
-        return RowMetadata(resolution: metadata.resolution, duration: metadata.duration, folder: nil).subtitle
     }
 
     /// By the cursor, not by content: editing a playing scene's properties changes its content but not its row.
@@ -566,10 +559,21 @@ struct WallpaperAutomationSheet: View {
     }
 
     private var modePicker: some View {
-        GlassSegmentedPicker(selection: $mode, values: WallpaperMode.allCases, shell: .editDesk) { mode, _ in
-            Text(Self.modeTitle(mode))
-                .font(DesignTokens.EditDesk.Typography.navItem)
-                .foregroundStyle(DesignTokens.Colors.textPrimary)
+        let values = [WallpaperMode.single] + WallpaperMode.allCases.filter { $0 != .single }
+        return GlassSegmentedPicker(selection: $mode, values: values, shell: .editDesk) { mode, _ in
+            Group {
+                if let symbol = Self.modeSymbol(mode) {
+                    Label(Self.modeTitle(mode), systemImage: symbol)
+                } else {
+                    Text(Self.modeTitle(mode))
+                        // Sits in the 2pt gap after the segment's 14pt padding, between Single and the automatic modes.
+                        .overlay(alignment: .trailing) {
+                            Divider().frame(height: 14).offset(x: 15)
+                        }
+                }
+            }
+            .font(DesignTokens.EditDesk.Typography.navItem)
+            .foregroundStyle(DesignTokens.Colors.textPrimary)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Playback Mode"))
@@ -580,10 +584,19 @@ struct WallpaperAutomationSheet: View {
 
     private static func modeTitle(_ mode: WallpaperMode) -> LocalizedStringKey {
         switch mode {
-        case .playlist: "Playlist"
-        case .schedule: "Daily Schedule"
-        case .libraryShuffle: "Library Shuffle"
-        case .single: "Single Wallpaper"
+        case .playlist: "List"
+        case .schedule: "Schedule"
+        case .libraryShuffle: "Shuffle"
+        case .single: "Single"
+        }
+    }
+
+    private static func modeSymbol(_ mode: WallpaperMode) -> String? {
+        switch mode {
+        case .playlist: "list.bullet"
+        case .schedule: "clock"
+        case .libraryShuffle: "shuffle"
+        case .single: nil
         }
     }
 
@@ -683,29 +696,19 @@ struct WallpaperAutomationSheet: View {
                     }
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                floatingBar {
+                    Picker("Rotate", selection: $libraryRotation) {
+                        ForEach(Array(Set([1, 5, 15, 30, 60, 120, libraryRotation])).sorted(), id: \.self) { value in
+                            Text("Every \(value) min").tag(value)
+                        }
+                    }
+                    .labelsHidden()
+                    .help(Text("Rotate"))
+                }
+            }
         } column: {
             columnScroll {
-                GroupBox {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                        SettingRow(icon: "arrow.triangle.2.circlepath", iconColor: DesignTokens.Colors.accent, title: "Rotate") {
-                            Picker("Rotate", selection: $libraryRotation) {
-                                ForEach(Array(Set([1, 5, 15, 30, 60, 120, libraryRotation])).sorted(), id: \.self) { value in
-                                    Text("Every \(value) min").tag(value)
-                                }
-                            }
-                            .labelsHidden()
-                            .fixedSize()
-                        }
-                        Text("Automatically picks a random wallpaper from your entire library. New imports join automatically; unavailable wallpapers are skipped. The same wallpaper never plays twice in a row.")
-                            .font(DesignTokens.Typography.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                } label: {
-                    Text("Playback")
-                }
-                .groupBoxStyle(ContainerGroupBoxStyle())
                 excludedWallpapers
                 skippedSources
             }
@@ -899,182 +902,81 @@ struct WallpaperAutomationSheet: View {
     }
 
     private var queuePage: some View {
-        pageLayout {
-            artArea(
-                title: "Playlist", caption: Text("\(queue.count) wallpapers"),
-                hint: "Click a record to select it, or drag it to reorder the queue."
-            ) {
-                if queue.isEmpty {
-                    IllustratedEmptyState(
-                        symbol: "list.bullet",
-                        title: "Your playlist is empty",
-                        message: "Add wallpapers from your library to play them in sequence.",
-                        primary: EmptyStateButtonAction("Add Wallpaper") { picking = .queue }
-                    )
-                } else {
-                    PlaylistCrate(
-                        records: queue.map { entry in
-                            PlaylistCrate.Record(
-                                id: entry.id, title: Self.rowTitle(for: entry, in: library), image: artwork[artworkKey(for: entry)]
-                            )
-                        },
-                        currentID: playingEntryID,
-                        selectedID: $selectedQueueID,
-                        onMove: { queue.move(fromOffsets: $0, toOffset: $1) }
-                    )
-                }
-            }
-        } column: {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                if !queue.isEmpty {
-                    queueList
-                        .frame(maxHeight: .infinity)
-                }
-                playlistSettings
-            }
-            .padding(DesignTokens.Spacing.lg)
-        }
-    }
-
-    private var playlistSettings: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                VStack(alignment: .leading, spacing: 0) {
-                    SettingRow(icon: "forward.fill", iconColor: DesignTokens.Colors.accent, title: "Auto-Advance") {
-                        Toggle("Auto-Advance", isOn: $autoAdvance)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                    }
-                    HStack(spacing: DesignTokens.Spacing.sm) {
-                        Rectangle()
-                            .fill(DesignTokens.EditDesk.Colors.strokePanel)
-                            .frame(width: 1)
-                            // Centres the rule under SettingRow's 24pt icon.
-                            .padding(.leading, 11.5)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 0) {
-                            SettingRow(icon: "arrow.triangle.2.circlepath", iconColor: DesignTokens.Colors.accent, title: "Rotate") {
-                                Picker("Rotate", selection: $rotation) {
-                                    ForEach([1, 5, 15, 30, 60, 120], id: \.self) { value in
-                                        Text("Every \(value) min").tag(value)
-                                    }
-                                }
-                                .labelsHidden()
-                                .fixedSize()
-                            }
-                            SettingRow(icon: "clock", iconColor: DesignTokens.Colors.accent, title: "Align to Clock") {
-                                Toggle("Align to Clock", isOn: $alignsToClock)
-                                    .labelsHidden()
-                                    .toggleStyle(.switch)
-                            }
-                        }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .disabled(!autoAdvance)
-                    .opacity(autoAdvance ? 1 : DesignTokens.Opacity.disabledContent)
-                }
-                .padding(.horizontal, DesignTokens.Spacing.sm)
-                .padding(.vertical, DesignTokens.Spacing.xs)
-                .background(
-                    RoundedRectangle(cornerRadius: DesignTokens.Corner.md, style: .continuous)
-                        .fill(DesignTokens.Colors.surfaceSunken)
+        artArea(
+            title: "Playlist", caption: Text("\(queue.count) wallpapers"),
+            hint: "Click a record to select it, or drag it to reorder the queue."
+        ) {
+            if queue.isEmpty {
+                IllustratedEmptyState(
+                    symbol: "list.bullet",
+                    title: "Your playlist is empty",
+                    message: "Add wallpapers from your library to play them in sequence.",
+                    primary: EmptyStateButtonAction("Add Wallpaper") { picking = .queue }
                 )
-
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                    HStack(spacing: DesignTokens.Spacing.sm) {
-                        let loopEnabled = autoAdvance && !shuffle
-                        FilterChip(title: Text("Loop"), isSelected: loops) { loops.toggle() }
-                            .disabled(!loopEnabled)
-                            .opacity(loopEnabled ? 1 : DesignTokens.Opacity.disabledContent)
-                        FilterChip(title: Text("Shuffle"), isSelected: shuffle) { shuffle.toggle() }
-                    }
-                    if !shuffle {
-                        let stopsAtEnd = autoAdvance && !loops
-                        Label {
-                            Text(stopsAtEnd ? "Plays in order, then stops" : "Plays in order, then repeats")
-                        } icon: {
-                            Image(systemName: stopsAtEnd ? "arrow.right" : "repeat")
-                        }
-                        .font(DesignTokens.Typography.caption)
-                        .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.horizontal, DesignTokens.Spacing.sm)
+            } else {
+                PlaylistCrate(
+                    records: queue.map { entry in
+                        PlaylistCrate.Record(
+                            id: entry.id, title: Self.rowTitle(for: entry, in: library), image: artwork[artworkKey(for: entry)]
+                        )
+                    },
+                    currentID: playingEntryID,
+                    selectedID: $selectedQueueID,
+                    onMove: { queue.move(fromOffsets: $0, toOffset: $1) },
+                    onStep: move,
+                    onRemove: { queue.remove(at: $0) },
+                    onPreview: { index in
+                        let entry = queue[index]
+                        preview = (entry.id, manager.automaticSwitchMark(for: screen.displayFingerprint)?.serial)
+                        Self.startTrial(entry, shownBeforeTrial: &shownBeforeTrial, manager: manager, screen: screen)
+                    },
+                    onAdd: { picking = .queue }
+                )
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } label: {
-            Text("Playback")
         }
-        .groupBoxStyle(ContainerGroupBoxStyle())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            floatingBar { playlistSettings }
+        }
     }
 
-    /// A `List`, not rows in the column's scroll view: `onMove` reorders only inside a `List`.
-    private var queueList: some View {
-        GroupBox {
-            List {
-                ForEach(Array(queue.enumerated()), id: \.element.id) { index, entry in
-                    HStack(spacing: DesignTokens.Spacing.sm) {
-                        Text(String(format: "%02d", index + 1))
-                            .font(DesignTokens.Typography.metric)
-                            .foregroundStyle(entry.id == selectedQueueID ? DesignTokens.Colors.accent : .secondary)
-                        QueueEntryLabel(
-                            entry: entry, title: Self.rowTitle(for: entry, in: library), isPlaying: entry.id == playingEntryID,
-                            thumbnails: thumbnails, thumbnailSize: Self.queueThumbnailSize
-                        ) {
-                            thumbnailRequest(for: entry)
-                        }
-                        failureBadge(entry)
-                        Spacer(minLength: 0)
-                        icon("play.fill", "Preview on This Display") {
-                            preview = (entry.id, manager.automaticSwitchMark(for: screen.displayFingerprint)?.serial)
-                            Self.startTrial(entry, shownBeforeTrial: &shownBeforeTrial, manager: manager, screen: screen)
-                        }
-                        icon("trash", "Remove", tint: DesignTokens.Colors.Status.danger) { queue.remove(at: index) }
-                    }
-                    .padding(.horizontal, DesignTokens.Spacing.xs)
-                    .padding(.vertical, DesignTokens.Spacing.xxs)
-                    .background(rowHighlight(selected: entry.id == selectedQueueID, hovered: entry.id == hoveredQueueID))
-                    .contentShape(Rectangle())
-                    .onTapGesture { selectedQueueID = entry.id }
-                    .settledHover { inside in
-                        hoveredQueueID = inside ? entry.id : (hoveredQueueID == entry.id ? nil : hoveredQueueID)
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets())
-                    .accessibilityElement(children: .contain)
-                    .accessibilityAddTraits(entry.id == selectedQueueID ? .isSelected : [])
-                    .contextMenu {
-                        Button("Move Up", systemImage: "arrow.up") {
-                            move(index, by: -1)
-                        }
-                        .disabled(index == 0)
-                        Button("Move Down", systemImage: "arrow.down") {
-                            move(index, by: 1)
-                        }
-                        .disabled(index == queue.count - 1)
-                    }
-                    .accessibilityAction(named: Text("Move Up")) {
-                        if index > 0 {
-                            move(index, by: -1)
-                        }
-                    }
-                    .accessibilityAction(named: Text("Move Down")) {
-                        if index < queue.count - 1 {
-                            move(index, by: 1)
-                        }
-                    }
-                }
-                .onMove { from, to in queue.move(fromOffsets: from, toOffset: to) }
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-        } label: {
-            sectionHeader("Queue", count: queue.count, actionTitle: "Add Wallpaper", actionIcon: "plus") {
-                picking = .queue
-            }
+    /// The page's playback options, centred on a glass capsule just above the bottom edge.
+    private func floatingBar(@ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: DesignTokens.Spacing.sm) {
+            content()
         }
-        .groupBoxStyle(ContainerGroupBoxStyle())
+        .controlSize(.small)
+        .fixedSize()
+        .padding(.horizontal, DesignTokens.Spacing.cardInset)
+        .padding(.vertical, 6)
+        .adaptiveGlassOverMedia(.capsule, scrim: 0.6)
+        .environment(\.colorScheme, .dark)
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, DesignTokens.Spacing.lg)
+    }
+
+    @ViewBuilder
+    private var playlistSettings: some View {
+        Group {
+            Picker("Rotate", selection: $rotation) {
+                ForEach([1, 5, 15, 30, 60, 120], id: \.self) { value in
+                    Text("Every \(value) min").tag(value)
+                }
+            }
+            .labelsHidden()
+            .help(Text("Rotate"))
+            Toggle("Align to Clock", isOn: $alignsToClock)
+                .toggleStyle(.switch)
+        }
+        .disabled(!autoAdvance)
+        .opacity(autoAdvance ? 1 : DesignTokens.Opacity.disabledContent)
+        Divider().frame(height: 22)
+        Toggle("Auto-Advance", isOn: $autoAdvance)
+            .toggleStyle(.switch)
+        let loopEnabled = autoAdvance && !shuffle
+        FilterChip(title: Text("Loop"), isSelected: loops) { loops.toggle() }
+            .disabled(!loopEnabled)
+            .opacity(loopEnabled ? 1 : DesignTokens.Opacity.disabledContent)
+        FilterChip(title: Text("Shuffle"), isSelected: shuffle) { shuffle.toggle() }
     }
 
     /// 16:9, narrow enough that a row's title keeps room beside its buttons in the inspector-wide column.
@@ -1508,25 +1410,6 @@ struct WallpaperAutomationSheet: View {
         picking = nil
     }
 
-    private func icon(
-        _ symbol: String, _ label: LocalizedStringKey, tint: Color? = nil, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Group {
-                if let tint {
-                    Image(systemName: symbol).foregroundStyle(tint)
-                } else {
-                    Image(systemName: symbol)
-                }
-            }
-            .frame(width: 28, height: 28)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .help(Text(label))
-        .accessibilityLabel(Text(label))
-    }
-
     private func move(_ index: Int, by offset: Int) {
         guard queue.indices.contains(index + offset) else { return }
         withAnimation(DesignTokens.motion(reduceMotion, .easeInOut(duration: 0.18))) {
@@ -1673,64 +1556,6 @@ struct WallpaperAutomationSheet: View {
             libraryShuffleRotationMinutes: libraryRotation, libraryShuffleExcludedIDs: excludedIDs.sorted(), previewedEntryID: preview?.entryID, for: screen
         )
         shownBeforeTrial = nil
-    }
-}
-
-private struct QueueEntryLabel: View {
-    let entry: WallpaperQueueEntry
-    let title: String
-    let isPlaying: Bool
-    let thumbnails: ShelfThumbnailCache
-    var thumbnailSize = CGSize(width: 80, height: 45)
-    let request: @MainActor () -> ShelfThumbnailCache.Request
-    @State private var image: CGImage?
-    @State private var subtitle = ""
-    @Environment(\.displayScale) private var scale
-
-    var body: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
-            thumbnail
-                .frame(width: thumbnailSize.width, height: thumbnailSize.height)
-                .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Corner.sm))
-                .accessibilityHidden(true)
-                .task(id: entry.id) {
-                    let pixelSize = CGSize(width: thumbnailSize.width * scale, height: thumbnailSize.height * scale)
-                    image = await thumbnails.image(request(), pixelSize: pixelSize, scale: scale)
-                }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title).lineLimit(2).multilineTextAlignment(.leading)
-                if isPlaying {
-                    HStack(spacing: DesignTokens.Spacing.xxs) {
-                        Circle()
-                            .fill(DesignTokens.EditDesk.Colors.nowPlayingGlyph)
-                            .frame(width: 6, height: 6)
-                        Text("Now playing")
-                            .font(DesignTokens.Typography.caption)
-                            .foregroundStyle(DesignTokens.EditDesk.Colors.nowPlayingGlyph)
-                    }
-                    .lineLimit(1)
-                } else if !subtitle.isEmpty {
-                    Text(verbatim: subtitle).font(DesignTokens.Typography.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityValue(isPlaying ? Text("Now playing") : Text(verbatim: ""))
-            .task(id: entry.id) {
-                guard case let .video(bookmarkData, .none) = entry.content else { return }
-                let metadata = await MetadataService.shared.metadata(for: bookmarkData)
-                subtitle = WallpaperAutomationSheet.rowSubtitle(metadata, for: entry)
-            }
-        }
-    }
-
-    @ViewBuilder private var thumbnail: some View {
-        if let image {
-            Image(decorative: image, scale: 1).resizable().scaledToFill()
-        } else {
-            Image(systemName: entry.symbol).font(DesignTokens.Typography.sectionTitle)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.quaternary)
-        }
     }
 }
 

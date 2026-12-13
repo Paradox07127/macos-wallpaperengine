@@ -16,9 +16,19 @@ struct PlaylistCrate: View {
     @Binding var selectedID: Record.ID?
     /// `List.onMove`'s contract: source indices, and the destination offset in the original array.
     let onMove: (IndexSet, Int) -> Void
+    /// A record's queue index and -1 (Move Up) or +1 (Move Down).
+    let onStep: (Int, Int) -> Void
+    /// Called with a record's queue index.
+    let onRemove: (Int) -> Void
+    /// Called with a record's queue index.
+    let onPreview: (Int) -> Void
+    let onAdd: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hoveredID: Record.ID?
+    @State private var addHovered = false
+    /// Only the hovered record shows its remove button, so one flag covers the row.
+    @State private var removeHovered = false
     @State private var lift: Lift?
 
     private struct Lift {
@@ -53,6 +63,7 @@ struct PlaylistCrate: View {
                 ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                     recordView(record, index: index, anchor: anchor, fit: fit)
                 }
+                addCard(offset: records.count - anchor, fit: fit)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
@@ -105,13 +116,93 @@ struct PlaylistCrate: View {
             )
         }
         .buttonStyle(.plain)
-        .highPriorityGesture(liftGesture(record, index: index, fit: fit))
-        .onHover { inside in hover(record.id, inside) }
         .accessibilityLabel(Text(verbatim: record.title))
         .accessibilityValue(isPlaying ? Text("Now playing") : Text(verbatim: ""))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction(named: Text("Move Up")) {
+            if index > 0 {
+                onStep(index, -1)
+            }
+        }
+        .accessibilityAction(named: Text("Move Down")) {
+            if index < records.count - 1 {
+                onStep(index, 1)
+            }
+        }
+        .highPriorityGesture(liftGesture(record, index: index, fit: fit))
+        .overlay(alignment: .topTrailing) {
+            if hoveredID == record.id, lift == nil {
+                removeButton(index: index, scale: 1 / scale)
+            }
+        }
+        .onHover { inside in hover(record.id, inside) }
+        .contextMenu {
+            Button("Preview on This Display", systemImage: "play.fill") { onPreview(index) }
+            Button("Move Up", systemImage: "arrow.up") { onStep(index, -1) }
+                .disabled(index == 0)
+            Button("Move Down", systemImage: "arrow.down") { onStep(index, 1) }
+                .disabled(index == records.count - 1)
+            Divider()
+            Button("Remove", systemImage: "trash", role: .destructive) { onRemove(index) }
+        }
         .crateTransform(Slot(center: center, scale: scale, tilt: slot.tilt, roll: slot.roll), fit: fit)
         .zIndex(layer)
+    }
+
+    /// `scale` undoes the slot's scale so the glyph reads at one size along the whole row, as the queue tab does.
+    private func removeButton(index: Int, scale: CGFloat) -> some View {
+        Button {
+            removeHovered = false
+            onRemove(index)
+        } label: {
+            Image(systemName: "xmark")
+                .font(DesignTokens.EditDesk.Typography.floatName)
+                .foregroundStyle(DesignTokens.Colors.overlayForeground)
+                .frame(width: 22, height: 22)
+                .floatingGlyphGlass(hovered: removeHovered)
+        }
+        .buttonStyle(.plain)
+        .onHover { removeHovered = $0 }
+        .help(Text("Remove"))
+        .accessibilityLabel(Text("Remove"))
+        .scaleEffect(scale, anchor: .topTrailing)
+        .padding(PlaylistCrate.cardInset + 10)
+    }
+
+    /// Sits in the slot after the last record and never takes part in a drag.
+    private func addCard(offset: Int, fit: CanvasFit) -> some View {
+        let shape = RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous)
+        var slot = Self.slot(offset)
+        if addHovered, lift == nil, !reduceMotion {
+            slot.center.y -= Self.hoverRise
+        }
+        return Button(action: onAdd) {
+            shape
+                .fill(DesignTokens.EditDesk.Colors.fillEmptyScreen)
+                .overlay {
+                    shape.strokeBorder(
+                        addHovered ? DesignTokens.Colors.accent : DesignTokens.EditDesk.Colors.strokePanel,
+                        style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])
+                    )
+                }
+                .overlay {
+                    Image(systemName: "plus")
+                        .font(DesignTokens.Typography.hero)
+                        .foregroundStyle(addHovered ? DesignTokens.Colors.accent : .secondary)
+                }
+                .frame(width: Self.cardSize.width, height: Self.cardSize.height)
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            withAnimation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.feedback) {
+                addHovered = inside
+            }
+        }
+        .help(Text("Add Wallpaper"))
+        .accessibilityLabel(Text("Add Wallpaper"))
+        .crateTransform(slot, fit: fit)
+        .zIndex(Double(50 - offset))
     }
 
     private func hover(_ id: Record.ID, _ inside: Bool) {
