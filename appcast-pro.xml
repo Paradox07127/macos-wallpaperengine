@@ -7,45 +7,41 @@
     <description>Updates for Loomscreen Pro</description>
     <language>en</language>
     <item>
-      <title>Version 1.0.4</title>
-      <pubDate>Thu, 03 Dec 2026 08:27:30 +0000</pubDate>
-      <sparkle:version>1.0.4</sparkle:version>
-      <sparkle:shortVersionString>1.0.4</sparkle:shortVersionString>
+      <title>Version 1.1.0</title>
+      <pubDate>Sun, 13 Dec 2026 09:48:49 +0000</pubDate>
+      <sparkle:version>1.1.0</sparkle:version>
+      <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <description sparkle:descriptionFormat="html"><![CDATA[
 <p><strong>What's New</strong></p>
 <ul>
-<li>Control wallpapers from Shortcuts or scripts with loomscreen://pause, resume, next and set?id=…. Add display= to target one display.</li>
-<li>Playlists have an Align to Clock option: rotation lands on wall-clock multiples of the interval.</li>
-<li>App rules have a Mute when frontmost option that mutes wallpaper audio while that app is in front.</li>
-<li>Loomscreen puts your own desktop picture back when it quits, and when you turn off lock screen capture.</li>
-<li>Importing a video warns you when this Mac has no hardware decoder for its codec.</li>
-<li>Scene scripts support setParent attachments and dynamic animation layers, and scenes use their authored clear color.</li>
+<li>Wallpaper options float over the preview in a glass panel you can collapse, resize and drag.</li>
+<li>Widgets come from a pull-up widget library with live previews, and their settings open beside the widget.</li>
+<li>The effect layer is a row in the Layers list. Hide all overlays from the eye button or the menu bar, and they stay hidden after a relaunch.</li>
+<li>The wallpaper library has combinable filters in a collapsible row.</li>
+<li>Wallpaper automation saves as you edit, with Revert and a single undo step for the visit.</li>
+<li>System Wallpaper moved into Settings.</li>
 </ul>
 <p><strong>Improvements</strong></p>
 <ul>
-<li>The display controls now sit in a header strip above the preview.</li>
-<li>Scene lock screen videos are recorded as HEVC Main10 where the Mac can encode and decode it in hardware.</li>
-<li>A failed lock screen video decode retries with backoff, and poster images decode at a capped size.</li>
-<li>Repair detects a switched-off or translocated wallpaper extension and turns it back on.</li>
-<li>One app's windows that together fill a display now count as full screen.</li>
-<li>Isolated web wallpapers block network loads with a content rule list, and open links only on a real click.</li>
-<li>Wallpaper Engine packages, textures, models, shaders and scripts are read with Windows' size and count limits.</li>
-<li>Workshop Application items are marked unsupported and are not downloaded or applied.</li>
-<li>Steam connector failures show as errors instead of empty results.</li>
+<li>Settings open from a gear next to the page guide. Storage, Workshop, Performance, Advanced and About have fewer, grouped rows.</li>
+<li>The page guides cover the new interface.</li>
+<li>The Workshop time frame is part of the sort menu and is remembered.</li>
+<li>Displays that share a name are numbered.</li>
+<li>A deleted video file asks you to choose a new file instead of asking for permission again.</li>
+<li>Interface wording in all nine languages follows Apple's terms.</li>
 </ul>
 <p><strong>Bug Fixes</strong></p>
 <ul>
-<li>Turning a display off and quitting at the same time can no longer leave the display dark.</li>
-<li>After three launches in a row that never became stable, Loomscreen starts without restoring wallpapers.</li>
-<li>Text objects whose particle field is "None" render as text.</li>
-<li>Sprite sheets keep explicit zero-second frames and advance one frame per engine tick.</li>
-<li>System wallpaper choices follow a display when its display ID changes.</li>
-<li>Quitting works while the keep-or-revert display alert is open.</li>
+<li>Settings files that cannot be read are no longer overwritten, and backups and imports report the sections they skipped.</li>
+<li>Swiping between displays no longer captures scrolling in the options panel.</li>
+<li>Saving only playlist settings no longer interrupts the current wallpaper change.</li>
+<li>Wallpaper transitions and the Steam connector handle cancelled and invalid input.</li>
+<li>Scenes with nothing to draw start from opaque black.</li>
 </ul>
-<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.0.4">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.0.4">完整发布说明</a></small></p>
+<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.0">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.0">完整发布说明</a></small></p>
       ]]></description>
-      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.0.4/Loomscreen-Pro-1.0.4.dmg" type="application/octet-stream" sparkle:edSignature="+n/TrDFY0kWrsBgL8oCo3lfAycw3LbuJRo3NaMAgi107HYM9tqQL0DjgZtrZfeALNh6SwHNsPuAI6mK1+6vqAQ==" length="35473482" />
+      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.1.0/Loomscreen-Pro-1.1.0.dmg" type="application/octet-stream" sparkle:edSignature="D/3NyZBlEB5N+uzHa6oVHVyuAvrje92zcRzCMD/FCHpXqEfgTJnu3mizjk3fhOyZeU8MqgyBD8cdHKPjWu3sDw==" length="35445383" />
     </item>
   </channel>
 </rss>
