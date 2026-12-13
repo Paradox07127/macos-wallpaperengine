@@ -173,7 +173,7 @@ enum PageGuideContext: CaseIterable {
         #if MAS_BUILD
         []
         #else
-        [.init(.libraryFilters, "Apple Aerials", "Open Filters and turn off every source except Aerials to connect the local aerial folder. Download videos first in macOS System Settings › Wallpaper if the list is empty.")]
+        [.init(.libraryFilters, "Apple Aerials", "Open Filters and turn on only Aerials to connect the local aerial folder. Download videos first in macOS System Settings › Wallpaper if the list is empty.")]
         #endif
     }
 
@@ -315,11 +315,11 @@ enum PageGuideContext: CaseIterable {
         case .overlays:
             [
                 Self.overlayLayerStep,
-                .init(.overlayAdd, "Add a widget", "Add Overlay at the bottom opens the widget library; you can also pull the handle up. Choose a type on the left, then click a size to add it or drag it onto the canvas."),
+                .init(.overlayAdd, "Add a widget", "Add Widget at the bottom opens the widget library; you can also pull the handle up. Choose a type on the left, then click a size to add it or drag it onto the canvas."),
                 .init(.overlayCanvas, "Edit a widget", "Click a widget on the canvas to open its settings in a panel beside it; drag the panel by its title to move it, and click the red cross on the widget to remove it. Drag to move a widget, and hold Command while dragging to place it without snapping."),
-                .init(.overlayTools, "Layers, visibility and effects", "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears them. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer is the last row in Layers: its switch turns the particle effect on or off, and selecting the row opens its options."),
+                .init(.overlayTools, "Layers, visibility and effects", "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears the widgets, clock and music while the effect layer keeps its own switch. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer is the last row in Layers: its switch turns the particle effect on or off, and selecting the row opens its options."),
                 Self.overlayPreviewStep,
-                .init(.detailShared, "Copy or remove overlays", "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's overlays. Neither touches the wallpaper."),
+                .init(.detailShared, "Copy or remove overlays", "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's widgets, clock and music while the effect layer keeps its own switch. Neither touches the wallpaper."),
             ]
         case .automation:
             [

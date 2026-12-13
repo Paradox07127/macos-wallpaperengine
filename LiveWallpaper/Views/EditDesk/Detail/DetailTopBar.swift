@@ -69,7 +69,7 @@ struct DetailTopBar: View {
     @ViewBuilder
     private var sharedActions: some View {
         if let openAutomation = actions.openAutomation {
-            icon("clock.arrow.circlepath", "Wallpaper Automation", action: openAutomation)
+            icon("calendar.badge.clock", "Wallpaper Automation", action: openAutomation)
                 .disabled(!hasWallpaper || attemptShown)
         }
         let bookmarked = actions.bookmark?.isBookmarked == true

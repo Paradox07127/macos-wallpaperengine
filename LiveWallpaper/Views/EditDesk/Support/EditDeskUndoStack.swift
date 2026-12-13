@@ -680,14 +680,11 @@ final class EditDeskUndoStack {
         }
         await edit.flush()
         var overlay = manager.monitorOverlay(for: screen)
-        let replaced = OverlayObjects(overlay: overlay, weather: manager.weatherOverlay(for: screen))
+        let replaced = OverlayObjects(overlay: overlay)
         overlay.board.widgets = edit.objects.widgets
         overlay.clock.enabled = edit.objects.clockEnabled
         overlay.music.enabled = edit.objects.musicEnabled
         manager.setMonitorOverlay(overlay, for: screen)
-        if edit.objects.effect != replaced.effect {
-            manager.updateParticleEffect(edit.objects.effect, for: screen)
-        }
         let inverse = ObjectsEdit(fingerprint: edit.fingerprint, name: screen.name, objects: replaced, flush: edit.flush)
         return Ran(inverse: .objects(inverse), restored: [screen.name])
     }

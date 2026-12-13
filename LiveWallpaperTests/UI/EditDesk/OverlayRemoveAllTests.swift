@@ -7,7 +7,7 @@ import Testing
 @MainActor
 @Suite("Overlay Remove All and the effect panel", .serialized)
 struct OverlayRemoveAllTests {
-    @Test("Remove All clears widgets, clock, music and the effect as one undo step with one notice; one undo puts all of it back",
+    @Test("Remove All clears widgets, clock and music as one undo step with one notice and leaves the effect on; one undo puts all of it back",
           .timeLimit(.minutes(1)))
     func removeAllIsOneStep() async throws {
         let manager = UndoTestManager()
@@ -60,6 +60,33 @@ struct OverlayRemoveAllTests {
         #expect(notices.count == 1)
     }
 
+    @Test("Remove All while every overlay is hidden keeps the hidden effect, which Show Overlays brings back without the clock or music")
+    func removeAllWhileHiddenKeepsTheEffect() throws {
+        let manager = UndoTestManager()
+        let screen = manager.left
+        manager.setMonitorOverlay(MonitorOverlayConfiguration(
+            enabled: true, music: MusicOverlayConfiguration(enabled: true), clock: ClockOverlayConfiguration(enabled: true),
+            board: MonitorBoardConfiguration(widgets: [MonitorWidgetPlacement(kind: .cpu, size: .small, x: 0.1, y: 0.1)])
+        ), for: screen)
+        manager.updateParticleEffect(.rain, for: screen)
+        let defaults = try #require(UserDefaults(suiteName: "OverlayRemoveAllTests.hidden"))
+        defer { defaults.removePersistentDomain(forName: "OverlayRemoveAllTests.hidden") }
+        let store = RemoveAllStore(manager: manager)
+        let session = OverlayEditorSession(defaults: defaults)
+        session.transition(to: store.identity, store: store, editing: true)
+        defer { session.detach() }
+
+        session.setAllOverlaysVisible(false)
+        #expect(manager.weatherOverlay(for: screen).particleEffect == .none)
+        session.removeAllObjects()
+        session.setAllOverlaysVisible(true)
+
+        #expect(manager.weatherOverlay(for: screen).particleEffect == .rain, "Remove All dropped the hidden effect")
+        let shown = manager.monitorOverlay(for: screen)
+        #expect(shown.enabled)
+        #expect(!shown.clock.enabled && !shown.music.enabled, "Show Overlays brought back what Remove All took off")
+    }
+
     private func expectRemovedObjects(
         manager: UndoTestManager, screen: Screen, session: OverlayEditorSession,
         stack: EditDeskUndoStack, notices: [String]
@@ -67,7 +94,8 @@ struct OverlayRemoveAllTests {
         let cleared = manager.monitorOverlay(for: screen)
         #expect(cleared.board.widgets.isEmpty, "widgets are left: \(cleared.board.widgets.map(\.kind))")
         #expect(!cleared.clock.enabled && !cleared.music.enabled)
-        #expect(manager.weatherOverlay(for: screen).particleEffect == ParticleEffect.none)
+        #expect(manager.weatherOverlay(for: screen).particleEffect == .rain, "Remove All turned the effect off")
+        #expect(session.effectVisible)
         #expect(session.interaction.placements.isEmpty && !session.hasObjects)
         #expect(stack.undoSteps.count == 1, "Remove All left \(stack.undoSteps.count) undo steps")
         #expect(stack.undoSteps.last?.action == .removeAllObjects)

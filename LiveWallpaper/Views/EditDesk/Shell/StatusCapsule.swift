@@ -155,10 +155,6 @@ enum StatusCapsuleModel {
         return (systemFraction, "\(FormatUtils.formatBytes(used)) / \(total)")
     }
 
-    static func scopeLabelKey(for scope: String) -> String {
-        scope == "app" ? "App" : "System"
-    }
-
     /// Only CPU and memory have a per-process reading; health is judged on the system's either way.
     static func cpuReadout(scope: String, systemPercent: Double, appPercent: Double) -> Double {
         scope == "app" ? appPercent : systemPercent
@@ -289,10 +285,14 @@ struct StatusCapsule: View {
         } label: {
             HStack(spacing: DesignTokens.EditDesk.Spacing.s8) {
                 statusDot
-                Text(LocalizedStringKey(StatusCapsuleModel.scopeLabelKey(for: ramScope)))
-                    .font(DesignTokens.EditDesk.Typography.metaMono)
-                    .foregroundStyle(DesignTokens.Colors.textPrimary)
-                    .lineLimit(1)
+                ZStack(alignment: .leading) {
+                    Text("CPU \(percentText(100))")
+                        .hidden()
+                    Text("CPU \(percentText(cpuPercent))")
+                }
+                .font(DesignTokens.EditDesk.Typography.metaMono)
+                .foregroundStyle(DesignTokens.Colors.textPrimary)
+                .lineLimit(1)
             }
             .padding(.horizontal, DesignTokens.EditDesk.Spacing.s12)
             .frame(height: GlassToolbarMetrics.height)

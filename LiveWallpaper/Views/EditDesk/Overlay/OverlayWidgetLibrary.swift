@@ -66,7 +66,7 @@ struct OverlayWidgetLibrary: View {
     private var sidebar: some View {
         let selected = scrolledID.flatMap { id in items.contains { $0.id == id } ? id : nil } ?? items.first?.id
         return VStack(alignment: .leading, spacing: DesignTokens.EditDesk.Spacing.s8) {
-            LibrarySearchField(text: $search, prompt: "Search overlays", maxWidth: .infinity)
+            LibrarySearchField(text: $search, prompt: "Search widgets", maxWidth: .infinity)
                 .onChange(of: search) { scrolledID = nil }
             ScrollView {
                 VStack(spacing: DesignTokens.Spacing.xxs) {

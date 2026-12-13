@@ -36,7 +36,7 @@ struct AddOverlayDrawer: View {
             }
             HStack(spacing: DesignTokens.EditDesk.Spacing.s12) {
                 Button(action: open) {
-                    Label("Add Overlay", systemImage: "plus")
+                    Label("Add Widget", systemImage: "plus")
                         .font(DesignTokens.EditDesk.Typography.body)
                         .foregroundStyle(DesignTokens.EditDesk.Colors.textPrimary)
                         .lineLimit(1)
@@ -49,7 +49,7 @@ struct AddOverlayDrawer: View {
                 .buttonStyle(.plain)
                 .atlasRole("AddOverlayButton")
                 .onHover { hovered = $0 }
-                .accessibilityLabel(Text("Add Overlay"))
+                .accessibilityLabel(Text("Add Widget"))
                 if let warning {
                     Text(warning)
                         .font(DesignTokens.EditDesk.Typography.footnote)

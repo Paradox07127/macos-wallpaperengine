@@ -28,7 +28,7 @@ struct OverlayEffectLayerTests {
         }
     }
 
-    @Test("Remove All turns the effect off and leaves its row at the bottom of the list")
+    @Test("Remove All leaves the effect on with its row at the bottom of the list, and an effect alone leaves nothing to remove")
     func removeAllKeepsEffectRow() {
         let store = EffectLayerStore(widgets: Self.widgets, effect: .rain)
         let session = OverlayEditorSession(defaults: UserDefaults(suiteName: #function) ?? .standard)
@@ -38,9 +38,10 @@ struct OverlayEffectLayerTests {
         let rows = OverlayLayerList.rows(placements: session.interaction.placements, boardEnabled: session.boardEnabled,
                                          clockEnabled: session.overlay.clock.enabled, musicEnabled: session.overlay.music.enabled,
                                          effectEnabled: session.effectVisible, selection: session.selection)
-        #expect(store.snapshot.weather.particleEffect == ParticleEffect.none, "Remove All left the effect on")
-        #expect(rows.last == OverlayLayerRow(selection: .effect, kind: .effect, action: .toggle(isOn: false)),
+        #expect(store.snapshot.weather.particleEffect == .rain, "Remove All turned the effect off")
+        #expect(rows.last == OverlayLayerRow(selection: .effect, kind: .effect, action: .toggle(isOn: true)),
                 "after Remove All the list ends in \(String(describing: rows.last))")
+        #expect(!session.hasObjects, "an effect alone kept Remove All enabled")
     }
 
     @Test("Selecting the effect layer puts its options in the settings panel at the default spot; selecting a widget switches back")

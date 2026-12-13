@@ -89,14 +89,11 @@ struct OverlayObjects: Equatable {
     var widgets: [MonitorWidgetPlacement]
     var clockEnabled: Bool
     var musicEnabled: Bool
-    /// `.none` when the effect layer is off.
-    var effect: ParticleEffect
 
-    init(overlay: MonitorOverlayConfiguration, weather: WeatherOverlayConfiguration) {
+    init(overlay: MonitorOverlayConfiguration) {
         widgets = overlay.board.widgets
         clockEnabled = overlay.clock.enabled
         musicEnabled = overlay.music.enabled
-        effect = weather.particleEffect
     }
 }
 
@@ -554,13 +551,12 @@ final class OverlayEditorSession {
     /// Whether Remove All has anything to take off.
     var hasObjects: Bool {
         #if MAS_BUILD
-        interaction.placements.contains(where: \.kind.isAvailableInEdition) || overlay.clock.enabled || effectVisible
+        interaction.placements.contains(where: \.kind.isAvailableInEdition) || overlay.clock.enabled
         #else
-        !interaction.placements.isEmpty || overlay.clock.enabled || overlay.music.enabled || effectVisible
+        !interaction.placements.isEmpty || overlay.clock.enabled || overlay.music.enabled
         #endif
     }
 
-    /// Takes every widget, the clock, music and the effect off this display.
     func removeAllObjects() {
         endKeyboardMove()
         guard isActive, let identity, let store else { return }
@@ -572,8 +568,13 @@ final class OverlayEditorSession {
         gestureGeneration += 1
         flushPendingEdits()
         guard let snapshot = store.read(identity) else { return }
-        defaults.removeObject(forKey: Self.hiddenLayersKey(identity))
-        let removed = OverlayObjects(overlay: snapshot.overlay, weather: snapshot.weather)
+        let hiddenKey = Self.hiddenLayersKey(identity)
+        if var hidden = defaults.dictionary(forKey: hiddenKey).map(HiddenLayers.init) {
+            hidden.clock = false
+            hidden.music = false
+            defaults.set(hidden.saved, forKey: hiddenKey)
+        }
+        let removed = OverlayObjects(overlay: snapshot.overlay)
         // Straight to the store: through the canvas each widget would be reported to `onWidgetsRemoved` on its own.
         // Cards this edition cannot show stay in the saved board, so a backup restored in another edition keeps them.
         if removed.widgets.contains(where: \.kind.isAvailableInEdition) {
@@ -586,9 +587,6 @@ final class OverlayEditorSession {
         #if !MAS_BUILD
         setMusicEnabled(false)
         #endif
-        if removed.effect != .none {
-            setEffectVisible(false)
-        }
         refreshAppliedConfiguration()
         onObjectsRemoved?(removed)
     }
