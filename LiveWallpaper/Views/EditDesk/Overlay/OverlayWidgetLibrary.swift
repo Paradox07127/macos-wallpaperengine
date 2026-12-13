@@ -116,7 +116,7 @@ struct OverlayWidgetLibrary: View {
 
     private var gallery: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Self.sectionGap) {
+            LazyVStack(alignment: .leading, spacing: Self.sectionGap) {
                 ForEach(items) { item in
                     section(item)
                 }
@@ -219,16 +219,67 @@ struct OverlayLibraryPreview: View {
         return CGSize(width: side(cells.columns), height: side(cells.rows))
     }
 
+    static func context(_ kind: MonitorWidgetKind, _ size: MonitorWidgetSize) -> MonitorWidgetContext {
+        let sample = OverlayLibrarySample.board
+        return MonitorWidgetContext(snapshot: sample.snapshot, history: sample.history,
+                                    placement: MonitorWidgetPlacement(kind: kind, size: size),
+                                    isEditing: false, reduceMotion: true, now: sample.capturedAt)
+    }
+
     var body: some View {
         let frame = Self.frameSize(item, size)
         Group {
-            if case let .widget(kind) = item {
-                MonitorWidgetNameTile(kind: kind, cellHeight: frame.height,
-                                      cornerRadius: MonitorBoardGeometry.appleCornerRadius * OverlayWidgetLibrary.previewScale)
-            } else {
-                AddOverlayTileFace(item: item, onCanvas: onCanvas)
+            switch item {
+            case let .widget(kind):
+                if let size, kind != .weather {
+                    scaled(WidgetFactory.tile(context: Self.context(kind, size)), to: frame)
+                } else {
+                    MonitorWidgetNameTile(kind: kind, cellHeight: frame.height,
+                                          cornerRadius: MonitorBoardGeometry.appleCornerRadius * OverlayWidgetLibrary.previewScale)
+                }
+            case .clock:
+                singletonCard(scaled(ClockOverlayFace(configuration: ClockOverlayConfiguration(),
+                                                      now: OverlayLibrarySample.board.capturedAt, animates: false), to: frame))
+            case .music:
+                #if !MAS_BUILD
+                singletonCard(scaled(NowPlayingWidgetView(context: MusicOverlayContext(
+                    snapshot: OverlayLibrarySample.music, size: .small, options: [:], isEditing: false, reduceMotion: true,
+                    now: OverlayLibrarySample.board.capturedAt
+                )), to: frame))
+                #else
+                EmptyView()
+                #endif
             }
         }
         .frame(width: frame.width, height: frame.height)
+        .allowsHitTesting(false)
+    }
+
+    private func scaled(_ content: some View, to frame: CGSize) -> some View {
+        let scale = OverlayWidgetLibrary.previewScale
+        return content
+            .frame(width: frame.width / scale, height: frame.height / scale)
+            .environment(\.monitorSuspended, true)
+            .environment(\.monitorReduceMotion, true)
+            .environment(\.monitorRenderScale, scale)
+            .scaleEffect(scale, anchor: .topLeading)
+            .frame(width: frame.width, height: frame.height, alignment: .topLeading)
+    }
+
+    private func singletonCard(_ content: some View) -> some View {
+        let shape = RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.gridCard, style: .continuous)
+        return content
+            .background(shape.fill(DesignTokens.EditDesk.Colors.fillShell))
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(DesignTokens.EditDesk.Colors.strokeRegular, lineWidth: 1))
+            .overlay(alignment: .topTrailing) {
+                if onCanvas {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(DesignTokens.EditDesk.Typography.footnote)
+                        .foregroundStyle(DesignTokens.EditDesk.Colors.success)
+                        .padding(DesignTokens.Spacing.xs)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 }
