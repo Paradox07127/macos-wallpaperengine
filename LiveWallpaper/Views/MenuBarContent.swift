@@ -175,10 +175,12 @@ struct MenuBarContent: View {
                         canStepPlaylist: canStepPlaylist(for: screen),
                         screenID: screen.id,
                         audio: audioVolumeBinding(for: screen),
+                        overlaysEnabled: screenManager.monitorOverlay(for: screen).enabled,
                         addAction: summary.wallpaperType == nil
                             ? { invokeAddWallpaper(screen.id) }
                             : nil,
                         openAction: { invokeOpenScreenSettings(screen.id) },
+                        overlaysAction: { Self.toggleOverlays(on: screen, in: screenManager) },
                         previousAction: {
                             screenManager.regressPlaylist(for: screen)
                         },
@@ -447,6 +449,10 @@ struct MenuBarContent: View {
             && config.videoDisplayMode == .spanAllDisplays && screenManager.screens.count > 1
     }
 
+    static func toggleOverlays(on screen: Screen, in screenManager: ScreenManager) {
+        screenManager.setMonitorOverlayEnabled(!screenManager.monitorOverlay(for: screen).enabled, for: screen)
+    }
+
     private func canStepPlaylist(for screen: Screen) -> Bool {
         featureCatalog.isEnabled(.playlists) && screenManager.getConfiguration(for: screen)?.canNavigatePlaylist == true
     }
@@ -694,9 +700,11 @@ private struct MenuBarDisplayRow: View {
     /// Keys the volume slider's pending commit to this display (`CoalescedSlider` owner).
     let screenID: AnyHashable
     let audio: (level: Binding<Double>, isLimited: Bool)?
+    let overlaysEnabled: Bool
     /// Non-nil only while this display has no wallpaper assigned.
     let addAction: (() -> Void)?
     let openAction: () -> Void
+    let overlaysAction: () -> Void
     let previousAction: () -> Void
     let playbackAction: () -> Void
     let nextAction: () -> Void
@@ -728,6 +736,10 @@ private struct MenuBarDisplayRow: View {
                 .accessibilityLabel(Text("\(title), \(subtitleAccessibilityText), \(visualState.accessibilityLabel)"))
                 .accessibilityElement(children: .combine)
                 .accessibilityHint(isSpanned ? Text("Spans multiple displays") : Text("Open display settings"))
+
+                GlassIconButton(overlaysEnabled ? "eye" : "eye.slash", size: .regular, action: overlaysAction)
+                    .help(Text(overlaysEnabled ? "Hide Overlays" : "Show Overlays"))
+                    .accessibilityLabel(Text(overlaysEnabled ? "Hide Overlays" : "Show Overlays"))
 
                 // All four at `.regular`, all on plain glass: mixing sizes or tinting the two main ones `.prominent` would make a transport cluster read as three unrelated controls.
                 if let addAction {
@@ -896,12 +908,12 @@ private struct MenuBarWindowChromeClearer: NSViewRepresentable {
         MenuBarDisplayRow(
             title: "BenQ PD3205U", subtitle: AttributedString("Not configured"), subtitleAccessibilityText: "Not configured",
             iconName: "display", visualState: .inactive, intendsToPlay: false, supportsPlayback: false, canStepPlaylist: false,
-            screenID: 1, audio: nil, addAction: {}, openAction: {}, previousAction: {}, playbackAction: {}, nextAction: {}
+            screenID: 1, audio: nil, overlaysEnabled: false, addAction: {}, openAction: {}, overlaysAction: {}, previousAction: {}, playbackAction: {}, nextAction: {}
         )
         MenuBarDisplayRow(
             title: "MPG321CX OLED", subtitle: AttributedString("Scene · Paused by system"), subtitleAccessibilityText: "Paused by system",
             iconName: "display.2", isSpanned: true, visualState: .policySuspended, intendsToPlay: true, supportsPlayback: true, canStepPlaylist: true,
-            screenID: 2, audio: (.constant(0.5), false), addAction: nil, openAction: {}, previousAction: {}, playbackAction: {}, nextAction: {}
+            screenID: 2, audio: (.constant(0.5), false), overlaysEnabled: true, addAction: nil, openAction: {}, overlaysAction: {}, previousAction: {}, playbackAction: {}, nextAction: {}
         )
         HStack(spacing: DesignTokens.Spacing.md) {
             ForEach(Array([MenuBarWallpaperStatus.mixed, .loading, .restoring, .policySuspended, .error, .off].enumerated()), id: \.offset) { _, state in

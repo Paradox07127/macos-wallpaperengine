@@ -109,6 +109,25 @@ struct OverlayEditorSessionTests {
         session.detach()
     }
 
+    @Test("A drag with snapping bypassed lands where the pointer left it, beside the guide it would otherwise take")
+    func bypassedDragDoesNotSnap() {
+        let store = FakeOverlayStore()
+        let session = opened(store)
+        let start = session.rect(for: .clock)
+        let centred = session.interaction.geometry.safeRect.midX - start.width / 2
+        let translation = CGSize(width: centred + 2 - start.minX, height: 0)
+
+        session.updateDrag(.clock, translation: translation, bypassSnap: false)
+        #expect(abs((session.drag?.rect.minX ?? 0) - centred) < 0.001)
+        session.endDrag()
+
+        let moved = session.rect(for: .clock)
+        session.updateDrag(.clock, translation: CGSize(width: centred + 2 - moved.minX, height: 0), bypassSnap: true)
+        #expect(abs((session.drag?.rect.minX ?? 0) - centred - 2) < 0.001)
+        session.endDrag()
+        session.detach()
+    }
+
     private static func same(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
         abs(lhs.minX - rhs.minX) < 0.001 && abs(lhs.minY - rhs.minY) < 0.001
             && abs(lhs.width - rhs.width) < 0.001 && abs(lhs.height - rhs.height) < 0.001

@@ -53,4 +53,28 @@ struct MenuBarBehaviorTests {
         #expect(!trusted.isLimited)
     }
 
+    @Test("The overlays item turns one display's widget board off and back on, keeping its widgets")
+    func overlaysItemTogglesThatDisplaysBoard() throws {
+        let screen = try #require(NSScreen.screens.first.map(Screen.init(nsScreen:)))
+        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
+            restoreSavedWallpapers: false,
+            startAutomation: false,
+            powerMonitor: FakePowerMonitor(),
+            fullScreenDetector: FakeFullScreenDetector(),
+            playableVideoLoader: FakePlayableVideoLoader(),
+            displayRegistry: FakeDisplayRegistry(screens: [screen]),
+            featureCatalog: FeatureCatalog(capabilities: .pro)
+        ))
+        defer { manager.tearDownForTermination() }
+        let board = MonitorBoardConfiguration(widgets: [MonitorWidgetPlacement(kind: .cpu, size: .small)])
+        manager.setMonitorOverlayBoard(board, for: screen)
+        manager.setMonitorOverlayEnabled(true, for: screen)
+
+        MenuBarContent.toggleOverlays(on: screen, in: manager)
+        #expect(!manager.monitorOverlay(for: screen).enabled)
+        #expect(manager.monitorOverlay(for: screen).board == board)
+
+        MenuBarContent.toggleOverlays(on: screen, in: manager)
+        #expect(manager.monitorOverlay(for: screen).enabled)
+    }
 }

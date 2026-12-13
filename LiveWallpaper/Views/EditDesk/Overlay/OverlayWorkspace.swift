@@ -166,6 +166,12 @@ struct OverlayWorkspace: View {
             HStack(alignment: .top, spacing: DesignTokens.EditDesk.Spacing.s8) {
                 floatingLayers(availableHeight: editorHeight)
                     .frame(minWidth: 0, maxWidth: 220)
+                GlassIconButton(session.boardEnabled ? "eye" : "eye.slash") {
+                    session.setBoardEnabled(!session.boardEnabled)
+                }
+                .help(Text(session.boardEnabled ? "Hide Overlays" : "Show Overlays"))
+                .accessibilityLabel(Text(session.boardEnabled ? "Hide Overlays" : "Show Overlays"))
+                .frame(height: OverlayWorkspaceLayout.panelTitleHeight)
                 OverlayEffectPanel(session: session, screen: screen, availableHeight: editorHeight, copyLayer: copyLayer)
                     .frame(minWidth: 0, maxWidth: OverlayEffectPanel.width)
             }
