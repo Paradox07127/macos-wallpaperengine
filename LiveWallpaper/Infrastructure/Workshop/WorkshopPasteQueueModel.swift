@@ -20,6 +20,11 @@ final class WorkshopPasteQueueModel {
         var steamURL: URL? {
             publishedFileID.map { WorkshopCommunityURL.item(itemID: $0) }
         }
+
+        var downloadableItemID: UInt64? {
+            guard let metadata, !WorkshopQueryItem.isApplication(tags: metadata.tags) else { return nil }
+            return publishedFileID
+        }
     }
 
     enum RowState: Equatable, Sendable {

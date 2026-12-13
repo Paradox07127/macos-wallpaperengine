@@ -185,7 +185,36 @@ struct WorkshopMetadataBatchTests {
         #expect(model.rows.first?.error == .itemPrivate)
     }
 
+    @Test("A pasted row offers a download only once its metadata is known and it is not an Application", .timeLimit(.minutes(1)))
+    @MainActor
+    func pastedRowWaitsForMetadataBeforeDownload() async {
+        let fetcher = ControlledMetadataFetch()
+        defer { fetcher.releaseAll() }
+        let model = WorkshopPasteQueueModel(fetchMetadata: fetcher.fetch)
+        model.updateRawInput("111 222 333")
+        model.ingestFromRawInput()
+        await fetcher.waitForRequests(1)
+        #expect(model.rows.allSatisfy { $0.downloadableItemID == nil }, "a row was offered for download before its tags were known")
+
+        fetcher.complete(0, results: [
+            111: .success(Self.metadata(111, tags: ["Scene"])),
+            222: .success(Self.metadata(222, tags: ["Application"])),
+            333: .failure(.http(status: 500)),
+        ])
+        await Self.waitUntilSettled(model)
+        #expect(model.rows.map(\.downloadableItemID) == [111, nil, nil])
+    }
+
     // MARK: - Fixtures
+
+    private static func metadata(_ id: UInt64, tags: [String]) -> SteamWorkshopMetadata {
+        SteamWorkshopMetadata(
+            publishedFileID: id, title: "Fixture \(id)", shortDescription: "", creatorID: nil, creatorPersonaName: nil,
+            previewImageURL: nil, fileSizeBytes: nil, timeUpdated: nil, timeCreated: nil, visibility: .public,
+            isBanned: false, appID: 431_960, steamCommunityURL: WorkshopCommunityURL.item(itemID: id), tags: tags,
+            subscriptionCount: nil, viewCount: nil, favoriteCount: nil
+        )
+    }
 
     private enum FixtureItem {
         case success(id: String)
@@ -254,6 +283,10 @@ private final class ControlledMetadataFetch {
 
     func complete(_ index: Int, error: SteamWorkshopMetadataError) {
         continuations.removeValue(forKey: index)?.resume(returning: Dictionary(uniqueKeysWithValues: ids[index].map { ($0, .failure(error)) }))
+    }
+
+    func complete(_ index: Int, results: [UInt64: Result<SteamWorkshopMetadata, SteamWorkshopMetadataError>]) {
+        continuations.removeValue(forKey: index)?.resume(returning: results)
     }
 
     func releaseAll() {

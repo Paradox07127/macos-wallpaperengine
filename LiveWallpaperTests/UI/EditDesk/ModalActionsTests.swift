@@ -161,9 +161,11 @@ struct ModalActionsTests {
     }
 
     #if !LITE_BUILD
-    private func workshop(_ id: String, importedAt: Date = .distantPast, sourceFolderBookmark: Data = Data([3])) -> LiveWallpaper.LibraryItem {
+    private func workshop(
+        _ id: String, originalType: WPEType = .scene, importedAt: Date = .distantPast, sourceFolderBookmark: Data = Data([3])
+    ) -> LiveWallpaper.LibraryItem {
         let entry = WPEHistoryEntry(origin: WPEOrigin(
-            workshopID: id, title: "Installed", originalType: .scene, sourceFolderBookmark: sourceFolderBookmark,
+            workshopID: id, title: "Installed", originalType: originalType, sourceFolderBookmark: sourceFolderBookmark,
             cacheRelativePath: id, previewFileName: nil, requiresWindowsPlugin: true
         ), importedAt: importedAt, sizeBytes: 5_000_000)
         return LiveWallpaper.LibraryItem(
@@ -257,6 +259,41 @@ struct ModalActionsTests {
             capture: { newest = false; return frame }, store: { stored.append($1) }
         )
         #expect(stored == [entry], Comment(rawValue: "an overtaken save was stored: \(stored.count) saves"))
+    }
+
+    @Test("An installed Application item with a newer Workshop version offers no update")
+    func installedApplicationOffersNoUpdate() throws {
+        let application = workshop("123", originalType: .application)
+        let scene = workshop("456")
+        let entries = try [application, scene].map { item in
+            guard case let .workshop(entry) = item.source else { throw CancellationError() }
+            return entry
+        }
+        let installed = InstalledLibraryModel(dependencies: InstalledLibraryModel.Dependencies(
+            loadEntries: { entries },
+            loadRemoteUpdateEpochs: { ["123": 1000, "456": 1000] },
+            saveRemoteUpdateEpochs: { _ in },
+            loadLastUpdateCheckEpoch: { 1000 },
+            saveLastUpdateCheckEpoch: { _ in },
+            makeMetadataService: { SteamWorkshopMetadataService(retryPolicy: RetryVirtualClock().makePolicy()) },
+            now: { Date(timeIntervalSince1970: 1000) },
+            sleep: { _ in throw CancellationError() }
+        ))
+        installed.onAppear()
+        defer { installed.onDisappear() }
+        let fixture = Fixture()
+        fixture.items = [application, scene]
+        var inputs = fixture.inputs()
+        inputs.installedLibrary = installed
+        var updated: [String] = []
+        inputs.update = { updated.append($0.origin.workshopID) }
+        let modal = fixture.modal(inputs: inputs)
+
+        let sceneUpdate = try #require(modal.actions(for: scene).checkForUpdate, "control: a scene with a newer version offered no update")
+        sceneUpdate()
+        #expect(updated == ["456"])
+        modal.actions(for: application).checkForUpdate?()
+        #expect(updated == ["456"], "an Application item was sent to download as an update")
     }
     #endif
 }

@@ -104,6 +104,35 @@ struct WorkshopSubscriptionSyncTests {
         }
     }
 
+    @Test("A missing subscription offers no download until its metadata is known and it is not an Application")
+    func noDownloadBeforeMetadataIsKnown() async throws {
+        let fixture = try SyncFixture()
+        await TestScratch.withCleanup { await fixture.discard() } operation: {
+            fixture.listing.ids = [itemID]
+            fixture.metadata.tags = ["Application"]
+            fixture.metadata.holds = true
+            let refresh = Task { await fixture.sync.refresh(using: fixture.doctor) }
+            #expect(await waitUntil { fixture.metadata.isHeld })
+            #expect(fixture.sync.phase == .ready(missing: [itemID]))
+
+            #expect(fixture.sync.downloadableSelection().isEmpty, "an item was offered for download before its tags were known")
+            fixture.sync.downloadSelected(using: fixture.downloader)
+            #expect(!fixture.downloads.isBusy(itemID), "an item whose tags were not known yet started downloading")
+
+            fixture.metadata.release()
+            await refresh.value
+            fixture.sync.downloadSelected(using: fixture.downloader)
+            guard case .failed = fixture.downloads.phase(for: itemID) else {
+                Issue.record("an Application item was not refused, got \(fixture.downloads.phase(for: itemID))")
+                return
+            }
+
+            fixture.metadata.tags = nil
+            await fixture.sync.refresh(using: fixture.doctor)
+            #expect(fixture.sync.downloadableSelection().isEmpty, "an item Steam gave no metadata for was offered for download")
+        }
+    }
+
     private func waitUntil(_ condition: () -> Bool) async -> Bool {
         for _ in 0 ..< 200 {
             if condition() {
@@ -151,6 +180,38 @@ private final class SubscriptionListing {
     var installsBeforeAnswering: URL?
 }
 
+@MainActor
+private final class SubscriptionMetadata {
+    var tags: [String]? = ["Video"]
+    var holds = false
+    private var gate: CheckedContinuation<Void, Never>?
+
+    var isHeld: Bool {
+        gate != nil
+    }
+
+    func fetch(_ ids: [UInt64]) async -> [UInt64: Result<SteamWorkshopMetadata, SteamWorkshopMetadataError>] {
+        if holds {
+            await withCheckedContinuation { gate = $0 }
+        }
+        return Dictionary(uniqueKeysWithValues: ids.map { id in
+            guard let tags else { return (id, .failure(.itemNotFound)) }
+            return (id, .success(SteamWorkshopMetadata(
+                publishedFileID: id, title: "Item \(id)", shortDescription: "", creatorID: nil, creatorPersonaName: nil,
+                previewImageURL: nil, fileSizeBytes: nil, timeUpdated: nil, timeCreated: nil, visibility: .public,
+                isBanned: false, appID: 431_960, steamCommunityURL: WorkshopCommunityURL.item(itemID: id), tags: tags,
+                subscriptionCount: nil, viewCount: nil, favoriteCount: nil
+            )))
+        })
+    }
+
+    func release() {
+        holds = false
+        gate?.resume()
+        gate = nil
+    }
+}
+
 /// Delivers the video project in `folder`; `parks` holds the download until `release()`.
 @MainActor
 private final class SyncDownloader: WorkshopItemDownloading {
@@ -194,6 +255,7 @@ private final class SyncFixture {
     let downloader: SyncDownloader
     let downloads: WorkshopDownloadCoordinator
     let listing: SubscriptionListing
+    let metadata: SubscriptionMetadata
     let sync: WorkshopSubscriptionSync
 
     init(parks: Bool = false, function: String = #function) throws {
@@ -231,16 +293,12 @@ private final class SyncFixture {
             cancelSteamCMD: { _ in }
         )
         self.downloads = downloads
-        // Title lookups time out at once instead of reaching Steam.
-        let offline = URLSessionConfiguration.ephemeral
-        offline.timeoutIntervalForResource = 0.001
         let listing = SubscriptionListing()
         self.listing = listing
+        let metadata = SubscriptionMetadata()
+        self.metadata = metadata
         sync = WorkshopSubscriptionSync(
-            metadataService: SteamWorkshopMetadataService(
-                session: URLSession(configuration: offline),
-                retryPolicy: RetryVirtualClock().makePolicy()
-            ),
+            fetchMetadata: { await metadata.fetch($0) },
             downloads: downloads,
             queue: WorkshopDownloadQueue(downloads: downloads),
             listSubscriptions: { _ in
@@ -271,6 +329,7 @@ private final class SyncFixture {
     func discard() async {
         // An unreadable folder would block removing the scratch root.
         try? setContentFolderPermissions(0o755)
+        metadata.release()
         steamSuite.discard()
         librarySuite.discard()
         await TestScratch.discard(root, flushing: settings)

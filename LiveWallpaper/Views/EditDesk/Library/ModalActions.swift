@@ -529,7 +529,7 @@ final class ModalActions {
     }
 
     private func canUpdate(_ entry: WPEHistoryEntry) -> Bool {
-        guard inputs.installedLibrary.updatedWorkshopIDs.contains(entry.id),
+        guard inputs.installedLibrary.updatedWorkshopIDs.contains(entry.id), entry.origin.originalType != .application,
               let id = UInt64(entry.origin.workshopID) else { return false }
         switch inputs.phase(id) {
         case .downloading, .importing: return false

@@ -19,6 +19,7 @@ final class WorkshopSubscriptionSync {
     private(set) var titles: [UInt64: String] = [:]
     /// Missing ids whose metadata carries Steam's Application tag.
     private var applicationIDs: Set<UInt64> = []
+    private var metadataKnownIDs: Set<UInt64> = []
     /// The failure is "sign in first", which the sheet can offer to fix rather
     /// than only describe.
     private(set) var requiresSignIn = false
@@ -28,22 +29,29 @@ final class WorkshopSubscriptionSync {
     /// Ids this sync sent to download, kept so their rows and cancel survive a check that no longer lists them.
     private var submitted: [UInt64] = []
 
-    @ObservationIgnored private let metadataService: SteamWorkshopMetadataService
+    @ObservationIgnored private let fetchMetadata: @MainActor ([UInt64]) async -> [UInt64: Result<SteamWorkshopMetadata, SteamWorkshopMetadataError>]
     @ObservationIgnored private let downloads: WorkshopDownloadCoordinator
     @ObservationIgnored private let queue: WorkshopDownloadQueue
     @ObservationIgnored private let listSubscriptions: @MainActor (String) async -> Result<SteamSubscribedItemsResult, SteamConnectorFailure>
 
     private static let metadataFetchBatchSize = 50
 
+    convenience init(metadataService: SteamWorkshopMetadataService = SteamWorkshopMetadataService()) {
+        self.init(
+            fetchMetadata: { await metadataService.fetch(publishedFileIDs: $0) },
+            downloads: .shared,
+            queue: .shared,
+            listSubscriptions: { await SteamConnectorClient.listSubscribedWorkshopItems(accountName: $0) }
+        )
+    }
+
     init(
-        metadataService: SteamWorkshopMetadataService = SteamWorkshopMetadataService(),
-        downloads: WorkshopDownloadCoordinator = .shared,
-        queue: WorkshopDownloadQueue = .shared,
-        listSubscriptions: @escaping @MainActor (String) async -> Result<SteamSubscribedItemsResult, SteamConnectorFailure> = {
-            await SteamConnectorClient.listSubscribedWorkshopItems(accountName: $0)
-        }
+        fetchMetadata: @escaping @MainActor ([UInt64]) async -> [UInt64: Result<SteamWorkshopMetadata, SteamWorkshopMetadataError>],
+        downloads: WorkshopDownloadCoordinator,
+        queue: WorkshopDownloadQueue,
+        listSubscriptions: @escaping @MainActor (String) async -> Result<SteamSubscribedItemsResult, SteamConnectorFailure>
     ) {
-        self.metadataService = metadataService
+        self.fetchMetadata = fetchMetadata
         self.downloads = downloads
         self.queue = queue
         self.listSubscriptions = listSubscriptions
@@ -60,6 +68,7 @@ final class WorkshopSubscriptionSync {
         phase = .checking
         titles = [:]
         applicationIDs = []
+        metadataKnownIDs = []
         requiresSignIn = false
         requiresLibraryAccess = false
         submitted.removeAll { !isActive($0) }
@@ -133,7 +142,7 @@ final class WorkshopSubscriptionSync {
 
     /// Selected missing items that a press of Download would still send.
     func downloadableSelection() -> [UInt64] {
-        missing.filter { selection.contains($0) && !isActive($0) }
+        missing.filter { selection.contains($0) && metadataKnownIDs.contains($0) && !isActive($0) }
     }
 
     /// The latest check's missing items, then submitted ones still downloading that it did not list.
@@ -210,8 +219,9 @@ final class WorkshopSubscriptionSync {
             let end = min(start + Self.metadataFetchBatchSize, ids.count)
             let chunk = Array(ids[start ..< end])
             start = end
-            for (id, result) in await metadataService.fetch(publishedFileIDs: chunk) {
+            for (id, result) in await fetchMetadata(chunk) {
                 guard case let .success(metadata) = result else { continue }
+                metadataKnownIDs.insert(id)
                 if WorkshopQueryItem.isApplication(tags: metadata.tags) {
                     applicationIDs.insert(id)
                 }
