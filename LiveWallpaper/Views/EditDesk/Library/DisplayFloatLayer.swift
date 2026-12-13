@@ -5,19 +5,15 @@ import SwiftUI
 
 /// Pure float-layer geometry and wording — kept static so tests drive it without a window.
 enum FloatLayerGeometry {
-    /// Read only by `LibraryGridPreviewTests.stripShows`, which no test calls.
     static let panelTop: CGFloat = 14
     static let panelHeight: CGFloat = 104
 
     static let panelWidthShare: CGFloat = 0.85
     static let panelHeightShare: CGFloat = 0.65
     static let panelInset = DesignTokens.EditDesk.Spacing.gutter
-    /// A display's name row under it, and the gap between displays, so a name never sits on the display below.
     static let nameHeight: CGFloat = 20
     static let highlightScale: CGFloat = 1.04
 
-    /// The panel centred in a `window`-sized space, and each display's rect in it, both top-left origin.
-    /// `frames` are global display frames (AppKit, y-up): the arrangement keeps their positions and proportions.
     static func layout(
         window: CGSize, frames: [CGDirectDisplayID: CGRect]
     ) -> (panel: CGRect, displays: [CGDirectDisplayID: CGRect]) {
@@ -45,15 +41,10 @@ enum FloatLayerGeometry {
     }
 }
 
-/// The drop panel a library drag brings in over the modal or the grid: the window dims and every display sits in
-/// the panel where it really is. It reports where each display landed and never hit-tests the drag itself —
-/// `LibraryDragController` owns the hit test and the apply.
 struct DisplayFloatLayer: View {
     let targets: [ModalDisplayTarget]
-    /// Global display frames by display; a target without one is not drawn.
     let frames: [CGDirectDisplayID: CGRect]
     let highlighted: CGDirectDisplayID?
-    /// The dragged wallpaper, shown inside the highlighted display.
     let preview: CGImage?
     let onTargetFrame: (FloatTargetFrame) -> Void
 

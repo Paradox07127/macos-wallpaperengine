@@ -64,7 +64,6 @@ private final class GridDragHost {
     struct Strip {
         let left: CGPoint
         let right: CGPoint
-        /// The right display's cover, top to bottom through its middle.
         let rightSpan: (top: CGFloat, bottom: CGFloat)
     }
 
@@ -235,22 +234,17 @@ private final class GridDragHost {
         return try render(from: grid)
     }
 
-    /// Where the drop panel lays each display out in this window, top-left origin.
     var panelDisplays: [CGDirectDisplayID: CGRect] {
         FloatLayerGeometry.layout(
             window: size, frames: Dictionary(uniqueKeysWithValues: manager.screens.map { ($0.id, $0.frame) })
         ).displays
     }
 
-    /// The row through the displays' middle; the two sit side by side, so it crosses both.
     var displayRow: CGFloat {
         panelDisplays[GridDragDisplays.right]?.midY ?? 0
     }
 
-    /// Display-wide runs of each display's cover along the row through the panel's displays.
     func stripRuns() throws -> (red: [ProbeRun], magenta: [ProbeRun]) {
-        // A thin band alone: polling whole-window captures holds the main thread long enough to starve
-        // the panel's fade, so it neither arrives nor leaves within a poll's deadline.
         let top = displayRow - 2
         let image = try render(band: CGRect(x: 0, y: top, width: size.width, height: 4))
         let row = displayRow - top
@@ -260,7 +254,6 @@ private final class GridDragHost {
         )
     }
 
-    /// The panel once it has faded in: one display per cover. nil when it never shows.
     func strip() async throws -> Strip? {
         await settle(seconds: 0.5)
         var found: (red: [ProbeRun], magenta: [ProbeRun])?
@@ -294,7 +287,6 @@ private final class GridDragHost {
         stage?.model.leavingLibrary == true
     }
 
-    /// The right display's cover sits on the panel's display row.
     var stripShows: Bool {
         (try? stripRuns().magenta.isEmpty) == false
     }
@@ -394,7 +386,7 @@ private extension CGPoint {
     }
 }
 
-/// A library grid tile dragged onto the drop panel of displays the detail modal uses. Results are bound before
+/// A library grid tile dragged onto the S5 strip of displays the detail modal uses. Results are bound before
 /// `#expect`: a failing expectation reflects every value in its expression, and reflecting the host's AppKit views traps.
 @Suite("Library grid drag in a window", .serialized)
 @MainActor
@@ -479,14 +471,12 @@ struct LibraryGridDragWindowTests {
         let otherTileBlue = try TileSample.isBlue(dragging, host.tileSample(1))
         #expect(draggedTileDimmed, "the dragged tile did not dim under the ghost")
         #expect(otherTileBlue, "control: a tile nobody drags is not blue in the render")
-        // The displays keep their real arrangement: side by side, left first, each as tall as the layout puts it.
         let layout = host.panelDisplays
         let expected = try #require(layout[GridDragDisplays.right])
         #expect(strip.left.x < strip.right.x, "the left display was not drawn left of the right one")
         #expect(abs(strip.rightSpan.top - expected.minY) <= 3, Comment(rawValue: "display top \(strip.rightSpan.top), expected \(expected.minY)"))
         let height = strip.rightSpan.bottom - strip.rightSpan.top
         #expect(abs(height - expected.height) <= 3, Comment(rawValue: "display height \(height), expected \(expected.height)"))
-        // The display's top-left corner: clear of the ghost both mid-window and over the display's middle.
         let previewSample = CGPoint(x: expected.minX + 20, y: expected.minY + 20)
         let coverBefore = try TileSample.color(host.render(), previewSample)
         await host.drag(through: [strip.right])

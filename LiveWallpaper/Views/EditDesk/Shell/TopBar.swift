@@ -26,7 +26,6 @@ struct TopBar<Trailing: View>: View {
     }
 
     private var budget: TopBarBudget.Layout {
-        // The budget reserves a lone guide button; the gear sharing its capsule widens the cluster by the rest.
         let guideGroupExtra = max(0, guideGroupWidth - DesignTokens.iconButtonDiameter(.large))
         return TopBarBudget.layout(
             windowWidth: windowWidth, pillWidth: pillWidth,

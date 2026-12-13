@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Full-width hairline with a centred capsule that expands or collapses the content above it.
 public struct DisclosureDivider: View {
     private let title: Text
     @Binding private var isExpanded: Bool

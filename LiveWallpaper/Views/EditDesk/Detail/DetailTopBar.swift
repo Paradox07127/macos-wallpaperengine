@@ -2,7 +2,6 @@ import CoreGraphics
 import LiveWallpaperCore
 import SwiftUI
 
-/// Identical slots on both pages; icon labels remain in tooltips and accessibility.
 struct DetailTopBar: View {
     let tags: [DetailDisplayTag]
     @Binding var section: DetailSection
@@ -21,7 +20,6 @@ struct DetailTopBar: View {
     @State private var schemeStore = SchemeStore.shared
 
     var body: some View {
-        // Both sides take equal shares of the free width, which keeps the section control centred in the bar.
         HStack(spacing: 12) {
             HStack(spacing: 12) {
                 Color.clear.frame(width: 68)

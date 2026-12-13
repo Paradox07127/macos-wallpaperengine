@@ -10,7 +10,6 @@ final class SavedLibraryModel {
         case recentlyUsed, dateAdded, name, type, size
     }
 
-    /// A row is listed when it meets every condition; the defaults list every row.
     struct Filter: Equatable {
         enum Source: CaseIterable {
             case steam, local
@@ -25,16 +24,13 @@ final class SavedLibraryModel {
 
         var sources = Set(Source.allCases)
         var bookmarksOnly = false
-        /// Keeps the 14 most recently used rows of the whole library.
         var recentOnly = false
         #if !LITE_BUILD
         var needsUpdate = false
         var cantRun = false
-        /// Hides the installed projects stored in a way left out; other rows are not stored either way.
         var storage = Set(InstalledStorageKind.allCases)
         #endif
 
-        /// How many conditions differ from their defaults.
         var activeCount: Int {
             var changed = [sources != Set(Source.allCases), bookmarksOnly, recentOnly]
             #if !LITE_BUILD
@@ -366,7 +362,6 @@ final class SavedLibraryModel {
         let search = Search(query)
         let activeFilter = filter
         let order = sort
-        // Picked before sorting and before the other conditions narrow the rows.
         let recent = activeFilter.recentOnly
             ? Set(items.filter { usage(of: $0) != nil }.sorted(by: recentlyUsed).prefix(14).map(\.id)) : nil
         let rows = activeFilter == Filter() && search == nil ? items : items.filter {
@@ -396,7 +391,6 @@ final class SavedLibraryModel {
         }
     }
 
-    /// `recent`: the rows Recent only keeps; nil while it is off.
     private func matches(_ item: LibraryItem, _ filter: Filter, recent: Set<LibraryItem.ID>?) -> Bool {
         #if !MAS_BUILD
         let source: Filter.Source = item.kind == .aerial ? .aerials : item.isSteam ? .steam : .local

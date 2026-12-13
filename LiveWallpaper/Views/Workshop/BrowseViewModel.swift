@@ -187,8 +187,6 @@ final class BrowseViewModel {
     }
 
     var preferredSort: WorkshopSortMode
-    /// Settings → Workshop's default sort: it seeds `preferredSort` until the user picks
-    /// one, and is where clearing a Relevance search lands. Re-read on `onAppear()`.
     @ObservationIgnored private var defaultSort: WorkshopSortMode
     private(set) var selectedTypes: Set<WorkshopContentTypeFilter> = Set(WorkshopContentTypeFilter.selectableCases)
     private(set) var selectedAgeRatings: Set<WorkshopAgeRatingFilter> = WorkshopAgeRatingFilter.defaultSelection
@@ -552,8 +550,6 @@ final class BrowseViewModel {
         scheduleAutoApply()
     }
 
-    /// A pick from Most Popular's window submenu. Mirrors the page: its trend sort has
-    /// no all-time window, so All Time switches to Top Rated (All Time) and keeps the window.
     func updateTimeFrame(_ timeFrame: WorkshopTimeFrame) {
         if timeFrame == .allTime {
             preferredSort = .topRated
@@ -565,7 +561,6 @@ final class BrowseViewModel {
         scheduleAutoApply()
     }
 
-    /// Relevance needs a search text, so a relaunch reads it back as the browse default.
     private func persistSortChoice() {
         defaults.set(preferredSort.rawValue, forKey: Self.lastSortKey)
         defaults.set(preferredTimeFrame.rawValue, forKey: Self.lastTimeFrameKey)

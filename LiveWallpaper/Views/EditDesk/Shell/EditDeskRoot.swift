@@ -356,13 +356,11 @@ private struct SettingsPageLayout: View {
         }
     }
 
-    /// The search field sits under the buttons' row so it stays centred; the row's clear space takes no hits.
     private var topBar: some View {
         ZStack {
             SettingsSidebarSearchField(text: $router.settingsSearchText)
                 .frame(width: Self.searchFieldWidth)
             HStack(spacing: DesignTokens.EditDesk.Spacing.s12) {
-                // The system's traffic lights.
                 Color.clear.frame(width: 68)
                 GlassToolbarGroup {
                     GlassToolbarItem("chevron.left") { router.leaveSettings() }

@@ -120,7 +120,6 @@ extension GeneralSettingsView {
                 title: "Video preload (RAM)",
                 info: "Uses memory per display to reduce disk reads. When off, videos stream from disk."
             ) {
-                // Any non-zero budget reads as on, so a custom value survives until the user flips the switch.
                 Toggle("", isOn: Binding(
                     get: { videoCacheBudgetMB > 0 },
                     set: { isOn in

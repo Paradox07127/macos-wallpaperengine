@@ -859,12 +859,10 @@ struct HomePage: View {
     /// Between the display banner and the grid inside the library's scroll view.
     private static let libraryStackSpacing = DesignTokens.Spacing.sm
 
-    /// The open filter panel's height, reserved under the toolbar's band.
     private var libraryFilterPanelInset: CGFloat {
         isLibraryFilterPanelExpanded ? LibraryChipsRow.filterPanelHeight : 0
     }
 
-    /// What the library stacks above the grid's first row, below the toolbar's band.
     private var gridContentInset: CGFloat {
         var inset = libraryFilterPanelInset
         if libraryTargetScreen != nil {

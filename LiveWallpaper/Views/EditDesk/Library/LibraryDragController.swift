@@ -14,7 +14,6 @@ final class LibraryDragController {
         let item: LibraryItem?
         let image: CGImage?
         let applyTo: @MainActor (CGDirectDisplayID) -> Void
-        /// nil where the payload cannot go to every display at once.
         let applyToAllDisplays: (@MainActor () -> Void)?
     }
 
@@ -22,13 +21,10 @@ final class LibraryDragController {
     private(set) var payload: Payload?
     /// The ghost's centre; nil while no drag shows.
     private(set) var point: CGPoint?
-    /// The display the drag is over.
     private(set) var target: CGDirectDisplayID?
     /// Every change runs the ghost's MOTION 9 miss shake once.
     private(set) var shakeTrigger = 0
-    /// Reduce Motion where the panel and ghost are drawn; kept current by their host.
     @ObservationIgnored var reduceMotion = false
-    /// Each display's frame in the drop panel, as laid out.
     @ObservationIgnored var thumbnailFrames: [CGDirectDisplayID: CGRect] = [:]
     @ObservationIgnored private var endTask: Task<Void, Never>?
     /// Set by Escape; the rest of that gesture's events are ignored until its release.
@@ -76,7 +72,6 @@ final class LibraryDragController {
         }
     }
 
-    /// The panel and ghost go now, and nothing the same gesture reports afterwards applies.
     func cancel() {
         cancelled = true
         clear()
@@ -125,12 +120,9 @@ extension LibraryDragController.Payload {
     }
 }
 
-/// MOTION 7–9 for a `LibraryDragController`: while a drag runs the drop panel sits in the middle of the dimmed
-/// window and the ghost follows the pointer. `targets` are the displays the dragged row can go to.
 struct LibraryDragOverlay: View {
     let drag: LibraryDragController
     let targets: [ModalDisplayTarget]
-    /// The panel sizes itself from the space it is given; its hosts still pass this.
     let windowWidth: CGFloat
 
     @Environment(ScreenManager.self) private var screenManager

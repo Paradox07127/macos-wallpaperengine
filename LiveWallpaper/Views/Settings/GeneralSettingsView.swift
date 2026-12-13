@@ -43,7 +43,6 @@ struct GeneralSettingsView: View {
     @State var showAppExceptions = false
     @State var showInDock: Bool
     @State var wallpaperVisibleInScreenCapture: Bool
-    /// Per-display budget in MB; 0 streams from disk. Converted to bytes on persist.
     @State var videoCacheBudgetMB: Double
 
     @State var audioResponseEnabled: Bool

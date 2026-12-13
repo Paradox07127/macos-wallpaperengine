@@ -2,7 +2,6 @@ import LiveWallpaperCore
 import SwiftUI
 
 struct LibraryChipsRow: View {
-    /// The source chips this edition shows.
     let sources: [SavedLibraryModel.Filter.Source]
     @Binding var filter: SavedLibraryModel.Filter
     @Binding var isFilterPanelExpanded: Bool
@@ -19,7 +18,6 @@ struct LibraryChipsRow: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// What the open filter panel adds under the toolbar; the library grid starts this much lower.
     static let filterPanelHeight = DesignTokens.Spacing.sm + DesignTokens.LibraryFilterBar.controlHeight
 
     var body: some View {

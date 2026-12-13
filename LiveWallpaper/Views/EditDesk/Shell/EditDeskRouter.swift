@@ -17,7 +17,6 @@ final class EditDeskRouter {
     }
 
     var page: Page = .home
-    /// Where the settings page's back button returns to.
     private(set) var pageBeforeSettings: Page = .home
     var detailDisplayID: CGDirectDisplayID?
     var overlayEditorDisplayID: CGDirectDisplayID?

@@ -54,7 +54,6 @@ struct BrowseFilterRibbon: View {
         LibrarySortControl(label: Text(verbatim: sortLabel)) {
             ForEach(sortOptions) { option in
                 if option == .mostPopular {
-                    // Clicking the submenu's own title re-picks Most Popular with the last window.
                     Menu {
                         ForEach(WorkshopTimeFrame.allCases) { timeFrame in
                             Toggle(timeFrame.title, isOn: Binding(
