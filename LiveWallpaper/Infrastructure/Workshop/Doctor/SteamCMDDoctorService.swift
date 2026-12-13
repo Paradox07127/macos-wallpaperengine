@@ -108,9 +108,9 @@ enum SteamCMDDoctorError: Error, Equatable, Sendable, LocalizedError {
         }
     }
 
-    var isConnectorUnavailable: Bool {
+    var isTransientConnectorFailure: Bool {
         switch self {
-        case .connectorUnavailable: true
+        case .connectorUnavailable, .connectorBusy: true
         default: false
         }
     }
@@ -350,12 +350,14 @@ final class SteamCMDDoctorService {
     private(set) var lastAutoDetectBindError: SteamCMDDoctorError?
 
     @discardableResult
-    func autoDetectBinary() async -> Bool {
+    func autoDetectBinary() async -> (found: Bool, diagnosis: SteamCMDDiagnosis, bindError: SteamCMDDoctorError?) {
         lastAutoDetectDiagnosis = nil
         lastAutoDetectDate = nil
         lastAutoDetectBindError = nil
+        let diagnosis: SteamCMDDiagnosis
         switch await diagnoseBinary() {
-        case let .success(diagnosis):
+        case let .success(answer):
+            diagnosis = answer
             lastAutoDetectDiagnosis = diagnosis
             lastAutoDetectDate = Date()
             if diagnosis.launch != nil, let executed = diagnosis.canonicalPath {
@@ -366,27 +368,29 @@ final class SteamCMDDoctorService {
                 for kind in Self.binaryProbeKinds {
                     _ = reportUnboundBinaryProbe(kind)
                 }
-                return false
+                return (false, diagnosis, nil)
             }
             do {
                 try await bindResolvedBinary(resolved)
-                return true
+                return (true, diagnosis, nil)
             } catch {
                 lastAutoDetectBindError = error
-                return false
+                return (false, diagnosis, error)
             }
         case let .failure(failure):
             // Only an unreachable connector falls through.
-            lastAutoDetectDiagnosis = .unavailable(failure.userFacingReason)
+            diagnosis = .unavailable(failure.userFacingReason)
+            lastAutoDetectDiagnosis = diagnosis
             lastAutoDetectDate = Date()
         }
         guard case let .success(located) = await SteamConnectorClient.locateSteamCMDBinary(),
-              let path = located.canonicalPath else { return false }
+              let path = located.canonicalPath else { return (false, diagnosis, nil) }
         do {
             try await bindResolvedBinary(path)
-            return true
+            return (true, diagnosis, nil)
         } catch {
-            return false
+            lastAutoDetectBindError = error
+            return (false, diagnosis, error)
         }
     }
 
@@ -665,7 +669,7 @@ final class SteamCMDDoctorService {
                 setProbe(
                     .binaryIdentity,
                     status: .yellow(message: error.localizedDescription, command: nil),
-                    connectorFailed: error.isConnectorUnavailable
+                    connectorFailed: error.isTransientConnectorFailure
                 )
                 return
             }
@@ -693,7 +697,7 @@ final class SteamCMDDoctorService {
                     setProbe(
                         .binaryIdentity,
                         status: .yellow(message: error.localizedDescription, command: nil),
-                        connectorFailed: error.isConnectorUnavailable
+                        connectorFailed: error.isTransientConnectorFailure
                     )
                     return
                 }
@@ -701,6 +705,14 @@ final class SteamCMDDoctorService {
                 result = await launchSteamCMD(executionAuthorization, args: ["+quit"])
             }
             if result.killed, resetIfCancelled(.binaryIdentity) {
+                return
+            }
+            if let failure = result.connectorFailure {
+                setProbe(
+                    .binaryIdentity,
+                    status: .yellow(message: failure.userFacingReason, command: nil),
+                    connectorFailed: true
+                )
                 return
             }
             if result.timedOut {
@@ -758,7 +770,7 @@ final class SteamCMDDoctorService {
                 setProbe(.codeSignature, status: .yellow(
                     message: String(localized: "Loomscreen's Steam connector was busy, so the signature wasn't checked. Try again.", bundle: .appLanguage, comment: "SteamCMD diagnostic (Doctor) probe label or result message."),
                     command: nil
-                ))
+                ), connectorFailed: true)
                 return
             case let .success(answer):
                 result = answer
@@ -818,7 +830,7 @@ final class SteamCMDDoctorService {
                 setProbe(.gatekeeperQuarantine, status: .yellow(
                     message: String(localized: "Loomscreen's Steam connector was busy, so the quarantine attribute wasn't checked. Try again.", bundle: .appLanguage, comment: "SteamCMD diagnostic (Doctor) probe label or result message."),
                     command: nil
-                ))
+                ), connectorFailed: true)
                 return
             case let .success(answer):
                 quarantineCheck = answer
@@ -853,7 +865,7 @@ final class SteamCMDDoctorService {
                 setProbe(
                     .gatekeeperQuarantine,
                     status: .yellow(message: error.localizedDescription, command: nil),
-                    connectorFailed: error.isConnectorUnavailable
+                    connectorFailed: error.isTransientConnectorFailure
                 )
                 return
             }
@@ -861,6 +873,14 @@ final class SteamCMDDoctorService {
                 executionAuthorization, args: ["+login", "anonymous", "+quit"]
             )
             if result.killed, resetIfCancelled(.gatekeeperQuarantine) {
+                return
+            }
+            if let failure = result.connectorFailure {
+                setProbe(
+                    .gatekeeperQuarantine,
+                    status: .yellow(message: failure.userFacingReason, command: nil),
+                    connectorFailed: true
+                )
                 return
             }
             let combined = "\(result.stdout)\n\(result.stderr)"
@@ -1398,6 +1418,7 @@ final class SteamCMDDoctorService {
         let timedOut: Bool
         let killed: Bool
         var executedBinaryPath: String? = nil
+        var connectorFailure: SteamConnectorFailure?
     }
 
     struct SteamCMDBinaryExecutionAuthorization: Equatable, Sendable {
@@ -1423,7 +1444,8 @@ final class SteamCMDDoctorService {
                 stdout: "",
                 stderr: failure.userFacingReason,
                 timedOut: false,
-                killed: true
+                killed: true,
+                connectorFailure: failure
             )
         }
         if let refusal = run.refusalReason {
@@ -1624,7 +1646,7 @@ final class SteamCMDDoctorService {
     /// A nil reply after the caller left is no verdict: the probe goes back to unrun so the next visit runs it again.
     func resetIfCancelled(_ kind: DoctorProbeKind) -> Bool {
         guard Task.isCancelled else { return false }
-        setProbe(kind, status: .notRun)
+        setProbe(kind, status: .notRun, connectorFailed: true)
         return true
     }
 

@@ -160,9 +160,11 @@ struct SteamConnectorClientCancellationTests {
         private let held = OSAllocatedUnfairLock<[@Sendable (Data) -> Void]>(initialState: [])
         /// How many of the next requests drop the client's connection from the listener side as soon as they arrive.
         private let droppedRequests: OSAllocatedUnfairLock<Int>
+        private let crashReportsReply: Data?
 
-        init(droppedRequests: Int = 0) {
+        init(droppedRequests: Int = 0, crashReportsReply: Data? = Data("[]".utf8)) {
             self.droppedRequests = OSAllocatedUnfairLock(initialState: droppedRequests)
+            self.crashReportsReply = crashReportsReply
         }
 
         var hasReply: Bool {
@@ -190,8 +192,10 @@ struct SteamConnectorClientCancellationTests {
         func recentCrashReports(with reply: @escaping @Sendable (Data) -> Void) {
             if droppedRequests.withLock({ $0 > 0 }) {
                 NSXPCConnection.current()?.invalidate()
+            } else if let crashReportsReply {
+                reply(crashReportsReply)
             } else {
-                reply(Data("[]".utf8))
+                held.withLock { $0.append(reply) }
             }
         }
 
@@ -280,8 +284,8 @@ struct SteamConnectorClientCancellationTests {
     private final class Delegate: NSObject, NSXPCListenerDelegate {
         let connector: SilentConnector
 
-        init(droppedRequests: Int = 0) {
-            connector = SilentConnector(droppedRequests: droppedRequests)
+        init(droppedRequests: Int = 0, crashReportsReply: Data? = Data("[]".utf8)) {
+            connector = SilentConnector(droppedRequests: droppedRequests, crashReportsReply: crashReportsReply)
         }
 
         func listener(_: NSXPCListener, shouldAcceptNewConnection newConnection: NSXPCConnection) -> Bool {
@@ -613,6 +617,236 @@ struct SteamConnectorClientCancellationTests {
         #expect(controller.setupError == SteamCMDDoctorError.connectorBusy.localizedDescription)
     }
 
+    private static let valveInspection = SteamCMDBinaryInspection(
+        exists: true, sha256: "digest", signatureValid: true, teamIdentifier: "MXGJJ98X76",
+        isHardenedRuntime: true, isQuarantined: false, unavailableReason: nil
+    )
+
+    @MainActor
+    private func waitForRequests(_ count: Int, on delegate: Delegate) async throws {
+        for _ in 0 ..< 50 where delegate.connector.requestCount.withLock({ $0 }) < count {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(delegate.connector.requestCount.withLock { $0 } == count)
+    }
+
+    @Test("the user's own detection reports its outcome even when a passive detection runs meanwhile", .timeLimit(.minutes(1)))
+    @MainActor
+    func userDetectionKeepsItsOwnDiagnosis() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "connector-parallel-detect")
+        let connected = Delegate()
+        let listener = listen(connected)
+        defer {
+            SteamConnectorClient.connectionFactoryForTesting = nil
+            listener.invalidate()
+            scratch.defaults.removePersistentDomain(forName: scratch.name)
+        }
+        let usable = SteamCMDDiagnosis(
+            source: .homebrew, canonicalPath: "/opt/homebrew/bin/steamcmd", resolutionFailure: nil, sha256: "digest",
+            signature: SteamCMDSignatureVerdict(isValid: true, teamIdentifier: "MXGJJ98X76", isHardenedRuntime: true),
+            isQuarantined: false,
+            launch: SteamCMDLaunchProbe(outcome: .succeeded, arguments: SteamCMDDiagnosisProbe.arguments, exitCode: 0, timeout: 180, outputTail: ""),
+            unavailableReason: nil
+        )
+        let diagnoses = OSAllocatedUnfairLock(initialState: [usable, SteamCMDDiagnosis.unavailable("a passive check ran meanwhile")])
+        let doctor = SteamCMDDoctorService(defaults: scratch.defaults, diagnoseBinary: {
+            .success(diagnoses.withLock { $0.removeFirst() })
+        })
+        let controller = WorkshopSetupController(doctor: doctor, defaults: scratch.defaults)
+
+        let detect = controller.autoDetectBinary()
+        try await waitForRequests(1, on: connected)
+        await doctor.autoDetectBinary()
+        try connected.connector.reply(JSONEncoder().encode(SteamCMDBinaryInspection.unavailable("busy")))
+        await detect.value
+
+        #expect(
+            controller.setupError == SteamCMDDoctorError.connectorBusy.localizedDescription,
+            "the passive detection replaced the shared diagnosis, so the user's own search showed another run's outcome"
+        )
+    }
+
+    @Test("a located copy the bind refuses records why it was refused", .timeLimit(.minutes(1)))
+    @MainActor
+    func refusedLocatedBindRecordsTheRefusal() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "connector-located-bind")
+        let connected = Delegate()
+        let listener = listen(connected)
+        defer {
+            SteamConnectorClient.connectionFactoryForTesting = nil
+            listener.invalidate()
+            scratch.defaults.removePersistentDomain(forName: scratch.name)
+        }
+        let doctor = SteamCMDDoctorService(defaults: scratch.defaults, diagnoseBinary: { .failure(.fixture(.interrupted)) })
+
+        let detect = Task { await doctor.autoDetectBinary() }
+        try await waitForRequests(1, on: connected)
+        try connected.connector.reply(JSONEncoder().encode(
+            SteamCMDBinaryLocation(canonicalPath: "/opt/homebrew/bin/steamcmd", failureReason: nil)
+        ))
+        try await waitForRequests(2, on: connected)
+        try connected.connector.reply(JSONEncoder().encode(SteamCMDBinaryInspection.unavailable("busy")))
+        _ = await detect.value
+
+        #expect(!doctor.hasBoundBinary)
+        #expect(doctor.lastAutoDetectBindError == .connectorBusy, "the located copy's refused bind left no reason behind")
+    }
+
+    @Test("a check cancelled mid-request is asked again on the next page visit", .timeLimit(.minutes(1)))
+    @MainActor
+    func cancelledCheckIsRerunOnNextVisit() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "connector-cancelled-rerun")
+        let connected = Delegate()
+        let listener = listen(connected)
+        defer {
+            SteamConnectorClient.connectionFactoryForTesting = nil
+            listener.invalidate()
+            scratch.defaults.removePersistentDomain(forName: scratch.name)
+        }
+        let doctor = SteamCMDDoctorService(defaults: scratch.defaults)
+        doctor.binaryPath = "/bin/ls"
+        doctor.setProbe(.binaryIdentity, status: .green(detail: nil))
+
+        let probe = Task { await doctor.runProbe(.codeSignature) }
+        try await waitForRequests(1, on: connected)
+        probe.cancel()
+        await probe.value
+        try #require(doctor.probes[.codeSignature]?.status == .notRun)
+
+        let visit = Task { await doctor.autoConfigureIfNeeded() }
+        defer { visit.cancel() }
+        for _ in 0 ..< 50 where connected.connector.requestCount.withLock({ $0 }) < 2 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(
+            connected.connector.requestCount.withLock { $0 } == 2,
+            "the cancelled check stayed unrun until the user pressed Run All Checks"
+        )
+    }
+
+    @Test("a busy connector leaves the check queued for the next page visit", .timeLimit(.minutes(1)), arguments: SteamCMDDoctorService.binaryProbeKinds)
+    @MainActor
+    func busyConnectorCheckIsRerun(kind: DoctorProbeKind) async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "connector-busy-rerun")
+        let connected = Delegate()
+        let listener = listen(connected)
+        defer {
+            SteamConnectorClient.connectionFactoryForTesting = nil
+            listener.invalidate()
+            scratch.defaults.removePersistentDomain(forName: scratch.name)
+        }
+        let doctor = SteamCMDDoctorService(defaults: scratch.defaults)
+        doctor.binaryPath = "/bin/ls"
+
+        let probe = Task { await doctor.runProbe(kind) }
+        try await waitForRequests(1, on: connected)
+        try connected.connector.reply(JSONEncoder().encode(SteamCMDBinaryInspection.unavailable("busy")))
+        await probe.value
+
+        guard case .yellow? = doctor.probes[kind]?.status else {
+            Issue.record("a busy connector must leave the check unverified"); return
+        }
+        #expect(doctor.connectorFailedProbes.contains(kind), "a busy connector's yellow is never asked again on its own")
+    }
+
+    @Test("a SteamCMD run the connector could not answer keeps the connector's reason", .timeLimit(.minutes(1)), arguments: [DoctorProbeKind.binaryIdentity, .gatekeeperQuarantine])
+    @MainActor
+    func connectorFailureDuringLaunchKeepsItsReason(kind: DoctorProbeKind) async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "connector-launch-failure")
+        let connected = Delegate()
+        let listener = listen(connected)
+        defer {
+            SteamConnectorClient.connectionFactoryForTesting = nil
+            listener.invalidate()
+            scratch.defaults.removePersistentDomain(forName: scratch.name)
+        }
+        let doctor = SteamCMDDoctorService(defaults: scratch.defaults)
+        doctor.binaryPath = "/bin/ls"
+
+        let probe = Task { await doctor.runProbe(kind) }
+        try await waitForRequests(1, on: connected)
+        try connected.connector.reply(JSONEncoder().encode(Self.valveInspection))
+        try await waitForRequests(2, on: connected)
+        connected.connector.reply(Data("not json".utf8))
+        await probe.value
+
+        guard case let .yellow(message, _)? = doctor.probes[kind]?.status else {
+            Issue.record("the connector's failure was shown as SteamCMD's own red"); return
+        }
+        #expect(message == SteamConnectorFailure.fixture(.undecodable).userFacingReason)
+        #expect(doctor.connectorFailedProbes.contains(kind))
+    }
+
+    @Test("crash reports that exist but could not be read are exported with the connector's reason", .timeLimit(.minutes(1)))
+    @MainActor
+    func unreadableCrashReportsAreExportedWithReason() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "connector-unreadable-crashes")
+        let reason = "2 crash reports could not be read"
+        let delegate = try Delegate(crashReportsReply: JSONEncoder().encode(reason))
+        let listener = listen(delegate)
+        defer {
+            SteamConnectorClient.connectionFactoryForTesting = nil
+            listener.invalidate()
+            scratch.defaults.removePersistentDomain(forName: scratch.name)
+        }
+        let doctor = SteamCMDDoctorService(defaults: scratch.defaults)
+
+        let json = try #require(await doctor.diagnosticsJSON())
+        let report = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let crashes = try #require(report["connectorCrashReports"] as? [String: Any])
+        #expect(crashes["status"] as? String == "unavailable")
+        #expect(crashes["reason"] as? String == reason, "the export cannot tell unreadable reports from an unreadable folder")
+    }
+
+    @Test("the crash-report export names that request's own failure, not a later call's", .timeLimit(.minutes(1)))
+    @MainActor
+    func crashReportExportKeepsItsOwnFailure() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "connector-crash-failure")
+        let delegate = Delegate(crashReportsReply: nil)
+        let listener = listen(delegate)
+        defer {
+            SteamConnectorClient.connectionFactoryForTesting = nil
+            listener.invalidate()
+            scratch.defaults.removePersistentDomain(forName: scratch.name)
+        }
+        let doctor = SteamCMDDoctorService(defaults: scratch.defaults)
+
+        let export = Task { await doctor.diagnosticsJSON() }
+        for _ in 0 ..< 50 where !delegate.connector.hasReply {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(delegate.connector.hasReply)
+        let other = Task { await SteamConnectorClient.inspectSteamCMDBinary(path: "/bin/ls") }
+        try await waitForRequests(1, on: delegate)
+        delegate.connector.reply(Data("not json".utf8))
+        usleep(300_000)
+        export.cancel()
+        let json = try #require(await export.value)
+        _ = await other.value
+
+        let report = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let crashes = try #require(report["connectorCrashReports"] as? [String: Any])
+        #expect(crashes["failure"] as? String == "cancelled", "the export blamed whichever connector call failed last")
+    }
+
+    @Test("a crash report without a timestamp is still logged once", .timeLimit(.minutes(1)))
+    @MainActor
+    func crashWithoutTimestampIsLogged() async throws {
+        let crash = SteamConnectorCrashSummary(
+            timestamp: nil, appVersion: UUID().uuidString, exceptionType: "EXC_CRASH", signal: "SIGABRT",
+            termination: nil, asi: [], crashedThreadFrames: []
+        )
+        let delegate = try Delegate(crashReportsReply: JSONEncoder().encode([crash]))
+        let listener = listen(delegate)
+        defer {
+            SteamConnectorClient.connectionFactoryForTesting = nil
+            listener.invalidate()
+        }
+
+        await SteamConnectorClient.logNewestCrashSummary()
+        #expect(SteamConnectorClient.lastLoggedCrash == crash, "a crash without a timestamp matched the empty initial record and was never logged")
+    }
+
     @Test("a read-only call the connector quit on is asked once more and returns the second reply", .timeLimit(.minutes(1)))
     @MainActor
     func interruptedReadOnlyCallRetriesOnce() async throws {
@@ -778,5 +1012,19 @@ struct SteamConnectorCrashSummaryTests {
         #expect(SteamConnectorCrashSummary.parse(ipsText: "") == nil)
     }
 
+    @Test("crash reports that exist but none of which can be read reply with a reason, not an empty list")
+    func unreadableReportsAreNotNone() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let garbled = folder.appendingPathComponent("SteamConnector-1.ips")
+        try Data("not an ips report".utf8).write(to: garbled)
+        let vanished = folder.appendingPathComponent("SteamConnector-2.ips")
+
+        let unreadable = SteamConnectorCrashSummary.replyPayload(newestFirst: [garbled, vanished])
+        #expect((try? JSONDecoder().decode(String.self, from: unreadable)) != nil, "unreadable reports were sent as an empty list, the same as no crash")
+        let none = SteamConnectorCrashSummary.replyPayload(newestFirst: [])
+        #expect(try JSONDecoder().decode([SteamConnectorCrashSummary].self, from: none) == [])
+    }
 }
 #endif

@@ -142,7 +142,7 @@ final class WorkshopSetupController {
             switch await installer.install() {
             case .installed:
                 isVerifyingInstall = true
-                let bound = await doctor.autoDetectBinary()
+                let bound = await doctor.autoDetectBinary().found
                 isVerifyingInstall = false
                 if !bound {
                     setupError = String(
@@ -165,13 +165,12 @@ final class WorkshopSetupController {
         beginSetupAction()
         beginBinaryDetection()
         return Task {
-            let found = await doctor.autoDetectBinary()
+            let (found, diagnosis, bindError) = await doctor.autoDetectBinary()
             endBinaryDetection()
             // `!doctor.hasBoundBinary`, not just `!found`: a parallel detect can bind while
             // this one is out, and its late "not found" would overwrite that.
-            // nil diagnosis: a parallel detect started after this one and will report its own outcome.
-            if !found, !doctor.hasBoundBinary, let diagnosis = doctor.lastAutoDetectDiagnosis {
-                setupError = Self.autoDetectFailureMessage(for: diagnosis, bindError: doctor.lastAutoDetectBindError)
+            if !found, !doctor.hasBoundBinary {
+                setupError = Self.autoDetectFailureMessage(for: diagnosis, bindError: bindError)
                 if diagnosis.needsInAppSetup {
                     onNeedsSetup()
                 }
@@ -248,7 +247,7 @@ final class WorkshopSetupController {
             return
         }
         hasManualBinding = false
-        let found = await doctor.autoDetectBinary()
+        let found = await doctor.autoDetectBinary().found
         if !found { doctor.unbindBinary() }
     }
 

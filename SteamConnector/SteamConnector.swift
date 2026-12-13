@@ -895,16 +895,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 return (url, date)
             }
             .sorted { $0.date > $1.date }
-        var summaries: [SteamConnectorCrashSummary] = []
-        for report in candidates {
-            guard let text = try? String(contentsOf: report.url, encoding: .utf8),
-                  let summary = SteamConnectorCrashSummary.parse(ipsText: text) else { continue }
-            summaries.append(summary)
-            if summaries.count == 3 {
-                break
-            }
-        }
-        reply((try? JSONEncoder().encode(summaries)) ?? Data())
+        reply(SteamConnectorCrashSummary.replyPayload(newestFirst: candidates.map(\.url)))
     }
 
     // MARK: - Doctor probes

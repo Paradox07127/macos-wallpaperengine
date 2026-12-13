@@ -18,7 +18,7 @@ struct SteamCMDDoctorLifecycleTests {
         ))
         let doctor = SteamCMDDoctorService(defaults: scratch.defaults, diagnoseBinary: { .success(diagnosis) })
         try doctor.setUsername("probe_account")
-        #expect(await doctor.autoDetectBinary() == false)
+        #expect(await doctor.autoDetectBinary().found == false)
         let json = try #require(await doctor.diagnosticsJSON())
         #expect(!json.contains("/opt/private-steamcmd"))
         #expect(!json.contains(secret))

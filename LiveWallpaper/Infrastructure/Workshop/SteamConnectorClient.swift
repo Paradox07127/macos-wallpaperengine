@@ -256,15 +256,14 @@ enum SteamConnectorClient {
         }
     }
 
-    static func recentCrashReports() async -> [SteamConnectorCrashSummary]? {
+    static func recentCrashReports() async -> Result<[SteamConnectorCrashSummary], SteamConnectorFailure> {
         let reply = await call(timeout: 5, retryOnInterrupt: true) { connector, reply in
             connector.recentCrashReports(with: reply)
         }
         if case let .success(data) = reply, let reason = try? JSONDecoder().decode(String.self, from: data) {
-            _ = recordFailure(CallFailure(cause: .crashReportDirectoryUnreadable(reason)), call: #function)
-            return nil
+            return .failure(recordFailure(CallFailure(cause: .crashReportDirectoryUnreadable(reason)), call: #function))
         }
-        return try? decode([SteamConnectorCrashSummary].self, reply).get()
+        return decode([SteamConnectorCrashSummary].self, reply)
     }
 
     /// A reply that does not decode is recorded as its own failure, so the caller never reports someone else's.
@@ -302,7 +301,7 @@ enum SteamConnectorClient {
     private nonisolated static let failures = OSAllocatedUnfairLock<[SteamConnectorFailure]>(initialState: [])
     private nonisolated static let crashLogPending = OSAllocatedUnfairLock(initialState: false)
     /// The newest report is returned even when no new crash happened; this keeps it from being logged again.
-    private static var lastLoggedCrashTimestamp: String?
+    private(set) static var lastLoggedCrash: SteamConnectorCrashSummary?
 
     /// Oldest first.
     nonisolated static var recentFailures: [SteamConnectorFailure] {
@@ -373,19 +372,22 @@ enum SteamConnectorClient {
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 10) {
             Task { @MainActor in
                 defer { crashLogPending.withLock { $0 = false } }
-                guard let latest = await recentCrashReports()?.first,
-                      latest.timestamp != lastLoggedCrashTimestamp else { return }
-                lastLoggedCrashTimestamp = latest.timestamp
-                let frames = latest.crashedThreadFrames
-                    .map { "\($0.image) \($0.symbol)" + ($0.source.map { " (\($0))" } ?? "") }
-                    .joined(separator: " | ")
-                Logger.warning(
-                    "Steam connector crash \(latest.timestamp ?? "?"): \(latest.exceptionType ?? "?") \(latest.signal ?? "?")"
-                        + " asi=\(latest.asi.joined(separator: " / ")) frames=\(frames)",
-                    category: .workshop
-                )
+                await logNewestCrashSummary()
             }
         }
+    }
+
+    static func logNewestCrashSummary() async {
+        guard let latest = try? await recentCrashReports().get().first, latest != lastLoggedCrash else { return }
+        lastLoggedCrash = latest
+        let frames = latest.crashedThreadFrames
+            .map { "\($0.image) \($0.symbol)" + ($0.source.map { " (\($0))" } ?? "") }
+            .joined(separator: " | ")
+        Logger.warning(
+            "Steam connector crash \(latest.timestamp ?? "?"): \(latest.exceptionType ?? "?") \(latest.signal ?? "?")"
+                + " asi=\(latest.asi.joined(separator: " / ")) frames=\(frames)",
+            category: .workshop
+        )
     }
 
     // MARK: - Transport

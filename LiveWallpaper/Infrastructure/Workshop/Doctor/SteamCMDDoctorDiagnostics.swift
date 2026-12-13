@@ -123,7 +123,8 @@ extension SteamCMDDoctorService {
             }
             return entry
         }
-        if let crashReports {
+        switch crashReports {
+        case let .success(crashReports):
             payload["connectorCrashReports"] = crashReports.map { report -> [String: Any] in
                 [
                     "timestamp": sanitizeForExport(report.timestamp),
@@ -141,10 +142,11 @@ extension SteamCMDDoctorService {
                     },
                 ]
             }
-        } else {
+        case let .failure(failure):
             payload["connectorCrashReports"] = [
                 "status": "unavailable",
-                "failure": sanitizeForExport(SteamConnectorClient.recentFailures.last?.kind.label),
+                "failure": sanitizeForExport(failure.kind.label),
+                "reason": sanitizeForExport(failure.userFacingReason),
             ]
         }
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys]) else { return nil }

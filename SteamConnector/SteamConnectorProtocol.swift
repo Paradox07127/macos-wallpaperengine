@@ -230,6 +230,22 @@ struct SteamConnectorCrashSummary: Codable, Equatable, Sendable {
             }
         )
     }
+
+    static func replyPayload(newestFirst reports: [URL]) -> Data {
+        var summaries: [SteamConnectorCrashSummary] = []
+        for report in reports {
+            guard let text = try? String(contentsOf: report, encoding: .utf8),
+                  let summary = parse(ipsText: text) else { continue }
+            summaries.append(summary)
+            if summaries.count == 3 {
+                break
+            }
+        }
+        if summaries.isEmpty, !reports.isEmpty {
+            return (try? JSONEncoder().encode("\(reports.count) SteamConnector crash reports found, none could be read")) ?? Data()
+        }
+        return (try? JSONEncoder().encode(summaries)) ?? Data()
+    }
 }
 
 struct SteamCMDManagedRemovalResult: Codable, Equatable, Sendable {
