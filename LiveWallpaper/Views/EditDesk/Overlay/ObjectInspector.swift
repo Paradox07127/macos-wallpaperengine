@@ -14,7 +14,6 @@ struct ObjectInspector: View {
         switch OverlayLayerList.inspectorContent(for: selection) {
         case .board: String(localized: "Widgets", bundle: .appLanguage)
         case let .widget(id): placements.first { $0.id == id }.map { WidgetFactory.displayName($0.kind) }
-        // The App Store edition's inspector has no music panel to title.
         #if MAS_BUILD
         case .music: nil
         #else

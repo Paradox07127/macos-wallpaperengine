@@ -211,7 +211,6 @@ struct PlaylistCrate: View {
                 removeHovered = false
             } else if !inside, hoveredID == id {
                 hoveredID = nil
-                // The remove button can unmount before it hears the pointer leave.
                 removeHovered = false
             }
         }
@@ -357,8 +356,6 @@ extension PlaylistCrate {
         return full + compression * (1 - pow(compression, CGFloat(extra))) / (1 - compression)
     }
 
-    /// Pose of the add card: the free corner below the upcoming records, because past them every
-    /// position along the converging tail lies under a nearer record.
     nonisolated static let addCardSlot = Slot(center: CGPoint(x: 846, y: 404), scale: 0.5, tilt: -22, roll: 3)
 
     /// Final queue index for a record dropped at `point` (canvas units): the slot nearest the point's projection

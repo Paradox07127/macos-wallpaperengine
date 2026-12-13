@@ -121,7 +121,6 @@ struct AnimatedGIFThumbnail: View {
             applyPlaybackGate()
         }
         .onChange(of: playbackGate) { _, _ in applyPlaybackGate() }
-        // The shown frame outranks the loading phase, so the old item's picture would stay up while the new one loads.
         .onChange(of: url) { controller.setAsset(nil) }
         .onDisappear {
             isVisible = false

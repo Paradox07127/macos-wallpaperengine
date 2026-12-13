@@ -4,7 +4,6 @@ import SwiftUI
 
 /// The floating panels hang from a fixed strip above the canvas; opening them never resizes the artwork.
 struct OverlayWorkspace: View {
-    /// Shared by the widget library's card drags, the canvas frame and the drag ghost.
     nonisolated static let dragSpace = "overlayWorkspace"
 
     let session: OverlayEditorSession
@@ -59,7 +58,6 @@ struct OverlayWorkspace: View {
                 .overlay(alignment: .top) { Divider() }
                 .contentColumnBackground()
         }
-        // Under the open library the canvas would still take Delete and the arrow keys for its selection.
         .disabled(libraryOpen)
         .accessibilityHidden(libraryOpen)
         .pageGuideTarget(.overlayCanvas)
@@ -94,7 +92,6 @@ struct OverlayWorkspace: View {
                 .frame(height: max(0, size.height - OverlayWorkspaceLayout.topBarHeight - OverlayGeometry.canvasInset))
                 .padding([.horizontal, .bottom], OverlayGeometry.canvasInset)
                 .offset(y: libraryOpen ? 0 : size.height)
-                // A drag keeps the library mounted as its gesture source; under Reduce Motion it leaves without sliding.
                 .transaction { if reduceMotion, addDrag.ghost != nil { $0.animation = nil } }
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom))
             }
@@ -238,7 +235,6 @@ struct OverlayWorkspace: View {
             rect = session.rect(for: selection)
         }
         guard !rect.isEmpty else { return nil }
-        // From `box`, not `session.renderScale`: the canvas updates that a pass after the box changes.
         let scale = OverlayGeometry.validScale(MonitorBoardRootContainer.previewScale(available: box.size, logical: session.logicalSize))
         return CGRect(x: box.minX + rect.minX * scale, y: box.minY + rect.minY * scale,
                       width: rect.width * scale, height: rect.height * scale)
@@ -306,8 +302,6 @@ struct OverlayWorkspace: View {
     }
 }
 
-/// One widget-library card drag at a time: where the ghost is, whether the pointer is over the canvas, and Escape.
-/// The library closes when a drag starts but stays mounted as the gesture's source until it ends.
 @MainActor
 @Observable
 final class OverlayAddDragController {
@@ -329,7 +323,6 @@ final class OverlayAddDragController {
     func handle(_ phase: OverlayAddDragPhase, session: OverlayEditorSession) {
         switch phase {
         case let .began(item, size, point):
-            // A gesture cancelled without a release leaves its drop pending on the session it started on.
             if ghost != nil {
                 self.session?.endAddDrag(commit: false)
             }
@@ -347,7 +340,6 @@ final class OverlayAddDragController {
                 cancelled = false
                 return
             }
-            // Released after a display switch: the drop belongs to the session the drag started on.
             guard session === self.session else {
                 cancel()
                 cancelled = false
@@ -403,8 +395,6 @@ final class OverlayAddDragController {
     }
 }
 
-/// Closes the widget library on a plain Escape in its own window. A local monitor, because the detail page's Escape
-/// shortcut would take the key first; it leaves a sheet's, another window's or an input method's Escape alone.
 private struct LibraryEscapeMonitor: NSViewRepresentable {
     let isOpen: Bool
     let close: @MainActor () -> Void

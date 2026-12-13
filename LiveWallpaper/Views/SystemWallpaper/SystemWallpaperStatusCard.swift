@@ -2,7 +2,6 @@
 import LiveWallpaperCore
 import SwiftUI
 
-/// Answers "is the system side set up?" as a row of Settings › System Wallpaper.
 @available(macOS 26.0, *)
 struct SystemWallpaperStatusCard: View {
     let service: WallpaperExportService

@@ -62,7 +62,6 @@ struct WallpaperEngineImportServiceTests {
         let fixture = try makeFixture(type: type, entryFile: entryFile, pkgEntries: [PackageEntrySpec(entryFile, [0x01])])
         defer { fixture.cleanup() }
 
-        // Inherits the main actor, so it cannot start before the cancel below.
         let task = Task { try await fixture.service.importProject(folder: fixture.folderURL) }
         task.cancel()
 
@@ -337,7 +336,6 @@ struct WallpaperEngineImportServiceTests {
         )
 
         let request = Task { await WPECachedContentResolver.previewVideo(for: origin) }
-        // Lets the request start and suspend on its lookup before it is cancelled.
         await Task.yield()
         request.cancel()
 

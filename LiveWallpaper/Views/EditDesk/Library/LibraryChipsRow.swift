@@ -45,7 +45,6 @@ struct LibraryChipsRow: View {
         }
     }
 
-    /// Scrolls sideways where the chips outrun a narrow window or a long translation; the grid budgets one row.
     private var filterPanel: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: DesignTokens.Spacing.sm) {
@@ -118,7 +117,6 @@ struct LibraryChipsRow: View {
 }
 
 /// A row control that fades in only as the row crosses from the shelf to the library. It stays laid out
-/// on the shelf, so the row does not reflow mid-swipe.
 struct LibraryOnlyControl<Content: View>: View {
     let stage: EditDeskStageModel
     @ViewBuilder let content: Content
@@ -204,7 +202,6 @@ struct FiltersToggle: View {
                 Image(systemName: "chevron.down")
                     .font(DesignTokens.Typography.badge)
                     .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                    // The fade transaction would still turn the chevron; Reduce Motion flips it in place.
                     .transaction { if reduceMotion { $0.animation = nil } }
             }
             .font(DesignTokens.EditDesk.Typography.body)

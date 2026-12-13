@@ -39,7 +39,6 @@ struct VideoEffectsManagerWarmthCacheTests {
 
         let before = VideoEffectsManager.warmthForCurrentHour()
 
-        // 10:30 UTC is still inside the cached 10:00–11:00 interval, so only the observer can drop the stale hour.
         now.withLock { $0 = Self.utcDate(hour: 10, minute: 30) }
         zone.withLock { $0 = TimeZone(secondsFromGMT: 8 * 3600)! }
         NotificationCenter.default.post(name: .NSSystemTimeZoneDidChange, object: nil)

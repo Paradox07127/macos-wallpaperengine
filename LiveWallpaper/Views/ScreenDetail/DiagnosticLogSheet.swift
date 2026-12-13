@@ -64,10 +64,8 @@ struct DiagnosticLogSheet: View {
     private enum CopyTarget { case scene, allScenes }
 
     @State private var copied: CopyTarget?
-    /// Lets a reset timer tell its own copy from a later one of the same target.
     @State private var copyGeneration = 0
     @State private var isCopyingBatch = false
-    /// Cancelled by a newer copy or dismissal, so a slow batch cannot overwrite the clipboard afterwards.
     @State private var batchCopy: Task<Void, Never>?
     @State private var rendered: AttributedString?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

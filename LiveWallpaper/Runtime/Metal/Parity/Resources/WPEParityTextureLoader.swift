@@ -30,14 +30,12 @@ enum WPEParityTextureLoader {
         let compressed: Bool
     }
 
-    /// Where a compressing upload's images get their cache keys.
     private struct CompressionSource {
         let compression: WPEParityTextureCompression
         let digest: SHA256.Digest
         let selection: [UInt32: UInt32]?
         /// The authored mip table of each TEXB image, indexed by image ID.
         let levels: [[WPETexMipmap]]
-        /// False when no image of the file qualifies.
         let eligible: Bool
     }
 

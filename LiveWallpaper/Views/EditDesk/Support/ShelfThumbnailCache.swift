@@ -159,7 +159,6 @@ final class ShelfThumbnailCache {
     private var stills: [(key: Key, image: CGImage)] = []
     private static let stillLimit = 3
 
-    /// A decode shared by every card asking for its key; cancelled once the last of them stops waiting.
     private struct Production {
         let id: UUID
         let task: Task<CGImage?, Never>

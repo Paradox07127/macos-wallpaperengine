@@ -26,7 +26,6 @@ final class WPEParityGraphExecutor {
 
     /// Nil while disabled: labels are constructed once, only for opt-in diagnostics.
     private let traceLabels: TraceLabels?
-    /// Nil unless GPU pass profiling is on; `labels` holds each step's pass names.
     private let passProfile: (profiler: WPEMetalPassGPUProfiler, labels: [String])?
 
     enum Submission {

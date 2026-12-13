@@ -74,9 +74,7 @@ final class WallpaperMaskProgressDriver {
     private(set) var lightWindow: NSWindow?
     private var lightLayer: CAMetalLayer?
     private weak var host: CALayer?
-    /// The mask `host` had before attach; detach puts it back.
     private var hostMask: CALayer?
-    /// Bumped by every attach so a GPU failure from an abandoned attempt is ignored.
     private var attachGeneration = 0
     var onAsyncFailure: @MainActor () -> Void = {}
 
@@ -279,7 +277,6 @@ final class WallpaperRevealTransition {
     }
 
     isolated deinit {
-        // Unstarted, it owns nothing yet and must leave the window to the caller's crossfade.
         guard !isFinished, maskLayer != nil else { return }
         tearDown()
     }

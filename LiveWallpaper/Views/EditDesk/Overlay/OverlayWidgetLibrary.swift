@@ -52,7 +52,6 @@ struct OverlayWidgetLibrary: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        // Cards scrolling past the bottom corners would otherwise draw square over the rounded panel.
         .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous))
         .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.panel))
         .background(
@@ -63,7 +62,6 @@ struct OverlayWidgetLibrary: View {
     }
 
     private var sidebar: some View {
-        // A section the search filtered out leaves no row highlighted.
         let selected = scrolledID.flatMap { id in items.contains { $0.id == id } ? id : nil } ?? items.first?.id
         return VStack(alignment: .leading, spacing: DesignTokens.EditDesk.Spacing.s8) {
             LibrarySearchField(text: $search, prompt: "Search overlays", maxWidth: .infinity)

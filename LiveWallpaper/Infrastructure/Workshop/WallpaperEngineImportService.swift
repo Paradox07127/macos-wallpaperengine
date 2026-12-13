@@ -73,7 +73,6 @@ final class WallpaperEngineImportService {
         return try await importUnpackagedVideo(project: project, folderURL: folderURL, sourceBookmark: sourceBookmark)
     }
 
-    /// nil when the package cannot be opened; cancellation propagates.
     private func openPackage(_ pkgURL: URL) async throws -> WPEPackageSceneAssetProvider? {
         do {
             return try await WPEPackageSceneAssetProvider.open(packageURL: pkgURL)

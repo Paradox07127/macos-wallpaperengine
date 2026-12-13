@@ -113,7 +113,6 @@ extension ScreenManager {
                 let generation = beginExplicitWallpaperSelection(for: screen)
                 let revision = configurationStore.revision(for: screen.id)
                 Task { @MainActor [weak self] in
-                    // Only the settings write must land; another domain's failure has nothing to do with this clear.
                     await SettingsManager.shared.flushPendingWrites()
                     guard SettingsManager.shared.persistenceStatus.phases[.globalSettings] == .saved else {
                         Logger.error("Wallpaper clear kept its source configuration because scene settings could not be saved", category: .screenManager)
@@ -481,7 +480,6 @@ extension ScreenManager {
         if config.playlistRotationMinutes == ScreenConfiguration.defaultPlaylistRotationMinutes {
             config.playlistRotationMinutes = nil
         }
-        // Playback already matches, so normalizing it on both sides leaves only what resetDisplaySettings would change.
         config.resetStoredPlayback(to: displayDefaults)
         var reset = Self.resettingDisplayControls(config)
         reset.savedHTMLConfig = config.savedHTMLConfig.map { Self.resetHTMLConfig(keepingOriginOf: $0) }

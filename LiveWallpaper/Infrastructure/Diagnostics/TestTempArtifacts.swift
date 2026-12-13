@@ -105,7 +105,6 @@ enum TestTempArtifacts {
     }
 
     /// Deletes every candidate outright (not to the Trash — this is scratch data
-    /// no user ever created). Returns the footprint of the entries it removed. Call off the main actor.
     @discardableResult
     static func purge(fileManager fm: FileManager = .default) -> UInt64 {
         var freed: UInt64 = 0

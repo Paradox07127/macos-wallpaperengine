@@ -116,7 +116,6 @@ final class SystemWallpaperMaintenanceController {
     }
 }
 
-/// Unregisters its block observer when the owner releases it; the center keeps a block registration alive on its own.
 private final class NotificationRegistration {
     private let center: NotificationCenter
     private let token: any NSObjectProtocol

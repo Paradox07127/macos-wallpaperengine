@@ -1,7 +1,6 @@
 import LiveWallpaperCore
 import SwiftUI
 
-/// Covers full-screen and occlusion pausing only; any-app-window pausing pauses for a small window too, so it stays out of this switch.
 enum CoveredPauseToggle {
     static func binding(
         fullScreen: Binding<Bool>,

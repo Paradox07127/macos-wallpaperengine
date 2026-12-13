@@ -87,7 +87,6 @@ struct AutomationPreviewTeardownTests {
             try await perform("Preview on This Display", on: trial.title)
         }
 
-        /// Runs the custom action `title` of the crate record labelled `record`.
         func perform(_ title: String, on record: String) async throws {
             let language = AppLanguagePreference.current(in: .appScoped()).localizationBundle()
             let name = String(localized: String.LocalizationValue(title), bundle: language)

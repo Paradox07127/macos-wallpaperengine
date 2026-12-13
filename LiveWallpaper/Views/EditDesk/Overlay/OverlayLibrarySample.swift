@@ -10,7 +10,6 @@ enum OverlayLibrarySample {
     )
 
     #if !MAS_BUILD
-    /// Computed: its track title follows an in-app language change.
     static var music: MonitorSnapshot {
         var snapshot = board.snapshot
         var track = MonitorNowPlayingState(phase: .playing, title: AddOverlayTileFace.name(.music))

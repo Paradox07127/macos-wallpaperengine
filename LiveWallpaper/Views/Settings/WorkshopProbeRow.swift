@@ -192,7 +192,6 @@ struct WorkshopProbeRow: View {
 }
 
 extension DoctorProbeKind {
-    /// The untranslated catalog key of `displayName`, which settings search lists for the Diagnostics section.
     var settingsSearchKey: String {
         switch self {
         case .binaryIdentity: "SteamCMD binary identity"

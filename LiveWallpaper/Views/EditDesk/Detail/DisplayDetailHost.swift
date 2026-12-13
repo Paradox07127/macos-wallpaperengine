@@ -308,7 +308,6 @@ struct DisplayDetailHost: View {
         coordinator.onRelease = {
             overlaySession = nil
             onPresentationClosed()
-            // Here, not on `busy`: a covered close raises and drops it in one turn, which SwiftUI can coalesce away.
             if let libraryHandoff {
                 openLibrary(libraryHandoff)
             }

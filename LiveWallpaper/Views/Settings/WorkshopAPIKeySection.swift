@@ -70,7 +70,6 @@ struct WorkshopAPIKeySection: View {
                     pendingDestructive = PendingDestructive(.forgetSteamWebAPIKey) {
                         Task {
                             await model.forget()
-                            // The editor is where the deletion failure is shown.
                             if model.savingError != nil {
                                 setEditing(true)
                             }

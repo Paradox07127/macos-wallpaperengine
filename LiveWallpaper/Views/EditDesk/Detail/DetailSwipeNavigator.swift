@@ -74,8 +74,6 @@ struct DetailSwipeTracker {
     private var tracking = false
     private var lastEventTime: TimeInterval = 0
 
-    /// `began` / `ended`: the event's phase opens (`.began`, `.mayBegin`) or completes (`.ended`) a gesture.
-    /// `cancelled`: the system aborted the gesture; its last delta never counts toward a step.
     mutating func handle(
         hasPhase: Bool, began: Bool, ended: Bool, cancelled: Bool = false, timestamp: TimeInterval, startsInside: Bool,
         dx: CGFloat, dy: CGFloat

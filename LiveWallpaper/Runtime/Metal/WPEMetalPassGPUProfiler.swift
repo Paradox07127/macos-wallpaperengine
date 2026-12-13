@@ -18,7 +18,6 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable { // `init`/`selfTest` 
     }
 
     private final class Session {
-        /// The `sceneGeneration` the buffer was encoded under.
         let sceneGeneration: Int
         var buffers: [MTLCounterSampleBuffer] = []
         var entries: [(label: String, buffer: Int, index: Int)] = []
@@ -38,7 +37,6 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable { // `init`/`selfTest` 
     private var cbCount = 0
     private var sessionsSinceReport = 0
     private var currentSceneID: String?
-    /// Bumped on every scene change, so a reload of the same scene still drops the previous load's completions.
     private var sceneGeneration = 0
     /// Preferred sample-buffer capacity; lowered on first allocation failure so
     /// devices with a small per-buffer cap chain several small buffers instead.
@@ -92,7 +90,6 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable { // `init`/`selfTest` 
         }
     }
 
-    /// Measured samples per pass label since the last scene change.
     var recordedPassCounts: [String: Int] {
         lock.withLock { stats.mapValues(\.count) }
     }
@@ -126,7 +123,6 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable { // `init`/`selfTest` 
         } else {
             session = Session(sceneGeneration: sceneGeneration)
             sessions[key] = session
-            // Metal also runs this (status .notEnqueued) when an uncommitted buffer deallocates, before its address is reused.
             commandBuffer.addCompletedHandler { [weak self] completed in
                 self?.finish(key: ObjectIdentifier(completed), commandBuffer: completed)
             }

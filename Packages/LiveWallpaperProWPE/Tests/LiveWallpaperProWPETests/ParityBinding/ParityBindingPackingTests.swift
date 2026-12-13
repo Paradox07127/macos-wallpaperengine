@@ -217,7 +217,6 @@ final class ParityBindingPackingTests: XCTestCase {
         XCTAssertThrowsError(try four.write(.vector([1, 2, 3, 4]), to: "v"))
     }
 
-    /// Every case runs through the packer and through the direct writer at an odd, prefilled base.
     func testWriterProducesExactBytesAndErrorsAtAnyAlignment() throws {
         let variables = [
             variable("f"), variable("i", offset: 4, type: .int), variable("u", offset: 8, type: .uint),

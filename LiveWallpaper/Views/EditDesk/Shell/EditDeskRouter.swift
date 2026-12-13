@@ -33,7 +33,6 @@ final class EditDeskRouter {
     var onboardingRequested = false
     private let isWorkshopAvailable: () -> Bool
 
-    /// Whether this build can publish to the system wallpaper picker through the macOS 26 wallpaper extension.
     nonisolated static var systemWallpaperSupported: Bool {
         #if MAS_BUILD
         false

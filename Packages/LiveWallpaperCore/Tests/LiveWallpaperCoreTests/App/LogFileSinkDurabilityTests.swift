@@ -53,7 +53,6 @@ struct LogFileSinkDurabilityTests {
         let history = "history marker\n" + String(repeating: "x", count: 1_100_000) + "\n"
         try history.write(to: file, atomically: true, encoding: .utf8)
         try "older generation\n".write(to: firstRotated, atomically: true, encoding: .utf8)
-        // An immutable runtime.1.log can be neither shifted to runtime.2.log nor replaced.
         try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: firstRotated.path)
 
         Self.recordError(LogFileSink(fileURL: file))

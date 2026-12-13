@@ -85,7 +85,6 @@ enum PropertyValueLogic {
         return matches(value, defaultValue, for: property)
     }
 
-    /// Numbers within a rounding error and colours by component, so `"#ff0000"` matches `"1 0 0"`.
     private static func matches(
         _ value: WallpaperEngineProjectPropertyValue,
         _ defaultValue: WallpaperEngineProjectPropertyValue,

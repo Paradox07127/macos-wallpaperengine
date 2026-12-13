@@ -202,7 +202,6 @@ enum BugReporter {
     }
 
     /// Fenced code block: a single ``` boundary is safer than per-line backticks because it survives `` ` `` characters embedded in the log line itself.
-    /// Author-controlled text outside a code fence, escaped so it cannot become a link, image, or HTML tag.
     private static func escapedInline(_ value: String) -> String {
         var escaped = ""
         for character in value {

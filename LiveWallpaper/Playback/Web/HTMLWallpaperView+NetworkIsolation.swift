@@ -21,14 +21,12 @@ extension HTMLWallpaperView {
         trackerBlockingRequested && !hasTrackerRulesAttached
     }
 
-    /// true: the load is parked until every requested rule list attaches; a page loaded before then could reach the network or a tracker.
     func deferUntilRuleListsAttached(_ load: ParkedLoad) -> Bool {
         guard needsIsolationRules || needsTrackerRules else { return false }
         let preparationInFlight = parkedLoad != nil
         parkedLoad = load
         guard !preparationInFlight else { return true }
         Task { [weak self] in
-            // Both are prepared: either request may change while the lookups are in flight.
             let isolation = await Self.preparedNetworkIsolationRuleList()
             let trackers = await Self.preparedTrackerRuleList()
             self?.attachRuleListsAndResume(isolation: isolation, trackers: trackers)
@@ -49,7 +47,6 @@ extension HTMLWallpaperView {
             networkIsolationRuleList = isolation
         }
         if needsTrackerRules {
-            // Fail closed: the page asked for tracker blocking.
             guard let trackers else {
                 reportError(.wallpaperPreparationFailed(type: .html, timedOut: false))
                 return

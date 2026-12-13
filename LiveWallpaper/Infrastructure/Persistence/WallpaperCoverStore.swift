@@ -159,7 +159,6 @@ final class WallpaperCoverStore {
         try? fileManager.removeItem(at: root.appendingPathComponent(fileName, isDirectory: false))
     }
 
-    /// Also keeps whatever the archives on disk name, since the stores behind `liveFileNames` can hold a fallback.
     func removeOrphans(keeping liveFileNames: Set<String>) {
         guard let bookmarks = archived(bookmarkArchive, orEmpty: []),
               let schemes = archived(schemeArchive, orEmpty: []),
@@ -173,7 +172,6 @@ final class WallpaperCoverStore {
         }
     }
 
-    /// `empty` when neither the archive nor its backup exists; nil when one exists but neither decodes.
     private func archived<Value>(_ archive: AtomicFileStore<Value>, orEmpty empty: Value) -> Value? {
         if let value = archive.read() { return value }
         let exists = [archive.fileURL, archive.backupURL].contains { fileManager.fileExists(atPath: $0.path(percentEncoded: false)) }

@@ -79,7 +79,6 @@ struct WPECachedContentResolver {
 
     private static let previewVideos = KeyedPreviewRequestPool<PreviewKey, WallpaperContent>(gate: .shared)
 
-    /// Resolves the folder and inspects the package off the main actor; only an uncached bookmark is made on it.
     static func previewVideo(for origin: WPEOrigin) async -> WallpaperContent? {
         guard !Task.isCancelled, origin.originalType == .video,
               origin.resourceLocation == .sourceFolder || origin.resourceLocation == .cache,
@@ -106,7 +105,6 @@ struct WPECachedContentResolver {
         }
     }
 
-    /// The loose entry file when it exists, else the package that holds it.
     private nonisolated static func videoEntry(
         in folderURL: URL, entryFile: String, fileManager: FileManager
     ) -> (kind: CreatedBookmarkKind, url: URL)? {

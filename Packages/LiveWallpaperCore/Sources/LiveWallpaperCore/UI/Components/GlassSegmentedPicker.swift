@@ -5,7 +5,6 @@ import SwiftUI
 public enum GlassSegmentedShell: Sendable, Equatable {
     case glass
     case flat
-    /// Edit Desk top bars: a glass shell as tall as the `GlassToolbarMetrics.height` groups beside it.
     case editDesk
 }
 
@@ -93,8 +92,6 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
     private func selectionBacking(isSelected: Bool) -> some View {
         if shell == .editDesk {
             if isSelected {
-                // Keyed by the segment set: pages rebuilding the same nav pill share a capsule, while the other
-                // Edit Desk pickers mounted under the same namespace (detail tabs, automation modes) keep their own.
                 AdaptiveGlassSelectionCapsule(fill: segmentFill(isSelected: true))
                     .matchedGeometryEffect(id: values, in: sharedSelectionNamespace ?? selectionNamespace)
             }

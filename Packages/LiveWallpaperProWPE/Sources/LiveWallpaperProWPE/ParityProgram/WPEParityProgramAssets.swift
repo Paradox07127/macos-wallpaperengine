@@ -135,7 +135,6 @@ public struct WPEParityProgramAssets: WPEShaderSourceProviding {
         }
     }
 
-    /// `defines` is the full define list the rewrite consumes; `rewrite` runs on a miss (see `memoized`).
     func rewritten(_ shader: String, defines: [WPEShaderDefine],
                    _ rewrite: () throws -> WPEHLSLProgram) throws -> WPEHLSLProgram {
         try Self.memoized(rewrites, key: RewriteKey(shader: shader, defines: defines)) {
@@ -143,12 +142,10 @@ public struct WPEParityProgramAssets: WPEShaderSourceProviding {
         }.get()
     }
 
-    /// `defines` is the full define list the program compiles with; `scan` runs on a miss (see `memoized`).
     func declaredSamplerSlots(_ shader: String, defines: [WPEShaderDefine], _ scan: () -> Set<Int32>) -> Set<Int32> {
         Self.memoized(declaredSlots, key: RewriteKey(shader: shader, defines: defines), compute: scan)
     }
 
-    /// `compute` runs outside the lock, so concurrent misses on one key may each run it; the first stored result wins.
     private static func memoized<Key: Hashable & Sendable, Value: Sendable>(
         _ lock: OSAllocatedUnfairLock<[Key: Value]>, key: Key, compute: () -> Value
     ) -> Value {

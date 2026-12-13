@@ -70,7 +70,6 @@ public enum WPEParityFrameComposer {
         var byID = Dictionary(uniqueKeysWithValues: resources.map { ($0.id, $0) })
         for resource in postFrame.resources {
             if let existing = byID[resource.id] {
-                // Post never authors the backbuffer's bootstrap clear; any other difference is a real conflict.
                 let postOmitsSceneClear = resource.id == WPEParitySceneResource.backbuffer && resource.initialClear == nil
                     && existing == WPELogicalResource(
                         id: resource.id, width: resource.width, height: resource.height, format: resource.format,

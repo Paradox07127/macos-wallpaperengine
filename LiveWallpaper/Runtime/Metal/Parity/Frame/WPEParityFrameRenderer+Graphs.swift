@@ -580,7 +580,6 @@ extension WPEParityFrameRenderer {
         for (frame, executor) in zip(layout.frames, built) {
             // Script functions can use persistent FBOs without any graph draw/read lifetime. They must be
             // allocated before module-global/init execution, while ordinary graph transients remain unchanged.
-            // `.output` is the backbuffer: a scene whose graph never draws or clears it still needs one to present.
             let graph = executor.graph
             let prepared = Set(graph.lifetimes.keys)
                 .union(frame.resources.filter { [.persistent, .output].contains($0.lifetime) }.map(\.id))

@@ -384,7 +384,6 @@ struct WorkshopKeychainStoreTests {
         let parent = FileManager.default.temporaryDirectory
             .appendingPathComponent("workshop-apikey-\(UUID().uuidString)", isDirectory: false)
         defer { try? FileManager.default.removeItem(at: parent) }
-        // A file where the Workshop directory should be: lstat of the legacy path fails with ENOTDIR.
         try Data().write(to: parent)
         let store = WorkshopKeychainStore(directory: parent, slot: spy.slot())
 

@@ -99,7 +99,6 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
     float width = abs(c);
     float sx = local / max(width, 0.02f);
     float3 background = float3(0.05f, 0.05f, 0.07f) + distortionSample(from, uv) * 0.14f;
-    // Off the slat, perspective can reach 0.
     if (abs(sx) > 0.5f) {
         return float4(background, 1.0f);
     }
@@ -166,7 +165,6 @@ static inline float2 distortionAspect(float2 uv, constant WallpaperDistortionUni
     float2 center = (id + transitionHash2(id)) / distortionCrystalScale;
     float2 o = distortionAspect(u.origin, u);
     float maxDistance = length(float2(max(o.x, u.aspect - o.x), max(o.y, 1.0f - o.y)));
-    // Cells at the edge can be centred off screen, past maxDistance; clamped, the last flip still ends by progress 1.
     float delay = saturate(length(center - o) / maxDistance) * 0.66f + transitionHash(id) * 0.12f;
     float f = clamp((u.progress - delay) / 0.2f, 0.0f, 1.0f);
     if (f <= 0.0f) {

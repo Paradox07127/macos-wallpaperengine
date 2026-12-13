@@ -292,8 +292,6 @@ final class SettingsManager {
         return configurationMemoryRevisions[screenID] ?? 0
     }
 
-    /// The cache takes the edit synchronously, even over an unreadable archive, because running wallpapers read
-    /// it; only the queued disk write is refused then.
     private func persistConfigurations(_ configs: [ScreenConfiguration]) {
         cachedConfigurations = configs
         let isRefused = isArchiveUnreadable(.configurations)
@@ -366,7 +364,6 @@ final class SettingsManager {
     /// if a failed or newer in-flight submission remains; callers must not call that durable.
     @discardableResult
     func flushPendingWrites() async -> Bool {
-        // Refused bookmark and scheme edits never reached the cache, so adopting a now-readable archive loses nothing.
         if isArchiveUnreadable(.bookmarks), let recovered = wallpaperBookmarksStore.read() {
             unreadableDomains.remove(.bookmarks)
             cachedWallpaperBookmarks = recovered
@@ -834,10 +831,9 @@ final class SettingsManager {
         return bookmarks
     }
 
-    /// false: the archive is unreadable, so neither the cache nor the file took the bookmarks.
     @discardableResult
     func saveWallpaperBookmarks(_ bookmarks: [WallpaperBookmark]) -> Bool {
-        _ = loadWallpaperBookmarks() // A save must not be the first thing to touch an unread archive.
+        _ = loadWallpaperBookmarks()
         guard !isArchiveUnreadable(.bookmarks) else {
             queueWrite(.bookmarks) { _, _ in throw CocoaError(.fileReadCorruptFile) }
             return false
@@ -860,10 +856,9 @@ final class SettingsManager {
         return schemes
     }
 
-    /// false: the archive is unreadable, so neither the cache nor the file took the schemes.
     @discardableResult
     func saveScreenSchemes(_ schemes: [ScreenScheme]) -> Bool {
-        _ = loadScreenSchemes() // A save must not be the first thing to touch an unread archive.
+        _ = loadScreenSchemes()
         guard !isArchiveUnreadable(.schemes) else {
             queueWrite(.schemes) { _, _ in throw CocoaError(.fileReadCorruptFile) }
             return false

@@ -28,7 +28,6 @@ struct AttemptSceneProperties: View {
                     Label("Unable to Read Settings", systemImage: "exclamationmark.triangle")
                         .font(DesignTokens.Typography.bodyEmphasized)
                     Text(verbatim: failure.reason).font(DesignTokens.Typography.body).textSelection(.enabled)
-                    // With no descriptor the project was never read; a reload has nothing to retry.
                     if descriptor != nil {
                         Button("Reload Settings") { reload += 1 }
                             .buttonStyle(.bordered)

@@ -247,7 +247,6 @@ final class SavedLibraryModel {
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    // Every app-wide defaults write lands here; an equal assignment would still notify observers.
                     let saved = Self.savedOrder(in: self.defaults)
                     if sort != saved {
                         sort = saved
@@ -389,7 +388,6 @@ final class SavedLibraryModel {
         let search = Search(query)
         let activeFilter = filter
         let order = sort
-        // Rows, not IDs: row IDs are not unique, so an ID match could reach past the fourteen.
         let candidates = activeFilter.recentOnly
             ? Array(items.filter { usage(of: $0) != nil }.sorted(by: recentlyUsed).prefix(14)) : items
         let rows = activeFilter == Filter() && search == nil ? items : candidates.filter {
@@ -863,7 +861,6 @@ final class SavedLibraryModel {
     }
 
     #if !LITE_BUILD
-    /// Only a save of this very import: another copy under the Workshop ID can point at a stale or missing file.
     private func savedVideo(for entry: WPEHistoryEntry) -> WallpaperBookmark? {
         inputs.bookmarks().first {
             $0.wpeOrigin == entry.origin && $0.content.wallpaperType == .video

@@ -249,7 +249,6 @@ struct SettingsPersistenceFailureTests {
         await TestScratch.discard(root, flushing: manager, restarted)
     }
 
-    /// Writes an archive and backup that both fail to decode; returns the archive bytes.
     private func corrupt(_ file: ConfigurationDirectory.File, in directory: ConfigurationDirectory) throws -> Data {
         let archive = directory.url(for: file)
         try FileManager.default.createDirectory(at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -297,7 +296,6 @@ struct SettingsPersistenceFailureTests {
         let manager = SettingsManager(directory: directory, defaults: defaults.defaults)
         let config = ScreenConfiguration(screenID: 96, wallpaper: .video(bookmarkData: Data([8])))
 
-        // Saved before anything loaded either domain.
         manager.saveWallpaperBookmarks([WallpaperBookmark(label: "Refused", content: .video(bookmarkData: Data([9])))])
         manager.saveScreenSchemes([ScreenScheme(name: "Refused", configuration: config, overlay: MonitorOverlayConfiguration(enabled: true, level: .front))])
         await manager.waitForPendingWrites()

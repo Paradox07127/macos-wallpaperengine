@@ -168,7 +168,6 @@ final class BrowseViewModel {
         didSet {
             guard searchInput != oldValue else { return }
             // Relevance ranks against the search text, so it only exists while
-            // searching; clearing the text drops back to the browse sort.
             if preferredSort == .search,
                searchInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 preferredSort = browseSort
@@ -377,14 +376,12 @@ final class BrowseViewModel {
         return timeFrame
     }
 
-    /// The user's last browse pick; nil until there is a complete, valid one, so the Settings default applies.
     private static func savedSortChoice(in defaults: UserDefaults) -> (sort: WorkshopSortMode, timeFrame: WorkshopTimeFrame)? {
         guard let sort = defaults.string(forKey: lastSortKey).flatMap(WorkshopSortMode.init(rawValue:)), sort != .search,
               let timeFrame = defaults.string(forKey: lastTimeFrameKey) else { return nil }
         return (sort, defaultTimeFrame(from: timeFrame))
     }
 
-    /// What a query without search text sorts by in place of Relevance.
     private var browseSort: WorkshopSortMode {
         Self.savedSortChoice(in: defaults)?.sort ?? defaultSort
     }
@@ -459,7 +456,6 @@ final class BrowseViewModel {
     /// successful fetch, so a failed jump leaves the pager consistent.
     func goToPage(_ target: Int) async {
         guard !isRateLimited, !isLoading, !isPaging else { return }
-        // A query change still waiting on the debounce has no page bounds yet; it starts at page one.
         guard !hasPendingChanges else {
             await reload()
             return

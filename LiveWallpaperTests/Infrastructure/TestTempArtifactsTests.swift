@@ -24,7 +24,6 @@ struct TestTempArtifactsTests {
         #expect(freed < UInt64(fixtureBytes), "a purge whose deletes all failed would report the fixture as freed")
     }
 
-    /// Deletes nothing but `target`, and lands a same-sized artifact the moment it does, as a concurrent test would.
     private final class RefillingFileManager: FileManager {
         let target: URL
         let refill: URL

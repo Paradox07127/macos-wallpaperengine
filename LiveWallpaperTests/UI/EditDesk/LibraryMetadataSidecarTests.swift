@@ -16,7 +16,6 @@ struct LibraryMetadataSidecarTests {
         }
     }
 
-    /// Holds every probe that enters until `release()`.
     private actor ProbeLatch {
         private(set) var started: [String] = []
         private var waiting: [CheckedContinuation<Void, Never>] = []
@@ -141,7 +140,6 @@ struct LibraryMetadataSidecarTests {
         }
         let queued = try bookmark(at: root, entryName: "queued.mp4")
         let waiter = Task { await store.metadata(for: queued) }
-        // Long enough for the bookmark to resolve and the probe to queue behind the two held slots.
         try await Task.sleep(for: .milliseconds(300))
         waiter.cancel()
         await latch.release()

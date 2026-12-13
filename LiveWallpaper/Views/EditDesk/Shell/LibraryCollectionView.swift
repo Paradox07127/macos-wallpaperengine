@@ -55,7 +55,6 @@ struct LibraryCollectionView: NSViewRepresentable {
         fileprivate let layout = LibraryCollectionLayout()
         fileprivate var source: LibraryCollectionView?
         fileprivate var environment: EnvironmentValues?
-        /// Every item made so far: AppKit keeps prepared items off screen too, and shows them again without asking.
         private let made = NSHashTable<NSCollectionViewItem>.weakObjects()
 
         let tracker = LibraryScrollTracker()
@@ -128,10 +127,8 @@ private final class LibraryCollectionItem: NSCollectionViewItem {
 
 final class LibraryCollectionLayout: NSCollectionViewLayout {
     private var size = LibraryTileSize.defaultSize
-    /// The bands of the scroll view under the top and bottom bars, where nothing can be seen or clicked.
     private(set) var top: CGFloat = 0
     private(set) var bottom: CGFloat = 0
-    /// The viewport width the current layout was prepared for; a scroll changes only the viewport's origin.
     private var preparedWidth: CGFloat = 0
 
     func configure(size: LibraryTileSize, top: CGFloat, bottom: CGFloat) {

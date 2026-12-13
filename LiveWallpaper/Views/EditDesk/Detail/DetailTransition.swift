@@ -38,7 +38,6 @@ final class DetailTransitionCoordinator {
     private var transition: Task<Void, Never>?
     private var generation = 0
     private var coveredPresentation = false
-    /// The latest request's target, set as it is made; `shownDisplayID` moves only once its task runs.
     private var requestedDisplayID: CGDirectDisplayID?
 
     init(stage: any DetailStageFlying) {
@@ -116,7 +115,6 @@ final class DetailTransitionCoordinator {
                 }
             }
             if coveredPresentation {
-                // Superseded before it ran: the newer request starts from the state this one never touched.
                 guard !Task.isCancelled else { return }
                 if let target {
                     if !directSwitch {

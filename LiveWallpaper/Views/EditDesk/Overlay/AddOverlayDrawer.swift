@@ -91,7 +91,6 @@ struct OverlayLibraryGrip: View {
     }
 }
 
-/// The name and symbol each addable overlay shows in the widget library.
 enum AddOverlayTileFace {
     static func name(_ item: OverlayAddItem) -> String {
         switch item {

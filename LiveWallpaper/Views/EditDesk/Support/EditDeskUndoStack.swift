@@ -97,7 +97,6 @@ final class EditDeskUndoStack {
         case automation(AutomationEdit)
     }
 
-    /// One display's playlist, schedule and library shuffle settings; what plays leaves them alone.
     struct AutomationSettings: Equatable {
         let mode: WallpaperMode
         let queue: [WallpaperQueueEntry]
@@ -126,13 +125,11 @@ final class EditDeskUndoStack {
         }
     }
 
-    /// One display's automation settings, committed the way the automation page commits them.
     struct AutomationEdit {
         let fingerprint: String
         let name: String
         /// What running the step commits.
         let settings: AutomationSettings
-        /// The settings right after the change; other settings there mean the step no longer fits this display.
         let expected: AutomationSettings
     }
 
@@ -169,7 +166,6 @@ final class EditDeskUndoStack {
     struct SceneEdit {
         let fingerprint: String
         let name: String
-        /// What running the step commits.
         let descriptor: SceneDescriptor
         /// `AutomaticSwitchMark.serial` when recorded; nil when the display had none.
         let switchSerial: Int?
@@ -224,7 +220,6 @@ final class EditDeskUndoStack {
     private(set) var undoSteps: [Step] = []
     private(set) var redoSteps: [Step] = []
     var commandsSuppressed = false
-    /// While set, the page that set it owns editing: Undo runs this instead of a step, and Redo is off.
     var pageRevert: (@MainActor () -> Void)?
     /// Posts the line announcing a step a `record…` call added, with that step's Undo button.
     @ObservationIgnored var onRecord: (@MainActor (_ text: String, _ stepID: UUID) -> Void)?
@@ -403,7 +398,6 @@ final class EditDeskUndoStack {
         record(action, .scene(edit), announcing: text)
     }
 
-    /// `before`: the display's configuration when the automation page opened; only its automation settings go back.
     func recordAutomationEdit(restoring before: ScreenConfiguration, on screen: Screen) {
         guard let after = manager.getConfiguration(for: screen) else { return }
         append(Step(id: UUID(), action: .editAutomation, change: .automation(AutomationEdit(

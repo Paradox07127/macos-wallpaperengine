@@ -2094,7 +2094,6 @@ struct HomePage: View {
                 stage.shake(display: screen.id)
             }
         case .applied, .registeredPreset, .importingLibrary:
-            // Not rejections, so nothing shakes; a batch import reports its progress and result on its own card.
             break
         }
         switch report.outcome {

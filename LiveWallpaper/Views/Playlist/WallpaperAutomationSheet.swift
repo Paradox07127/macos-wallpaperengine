@@ -51,8 +51,6 @@ extension WallpaperQueueEntry {
     }
 }
 
-/// A display's automation is edited as one draft that saves on every valid change; time slots are only ever
-/// saved valid and non-overlapping. Revert puts back the configuration the page opened with.
 struct WallpaperAutomationSheet: View {
     let screen: Screen
     let library: SavedLibraryModel
@@ -90,7 +88,6 @@ struct WallpaperAutomationSheet: View {
     /// The draft as `load()` left it; nil until then.
     @State private var loadedDraft: Draft?
     @State private var committedDraft: Draft?
-    /// The page has written the display's configuration since it opened or was last reverted.
     @State private var edited = false
     @State private var entryConfiguration: ScreenConfiguration?
     @State private var showsSidelined = false
@@ -230,7 +227,6 @@ struct WallpaperAutomationSheet: View {
         items.filter { ids.contains($0.id) }
     }
 
-    /// Wallpapers the shuffle leaves out: the excluded ones the library shows, plus the skipped ones.
     static func sidelinedCount(excludedIDs: Set<LibraryItem.ID>, failedIDs: Set<String>, in items: [LibraryItem]) -> Int {
         Set(excludedItems(excludedIDs, in: items).map(\.id)).union(failedIDs).count
     }
@@ -267,7 +263,6 @@ struct WallpaperAutomationSheet: View {
     }
 
     /// By the cursor, not by content: editing a playing scene's properties changes its content but not its row.
-    /// `insertedCurrent` stands in only until a queue is saved; from then on the cursor says what plays.
     static func nowPlayingEntryID(
         in configuration: ScreenConfiguration?, insertedCurrent: WallpaperQueueEntry.ID?, previewing: WallpaperQueueEntry.ID?
     ) -> WallpaperQueueEntry.ID? {
@@ -330,7 +325,6 @@ struct WallpaperAutomationSheet: View {
         .overlayPreferenceValue(PageGuideAnchorKey.self) { PageGuideHost(session: guide, anchors: $0) }
         // On the container, not `panel`: the panel reappears after each pick, and reloading then would drop the draft.
         .onAppear(perform: load)
-        // Held only while there is something to revert, so a page with none leaves Undo to the stack and never clears a newer page's hold.
         .onChange(of: canRevert) { _, revertible in
             undo?.pageRevert = revertible ? revert : nil
         }
@@ -346,7 +340,6 @@ struct WallpaperAutomationSheet: View {
             if shownBeforeTrial == nil {
                 record()
             } else {
-                // Recorded once the preview is gone: the step refuses to undo over a wallpaper other than the one it saw.
                 Self.cancelTrial(restoring: shownBeforeTrial, manager: manager, screen: screen, onCommit: record)
                 shownBeforeTrial = nil
             }
@@ -380,7 +373,6 @@ struct WallpaperAutomationSheet: View {
             artwork.merge(loaded) { _, new in new }
         }
         .onChange(of: draft) { old, new in
-            // Load and Revert set the committed draft first; only the user's own edits get here.
             guard new != committedDraft else { return }
             if new.mode == .schedule, old.mode != .schedule, slots.isEmpty {
                 let fallback = currentEntry
@@ -605,8 +597,6 @@ struct WallpaperAutomationSheet: View {
     private func revert() {
         guard let loadedDraft else { return }
         if let entryConfiguration {
-            // The whole opening configuration, through the same path undo uses: autosave and previews also moved
-            // the wallpaper, cursor and fallback, which the draft fields can't put back.
             preview = nil
             shownBeforeTrial = nil
             manager.restoreRecordedConfiguration(entryConfiguration, overlay: nil, on: screen)
@@ -706,7 +696,6 @@ struct WallpaperAutomationSheet: View {
                         skippedSources
                     }
                     .settingsPopoverChrome(width: DesignTokens.Inspector.compactWidth)
-                    // The bar it hangs from is forced dark; the popover follows the window.
                     .environment(\.colorScheme, colorScheme)
                 }
             }
@@ -923,7 +912,6 @@ struct WallpaperAutomationSheet: View {
                     onStep: move,
                     onRemove: { index in
                         if queue[index].id == preview?.entryID {
-                            // The preview is kept as an edit keeps it, so removing it moves playback on as removing the playing record does.
                             save()
                             preview = nil
                         }
@@ -1557,7 +1545,6 @@ struct WallpaperAutomationSheet: View {
     }
 
     private func save() {
-        // Leaving Schedule with unfinished slots keeps the last valid schedule stored.
         var saved = draft
         if !slotsAreValid {
             saved.slots = committedDraft?.slots ?? []

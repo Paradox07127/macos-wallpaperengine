@@ -129,7 +129,6 @@ struct QAControlPlaneWindowObservationTests {
 @Suite("QA control plane scene property patch", .serialized)
 @MainActor
 struct QAControlPlaneScenePatchTests {
-    /// A snapshot left on a descriptor with no preset is not a layer the renderer reads, so it must not absorb the edit.
     @Test("A patch that rebuilds the scene reports accepted, not applied", .timeLimit(.minutes(1)), arguments: [
         [:], ["gain": WallpaperEngineProjectPropertyValue.number(0.5)],
     ])

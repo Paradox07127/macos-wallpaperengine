@@ -24,8 +24,6 @@ final class LibraryDragController {
     /// Every change runs the ghost's MOTION 9 miss shake once.
     private(set) var shakeTrigger = 0
     @ObservationIgnored var reduceMotion = false
-    /// Each drop target's rect as the panel laid it out this drag; the panel mounts after `begin`, so a frame
-    /// arriving under a still pointer re-aims at once.
     @ObservationIgnored var thumbnailFrames: [CGDirectDisplayID: CGRect] = [:] {
         didSet {
             if let point, !cancelled {
@@ -94,7 +92,6 @@ final class LibraryDragController {
             target = nil
             payload = nil
         }
-        // The panel unmounts with the drag; the next one reports the displays as they are then.
         thumbnailFrames = [:]
     }
 
@@ -133,7 +130,6 @@ extension LibraryDragController.Payload {
 struct LibraryDragOverlay: View {
     let drag: LibraryDragController
     let targets: [ModalDisplayTarget]
-    /// False where no ⌘1…⌘9 shortcut is registered while the drag runs, so the panel advertises none.
     var showsShortcuts = true
 
     var body: some View {

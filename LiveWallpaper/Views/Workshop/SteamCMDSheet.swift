@@ -104,7 +104,6 @@ struct SteamCMDSetupSheet: View {
     }
 
     /// `NSHomeDirectory()` is the sandbox container here; the install lands under the
-    /// real home, so the displayed path must be built from `SystemWallpaperPaths.realHomeDirectory`.
     private var installLocationDisplayPath: String {
         let root = SteamCMDManagedInstaller.canonicalInstallRoot(
             home: SystemWallpaperPaths.realHomeDirectory

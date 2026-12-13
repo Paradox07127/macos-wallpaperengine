@@ -773,7 +773,6 @@ struct SettingsNavigationSearchTarget: Hashable {
     /// Catalog keys of the section's rows, searched in every shipped language like `label`.
     let rows: [String]
     let keywords: [String]
-    /// Catalog keys of names shown inside a row (a badge, a picker beside the row's own), mapped to that row's key.
     var rowAliases: [String: String] = [:]
 
     /// Built once over the Pro superset and keyed by the whole target: a section whose rows
@@ -845,7 +844,6 @@ struct SettingsNavigationSearchTarget: Hashable {
     }
 
     private struct SearchIndex {
-        /// `label`, `rows`, then each alias under its row's key; `texts` is the name plus every shipped translation of it.
         let names: [(key: String, texts: [String])]
         let text: String
 

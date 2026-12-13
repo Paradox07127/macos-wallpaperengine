@@ -46,7 +46,6 @@ final class WorkshopItemDetailsLoader {
             switch results[id] {
             case let .success(entry)?:
                 items.append(WorkshopPublicSearchSource.queryItem(from: entry))
-            // An unparseable batch fails every id alike, which says nothing about any one of them.
             case .failure(.unknown)?, .failure(.responseParseFailure)?:
                 unknownFailures += 1
                 failed.append(id)

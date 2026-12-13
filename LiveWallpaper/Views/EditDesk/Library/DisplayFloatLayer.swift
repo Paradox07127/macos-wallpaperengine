@@ -20,7 +20,6 @@ enum FloatLayerGeometry {
             size: panelSize
         )
         let box = panel.insetBy(dx: panelInset, dy: panelInset)
-        // A zero first layout pass or a cramped window leaves no room: the scale would go negative.
         guard !box.isNull, box.width > 0, box.height > nameHeight, !frames.isEmpty else { return (panel, [:]) }
         let bounds = DisplayArrangementLayout.bounds(of: Array(frames.values))
         let scale = DisplayArrangementLayout.scale(
@@ -115,7 +114,6 @@ private struct FloatDisplayThumbnail: View {
             }
             .scaleEffect(isHighlighted && !reduceMotion ? FloatLayerGeometry.highlightScale : 1)
             .animation(DesignTokens.Motion.feedback, value: isHighlighted)
-            // Outside the highlight scale: the hit rect stays the laid-out one and does not grow into a neighbour.
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(EditDeskCoordinateSpace.name)) } action: {
                 onTargetFrame(FloatTargetFrame(id: target.id, rect: $0))
             }

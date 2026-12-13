@@ -63,7 +63,6 @@ struct SteamWizard: View {
                 Spacer(minLength: 0)
             }
             .padding(DesignTokens.Spacing.xl)
-            // The sheet is fixed-width: where a translation's three buttons outrun one row, import moves above.
             ViewThatFits(in: .horizontal) {
                 SheetFooterBar(
                     primaryTitle: primaryTitle,

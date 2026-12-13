@@ -206,7 +206,6 @@ actor WorkshopKeychainStore {
     }
 
     /// Open without following the final symlink, fstat the descriptor (closes the lstat/open race), and read at most one byte beyond the limit so concurrent growth is rejected too.
-    /// nil for a file that is gone or fails those checks; throws when the open or a read fails.
     private static func readBoundedLegacyFile(at url: URL) throws -> Data? {
         let descriptor = Darwin.open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
         guard descriptor >= 0 else {

@@ -16,7 +16,6 @@ struct WPEMetalPassGPUProfilerTests {
         let texture: MTLTexture
         let profiler: WPEMetalPassGPUProfiler
 
-        /// nil when the device has no stage-boundary sampling.
         init?() throws {
             guard let device = MTLCreateSystemDefaultDevice(),
                   device.supportsCounterSampling(.atStageBoundary) else {
@@ -71,7 +70,6 @@ struct WPEMetalPassGPUProfilerTests {
             encoder.endEncoding()
         }
 
-        /// Completion handlers can still be running when `waitUntilCompleted` returns.
         func waitForPendingSessions() {
             for _ in 0 ..< 40 where profiler.pendingSessionCount > 0 {
                 usleep(50000)
@@ -143,7 +141,6 @@ struct WPEMetalPassGPUProfilerTests {
         let scene = UUID().uuidString.prefix(8)
         profiler.noteScene("retiring-\(scene)")
         let stale = try #require(fixture.queue.makeCommandBuffer())
-        // Holds the GPU until the scene has changed, so the completion is guaranteed to arrive late.
         stale.encodeWaitForEvent(event, value: 1)
         try fixture.encodeSampledPass("stale", on: stale)
         stale.commit()

@@ -91,7 +91,6 @@ public final class LogFileSink: @unchecked Sendable {
     private func appendUnlocked(_ entry: String, to url: URL) {
         guard let data = entry.data(using: .utf8) else { return }
         guard let handle = openWriteHandleUnlocked(url) else {
-            // Only a missing log is recreated; an existing one we can't open keeps its history.
             if !FileManager.default.fileExists(atPath: url.path),
                FileManager.default.createFile(atPath: url.path, contents: data,
                                               attributes: [.posixPermissions: NSNumber(value: Int16(0o600))]) {
@@ -111,7 +110,6 @@ public final class LogFileSink: @unchecked Sendable {
     private func openWriteHandleUnlocked(_ url: URL) -> FileHandle? {
         if let handle = writeHandle { return handle }
         guard let handle = try? FileHandle(forWritingTo: url) else { return nil }
-        // A handle left at offset 0 would overwrite the oldest entries.
         guard (try? handle.seekToEnd()) != nil else {
             try? handle.close()
             return nil
@@ -138,7 +136,6 @@ public final class LogFileSink: @unchecked Sendable {
             try? fm.moveItem(at: src, to: dst)
         }
         let firstRotated = url.deletingPathExtension().appendingPathExtension("1.log")
-        // Until the active log is moved aside it stays the only copy: keep appending and retry next time.
         guard (try? fm.moveItem(at: url, to: firstRotated)) != nil else { return }
         // moveItem keeps the source's mode — re-tighten in case the current
         // log predates the 0600 policy.

@@ -115,7 +115,6 @@ final class SparkleUpdaterController {
     }
 
     nonisolated static let legacyCheckAtLaunchKey = "loomscreen.update.checkAtLaunch.v1"
-    /// Read from the user-defaults layer alone. `SUEnableAutomaticChecks` is also in both Info.plists, so Sparkle's merged value is never unset.
     nonisolated static let sparkleAutomaticChecksKey = "SUEnableAutomaticChecks"
 
     nonisolated static func legacyOptOutToCarryOver(

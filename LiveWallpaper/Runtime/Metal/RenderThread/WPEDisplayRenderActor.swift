@@ -509,7 +509,6 @@ actor WPEDisplayRenderActor {
         if let task = cancelParityVideoAdmission() {
             await task.value
         }
-        // Teardown can clear both while the drained video preparation was suspended.
         guard let parityDriver, let inputs = parityInputs else { throw CancellationError() }
         progressHandler?(String(localized: "Reading scene", bundle: .appLanguage, comment: "Scene load progress: parsing the scene package."))
         let (document, assets, userProperties) = try await CancellableBackgroundWork.run {

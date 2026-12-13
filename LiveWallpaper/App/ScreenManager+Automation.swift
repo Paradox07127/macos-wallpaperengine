@@ -45,7 +45,6 @@ extension ScreenManager {
         }
         if wallpaperLoads.attempt(for: screen)?.id == id, wallpaperLoads.attempt(for: screen)?.phase == .importing {
             if let error = wpeImportTracker.error(for: screen.id) {
-                // A moved or revoked folder needs Choose Source; a retry would fail the same way.
                 let code = if case .fileAccessDenied = error { "runtime.fileAccessDenied" } else { "import.source" }
                 failWallpaperAttempt(id, for: screen, cause: WallpaperFailureCause(code: code, reason: error.localizedDescription, canRetry: false), stage: .importing)
             } else { wallpaperLoads.clear(for: screen, matching: id) }

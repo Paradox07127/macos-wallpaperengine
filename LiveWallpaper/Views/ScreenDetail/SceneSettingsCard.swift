@@ -37,7 +37,6 @@ struct WPESceneCustomSettingsCard: View {
         }
         .onChange(of: schema) { _, next in
             translator.enqueue(schema: next)
-            // The owner presents and edits the schema it was built with.
             Task { @MainActor in
                 await owner?.commitPendingEditorState()
                 makeOwner()
@@ -56,7 +55,6 @@ struct WPESceneCustomSettingsCard: View {
         .onChange(of: descriptor) { _, next in
             owner?.synchronize(descriptor: next)
         }
-        // An attempt's commit is keyed by its ID, so a flush after a retry replaced it lands nowhere.
         .onDisappear { owner?.flushPendingCommit() }
     }
 
@@ -233,7 +231,6 @@ struct SceneSettingsCardContent: View {
         }
     }
 
-    /// While searching, only the groups the results show, so every chip has a header to scroll to.
     private func sectionTags(shownIn searchResults: [WPEProjectSettingsPresentation.SettingsRow]?) -> [SceneSettingsSectionTag] {
         guard let allSections = owner.editor.presentation?.sections, !allSections.isEmpty,
               allSections.map(\.id) != [WPEProjectSettingsPresentation.ungroupedSectionID] else { return [] }
@@ -293,7 +290,6 @@ struct SceneSettingsCardContent: View {
 struct SceneSettingsSectionTag: Identifiable, Equatable, Sendable {
     let rowID: String
     let title: String
-    /// The editor `reveal` acts on; without it a replaced editor's chips compare equal and the preference keeps them.
     let editorID: ObjectIdentifier
     let reveal: @MainActor @Sendable () -> Void
 
@@ -316,7 +312,6 @@ struct SceneSettingsRows: View {
     let owner: SceneSettingsOwner
     let translator: WPEPropertyLabelTranslator
     var isConsole = false
-    /// nil while not searching; the editor's own rows then apply.
     var searchResults: [WPEProjectSettingsPresentation.SettingsRow]?
     var twoColumns = false
     private var editor: WPESceneCustomSettingsCard.Editor {
@@ -329,7 +324,6 @@ struct SceneSettingsRows: View {
         }
     }
 
-    /// nil for a blank query, which is not a search.
     static func rows(
         of presentation: WPEProjectSettingsPresentation,
         matching query: String,
@@ -358,7 +352,6 @@ struct SceneSettingsRows: View {
 
         return LazyVStack(alignment: .leading, spacing: 0) {
             if twoColumns {
-                // A grid is named after the header above it, not its first row, so hiding that row keeps the grid's controls.
                 let runs = rows.reduce(into: [Run]()) { runs, row in
                     if case .property = row, case .property? = runs.last?.rows.last {
                         runs[runs.count - 1].rows.append(row)
@@ -462,7 +455,6 @@ struct SceneSettingsRows: View {
 
     private func sectionHeaderRow(_ section: WPEProjectSettingsPresentation.Section) -> some View {
         let isExpanded = editor.expandedSections.contains(section.id)
-        // Search results show every matching group in full, so there is nothing to fold.
         let isSearching = searchResults != nil
         return Button {
             editor.toggleSection(section.id)

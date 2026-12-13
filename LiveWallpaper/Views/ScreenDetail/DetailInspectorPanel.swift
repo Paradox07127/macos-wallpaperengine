@@ -15,7 +15,6 @@ struct DetailInspectorPanel: View {
     #if !LITE_BUILD
     @State private var sceneQuery = ""
     @State private var sceneSectionTags: [SceneSettingsSectionTag] = []
-    /// Scrolled to once the chip's reveal has mounted the header; scrolling in the tap itself finds no row yet.
     @State private var pendingSectionScroll: String?
     @State private var wpeProjectCustomSettingsSchema: WallpaperEngineProjectPropertySchema?
     @State private var wpeSceneCustomSettingsSchema: WallpaperEngineProjectPropertySchema?
@@ -171,7 +170,6 @@ struct DetailInspectorPanel: View {
         return schema
     }
 
-    /// A reload of the same scene keeps the search; another scene, or leaving scenes, clears it.
     private var inspectedScene: [String]? {
         guard draft.selectedWallpaperType == .scene, let descriptor = draft.sceneDescriptor else { return nil }
         return [descriptor.workshopID, descriptor.cacheRelativePath, descriptor.entryFile]

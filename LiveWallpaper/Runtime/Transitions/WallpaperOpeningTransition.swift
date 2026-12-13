@@ -122,7 +122,6 @@ final class WallpaperOpeningTransition {
     }
 
     isolated deinit {
-        // Unstarted, it owns nothing yet and must leave `alphaValue` to the caller's fade.
         guard !isFinished, driver.maskLayer != nil else { return }
         tearDown()
     }

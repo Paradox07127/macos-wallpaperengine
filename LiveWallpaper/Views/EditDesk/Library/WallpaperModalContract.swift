@@ -207,7 +207,6 @@ struct ModalDisplayTarget: Identifiable, Equatable {
     let id: CGDirectDisplayID
     var name: String
     var shortcutIndex: Int
-    /// In global screen points; the float layer lays the displays out in this arrangement.
     var frame: CGRect
     var thumbnail: CGImage?
     /// The display the library was opened for, drawn prominent; false for every display when there is none.

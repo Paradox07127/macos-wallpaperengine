@@ -362,7 +362,6 @@ final class SystemAudioCaptureService: @unchecked Sendable {
         }
     }
 
-    /// Frames readable from both planes; a right plane without data is absent and gets the left duplicated.
     static func planarFrameCount(left: AudioBuffer, right: AudioBuffer?) -> Int {
         let leftFrames = Int(left.mDataByteSize) / MemoryLayout<Float>.stride
         guard let right, right.mData != nil else { return leftFrames }

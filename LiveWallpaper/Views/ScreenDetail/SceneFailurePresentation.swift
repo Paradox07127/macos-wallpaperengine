@@ -104,7 +104,6 @@ extension FallbackReason {
     /// `engineAssetsAuthorized`: assets already linked means "Set Up Assets" would send the user
     /// back through a step they completed; the Workshop page is then the place to re-download.
     func recovery(workshopID: String, engineAssetsAuthorized: Bool = false) -> [WallpaperFailureRecovery] {
-        // The same parse `openWorkshop` does, so a link is only offered when it can open.
         let isSteamItem = UInt64(workshopID) != nil
         switch self {
         case let .missingDependency(ids):

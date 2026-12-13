@@ -46,7 +46,6 @@ public struct DisclosureDivider: View {
     }
 }
 
-/// The compact pill drawn inside a taller transparent hit region.
 private struct PillStyle: ButtonStyle {
     let isHovered: Bool
     private static let minimumHitHeight: CGFloat = 28

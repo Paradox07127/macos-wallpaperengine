@@ -161,7 +161,6 @@ final class WeatherReactiveService {
                 } catch {
                     return
                 }
-                // stopMonitoring may have run between the wake and this hop.
                 await MainActor.run {
                     guard !Task.isCancelled else { return }
                     self?.startFetch(force: false)
@@ -204,7 +203,6 @@ final class WeatherReactiveService {
         let generation = fetchGeneration
         fetchTask = Task { [weak self] in
             await self?.fetchWeatherIfPossible(force: force)
-            // A superseded fetch can finish after its replacement started; only the current one owns the handle.
             guard let self, fetchGeneration == generation else { return }
             fetchTask = nil
         }

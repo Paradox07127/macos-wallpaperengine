@@ -202,7 +202,6 @@ struct WeatherReadingTests {
             let service = WeatherReactiveService(locationProvider: provider) { url in
                 startedContinuation.yield()
                 let gate = Self.isFor(url, latitude: 20) ? bravoGate : charlieGate
-                // An unstructured task ignores the fetch's cancellation, as URLSession does.
                 await Task {
                     for await _ in gate {
                         break
@@ -224,7 +223,6 @@ struct WeatherReadingTests {
             bravoGateContinuation.yield()
             var bravoReturnedIterator = bravoReturned.makeAsyncIterator()
             _ = await bravoReturnedIterator.next()
-            // Gives Bravo's task time to unwind; it must never clear Charlie's handle, so this waits out the poll.
             _ = await settle { !service.hasActiveWork }
             #expect(service.hasActiveWork, "Bravo's completion would clear the handle of Charlie's fetch")
 
@@ -239,7 +237,6 @@ struct WeatherReadingTests {
             let provider = SwitchableLocationProvider(Self.place("Alpha", latitude: 10))
             let service = WeatherReactiveService(locationProvider: provider) { _ in Self.clearJSON }
             defer { service.shutdown() }
-            // Both run before the fetch task gets the main actor, so the task starts already cancelled.
             service.refresh()
             service.stopMonitoring()
             #expect(await settle { provider.resolveCount > 0 || service.locationStatus != .notDetermined } == false)

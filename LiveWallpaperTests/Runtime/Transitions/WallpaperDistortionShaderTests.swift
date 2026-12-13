@@ -157,7 +157,6 @@ struct WallpaperDistortionShaderTests {
         }
     }
 
-    /// These sizes put Voronoi centres far enough past a screen corner to outrun the farthest-corner distance.
     @Test("Crystal has flipped every cell at progress 1, including cells centred off screen", arguments: [116, 148])
     func crystalEndsOnTheNewWallpaper(width: Int) throws {
         let renderer = try #require(WallpaperDistortionRenderer.shared, "no Metal device or distortion shaders in the app's library")

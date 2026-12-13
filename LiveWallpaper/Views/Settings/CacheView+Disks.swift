@@ -396,7 +396,6 @@ extension WPECacheManagementView {
         .menuIndicator(.hidden)
         .fixedSize()
         .atlasRole("StorageLocationMenu")
-        // Stays enabled with no locations while unresolved bookmarks need the notice inside it.
         .disabled(isLoading || (!hasLocations && unresolvedSources == 0))
         .accessibilityLabel(Text("Show Wallpaper Files"))
     }

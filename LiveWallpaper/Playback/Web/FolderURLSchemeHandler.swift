@@ -35,7 +35,6 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
         "form-action 'none';",
     ].joined(separator: " ")
 
-    /// Test override, always sent as Report-Only and ahead of both `networkIsolationEnabled` and `cspEnforcementEnabled`.
     var cspOverride: ContentSecurityPolicyOverride?
 
     var cspEnforcementEnabled = false
@@ -480,7 +479,6 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
             bytesRemaining -= chunk.count
             await delivery.deliver(chunk: chunk)
         }
-        // Known length (file or package entry): a short read means the resource was truncated, not EOF.
         if bytesRemaining > 0 {
             throw makeError(.cannotParseResponse, "Resource truncated by \(bytesRemaining) bytes")
         }

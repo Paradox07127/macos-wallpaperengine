@@ -27,7 +27,6 @@ struct CopiedToast: View {
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 .task(id: isPresented) {
                     guard isPresented else { return }
-                    // Cancelled means this toast is already gone; dismissing now could hide the next one.
                     do { try await Task.sleep(for: .seconds(3.5)) } catch { return }
                     withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.stateChange)) {
                         isPresented = false

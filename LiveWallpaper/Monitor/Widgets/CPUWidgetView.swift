@@ -796,7 +796,6 @@ extension CPUWidgetView {
 
     nonisolated static func cpuText(_ cpuPercent: Double) -> String {
         let v = cpuPercent.isFinite ? max(cpuPercent, 0) : 0
-        // Decide on the rounded value: 9.96 would otherwise print as "10.0".
         let tenths = (v * 10).rounded() / 10
         return tenths < 10 ? String(format: "%.1f", tenths) : "\(Int(v.rounded()))"
     }

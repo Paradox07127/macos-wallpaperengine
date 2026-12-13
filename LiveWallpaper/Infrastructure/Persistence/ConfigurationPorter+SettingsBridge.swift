@@ -3,7 +3,6 @@ import LiveWallpaperCore
 
 @MainActor
 extension ConfigurationPorter {
-    /// `workshopBookmarks` nil reads the app's own store; Lite exports none.
     static func currentBundle(
         from manager: SettingsManager = .shared,
         libraryBookmarks: LibraryBookmarkStore = .shared,

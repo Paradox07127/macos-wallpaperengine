@@ -69,7 +69,6 @@ final class LibraryMetadataSidecar {
             return .video(record)
         }
         let probe = probe
-        // Stored and written inside the shared request, so every caller it answers returns with the record on disk.
         return await probes.value(for: "\(key.path)|\(key.entryName ?? "")|\(key.revision ?? "")") { [weak self] in
             let record = await Task.detached(priority: .utility) { () -> LibraryMetadata.Video? in
                 let didStart = url.startAccessingSecurityScopedResource()

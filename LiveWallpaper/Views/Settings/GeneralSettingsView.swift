@@ -95,7 +95,6 @@ struct GeneralSettingsView: View {
         _audioResponseEnabled = State(initialValue: settings.audioResponseEnabled)
         _adaptiveFrameRateEnabled = State(initialValue: settings.adaptiveFrameRateEnabled)
         _weatherLocation = State(initialValue: settings.weatherLocation)
-        // Seeded so the first frame shows the real status; only the page that displays it pays for the query.
         if page == .general {
             _loginItemStatus = State(initialValue: SMAppService.mainApp.status)
         }

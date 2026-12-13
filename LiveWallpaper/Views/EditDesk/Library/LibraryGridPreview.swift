@@ -73,7 +73,6 @@ struct LibraryGridTilePicture: View {
         Image(decorative: frame ?? poster, scale: 1)
             .resizable()
             .scaledToFill()
-            // Keyed by the thumbnail too: a new preview or pixel size while playing restarts with its frames.
             .task(id: plays ? thumbnail : nil) {
                 frame = nil
                 guard plays, let preview else { return }

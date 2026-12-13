@@ -117,7 +117,6 @@ final class VideoEffectsManager {
 
     // MARK: - Time-of-Day Warmth
 
-    /// Guards the five `nonisolated(unsafe)` statics below: `warmthForCurrentHour` runs on AVFoundation's per-frame filtering callback, whose delivery thread isn't documented as serial.
     private nonisolated static let warmthCacheLock = NSLock()
     /// Test-only clock seams, read and written only under `warmthCacheLock`; production resolves the real time and `Calendar.current`.
     private nonisolated(unsafe) static var currentDateProvider: @Sendable () -> Date = Date.init
@@ -126,7 +125,6 @@ final class VideoEffectsManager {
     private nonisolated(unsafe) static var cacheValidFrom: Date = .distantFuture
     private nonisolated(unsafe) static var cacheExpiresAt: Date = .distantPast
 
-    /// Called with no arguments, restores the production clock.
     nonisolated static func resetWarmthCacheForTesting(
         date: @escaping @Sendable () -> Date = Date.init,
         calendar: @escaping @Sendable () -> Calendar = { Calendar.current }

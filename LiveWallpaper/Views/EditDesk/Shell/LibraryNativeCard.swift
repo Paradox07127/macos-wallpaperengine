@@ -43,7 +43,6 @@ final class LibraryNativeCard: NSCollectionViewItem {
         guard next >= 0, next < grid.numberOfItems(inSection: path.section) else { return }
         let destination = IndexPath(item: next, section: path.section)
         guard let frame = layout.layoutAttributesForItem(at: destination)?.frame else { return }
-        // Grown by the bands under the bars, so the card lands where it can be seen and clicked.
         grid.scrollToVisible(CGRect(
             x: frame.minX, y: frame.minY - layout.top, width: frame.width, height: frame.height + layout.top + layout.bottom
         ))
@@ -182,7 +181,6 @@ final class LibraryNativeCard: NSCollectionViewItem {
                 marks = nextMarks
                 observe()
             }
-            // Ending the interaction ended the hover too, and a pointer that stays put sends no new mouseEntered.
             if changed, pointerInside {
                 scheduleHover()
             }
@@ -204,7 +202,6 @@ final class LibraryNativeCard: NSCollectionViewItem {
         private var pointerInside = false
         private var marks: [String] = []
 
-        /// Activation and quick apply wait out a drag: the drag's own drop decides what happens.
         private var canActivate: Bool {
             visible && !dragging && content?.drag.payload == nil
         }
