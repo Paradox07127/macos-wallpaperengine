@@ -187,11 +187,10 @@ final class BrowseViewModel {
 
     var preferredSort: WorkshopSortMode
     @ObservationIgnored private var defaultSort: WorkshopSortMode
-    private(set) var selectedTypes: Set<WorkshopContentTypeFilter> = Set(WorkshopContentTypeFilter.selectableCases)
+    private(set) var selectedTypes: Set<WorkshopContentTypeFilter> = []
     private(set) var selectedAgeRatings: Set<WorkshopAgeRatingFilter> = WorkshopAgeRatingFilter.defaultSelection
-    private(set) var selectedResolutions: Set<WorkshopResolutionFilter> = Set(WorkshopResolutionFilter.selectableCases)
-    private(set) var selectedGenres: Set<String> = Set(WorkshopGenre.allTags)
-    /// Empty means no feature is required — the opposite default from the rows above.
+    private(set) var selectedResolutions: Set<WorkshopResolutionFilter> = []
+    private(set) var selectedGenres: Set<String> = []
     private(set) var selectedMiscellaneous: Set<String> = []
 
     /// Counts the categories that hide items the default view would show.
@@ -581,36 +580,32 @@ final class BrowseViewModel {
     }
 
     func toggleType(_ type: WorkshopContentTypeFilter) {
-        selectedTypes = Self.toggled(type, in: selectedTypes, all: WorkshopContentTypeFilter.selectableCases)
+        selectedTypes.formSymmetricDifference([type])
         persistFilters()
         scheduleAutoApply()
     }
 
     func toggleAgeRating(_ rating: WorkshopAgeRatingFilter) {
-        // Not `Set(all)`: maturity's snap-back is the Everyone default, so striking
-        // out the last chip cannot be the gesture that switches Mature on.
-        selectedAgeRatings = Self.toggled(
-            rating, in: selectedAgeRatings, all: WorkshopAgeRatingFilter.allCases,
-            fallback: WorkshopAgeRatingFilter.defaultSelection
-        )
+        selectedAgeRatings.formSymmetricDifference([rating])
+        if selectedAgeRatings.isEmpty {
+            selectedAgeRatings = WorkshopAgeRatingFilter.defaultSelection
+        }
         persistFilters()
         scheduleAutoApply()
     }
 
     func toggleResolution(_ resolution: WorkshopResolutionFilter) {
-        selectedResolutions = Self.toggled(resolution, in: selectedResolutions, all: WorkshopResolutionFilter.selectableCases)
+        selectedResolutions.formSymmetricDifference([resolution])
         persistFilters()
         scheduleAutoApply()
     }
 
     func toggleGenre(_ tag: String) {
-        selectedGenres = Self.toggled(tag, in: selectedGenres, all: WorkshopGenre.allTags)
+        selectedGenres.formSymmetricDifference([tag])
         persistFilters()
         scheduleAutoApply()
     }
 
-    /// A plain add/remove: `toggled()`'s snap-back would turn "no feature
-    /// required" into "every feature required".
     func toggleMiscellaneous(_ tag: String) {
         if selectedMiscellaneous.contains(tag) {
             selectedMiscellaneous.remove(tag)
@@ -621,61 +616,11 @@ final class BrowseViewModel {
         scheduleAutoApply()
     }
 
-    func isolateType(_ type: WorkshopContentTypeFilter) {
-        selectedTypes = isolated(type, in: selectedTypes, all: WorkshopContentTypeFilter.selectableCases)
-        persistFilters()
-        scheduleAutoApply()
-    }
-
-    func isolateAgeRating(_ rating: WorkshopAgeRatingFilter) {
-        selectedAgeRatings = isolated(
-            rating, in: selectedAgeRatings, all: WorkshopAgeRatingFilter.allCases,
-            fallback: WorkshopAgeRatingFilter.defaultSelection
-        )
-        persistFilters()
-        scheduleAutoApply()
-    }
-
-    func isolateResolution(_ resolution: WorkshopResolutionFilter) {
-        selectedResolutions = isolated(resolution, in: selectedResolutions, all: WorkshopResolutionFilter.selectableCases)
-        persistFilters()
-        scheduleAutoApply()
-    }
-
-    func isolateGenre(_ tag: String) {
-        selectedGenres = isolated(tag, in: selectedGenres, all: WorkshopGenre.allTags)
-        persistFilters()
-        scheduleAutoApply()
-    }
-
-    private func isolated<T: Hashable>(
-        _ option: T, in current: Set<T>, all: [T], fallback: Set<T>? = nil
-    ) -> Set<T> {
-        if current.count == 1, current.contains(option) {
-            return fallback ?? Set(all)
-        }
-        return [option]
-    }
-
-    /// Deselecting the last chip snaps back to all-selected: an empty set means "no
-    /// filter" at the request layer but reads as "exclude everything" in the UI.
-    nonisolated static func toggled<T: Hashable>(
-        _ option: T, in current: Set<T>, all: [T], fallback: Set<T>? = nil
-    ) -> Set<T> {
-        var next = current
-        if next.contains(option) {
-            next.remove(option)
-        } else {
-            next.insert(option)
-        }
-        return next.isEmpty ? (fallback ?? Set(all)) : next
-    }
-
     func resetFilters() {
-        selectedTypes = Set(WorkshopContentTypeFilter.selectableCases)
+        selectedTypes = []
         selectedAgeRatings = WorkshopAgeRatingFilter.defaultSelection
-        selectedResolutions = Set(WorkshopResolutionFilter.selectableCases)
-        selectedGenres = Set(WorkshopGenre.allTags)
+        selectedResolutions = []
+        selectedGenres = []
         selectedMiscellaneous = []
         persistFilters()
         scheduleAutoApply()
@@ -708,17 +653,13 @@ final class BrowseViewModel {
         defaults.set(Array(selectedMiscellaneous), forKey: FilterKey.miscellaneous)
     }
 
-    /// Restores one persisted category. An empty result — an old build's write, or
-    /// raw values that no longer decode — would strike through every chip while the
-    /// request filters nothing, so it snaps back the way `toggled()` does.
     nonisolated static func restoredSelection<T: Hashable>(
         raw: [String],
         all: [T],
-        fallback: Set<T>? = nil,
         decode: (String) -> T?
     ) -> Set<T> {
         let decoded = Set(raw.compactMap(decode)).intersection(Set(all))
-        return decoded.isEmpty ? (fallback ?? Set(all)) : decoded
+        return decoded.count == all.count ? [] : decoded
     }
 
     private func loadPersistedFilters() {
@@ -730,12 +671,8 @@ final class BrowseViewModel {
             )
         }
         if let raw = defaults.array(forKey: FilterKey.ages) as? [String] {
-            selectedAgeRatings = Self.restoredSelection(
-                raw: raw,
-                all: WorkshopAgeRatingFilter.allCases,
-                fallback: WorkshopAgeRatingFilter.defaultSelection,
-                decode: WorkshopAgeRatingFilter.init(rawValue:)
-            )
+            let ratings = Set(raw.compactMap(WorkshopAgeRatingFilter.init(rawValue:)))
+            selectedAgeRatings = ratings.isEmpty ? WorkshopAgeRatingFilter.defaultSelection : ratings
         }
         if let raw = defaults.array(forKey: FilterKey.resolutions) as? [String] {
             selectedResolutions = Self.restoredSelection(
@@ -751,7 +688,6 @@ final class BrowseViewModel {
                 decode: { $0 }
             )
         }
-        // No snap-back here: an empty (or fully retired) selection is the default.
         if let raw = defaults.array(forKey: FilterKey.miscellaneous) as? [String] {
             selectedMiscellaneous = Set(raw).intersection(WorkshopMiscellaneousFilter.allTags)
         }

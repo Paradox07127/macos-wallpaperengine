@@ -73,9 +73,6 @@ struct BrowseRequestShapeTests {
         #expect(model.selectedAgeRatings == [.everyone])
         #expect(model.makeRequest(page: 1).excludedTags.contains("Mature"))
 
-        model.isolateAgeRating(.everyone)
-        #expect(model.selectedAgeRatings == [.everyone])
-
         suite.defaults.set([String](), forKey: "loomscreen.workshop.filter.ages.v2")
         let restored = BrowseViewModel(services: WorkshopServices(), defaults: suite.defaults)
         #expect(restored.selectedAgeRatings == [.everyone])
@@ -121,7 +118,7 @@ struct BrowseRequestShapeTests {
         let (model, suite) = try Self.makeModel("twoGenres")
         defer { suite.discard() }
 
-        model.isolateGenre("Anime")
+        model.toggleGenre("Anime")
         model.toggleGenre("Landscape")
         let request = model.makeRequest(page: 1)
 
@@ -137,13 +134,83 @@ struct BrowseRequestShapeTests {
         // No API key: `usesKeylessSearch` is what selects the public page.
         let model = BrowseViewModel(services: WorkshopServices(), defaults: suite.defaults)
 
-        model.isolateGenre("Anime")
+        model.toggleGenre("Anime")
         let request = model.makeRequest(page: 1)
 
         #expect(model.usesKeylessSearch)
         #expect(request.requiredTags.isEmpty)
         #expect(request.excludedTags.contains("Landscape"))
         #expect(!request.excludedTags.contains("Anime"))
+    }
+
+    private static let typeGenreAndResolutionTags = Set(
+        WorkshopContentTypeFilter.selectableCases.map(\.tag)
+            + WorkshopGenre.allTags
+            + WorkshopResolutionFilter.selectableCases.flatMap(\.tags)
+    )
+
+    @Test("By default no type, genre or resolution chip is lit and the request is not narrowed by them")
+    func defaultRequestHasNoTypeGenreOrResolutionLimit() throws {
+        let (model, suite) = try Self.makeModel(#function)
+        defer { suite.discard() }
+
+        #expect(model.selectedTypes.isEmpty)
+        #expect(model.selectedGenres.isEmpty)
+        #expect(model.selectedResolutions.isEmpty)
+        #expect(model.activeFilterCount == 0)
+        let request = model.makeRequest(page: 1)
+        #expect(request.requiredTags.isEmpty)
+        #expect(request.excludedTags.allSatisfy { !Self.typeGenreAndResolutionTags.contains($0) })
+    }
+
+    @Test("Lighting one chip shows only that option; lighting it off again removes the filter")
+    func lightingAChipShowsOnlyThatOption() throws {
+        let (model, suite) = try Self.makeModel(#function)
+        defer { suite.discard() }
+
+        model.toggleGenre("Anime")
+        model.toggleType(.video)
+        model.toggleResolution(.ultraHD4K)
+        let request = model.makeRequest(page: 1)
+        #expect(request.requiredTags == ["Anime"])
+        #expect(!request.matchAllTags)
+        #expect(request.excludedTags.contains("Scene"))
+        #expect(request.excludedTags.contains("Web"))
+        #expect(!request.excludedTags.contains("Video"))
+        #expect(request.excludedTags.contains("1920 x 1080"))
+        #expect(!request.excludedTags.contains("3840 x 2160"))
+        #expect(model.activeFilterCount == 3)
+
+        model.toggleGenre("Anime")
+        model.toggleType(.video)
+        model.toggleResolution(.ultraHD4K)
+        #expect(model.selectedGenres.isEmpty)
+        #expect(model.selectedTypes.isEmpty)
+        #expect(model.selectedResolutions.isEmpty)
+        #expect(model.activeFilterCount == 0)
+        let cleared = model.makeRequest(page: 1)
+        #expect(cleared.requiredTags.isEmpty)
+        #expect(cleared.excludedTags.allSatisfy { !Self.typeGenreAndResolutionTags.contains($0) })
+    }
+
+    @Test("A saved every-option selection loads as nothing lit; a saved subset loads as lit")
+    func savedFullSelectionLoadsAsNothingLit() throws {
+        let suite = try TestScratch.defaultsSuite(prefix: "workshop.browse.request")
+        defer { suite.discard() }
+        suite.defaults.set(WorkshopContentTypeFilter.selectableCases.map(\.rawValue), forKey: "loomscreen.workshop.filter.types.v1")
+        suite.defaults.set(WorkshopGenre.allTags, forKey: "loomscreen.workshop.filter.genres.v1")
+        suite.defaults.set(WorkshopResolutionFilter.selectableCases.map(\.rawValue), forKey: "loomscreen.workshop.filter.resolutions.v2")
+
+        let restored = BrowseViewModel(services: WorkshopServices(), defaults: suite.defaults)
+        #expect(restored.selectedTypes.isEmpty)
+        #expect(restored.selectedGenres.isEmpty)
+        #expect(restored.selectedResolutions.isEmpty)
+
+        suite.defaults.set(["Anime", "Landscape"], forKey: "loomscreen.workshop.filter.genres.v1")
+        suite.defaults.set([WorkshopResolutionFilter.ultraHD4K.rawValue], forKey: "loomscreen.workshop.filter.resolutions.v2")
+        let subset = BrowseViewModel(services: WorkshopServices(), defaults: suite.defaults)
+        #expect(subset.selectedGenres == ["Anime", "Landscape"])
+        #expect(subset.selectedResolutions == [.ultraHD4K])
     }
 
     // MARK: - W4-A: search target (D7)
@@ -191,7 +258,7 @@ struct BrowseRequestShapeTests {
         let (keyed, suite) = try Self.makeModel("misc.taggroups")
         defer { suite.discard() }
 
-        keyed.isolateGenre("Anime")
+        keyed.toggleGenre("Anime")
         keyed.toggleGenre("Abstract")
         keyed.toggleMiscellaneous("Approved")
         let items = keyed.makeRequest(page: 1).apiQueryItems(apiKey: "FAKEKEY", appID: 431_960)
@@ -207,7 +274,7 @@ struct BrowseRequestShapeTests {
         let keylessSuite = try TestScratch.defaultsSuite("workshop.browse.request.misc.taggroupsKeyless")
         defer { keylessSuite.discard() }
         let keyless = BrowseViewModel(services: WorkshopServices(), defaults: keylessSuite.defaults)
-        keyless.isolateGenre("Anime")
+        keyless.toggleGenre("Anime")
         keyless.toggleGenre("Abstract")
         keyless.toggleMiscellaneous("Approved")
         let keylessItems = try Self.keylessItems(keyless)
@@ -401,7 +468,7 @@ struct BrowseRequestShapeTests {
         #expect(model.usesKeylessSearch)
         #expect(model.makeRequest(page: 1).numPerPage == WorkshopPublicBrowseURL.itemsPerPage)
 
-        model.isolateGenre("Anime")
+        model.toggleGenre("Anime")
         #expect(model.makeRequest(page: 1).requiredTags.isEmpty)
         #expect(model.makeRequest(page: 1).excludedTags.contains("Landscape"))
 

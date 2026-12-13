@@ -1,5 +1,4 @@
 #if !LITE_BUILD
-import AppKit
 import LiveWallpaperCore
 import SwiftUI
 
@@ -97,10 +96,9 @@ struct BrowseFilterRibbon: View {
                     WorkshopFilterRow("Type") {
                         HStack(spacing: DesignTokens.Spacing.sm) {
                             ForEach(WorkshopContentTypeFilter.selectableCases) { type in
-                                WorkshopFilterChip(
+                                FilterChip(
                                     title: Text(type.displayName),
-                                    isSelected: viewModel.selectedTypes.contains(type),
-                                    onIsolate: { viewModel.isolateType(type) }
+                                    isSelected: viewModel.selectedTypes.contains(type)
                                 ) {
                                     viewModel.toggleType(type)
                                 }
@@ -111,10 +109,9 @@ struct BrowseFilterRibbon: View {
                     WorkshopFilterRow("Maturity") {
                         HStack(spacing: DesignTokens.Spacing.sm) {
                             ForEach(WorkshopAgeRatingFilter.allCases) { rating in
-                                WorkshopFilterChip(
+                                FilterChip(
                                     title: Text(verbatim: rating.displayName),
-                                    isSelected: viewModel.selectedAgeRatings.contains(rating),
-                                    onIsolate: { viewModel.isolateAgeRating(rating) }
+                                    isSelected: viewModel.selectedAgeRatings.contains(rating)
                                 ) {
                                     viewModel.toggleAgeRating(rating)
                                 }
@@ -125,10 +122,9 @@ struct BrowseFilterRibbon: View {
                     WorkshopFilterRow("Resolution") {
                         chipFlow {
                             ForEach(WorkshopResolutionFilter.selectableCases) { resolution in
-                                WorkshopFilterChip(
+                                FilterChip(
                                     title: Text(verbatim: resolution.displayName),
-                                    isSelected: viewModel.selectedResolutions.contains(resolution),
-                                    onIsolate: { viewModel.isolateResolution(resolution) }
+                                    isSelected: viewModel.selectedResolutions.contains(resolution)
                                 ) {
                                     viewModel.toggleResolution(resolution)
                                 }
@@ -139,10 +135,9 @@ struct BrowseFilterRibbon: View {
                     WorkshopFilterRow("Genre") {
                         chipFlow {
                             ForEach(WorkshopGenre.allTags, id: \.self) { tag in
-                                WorkshopFilterChip(
+                                FilterChip(
                                     title: Text(verbatim: WorkshopTagLocalization.displayName(tag)),
-                                    isSelected: viewModel.selectedGenres.contains(tag),
-                                    onIsolate: { viewModel.isolateGenre(tag) }
+                                    isSelected: viewModel.selectedGenres.contains(tag)
                                 ) {
                                     viewModel.toggleGenre(tag)
                                 }
@@ -153,10 +148,9 @@ struct BrowseFilterRibbon: View {
                     WorkshopFilterRow("Miscellaneous") {
                         chipFlow {
                             ForEach(WorkshopMiscellaneousFilter.allTags, id: \.self) { tag in
-                                WorkshopFilterChip(
+                                FilterChip(
                                     title: Text(verbatim: WorkshopTagLocalization.displayName(tag)),
-                                    isSelected: viewModel.selectedMiscellaneous.contains(tag),
-                                    isOptIn: true
+                                    isSelected: viewModel.selectedMiscellaneous.contains(tag)
                                 ) {
                                     viewModel.toggleMiscellaneous(tag)
                                 }
@@ -263,37 +257,6 @@ extension WorkshopTimeFrame {
         case .oneYear: String(localized: "One Year", bundle: .appLanguage, comment: "Workshop Most Popular window (Steam's SharedFiles_Browse_Trend_Option_OneYear).")
         case .allTime: String(localized: "All Time", bundle: .appLanguage, comment: "Workshop time menu: switches Most Popular to Top Rated (Steam's SharedFiles_Browse_Trend_Option_AllTime).")
         }
-    }
-}
-
-/// Filter chip in the *deselect-to-hide* model: every option is selected (shown) by default, and tapping a chip deselects it to exclude that tag.
-struct WorkshopFilterChip: View {
-    let title: Text
-    let isSelected: Bool
-    /// Option-click: collapse the category to just this option. `nil` disables
-    /// the shortcut (and its hint).
-    var onIsolate: (() -> Void)?
-    /// Opt-in rows (Miscellaneous) start with nothing selected, so an
-    /// unselected chip is "off", not "hidden": no strike-through, no dimming.
-    var isOptIn = false
-    let action: () -> Void
-
-    var body: some View {
-        let isHidden = !isSelected && !isOptIn
-        FilterChip(
-            title: isHidden ? title.strikethrough(color: .secondary).foregroundStyle(.secondary) : title,
-            isSelected: isSelected
-        ) {
-            if let onIsolate, NSEvent.modifierFlags.contains(.option) {
-                onIsolate()
-            } else {
-                action()
-            }
-        }
-        .help(onIsolate != nil
-            ? Text("Click to show/hide · Option-click to show only this")
-            : Text(verbatim: ""))
-        .accessibilityValue(isOptIn ? (isSelected ? Text("On") : Text("Off")) : (isSelected ? Text("Shown") : Text("Hidden")))
     }
 }
 
