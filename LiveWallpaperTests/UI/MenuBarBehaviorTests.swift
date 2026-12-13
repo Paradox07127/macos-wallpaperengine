@@ -119,4 +119,29 @@ struct MenuBarBehaviorTests {
         #expect(shown.clock.enabled)
         #expect(!shown.enabled, "the board was off before hiding and came back on")
     }
+
+    @Test("Library shuffle shows the step buttons, with Previous disabled until there is history to rewind")
+    func libraryShuffleShowsStepButtons() throws {
+        let screen = try #require(NSScreen.screens.first.map(Screen.init(nsScreen:)))
+        let originalConfigurations = SettingsManager.shared.loadConfigurations()
+        defer { SettingsManager.shared.replaceAllConfigurations(originalConfigurations) }
+        var config = ScreenConfiguration(
+            screenID: screen.id, wallpaper: .html(source: .inline("<html></html>"), config: .default), savedVideoBookmarkData: nil
+        )
+        config.wallpaperMode = .libraryShuffle
+        SettingsManager.shared.replaceAllConfigurations([config])
+        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
+            restoreSavedWallpapers: false,
+            startAutomation: false,
+            powerMonitor: FakePowerMonitor(),
+            fullScreenDetector: FakeFullScreenDetector(),
+            playableVideoLoader: FakePlayableVideoLoader(),
+            displayRegistry: FakeDisplayRegistry(screens: [screen]),
+            featureCatalog: FeatureCatalog(capabilities: .pro)
+        ))
+        defer { manager.tearDownForTermination() }
+
+        let actions = try #require(MenuBarContent.stepActions(for: screen, in: manager, playlistsEnabled: true))
+        #expect(actions.previous == nil, "Previous stays enabled with no shuffle history, unlike the in-app rewind")
+    }
 }

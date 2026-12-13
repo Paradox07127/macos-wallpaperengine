@@ -172,7 +172,9 @@ struct MenuBarContent: View {
                         visualState: visualState,
                         intendsToPlay: screen.playbackController?.userIntendsToPlay == true,
                         supportsPlayback: summary.supportsPlaybackControl,
-                        canStepPlaylist: canStepPlaylist(for: screen),
+                        stepActions: Self.stepActions(
+                            for: screen, in: screenManager, playlistsEnabled: featureCatalog.isEnabled(.playlists)
+                        ),
                         screenID: screen.id,
                         audio: audioVolumeBinding(for: screen),
                         overlaysEnabled: OverlayEditorSession.overlaysVisible(
@@ -184,13 +186,7 @@ struct MenuBarContent: View {
                             : nil,
                         openAction: { invokeOpenScreenSettings(screen.id) },
                         overlaysAction: { Self.toggleOverlays(on: screen, in: screenManager) },
-                        previousAction: {
-                            screenManager.regressPlaylist(for: screen)
-                        },
-                        playbackAction: { screenManager.togglePlayback(for: screen) },
-                        nextAction: {
-                            screenManager.advancePlaylist(for: screen)
-                        }
+                        playbackAction: { screenManager.togglePlayback(for: screen) }
                     )
                 }
             }
@@ -463,8 +459,18 @@ struct MenuBarContent: View {
         )
     }
 
-    private func canStepPlaylist(for screen: Screen) -> Bool {
-        featureCatalog.isEnabled(.playlists) && screenManager.getConfiguration(for: screen)?.canNavigatePlaylist == true
+    static func stepActions(
+        for screen: Screen, in screenManager: ScreenManager, playlistsEnabled: Bool
+    ) -> (previous: (() -> Void)?, next: () -> Void)? {
+        guard let config = screenManager.getConfiguration(for: screen) else { return nil }
+        if config.wallpaperMode == .libraryShuffle {
+            return (
+                screenManager.libraryShuffleDeck(for: screen).played.isEmpty ? nil : { screenManager.regressLibraryShuffle(for: screen) },
+                { screenManager.advanceLibraryShuffle(for: screen) }
+            )
+        }
+        guard playlistsEnabled, config.canNavigatePlaylist else { return nil }
+        return ({ screenManager.regressPlaylist(for: screen) }, { screenManager.advancePlaylist(for: screen) })
     }
 
     /// What a display's volume row reads; nil when its wallpaper has no volume to control.
@@ -706,7 +712,7 @@ private struct MenuBarDisplayRow: View {
     let visualState: DisplayVisualState
     let intendsToPlay: Bool
     let supportsPlayback: Bool
-    let canStepPlaylist: Bool
+    let stepActions: (previous: (() -> Void)?, next: () -> Void)?
     /// Keys the volume slider's pending commit to this display (`CoalescedSlider` owner).
     let screenID: AnyHashable
     let audio: (level: Binding<Double>, isLimited: Bool)?
@@ -715,9 +721,7 @@ private struct MenuBarDisplayRow: View {
     let addAction: (() -> Void)?
     let openAction: () -> Void
     let overlaysAction: () -> Void
-    let previousAction: () -> Void
     let playbackAction: () -> Void
-    let nextAction: () -> Void
 
     var body: some View {
         VStack(spacing: 7) {
@@ -757,16 +761,17 @@ private struct MenuBarDisplayRow: View {
                         .accessibilityLabel(Text("Add wallpaper to this display"))
                 } else if supportsPlayback {
                     HStack(spacing: DesignTokens.Spacing.xs) {
-                        if canStepPlaylist {
-                            GlassIconButton("backward.end.fill", size: .regular, action: previousAction)
+                        if let stepActions {
+                            GlassIconButton("backward.end.fill", size: .regular, action: stepActions.previous ?? {})
+                                .disabled(stepActions.previous == nil)
                                 .accessibilityLabel(Text("Previous Wallpaper"))
                         }
 
                         GlassIconButton(intendsToPlay ? "pause.fill" : "play.fill", size: .regular, action: playbackAction)
                             .accessibilityLabel(Text(intendsToPlay ? "Pause" : "Play"))
 
-                        if canStepPlaylist {
-                            GlassIconButton("forward.end.fill", size: .regular, action: nextAction)
+                        if let stepActions {
+                            GlassIconButton("forward.end.fill", size: .regular, action: stepActions.next)
                                 .accessibilityLabel(Text("Next Wallpaper"))
                         }
                     }
@@ -917,13 +922,13 @@ private struct MenuBarWindowChromeClearer: NSViewRepresentable {
         ])
         MenuBarDisplayRow(
             title: "BenQ PD3205U", subtitle: AttributedString("Not configured"), subtitleAccessibilityText: "Not configured",
-            iconName: "display", visualState: .inactive, intendsToPlay: false, supportsPlayback: false, canStepPlaylist: false,
-            screenID: 1, audio: nil, overlaysEnabled: false, addAction: {}, openAction: {}, overlaysAction: {}, previousAction: {}, playbackAction: {}, nextAction: {}
+            iconName: "display", visualState: .inactive, intendsToPlay: false, supportsPlayback: false, stepActions: nil,
+            screenID: 1, audio: nil, overlaysEnabled: false, addAction: {}, openAction: {}, overlaysAction: {}, playbackAction: {}
         )
         MenuBarDisplayRow(
             title: "MPG321CX OLED", subtitle: AttributedString("Scene · Paused by system"), subtitleAccessibilityText: "Paused by system",
-            iconName: "display.2", isSpanned: true, visualState: .policySuspended, intendsToPlay: true, supportsPlayback: true, canStepPlaylist: true,
-            screenID: 2, audio: (.constant(0.5), false), overlaysEnabled: true, addAction: nil, openAction: {}, overlaysAction: {}, previousAction: {}, playbackAction: {}, nextAction: {}
+            iconName: "display.2", isSpanned: true, visualState: .policySuspended, intendsToPlay: true, supportsPlayback: true, stepActions: ({}, {}),
+            screenID: 2, audio: (.constant(0.5), false), overlaysEnabled: true, addAction: nil, openAction: {}, overlaysAction: {}, playbackAction: {}
         )
         HStack(spacing: DesignTokens.Spacing.md) {
             ForEach(Array([MenuBarWallpaperStatus.mixed, .loading, .restoring, .policySuspended, .error, .off].enumerated()), id: \.offset) { _, state in
