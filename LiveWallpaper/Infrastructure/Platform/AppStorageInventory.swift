@@ -54,18 +54,31 @@ func storagePath(_ path: String, isWithin root: String) -> Bool {
 
 actor AppStorageScanner {
     static let shared = AppStorageScanner()
-    private let fileManager = FileManager()
 
-    func scan(_ locations: [AppStorageLocation], excluding externalRoots: [URL] = [], budget: Int = WPEStoragePaths.defaultWalkBudget) -> [AppStorageMeasurement] {
+    func scan(
+        _ locations: [AppStorageLocation],
+        excluding externalRoots: [URL] = [],
+        budget: Int = WPEStoragePaths.defaultWalkBudget,
+        onMeasured: @Sendable (AppStorageMeasurement) async -> Void = { _ in }
+    ) async -> [AppStorageMeasurement] {
         let roots = locations.map { (id: $0.id, path: $0.url.standardizedFileURL.path) }
         let externalPaths = Set(externalRoots.map(\.standardizedFileURL.path))
-        return locations.map { location in
-            let exclusions = Set(roots.lazy.filter { $0.id != location.id }.map(\.path)).union(externalPaths)
-            return measure(location, excluding: exclusions, budget: budget)
+        return await withTaskGroup(of: (Int, AppStorageMeasurement).self) { group in
+            for (index, location) in locations.enumerated() {
+                let exclusions = Set(roots.lazy.filter { $0.id != location.id }.map(\.path)).union(externalPaths)
+                group.addTask { (index, Self.measure(location, excluding: exclusions, budget: budget)) }
+            }
+            var measured = [AppStorageMeasurement?](repeating: nil, count: locations.count)
+            for await (index, measurement) in group {
+                measured[index] = measurement
+                await onMeasured(measurement)
+            }
+            return measured.compactMap(\.self)
         }
     }
 
-    private func measure(_ location: AppStorageLocation, excluding exclusions: Set<String>, budget: Int) -> AppStorageMeasurement {
+    private static func measure(_ location: AppStorageLocation, excluding exclusions: Set<String>, budget: Int) -> AppStorageMeasurement {
+        let fileManager = FileManager()
         var bytes: UInt64 = 0
         var count = 0
         var status: AppStorageMeasurement.Status = .complete
@@ -103,7 +116,7 @@ actor AppStorageScanner {
         for case let item as URL in enumerator {
             guard !Task.isCancelled, visited < budget else { status = .partial; break }
             visited += 1
-            if excludedPaths.contains(item.standardizedFileURL.path) {
+            if excludedPaths.contains(item.path) {
                 enumerator.skipDescendants()
                 continue
             }

@@ -122,7 +122,7 @@ extension WPECacheManagementView {
     }
 
     private var hasMeasured: Bool {
-        inventory != nil
+        inventory != nil || !storageMeasurements.isEmpty
     }
 
     @ViewBuilder
@@ -138,6 +138,23 @@ extension WPECacheManagementView {
                 hoveredItemID: $hoveredItemID,
                 selectedItemID: $selectedItemID
             )
+            if isLoading {
+                ProgressView(
+                    value: scanModel.totalLocations > 0 ? Double(min(scanModel.completedLocations, scanModel.totalLocations)) : nil,
+                    total: Double(max(scanModel.totalLocations, 1))
+                ) {
+                    Text("Calculating storage footprint…")
+                } currentValueLabel: {
+                    if scanModel.totalLocations > 0 {
+                        Text(verbatim: "\(min(scanModel.completedLocations, scanModel.totalLocations)) / \(scanModel.totalLocations)")
+                            .monospacedDigit()
+                            .contentTransition(reduceMotion ? .opacity : .numericText())
+                    }
+                }
+                .font(DesignTokens.Typography.caption)
+                .foregroundStyle(DesignTokens.Colors.textSecondary)
+                .transition(.opacity)
+            }
             ForEach(hasMeasured ? StorageDiskItem.listed(storageDiskItems) : storageDiskItems) { item in
                 storageItemRow(item)
             }
@@ -159,14 +176,8 @@ extension WPECacheManagementView {
         }
 
         Section {
-            if hasMeasured {
-                ForEach(StorageDiskItem.listed(cacheDiskItems)) { item in
-                    storageItemRow(item)
-                }
-            } else {
-                ProgressView()
-                    .controlSize(.small)
-                    .frame(maxWidth: .infinity)
+            ForEach(StorageDiskItem.listed(cacheDiskItems)) { item in
+                storageItemRow(item)
             }
         } header: {
             HStack {
@@ -257,6 +268,7 @@ extension WPECacheManagementView {
                         .font(DesignTokens.Typography.metric)
                         .foregroundStyle(DesignTokens.Colors.textPrimary)
                         .monospacedDigit()
+                        .contentTransition(reduceMotion ? .opacity : .numericText())
                         .frame(minWidth: 64, alignment: .trailing)
                         .redacted(reason: hasMeasured ? [] : .placeholder)
                 }

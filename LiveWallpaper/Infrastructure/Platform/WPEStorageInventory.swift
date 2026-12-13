@@ -60,31 +60,16 @@ struct WPEStorageInventory: Sendable {
 actor WPEStorageInventoryScanner {
     static let shared = WPEStorageInventoryScanner()
 
-    /// The actor owns its `FileManager`: the shared instance is not `Sendable`,
-    /// and a per-pass enumerator must not race the main actor's own file work.
-    private let fileManager = FileManager()
-
     func scan(
         roots: WPEStorageInventory.ScanRoots,
         budget: Int = WPEStoragePaths.defaultWalkBudget
-    ) -> WPEStorageInventory {
+    ) async -> WPEStorageInventory {
         // A budget PER ROOT, not one shared across both: a shared counter let whichever ran first spend it all and report the other as empty.
-        var complete = true
-        var assetsVisited = 0
-        let (assetsBytes, assetsURL) = scanEngineAssets(
-            root: roots.engineAssetsRoot,
-            budget: budget,
-            visited: &assetsVisited,
-            complete: &complete
-        )
-        var projectsVisited = 0
-        let (projects, root) = scanProjects(
-            steamRoot: roots.steamRoot,
-            budget: budget,
-            visited: &projectsVisited,
-            complete: &complete
-        )
-        let isIncomplete = !complete || assetsVisited >= budget || projectsVisited >= budget
+        async let assets = Self.scanEngineAssets(root: roots.engineAssetsRoot, budget: budget)
+        async let workshop = Self.scanProjects(steamRoot: roots.steamRoot, budget: budget)
+        let (assetsBytes, assetsURL, assetsComplete) = await assets
+        let (projects, root, projectsComplete) = await workshop
+        let isIncomplete = !assetsComplete || !projectsComplete
         if isIncomplete {
             Logger.warning(
                 "Storage inventory stopped early or hit unreadable entries (budget \(budget)); reported sizes are lower bounds",
@@ -102,13 +87,11 @@ actor WPEStorageInventoryScanner {
         )
     }
 
-    private func scanProjects(
-        steamRoot: URL?,
-        budget: Int,
-        visited: inout Int,
-        complete: inout Bool
-    ) -> ([WPEStorageInventory.ProjectEntry], URL?) {
-        guard let steamRoot else { return ([], nil) }
+    private static func scanProjects(steamRoot: URL?, budget: Int) -> ([WPEStorageInventory.ProjectEntry], URL?, complete: Bool) {
+        guard let steamRoot else { return ([], nil, true) }
+        let fileManager = FileManager()
+        var visited = 0
+        var complete = true
         let root = SteamLibraryPaths.workshopContentRoot(steamRoot: steamRoot)
         let children: [URL]
         do {
@@ -124,7 +107,7 @@ actor WPEStorageInventoryScanner {
             if !missing || (try? steamRoot.checkResourceIsReachable()) != true {
                 complete = false
             }
-            return ([], nil)
+            return ([], nil, complete)
         }
 
         var entries: [WPEStorageInventory.ProjectEntry] = []
@@ -153,10 +136,10 @@ actor WPEStorageInventoryScanner {
                 WPEStorageInventory.ProjectEntry(workshopID: id, sizeBytes: bytes, folderURL: child, title: manifestTitle(in: child))
             )
         }
-        return (entries.sorted { $0.sizeBytes > $1.sizeBytes }, root)
+        return (entries.sorted { $0.sizeBytes > $1.sizeBytes }, root, complete && visited < budget)
     }
 
-    private func manifestTitle(in folder: URL) -> String? {
+    private static func manifestTitle(in folder: URL) -> String? {
         guard let data = ResourceUtilities.boundedProjectManifestData(inFolder: folder),
               let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let title = (manifest["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -164,17 +147,12 @@ actor WPEStorageInventoryScanner {
         return title
     }
 
-    private func scanEngineAssets(
-        root: URL?,
-        budget: Int,
-        visited: inout Int,
-        complete: inout Bool
-    ) -> (UInt64, URL?) {
-        guard let root else { return (0, nil) }
-        guard fileManager.fileExists(atPath: root.path(percentEncoded: false)) else {
-            complete = false
-            return (0, nil)
-        }
+    private static func scanEngineAssets(root: URL?, budget: Int) -> (UInt64, URL?, complete: Bool) {
+        guard let root else { return (0, nil, true) }
+        let fileManager = FileManager()
+        guard fileManager.fileExists(atPath: root.path(percentEncoded: false)) else { return (0, nil, false) }
+        var visited = 0
+        var complete = true
         let bytes = WPEStoragePaths.allocatedBytes(
             at: root,
             fileManager: fileManager,
@@ -182,7 +160,8 @@ actor WPEStorageInventoryScanner {
             visited: &visited,
             complete: &complete
         )
-        return bytes > 0 ? (bytes, root) : (0, nil)
+        complete = complete && visited < budget
+        return bytes > 0 ? (bytes, root, complete) : (0, nil, complete)
     }
 }
 #endif

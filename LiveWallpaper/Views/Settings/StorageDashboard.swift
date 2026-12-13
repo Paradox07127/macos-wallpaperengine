@@ -8,6 +8,7 @@ struct StorageSummary: View {
     let formatBytes: (UInt64) -> String
     @Binding var hoveredItemID: String?
     @Binding var selectedItemID: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let ringDiameter: CGFloat = 112
 
@@ -17,6 +18,7 @@ struct StorageSummary: View {
                 Text(verbatim: (rings.contains(where: \.isTotalPartial) ? "≥ " : "") + formatBytes(rings.reduce(0) { $0 + $1.total }))
                     .font(DesignTokens.Typography.pageTitle)
                     .monospacedDigit()
+                    .contentTransition(reduceMotion ? .opacity : .numericText())
                     .redacted(reason: isMeasured ? [] : .placeholder)
                 Text("Total")
                     .font(DesignTokens.Typography.caption)

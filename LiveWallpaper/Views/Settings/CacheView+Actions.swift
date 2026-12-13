@@ -2,6 +2,33 @@
 import LiveWallpaperCore
 import SwiftUI
 
+@MainActor
+@Observable
+final class StorageScanModel {
+    static let shared = StorageScanModel()
+
+    var storageMeasurements: [AppStorageMeasurement] = []
+    var inventory: WPEStorageInventory?
+    var linkedSources: [StorageLinkedSource] = []
+    var unresolvedSources = 0
+    var isLoading = true
+    var inventoryGeneration: UInt64 = 0
+    var completedLocations = 0
+    var totalLocations = 0
+    @ObservationIgnored var inventoryScan: Task<WPEStorageInventory, Never>?
+    @ObservationIgnored var storageScan: Task<[AppStorageMeasurement], Never>?
+
+    func record(_ measurement: AppStorageMeasurement, generation: UInt64) {
+        guard generation == inventoryGeneration else { return }
+        if let index = storageMeasurements.firstIndex(where: { $0.id == measurement.id }) {
+            storageMeasurements[index] = measurement
+        } else {
+            storageMeasurements.append(measurement)
+        }
+        completedLocations += 1
+    }
+}
+
 extension WPECacheManagementView {
     func refreshStats() async {
         await refreshInventory()
@@ -12,11 +39,17 @@ extension WPECacheManagementView {
     }
 
     private func refreshInventory() async {
-        inventoryScan?.cancel()
-        storageScan?.cancel()
-        inventoryGeneration &+= 1
+        let model = scanModel
+        model.inventoryScan?.cancel()
+        model.storageScan?.cancel()
+        model.inventoryGeneration &+= 1
         let generation = inventoryGeneration
-        isLoading = true
+        let animation = reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.stateChange
+        withAnimation(animation) {
+            model.isLoading = true
+            model.completedLocations = 0
+            model.totalLocations = 0
+        }
         let locations = storageLocations
         let externalRoots = [
             exportService.videosDirectory,
@@ -28,21 +61,34 @@ extension WPECacheManagementView {
         }.map(\.url)
         let linked = await StorageLinkedSources.current(excluding: externalRoots + protectedRoots)
         guard generation == inventoryGeneration, !Task.isCancelled else { return }
-        let appScan = Task { await StorageLinkedSources.scan(linked.sources, locations: locations, excluding: externalRoots) }
+        withAnimation(animation) {
+            model.totalLocations = locations.count + linked.sources.count + 1
+            model.linkedSources = linked.sources
+            model.unresolvedSources = linked.unresolved
+        }
+        let appScan = Task {
+            await StorageLinkedSources.scan(linked.sources, locations: locations, excluding: externalRoots) { @MainActor measurement in
+                withAnimation(animation) { model.record(measurement, generation: generation) }
+            }
+        }
         let scan = Task { await WPEStorageInventory.compute(doctor: doctorService) }
-        storageScan = appScan
-        inventoryScan = scan
-        let measured = await appScan.value
+        model.storageScan = appScan
+        model.inventoryScan = scan
         let scanned = await scan.value
         guard generation == inventoryGeneration else { return }
         guard !Task.isCancelled else { return }
-        storageMeasurements = measured
-        inventory = scanned
-        linkedSources = linked.sources
-        unresolvedSources = linked.unresolved
-        inventoryScan = nil
-        storageScan = nil
-        isLoading = false
+        withAnimation(animation) {
+            model.inventory = scanned
+            model.completedLocations += 1
+        }
+        model.inventoryScan = nil
+        let measured = await appScan.value
+        guard generation == inventoryGeneration, !Task.isCancelled else { return }
+        withAnimation(animation) {
+            model.storageMeasurements = measured
+            model.isLoading = false
+        }
+        model.storageScan = nil
         #if DEBUG
         await refreshTestArtifacts()
         #endif

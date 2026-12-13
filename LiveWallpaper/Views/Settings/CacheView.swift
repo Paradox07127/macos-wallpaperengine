@@ -5,23 +5,21 @@ import SwiftUI
 
 @MainActor
 struct WPECacheManagementView: View {
-    @State var linkedSources: [StorageLinkedSource] = []
-    @State var unresolvedSources = 0
-    @State var storageMeasurements: [AppStorageMeasurement] = []
-    @State var storageScan: Task<[AppStorageMeasurement], Never>?
+    let scanModel = StorageScanModel.shared
     @State var isClearing = false
     @State var pendingCache: AppStorageMeasurement?
     /// Outer nil = nothing cleared yet; inner nil = cleared, but the freed space could not be measured.
     @State var lastStorageFreedBytes: UInt64??
-    @State var isLoading: Bool = true
     @State var errorMessage: String?
     @State var pendingDestructive: PendingDestructive?
-    /// App-managed engine assets only (Steam Workshop tree is external source data).
-    @State var inventory: WPEStorageInventory?
-    /// Only the newest inventory pass may commit; see `refreshInventory()`.
-    @State var inventoryGeneration: UInt64 = 0
-    @State var inventoryScan: Task<WPEStorageInventory, Never>?
     @Binding private var pendingSearchAnchor: SettingsSearchAnchor?
+
+    var linkedSources: [StorageLinkedSource] { scanModel.linkedSources }
+    var unresolvedSources: Int { scanModel.unresolvedSources }
+    var storageMeasurements: [AppStorageMeasurement] { scanModel.storageMeasurements }
+    var isLoading: Bool { scanModel.isLoading }
+    var inventory: WPEStorageInventory? { scanModel.inventory }
+    var inventoryGeneration: UInt64 { scanModel.inventoryGeneration }
 
     @State var hoveredItemID: String?
     @State var selectedItemID: String?
@@ -37,6 +35,7 @@ struct WPECacheManagementView: View {
     /// Includes the separate video copies used by macOS System Wallpaper.
     @Environment(WallpaperExportService.self) var exportService
     @Environment(\.featureCatalog) var featureCatalog
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     init(
         pendingSearchAnchor: Binding<SettingsSearchAnchor?> = .constant(nil)
@@ -59,9 +58,9 @@ struct WPECacheManagementView: View {
             Task { await refreshStats() }
         }
         .onDisappear {
-            inventoryGeneration &+= 1
-            inventoryScan?.cancel()
-            storageScan?.cancel()
+            scanModel.inventoryGeneration &+= 1
+            scanModel.inventoryScan?.cancel()
+            scanModel.storageScan?.cancel()
         }
         .confirmationDialog("Clear this cache?", isPresented: Binding(
             get: { pendingCache != nil },

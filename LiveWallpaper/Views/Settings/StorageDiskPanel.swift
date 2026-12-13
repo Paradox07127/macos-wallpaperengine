@@ -129,6 +129,7 @@ struct StorageDonutRing: View {
     let formatBytes: (UInt64) -> String
     @Binding var hoveredItemID: String?
     @Binding var selectedItemID: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var activeItem: StorageDiskItem? {
         items.first { $0.id == hoveredItemID } ?? items.first { $0.id == selectedItemID }
@@ -184,6 +185,7 @@ struct StorageDonutRing: View {
                     Text(verbatim: (isTotalPartial ? "≥ " : "") + formatBytes(total))
                         .font(DesignTokens.Typography.pageTitle)
                         .monospacedDigit()
+                        .contentTransition(reduceMotion ? .opacity : .numericText())
                         .lineLimit(1)
                     Text(title)
                         .font(DesignTokens.Typography.caption)

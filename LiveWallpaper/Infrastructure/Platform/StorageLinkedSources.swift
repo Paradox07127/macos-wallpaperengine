@@ -78,12 +78,22 @@ enum StorageLinkedSources {
         var byPath: [String: StorageLinkedSource] = [:]
         var unresolved = 0
         let rootPaths = roots.map { $0.standardizedFileURL.resolvingSymlinksInPath().path }
-        for bookmark in data where !bookmark.isEmpty {
-            guard case let .success(resolved) = SecurityScopedBookmarkResolver.shared.resolve(bookmark, target: .transient) else {
+        let resolvedPaths = await withTaskGroup(of: (bookmark: Data, path: String?).self) { group in
+            for bookmark in data where !bookmark.isEmpty {
+                group.addTask {
+                    guard case let .success(resolved) = SecurityScopedBookmarkResolver.shared.resolve(bookmark, target: .transient) else {
+                        return (bookmark, nil)
+                    }
+                    return (bookmark, resolved.url.standardizedFileURL.resolvingSymlinksInPath().path)
+                }
+            }
+            return await group.reduce(into: []) { $0.append($1) }
+        }
+        for (bookmark, path) in resolvedPaths {
+            guard let path else {
                 unresolved += 1
                 continue
             }
-            let path = resolved.url.standardizedFileURL.resolvingSymlinksInPath().path
             guard !rootPaths.contains(where: { storagePath(path, isWithin: $0) }) else { continue }
             byPath[path] = StorageLinkedSource(url: URL(fileURLWithPath: path), bookmark: bookmark)
         }
@@ -102,7 +112,12 @@ enum StorageLinkedSources {
     /// Hold the original scoped URL while the scanner reads its canonical target.
     /// Every lease opened here is closed by this same call after the scan returns.
     @concurrent
-    nonisolated static func scan(_ sources: [StorageLinkedSource], locations: [AppStorageLocation], excluding roots: [URL]) async -> [AppStorageMeasurement] {
+    nonisolated static func scan(
+        _ sources: [StorageLinkedSource],
+        locations: [AppStorageLocation],
+        excluding roots: [URL],
+        onMeasured: @Sendable (AppStorageMeasurement) async -> Void = { _ in }
+    ) async -> [AppStorageMeasurement] {
         var leases: [URL] = []
         var authorized: [AppStorageLocation] = []
         var unavailable: [AppStorageMeasurement] = []
@@ -123,7 +138,10 @@ enum StorageLinkedSources {
             authorized.append(location)
         }
         defer { leases.forEach { $0.stopAccessingSecurityScopedResource() } }
-        return await AppStorageScanner.shared.scan(locations + authorized, excluding: roots) + unavailable
+        for measurement in unavailable {
+            await onMeasured(measurement)
+        }
+        return await AppStorageScanner.shared.scan(locations + authorized, excluding: roots, onMeasured: onMeasured) + unavailable
     }
 }
 #endif
