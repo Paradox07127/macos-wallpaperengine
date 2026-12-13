@@ -259,6 +259,11 @@ struct SettingsPersistenceFailureTests {
         suite.defaults.set(true, forKey: "Music.LyricsExpanded")
         suite.defaults.set(2, forKey: StartupCrashGuard.unfinishedLaunchCount)
         suite.defaults.set("steam-user", forKey: "loomscreen.workshop.doctor.username")
+        let originalPicture = URL(fileURLWithPath: "/tmp/original.png")
+        suite.defaults.set(originalPicture, forKey: "desktopPictureOriginal.reset-display")
+        suite.defaults.set(Data([1]), forKey: "desktopPictureOriginal.reset-display.options")
+        suite.defaults.set(["reset-display"], forKey: DisplaySettingsCoordinator.disabledDisplaysDefaultsKey)
+        suite.defaults.set(false, forKey: ScreenManager.globallyEnabledDefaultsKey)
 
         manager.cleanAllSettings(applyLoginSetting: false)
 
@@ -267,6 +272,14 @@ struct SettingsPersistenceFailureTests {
         #expect(suite.defaults.integer(forKey: StartupCrashGuard.unfinishedLaunchCount) == 2, "the reset dropped the crash count")
         #expect(suite.defaults.string(forKey: "loomscreen.workshop.doctor.username") == "steam-user",
                 "the reset dropped the Steam account binding")
+        #expect(suite.defaults.url(forKey: "desktopPictureOriginal.reset-display") == originalPicture,
+                "the reset dropped the user's own desktop picture")
+        #expect(suite.defaults.data(forKey: "desktopPictureOriginal.reset-display.options") == Data([1]),
+                "the reset dropped the user's desktop picture options")
+        #expect(suite.defaults.stringArray(forKey: DisplaySettingsCoordinator.disabledDisplaysDefaultsKey) == ["reset-display"],
+                "the reset dropped the displays the app was turned off on")
+        #expect(suite.defaults.object(forKey: ScreenManager.globallyEnabledDefaultsKey) as? Bool == false,
+                "the reset dropped the wallpapers-off switch while the running app still has it off")
         await TestScratch.discard(root, flushing: manager)
     }
 

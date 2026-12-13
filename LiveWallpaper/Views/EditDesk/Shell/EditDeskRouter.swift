@@ -152,6 +152,7 @@ final class EditDeskRouter {
     }
 
     func showLibraryItem(_ itemID: String) {
+        closeDetail()
         select(.library)
         pendingLibraryItem = itemID
     }

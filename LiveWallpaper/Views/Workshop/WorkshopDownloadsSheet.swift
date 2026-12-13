@@ -74,22 +74,22 @@ struct WorkshopDownloadsSheet: View {
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                         .disabled(!doctor.isDownloadReady)
-                } else if downloads.phase(for: itemID) == .succeeded {
-                    Menu("Apply to") {
-                        let displays = screenManager.screens.map { ModalActions.Display(id: $0.id, name: $0.name, frame: $0.frame) }
-                        ForEach(WorkshopModalTargets.make(displays: displays, activeOn: []), id: \.id) { target in
-                            Button(target.name) { onApply(itemID, target.id) }
+                } else if downloads.phase(for: itemID) == .succeeded, let entry = WorkshopModalWiring.loadLibraryEntry(for: itemID) {
+                    if WorkshopModalContent.canRun(entry.origin) {
+                        Menu("Apply to") {
+                            let displays = screenManager.screens.map { ModalActions.Display(id: $0.id, name: $0.name, frame: $0.frame) }
+                            ForEach(WorkshopModalTargets.make(displays: displays, activeOn: []), id: \.id) { target in
+                                Button(target.name) { onApply(itemID, target.id) }
+                            }
                         }
+                        .menuStyle(.button)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .fixedSize()
                     }
-                    .menuStyle(.button)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .fixedSize()
-                    if let entry = WorkshopModalWiring.loadLibraryEntry(for: itemID) {
-                        Button("Show in Library") { onShowInLibrary(entry) }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                    }
+                    Button("Show in Library") { onShowInLibrary(entry) }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                 }
                 if !queue.isQueued(itemID), !downloads.isBusy(itemID) {
                     Button {

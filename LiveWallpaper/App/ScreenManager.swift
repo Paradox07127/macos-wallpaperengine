@@ -30,6 +30,7 @@ final class ScreenManager {
     /// User-assigned display names keyed by `displayFingerprint`; write-through
     /// to global settings, re-applied to every rebuilt `Screen` on refresh.
     var screenNames: [String: String] = SettingsManager.shared.loadScreenNames()
+    @ObservationIgnored var lastSeenPreservePlaybackOnLock = SettingsManager.shared.loadGlobalSettings().preservePlaybackOnLock
 
     @ObservationIgnored var cleanupTasks: Set<AnyCancellable> = []
     /// One-way application-termination latch.

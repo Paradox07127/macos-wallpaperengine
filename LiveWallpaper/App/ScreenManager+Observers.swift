@@ -608,7 +608,10 @@ extension ScreenManager {
         updateFullScreenFallbackPolling()
         refreshPerformancePolicyForAllScreens()
         applyWallpaperCapturePolicy()
-        if featureCatalog.isEnabled(.lockScreenSnapshots), !SettingsManager.shared.loadGlobalSettings().preservePlaybackOnLock {
+        let preservePlaybackOnLock = SettingsManager.shared.loadGlobalSettings().preservePlaybackOnLock
+        let preservePlaybackOnLockTurnedOff = lastSeenPreservePlaybackOnLock && !preservePlaybackOnLock
+        lastSeenPreservePlaybackOnLock = preservePlaybackOnLock
+        if featureCatalog.isEnabled(.lockScreenSnapshots), preservePlaybackOnLockTurnedOff {
             for screen in screens {
                 restoreOriginalDesktopPicture(for: screen)
             }

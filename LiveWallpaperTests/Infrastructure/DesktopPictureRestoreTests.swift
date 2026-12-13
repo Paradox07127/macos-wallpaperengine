@@ -156,6 +156,15 @@ struct DesktopPictureRestoreTests {
     func globalSwitchOffRestores() throws {
         try #require(!SettingsManager.shared.loadGlobalSettings().preservePlaybackOnLock)
         try expectManagerRestores(displayID: 0xD5C0_0002) { manager, _ in
+            manager.lastSeenPreservePlaybackOnLock = true
+            manager.handleGlobalSettingsChanged()
+        }
+    }
+
+    @Test("An unrelated settings change with the desktop picture setting already off keeps a display's captured frame")
+    func unrelatedSettingsChangeKeepsCapture() throws {
+        try #require(!SettingsManager.shared.loadGlobalSettings().preservePlaybackOnLock)
+        try expectManagerRestores(displayID: 0xD5C0_0004, restores: false) { manager, _ in
             manager.handleGlobalSettingsChanged()
         }
     }
@@ -168,7 +177,7 @@ struct DesktopPictureRestoreTests {
     }
 
     private func expectManagerRestores(
-        displayID: UInt32, _ action: (ScreenManager, Screen) -> Void
+        displayID: UInt32, restores: Bool = true, _ action: (ScreenManager, Screen) -> Void
     ) throws {
         let nsScreen = RestoreTestScreen(displayID: displayID)
         let screen = Screen(nsScreen: nsScreen)
@@ -202,7 +211,11 @@ struct DesktopPictureRestoreTests {
         workspace.current = capture
         probe.restoreOriginal(for: nsScreen)
 
-        #expect(workspace.installed.isEmpty, "the captured frame stayed as the desktop picture")
+        if restores {
+            #expect(workspace.installed.isEmpty, "the captured frame stayed as the desktop picture")
+        } else {
+            #expect(workspace.installed == [original], "the captured frame was replaced by the user's own picture")
+        }
     }
 
     private func makeOriginal() throws -> URL {

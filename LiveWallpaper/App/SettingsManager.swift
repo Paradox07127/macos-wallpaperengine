@@ -117,6 +117,8 @@ final class SettingsManager {
         "loomscreen.startupWindowBuild.", "SystemWallpaper.LastAutomaticRecovery",
         "loomscreen.ui.editDesk.onboarding.", "loomscreen.workshop.matureContentConfirmed.",
         "loomscreen.workshop.privateSessionNotice.", webInteractionAcknowledgedKey,
+        "desktopPictureOriginal.", DisplaySettingsCoordinator.disabledDisplaysDefaultsKey,
+        ScreenManager.globallyEnabledDefaultsKey,
     ]
 
     init(
