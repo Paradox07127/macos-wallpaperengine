@@ -26,6 +26,7 @@ final class InstalledLibraryModel {
         let saveLastUpdateCheckEpoch: @MainActor (Double) -> Void
         let makeMetadataService: @MainActor () -> SteamWorkshopMetadataService
         let now: @MainActor () -> Date
+        var sleep: @MainActor (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
 
         static let live = Dependencies(
             loadEntries: { SettingsManager.shared.loadGlobalSettings().recentWPEImports },
@@ -85,6 +86,7 @@ final class InstalledLibraryModel {
     static let remoteUpdateEpochsKey = "loomscreen.workshop.updateCheck.remoteEpochs.v1"
     static let lastUpdateCheckEpochKey = "loomscreen.workshop.updateCheck.epoch.v1"
     private static let updateInterval: TimeInterval = 86400
+    private static let failedCheckRetryInterval: TimeInterval = 3600
     private static let metadataFetchBatchSize = 50
 
     init(
@@ -305,8 +307,18 @@ final class InstalledLibraryModel {
 
     private func scheduleUpdateCheck() {
         updateLaunchTask?.cancel()
-        updateLaunchTask = Task { @MainActor [weak self] in
-            await self?.checkForUpdatesIfNeeded()
+        guard isActive else { return }
+        updateLaunchTask = Task { @MainActor [weak self, dependencies] in
+            while !Task.isCancelled {
+                await self?.checkForUpdatesIfNeeded()
+                let untilDue = dependencies.loadLastUpdateCheckEpoch() + Self.updateInterval
+                    - dependencies.now().timeIntervalSince1970
+                do {
+                    try await dependencies.sleep(untilDue > 0 ? untilDue : Self.failedCheckRetryInterval)
+                } catch {
+                    return
+                }
+            }
         }
     }
 

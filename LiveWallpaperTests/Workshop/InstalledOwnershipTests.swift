@@ -263,6 +263,64 @@ struct InstalledOwnershipCharacterizationTests {
         model.onDisappear()
     }
 
+    @Test("production model checks again once a day passes while the page stays open", .timeLimit(.minutes(1)))
+    @MainActor
+    func productionUpdateModelRechecksDailyWhileActive() async {
+        let now = Date(timeIntervalSince1970: 4_000_000)
+        let requests = WorkshopMetadataResponseGate { ids in
+            .http(status: 200, headers: [:], body: Self.metadataBatchPayload(ids.map { ($0, 900_000) }))
+        }
+        requests.releaseAll()
+        let service = metadataService { requests.response(for: $0) }
+        let store = WorkshopInstalledLibraryStoreProbe(
+            entries: [entry(id: "100", importedAt: 100)],
+            now: now,
+            lastUpdateCheckEpoch: now.timeIntervalSince1970 - 3600,
+            makeMetadataService: { service }
+        )
+        let model = InstalledLibraryModel(dependencies: store.dependencies)
+
+        model.onAppear()
+        await store.updateWait.waitUntilRequested(count: 1)
+        #expect(requests.batches.isEmpty)
+        #expect(store.updateWait.delays == [86400 - 3600])
+
+        store.now = now.addingTimeInterval(86400)
+        store.updateWait.resume()
+        await store.updateWait.waitUntilRequested(count: 2)
+        #expect(requests.batches == [["100"]], "the page stayed open past the daily interval without a second check")
+        #expect(store.lastCheckSaveCount == 1)
+        #expect(store.updateWait.delays.last == 86400)
+        model.onDisappear()
+    }
+
+    @Test("production model stops the daily check once the page closes", .timeLimit(.minutes(1)))
+    @MainActor
+    func productionUpdateModelStopsDailyCheckAfterDisappear() async {
+        let now = Date(timeIntervalSince1970: 5_000_000)
+        let requests = WorkshopMetadataResponseGate { ids in
+            .http(status: 200, headers: [:], body: Self.metadataBatchPayload(ids.map { ($0, 900_000) }))
+        }
+        requests.releaseAll()
+        let service = metadataService { requests.response(for: $0) }
+        let store = WorkshopInstalledLibraryStoreProbe(
+            entries: [entry(id: "100", importedAt: 100)],
+            now: now,
+            lastUpdateCheckEpoch: now.timeIntervalSince1970 - 3600,
+            makeMetadataService: { service }
+        )
+        let model = InstalledLibraryModel(dependencies: store.dependencies)
+
+        model.onAppear()
+        await store.updateWait.waitUntilRequested(count: 1)
+        model.onDisappear()
+        await store.updateWait.waitUntilCancelled(count: 1)
+        store.now = now.addingTimeInterval(86400)
+        await Task.yield()
+        #expect(requests.batches.isEmpty)
+        #expect(store.updateWait.delays.count == 1, "the closed page kept scheduling update checks")
+    }
+
     @Test("production model checks 120 items in three batched requests with per-item results unchanged")
     @MainActor
     func productionUpdateModelBatchesFiftyPerRequest() async {
@@ -692,6 +750,7 @@ private final class WorkshopInstalledLibraryStoreProbe {
     var lastUpdateCheckEpoch: Double
     var now: Date
     var makeMetadataService: @MainActor () -> SteamWorkshopMetadataService
+    let updateWait = UpdateWaitProbe()
     private(set) var remoteSaveCount = 0
     private(set) var lastCheckSaveCount = 0
 
@@ -727,8 +786,49 @@ private final class WorkshopInstalledLibraryStoreProbe {
             makeMetadataService: { [weak self] in
                 self?.makeMetadataService() ?? SteamWorkshopMetadataService(retryPolicy: RetryVirtualClock().makePolicy())
             },
-            now: { [weak self] in self?.now ?? .distantPast }
+            now: { [weak self] in self?.now ?? .distantPast },
+            sleep: { [updateWait] in try await updateWait.sleep($0) }
         )
+    }
+}
+
+@MainActor
+private final class UpdateWaitProbe {
+    private(set) var delays: [TimeInterval] = []
+    private(set) var cancelledCount = 0
+    private var pending: CheckedContinuation<Void, Error>?
+
+    func sleep(_ delay: TimeInterval) async throws {
+        delays.append(delay)
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { pending = $0 }
+        } onCancel: {
+            Task { @MainActor in self.cancelPending() }
+        }
+    }
+
+    func resume() {
+        pending?.resume()
+        pending = nil
+    }
+
+    func waitUntilRequested(count: Int) async {
+        while delays.count < count, !Task.isCancelled {
+            await Task.yield()
+        }
+    }
+
+    func waitUntilCancelled(count: Int) async {
+        while cancelledCount < count, !Task.isCancelled {
+            await Task.yield()
+        }
+    }
+
+    private func cancelPending() {
+        guard let pending else { return }
+        self.pending = nil
+        cancelledCount += 1
+        pending.resume(throwing: CancellationError())
     }
 }
 
