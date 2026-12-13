@@ -89,6 +89,7 @@ final class EditDeskUndoStack {
         case displays([Display])
         /// Puts the entry back at `index`; a nil index takes it out again.
         case bookmark(WallpaperBookmark, index: Int?)
+        case bookmarks([(bookmark: WallpaperBookmark, index: Int?)])
         /// Gives the entry with this ID this label.
         case bookmarkLabel(id: UUID, label: String)
         case widgets(WidgetEdit)
@@ -253,9 +254,12 @@ final class EditDeskUndoStack {
 
     /// Covers of Wallpaper Library entries a step can still bring back; the cover sweep has to keep them.
     var retainedCoverFileNames: Set<String> {
-        Set((undoSteps + redoSteps).compactMap { step in
-            guard case let .bookmark(bookmark, _) = step.change else { return nil }
-            return bookmark.coverFileName
+        Set((undoSteps + redoSteps).flatMap { step -> [String] in
+            switch step.change {
+            case let .bookmark(bookmark, _): [bookmark.coverFileName].compactMap(\.self)
+            case let .bookmarks(entries): entries.compactMap(\.bookmark.coverFileName)
+            default: []
+            }
         })
     }
 
@@ -359,6 +363,16 @@ final class EditDeskUndoStack {
         record(.removeFromSaved, .bookmark(bookmark, index: index), announcing: String(
             localized: "Removed from Wallpaper Library", bundle: .appLanguage,
             comment: "Toast after an entry left the Wallpaper Library in the Edit Desk; it offers Undo."
+        ))
+    }
+
+    func recordRemovals(of removals: [(bookmark: WallpaperBookmark, index: Int, marked: Bool)]) {
+        for removal in removals where removal.marked {
+            markedRemovals.insert(removal.bookmark.id)
+        }
+        record(.removeFromSaved, .bookmarks(removals.map { ($0.bookmark, $0.index) }), announcing: String(
+            localized: "Removed \(removals.count) wallpapers from Wallpaper Library", bundle: .appLanguage,
+            comment: "Toast after several selected entries left the Wallpaper Library in the Edit Desk; it offers Undo."
         ))
     }
 
@@ -510,6 +524,8 @@ final class EditDeskUndoStack {
             await restore(displays)
         case let .bookmark(bookmark, index):
             restore(bookmark, at: index)
+        case let .bookmarks(entries):
+            restore(entries)
         case let .bookmarkLabel(id, label):
             relabel(id, to: label)
         case let .widgets(edit):
@@ -612,6 +628,21 @@ final class EditDeskUndoStack {
             libraryBookmarks.add(itemID)
         }
         return Ran(inverse: .bookmark(bookmark, index: nil), restored: [bookmark.label])
+    }
+
+    private func restore(_ entries: [(bookmark: WallpaperBookmark, index: Int?)]) -> Ran {
+        var ran = Ran()
+        var inverse: [(bookmark: WallpaperBookmark, index: Int?)] = []
+        for entry in entries.reversed() {
+            let one = restore(entry.bookmark, at: entry.index)
+            if case let .bookmark(bookmark, index)? = one.inverse {
+                inverse.append((bookmark, index))
+            }
+            ran.restored += one.restored
+            ran.skipped += one.skipped
+        }
+        ran.inverse = inverse.isEmpty ? nil : .bookmarks(inverse)
+        return ran
     }
 
     private func relabel(_ id: UUID, to label: String) -> Ran {

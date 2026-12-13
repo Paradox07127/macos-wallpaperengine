@@ -90,6 +90,8 @@ struct LibraryGridTile: View {
     let badges: LibraryCardBadges
     /// nil for a tile that never plays its preview.
     var preview: LibraryGridPreview?
+    var isSelected = false
+    var showsSelectionMark = false
     /// Held by the tile because the shared cache can evict it while the tile is still on screen.
     @State private var loaded: (thumbnail: Thumbnail, image: CGImage)?
     /// Bumped each time the tile comes back on screen: `tileTask` runs once per id, so that appearance loads again.
@@ -99,6 +101,8 @@ struct LibraryGridTile: View {
     @State private var isHovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
+
+    private static let selectionMarkSide: CGFloat = 22
 
     private var image: CGImage? {
         guard let thumbnail, !isOffScreen else { return nil }
@@ -141,6 +145,10 @@ struct LibraryGridTile: View {
                     Spacer(minLength: 0)
                     Rectangle().fill(DesignTokens.EditDesk.Colors.cardRimShade).frame(height: 1)
                 }
+                if isSelected {
+                    RoundedRectangle(cornerRadius: DesignTokens.Corner.lg, style: .continuous)
+                        .strokeBorder(DesignTokens.Colors.accent, lineWidth: 2)
+                }
             }
             .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 2) {
@@ -156,7 +164,25 @@ struct LibraryGridTile: View {
                         .lineLimit(1)
                 }
             }
+            .padding(.trailing, isSelected || showsSelectionMark ? Self.selectionMarkSide + DesignTokens.EditDesk.Spacing.s8 : 0)
             .padding(DesignTokens.EditDesk.Spacing.s8)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if isSelected || showsSelectionMark {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(DesignTokens.EditDesk.Typography.chip)
+                    .imageScale(.large)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(
+                        isSelected ? DesignTokens.Colors.onAccentFill : DesignTokens.Colors.overlayForeground,
+                        DesignTokens.Colors.accent
+                    )
+                    .frame(width: Self.selectionMarkSide, height: Self.selectionMarkSide)
+                    .thumbnailBadgeGlass()
+                    .padding(DesignTokens.EditDesk.Spacing.s8)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .overlay(alignment: .topLeading) {
             if let nowPlaying = badges.nowPlaying {

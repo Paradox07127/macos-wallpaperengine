@@ -80,6 +80,8 @@ struct HomePage: View {
     @State private var renamingItemID: String?
     @State private var deletingItemID: String?
     @State private var itemNameDraft = ""
+    @State private var librarySelection = LibrarySelection()
+    @State private var pendingBatchDeletion: LibraryDeletionPlan?
     @AppStorage(EditDeskPreferences.shelfStyle, store: .appScoped())
     private var shelfStyleRaw = EditDeskPreferences.shelfStyleDefault.rawValue
     @AppStorage(EditDeskPreferences.homeRipples, store: .appScoped())
@@ -317,6 +319,71 @@ struct HomePage: View {
         }
     }
 
+    private struct LibrarySelectionCommands: ViewModifier {
+        let page: HomePage
+
+        func body(content: Content) -> some View {
+            let plan = page.pendingBatchDeletion
+            let count = (plan?.removals.count ?? 0) + (plan?.deletions.count ?? 0)
+            #if LITE_BUILD
+            let freed: String? = nil
+            #else
+            let freed = plan?.freedBytes.map { WorkshopByteFormatter.string(UInt64($0)) }
+            #endif
+            return content
+                .background {
+                    if page.landedOnLibrary, !page.interactionLock, page.pageGuide?.context == nil,
+                       page.libraryGridContent == .grid {
+                        Button {
+                            if NSApp.keyWindow?.firstResponder is NSText {
+                                NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil)
+                            } else {
+                                page.librarySelection.selectAll(page.library?.visibleItems.map(\.id) ?? [])
+                            }
+                        } label: { EmptyView() }
+                            .keyboardShortcut("a", modifiers: .command)
+                            .opacity(0)
+                            .frame(width: 0, height: 0)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .onChange(of: page.library?.visibleItems.map(\.id)) { _, ids in page.librarySelection.retain(ids ?? []) }
+                .onChange(of: page.landedOnLibrary && page.router.detailDisplayID == nil) { _, open in
+                    if !open {
+                        page.librarySelection.reset()
+                    }
+                }
+                .confirmationDialog(
+                    plan?.deletions.isEmpty == false
+                        ? Text("Delete \(count) wallpapers?") : Text("Remove \(count) wallpapers from the Wallpaper Library?"),
+                    isPresented: Binding(get: { plan != nil }, set: { if !$0 { page.pendingBatchDeletion = nil } }),
+                    titleVisibility: .visible,
+                    presenting: plan
+                ) { plan in
+                    if plan.deletions.isEmpty {
+                        Button("Remove") { page.performBatchDeletion(plan) }
+                    } else {
+                        Button("Delete") { page.performBatchDeletion(plan) }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: { plan in
+                    let removal = Text(
+                        "Remove \(plan.removals.count) wallpapers from the Wallpaper Library. Original files are kept, and this can be undone."
+                    )
+                    let deletion = freed.map {
+                        Text("Delete \(plan.deletions.count) Workshop projects from this Mac to free up about \($0). This cannot be undone.")
+                    } ?? Text("Delete \(plan.deletions.count) Workshop projects from this Mac. This cannot be undone.")
+                    if plan.deletions.isEmpty {
+                        removal
+                    } else if plan.removals.isEmpty {
+                        deletion
+                    } else {
+                        removal + Text(verbatim: "\n") + deletion
+                    }
+                }
+        }
+    }
+
     /// Its own modifier for the same reason `LibraryHooks` is split off `SyncHooks`.
     private struct LibraryTargetHook: ViewModifier {
         let page: HomePage
@@ -517,6 +584,7 @@ struct HomePage: View {
         .modifier(ApplyHook(page: self))
         .modifier(DisplayCommands(page: self))
         .modifier(LibraryItemCommands(page: self))
+        .modifier(LibrarySelectionCommands(page: self))
         .onChange(of: router.detailDisplayID) { _, id in
             if id == nil {
                 returnToModal()
@@ -596,7 +664,7 @@ struct HomePage: View {
     private func pressEscape() {
         if NSApp.keyWindow?.firstResponder is NSText {
             NSApp.sendAction(#selector(NSResponder.cancelOperation(_:)), to: nil, from: nil)
-        } else {
+        } else if !librarySelection.escape() {
             _ = stage.escape()
         }
     }
@@ -923,7 +991,9 @@ struct HomePage: View {
                     stage: stage,
                     sort: Binding(get: { library?.sort ?? .recentlyUsed }, set: { library?.sort = $0 }),
                     onImport: promptLibraryImport,
-                    showsAerialsControls: showsAerialsControls
+                    showsAerialsControls: showsAerialsControls,
+                    isPicking: landedOnLibrary && libraryGridContent == .grid
+                        ? Binding(get: { librarySelection.isPicking }, set: { librarySelection.setPicking($0) }) : nil
                 )
             }
             shelfEmptyHint
@@ -1049,10 +1119,16 @@ struct HomePage: View {
                 .frame(height: StageGeometry.gridTop - StageGeometry.topBarHeight + libraryFilterPanelInset)
         } bottom: {
             if let library, !library.items.isEmpty {
-                LibraryStatusBar(summary: statusSummary(library))
-                    #if DEBUG
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { libraryFooterHeight = $0 }
-                    #endif
+                Group {
+                    if librarySelection.isEmpty {
+                        LibraryStatusBar(summary: statusSummary(library))
+                    } else {
+                        librarySelectionBar(selectedLibraryItems(library))
+                    }
+                }
+                #if DEBUG
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { libraryFooterHeight = $0 }
+                #endif
             }
         }
     }
@@ -1102,32 +1178,39 @@ struct HomePage: View {
     #endif
 
     private func libraryButton(
-        _ item: LibraryItem, library: SavedLibraryModel, tileOrigin: (@MainActor () -> CGPoint)? = nil
+        _ item: LibraryItem, library: SavedLibraryModel, batchMenu: [[StageMenuItem]]? = nil,
+        tileOrigin: (@MainActor () -> CGPoint)? = nil
     ) -> some View {
         let badges = item.cardBadges(
             among: stage.displays, updatedWorkshopIDs: updatedWorkshopIDs, preferences: cardPreferences
         )
+        let isSelected = librarySelection.contains(item.id)
         return Button {
             // VoiceOver's VO key includes ⌥, so only a mouse click may count as an ⌥-click.
-            if NSApp.currentEvent?.type == .leftMouseUp, NSApp.currentEvent?.modifierFlags.contains(.option) == true {
-                quickApply(item.id)
-            } else {
-                openLibraryItem(item.id)
+            let modifiers = NSApp.currentEvent?.type == .leftMouseUp ? NSApp.currentEvent?.modifierFlags ?? [] : []
+            switch librarySelection.click(item.id, modifiers: modifiers, in: library.visibleItems.map(\.id)) {
+            case .open: openLibraryItem(item.id)
+            case .quickApply: quickApply(item.id)
+            case .selectionChanged: break
             }
         } label: {
             LibraryGridTile(
                 item: item, thumbnail: gridThumbnail(for: item), thumbnails: thumbnails, stage: stage, badges: badges,
-                preview: gridPreview
+                preview: gridPreview, isSelected: isSelected, showsSelectionMark: librarySelection.isPicking
             )
         }
         .buttonStyle(.plain)
-        .libraryDragSource(libraryDrag, enabled: item.isSupported, tileOrigin: tileOrigin) { dragPayload(for: item) }
+        .libraryDragSource(libraryDrag, enabled: item.isSupported && !librarySelection.isPicking, tileOrigin: tileOrigin) {
+            dragPayload(for: item)
+        }
         .contextMenu {
-            WallpaperMenuRows(sections: libraryMenu(for: item))
+            WallpaperMenuRows(sections: batchMenu ?? libraryMenu(for: item))
         }
         .accessibilityLabel(Text(verbatim: badges.accessibilityLabel(title: item.title.translatedWallpaperName, kind: item.kind)))
         .accessibilityValue(Text(verbatim: item.statusBadge ?? ""))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: Text("Apply")) { quickApply(item.id) }
+        .accessibilityAction(named: Text(isSelected ? "Deselect" : "Select")) { librarySelection.toggle(item.id) }
         .task(id: item.source) { await library.probeMetadata(for: item) }
     }
 
@@ -1179,8 +1262,11 @@ struct HomePage: View {
                             size: tileSize, aspect: .wide,
                             initialWidth: stage.stageSize.width - 2 * DesignTokens.LibraryGrid.horizontalPadding
                         ) {
+                            let selectionMenu = librarySelection.ids.count > 1 ? batchMenu(selectedLibraryItems(library)) : nil
                             ForEach(library.visibleItems) { item in
-                                libraryButton(item, library: library)
+                                libraryButton(
+                                    item, library: library, batchMenu: librarySelection.contains(item.id) ? selectionMenu : nil
+                                )
                             }
                         }
                         .libraryGridPadding()
@@ -1212,6 +1298,70 @@ struct HomePage: View {
         let total = library.items.count
         let shown = library.visibleItems.count
         return shown == total ? Text("\(total) wallpapers") : Text("\(shown) of \(total) shown")
+    }
+
+    private func selectedLibraryItems(_ library: SavedLibraryModel) -> [LibraryItem] {
+        library.visibleItems.filter { librarySelection.contains($0.id) }
+    }
+
+    private func librarySelectionBar(_ items: [LibraryItem]) -> some View {
+        LibraryStatusBar(summary: Text("\(items.count) selected")) {
+            ForEach(Array(StageMenuItem.visible(batchMenu(items)).joined().enumerated()), id: \.offset) { _, row in
+                if row.submenu.isEmpty {
+                    Button(row.title, role: row.isDestructive ? .destructive : nil, action: row.action)
+                } else {
+                    Menu(row.title) {
+                        WallpaperMenuRows(sections: row.submenu)
+                    }
+                    .menuStyle(.button)
+                    .fixedSize()
+                }
+            }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+    }
+
+    private func batchMenu(_ items: [LibraryItem]) -> [[StageMenuItem]] {
+        let ids = items.map(\.id)
+        let marks = LibraryBookmarkStore.shared
+        let allBookmarked = ids.allSatisfy { marks.contains($0) }
+        var organize = [StageMenuItem(
+            title: allBookmarked
+                ? String(localized: "Remove Bookmark", bundle: .appLanguage)
+                : String(localized: "Bookmark", bundle: .appLanguage),
+            isEnabled: true
+        ) {
+            for id in ids {
+                if allBookmarked {
+                    marks.remove(id)
+                } else {
+                    marks.add(id)
+                }
+            }
+        }]
+        if featureCatalog.isEnabled(.playlists) {
+            let screens = screenManager.screens.sorted { $0.frame.minX < $1.frame.minX }
+            organize.append(StageMenuItem(
+                title: String(localized: "Add to Playlist", bundle: .appLanguage), isEnabled: true,
+                submenu: [screens.map { screen in
+                    StageMenuItem(title: screen.name, isEnabled: screenManager.getConfiguration(for: screen) != nil) {
+                        screenManager.appendToWallpaperQueue(items.compactMap { WallpaperQueueEntry.libraryItem($0) }, for: screen)
+                    }
+                }]
+            ) {})
+        }
+        let deletion = LibraryDeletionPlan(items) { modalActions?.deletesFiles($0) == true }
+        return [organize, [StageMenuItem(
+            title: String(localized: "Delete", bundle: .appLanguage), isEnabled: !deletion.isEmpty, isDestructive: true
+        ) { pendingBatchDeletion = deletion }]]
+    }
+
+    private func performBatchDeletion(_ plan: LibraryDeletionPlan) {
+        modalActions?.removeFromSaved(plan.removals)
+        for item in plan.deletions {
+            modalActions?.actions(for: item).deleteInstalled?()
+        }
     }
 
     private func libraryTargetBanner(for screen: Screen) -> some View {

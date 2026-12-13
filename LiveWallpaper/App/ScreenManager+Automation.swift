@@ -260,3 +260,23 @@ extension ScreenManager {
         automationOrchestrator.checkAndApplySchedule(for: screen, force: true)
     }
 }
+
+@MainActor
+extension UndoRestoring {
+    @discardableResult
+    func appendToWallpaperQueue(_ entries: [WallpaperQueueEntry], for screen: Screen) -> Bool {
+        guard let configuration = getConfiguration(for: screen) else { return false }
+        var queue = configuration.effectiveWallpaperQueue
+        for entry in entries where !queue.contains(where: { SchedulePolicy.isSameContent($0.content, entry.content) }) {
+            queue.append(entry)
+        }
+        return updateWallpaperAutomation(
+            queue: queue, slots: configuration.scheduleSlots ?? [], fallback: configuration.scheduleFallback,
+            mode: configuration.wallpaperMode, rotationMinutes: configuration.playlistRotationMinutes,
+            autoAdvance: configuration.playlistAutoAdvance, loops: configuration.playlistLoops,
+            alignsToClock: configuration.playlistAlignsToClock, shuffle: configuration.shufflePlaylist,
+            libraryShuffleRotationMinutes: configuration.libraryShuffleRotationMinutes,
+            libraryShuffleExcludedIDs: configuration.libraryShuffleExcludedIDs, previewedEntryID: nil, for: screen
+        )
+    }
+}

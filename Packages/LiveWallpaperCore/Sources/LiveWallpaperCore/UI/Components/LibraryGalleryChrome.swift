@@ -23,7 +23,7 @@ public struct LibraryStatusBar<Trailing: View>: View {
         .padding(.horizontal, DesignTokens.LibraryStatusBar.horizontalPadding)
         .padding(.vertical, DesignTokens.LibraryStatusBar.verticalPadding)
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .atlasRole("LibraryStatusBar")
     }
 }

@@ -13,6 +13,7 @@ struct LibraryChipsRow: View {
     @Binding var sort: SavedLibraryModel.Sort
     let onImport: () -> Void
     var showsAerialsControls = false
+    var isPicking: Binding<Bool>?
 
     static let filterPanelHeight = DesignTokens.Spacing.sm + DesignTokens.LibraryFilterBar.controlHeight
 
@@ -32,6 +33,12 @@ struct LibraryChipsRow: View {
                     AerialsSourceControls()
                 }
                 #endif
+                if let isPicking {
+                    Button(isPicking.wrappedValue ? "Done" : "Select") { isPicking.wrappedValue.toggle() }
+                        .font(DesignTokens.EditDesk.Typography.body)
+                        .adaptiveGlassButton(isPicking.wrappedValue ? .prominent : .regular, shape: .capsule, size: .large)
+                        .atlasRole("LibrarySelectToggle")
+                }
                 importButton
             }
             if isFilterPanelExpanded {
