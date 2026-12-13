@@ -336,7 +336,6 @@ private struct SettingsPageLayout: View {
                     searchRequest: $router.settingsSearchRequest
                 )
                 .frame(width: SettingsWindowMetrics.sidebarColumnWidth)
-                .pageGuideTarget(.settingsSidebar)
                 Divider()
                 SettingsDetailContent(
                     selection: $router.settingsSelection,
@@ -354,6 +353,7 @@ private struct SettingsPageLayout: View {
         ZStack {
             SettingsSidebarSearchField(text: $router.settingsSearchText)
                 .frame(width: Self.searchFieldWidth)
+                .pageGuideTarget(.settingsSearch)
             HStack(spacing: DesignTokens.Spacing.md) {
                 Color.clear.frame(width: DesignTokens.EditDesk.Spacing.trafficLightReserve)
                 GlassToolbarGroup {

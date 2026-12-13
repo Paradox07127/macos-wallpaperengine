@@ -62,7 +62,7 @@ struct WorkshopPage: View {
                 status: nil
             ) {
                 HStack(spacing: DesignTokens.Spacing.sm) {
-                    downloadsButton
+                    downloadsButton.pageGuideTarget(.workshopDownloads)
                     steamMenu.pageGuideTarget(.steamMenu)
                 }
             }

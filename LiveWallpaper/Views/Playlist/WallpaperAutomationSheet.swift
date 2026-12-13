@@ -485,7 +485,7 @@ struct WallpaperAutomationSheet: View {
                                     .accessibilityLabel(Text("Revert"))
                                     .disabled(draft == loadedDraft)
                             }
-                            .pageGuideTarget(.automationFooter)
+                            .pageGuideTarget(.automationRevert)
                             GlassToolbarGroup {
                                 PageGuideButton(context: .automation, grouped: true)
                             }

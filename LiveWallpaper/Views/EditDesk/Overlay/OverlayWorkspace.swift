@@ -193,6 +193,7 @@ struct OverlayWorkspace: View {
                 .accessibilityLabel(Text("Recapture preview"))
                 .frame(height: OverlayWorkspaceLayout.panelTitleHeight)
         }
+        .pageGuideTarget(.overlayTools)
         .padding([.horizontal, .top], OverlayGeometry.canvasInset)
     }
 

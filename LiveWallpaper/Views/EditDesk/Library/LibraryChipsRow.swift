@@ -23,6 +23,7 @@ struct LibraryChipsRow: View {
             LibraryToolbarRow {
                 LibraryOnlyControl(stage: stage) {
                     FiltersToggle(isExpanded: $isFilterPanelExpanded, activeCount: filter.activeCount)
+                        .pageGuideTarget(.libraryFilters)
                 }
             } search: {
                 AdaptiveLibrarySearch(text: $searchText, prompt: searchPrompt, shortPrompt: searchShortPrompt, stage: stage)
@@ -52,9 +53,6 @@ struct LibraryChipsRow: View {
                 FilterChip(title: Text(Self.sourceTitle(source)), isSelected: filter.sources.contains(source)) {
                     filter.sources.formSymmetricDifference([source])
                 }
-                #if !MAS_BUILD
-                .pageGuideTarget(source == .aerials ? .aerials : nil)
-                #endif
             }
             groupDivider
             FilterChip(title: Text("Bookmarks"), isSelected: filter.bookmarksOnly) { filter.bookmarksOnly.toggle() }

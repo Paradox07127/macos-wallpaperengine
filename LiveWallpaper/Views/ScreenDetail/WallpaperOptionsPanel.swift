@@ -75,6 +75,7 @@ struct WallpaperOptionsPanel<Content: View>: View {
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .pageGuideTarget(.optionsPanel)
             .offset(x: origin?.x ?? 0, y: origin?.y ?? 0)
             .padding(origin == nil ? inset : 0)
             .frame(width: proxy.size.width, height: proxy.size.height,

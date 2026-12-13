@@ -131,7 +131,7 @@ final class PageGuideSession {
 }
 
 enum PageGuideTarget: Hashable {
-    case navigation, page, status, playback, overlayCanvas, overlayAdd, settingsSidebar, display, shelfHandle, libraryTools, aerials, steamMenu, detailLayers, detailActions, detailShared, automationModes, automationFooter
+    case navigation, page, status, playback, optionsPanel, overlayCanvas, overlayTools, overlayAdd, settingsSearch, display, shelfHandle, libraryTools, libraryFilters, steamMenu, workshopDownloads, detailLayers, detailActions, detailShared, automationModes, automationRevert
     case settingsItem(SettingsNavigation)
 }
 
@@ -173,7 +173,7 @@ enum PageGuideContext: CaseIterable {
         #if MAS_BUILD
         []
         #else
-        [.init(.aerials, "Apple Aerials", "Choose Aerials to connect the local aerial folder. Download videos first in macOS System Settings › Wallpaper if the list is empty.")]
+        [.init(.libraryFilters, "Apple Aerials", "Open Filters and turn off every source except Aerials to connect the local aerial folder. Download videos first in macOS System Settings › Wallpaper if the list is empty.")]
         #endif
     }
 
@@ -182,14 +182,14 @@ enum PageGuideContext: CaseIterable {
         []
         #else
         [
-            .init(.page, "Browse before connecting", "Use search, filters, sort and time range to find wallpapers. Click a result for details. A Steam Web API key is optional; its settings explain the extra information it enables.", settingsAnchor: .workshopSetup),
-            .init(.steamMenu, "Connect or import locally", "Use the Steam menu to connect your account, sync subscriptions or add a link. Downloads need SteamCMD and ownership of Wallpaper Engine. Import a Local Folder works without signing in."),
+            .init(.page, "Browse before connecting", "Search the Workshop, open Filters to narrow by type, maturity, resolution or genre, and pick an order from the sort menu; Most Popular has its own time ranges. The heart button shows only wallpapers you liked. A Steam Web API key is optional; its settings explain the extra information it enables.", settingsAnchor: .workshopSetup),
+            .init(.steamMenu, "Connect or import locally", "The Steam menu at the top right signs in under Steam Account, syncs subscribed wallpapers and adds items from a Workshop URL or ID. Downloads need SteamCMD and ownership of Wallpaper Engine. Import a Local Folder works without signing in."),
             .init(.steamMenu, "Install the download component", "Open Settings › Workshop › Steam connection and choose Set up SteamCMD. Loomscreen shows the download size and location before installing. Already installed it? Use Locate automatically or Choose SteamCMD.", settingsAnchor: .workshopConnection),
             .init(.steamMenu, "Authorize your Steam library", "In Steam connection, choose or authorize your Steam library folder. This grants Loomscreen access to local Workshop files; it does not sign you in. Follow the folder picker's instructions, then check the library status.", settingsAnchor: .workshopConnection),
             .init(.steamMenu, "Sign in and confirm Steam Guard", "Use the Steam account that owns Wallpaper Engine. Enter its account name and password, then approve Steam Guard on your phone or enter the requested email or authenticator code. Signing into the Steam app alone does not connect Loomscreen.", settingsAnchor: .workshopConnection),
             .init(.steamMenu, "API key is optional", "You can continue without a Steam Web API key. To add one, open Get a key in Workshop settings, sign in on Steam's official website, then paste your own key back here and wait for validation before saving. A key adds metadata and faster search; it does not replace SteamCMD sign-in.", settingsAnchor: .workshopSetup),
             .init(.steamMenu, "Prepare scene resources", "Before using scene wallpapers, set up shared Wallpaper Engine assets in Settings › Workshop › Scene resources. Download them with your connected Steam account or choose an existing assets folder. Missing assets can leave textures and effects absent even when a scene plays. Video wallpapers do not need these assets.", settingsAnchor: .workshopAssets),
-            .init(.page, "Download and apply", "The detail panel lets you download and choose a display. Watch the download status and any setup or compatibility message; downloaded items appear in Wallpaper Library."),
+            .init(.workshopDownloads, "Download and apply", "Click a result to open its details, then download it and choose a display; watch for setup or compatibility messages there. The arrow button beside the Steam menu lists downloads in progress and any that failed. Downloaded items appear in Wallpaper Library."),
         ]
         #endif
     }
@@ -204,9 +204,34 @@ enum PageGuideContext: CaseIterable {
 
     private static var playbackStep: PageGuideStep {
         #if LITE_BUILD
-        .init(.playback, "Audio, scaling and frame rate", "Hover over the preview for audio, scaling and frame-rate controls. Frame rate caps rendering, not playback speed. For web wallpapers, Interaction sends desktop clicks to the page; turn it off to use desktop icons. Controls vary by wallpaper type.")
+        .init(.playback, "Audio, scaling and frame rate", "The bar at the bottom of the preview sets scaling, audio and frame rate; its controls vary by wallpaper type. Frame Rate caps rendering, not playback speed. For web wallpapers, Interaction sends desktop clicks to the page; turn it off to use desktop icons.")
         #else
-        .init(.playback, "Audio, scaling and frame rate", "Hover over the preview for audio, scaling and frame-rate controls. Frame rate caps rendering, not playback speed. For web wallpapers, Interaction sends desktop clicks to the page; turn it off to use desktop icons. Scene buttons receive clicks only in their own areas. Controls vary by wallpaper type.")
+        .init(.playback, "Audio, scaling and frame rate", "The bar at the bottom of the preview sets scaling, audio and frame rate; its controls vary by wallpaper type. Frame Rate caps rendering, not playback speed. For web wallpapers, Interaction sends desktop clicks to the page; turn it off to use desktop icons. Scene buttons receive clicks only in their own areas.")
+        #endif
+    }
+
+    private static var navigationStep: PageGuideStep {
+        #if LITE_BUILD
+        .init(.navigation, "Find your way around", "Overview shows your displays. Wallpaper Library holds your sources; turn on Bookmarks under Filters to see the ones you marked. Schemes holds saved display setups. The gear button at the top right opens Settings.")
+        #else
+        .init(.navigation, "Find your way around", "Overview shows your displays. Wallpaper Library holds your sources; turn on Bookmarks under Filters to see the ones you marked. Schemes holds saved display setups, and Workshop finds new wallpapers. The gear button at the top right opens Settings.")
+        #endif
+    }
+
+    private static var systemWallpaperSteps: [PageGuideStep] {
+        #if MAS_BUILD
+        []
+        #else
+        guard #available(macOS 26.0, *) else { return [] }
+        return [.init(.settingsItem(.systemWallpaper), "System Wallpaper", "System Wallpaper lets the macOS desktop and lock screen follow Loomscreen; its status card explains how to turn this on in System Settings › Wallpaper. Video playback chooses whether copies play always or only on the lock screen. App effects, overlays and playback controls do not apply there.")]
+        #endif
+    }
+
+    private static var workshopSettingsSteps: [PageGuideStep] {
+        #if LITE_BUILD
+        []
+        #else
+        [.init(.settingsItem(.workshopSetup), "Workshop", "Workshop holds the Steam connection, scene resources, the optional Steam Web API key and browsing defaults. Diagnostics and Privacy & terms start folded; a search that lands there or a failed check opens them.")]
         #endif
     }
 
@@ -220,25 +245,25 @@ enum PageGuideContext: CaseIterable {
 
     private static var overlaysSettingsStep: PageGuideStep {
         #if MAS_BUILD
-        .init(.settingsItem(.overlays), "Overlays", "Overlays changes shared widget appearance. Arrange individual widgets in each display's overlay editor.")
+        .init(.settingsItem(.overlays), "Overlays", "Overlays changes shared widget appearance. Arrange individual widgets on each display's Overlays page.")
         #else
-        .init(.settingsItem(.overlays), "Overlays", "Overlays changes shared widget appearance and units. Arrange individual widgets in each display's overlay editor.")
+        .init(.settingsItem(.overlays), "Overlays", "Overlays changes shared widget appearance and units. Arrange individual widgets on each display's Overlays page.")
         #endif
     }
 
     private static var overlayLayerStep: PageGuideStep {
         #if MAS_BUILD
-        .init(.detailLayers, "Your overlay layer", "Overlays add independent clocks, weather and widgets above the wallpaper. Switch back with the wallpaper button; the display tabs choose which screen you are editing.")
+        .init(.detailLayers, "Your overlay layer", "Overlays adds independent clocks, weather and widgets above the wallpaper. Choose Wallpaper in the same control to switch back; the display menu at the top left picks which screen you are editing.")
         #else
-        .init(.detailLayers, "Your overlay layer", "Overlays add independent clocks, weather, music and widgets above the wallpaper. Switch back with the wallpaper button; the display tabs choose which screen you are editing.")
+        .init(.detailLayers, "Your overlay layer", "Overlays adds independent clocks, weather, music and widgets above the wallpaper. Choose Wallpaper in the same control to switch back; the display menu at the top left picks which screen you are editing.")
         #endif
     }
 
     private static var overlayPreviewStep: PageGuideStep {
         #if MAS_BUILD
-        .init(.overlayCanvas, "Preview and desktop", "The preview selector can show sample data. Check the actual desktop for live values. Weather needs a location in Settings › Integrations.")
+        .init(.overlayTools, "Preview and desktop", "The preview menu at the top right can show sample data. Check the actual desktop for live values. Weather needs a location in Settings › Integrations.")
         #else
-        .init(.overlayCanvas, "Preview and desktop", "The preview selector can show sample data. Check the actual desktop for live values. Weather needs a location in Settings › Integrations; music needs a supported player.")
+        .init(.overlayTools, "Preview and desktop", "The preview menu at the top right can show sample data. Check the actual desktop for live values. Weather needs a location in Settings › Integrations; music needs a supported player.")
         #endif
     }
 
@@ -247,56 +272,61 @@ enum PageGuideContext: CaseIterable {
         case .overview:
             [
                 .init(.page, "Welcome to Loomscreen", "Thanks for downloading Loomscreen! Loomscreen is a menu bar app. Closing this window keeps wallpapers running. Click its menu bar icon and choose Manage to return. Show in Dock in General settings also makes the app available in the Dock and Command-Tab."),
-                .init(.navigation, "Find your way around", "Overview shows your displays. Wallpaper Library holds your sources; its Bookmarks filter shows the ones you marked. Schemes holds saved display setups. Settings contains app-wide preferences."),
-                .init(.display, "Choose a display", "Click a display to open its configuration and overlay layers. Drop a file onto a display to apply it only there. Point at a display to pause or resume it; while a playlist runs, Previous and Next also appear there and in the menu bar. Its context menu renames or reloads the display, applies its wallpaper to all displays, or clears it.", footnote: Self.importHint),
-                .init(.shelfHandle, "Open the wallpaper shelf", "Click Wallpaper Library at the bottom, or scroll upward, to reveal the shelf. Continue upward for the full library. You can also use the top navigation."),
+                Self.navigationStep,
+                .init(.display, "Choose a display", "Click a display to open its Wallpaper and Overlays pages. Drop a file onto a display to apply it only there. Point at a display to pause or resume it; while a playlist runs, Previous and Next also appear there and in the menu bar. Its context menu reloads or renames the display, applies its wallpaper to other displays, or clears it.", footnote: Self.importHint),
+                .init(.shelfHandle, "Open the wallpaper shelf", "Click Wallpaper Library at the bottom, or scroll upward, to reveal the shelf. Continue upward for the full library. The shelf shows covers only; search, Filters and sorting are in the full library."),
                 .init(.status, "Understand playback", "The status capsule describes system load. If a wallpaper stops, check its display status and Settings › Performance for automatic pause rules. Closing this window keeps wallpapers running; the menu bar opens it again."),
             ]
         case .library:
             [
-                .init(.libraryTools, "Import, filter and sort", "Add to Library imports files without changing a display. Filter by source, search by name or tag, and choose a sort order. Local files stay in their original location; keep them available."),
-                .init(.page, "Apply a wallpaper", "Click a wallpaper for details and choose a display, or drag it onto a display. Bookmark marks it for the Bookmarks filter; a scheme saves the display's settings and overlays too. Source files stay in their original location."),
+                .init(.libraryTools, "Import, filter and sort", "The plus button at the top right adds files to the library without changing a display. Use search, open Filters to narrow by source, bookmarks or recent use, and pick a sort order from the menu beside the plus button. Local files stay in their original location; keep them available."),
+                .init(.page, "Apply a wallpaper", "Click a wallpaper for details and choose a display, or drag it onto one of the displays that appear in the middle of the window. Bookmark marks it for the Bookmarks filter; a scheme saves the display's settings and overlays too. Source files stay in their original location."),
             ] + Self.aerialsSteps
         case .saved:
             [
-                .init(.page, "Display setups you saved", "A scheme recalls one display's wallpaper, playback settings and overlays. Choose a display on a scheme's card to apply it there. Bookmarked wallpapers are in Wallpaper Library under the Bookmarks filter."),
+                .init(.page, "Display setups you saved", "A scheme recalls one display's wallpaper, playback settings and overlays. Click a scheme for details and choose a display at the bottom, or drag its card onto a display. Bookmarked wallpapers are in Wallpaper Library when you turn on Bookmarks under Filters."),
                 .init(.navigation, "Return to your displays", "Return to Overview to adjust the result. Use the display's Scheme button to save its current configuration for later."),
             ]
         case .workshop:
             Self.workshopSteps
         case .settings:
             [
-                .init(.settingsSidebar, "Search for a setting", "The sidebar groups settings by task. Search finds both pages and individual settings; the information buttons explain their scope and effects."),
+                .init(.settingsSearch, "Search for a setting", "Search Settings at the top finds both pages and individual settings and lists them in the sidebar. Without a search, the sidebar groups pages by task. The information buttons explain each setting's scope and effects."),
                 .init(.settingsItem(.general), "Startup and transitions", "General controls language, login startup, the Dock, and the wallpaper transition and opening animation."),
-                .init(.settingsItem(.displayDefaults), "Defaults for new wallpapers", "Display Defaults seed a display's first wallpaper. Adjust an existing wallpaper in that display's configuration layer."),
+                .init(.settingsItem(.displayDefaults), "Defaults for new wallpapers", "Display Defaults seed a display's first wallpaper. Adjust a wallpaper that is already set in Wallpaper Properties on that display's page."),
                 Self.performanceStep,
                 Self.integrationsStep,
                 .init(.settingsItem(.shortcuts), "Shortcuts", "Shortcuts configures keyboard actions for playback, wallpapers and the app window."),
                 Self.overlaysSettingsStep,
+            ] + Self.systemWallpaperSteps + Self.workshopSettingsSteps + [
                 .init(.settingsItem(.backupRestore), "Backup & Restore", "Backup & Restore saves settings without wallpaper files. Review the confirmation before importing a backup."),
                 .init(.settingsItem(.advanced), "Advanced", "Advanced provides diagnostics and reset. Review each confirmation before resetting settings or deleting content."),
                 .init(.settingsItem(.about), "About", "About shows the app version, support links and Welcome Tour. You can replay this tour here anytime."),
             ]
         case .configuration:
             [
-                .init(.detailLayers, "Configuration and overlay layers", "The wallpaper button opens this display's configuration layer. The stacked-layers button opens its overlay editor. Display tabs switch the target; the back arrow returns to Overview."),
+                .init(.detailLayers, "Wallpaper and Overlays", "Wallpaper and Overlays at the top switch between this display's wallpaper and the widgets above it. The display menu beside the back arrow picks another screen; the back arrow returns to Overview."),
                 Self.playbackStep,
-                .init(.detailActions, "Change, reload or clear", "Change Wallpaper selects another source. Reload restarts this display's content. Clear removes its wallpaper configuration without deleting the source file."),
-                .init(.detailShared, "Save, automate or share", "Wallpaper Automation switches this display by playlist, daily schedule or library shuffle. Bookmark marks the wallpaper; Scheme saves the display setup without copying source files. Apply to All Displays affects every connected display—check the target first."),
+                .init(.playback, "Reload or clear", "Reload at the right end of the bar restarts this display's content. Clear removes its wallpaper configuration after you confirm; the source file stays where it is."),
+                .init(.optionsPanel, "Wallpaper Properties", "Wallpaper Properties floats at the top right of the preview with this wallpaper's own options. The minus button folds it into a small button; the arrows widen it to half the preview. Reset Current Display, shown once you change something, restores the defaults and keeps the wallpaper."),
+                .init(.detailActions, "Change the wallpaper", "Change Wallpaper opens a menu: Choose from Library opens Wallpaper Library with this display as the target, or import a file or enter a web address instead. Only this display changes."),
+                .init(.detailShared, "Save, automate or share", "Wallpaper Automation switches this display by list, schedule or library shuffle. Bookmark marks the wallpaper; Scheme saves the display setup without copying source files. Apply to All Displays affects every connected display—check the target first."),
             ]
         case .overlays:
             [
                 Self.overlayLayerStep,
-                .init(.overlayAdd, "Add a widget", "Choose an item in Add Widget below. Click to add it, or drag it onto the canvas; select it to edit its appearance."),
+                .init(.overlayAdd, "Add a widget", "Add Overlay at the bottom opens the widget library; you can also pull the handle up. Pick a type on the left, then click a size to add it or drag it onto the canvas."),
+                .init(.overlayCanvas, "Edit a widget", "Click a widget on the canvas to open its settings in a panel beside it; drag the panel by its title to move it, and click the red cross on the widget to remove it. Drag to move a widget, and hold Command while dragging to place it without snapping."),
+                .init(.overlayTools, "Layers, visibility and effects", "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears them. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer switches the particle effect on or off; open it for its options."),
                 Self.overlayPreviewStep,
-                .init(.detailShared, "Copy or remove overlays", "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. Remove affects the selected overlay; Remove All affects this display's overlay objects. These controls are separate from Clear Wallpaper."),
+                .init(.detailShared, "Copy or remove overlays", "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's overlays. Neither touches the wallpaper."),
             ]
         case .automation:
             [
-                .init(.automationModes, "Choose an automation mode", "Playlist plays the wallpapers you add in order or shuffled, by hand or on a timer. Daily Schedule assigns wallpapers to hours of the day. Library Shuffle picks a random wallpaper from your whole library at each interval. Single Wallpaper keeps the current wallpaper and never switches."),
-                .init(.page, "Edit each mode", "In Playlist, drag records or rows to reorder them and use Preview on This Display to try one; Auto-Advance, Loop and Shuffle set how it moves on. In Daily Schedule, select a slot to choose its wallpaper and hours, drag the ends of its arc, or double-click an empty hour to add a slot. Unscheduled Hours covers the rest of the day. In Library Shuffle, click the deck to draw the next wallpaper; excluded wallpapers are never drawn."),
-                .init(.page, "Skipped wallpapers", "A wallpaper that fails to load is retried once, then marked Skipped. Choose Enable Again to include it again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed."),
-                .init(.automationFooter, "Save to apply", "Changes here stay a draft until you save. The Save button switches this display to the selected mode; Cancel discards the draft and restores the wallpaper shown before any preview."),
+                .init(.automationModes, "Choose an automation mode", "Single keeps the current wallpaper and never switches; the three modes to its right switch automatically. List plays the wallpapers you add in order or shuffled, by hand or on a timer. Schedule assigns wallpapers to hours of the day. Shuffle picks a random wallpaper from your whole library at each interval."),
+                .init(.page, "Edit each mode", "In List, drag records to reorder them, click the + card to add more, and choose Preview on This Display from a record's menu to try one; the bar at the bottom sets the interval, Align to Clock, Auto-Advance, Loop and Shuffle. In Schedule, select a slot to choose its wallpaper and hours, drag the ends of its arc, or double-click an empty hour to add a slot; Unscheduled Hours covers the rest of the day. In Shuffle, click the deck to draw the next wallpaper; excluded wallpapers are never drawn."),
+                .init(.page, "Skipped wallpapers", "A wallpaper that fails to load is retried once, then marked Skipped. In List, click its Skipped badge to include it again; in Shuffle, choose Excluded and Skipped in the bottom bar, then Enable Again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed."),
+                .init(.automationRevert, "Changes apply right away", "Each change here applies to this display as you make it; there is no Save button. Revert at the top right puts back the automation you had when you opened this page. After you leave, Undo reverses the whole visit in one step."),
             ]
         }
     }
