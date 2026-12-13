@@ -23,6 +23,8 @@ struct EditDeskRoot: View {
     private var backgroundRaw = EditDeskPreferences.backgroundDefault.rawValue
     @AppStorage(LibraryTileSize.preferencesKey, store: .appScoped())
     private var libraryTileSizeRaw = LibraryTileSize.defaultSize.rawValue
+    @AppStorage(EditDeskPreferences.settingIconStyle, store: .appScoped())
+    private var settingIconStyleRaw = EditDeskPreferences.settingIconStyleDefault.rawValue
     #if !LITE_BUILD
     @Environment(WorkshopServices.self) private var workshopServices
     @Environment(SteamCMDDoctorService.self) private var steamDoctor
@@ -60,6 +62,10 @@ struct EditDeskRoot: View {
             .modifier(UndoCommands(undo: undo, toasts: toasts))
             .onPreferenceChange(InfoOverlayPresentedKey.self) { undo?.commandsSuppressed = $0 }
             .environment(\.libraryTileSize, LibraryTileSize(rawValue: libraryTileSizeRaw) ?? .defaultSize)
+            .environment(
+                \.settingRowIconStyle,
+                SettingRowIconStyle(rawValue: settingIconStyleRaw) ?? EditDeskPreferences.settingIconStyleDefault
+            )
             .providesGalleryCardPreferences()
             .background { EditDeskBackdrop(frosted: background == .frosted) }
             .frame(minWidth: StageGeometry.minimumWindow.width, minHeight: StageGeometry.minimumWindow.height)

@@ -1,4 +1,5 @@
 import Foundation
+import LiveWallpaperCore
 
 enum EditDeskPreferences {
     static let shelfStyle = "loomscreen.editDesk.shelfStyle"
@@ -7,6 +8,7 @@ enum EditDeskPreferences {
     static let launchPage = "loomscreen.editDesk.launchPage"
     static let homeRipples = "loomscreen.editDesk.homeRipples"
     static let libraryOrder = "loomscreen.editDesk.libraryOrder"
+    static let settingIconStyle = "loomscreen.editDesk.settingIconStyle"
 
     static let shelfStyleDefault: ShelfStyle = .facingIn
     static let backgroundDefault: EditDeskBackground = .opaque
@@ -14,6 +16,7 @@ enum EditDeskPreferences {
     static let launchPageDefault: LaunchPage = .home
     static let homeRipplesDefault = true
     static let libraryOrderDefault: SavedLibraryModel.Sort = .recentlyUsed
+    static let settingIconStyleDefault: SettingRowIconStyle = .color
 
     static var hoverAutoplayPreviewEnabled: Bool {
         UserDefaults.appScoped().object(forKey: hoverAutoplayPreview) as? Bool ?? hoverAutoplayPreviewDefault

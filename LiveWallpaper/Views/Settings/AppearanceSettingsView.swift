@@ -4,6 +4,8 @@ import SwiftUI
 struct AppearanceSettingsView: View {
     @AppStorage(AppAppearance.defaultsKey, store: .appScoped()) private var appearanceRawValue = AppAppearance.system.rawValue
     @AppStorage(LibraryTileSize.preferencesKey, store: .appScoped()) private var libraryTileSizeRaw = LibraryTileSize.defaultSize.rawValue
+    @AppStorage(EditDeskPreferences.settingIconStyle, store: .appScoped())
+    private var settingIconStyleRaw = EditDeskPreferences.settingIconStyleDefault.rawValue
 
     var body: some View {
         Form {
@@ -15,6 +17,21 @@ struct AppearanceSettingsView: View {
                     info: "Desktop controls and media previews always use dark appearance."
                 ) {
                     appearancePicker
+                }
+
+                SettingRow(icon: "square.grid.2x2.fill", iconColor: .indigo, title: "Setting icons") {
+                    GlassSegmentedPicker(
+                        selection: Binding(
+                            get: { SettingRowIconStyle(rawValue: settingIconStyleRaw) ?? EditDeskPreferences.settingIconStyleDefault },
+                            set: { settingIconStyleRaw = $0.rawValue }
+                        ),
+                        values: SettingRowIconStyle.allCases,
+                        shell: .flat,
+                        title: { Self.settingIconStyleTitle($0) }
+                    )
+                    .frame(width: DesignTokens.Settings.segmentedPickerWidth)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(Text("Setting icons"))
                 }
 
                 MainWindowBackgroundRow()
@@ -58,6 +75,14 @@ struct AppearanceSettingsView: View {
         case .system: "System"
         case .light: "Light"
         case .dark: "Dark"
+        }
+    }
+
+    private static func settingIconStyleTitle(_ style: SettingRowIconStyle) -> LocalizedStringKey {
+        switch style {
+        case .color: "Color"
+        case .monochrome: "Monochrome"
+        case .hidden: "Hidden"
         }
     }
 

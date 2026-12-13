@@ -19,6 +19,16 @@ public enum SettingRowIconTint {
     }
 }
 
+public enum SettingRowIconStyle: String, CaseIterable, Sendable {
+    case color
+    case monochrome
+    case hidden
+}
+
+public extension EnvironmentValues {
+    @Entry var settingRowIconStyle: SettingRowIconStyle = .color
+}
+
 /// Subtitles carry current state; static explanations go in `info`.
 public struct SettingRow<Content: View>: View {
     let icon: String
@@ -35,6 +45,7 @@ public struct SettingRow<Content: View>: View {
     let subtitleIsValue: Bool
     /// Full text of a truncated value subtitle, for hover.
     let subtitleHelp: String?
+    @Environment(\.settingRowIconStyle) private var iconStyle
 
     public init(
         icon: String,
@@ -126,15 +137,26 @@ public struct SettingRow<Content: View>: View {
 
     public var body: some View {
         HStack(alignment: .center, spacing: DesignTokens.Spacing.sm) {
-            ZStack {
-                RoundedRectangle(cornerRadius: DesignTokens.Corner.sm, style: .continuous)
-                    .fill(iconColor.opacity(0.15))
-                    .frame(width: 24, height: 24)
+            switch iconStyle {
+            case .color:
+                ZStack {
+                    RoundedRectangle(cornerRadius: DesignTokens.Corner.sm, style: .continuous)
+                        .fill(iconColor.opacity(0.15))
+                        .frame(width: 24, height: 24)
+                    Image(systemName: icon)
+                        .font(DesignTokens.Typography.subheadline.weight(.medium))
+                        .foregroundStyle(iconColor)
+                }
+                .accessibilityHidden(true)
+            case .monochrome:
                 Image(systemName: icon)
                     .font(DesignTokens.Typography.subheadline.weight(.medium))
-                    .foregroundStyle(iconColor)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24)
+                    .accessibilityHidden(true)
+            case .hidden:
+                EmptyView()
             }
-            .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: DesignTokens.Spacing.xs) {

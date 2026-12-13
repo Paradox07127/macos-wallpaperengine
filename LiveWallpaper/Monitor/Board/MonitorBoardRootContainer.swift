@@ -14,6 +14,8 @@ struct MonitorBoardRootContainer: View {
     var forcesOpaquePanels: Bool = false
 
     private let overlayContent: AnyView
+    @AppStorage(EditDeskPreferences.settingIconStyle, store: .appScoped())
+    private var settingIconStyleRaw = EditDeskPreferences.settingIconStyleDefault.rawValue
 
     init(
         model: InteractionModel,
@@ -40,6 +42,10 @@ struct MonitorBoardRootContainer: View {
     var body: some View {
         scaled.appLanguageScoped(defaults: .appScoped())
             .environment(\.monitorForcesOpaquePanels, forcesOpaquePanels)
+            .environment(
+                \.settingRowIconStyle,
+                SettingRowIconStyle(rawValue: settingIconStyleRaw) ?? EditDeskPreferences.settingIconStyleDefault
+            )
     }
 
     @ViewBuilder
