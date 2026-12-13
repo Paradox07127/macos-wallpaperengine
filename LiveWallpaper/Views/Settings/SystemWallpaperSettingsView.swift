@@ -74,7 +74,6 @@ struct SystemWallpaperSettingsView: View {
 
             #if !LITE_BUILD
             liveScenes
-            videoCopies
             #endif
 
             Section {
@@ -84,8 +83,11 @@ struct SystemWallpaperSettingsView: View {
                     title: "Storage used",
                     valueSubtitle: usedSpace
                 ) {
-                    Button("Manage") { showingCopies = true }
-                        .fixedSize()
+                    HStack(spacing: DesignTokens.Spacing.sm) {
+                        SettingsPageLink(.storageOverview)
+                        Button("Manage") { showingCopies = true }
+                            .fixedSize()
+                    }
                 }
                 SettingRow(
                     icon: "trash",
@@ -107,8 +109,6 @@ struct SystemWallpaperSettingsView: View {
                 }
             } header: {
                 SettingsSearchSectionHeader("Storage", anchor: .systemWallpaperStorage)
-            } footer: {
-                SettingsPageLink(.storageOverview)
             }
 
             SystemWallpaperMaintenanceSection(service: service, showingRegistrations: $showingRegistrations)
@@ -211,13 +211,6 @@ struct SystemWallpaperSettingsView: View {
                 .toggleStyle(.switch)
                 .accessibilityLabel(Text("Hide the wallpaper's clock and calendar on the lock screen"))
             }
-        } header: {
-            SettingsSearchSectionHeader("Live scenes", anchor: .systemWallpaperLiveScenes)
-        }
-    }
-
-    private var videoCopies: some View {
-        Section {
             SettingRow(
                 icon: "repeat",
                 iconColor: .blue,
@@ -233,7 +226,7 @@ struct SystemWallpaperSettingsView: View {
                 .fixedSize()
             }
         } header: {
-            SettingsSearchSectionHeader("Video copies", anchor: .systemWallpaperVideoCopies)
+            SettingsSearchSectionHeader("Live scenes", anchor: .systemWallpaperLiveScenes)
         }
     }
     #endif

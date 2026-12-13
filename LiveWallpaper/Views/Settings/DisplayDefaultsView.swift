@@ -60,15 +60,16 @@ struct DisplayDefaultsView: View {
                 }
                 .padding(.vertical, DesignTokens.Spacing.xs)
             } header: {
-                SettingsSearchSectionHeader("Displays", anchor: .displayDefaultsArrangement)
-            } footer: {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    Text("The defaults below apply when a display gets its first wallpaper. A display that already has one keeps its own settings; when they differ from these defaults, its playback controls show Reset playback (↺).")
-                        .font(DesignTokens.Typography.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    SettingsSearchSectionHeader("Displays", anchor: .displayDefaultsArrangement)
+                        .fixedSize()
                     DisplayPageLinks(screens: screenManager.screens, section: .wallpaper)
                 }
+            } footer: {
+                Text("The defaults below apply when a display gets its first wallpaper. A display that already has one keeps its own settings; when they differ from these defaults, its playback controls show Reset playback (↺).")
+                    .font(DesignTokens.Typography.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

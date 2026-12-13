@@ -51,6 +51,24 @@ extension GeneralSettingsView {
                     .fixedSize()
                     .accessibilityLabel(Text("Edit application exceptions"))
             }
+
+            SettingRow(
+                icon: "memorychip",
+                iconColor: .pink,
+                title: "Video preload (RAM)",
+                info: "Uses memory per display to reduce disk reads. When off, videos stream from disk."
+            ) {
+                Toggle("", isOn: Binding(
+                    get: { videoCacheBudgetMB > 0 },
+                    set: { isOn in
+                        videoCacheBudgetMB = isOn ? Double(GlobalSettings.defaultVideoCacheBytes / (1024 * 1024)) : 0
+                        updateGlobalSettings()
+                    }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .accessibilityLabel(Text("Video preload (RAM)"))
+            }
         } header: {
             SettingsSearchSectionHeader("Performance & Battery", anchor: .performancePause)
         }
@@ -112,28 +130,6 @@ extension GeneralSettingsView {
             SettingsSearchSectionHeader("Rendering", anchor: .performanceRendering)
         }
         #endif
-
-        Section {
-            SettingRow(
-                icon: "memorychip",
-                iconColor: .pink,
-                title: "Video preload (RAM)",
-                info: "Uses memory per display to reduce disk reads. When off, videos stream from disk."
-            ) {
-                Toggle("", isOn: Binding(
-                    get: { videoCacheBudgetMB > 0 },
-                    set: { isOn in
-                        videoCacheBudgetMB = isOn ? Double(GlobalSettings.defaultVideoCacheBytes / (1024 * 1024)) : 0
-                        updateGlobalSettings()
-                    }
-                ))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .accessibilityLabel(Text("Video preload (RAM)"))
-            }
-        } header: {
-            SettingsSearchSectionHeader("Memory", anchor: .performanceMemory)
-        }
     }
 
     private var appExceptionsSubtitle: LocalizedStringKey {

@@ -22,6 +22,21 @@ struct SettingsSearchFocusTests {
         }
     }
 
+    @Test(
+        "A row moved into a neighboring section is found there and scrolled to",
+        arguments: [
+            (SettingsNavigation.performancePower, "Video preload (RAM)", SettingsSearchAnchor.performancePause),
+            (.overlays, "Temperature", .overlaysAppearance),
+            (.systemWallpaper, "Loop length", .systemWallpaperLiveScenes),
+        ]
+    )
+    func movedRowLandsInItsNewSection(page: SettingsNavigation, row: String, section: SettingsSearchAnchor) throws {
+        let focus = try Self.focus(page, row)
+        #expect(focus?.anchor == section)
+        #expect(focus?.rows == [row])
+        #expect(focus?.scrollRow == row)
+    }
+
     @Test("A name several sections share marks each of them and scrolls to the section, not to one of the rows")
     func sharedNameScrollsToTheSection() throws {
         let focus = try Self.focus(.displayDefaults, "Volume")

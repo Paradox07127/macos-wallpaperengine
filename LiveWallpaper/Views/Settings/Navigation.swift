@@ -14,16 +14,13 @@ enum SettingsSearchAnchor: String, Hashable, Identifiable, Sendable {
     case displayDefaultsScene
     case systemWallpaperPlayback
     case systemWallpaperLiveScenes
-    case systemWallpaperVideoCopies
     case systemWallpaperStorage
     case systemWallpaperMaintenance
     case integrationsAudio
     case integrationsWeather
     case overlaysAppearance
-    case overlaysUnits
     case performancePause
     case performanceRendering
-    case performanceMemory
     case shortcutsMaster
     case shortcutsGlobal
     case storageDashboard
@@ -513,11 +510,12 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     anchor: .performancePause,
                     rows: [
                         "Pause when covered by windows", "Pause in Low Power Mode", "Pause on battery",
-                        "Application Pause Rules",
+                        "Application Pause Rules", "Video preload (RAM)",
                     ],
                     keywords: [
                         "pause", "full-screen", "fullscreen", "battery", "low power",
                         "cover", "occlusion", "application", "window", "visible", "per display", "rules", "exceptions",
+                        "memory", "ram", "video preload", "preload", "cache",
                     ]
                 ),
             ]
@@ -531,35 +529,23 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     )
                 )
             }
-            targets.append(
-                SettingsNavigationSearchTarget(
-                    label: "Memory",
-                    anchor: .performanceMemory,
-                    rows: ["Video preload (RAM)"],
-                    keywords: ["memory", "ram", "video preload", "preload", "cache"]
-                )
-            )
             return targets
         case .overlays:
-            let widgets = SettingsNavigationSearchTarget(
-                label: "Widgets",
-                anchor: .overlaysAppearance,
-                rows: ["Widget tint", "Widget opacity", "Liquid Glass"],
-                keywords: ["widget", "tint", "opacity", "liquid glass", "panel", "appearance"]
-            )
             #if MAS_BUILD
-            return [widgets]
+            let unitRows: [String] = []
+            let unitKeywords: [String] = []
             #else
+            let unitRows = ["Temperature"]
+            let unitKeywords = ["temperature", "celsius", "fahrenheit", "unit"]
+            #endif
             return [
-                widgets,
                 SettingsNavigationSearchTarget(
-                    label: "Units",
-                    anchor: .overlaysUnits,
-                    rows: ["Temperature"],
-                    keywords: ["temperature", "celsius", "fahrenheit", "unit"]
+                    label: "Widgets",
+                    anchor: .overlaysAppearance,
+                    rows: ["Widget tint", "Widget opacity", "Liquid Glass"] + unitRows,
+                    keywords: ["widget", "tint", "opacity", "liquid glass", "panel", "appearance"] + unitKeywords
                 ),
             ]
-            #endif
         case .shortcuts:
             return [
                 SettingsNavigationSearchTarget(
@@ -696,15 +682,9 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                         anchor: .systemWallpaperLiveScenes,
                         rows: [
                             "Scene playback", "Resolution limit", "Frame Rate",
-                            "Hide the wallpaper's clock and calendar on the lock screen",
+                            "Hide the wallpaper's clock and calendar on the lock screen", "Loop length",
                         ],
-                        keywords: ["resolution", "fps", "lock screen clock"]
-                    ),
-                    SettingsNavigationSearchTarget(
-                        label: "Video copies",
-                        anchor: .systemWallpaperVideoCopies,
-                        rows: ["Loop length"],
-                        keywords: ["recording", "duration"]
+                        keywords: ["resolution", "fps", "lock screen clock", "video copies", "recording", "duration"]
                     ),
                 ]
             }

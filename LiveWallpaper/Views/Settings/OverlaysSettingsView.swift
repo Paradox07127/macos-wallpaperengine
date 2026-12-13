@@ -23,21 +23,16 @@ struct OverlaysSettingsView: View {
                 widgetTintRow
                 widgetOpacityRow
                 widgetGlassRow
-            } header: {
-                SettingsSearchSectionHeader("Widgets", anchor: .overlaysAppearance)
-            } footer: {
-                DisplayPageLinks(screens: screenManager.screens, section: .overlay)
-            }
-
-            #if !MAS_BUILD
-            Section {
+                #if !MAS_BUILD
                 temperatureUnitRow
+                #endif
             } header: {
-                SettingsSearchSectionHeader("Units", anchor: .overlaysUnits)
-            } footer: {
-                SettingsPageLink(.weatherLocation)
+                HStack {
+                    SettingsSearchSectionHeader("Widgets", anchor: .overlaysAppearance)
+                        .fixedSize()
+                    DisplayPageLinks(screens: screenManager.screens, section: .overlay)
+                }
             }
-            #endif
         }
         .settingsFormChrome()
     }
@@ -108,20 +103,23 @@ struct OverlaysSettingsView: View {
             iconColor: .orange,
             title: "Temperature"
         ) {
-            GlassSegmentedPicker(
-                selection: Binding(
-                    get: { temperatureFahrenheit },
-                    set: { temperatureFahrenheit = $0 }
-                ),
-                values: [false, true],
-                shell: .flat
-            ) { fahrenheit, isSelected in
-                Text(verbatim: fahrenheit ? "°F" : "°C")
-                    .font(isSelected ? DesignTokens.Typography.bodyEmphasized : DesignTokens.Typography.body)
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                SettingsPageLink(.weatherLocation)
+                GlassSegmentedPicker(
+                    selection: Binding(
+                        get: { temperatureFahrenheit },
+                        set: { temperatureFahrenheit = $0 }
+                    ),
+                    values: [false, true],
+                    shell: .flat
+                ) { fahrenheit, isSelected in
+                    Text(verbatim: fahrenheit ? "°F" : "°C")
+                        .font(isSelected ? DesignTokens.Typography.bodyEmphasized : DesignTokens.Typography.body)
+                }
+                .frame(width: DesignTokens.Settings.segmentedPickerWidth)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text("Temperature unit"))
             }
-            .frame(width: DesignTokens.Settings.segmentedPickerWidth)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text("Temperature unit"))
         }
     }
     #endif

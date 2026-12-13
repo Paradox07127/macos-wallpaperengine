@@ -155,14 +155,9 @@ struct WorkshopEngineAssetsSection: View {
                 Button("Check for updates") { controller.checkEngineAssetsUpdate() }
                     .fixedSize()
             }
-            Button {
-                revealEngineAssetsInFinder()
-            } label: {
-                Image(systemName: "folder")
-            }
-            .fixedSize()
-            .help(Text("Show the Wallpaper Engine assets folder in Finder"))
-            .accessibilityLabel(Text("Show Wallpaper Engine assets in Finder"))
+            ExternalLinkButton("Show in Finder") { revealEngineAssetsInFinder() }
+                .fixedSize()
+                .accessibilityLabel(Text("Show Wallpaper Engine assets in Finder"))
 
             Button("Unlink", role: .destructive) { showingRemoveConfirm = true }
                 .fixedSize()
