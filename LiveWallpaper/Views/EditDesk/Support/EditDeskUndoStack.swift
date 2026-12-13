@@ -29,6 +29,7 @@ final class EditDeskUndoStack {
     enum Action: Equatable {
         case applyWallpaper, applyToAllDisplays, clearWallpaper, resetDisplaySettings, moveOverlayObject
         case removeFromSaved, renameWallpaper, removeWidget, removeAllObjects, changePreset, resetSceneSettings
+        case editAutomation
 
         var name: String {
             switch self {
@@ -69,6 +70,8 @@ final class EditDeskUndoStack {
                     localized: "Reset Scene Settings", bundle: .appLanguage,
                     comment: "Name of an undoable step in the Edit Desk: a scene's custom settings were reset."
                 )
+            case .editAutomation:
+                String(localized: "Wallpaper Automation", bundle: .appLanguage)
             }
         }
     }
@@ -175,6 +178,7 @@ final class EditDeskUndoStack {
     private(set) var undoSteps: [Step] = []
     private(set) var redoSteps: [Step] = []
     var commandsSuppressed = false
+    @ObservationIgnored var pageRevert: (@MainActor () -> Void)?
     /// Posts the line announcing a step a `record…` call added, with that step's Undo button.
     @ObservationIgnored var onRecord: (@MainActor (_ text: String, _ stepID: UUID) -> Void)?
     @ObservationIgnored private let manager: any UndoRestoring
@@ -233,6 +237,10 @@ final class EditDeskUndoStack {
     @discardableResult
     func undo(expecting stepID: UUID? = nil) async -> Outcome? {
         guard !commandsSuppressed else { return nil }
+        if stepID == nil, let pageRevert {
+            pageRevert()
+            return nil
+        }
         return await enqueue { await self.run(isRedo: false, expecting: stepID) }
     }
 
@@ -346,6 +354,14 @@ final class EditDeskUndoStack {
                 comment: "Toast after a scene's preset was changed, or set to none, in the Edit Desk; it offers Undo."
             )
         record(action, .scene(edit), announcing: text)
+    }
+
+    func recordAutomationEdit(restoring before: ScreenConfiguration, on screen: Screen) {
+        append(Step(id: UUID(), action: .editAutomation, change: .displays([Display(
+            fingerprint: screen.displayFingerprint, name: screen.name, configuration: before, overlay: nil,
+            shown: manager.getConfiguration(for: screen)?.activeWallpaper,
+            switchSerial: manager.automaticSwitchMark(for: screen.displayFingerprint)?.serial
+        )])))
     }
 
     private func record(_ action: Action, _ change: Change, announcing text: String) {

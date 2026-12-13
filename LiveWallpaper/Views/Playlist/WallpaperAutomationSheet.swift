@@ -59,10 +59,10 @@ struct WallpaperAutomationSheet: View {
     let presentation: DetailAutomationPresentation
     @Environment(ScreenManager.self) private var manager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(EditDeskUndoStack.self) private var undo: EditDeskUndoStack?
     @State private var queue: [WallpaperQueueEntry] = []
     @State private var slots: [ScheduleSlot] = []
     @State private var mode: WallpaperMode = .playlist
-    @State private var savedMode: WallpaperMode = .playlist
     @State private var autoAdvance = true
     @State private var rotation = ScreenConfiguration.defaultPlaylistRotationMinutes
     @State private var loops = true
@@ -87,7 +87,9 @@ struct WallpaperAutomationSheet: View {
     @State private var guide = PageGuideSession()
     /// The draft as `load()` left it; nil until then.
     @State private var loadedDraft: Draft?
-    @State private var confirmingDiscard = false
+    @State private var committedDraft: Draft?
+    @State private var entryConfiguration: ScreenConfiguration?
+    @State private var showsSidelined = false
     @State private var selectedQueueID: WallpaperQueueEntry.ID?
     @State private var hoveredSlotID: UUID?
     @State private var fallbackHovered = false
@@ -108,7 +110,6 @@ struct WallpaperAutomationSheet: View {
         self.initialConfiguration = initialConfiguration
         self.presentation = presentation
         _mode = State(initialValue: initialConfiguration?.wallpaperMode ?? .playlist)
-        _savedMode = State(initialValue: initialConfiguration?.wallpaperMode ?? .playlist)
         _queue = State(initialValue: initialConfiguration?.effectiveWallpaperQueue ?? [])
         _slots = State(initialValue: initialConfiguration?.scheduleSlots ?? [])
         _failures = State(initialValue: initialConfiguration?.automationFailures ?? [:])
@@ -118,7 +119,6 @@ struct WallpaperAutomationSheet: View {
         case queue, slot(UUID), fallback, exclusions
     }
 
-    /// The edits Save would commit.
     private struct Draft: Equatable {
         let mode: WallpaperMode
         let queue: [WallpaperQueueEntry]
@@ -164,18 +164,6 @@ struct WallpaperAutomationSheet: View {
 
     private var canSave: Bool {
         !(mode == .schedule && (problem != nil || slotWithoutWallpaper != nil))
-    }
-
-    private var saveTitle: LocalizedStringKey {
-        if mode == savedMode {
-            return "Save"
-        }
-        switch mode {
-        case .playlist: return "Save and Use Playlist"
-        case .schedule: return "Save and Use Daily Schedule"
-        case .libraryShuffle: return "Save and Use Library Shuffle"
-        case .single: return "Save and Use Single Wallpaper"
-        }
     }
 
     static func startTrial(
@@ -319,9 +307,15 @@ struct WallpaperAutomationSheet: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlayPreferenceValue(PageGuideAnchorKey.self) { PageGuideHost(session: guide, anchors: $0) }
         // On the container, not `panel`: the panel reappears after each pick, and reloading then would drop the draft.
-        .onAppear(perform: load)
-        // Switching displays, opening Settings and closing the window all unmount the page without Cancel.
+        .onAppear {
+            load()
+            undo?.pageRevert = revert
+        }
         .onDisappear {
+            if let entryConfiguration, committedDraft != loadedDraft {
+                undo?.recordAutomationEdit(restoring: entryConfiguration, on: screen)
+            }
+            undo?.pageRevert = nil
             Self.cancelTrial(restoring: shownBeforeTrial, manager: manager, screen: screen)
             shownBeforeTrial = nil
         }
@@ -353,22 +347,17 @@ struct WallpaperAutomationSheet: View {
             }
             artwork.merge(loaded) { _, new in new }
         }
-        .onChange(of: mode) { _, mode in
-            guard mode == .schedule, slots.isEmpty else { return }
-            let fallback = currentEntry
-            slots = ScheduleSlot.defaultSlots.map {
-                var slot = $0
-                slot.wallpaper = fallback
-                return slot
+        .onChange(of: draft) { old, new in
+            if new.mode == .schedule, old.mode != .schedule, slots.isEmpty {
+                let fallback = currentEntry
+                slots = ScheduleSlot.defaultSlots.map {
+                    var slot = $0
+                    slot.wallpaper = fallback
+                    return slot
+                }
+            } else if canSave, new != committedDraft {
+                save()
             }
-        }
-        .alert("Discard changes to wallpaper automation?", isPresented: $confirmingDiscard) {
-            if canSave {
-                Button("Save", action: saveAndClose).keyboardShortcut(.defaultAction)
-            }
-            Button("Discard Changes", role: .destructive, action: discardAndClose)
-            Button("Keep Editing", role: .cancel) {}
-                .keyboardShortcut(canSave ? nil : .defaultAction)
         }
     }
 
@@ -461,7 +450,6 @@ struct WallpaperAutomationSheet: View {
         }
     }
 
-    /// The modes sit centred between two equal halves; the library picker brings its own footer, so it hides them and Save.
     private var topBar: some View {
         HStack(spacing: DesignTokens.Spacing.md) {
             HStack(spacing: DesignTokens.Spacing.md) {
@@ -490,19 +478,13 @@ struct WallpaperAutomationSheet: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                     }
-                    HStack(spacing: DesignTokens.Spacing.sm) {
-                        Button("Cancel", action: requestClose)
-                            .buttonStyle(.bordered)
-                            .keyboardShortcut(.cancelAction)
-                        Button(action: saveAndClose) { Text(saveTitle) }
-                            .buttonStyle(.borderedProminent)
-                            .keyboardShortcut(.defaultAction)
-                            .disabled(!canSave)
+                    GlassToolbarGroup {
+                        GlassToolbarItem("arrow.uturn.backward", action: revert)
+                            .help(Text("Revert"))
+                            .accessibilityLabel(Text("Revert"))
+                            .disabled(draft == loadedDraft)
                     }
-                    .fixedSize()
                     .pageGuideTarget(.automationFooter)
-                    // The guide panel's Return / Escape shortcuts would otherwise compete with Save / Cancel.
-                    .disabled(guide.context != nil)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -599,30 +581,30 @@ struct WallpaperAutomationSheet: View {
         }
     }
 
-    private func saveAndClose() {
-        save()
-        presentation.close()
-    }
-
     private func requestClose() {
         if picking != nil {
             picking = nil
         } else if guide.context != nil {
             // Back and the breadcrumb stay live while the guide is open; they belong to the guide then.
             guide.close()
-        } else if draft == loadedDraft {
-            discardAndClose()
         } else {
-            confirmingDiscard = true
+            presentation.close()
         }
     }
 
-    /// Takes any "Preview on This Display" trial back off the desktop before closing.
-    private func discardAndClose() {
-        preview = nil
-        Self.cancelTrial(restoring: shownBeforeTrial, manager: manager, screen: screen)
-        shownBeforeTrial = nil
-        presentation.close()
+    private func revert() {
+        guard let loadedDraft else { return }
+        mode = loadedDraft.mode
+        queue = loadedDraft.queue
+        slots = loadedDraft.slots
+        fallback = loadedDraft.fallback
+        autoAdvance = loadedDraft.autoAdvance
+        rotation = loadedDraft.rotation
+        loops = loadedDraft.loops
+        alignsToClock = loadedDraft.alignsToClock
+        libraryRotation = loadedDraft.libraryRotation
+        shuffle = loadedDraft.shuffle
+        excludedIDs = loadedDraft.excludedIDs
     }
 
     private static let singleRecordMaximumScale: CGFloat = 2.5
@@ -641,82 +623,66 @@ struct WallpaperAutomationSheet: View {
     private var singlePage: some View {
         let current = currentEntry
         let title = current.map { Self.rowTitle(for: $0, in: library) } ?? ""
-        return pageLayout {
-            artArea(
-                title: "Single Wallpaper", caption: Text(verbatim: title),
-                hint: "To change it, pick another wallpaper from the library."
-            ) {
-                if let current {
-                    ScaleToFit(maximumScale: Self.singleRecordMaximumScale) {
-                        PlaylistCrate.nowPlayingRecord(PlaylistCrate.Record(
-                            id: singleArtworkKey(for: current), title: title, image: artwork[singleArtworkKey(for: current)]
-                        ))
-                    }
-                } else {
-                    IllustratedEmptyState(symbol: "photo", title: "No wallpaper configured")
+        return artArea(
+            title: "Single Wallpaper", caption: Text(verbatim: title),
+            hint: "To change it, pick another wallpaper from the library."
+        ) {
+            if let current {
+                ScaleToFit(maximumScale: Self.singleRecordMaximumScale) {
+                    PlaylistCrate.nowPlayingRecord(PlaylistCrate.Record(
+                        id: singleArtworkKey(for: current), title: title, image: artwork[singleArtworkKey(for: current)]
+                    ))
                 }
-            }
-        } column: {
-            columnScroll {
-                GroupBox {
-                    Text("Keeps this wallpaper on the display. It changes only when you pick another one.")
-                        .font(DesignTokens.Typography.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } label: {
-                    Text("Playback")
-                }
-                .groupBoxStyle(ContainerGroupBoxStyle())
+            } else {
+                IllustratedEmptyState(symbol: "photo", title: "No wallpaper configured")
             }
         }
     }
 
     private var libraryShufflePage: some View {
-        pageLayout {
-            artArea(
-                title: "Library Shuffle", caption: Text("\(library.items.count) wallpapers"),
-                hint: "Click the deck to draw the next wallpaper."
-            ) {
-                ScaleToFit(maximumScale: PlaylistCrate.centeredRecordSize.width / ShuffleDeck.thumbnailSize.width) {
-                    VStack(spacing: DesignTokens.Spacing.md) {
-                        shuffleDeck
-                            .disabled(!canDrawFromLibrary)
-                        Group {
-                            if canDrawFromLibrary {
-                                Text("\(deck.remaining) left · \(deck.played.count) played")
-                                    .monospacedDigit()
-                            } else {
-                                Text("Save to start library shuffle.")
-                            }
-                        }
+        artArea(
+            title: "Library Shuffle", caption: Text("\(library.items.count) wallpapers"),
+            hint: "Click the deck to draw the next wallpaper."
+        ) {
+            ScaleToFit(maximumScale: PlaylistCrate.centeredRecordSize.width / ShuffleDeck.thumbnailSize.width) {
+                VStack(spacing: DesignTokens.Spacing.md) {
+                    shuffleDeck
+                    Text("\(deck.remaining) left · \(deck.played.count) played")
+                        .monospacedDigit()
                         .font(DesignTokens.Typography.caption)
                         .foregroundStyle(.secondary)
-                    }
                 }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                floatingBar {
-                    Picker("Rotate", selection: $libraryRotation) {
-                        ForEach(Array(Set([1, 5, 15, 30, 60, 120, libraryRotation])).sorted(), id: \.self) { value in
-                            Text("Every \(value) min").tag(value)
-                        }
-                    }
-                    .labelsHidden()
-                    .help(Text("Rotate"))
-                }
-            }
-        } column: {
-            columnScroll {
-                excludedWallpapers
-                skippedSources
             }
         }
-    }
-
-    private var canDrawFromLibrary: Bool {
-        savedMode == .libraryShuffle
-            && excludedIDs == Set(manager.getConfiguration(for: screen)?.libraryShuffleExcludedIDs ?? [])
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            floatingBar {
+                Picker("Rotate", selection: $libraryRotation) {
+                    ForEach(Array(Set([1, 5, 15, 30, 60, 120, libraryRotation])).sorted(), id: \.self) { value in
+                        Text("Every \(value) min").tag(value)
+                    }
+                }
+                .labelsHidden()
+                .help(Text("Rotate"))
+                Button {
+                    showsSidelined = true
+                } label: {
+                    HStack(spacing: DesignTokens.Spacing.xxs) {
+                        Image(systemName: "line.3.horizontal.decrease.circle")
+                        Text(Self.excludedItems(excludedIDs, in: library.items).count + failures.count, format: .number)
+                            .monospacedDigit()
+                    }
+                }
+                .help(Text("Excluded and Skipped"))
+                .accessibilityLabel(Text("Excluded and Skipped"))
+                .popover(isPresented: $showsSidelined) {
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+                        excludedWallpapers
+                        skippedSources
+                    }
+                    .settingsPopoverChrome(width: DesignTokens.Inspector.compactWidth)
+                }
+            }
+        }
     }
 
     private var shuffleDeck: some View {
@@ -785,6 +751,7 @@ struct WallpaperAutomationSheet: View {
                     rows
                 }
                 Button {
+                    showsSidelined = false
                     picking = .exclusions
                 } label: {
                     Label("Choose from Library", systemImage: "plus")
@@ -1514,10 +1481,13 @@ struct WallpaperAutomationSheet: View {
     }
 
     private func load() {
-        defer { loadedDraft = draft }
+        defer {
+            loadedDraft = draft
+            committedDraft = draft
+        }
         guard let config = manager.getConfiguration(for: screen) ?? initialConfiguration else { return }
+        entryConfiguration = config
         mode = config.wallpaperMode
-        savedMode = config.wallpaperMode
         queue = config.effectiveWallpaperQueue
         if config.wallpaperQueue == nil, config.wallpaperType != .video {
             let current = currentEntry ?? WallpaperQueueEntry(title: "", content: config.activeWallpaper, origin: config.wpeOrigin)
@@ -1554,6 +1524,7 @@ struct WallpaperAutomationSheet: View {
             rotationMinutes: rotation, autoAdvance: autoAdvance, loops: loops, alignsToClock: alignsToClock, shuffle: shuffle,
             libraryShuffleRotationMinutes: libraryRotation, libraryShuffleExcludedIDs: excludedIDs.sorted(), previewedEntryID: preview?.entryID, for: screen
         )
+        committedDraft = draft
         shownBeforeTrial = nil
     }
 }

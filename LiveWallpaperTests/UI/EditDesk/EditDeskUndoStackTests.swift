@@ -167,6 +167,22 @@ struct EditDeskUndoStackTests {
         #expect(stack.undoSteps.count == 1, "the stack's step was undone along with the text")
     }
 
+    @Test("While a page holds its own revert, Undo runs it and leaves the stack's steps alone", .timeLimit(.minutes(1)))
+    func undoGoesToThePageRevert() async throws {
+        let stack = stack()
+        let stepID = try #require(apply(Self.page("B"), on: [manager.left], in: stack))
+        var reverted = 0
+        stack.pageRevert = { reverted += 1 }
+
+        #expect(await stack.undo() == nil)
+        #expect(reverted == 1)
+        #expect(stack.undoSteps.map(\.id) == [stepID], "Undo ran a step while the page held the revert")
+        #expect(manager.restores.isEmpty)
+
+        stack.pageRevert = nil
+        #expect(await stack.undo()?.stepID == stepID)
+    }
+
     @Test("A deadline whose sleep ends after its wait did cannot resume the next command's wait")
     func deadlineResumesOnlyItsOwnWait() throws {
         let source = try RepositoryRoot.source("LiveWallpaper/Views/EditDesk/Support/EditDeskUndoStack.swift")

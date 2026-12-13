@@ -40,6 +40,7 @@ private struct MountedAutomationPage: View {
     let screen: Screen
     let library: SavedLibraryModel
     let manager: ScreenManager
+    let undo: EditDeskUndoStack
     let mount: PageMount
     @Namespace private var segments
 
@@ -50,6 +51,7 @@ private struct MountedAutomationPage: View {
                 presentation: DetailAutomationPresentation(entered: true, segments: segments, close: {})
             )
             .environment(manager)
+            .environment(undo)
             .environment(\.accessibilityEnabled, true)
         }
     }
@@ -61,6 +63,7 @@ struct AutomationPreviewTeardownTests {
     @MainActor
     private struct Page {
         let manager: ScreenManager
+        let undo: EditDeskUndoStack
         let screen: Screen
         let host: NSHostingView<MountedAutomationPage>
         let window: NSWindow
@@ -97,14 +100,33 @@ struct AutomationPreviewTeardownTests {
                 ?? (node.accessibilityChildren?() ?? []).lazy.compactMap { customAction(named: name, in: $0 as AnyObject) }.first
         }
 
-        /// Return is Save's key equivalent.
-        func save() throws {
-            let event = try #require(NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
-                isARepeat: false, keyCode: 36
-            ))
-            try #require(window.performKeyEquivalent(with: event), "Return did not reach Save")
+        func press(_ title: String) async throws {
+            let language = AppLanguagePreference.current(in: .appScoped()).localizationBundle()
+            let name = String(localized: String.LocalizationValue(title), bundle: language)
+            var element: AnyObject?
+            try await settle(for: .seconds(3)) {
+                element = Self.element(named: name, in: host)
+                return element != nil
+            }
+            let found = try #require(element, "nothing on the page is named \(name)")
+            try #require(found.accessibilityPerformPress?() == true, "\(name) did not take the press")
+        }
+
+        private static func element(named name: String, in node: AnyObject) -> AnyObject? {
+            if node.accessibilityLabel?() == name || node.accessibilityTitle?() == name {
+                return node
+            }
+            return (node.accessibilityChildren?() ?? []).lazy.compactMap { element(named: name, in: $0 as AnyObject) }.first
+        }
+
+        var loops: Bool? {
+            manager.getConfiguration(for: screen)?.playlistLoops
+        }
+
+        func toggleLoop() async throws {
+            try await settle(for: .seconds(3)) { Self.element(named: trial.title, in: host) != nil }
+            try await press("Loop")
+            try await settle(for: .seconds(2)) { loops != shown.playlistLoops }
         }
     }
 
@@ -118,6 +140,10 @@ struct AutomationPreviewTeardownTests {
         ))
         manager.wallpapersGloballyEnabled = false
         defer { manager.clearWallpaperForScreen(screen) }
+        let bookmarks = BookmarkStore(persistence: DeferredBookmarkPersistence())
+        let undo = EditDeskUndoStack(
+            manager: manager, router: ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: false), bookmarks: bookmarks
+        )
         let trial = WallpaperQueueEntry(title: "Q", content: .html(source: .inline("Q"), config: .default))
         var shown = ScreenConfiguration(screenID: screen.id, wallpaper: .video(bookmarkData: Data([7])))
         shown.savedHTMLSource = .inline("P")
@@ -127,7 +153,7 @@ struct AutomationPreviewTeardownTests {
 
         let mount = PageMount()
         let host = NSHostingView(rootView: MountedAutomationPage(
-            screen: screen, library: SavedLibraryModel(inputs: SavedLibraryModel.Inputs()), manager: manager, mount: mount
+            screen: screen, library: SavedLibraryModel(inputs: SavedLibraryModel.Inputs()), manager: manager, undo: undo, mount: mount
         ))
         host.sizingOptions = []
         let window = ParkedTestWindow(
@@ -142,7 +168,7 @@ struct AutomationPreviewTeardownTests {
             window.contentView = nil
             window.close()
         }
-        try await body(Page(manager: manager, screen: screen, host: host, window: window, mount: mount, shown: shown, trial: trial))
+        try await body(Page(manager: manager, undo: undo, screen: screen, host: host, window: window, mount: mount, shown: shown, trial: trial))
     }
 
     @Test("Leaving the page while a preview is on the display puts the display's own wallpaper back", .timeLimit(.minutes(1)))
@@ -161,20 +187,59 @@ struct AutomationPreviewTeardownTests {
         }
     }
 
-    @Test("A preview kept by Save stays on the display after the page goes away", .timeLimit(.minutes(1)))
-    func unmountingAfterSaveKeepsThePreview() async throws {
+    @Test("A preview followed by an edit stays on the display after the page goes away", .timeLimit(.minutes(1)))
+    func unmountingAfterAnEditKeepsThePreview() async throws {
         try await withPage(displayID: 0xA171_0002) { page in
             try await page.previewTrial()
             try await page.settle(for: .seconds(3)) { page.active == page.trial.content }
             try #require(page.active == page.trial.content, "the preview never reached the display")
-            try page.save()
-            let saved = page.active
-            try #require(saved != page.shown.activeWallpaper, "Save put the earlier wallpaper back")
+            try await page.toggleLoop()
+            try #require(page.loops != page.shown.playlistLoops, "the edit never reached the display")
+            let kept = page.active
 
             page.mount.shown = false
             try await page.settle(for: .milliseconds(500))
 
-            #expect(page.active == saved, "leaving the page after Save took the saved preview off the display")
+            #expect(kept == page.trial.content, "the edit put the earlier wallpaper back")
+            #expect(page.active == kept, "leaving the page after an edit took the preview off the display")
+        }
+    }
+
+    @Test("Each edit reaches the display's configuration without a Save", .timeLimit(.minutes(1)))
+    func editsCommitAsTheyHappen() async throws {
+        try await withPage(displayID: 0xA171_0003) { page in
+            try await page.toggleLoop()
+            #expect(page.loops == !page.shown.playlistLoops, "the edit stayed in the page")
+        }
+    }
+
+    @Test("Revert puts back the configuration the page opened with", .timeLimit(.minutes(1)))
+    func revertRestoresTheOpeningConfiguration() async throws {
+        try await withPage(displayID: 0xA171_0004) { page in
+            try await page.toggleLoop()
+            try #require(page.loops != page.shown.playlistLoops, "the edit never reached the display")
+
+            try await page.press("Revert")
+            try await page.settle(for: .seconds(2)) { page.loops == page.shown.playlistLoops }
+
+            #expect(page.loops == page.shown.playlistLoops, "Revert left the edit on the display")
+        }
+    }
+
+    @Test("Undo after leaving the page puts back the configuration it opened with, as one step", .timeLimit(.minutes(1)))
+    func undoAfterLeavingRestoresTheOpeningConfiguration() async throws {
+        try await withPage(displayID: 0xA171_0005) { page in
+            try await page.toggleLoop()
+            try #require(page.loops != page.shown.playlistLoops, "the edit never reached the display")
+
+            page.mount.shown = false
+            try await page.settle(for: .seconds(1)) { !page.undo.undoSteps.isEmpty }
+            #expect(page.undo.undoSteps.count == 1, "the page's edits were not recorded as one step")
+
+            let outcome = try #require(await page.undo.undo(), "Undo found nothing to put back")
+            #expect(outcome.restored == [page.screen.name])
+            #expect(page.loops == page.shown.playlistLoops, "Undo left the page's edit on the display")
+            #expect(page.manager.getConfiguration(for: page.screen)?.wallpaperQueue == page.shown.wallpaperQueue)
         }
     }
 }
