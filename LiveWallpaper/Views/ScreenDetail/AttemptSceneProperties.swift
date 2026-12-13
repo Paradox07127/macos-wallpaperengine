@@ -28,11 +28,11 @@ struct AttemptSceneProperties: View {
                     Label("Unable to Read Settings", systemImage: "exclamationmark.triangle")
                         .font(DesignTokens.Typography.bodyEmphasized)
                     Text(verbatim: failure.reason).font(DesignTokens.Typography.body).textSelection(.enabled)
-                    Button("Reload Settings") {
-                        WPESceneProjectSchemaLoader.invalidateCache()
-                        reload += 1
+                    // With no descriptor the project was never read; a reload has nothing to retry.
+                    if descriptor != nil {
+                        Button("Reload Settings") { reload += 1 }
+                            .buttonStyle(.bordered)
                     }
-                    .buttonStyle(.bordered)
                     Button {
                         report = BugReporter.makeReport(activeWallpapers: [], failureContext: settingsFailure(cause: failure))
                     } label: { Label("Report This Problem", systemImage: "ladybug") }

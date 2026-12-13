@@ -421,6 +421,28 @@ struct InstalledOwnershipCharacterizationTests {
         model.onDisappear()
     }
 
+    @Test("files already gone from the repository count as deleted, not as files left behind")
+    @MainActor
+    func deleteOfAlreadyRemovedFilesReportsNoLeftovers() async throws {
+        let (root, target) = try deletionFixture(id: "100")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = WorkshopInstalledLibraryStoreProbe(entries: [target])
+        let probe = WorkshopInstalledDeleteProbe(store: store, bookmarks: ["100"])
+        probe.repositoryOutcome = .notFound
+        let model = InstalledLibraryModel(
+            dependencies: store.dependencies,
+            lifecycleOwner: InstalledPageLifecycleOwner()
+        )
+        model.onAppear()
+
+        model.performDelete(target, services: probe.services)
+        await Self.waitUntil { store.entries.isEmpty }
+
+        #expect(store.entries.isEmpty)
+        #expect(model.errorMessage == nil, "a delete whose files were already gone reported them as left behind")
+        model.onDisappear()
+    }
+
     @Test("delete refuses outright while the same item is downloading")
     @MainActor
     func deleteRefusesWhileItemIsMutating() async throws {
@@ -832,6 +854,7 @@ private final class WorkshopInstalledDeleteProbe {
     var bookmarks: Set<String>
     var isMutating = false
     var repositoryThrows = false
+    var repositoryOutcome = SteamDeleteResult.Outcome.deleted
     var gate: (gate: WorkshopInstalledUpdateGate, key: String)?
     /// Call order across the two halves of a delete.
     private(set) var log: [String] = []
@@ -866,7 +889,7 @@ private final class WorkshopInstalledDeleteProbe {
                 if repositoryThrows {
                     throw WorkshopRepositoryCoordinator.MutationError.itemAlreadyMutating(id)
                 }
-                return SteamDeleteResult(outcome: .deleted, freedBytes: 1, refusalReason: nil)
+                return SteamDeleteResult(outcome: repositoryOutcome, freedBytes: 1, refusalReason: nil)
             }
         )
     }

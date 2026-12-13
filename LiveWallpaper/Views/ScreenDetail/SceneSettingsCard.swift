@@ -37,6 +37,11 @@ struct WPESceneCustomSettingsCard: View {
         }
         .onChange(of: schema) { _, next in
             translator.enqueue(schema: next)
+            // The owner presents and edits the schema it was built with.
+            Task { @MainActor in
+                await owner?.commitPendingEditorState()
+                makeOwner()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .scenePresetLibraryDidChange)) { _ in
             owner?.reloadPresetLibrary()
@@ -51,13 +56,8 @@ struct WPESceneCustomSettingsCard: View {
         .onChange(of: descriptor) { _, next in
             owner?.synchronize(descriptor: next)
         }
-        .onDisappear {
-            if attemptID != nil {
-                owner?.cancelPendingCommit()
-            } else {
-                owner?.flushPendingCommit()
-            }
-        }
+        // An attempt's commit is keyed by its ID, so a flush after a retry replaced it lands nowhere.
+        .onDisappear { owner?.flushPendingCommit() }
     }
 
     private var sceneIdentity: SceneIdentity {
@@ -206,6 +206,9 @@ struct SceneSettingsCardContent: View {
     var twoColumns = false
 
     var body: some View {
+        let searchResults = owner.editor.presentation.flatMap {
+            SceneSettingsRows.rows(of: $0, matching: query, displayName: translator.displayText(for:))
+        }
         GroupBox {
             CollapsibleSection(
                 title: "Scene Custom Settings",
@@ -217,26 +220,34 @@ struct SceneSettingsCardContent: View {
                 content: {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                         presetWell
-                        SceneSettingsRows(owner: owner, translator: translator, query: query, twoColumns: twoColumns)
+                        SceneSettingsRows(owner: owner, translator: translator, searchResults: searchResults, twoColumns: twoColumns)
                     }
                 }
             )
         }
         .groupBoxStyle(ContainerGroupBoxStyle())
         .wpePropertyLabelTranslation(translator)
-        .preference(key: SceneSettingsSectionTagsKey.self, value: sectionTags)
+        .preference(key: SceneSettingsSectionTagsKey.self, value: sectionTags(shownIn: searchResults))
+        .onChange(of: searchResults != nil) { _, searching in
+            if searching { isExpanded = true }
+        }
     }
 
-    private var sectionTags: [SceneSettingsSectionTag] {
-        guard let sections = owner.editor.presentation?.sections, !sections.isEmpty,
-              sections.map(\.id) != [WPEProjectSettingsPresentation.ungroupedSectionID] else { return [] }
+    /// While searching, only the groups the results show, so every chip has a header to scroll to.
+    private func sectionTags(shownIn searchResults: [WPEProjectSettingsPresentation.SettingsRow]?) -> [SceneSettingsSectionTag] {
+        guard let allSections = owner.editor.presentation?.sections, !allSections.isEmpty,
+              allSections.map(\.id) != [WPEProjectSettingsPresentation.ungroupedSectionID] else { return [] }
+        let sections = searchResults?.compactMap { row -> WPEProjectSettingsPresentation.Section? in
+            if case let .sectionHeader(section) = row { section } else { nil }
+        } ?? allSections
         let editor = owner.editor
         let expand = $isExpanded
         return sections.map { section in
             let id = section.id
             return SceneSettingsSectionTag(
                 rowID: WPEProjectSettingsPresentation.SettingsRow.sectionHeader(section).id,
-                title: translator.displayText(for: section.title)
+                title: translator.displayText(for: section.title),
+                editorID: ObjectIdentifier(editor)
             ) {
                 expand.wrappedValue = true
                 if !editor.expandedSections.contains(id) {
@@ -282,12 +293,14 @@ struct SceneSettingsCardContent: View {
 struct SceneSettingsSectionTag: Identifiable, Equatable, Sendable {
     let rowID: String
     let title: String
+    /// The editor `reveal` acts on; without it a replaced editor's chips compare equal and the preference keeps them.
+    let editorID: ObjectIdentifier
     let reveal: @MainActor @Sendable () -> Void
 
     var id: String { rowID }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.rowID == rhs.rowID && lhs.title == rhs.title
+        lhs.rowID == rhs.rowID && lhs.title == rhs.title && lhs.editorID == rhs.editorID
     }
 }
 
@@ -303,7 +316,8 @@ struct SceneSettingsRows: View {
     let owner: SceneSettingsOwner
     let translator: WPEPropertyLabelTranslator
     var isConsole = false
-    var query = ""
+    /// nil while not searching; the editor's own rows then apply.
+    var searchResults: [WPEProjectSettingsPresentation.SettingsRow]?
     var twoColumns = false
     private var editor: WPESceneCustomSettingsCard.Editor {
         owner.editor
@@ -311,21 +325,21 @@ struct SceneSettingsRows: View {
 
     var body: some View {
         if let presentation = editor.presentation {
-            let rows = query.isEmpty
-                ? editor.rows
-                : Self.rows(of: presentation, matching: query, displayName: translator.displayText(for:))
-            settingsList(rows: rows, values: presentation.values)
+            settingsList(rows: searchResults ?? editor.rows, values: presentation.values)
         }
     }
 
+    /// nil for a blank query, which is not a search.
     static func rows(
         of presentation: WPEProjectSettingsPresentation,
         matching query: String,
         displayName: (String) -> String
-    ) -> [WPEProjectSettingsPresentation.SettingsRow] {
+    ) -> [WPEProjectSettingsPresentation.SettingsRow]? {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return nil }
         let showsHeaders = presentation.sections.map(\.id) != [WPEProjectSettingsPresentation.ungroupedSectionID]
         return presentation.sections.flatMap { section -> [WPEProjectSettingsPresentation.SettingsRow] in
-            let matches = section.properties.filter { displayName($0.displayText).localizedStandardContains(query) }
+            let matches = section.properties.filter { displayName($0.displayText).localizedStandardContains(needle) }
             guard !matches.isEmpty else { return [] }
             return (showsHeaders ? [.sectionHeader(section)] : []) + matches.map { .property($0) }
         }
@@ -344,23 +358,28 @@ struct SceneSettingsRows: View {
 
         return LazyVStack(alignment: .leading, spacing: 0) {
             if twoColumns {
-                let runs = rows.reduce(into: [[WPEProjectSettingsPresentation.SettingsRow]]()) { runs, row in
-                    if case .property = row, case .property? = runs.last?.last {
-                        runs[runs.count - 1].append(row)
+                // A grid is named after the header above it, not its first row, so hiding that row keeps the grid's controls.
+                let runs = rows.reduce(into: [Run]()) { runs, row in
+                    if case .property = row, case .property? = runs.last?.rows.last {
+                        runs[runs.count - 1].rows.append(row)
+                    } else if case .sectionHeader = row {
+                        runs.append(Run(id: row.id, rows: [row]))
                     } else {
-                        runs.append([row])
+                        runs.append(Run(id: "grid:\(runs.last?.id ?? "")", rows: [row]))
                     }
                 }
-                ForEach(runs, id: \.[0].id) { run in
-                    if case .sectionHeader = run[0] {
-                        settingRowView(for: run[0], values: values, showsDivider: true,
+                ForEach(Array(runs.enumerated()), id: \.element.id) { index, run in
+                    let isLastRun = index == runs.count - 1
+                    if case .sectionHeader = run.rows[0] {
+                        settingRowView(for: run.rows[0], values: values, showsDivider: !isLastRun,
                                        showsSectionAffiliation: showsSectionAffiliation)
                     } else {
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: DesignTokens.Spacing.md, alignment: .top),
                                             GridItem(.flexible(), alignment: .top)],
                                   alignment: .leading, spacing: 0) {
-                            ForEach(run) { row in
-                                settingRowView(for: row, values: values, showsDivider: true,
+                            ForEach(Array(run.rows.enumerated()), id: \.element.id) { cell, row in
+                                settingRowView(for: row, values: values,
+                                               showsDivider: !(isLastRun && cell / 2 == (run.rows.count - 1) / 2),
                                                showsSectionAffiliation: showsSectionAffiliation)
                             }
                         }
@@ -378,6 +397,11 @@ struct SceneSettingsRows: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private struct Run {
+        let id: String
+        var rows: [WPEProjectSettingsPresentation.SettingsRow]
     }
 
     @ViewBuilder
@@ -438,6 +462,8 @@ struct SceneSettingsRows: View {
 
     private func sectionHeaderRow(_ section: WPEProjectSettingsPresentation.Section) -> some View {
         let isExpanded = editor.expandedSections.contains(section.id)
+        // Search results show every matching group in full, so there is nothing to fold.
+        let isSearching = searchResults != nil
         return Button {
             editor.toggleSection(section.id)
         } label: {
@@ -450,18 +476,22 @@ struct SceneSettingsRows: View {
 
                 Spacer(minLength: 8)
 
-                Image(systemName: "chevron.right")
-                    .font(DesignTokens.EditDesk.Typography.cardTitle)
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    .frame(width: 12)
-                    .accessibilityHidden(true)
+                if !isSearching {
+                    Image(systemName: "chevron.right")
+                        .font(DesignTokens.EditDesk.Typography.cardTitle)
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: 12)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.vertical, isConsole ? 0 : 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .allowsHitTesting(!isSearching)
+        .accessibilityRemoveTraits(isSearching ? .isButton : [])
         .frame(maxWidth: .infinity, alignment: .leading)
         .wpeAuthorLabelHelp(translator.helpText(for: section.title))
         .accessibilityAddTraits(.isHeader)

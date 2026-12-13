@@ -15,6 +15,8 @@ struct DetailInspectorPanel: View {
     #if !LITE_BUILD
     @State private var sceneQuery = ""
     @State private var sceneSectionTags: [SceneSettingsSectionTag] = []
+    /// Scrolled to once the chip's reveal has mounted the header; scrolling in the tap itself finds no row yet.
+    @State private var pendingSectionScroll: String?
     @State private var wpeProjectCustomSettingsSchema: WallpaperEngineProjectPropertySchema?
     @State private var wpeSceneCustomSettingsSchema: WallpaperEngineProjectPropertySchema?
     /// A nil schema means "loading" until the read finishes, and "this scene has
@@ -59,11 +61,18 @@ struct DetailInspectorPanel: View {
             VStack(spacing: 0) {
                 #if !LITE_BUILD
                 if sceneSettingsSchema != nil {
-                    sceneSearchHeader(proxy)
+                    sceneSearchHeader
                 }
                 #endif
                 settingsScroll
             }
+            #if !LITE_BUILD
+            .onChange(of: pendingSectionScroll) { _, rowID in
+                guard let rowID else { return }
+                proxy.scrollTo(rowID, anchor: .top)
+                pendingSectionScroll = nil
+            }
+            #endif
         }
         .frame(width: inspectorPanelWidth)
         .fixedSize(horizontal: true, vertical: false)
@@ -71,6 +80,7 @@ struct DetailInspectorPanel: View {
         .accessibilityLabel(Text("Wallpaper Properties"))
         #if !LITE_BUILD
         .onPreferenceChange(SceneSettingsSectionTagsKey.self) { sceneSectionTags = $0 }
+        .onChange(of: inspectedScene) { sceneQuery = "" }
         .task(id: wpeProjectCustomSettingsLoadKey) {
             await loadWPEProjectCustomSettingsSchema()
         }
@@ -132,10 +142,7 @@ struct DetailInspectorPanel: View {
                         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                             Label("Unable to Read Settings", systemImage: "exclamationmark.triangle")
                             Text(verbatim: failure).textSelection(.enabled)
-                            Button("Reload Settings") {
-                                WPESceneProjectSchemaLoader.invalidateCache()
-                                schemaReload += 1
-                            }
+                            Button("Reload Settings") { schemaReload += 1 }
                             .buttonStyle(.bordered)
                         }
                         .font(DesignTokens.Typography.body)
@@ -164,7 +171,13 @@ struct DetailInspectorPanel: View {
         return schema
     }
 
-    private func sceneSearchHeader(_ proxy: ScrollViewProxy) -> some View {
+    /// A reload of the same scene keeps the search; another scene, or leaving scenes, clears it.
+    private var inspectedScene: [String]? {
+        guard draft.selectedWallpaperType == .scene, let descriptor = draft.sceneDescriptor else { return nil }
+        return [descriptor.workshopID, descriptor.cacheRelativePath, descriptor.entryFile]
+    }
+
+    private var sceneSearchHeader: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             LibrarySearchField(text: $sceneQuery, prompt: "Search for a setting", minWidth: 0, idealWidth: inspectorPanelWidth, maxWidth: .infinity)
             if !sceneSectionTags.isEmpty {
@@ -173,7 +186,7 @@ struct DetailInspectorPanel: View {
                         ForEach(sceneSectionTags) { tag in
                             FilterChip(title: Text(verbatim: tag.title), isSelected: false) {
                                 tag.reveal()
-                                proxy.scrollTo(tag.rowID, anchor: .top)
+                                pendingSectionScroll = tag.rowID
                             }
                         }
                     }

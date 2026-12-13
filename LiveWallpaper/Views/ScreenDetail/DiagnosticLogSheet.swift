@@ -64,7 +64,11 @@ struct DiagnosticLogSheet: View {
     private enum CopyTarget { case scene, allScenes }
 
     @State private var copied: CopyTarget?
+    /// Lets a reset timer tell its own copy from a later one of the same target.
+    @State private var copyGeneration = 0
     @State private var isCopyingBatch = false
+    /// Cancelled by a newer copy or dismissal, so a slow batch cannot overwrite the clipboard afterwards.
+    @State private var batchCopy: Task<Void, Never>?
     @State private var rendered: AttributedString?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -78,6 +82,7 @@ struct DiagnosticLogSheet: View {
         // Keyed on the log: without the id the sheet keeps the first colourised
         // text forever, so a log that grows while the sheet is open stops updating.
         .task(id: log) { rendered = Self.colourise(log) }
+        .onDisappear { batchCopy?.cancel() }
     }
 
     private var header: some View {
@@ -98,10 +103,11 @@ struct DiagnosticLogSheet: View {
             if let batchLog {
                 Button(copied == .allScenes ? "Copied" : "Copy All Scenes") {
                     isCopyingBatch = true
-                    Task {
+                    batchCopy = Task {
                         let text = await batchLog()
-                        copy(text, as: .allScenes)
                         isCopyingBatch = false
+                        guard !Task.isCancelled else { return }
+                        copy(text, as: .allScenes)
                     }
                 }
                 .buttonStyle(.bordered)
@@ -110,6 +116,7 @@ struct DiagnosticLogSheet: View {
                 .disabled(isCopyingBatch)
             }
             Button {
+                batchCopy?.cancel()
                 copy(log, as: .scene)
             } label: {
                 Label(copied == .scene ? "Copied" : "Copy", systemImage: copied == .scene ? "checkmark" : "doc.on.doc")
@@ -172,9 +179,11 @@ struct DiagnosticLogSheet: View {
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
         copied = target
+        copyGeneration += 1
+        let generation = copyGeneration
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_500_000_000)
-            if copied == target {
+            if copyGeneration == generation {
                 copied = nil
             }
         }

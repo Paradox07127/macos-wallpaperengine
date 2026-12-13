@@ -456,8 +456,14 @@ struct WorkshopPreviewImage: View {
                 ProgressView().controlSize(.small)
             }
         }
+        .onChange(of: url) {
+            image = nil
+            didFail = false
+        }
         .task(id: url) {
             let loaded = await WorkshopPreviewImageLoader.shared.load(url)
+            // The loader is shared, so a waiter cancelled by a newer URL can still be handed a result.
+            guard !Task.isCancelled else { return }
             image = loaded
             didFail = (loaded == nil)
         }

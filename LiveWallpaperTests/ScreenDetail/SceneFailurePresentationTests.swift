@@ -32,4 +32,12 @@ struct SceneFailurePresentationTests {
             }
         }
     }
+
+    @Test("Only an id that parses as a Workshop item number earns a Workshop link")
+    func workshopLinkRequiresAnOpenableID() {
+        let reason = FallbackReason.sceneParseFailed("boom")
+        #expect(reason.recovery(workshopID: "1234") == [.retry, .openWorkshop("1234")])
+        #expect(reason.recovery(workshopID: "99999999999999999999") == [.retry], "an id past UInt64 got a link that cannot open")
+        #expect(reason.recovery(workshopID: "١٢٣٤") == [.retry], "non-ASCII digits got a link that cannot open")
+    }
 }

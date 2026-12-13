@@ -166,7 +166,7 @@ struct GIFAnimationControllerStaleTaskTests {
         #expect(controller.isAnimating)
         // Same turn, no suspension: the stale task can only run after the replacement registered.
         controller.stop()
-        controller.beginPlaybackNowForTesting()
+        controller.play()
         #expect(controller.isAnimating)
         try await Task.sleep(for: .milliseconds(300))
         #expect(GIFPlaybackCoordinator.shared.activeClientIDsForTesting.contains(controller.clientIDForTesting))

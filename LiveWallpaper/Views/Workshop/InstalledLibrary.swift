@@ -162,7 +162,8 @@ final class InstalledLibraryModel {
             }
             let repositoryDeleted: Bool
             do {
-                repositoryDeleted = try await services.deleteSharedRepositoryItem(entry.origin)?.outcome == .deleted
+                let outcome = try await services.deleteSharedRepositoryItem(entry.origin)?.outcome
+                repositoryDeleted = outcome == .deleted || outcome == .notFound
             } catch {
                 let shouldPublish = canPublishDelete(ticket)
                 finishDelete(ticket)

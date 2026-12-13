@@ -127,7 +127,8 @@ extension WallpaperFailureCause {
             }
         }
         #if !LITE_BUILD
-        if let workshopID, !workshopID.isEmpty, workshopID.allSatisfy(\.isNumber) {
+        // The same parse `openWorkshop` does, so a link is only offered when it can open.
+        if let workshopID, UInt64(workshopID) != nil {
             actions.append(.openWorkshop(workshopID))
         }
         #endif

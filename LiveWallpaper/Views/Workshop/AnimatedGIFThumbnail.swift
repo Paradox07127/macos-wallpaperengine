@@ -121,6 +121,8 @@ struct AnimatedGIFThumbnail: View {
             applyPlaybackGate()
         }
         .onChange(of: playbackGate) { _, _ in applyPlaybackGate() }
+        // The shown frame outranks the loading phase, so the old item's picture would stay up while the new one loads.
+        .onChange(of: url) { controller.setAsset(nil) }
         .onDisappear {
             isVisible = false
             controller.stop()
@@ -243,7 +245,6 @@ final class GIFAnimationController {
     }
 
     private var playbackTask: Task<Void, Never>?
-    private var debounceTask: Task<Void, Never>?
 
     func setAsset(_ asset: WorkshopPreviewAsset?) {
         stop(resetToPoster: false)
@@ -251,18 +252,7 @@ final class GIFAnimationController {
         displayedFrame = asset?.posterFrame
     }
 
-    func play() {
-        guard case .animatedGIF = asset, playbackTask == nil else { return }
-        debounceTask?.cancel()
-        debounceTask = Task { [weak self] in
-            guard !Task.isCancelled else { return }
-            self?.beginPlayback()
-        }
-    }
-
     func stop(resetToPoster: Bool = true) {
-        debounceTask?.cancel()
-        debounceTask = nil
         let wasRegistered = isAnimating || playbackTask != nil
         playbackTask?.cancel()
         playbackTask = nil
@@ -279,14 +269,9 @@ final class GIFAnimationController {
     var clientIDForTesting: UUID {
         clientID
     }
-
-    /// Synchronous `play`: lets a test register a replacement in the same turn that stopped its predecessor.
-    func beginPlaybackNowForTesting() {
-        beginPlayback()
-    }
     #endif
 
-    private func beginPlayback() {
+    func play() {
         guard case .animatedGIF(let gif) = asset, playbackTask == nil else { return }
         let id = clientID
         GIFPlaybackCoordinator.shared.requestPlayback(id: id) { [weak self] in

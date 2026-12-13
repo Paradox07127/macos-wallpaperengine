@@ -29,6 +29,26 @@ struct BrowsePagingErrorTests {
         #expect(model.showsPagingError)
     }
 
+    @Test("A page click before a changed sort applies starts the new query at page one")
+    @MainActor
+    func pageClickWithPendingQueryChangeStartsAtPageOne() async throws {
+        let suite = try TestScratch.defaultsSuite("workshop.browse.paging.pendingChange")
+        defer { suite.discard() }
+        let (services, servicesDirectory) = Self.makeServices()
+        defer { try? FileManager.default.removeItem(at: servicesDirectory) }
+        services.hasWebAPIKey = true
+        let model = BrowseViewModel(services: services, defaults: suite.defaults)
+        await model.reload()
+        let nextSort: WorkshopSortMode = model.preferredSort == .newest ? .lastUpdated : .newest
+
+        model.updateSort(nextSort)
+        await model.goToPage(2)
+
+        #expect(model.currentRequest.sort == nextSort)
+        #expect(model.currentRequest.page == 1, "the page click fetched page \(model.currentRequest.page) of a query that never loaded page one")
+        #expect(model.lastError == nil)
+    }
+
     @MainActor
     private static func makeServices(stub: URLProtocol.Type = PagingStub.self) -> (services: WorkshopServices, directory: URL) {
         let directory = FileManager.default.temporaryDirectory

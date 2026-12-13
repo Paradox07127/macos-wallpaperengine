@@ -23,9 +23,9 @@ struct CollapsibleDescription: View {
                 DisclosureDivider(Text(isExpanded ? "Show less" : "Show more"), isExpanded: $isExpanded)
             }
         }
+        // The heights are not reset: a ruler reports only a height that changed, so a zeroed
+        // height of the same size would never be measured again.
         .onChange(of: text) { _, _ in
-            fullHeight = 0
-            limitedHeight = 0
             isExpanded = false
         }
         .wpeTranslateWallpaperDescription(text)

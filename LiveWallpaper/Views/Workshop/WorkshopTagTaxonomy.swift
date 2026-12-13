@@ -13,25 +13,6 @@ enum WorkshopTagTaxonomy {
         /// Not a wallpaper facet: Asset Type / Asset Genre / Script Type tags,
         /// and anything Steam adds later.
         case other
-
-        var displayName: String {
-            switch self {
-            case .type:
-                String(localized: "Type", bundle: .appLanguage, comment: "Workshop tag group: Scene / Video / Web.")
-            case .ageRating:
-                String(localized: "Age Rating", bundle: .appLanguage, comment: "Workshop tag group: Everyone / Questionable / Mature.")
-            case .genre:
-                String(localized: "Genre", bundle: .appLanguage, comment: "Workshop tag group.")
-            case .resolution:
-                String(localized: "Resolution", bundle: .appLanguage, comment: "Workshop tag group.")
-            case .category:
-                String(localized: "Category", bundle: .appLanguage, comment: "Workshop tag group: Wallpaper / Preset / Asset.")
-            case .miscellaneous:
-                String(localized: "Miscellaneous", bundle: .appLanguage, comment: "Workshop tag group: feature tags such as Approved or Audio responsive.")
-            case .other:
-                String(localized: "Other", bundle: .appLanguage, comment: "Workshop tag group for tags outside Steam's wallpaper facets.")
-            }
-        }
     }
 
     struct GroupedTags: Equatable {
@@ -46,7 +27,7 @@ enum WorkshopTagTaxonomy {
                 map[tag.lowercased()] = group
             }
         }
-        add(["Scene", "Video", "Application", "Web"], .type)
+        add(WorkshopContentTypeFilter.allCases.map(\.tag) + ["Application"], .type)
         add(WorkshopAgeRatingFilter.allCases.map(\.tag), .ageRating)
         add(WorkshopGenre.allTags, .genre)
         add(WorkshopResolutionFilter.allCases.flatMap(\.tags), .resolution)

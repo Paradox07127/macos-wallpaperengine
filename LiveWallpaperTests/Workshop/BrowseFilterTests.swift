@@ -316,6 +316,50 @@ struct BrowseRequestShapeTests {
         #expect(relaunched.preferredTimeFrame == .threeMonths)
     }
 
+    @Test("Relevance is never saved: leaving it returns to the picked browse sort, across a relaunch and a tag scope")
+    func relevanceLeavesTheSavedBrowseSortInCharge() throws {
+        var settings = GlobalSettings()
+        settings.workshopDefaultSort = WorkshopSortMode.newest.rawValue
+        let (model, suite) = try Self.makeModel("relevanceKeepsSavedSort", settings: settings)
+        defer { suite.discard() }
+
+        model.updateSort(.topRated)
+        model.searchInput = "rain"
+        model.updateSort(.search)
+        model.applyScopeForTesting(pinnedTag: "Anime")
+        #expect(model.makeRequest(page: 1).sort == .topRated)
+        model.applyScopeForTesting()
+        model.searchInput = ""
+        #expect(model.preferredSort == .topRated)
+
+        let relaunched = BrowseViewModel(services: WorkshopServices(), defaults: suite.defaults, loadGlobalSettings: { settings })
+        #expect(relaunched.preferredSort == .topRated)
+    }
+
+    @Test("Searching by Relevance before any browse pick keeps later Settings default changes in effect")
+    func relevanceDoesNotFreezeTheSettingsDefault() async throws {
+        var settings = GlobalSettings()
+        settings.workshopDefaultSort = WorkshopSortMode.newest.rawValue
+        let suite = try TestScratch.defaultsSuite("workshop.browse.request.relevanceKeepsSettingsDefault")
+        defer { suite.discard() }
+        let (services, servicesDirectory) = Self.makeStubbedServices()
+        defer { try? FileManager.default.removeItem(at: servicesDirectory) }
+        services.hasWebAPIKey = true
+        let model = BrowseViewModel(
+            services: services, defaults: suite.defaults, loadGlobalSettings: { settings },
+            publicSource: Self.makeStubbedPublicSource(in: servicesDirectory)
+        )
+
+        model.searchInput = "rain"
+        model.updateSort(.search)
+        model.searchInput = ""
+        settings.workshopDefaultSort = WorkshopSortMode.mostSubscribed.rawValue
+        model.onAppear()
+        await model.appearRefresh?.value
+
+        #expect(model.preferredSort == .mostSubscribed)
+    }
+
     @Test("Returning after the key was rejected off-page rebuilds Browse for the public page")
     func onAppearReconcilesKeyPathFlippedOffPage() async throws {
         let suite = try TestScratch.defaultsSuite("workshop.browse.request.onAppearKeyPath")

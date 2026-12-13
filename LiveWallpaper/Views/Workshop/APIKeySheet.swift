@@ -80,11 +80,10 @@ struct SteamWebAPIKeyEditor: View {
 
             SteamWebAPIKeyValidationHint(model: model)
 
-            HStack(spacing: DesignTokens.Spacing.md) {
+            WorkshopChipFlow(spacing: DesignTokens.Spacing.md, lineSpacing: DesignTokens.Spacing.sm) {
                 link("Get a key", SteamWebAPIKeyLinks.apiKey)
                 link("Steam Web API Terms of Use", SteamWebAPIKeyLinks.terms)
                 link("About Limited Accounts", SteamWebAPIKeyLinks.limitedAccounts)
-                Spacer(minLength: 0)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

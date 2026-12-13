@@ -87,8 +87,40 @@ struct SceneSettingsOwnerTests {
         #expect(!editor.rows.contains { $0.id == "property:clouds" })
         let presentation = try #require(editor.presentation)
         let rows = SceneSettingsRows.rows(of: presentation, matching: "cloud", displayName: { $0.uppercased() })
-        #expect(rows.map(\.id) == ["section:layers", "property:clouds"])
-        #expect(SceneSettingsRows.rows(of: presentation, matching: "missing", displayName: { $0 }).isEmpty)
+        #expect(rows?.map(\.id) == ["section:layers", "property:clouds"])
+        #expect(SceneSettingsRows.rows(of: presentation, matching: "missing", displayName: { $0 })?.isEmpty == true)
+    }
+
+    @Test("A value equal to the preset's, spelled differently, still matches the preset layer")
+    func presetMatchToleratesSpelling() throws {
+        let properties = try Self.schema().properties
+        let gain = try #require(properties.first { $0.key == "gain" })
+        let tint = try #require(properties.first { $0.key == "tint" })
+        #expect(PropertyValueLogic.matchesUnderlyingLayer(value: .number(0.1 + 0.2), presetValue: .number(0.3), for: gain))
+        #expect(PropertyValueLogic.matchesUnderlyingLayer(value: .string("1 0 0"), presetValue: .string("#ff0000"), for: tint))
+        #expect(!PropertyValueLogic.matchesUnderlyingLayer(value: .number(0.4), presetValue: .number(0.3), for: gain))
+    }
+
+    @Test("Spaces around a search are ignored")
+    func searchIgnoresSurroundingSpaces() throws {
+        let harness = try Harness()
+        let presentation = try #require(harness.owner.editor.presentation)
+        let rows = SceneSettingsRows.rows(of: presentation, matching: " cloud ", displayName: { $0 })
+        #expect(rows?.map(\.id) == ["section:layers", "property:clouds"])
+        #expect(SceneSettingsRows.rows(of: presentation, matching: "   ", displayName: { $0 }) == nil, "a blank query hid every setting")
+    }
+
+    @Test("A section chip from a replaced editor is not mistaken for the current scene's chip")
+    func sectionTagsFromDifferentEditorsDiffer() {
+        let previous = WPESceneCustomSettingsCard.Editor()
+        let current = WPESceneCustomSettingsCard.Editor()
+        let stale = SceneSettingsSectionTag(rowID: "section:layers", title: "Layers", editorID: ObjectIdentifier(previous)) {
+            previous.toggleSection("layers")
+        }
+        let fresh = SceneSettingsSectionTag(rowID: "section:layers", title: "Layers", editorID: ObjectIdentifier(current)) {
+            current.toggleSection("layers")
+        }
+        #expect(stale != fresh, "the preference keeps the stale chip, whose reveal opens the discarded editor")
     }
 
     private static func schema() throws -> WallpaperEngineProjectPropertySchema {

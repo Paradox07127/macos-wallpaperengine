@@ -168,10 +168,10 @@ final class BrowseViewModel {
         didSet {
             guard searchInput != oldValue else { return }
             // Relevance ranks against the search text, so it only exists while
-            // searching; clearing the text drops back to the browse default.
+            // searching; clearing the text drops back to the browse sort.
             if preferredSort == .search,
                searchInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                preferredSort = defaultSort
+                preferredSort = browseSort
             }
             scheduleAutoApply()
         }
@@ -352,11 +352,9 @@ final class BrowseViewModel {
         injectedPublicSource = publicSource
         let globalSettings = loadGlobalSettings()
         defaultSort = Self.defaultSort(from: globalSettings.workshopDefaultSort)
-        if let lastSort = defaults.string(forKey: Self.lastSortKey),
-           let lastTimeFrame = defaults.string(forKey: Self.lastTimeFrameKey) {
-            let saved = WorkshopSortMode(rawValue: lastSort).flatMap { $0 == .search ? nil : $0 }
-            preferredSort = saved ?? defaultSort
-            preferredTimeFrame = Self.defaultTimeFrame(from: lastTimeFrame)
+        if let saved = Self.savedSortChoice(in: defaults) {
+            preferredSort = saved.sort
+            preferredTimeFrame = saved.timeFrame
         } else {
             preferredSort = defaultSort
             preferredTimeFrame = Self.defaultTimeFrame(from: globalSettings.workshopDefaultTimeFrame)
@@ -377,6 +375,18 @@ final class BrowseViewModel {
     nonisolated static func defaultTimeFrame(from raw: String) -> WorkshopTimeFrame {
         guard let timeFrame = WorkshopTimeFrame(rawValue: raw), timeFrame.days != nil else { return .oneWeek }
         return timeFrame
+    }
+
+    /// The user's last browse pick; nil until there is a complete, valid one, so the Settings default applies.
+    private static func savedSortChoice(in defaults: UserDefaults) -> (sort: WorkshopSortMode, timeFrame: WorkshopTimeFrame)? {
+        guard let sort = defaults.string(forKey: lastSortKey).flatMap(WorkshopSortMode.init(rawValue:)), sort != .search,
+              let timeFrame = defaults.string(forKey: lastTimeFrameKey) else { return nil }
+        return (sort, defaultTimeFrame(from: timeFrame))
+    }
+
+    /// What a query without search text sorts by in place of Relevance.
+    private var browseSort: WorkshopSortMode {
+        Self.savedSortChoice(in: defaults)?.sort ?? defaultSort
     }
 
     /// `BrowsePane`'s key-path and presets observers fire only while it is mounted; what changed off screen is caught here.
@@ -408,9 +418,10 @@ final class BrowseViewModel {
         let sort = Self.defaultSort(from: settings.workshopDefaultSort)
         let timeFrame = Self.defaultTimeFrame(from: settings.workshopDefaultTimeFrame)
         defaultSort = sort
-        guard defaults.string(forKey: Self.lastSortKey) == nil,
-              sort != preferredSort || timeFrame != preferredTimeFrame else { return false }
-        preferredSort = sort
+        let nextSort = preferredSort == .search ? .search : sort
+        guard Self.savedSortChoice(in: defaults) == nil,
+              nextSort != preferredSort || timeFrame != preferredTimeFrame else { return false }
+        preferredSort = nextSort
         preferredTimeFrame = timeFrame
         return true
     }
@@ -448,6 +459,11 @@ final class BrowseViewModel {
     /// successful fetch, so a failed jump leaves the pager consistent.
     func goToPage(_ target: Int) async {
         guard !isRateLimited, !isLoading, !isPaging else { return }
+        // A query change still waiting on the debounce has no page bounds yet; it starts at page one.
+        guard !hasPendingChanges else {
+            await reload()
+            return
+        }
         let upperBound = totalPages ?? Self.maxQueryPage
         let clamped = min(max(target, 1), upperBound)
         guard clamped != pageIndex else { return }
@@ -546,7 +562,9 @@ final class BrowseViewModel {
 
     func updateSort(_ sort: WorkshopSortMode) {
         preferredSort = sort
-        persistSortChoice()
+        if sort != .search {
+            persistSortChoice()
+        }
         scheduleAutoApply()
     }
 
@@ -880,7 +898,7 @@ final class BrowseViewModel {
             // No search text here, so Relevance has nothing to rank against;
             // the request layer would fold it to Top Rated, bypassing Settings.
             return WorkshopQueryRequest(
-                sort: preferredSort == .search ? defaultSort : preferredSort,
+                sort: preferredSort == .search ? browseSort : preferredSort,
                 searchText: "",
                 page: page,
                 numPerPage: perPage,

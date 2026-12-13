@@ -104,7 +104,8 @@ extension FallbackReason {
     /// `engineAssetsAuthorized`: assets already linked means "Set Up Assets" would send the user
     /// back through a step they completed; the Workshop page is then the place to re-download.
     func recovery(workshopID: String, engineAssetsAuthorized: Bool = false) -> [WallpaperFailureRecovery] {
-        let isSteamItem = !workshopID.isEmpty && workshopID.allSatisfy(\.isNumber)
+        // The same parse `openWorkshop` does, so a link is only offered when it can open.
+        let isSteamItem = UInt64(workshopID) != nil
         switch self {
         case let .missingDependency(ids):
             var actions: [WallpaperFailureRecovery] = [.copyDependencyIDs(ids), .retry]
@@ -263,15 +264,17 @@ struct UnsupportedProjectNotice: View {
                             .font(DesignTokens.Typography.codeCaption)
                             .textSelection(.enabled)
                         Spacer()
-                        Button {
-                            openWorkshop(workshopID: id)
-                        } label: {
-                            Label("Open", systemImage: "safari")
-                                .labelStyle(.iconOnly)
+                        if UInt64(id) != nil {
+                            Button {
+                                openWorkshop(workshopID: id)
+                            } label: {
+                                Label("Open", systemImage: "safari")
+                                    .labelStyle(.iconOnly)
+                            }
+                            .buttonStyle(.borderless)
+                            .help(Text("Open workshop \(id) in browser"))
+                            .accessibilityLabel(Text("Open workshop \(id) in browser"))
                         }
-                        .buttonStyle(.borderless)
-                        .help(Text("Open workshop \(id) in browser"))
-                        .accessibilityLabel(Text("Open workshop \(id) in browser"))
                         Button {
                             copyToPasteboard(id)
                         } label: {

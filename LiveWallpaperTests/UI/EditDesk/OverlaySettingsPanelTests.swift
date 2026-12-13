@@ -1,7 +1,9 @@
+import AppKit
 import CoreGraphics
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperCore
+import SwiftUI
 import Testing
 
 @Suite("Overlay settings panel")
@@ -65,5 +67,76 @@ struct OverlaySettingsPanelTests {
         let inside = CGPoint(x: 300, y: 200)
         #expect(WallpaperOptionsPanelPlacement.clamp(inside, panel: Self.panel, in: Self.bounds) == inside,
                 "a drop inside the area moved")
+    }
+
+    @Test("Expanding never makes the panel narrower than its small size, nor wider than the area")
+    func largeIsNeverNarrowerThanSmall() {
+        for available in [200.0, 500, 743, 744, 1400] {
+            let small = WallpaperOptionsPanelMode.small.width(available: available)
+            let large = WallpaperOptionsPanelMode.large.width(available: available)
+            #expect(large >= small && large <= available, "at \(available)pt the large panel is \(large)pt, the small one \(small)pt")
+        }
+    }
+
+    @MainActor
+    @Observable
+    final class PanelProbe {
+        var mode = WallpaperOptionsPanelMode.small
+        var reports: [(token: UUID, width: CGFloat)] = []
+    }
+
+    private struct ProbeContent: View {
+        let probe: PanelProbe
+        @State private var token = UUID()
+
+        var body: some View {
+            Color.clear.frame(height: 80)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { probe.reports.append((token, $0)) }
+        }
+    }
+
+    private struct ProbeHost: View {
+        @Bindable var probe: PanelProbe
+
+        var body: some View {
+            WallpaperOptionsPanel(mode: $probe.mode, bottomLimit: nil) { width in
+                ProbeContent(probe: probe).frame(width: width)
+            }
+        }
+    }
+
+    @Test("Resizing the panel keeps its content mounted, so search text and open groups survive", .timeLimit(.minutes(1)))
+    @MainActor
+    func resizingKeepsTheContentMounted() async throws {
+        let probe = PanelProbe()
+        let hosting = NSHostingView(rootView: ProbeHost(probe: probe))
+        hosting.sizingOptions = []
+        let window = ParkedTestWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 1200, height: 700), styleMask: [.titled, .closable],
+            backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        window.parkOffScreen()
+        defer {
+            window.orderOut(nil)
+            window.contentView = nil
+            window.close()
+        }
+        func settle(until done: () -> Bool) async throws {
+            let deadline = Date().addingTimeInterval(2)
+            while Date() < deadline, !done() {
+                hosting.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        let small = WallpaperOptionsPanelMode.small.width(available: 1200 - 2 * WallpaperOptionsPanelMode.margin)
+        let large = WallpaperOptionsPanelMode.large.width(available: 1200 - 2 * WallpaperOptionsPanelMode.margin)
+        try await settle { probe.reports.last?.width == small }
+        try #require(probe.reports.last?.width == small, "the small panel never laid out")
+        probe.mode = .large
+        try await settle { probe.reports.last?.width == large }
+        try #require(probe.reports.last?.width == large, "the large panel never laid out")
+        #expect(Set(probe.reports.map(\.token)).count == 1, "switching to the large panel rebuilt its content")
     }
 }

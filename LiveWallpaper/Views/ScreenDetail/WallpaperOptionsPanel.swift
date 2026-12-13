@@ -12,7 +12,7 @@ enum WallpaperOptionsPanelMode: String {
         switch self {
         case .collapsed: DesignTokens.iconButtonDiameter(.large)
         case .small: min(DesignTokens.Inspector.defaultWidth, available)
-        case .large: available / 2
+        case .large: min(available, max(DesignTokens.Inspector.defaultWidth, available / 2))
         }
     }
 }
@@ -52,6 +52,8 @@ struct WallpaperOptionsPanel<Content: View>: View {
     @State private var size = CGSize.zero
     @State private var dragged: CGPoint?
     @State private var dragStart: CGPoint?
+    /// Resets on cancellation too, which `onEnded` never sees.
+    @GestureState private var isDragging = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -59,11 +61,13 @@ struct WallpaperOptionsPanel<Content: View>: View {
             let available = CGSize(width: max(0, proxy.size.width - 2 * inset),
                                    height: max(0, min(bottomLimit ?? proxy.size.height, proxy.size.height) - 2 * inset))
             let bounds = CGRect(origin: CGPoint(x: inset, y: inset), size: available)
-            let placed = dragged ?? (mode == .large ? nil : anchor.map {
-                WallpaperOptionsPanelPlacement.origin(beside: $0, panel: size, in: bounds)
+            // The width is known before the panel measures itself, so an anchored panel picks its side on the first frame.
+            let footprint = CGSize(width: mode.width(available: available.width), height: size.height)
+            let placed = mode == .collapsed ? nil : dragged ?? (mode == .large ? nil : anchor.map {
+                WallpaperOptionsPanelPlacement.origin(beside: $0, panel: footprint, in: bounds)
             })
-            let origin = placed.map { WallpaperOptionsPanelPlacement.clamp($0, panel: size, in: bounds) }
-            let resting = origin ?? CGPoint(x: edge == .leading ? bounds.minX : bounds.maxX - size.width, y: bounds.minY)
+            let origin = placed.map { WallpaperOptionsPanelPlacement.clamp($0, panel: footprint, in: bounds) }
+            let resting = origin ?? CGPoint(x: edge == .leading ? bounds.minX : bounds.maxX - footprint.width, y: bounds.minY)
             Group {
                 switch mode {
                 case .collapsed:
@@ -71,7 +75,7 @@ struct WallpaperOptionsPanel<Content: View>: View {
                         .help(showLabel)
                         .accessibilityLabel(showLabel)
                 case .small, .large:
-                    panel(available: available, move: move(from: resting, in: bounds))
+                    panel(available: available, move: move(from: resting, panel: footprint, in: bounds))
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
@@ -85,49 +89,49 @@ struct WallpaperOptionsPanel<Content: View>: View {
         .animation(animation, value: anchorID)
         .animation(animation, value: size)
         .onChange(of: anchorID) { dragged = nil }
+        .onChange(of: mode) { dragged = nil }
+        .onChange(of: isDragging) { _, dragging in
+            if !dragging { dragStart = nil }
+        }
     }
 
-    private var animation: Animation {
-        reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure
+    /// nil under Reduce Motion: any curve, even a fade's, still slides and resizes the panel.
+    private var animation: Animation? {
+        reduceMotion ? nil : DesignTokens.Motion.disclosure
     }
 
-    private func move(from resting: CGPoint, in bounds: CGRect) -> some Gesture {
+    private func move(from resting: CGPoint, panel: CGSize, in bounds: CGRect) -> some Gesture {
         DragGesture(minimumDistance: 2, coordinateSpace: .global)
+            .updating($isDragging) { _, dragging, _ in dragging = true }
             .onChanged { value in
                 let start = dragStart ?? resting
                 dragStart = start
                 dragged = WallpaperOptionsPanelPlacement.clamp(
                     CGPoint(x: start.x + value.translation.width, y: start.y + value.translation.height),
-                    panel: size, in: bounds
+                    panel: panel, in: bounds
                 )
             }
-            .onEnded { _ in dragStart = nil }
     }
 
-    @ViewBuilder
+    /// One layout for both sizes: separate branches would rebuild `content` and drop its state on every resize.
     private func panel(available: CGSize, move: some Gesture) -> some View {
         let width = mode.width(available: available.width)
-        let stack = VStack(spacing: 0) {
-            header
-                .contentShape(Rectangle())
-                .gesture(move)
-                .grabCursor(dragging: dragStart != nil)
-            content(width)
-                .environment(\.groupBoxOverGlass, true)
+        return ContentHeightCap(maxHeight: available.height, fillsHeight: mode == .large) {
+            VStack(spacing: 0) {
+                header
+                    .contentShape(Rectangle())
+                    .gesture(move)
+                    .grabCursor(dragging: isDragging)
+                content(width)
+                    .environment(\.groupBoxOverGlass, true)
+            }
+            .frame(width: width)
         }
-        .frame(width: width)
-        let base = RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous)
-            .fill(DesignTokens.EditDesk.Colors.panel.opacity(DesignTokens.Opacity.dimmedIcon))
-        if mode == .large {
-            stack
-                .frame(height: available.height, alignment: .top)
-                .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.panel))
-                .background(base)
-        } else {
-            ContentHeightCap(maxHeight: available.height) { stack }
-                .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.panel))
-                .background(base)
-        }
+        .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.panel))
+        .background(
+            RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous)
+                .fill(DesignTokens.EditDesk.Colors.panel.opacity(DesignTokens.Opacity.dimmedIcon))
+        )
     }
 
     private var header: some View {
@@ -164,10 +168,12 @@ private extension View {
 
 private struct ContentHeightCap: Layout {
     let maxHeight: CGFloat
+    /// Takes the whole `maxHeight` whatever the content's own height.
+    let fillsHeight: Bool
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let ideal = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
-        return CGSize(width: ideal.width, height: min(ideal.height, maxHeight))
+        return CGSize(width: ideal.width, height: fillsHeight ? maxHeight : min(ideal.height, maxHeight))
     }
 
     func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {

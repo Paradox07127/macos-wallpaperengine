@@ -71,7 +71,7 @@ enum PropertyValueLogic {
         for property: Property
     ) -> Bool {
         if let presetValue {
-            presetValue == value
+            matches(value, presetValue, for: property)
         } else {
             matchesDefault(value: value, for: property)
         }
@@ -82,6 +82,15 @@ enum PropertyValueLogic {
         for property: Property
     ) -> Bool {
         guard let defaultValue = property.defaultValue else { return false }
+        return matches(value, defaultValue, for: property)
+    }
+
+    /// Numbers within a rounding error and colours by component, so `"#ff0000"` matches `"1 0 0"`.
+    private static func matches(
+        _ value: WallpaperEngineProjectPropertyValue,
+        _ defaultValue: WallpaperEngineProjectPropertyValue,
+        for property: Property
+    ) -> Bool {
         let tolerance = 1e-6
 
         switch (defaultValue, value) {

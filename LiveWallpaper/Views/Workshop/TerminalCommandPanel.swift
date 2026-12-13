@@ -51,8 +51,9 @@ struct TerminalCommandPanel: View {
     private func copyToClipboard() {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        pasteboard.setString(command, forType: .string)
-        onCopied()
+        if pasteboard.setString(command, forType: .string) {
+            onCopied()
+        }
     }
 }
 #endif

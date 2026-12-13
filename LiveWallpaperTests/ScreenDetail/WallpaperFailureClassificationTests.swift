@@ -37,5 +37,7 @@ struct WallpaperFailureClassificationTests {
         #expect(subject.recovery(workshopID: "local-folder", canChooseSource: true).isEmpty)
         #expect(subject.recovery(workshopID: "", canChooseSource: true).isEmpty)
         #expect(subject.recovery(workshopID: nil, canChooseSource: true).isEmpty)
+        #expect(subject.recovery(workshopID: "99999999999999999999", canChooseSource: true).isEmpty, "an id past UInt64 got a link that cannot open")
+        #expect(subject.recovery(workshopID: "١٢٣٤", canChooseSource: true).isEmpty, "non-ASCII digits got a link that cannot open")
     }
 }

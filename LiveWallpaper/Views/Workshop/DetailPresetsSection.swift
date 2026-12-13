@@ -240,7 +240,7 @@ struct DetailPresetsSection: View {
     private var searchField: some View {
         // Local filtering only: the whole candidate set arrived in one request, and
         // re-querying per keystroke would burn the shared Steam rate limit.
-        LibrarySearchField(text: $searchText, prompt: "Filter presets")
+        LibrarySearchField(text: $searchText, prompt: "Filter presets", minWidth: 0, maxWidth: .infinity)
     }
 
     private func filtered(_ presets: [WorkshopQueryItem]) -> [WorkshopQueryItem] {
