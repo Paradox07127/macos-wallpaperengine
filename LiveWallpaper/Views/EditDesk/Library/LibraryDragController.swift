@@ -154,17 +154,16 @@ extension View {
     /// Drags a grid tile toward the displays past MOTION 7's 6pt; a shorter press stays the tile's click.
     /// `payload` is read when the drag starts; nil starts none.
     func libraryDragSource(
-        _ drag: LibraryDragController, enabled: Bool, tileOrigin: (@MainActor () -> CGPoint)? = nil,
+        _ drag: LibraryDragController, enabled: Bool,
         payload: @escaping @MainActor () -> LibraryDragController.Payload?
     ) -> some View {
-        modifier(LibraryDragSource(drag: drag, enabled: enabled, tileOrigin: tileOrigin, payload: payload))
+        modifier(LibraryDragSource(drag: drag, enabled: enabled, payload: payload))
     }
 }
 
 private struct LibraryDragSource: ViewModifier {
     let drag: LibraryDragController
     let enabled: Bool
-    let tileOrigin: (@MainActor () -> CGPoint)?
     let payload: @MainActor () -> LibraryDragController.Payload?
     /// This view's gesture started the drag running now.
     @State private var isDragging = false
@@ -186,36 +185,27 @@ private struct LibraryDragSource: ViewModifier {
 
     /// A finger pan stays the grid's scroll; only the mouse or trackpad button drags a tile.
     private var pointerDrag: DragGesture {
-        tileOrigin == nil ? pointerDrag(in: .named(EditDeskCoordinateSpace.name)) : pointerDrag(in: .local)
-    }
-
-    private func pointerDrag(in dragSpace: some CoordinateSpaceProtocol) -> DragGesture {
         if #available(macOS 27, *) {
-            DragGesture(minimumDistance: 6, coordinateSpace: dragSpace, inputKinds: .pointer)
+            DragGesture(minimumDistance: 6, coordinateSpace: .named(EditDeskCoordinateSpace.name), inputKinds: .pointer)
         } else {
-            DragGesture(minimumDistance: 6, coordinateSpace: dragSpace)
+            DragGesture(minimumDistance: 6, coordinateSpace: .named(EditDeskCoordinateSpace.name))
         }
-    }
-
-    private func deskPoint(_ location: CGPoint) -> CGPoint {
-        guard let origin = tileOrigin?() else { return location }
-        return CGPoint(x: origin.x + location.x, y: origin.y + location.y)
     }
 
     private var gesture: some Gesture {
         pointerDrag
             .onChanged { value in
                 if isDragging {
-                    drag.move(to: deskPoint(value.location))
+                    drag.move(to: value.location)
                 } else if let payload = payload() {
                     isDragging = true
-                    drag.begin(payload, at: deskPoint(value.location), watchesEscape: true)
+                    drag.begin(payload, at: value.location, watchesEscape: true)
                 }
             }
             .onEnded { value in
                 guard isDragging else { return }
                 isDragging = false
-                drag.end(at: deskPoint(value.location))
+                drag.end(at: value.location)
             }
     }
 }

@@ -162,7 +162,7 @@ private final class GridPreviewHost {
     private(set) var loads: [Int] = []
 
     /// `listsProjects`: the library also lists the Workshop projects, `.covered` with a blue saved cover.
-    init(listsProjects: Bool = false, native: Bool = false) throws {
+    init(listsProjects: Bool = false) throws {
         scenes = try GridPreviewScenes()
         manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
             restoreSavedWallpapers: false, startAutomation: false,
@@ -197,10 +197,7 @@ private final class GridPreviewHost {
         library = SavedLibraryModel(inputs: inputs)
         let router = EditDeskRouter(initialNavigation: nil, initialAddWallpaperRequest: nil, isWorkshopAvailable: { false })
         router.select(.library)
-        var page = HomePage(router: router, toasts: EditDeskToastCenter(), library: library, gridPreview: preview)
-        #if DEBUG
-        page.usesNativeCards = native
-        #endif
+        let page = HomePage(router: router, toasts: EditDeskToastCenter(), library: library, gridPreview: preview)
         let hosting = NSHostingView(rootView: page.environment(manager).environment(\._accessibilityReduceTransparency, true))
         hosting.sizingOptions = []
         window = ParkedTestWindow(
@@ -402,9 +399,9 @@ private extension CGPoint {
 @MainActor
 struct LibraryGridPreviewTests {
 
-    @Test("A settled GIF tile plays at its own pixel size; settling on another moves the preview there; leaving stops it", .timeLimit(.minutes(1)), arguments: [false, true])
-    func settledTilePlaysItsGIF(native: Bool) async throws {
-        let host = try GridPreviewHost(native: native)
+    @Test("A settled GIF tile plays at its own pixel size; settling on another moves the preview there; leaving stops it", .timeLimit(.minutes(1)))
+    func settledTilePlaysItsGIF() async throws {
+        let host = try GridPreviewHost()
         defer { host.close() }
         try await host.settleOnLibrary()
         let gif = try host.tile(.gif)
@@ -441,9 +438,9 @@ struct LibraryGridPreviewTests {
         #expect(stopped, Comment(rawValue: "after the pointer left, the tile showed \(after)"))
     }
 
-    @Test("A settled tile searched out of the grid forgets the pointer: searched back in, it stays on its poster", .timeLimit(.minutes(1)), arguments: [false, true])
-    func searchedOutTileForgetsItsHover(native: Bool) async throws {
-        let host = try GridPreviewHost(native: native)
+    @Test("A settled tile searched out of the grid forgets the pointer: searched back in, it stays on its poster", .timeLimit(.minutes(1)))
+    func searchedOutTileForgetsItsHover() async throws {
+        let host = try GridPreviewHost()
         defer { host.close() }
         try await host.settleOnLibrary()
         let gif = try host.tile(.gif)

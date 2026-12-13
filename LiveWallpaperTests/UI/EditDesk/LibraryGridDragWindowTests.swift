@@ -74,7 +74,7 @@ private final class GridDragHost {
     let toasts = EditDeskToastCenter()
     private let size: CGSize
 
-    init(size: CGSize, count: Int = 6, useCollectionView: Bool = false, nativeCards: Bool = false) {
+    init(size: CGSize, count: Int = 6) {
         self.size = size
         let state = ScreenManagerFixtureState()
         manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
@@ -112,11 +112,7 @@ private final class GridDragHost {
         router = EditDeskRouter(initialNavigation: nil, initialAddWallpaperRequest: nil, isWorkshopAvailable: { false })
         router.select(.library)
         let library = SavedLibraryModel(inputs: inputs)
-        var page = HomePage(router: router, toasts: toasts, library: library)
-        #if DEBUG
-        page.usesCollectionView = useCollectionView
-        page.usesNativeCards = nativeCards
-        #endif
+        let page = HomePage(router: router, toasts: toasts, library: library)
         let hosting = NSHostingView(rootView: page.environment(manager).environment(\._accessibilityReduceTransparency, true))
         hosting.sizingOptions = []
         window = ParkedTestWindow(
@@ -296,37 +292,6 @@ private final class GridDragHost {
         await release(point)
     }
 
-    #if DEBUG
-    func openNextNativeCard(in collection: NSCollectionView) throws {
-        let first = try #require(collection.item(at: IndexPath(item: 0, section: 0))?.view)
-        let second = try #require(collection.item(at: IndexPath(item: 1, section: 0))?.view)
-        let mouse = try #require(NSEvent.mouseEvent(
-            with: .rightMouseDown, location: first.convert(CGPoint(x: 12, y: 12), to: nil), modifierFlags: [],
-            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-            eventNumber: 0, clickCount: 1, pressure: 1
-        ))
-        let menu = try #require(first.menu(for: mouse))
-        let bookmark = menu.items.contains { $0.isEnabled && $0.title == String(localized: "Add Bookmark", bundle: .appLanguage) }
-        #expect(bookmark)
-        let actions = second.accessibilityCustomActions()?.map(\.name)
-        #expect(actions == [String(localized: "Apply", bundle: .appLanguage)])
-        let focused = window.makeFirstResponder(first)
-        try #require(focused)
-        func pressKey(_ code: UInt16, _ characters: String) throws {
-            let key = try #require(NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, characters: characters, charactersIgnoringModifiers: characters,
-                isARepeat: false, keyCode: code
-            ))
-            window.sendEvent(key)
-        }
-        try pressKey(124, "\u{F703}")
-        let moved = window.firstResponder === second
-        try #require(moved)
-        try pressKey(36, "\r")
-    }
-    #endif
-
     var editingText: Bool {
         window.firstResponder is NSText
     }
@@ -394,47 +359,13 @@ struct LibraryGridDragWindowTests {
     private static let size = CGSize(width: 1280, height: 820)
     private static let midWindow = CGPoint(x: 640, y: 420)
 
-    #if DEBUG
-    @Test("The native card or its classic scrollbar fallback shows a poster and opens the detail after scrolling")
-    func nativeCardAfterReuse() async throws {
-        let host = GridDragHost(size: Self.size, count: 40, nativeCards: true)
-        defer { host.close() }
-        try await host.settleOnLibrary()
-        let scroll = try #require(host.grid)
-        let clip = scroll.contentView
-        let top = clip.bounds.origin
-        for origin in [top.moved(0, 800), top] {
-            clip.scroll(to: origin)
-            scroll.reflectScrolledClipView(clip)
-            await host.settle(seconds: 0.15)
-        }
-        let collection = scroll.documentView as? NSCollectionView
-        let native = collection?.item(at: IndexPath(item: 0, section: 0)) is LibraryNativeCard
-        try #require(native == (NSScroller.preferredScrollerStyle == .overlay))
-        let sample = try host.tileSample(0)
-        let painted = await host.settle { (try? TileSample.isBlue(host.renderGrid(), sample)) == true }
-        #expect(painted)
-        if native, let collection {
-            try host.openNextNativeCard(in: collection)
-        } else {
-            try await host.click(host.tileCenter(0))
-        }
-        let opened = await host.settle { host.detailOpen }
-        #expect(opened)
-    }
-    #endif
-
-    @Test("The grid yields to the shelf only at the top and reports the distance its cards travelled", arguments: [false, true])
-    func gridHandoffDuringScrolling(native: Bool) async throws {
-        let host = GridDragHost(size: Self.size, count: 28, useCollectionView: native)
+    @Test("The grid yields to the shelf only at the top and reports the distance its cards travelled")
+    func gridHandoffDuringScrolling() async throws {
+        let host = GridDragHost(size: Self.size, count: 28)
         defer { host.close() }
         try await host.settleOnLibrary()
         let stage = try #require(host.stage?.model)
         let scroll = try #require(host.grid)
-        #if DEBUG
-        let isCollection = scroll.documentView is NSCollectionView
-        #expect(isCollection == (native && NSScroller.preferredScrollerStyle == .overlay))
-        #endif
         let clip = scroll.contentView
         let top = clip.bounds.origin
         let startsAtTop = stage.gridAtTop
@@ -450,9 +381,9 @@ struct LibraryGridDragWindowTests {
         #expect(returned)
     }
 
-    @Test("A grid tile dragged onto a display in the drop panel previews and applies there; a click still opens the detail", .timeLimit(.minutes(1)), arguments: [false, true])
-    func tileDropAppliesToThatDisplay(native: Bool) async throws {
-        let host = GridDragHost(size: Self.size, nativeCards: native)
+    @Test("A grid tile dragged onto a display in the drop panel previews and applies there; a click still opens the detail", .timeLimit(.minutes(1)))
+    func tileDropAppliesToThatDisplay() async throws {
+        let host = GridDragHost(size: Self.size)
         defer { host.close() }
         try await host.settleOnLibrary()
         let before = try host.stripRuns()
@@ -500,9 +431,9 @@ struct LibraryGridDragWindowTests {
         #expect(clickOpens, "a click on a tile no longer opens its detail")
     }
 
-    @Test("Escape during a tile drag takes the drop panel away, applies nothing and keeps the library open", .timeLimit(.minutes(1)), arguments: [false, true])
-    func escapeCancelsATileDrag(native: Bool) async throws {
-        let host = GridDragHost(size: Self.size, nativeCards: native)
+    @Test("Escape during a tile drag takes the drop panel away, applies nothing and keeps the library open", .timeLimit(.minutes(1)))
+    func escapeCancelsATileDrag() async throws {
+        let host = GridDragHost(size: Self.size)
         defer { host.close() }
         try await host.settleOnLibrary()
         let tile = try host.tileCenter(0)

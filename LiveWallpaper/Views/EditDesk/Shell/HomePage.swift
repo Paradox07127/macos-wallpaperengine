@@ -1104,18 +1104,7 @@ struct HomePage: View {
     }
 
     private var wallpaperGrid: some View {
-        Group {
-            #if DEBUG
-            if usesCollectionView || usesNativeCards, let library, libraryGridContent == .grid, libraryTargetScreen == nil,
-               NSScroller.preferredScrollerStyle == .overlay {
-                collectionGrid(library)
-            } else {
-                scrollingLibrary
-            }
-            #else
-            scrollingLibrary
-            #endif
-        }
+        scrollingLibrary
         .onChange(of: interactionLock, initial: true) { gridPreview.obscured = $1 }
         .onChange(of: reduceMotion, initial: true) { gridPreview.reduceMotion = $1 }
         .libraryScrollBars {
@@ -1131,60 +1120,12 @@ struct HomePage: View {
                         librarySelectionBar(selectedLibraryItems(library))
                     }
                 }
-                #if DEBUG
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { libraryFooterHeight = $0 }
-                #endif
             }
         }
     }
-
-    #if DEBUG
-    @State private var libraryFooterHeight: CGFloat = 0
-    var usesCollectionView = LibraryCollectionView.enabled
-    var usesNativeCards = LibraryCollectionView.nativeCards
-
-    private func nativeCard(_ item: LibraryItem, library: SavedLibraryModel) -> LibraryNativeCard.Content {
-        LibraryNativeCard.Content(
-            thumbnail: gridThumbnail(for: item), cache: thumbnails,
-            badges: item.cardBadges(among: stage.displays, updatedWorkshopIDs: updatedWorkshopIDs, preferences: cardPreferences),
-            preview: gridPreview, drag: libraryDrag,
-            payload: { item.isSupported ? dragPayload(for: item) : nil },
-            menu: { libraryMenu(for: item) },
-            probe: { await library.probeMetadata(for: item) },
-            activate: { quick in
-                if quick {
-                    quickApply(item.id)
-                } else {
-                    openLibraryItem(item.id)
-                }
-            }
-        )
-    }
-
-    private func collectionGrid(_ library: SavedLibraryModel) -> some View {
-        let extendsUnderBars = if #available(macOS 26, *) { true } else { false }
-        let top = extendsUnderBars ? StageGeometry.gridTop - StageGeometry.topBarHeight + libraryFilterPanelInset : 0
-        let bottom = extendsUnderBars ? libraryFooterHeight : 0
-        let makeCard: @MainActor (LibraryItem) -> LibraryNativeCard.Content = { nativeCard($0, library: library) }
-        return LibraryCollectionView(
-            items: library.visibleItems, tileSize: tileSize, topInset: top, bottomInset: bottom, stage: stage, preview: gridPreview,
-            native: usesNativeCards ? makeCard : nil
-        ) { item, index in
-            AnyView(libraryButton(item, library: library) {
-                StageGeometry.gridFrame(
-                    index: index, windowWidth: stage.stageSize.width, size: stage.gridTileSize,
-                    contentInset: gridContentInset, scrollOffset: stage.gridScrollOffset
-                ).origin
-            })
-        }
-        .padding(.top, -top)
-        .padding(.bottom, -bottom)
-    }
-    #endif
 
     private func libraryButton(
-        _ item: LibraryItem, library: SavedLibraryModel, batchMenu: [[StageMenuItem]]? = nil,
-        tileOrigin: (@MainActor () -> CGPoint)? = nil
+        _ item: LibraryItem, library: SavedLibraryModel, batchMenu: [[StageMenuItem]]? = nil
     ) -> some View {
         let badges = item.cardBadges(
             among: stage.displays, updatedWorkshopIDs: updatedWorkshopIDs, preferences: cardPreferences
@@ -1205,7 +1146,7 @@ struct HomePage: View {
             )
         }
         .buttonStyle(.plain)
-        .libraryDragSource(libraryDrag, enabled: item.isSupported && !librarySelection.isPicking, tileOrigin: tileOrigin) {
+        .libraryDragSource(libraryDrag, enabled: item.isSupported && !librarySelection.isPicking) {
             dragPayload(for: item)
         }
         .contextMenu {
