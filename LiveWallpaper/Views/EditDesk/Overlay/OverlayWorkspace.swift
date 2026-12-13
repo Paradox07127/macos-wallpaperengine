@@ -295,7 +295,7 @@ struct OverlayWorkspace: View {
                 Divider().padding(.horizontal, DesignTokens.Spacing.md)
                 LayerNavigator(session: session, rows: rows,
                                height: min(CGFloat(rows.count) * OverlayWorkspaceLayout.rowHeight,
-                                           max(30, min(300, availableHeight - 76 - OverlayWorkspaceLayout.rowHeight))),
+                                           max(30, min(300 + OverlayWorkspaceLayout.rowHeight, availableHeight - 76 - OverlayWorkspaceLayout.rowHeight))),
                                copyLayer: copyLayer)
                     .padding(.vertical, 6)
                     .transition(Self.panelTransition(reduceMotion: reduceMotion))

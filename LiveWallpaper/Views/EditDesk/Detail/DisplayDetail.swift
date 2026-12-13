@@ -98,6 +98,7 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
     @State private var chromeVisible = false
     @State private var automationEntered = false
     @State private var heroHUDTop: CGFloat?
+    @State private var attemptOptionsPanel = WallpaperOptionsPanelMode.collapsed
     @Namespace private var segments
 
     var body: some View {
@@ -157,9 +158,9 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
     }
 
     @ViewBuilder
-    private func optionsOverlay(bottomLimit: CGFloat?) -> some View {
+    private func optionsOverlay(mode: Binding<WallpaperOptionsPanelMode>, bottomLimit: CGFloat?) -> some View {
         if !isEmpty {
-            WallpaperOptionsPanel(mode: $optionsPanel, bottomLimit: bottomLimit) { width in
+            WallpaperOptionsPanel(mode: mode, bottomLimit: bottomLimit) { width in
                 inspector(width)
             }
             .opacity(chromeVisible ? 1 : 0)
@@ -173,7 +174,7 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                     if preview.showsAttempt {
                         wallpaperStatus()
                             .background(previewMeasurement)
-                            .overlay { optionsOverlay(bottomLimit: nil) }
+                            .overlay { optionsOverlay(mode: $attemptOptionsPanel, bottomLimit: nil) }
                     } else {
                         VStack(spacing: 0) {
                             wallpaperStatus()
@@ -200,11 +201,6 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                         if let screen {
                                             displayBar(screen)
                                                 .frame(width: box.width)
-                                                .overlay(alignment: .trailing) {
-                                                    GlassIconButton("arrow.clockwise", size: .regular, action: actions.recapture)
-                                                        .help(Text("Recapture preview"))
-                                                        .accessibilityLabel(Text("Recapture preview"))
-                                                }
                                         }
                                         DetailHero(status: hero, image: heroImage, size: box.size, hud: {
                                             hud().onGeometryChange(for: CGFloat.self,
@@ -212,8 +208,14 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                                                    action: { heroHUDTop = $0 })
                                         }, playback: actions.playback, webTransform: webTransform)
                                             .background(previewMeasurement)
+                                            .overlay(alignment: .bottomTrailing) {
+                                                GlassIconButton("arrow.clockwise", action: actions.recapture)
+                                                    .help(Text("Recapture preview"))
+                                                    .accessibilityLabel(Text("Recapture preview"))
+                                                    .padding(12)
+                                            }
                                             .coordinateSpace(name: DetailPreviewSpace.hero)
-                                            .overlay { optionsOverlay(bottomLimit: heroHUDTop) }
+                                            .overlay { optionsOverlay(mode: $optionsPanel, bottomLimit: heroHUDTop) }
                                     }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 }

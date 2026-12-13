@@ -13,11 +13,16 @@ struct LayerNavigator: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(rows) { row in
+                    ForEach(rows.filter { $0.kind != .effect }) { row in
                         OverlayLayerRowView(session: session, row: row, copyLayer: copyLayer)
                     }
                 }
                 .padding(.horizontal, DesignTokens.EditDesk.Spacing.s8)
+            }
+            ForEach(rows.filter { $0.kind == .effect }) { row in
+                Divider()
+                OverlayLayerRowView(session: session, row: row, copyLayer: copyLayer)
+                    .padding(.horizontal, DesignTokens.EditDesk.Spacing.s8)
             }
         }
         .frame(height: height, alignment: .top)
