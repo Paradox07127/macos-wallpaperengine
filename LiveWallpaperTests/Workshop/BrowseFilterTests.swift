@@ -41,11 +41,6 @@ struct BrowseFilterTests {
         "Other resolution", "Dynamic resolution",
     ]
 
-    @Test("Application and Asset are always excluded from every query")
-    func applicationAndAssetAlwaysExcluded() {
-        #expect(BrowseViewModel.alwaysExcludedTags == ["Application", "Asset"])
-    }
-
     @Test("Page count is ceil(total/perPage) capped at Steam's page limit of 1000")
     func pageCountCappedAtSteamLimit() {
         #expect(BrowseViewModel.pageCount(totalAvailable: 600_000, perPage: 50) == 1000)

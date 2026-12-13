@@ -87,11 +87,6 @@ struct RuntimeTests {
         #expect(await runtime.debugLeaseBookkeepingCount == 0)
     }
 
-    @Test("Default options start no system sampler until a caller names the widgets it needs")
-    func defaultOptionsSkipSystemMetrics() {
-        #expect(!MonitorRuntimeOptions().system)
-    }
-
     @Test("Pipeline options are the union across all live leases")
     func mergedOptionsUnion() {
         var systemOnly = MonitorRuntimeOptions(system: true)

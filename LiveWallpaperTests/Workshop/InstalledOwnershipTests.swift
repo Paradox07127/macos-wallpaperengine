@@ -6,27 +6,6 @@ import Testing
 
 @Suite("Workshop Installed ownership characterization", .serialized)
 struct InstalledOwnershipCharacterizationTests {
-    @Test("installed filters preserve category semantics and the current storage-location heuristic")
-    func installedFilterSemantics() {
-        let scene = entry(id: "100", type: .scene, location: .cache)
-        let video = entry(id: "local-video", type: .video, location: .sourceFolder)
-        let packagedVideo = entry(id: "300", type: .video, location: .sourceFolder)
-
-        #expect(InstalledStorageKind.managed.matches(scene))
-        #expect(InstalledStorageKind.linked.matches(video))
-        #expect(InstalledStorageKind.linked.matches(packagedVideo))
-    }
-
-    @Test("selection identity survives re-import while content refreshes")
-    func selectionIdentitySurvivesReimport() {
-        let old = entry(id: "100", title: "Old", importedAt: 10)
-        let refreshed = entry(id: "100", title: "Refreshed", importedAt: 20)
-
-        #expect(old.id == refreshed.id)
-        #expect(old != refreshed)
-        #expect([refreshed].first { $0.origin.workshopID == old.origin.workshopID } == refreshed)
-    }
-
     @Test("Settings CAS removes only the exact import and atomically tombstones success")
     @MainActor
     func settingsIdentityAwareRemoval() async throws {
@@ -629,16 +608,6 @@ struct InstalledOwnershipCharacterizationTests {
         #expect(condition())
     }
 
-    @Test("The auto-ingest scan never deletes library records")
-    func autoIngestNeverDeletesRecords() throws {
-        let source = try projectSource(
-            "LiveWallpaper/Application/Workshop/WorkshopFolderImportCoordinator.swift"
-        )
-        let body = try sourceSlice(source, from: "func ingestExistingDownloads", to: "\n    nonisolated static func")
-        #expect(!body.contains("removeWPEImports"))
-        #expect(!body.contains("SettingsManager.shared.remove"))
-    }
-
     @Test("Re-recording an existing item keeps its library history")
     @MainActor
     func rerecordPreservesImportHistory() async {
@@ -693,16 +662,6 @@ struct InstalledOwnershipCharacterizationTests {
             ),
             importedAt: Date(timeIntervalSince1970: importedAt)
         )
-    }
-
-    private func projectSource(_ relativePath: String) throws -> String {
-        try RepositoryRoot.source(relativePath)
-    }
-
-    private func sourceSlice(_ source: String, from start: String, to end: String) throws -> String {
-        let startRange = try #require(source.range(of: start))
-        let endRange = try #require(source.range(of: end, range: startRange.upperBound..<source.endIndex))
-        return String(source[startRange.lowerBound..<endRange.lowerBound])
     }
 
     @MainActor

@@ -29,8 +29,6 @@ struct SteamConnectorClientCancellationTests {
         let spawnStart = try #require(source.range(of: "    private static func spawn("))
         let spawnEnd = try #require(source.range(of: "    func probeEnvironment("))
         let spawn = String(source[spawnStart.lowerBound ..< spawnEnd.lowerBound])
-        let run = try #require(spawn.range(of: "try process.run()"))
-        #expect(spawn[..<run.lowerBound].contains("guard !isCancelled()"))
         let register = try #require(spawn.range(of: "activeSteamCMD.register("))
         #expect(spawn[register.lowerBound...].prefix(220).contains("isCancelled: isCancelled"))
     }

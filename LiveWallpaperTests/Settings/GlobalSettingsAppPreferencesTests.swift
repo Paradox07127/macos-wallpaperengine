@@ -22,4 +22,10 @@ struct GlobalSettingsAppPreferencesTests {
         #expect(decoded.weatherLocation == .default)
         #expect(decoded.globalShortcuts.isEmpty)
     }
+
+    @Test("GlobalSettings defaults to no application performance rules")
+    func emptyJSONDecodesToNoApplicationPerformanceRules() throws {
+        let decoded = try JSONDecoder().decode(GlobalSettings.self, from: Data("{}".utf8))
+        #expect(decoded.applicationPerformanceRules.isEmpty)
+    }
 }

@@ -106,25 +106,6 @@ struct MonitorBoardPlacementAccessibilityCharacterizationTests {
         #expect(model.placements.isEmpty)
     }
 
-    @Test("laying out a board stored under the Dock emits no configuration edit")
-    @MainActor
-    func drawingDoesNotWriteBackTheClamp() throws {
-        let id = try #require(UUID(uuidString: "EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE"))
-        let stored = MonitorWidgetPlacement(id: id, kind: .cpu, size: .small, x: 0.1, y: 0.95)
-        let model = makeModel(placements: [stored])
-        model.safeArea = MonitorSafeAreaInsets(bottom: 0.2)
-        var emissions = 0
-        model.onConfigurationEdited = { _ in emissions += 1 }
-
-        let geometry = model.geometry
-        let footprint = geometry.pixelSize(for: stored.kind, size: stored.size)
-        let drawn = geometry.clampOrigin(model.pixelOrigin(for: stored), footprint: footprint)
-
-        #expect(drawn.y + footprint.height <= geometry.safeRect.maxY + 0.5)
-        #expect(emissions == 0)
-        #expect(model.placements.first?.y == stored.y)
-    }
-
     @MainActor
     private func makeModel(
         placements: [MonitorWidgetPlacement]

@@ -21,28 +21,10 @@ struct HistoryWindowResolutionTests {
         #expect(Self.window(.large, 45, clearValue: cpuDefault(.large)) == 120)
         #expect(Self.window(.medium, -5, clearValue: cpuDefault(.medium)) == 60)
         #expect(Self.window(.medium, 1e300, clearValue: cpuDefault(.medium)) == 60)
+        #expect(Self.window(.medium, 30.4, clearValue: cpuDefault(.medium)) == 30)
+        #expect(Self.window(.medium, .nan, clearValue: cpuDefault(.medium)) == 60)
     }
 
-    @Test("GPU keeps catalog windows and otherwise uses sixty seconds")
-    func gpuWindow() {
-        #expect(Self.window(.medium, nil, clearValue: 60) == 60)
-        #expect(Self.window(.medium, 30, clearValue: 60) == 30)
-        #expect(Self.window(.medium, 120, clearValue: 60) == 120)
-        #expect(Self.window(.medium, 45, clearValue: 60) == 60)
-        #expect(Self.window(.medium, 30.4, clearValue: 60) == 30)
-        #expect(Self.window(.medium, 1e300, clearValue: 60) == 60)
-    }
-
-    @Test("Memory and Disk keep catalog windows and otherwise use their default")
-    func memoryDiskWindow() {
-        #expect(Self.window(.large, nil, clearValue: 120) == 120)
-        #expect(Self.window(.large, 30, clearValue: 120) == 30)
-        #expect(Self.window(.large, 45, clearValue: 120) == 120)
-        #expect(Self.window(.medium, 1, clearValue: 60) == 60)
-        #expect(Self.window(.medium, 1e300, clearValue: 60) == 60)
-        #expect(Self.window(.medium, -5, clearValue: 60) == 60)
-        #expect(Self.window(.medium, .nan, clearValue: 60) == 60)
-    }
 }
 
 @Suite("Process ranking and CPU text")

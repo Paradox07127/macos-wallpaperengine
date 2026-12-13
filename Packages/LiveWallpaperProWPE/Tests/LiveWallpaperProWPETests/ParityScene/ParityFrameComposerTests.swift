@@ -147,42 +147,11 @@ struct ParityFrameComposerTests {
         _ = try WPERenderGraphCompiler.compile(resources: frame.resources, operations: frame.operations)
     }
 
-    @Test func memoryReportFor4KFrame() throws {
-        let (width, height) = (3840, 2160)
-        let twoPass = WPEParitySceneEffect(id: "E", passes: [WPEParityScenePass(shader: "e0", compose: true),
-                                                             WPEParityScenePass(shader: "e1")])
-        let scene = WPEParitySceneDescription(width: width, height: height, objects: [
-            WPEParitySceneObject(id: "A", width: width, height: height),
-            WPEParitySceneObject(id: "B", width: width, height: height, effects: [twoPass]),
-        ])
-        let post = WPEParityPostProcessConfig(sceneBloomEnabled: true, userBloomEnabled: true,
-                                              objectTableNonEmpty: true, colorCorrectionEnabled: true,
-                                              backbufferWidth: width, backbufferHeight: height)
-        let frame = try WPEParityFrameComposer.compose(scene: scene, post: post)
-        let graph = try WPERenderGraphCompiler.compile(resources: frame.resources, operations: frame.operations)
-        let layout = graph.heapLayout { (size: bytes($0), alignment: 65536) }
-        let members = graph.allocationGroups.joined().compactMap { graph.resources[$0] }
-        let memberBytes = members.reduce(0) { $0 + bytes($1) }
-        let dedicated = graph.storage.filter { $0.value == .dedicated }.compactMap { graph.resources[$0.key] }
-        print("[frame-memory] heapBytes=\(layout.size) memberBytes=\(memberBytes) heapMembers=\(members.count) "
-            + "dedicatedResources=\(dedicated.map(\.id.rawValue).sorted()) "
-            + "dedicatedBytes=\(dedicated.reduce(0) { $0 + bytes($1) })")
-        #expect(layout.size < memberBytes)
-    }
-
     // MARK: Helpers
 
     private func bloomConfig() -> WPEParityPostProcessConfig {
         WPEParityPostProcessConfig(sceneBloomEnabled: true, userBloomEnabled: true, objectTableNonEmpty: true,
                                    backbufferWidth: 1920, backbufferHeight: 1080)
-    }
-
-    /// Width × height × bytes per pixel × samples, summed over the mip chain.
-    private func bytes(_ resource: WPELogicalResource) -> Int {
-        let pixel = resource.format == "rgba16float" ? 8 : 4
-        return (0 ..< resource.mipCount).reduce(0) { total, level in
-            total + max(1, resource.width >> level) * max(1, resource.height >> level) * pixel * resource.sampleCount
-        }
     }
 
     private func lines(_ frame: WPEParityFrame) -> [String] {

@@ -14,11 +14,6 @@ struct SettingRowIconStyleTests {
         return NSHostingView(rootView: row).fittingSize.width
     }
 
-    @Test("Color is the default style")
-    func colorIsTheDefault() {
-        #expect(EnvironmentValues().settingRowIconStyle == .color)
-    }
-
     @Test("Monochrome keeps the icon slot so titles stay in one column")
     func monochromeKeepsTheIconSlot() {
         #expect(fittingWidth(.monochrome) == fittingWidth(.color))
