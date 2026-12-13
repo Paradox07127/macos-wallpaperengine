@@ -6,13 +6,14 @@ import SwiftUI
 /// `GlobalShortcutManager.dispatchHotKey(signatureID:)`.
 public enum GlobalShortcutAction: String, CaseIterable, Codable, Identifiable, Sendable {
     case togglePlayback
+    case togglePlaybackUnderPointer
     case nextWallpaper
     case previousWallpaper
     case toggleMute
     case toggleMouseInteraction
     case toggleWallpapers
     case reloadWallpapers
-    case openSettings
+    case openMainWindow = "openSettings"
 
     public var id: String { rawValue }
 
@@ -26,6 +27,8 @@ public enum GlobalShortcutAction: String, CaseIterable, Codable, Identifiable, S
         switch self {
         case .togglePlayback:
             "Play / Pause All Wallpapers"
+        case .togglePlaybackUnderPointer:
+            "Pause / Resume Display Under Pointer"
         case .nextWallpaper:
             "Next Wallpaper (Active Display)"
         case .previousWallpaper:
@@ -38,8 +41,8 @@ public enum GlobalShortcutAction: String, CaseIterable, Codable, Identifiable, S
             "Show / Hide All Wallpapers"
         case .reloadWallpapers:
             "Reload All Wallpapers"
-        case .openSettings:
-            "Open Settings Window"
+        case .openMainWindow:
+            "Open Loomscreen"
         }
     }
 
@@ -47,6 +50,8 @@ public enum GlobalShortcutAction: String, CaseIterable, Codable, Identifiable, S
         switch self {
         case .togglePlayback:
             String(localized: "Play / Pause All Wallpapers", bundle: .appLanguage)
+        case .togglePlaybackUnderPointer:
+            String(localized: "Pause / Resume Display Under Pointer", bundle: .appLanguage)
         case .nextWallpaper:
             String(localized: "Next Wallpaper (Active Display)", bundle: .appLanguage)
         case .previousWallpaper:
@@ -59,8 +64,8 @@ public enum GlobalShortcutAction: String, CaseIterable, Codable, Identifiable, S
             String(localized: "Show / Hide All Wallpapers", bundle: .appLanguage)
         case .reloadWallpapers:
             String(localized: "Reload All Wallpapers", bundle: .appLanguage)
-        case .openSettings:
-            String(localized: "Open Settings Window", bundle: .appLanguage)
+        case .openMainWindow:
+            String(localized: "Open Loomscreen", bundle: .appLanguage)
         }
     }
 
@@ -73,6 +78,8 @@ public enum GlobalShortcutAction: String, CaseIterable, Codable, Identifiable, S
         switch self {
         case .togglePlayback:
             "Pause every active wallpaper, or resume them all."
+        case .togglePlaybackUnderPointer:
+            "Pause or resume the wallpaper on the display under the cursor."
         case .nextWallpaper:
             "Advance the playlist on the display under the cursor."
         case .previousWallpaper:
@@ -87,15 +94,28 @@ public enum GlobalShortcutAction: String, CaseIterable, Codable, Identifiable, S
             "Hide every wallpaper to reveal the desktop, or bring them back."
         case .reloadWallpapers:
             "Force every display to re-render its wallpaper."
-        case .openSettings:
-            "Bring the settings window to the front."
+        case .openMainWindow:
+            "Bring the Loomscreen window to the front."
         }
+    }
+
+    public static func binding(
+        for action: GlobalShortcutAction,
+        overrides: [RawAction: GlobalShortcutBinding?]
+    ) -> GlobalShortcutBinding? {
+        if overrides.keys.contains(action.rawAction) {
+            return overrides[action.rawAction] ?? nil
+        }
+        guard let fallback = defaultBinding(for: action), !overrides.values.contains(fallback) else { return nil }
+        return fallback
     }
 
     public static func defaultBinding(for action: GlobalShortcutAction) -> GlobalShortcutBinding? {
         switch action {
         case .togglePlayback:
             GlobalShortcutBinding(keyCode: 49, modifiers: [.control, .shift])
+        case .togglePlaybackUnderPointer:
+            GlobalShortcutBinding(keyCode: 35, modifiers: [.control, .shift])
         case .nextWallpaper:
             GlobalShortcutBinding(keyCode: 124, modifiers: [.control, .shift])
         case .previousWallpaper:
@@ -108,7 +128,7 @@ public enum GlobalShortcutAction: String, CaseIterable, Codable, Identifiable, S
             GlobalShortcutBinding(keyCode: 4, modifiers: [.control, .shift])
         case .reloadWallpapers:
             GlobalShortcutBinding(keyCode: 15, modifiers: [.control, .shift])
-        case .openSettings:
+        case .openMainWindow:
             GlobalShortcutBinding(keyCode: 43, modifiers: [.control, .shift])
         }
     }

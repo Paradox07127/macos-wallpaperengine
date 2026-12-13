@@ -317,8 +317,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
            manager.featureCatalog.isEnabled(.globalShortcuts) {
             globalShortcutManager = GlobalShortcutManager(
                 screenManager: manager,
-                onOpenSettings: { [weak self] in
-                    self?.showSettings(opensGeneralSettings: true)
+                onOpenMainWindow: { [weak self] in
+                    self?.showSettings()
                 }
             )
             globalShortcutManager?.start()

@@ -170,10 +170,7 @@ struct ShortcutBindingTable: Equatable {
     private(set) var overrides: [GlobalShortcutAction.RawAction: GlobalShortcutBinding?]
 
     func binding(for action: GlobalShortcutAction) -> GlobalShortcutBinding? {
-        if overrides.keys.contains(action.rawAction) {
-            return overrides[action.rawAction] ?? nil
-        }
-        return GlobalShortcutAction.defaultBinding(for: action)
+        GlobalShortcutAction.binding(for: action, overrides: overrides)
     }
 
     /// nil clears the action. The table changes only when the outcome is `.applied`.
@@ -290,25 +287,26 @@ private extension GlobalShortcutAction {
     var iconName: String {
         switch self {
         case .togglePlayback: "playpause.fill"
+        case .togglePlaybackUnderPointer: "playpause"
         case .nextWallpaper: "forward.fill"
         case .previousWallpaper: "backward.fill"
         case .toggleMute: "speaker.slash.fill"
         case .toggleMouseInteraction: "cursorarrow.rays"
         case .toggleWallpapers: "macwindow"
         case .reloadWallpapers: "arrow.clockwise"
-        case .openSettings: "gearshape"
+        case .openMainWindow: "rectangle.on.rectangle"
         }
     }
 
     var iconColor: Color {
         switch self {
-        case .togglePlayback: DesignTokens.Colors.SettingsIcon.playback
+        case .togglePlayback, .togglePlaybackUnderPointer: DesignTokens.Colors.SettingsIcon.playback
         case .nextWallpaper, .previousWallpaper: DesignTokens.Colors.SettingsIcon.wallpaperNavigation
         case .toggleMute: DesignTokens.Colors.SettingsIcon.mute
         case .toggleMouseInteraction: DesignTokens.Colors.SettingsIcon.mouseInteraction
         case .toggleWallpapers: DesignTokens.Colors.SettingsIcon.wallpaperVisibility
         case .reloadWallpapers: DesignTokens.Colors.SettingsIcon.reload
-        case .openSettings: DesignTokens.Colors.SettingsIcon.openSettings
+        case .openMainWindow: DesignTokens.Colors.SettingsIcon.openSettings
         }
     }
 }

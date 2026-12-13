@@ -30,7 +30,7 @@ final class GlobalShortcutManager {
         -> (status: OSStatus, ref: EventHotKeyRef?)
 
     private weak var screenManager: ScreenManager?
-    private let onOpenSettings: () -> Void
+    private let onOpenMainWindow: () -> Void
     private let registrationStatus: GlobalShortcutRegistrationStatus
     private let registerHotKey: HotKeyRegistrar
     /// MainActor-only; `nonisolated(unsafe)` so deinit can tear down Carbon refs.
@@ -40,12 +40,12 @@ final class GlobalShortcutManager {
 
     init(
         screenManager: ScreenManager,
-        onOpenSettings: @escaping () -> Void,
+        onOpenMainWindow: @escaping () -> Void,
         registrationStatus: GlobalShortcutRegistrationStatus = .shared,
         registerHotKey: @escaping HotKeyRegistrar = GlobalShortcutManager.registerCarbonHotKey
     ) {
         self.screenManager = screenManager
-        self.onOpenSettings = onOpenSettings
+        self.onOpenMainWindow = onOpenMainWindow
         self.registrationStatus = registrationStatus
         self.registerHotKey = registerHotKey
     }
@@ -79,11 +79,7 @@ final class GlobalShortcutManager {
         let overrides = settings.globalShortcuts
         var bindings: [GlobalShortcutAction: GlobalShortcutBinding] = [:]
         for action in GlobalShortcutAction.allCases {
-            if overrides.keys.contains(action.rawAction) {
-                bindings[action] = overrides[action.rawAction] ?? nil
-            } else {
-                bindings[action] = GlobalShortcutAction.defaultBinding(for: action)
-            }
+            bindings[action] = GlobalShortcutAction.binding(for: action, overrides: overrides)
         }
         register(bindings)
         Logger.info(
@@ -208,6 +204,9 @@ final class GlobalShortcutManager {
         switch action {
         case .togglePlayback:
             manager.togglePlayback()
+        case .togglePlaybackUnderPointer:
+            let target = screenUnderCursor(in: manager) ?? manager.screens.first
+            if let target { manager.togglePlayback(for: target) }
         case .nextWallpaper:
             let target = screenUnderCursor(in: manager) ?? manager.screens.first
             if let target { manager.advancePlaylist(for: target) }
@@ -222,8 +221,8 @@ final class GlobalShortcutManager {
             manager.setWallpapersEnabled(!manager.wallpapersGloballyEnabled)
         case .reloadWallpapers:
             manager.reloadAllScreens()
-        case .openSettings:
-            onOpenSettings()
+        case .openMainWindow:
+            onOpenMainWindow()
         }
     }
 
