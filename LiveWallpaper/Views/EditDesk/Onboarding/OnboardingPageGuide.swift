@@ -273,7 +273,7 @@ enum PageGuideContext: CaseIterable {
             [
                 .init(.page, "Welcome to Loomscreen", "Thanks for downloading Loomscreen! Loomscreen is a menu bar app. Closing this window keeps wallpapers running. Click its menu bar icon and choose Manage to return. Show in Dock in General settings also makes the app available in the Dock and Command-Tab."),
                 Self.navigationStep,
-                .init(.display, "Choose a display", "Click a display to open its Wallpaper and Overlays pages. Drop a file onto a display to apply it only there. Point at a display to pause or resume it; while a playlist runs, Previous and Next also appear there and in the menu bar. Its context menu reloads or renames the display, applies its wallpaper to other displays, or clears it.", footnote: Self.importHint),
+                .init(.display, "Choose a display", "Click a display to open its Wallpaper and Overlays pages. Drop a file onto a display to apply it only there. Point at a display to pause or resume it; while a playlist runs, Previous and Next skip buttons also appear there and in the menu bar. Its context menu reloads or renames the display, applies its wallpaper to other displays, or clears it.", footnote: Self.importHint),
                 .init(.shelfHandle, "Open the wallpaper shelf", "Click Wallpaper Library at the bottom, or scroll upward, to reveal the shelf. Continue upward for the full library. The shelf shows covers only; search, Filters and sorting are in the full library."),
                 .init(.status, "Understand playback", "The status capsule describes system load. If a wallpaper stops, check its display status and Settings › Performance for automatic pause rules. Closing this window keeps wallpapers running; the menu bar opens it again."),
             ]
@@ -285,7 +285,7 @@ enum PageGuideContext: CaseIterable {
         case .saved:
             [
                 .init(.page, "Display setups you saved", "A scheme recalls one display's wallpaper, playback settings and overlays. Click a scheme for details and choose a display at the bottom, or drag its card onto a display. Bookmarked wallpapers are in Wallpaper Library when you turn on Bookmarks under Filters."),
-                .init(.navigation, "Return to your displays", "Return to Overview to adjust the result. Use the display's Scheme button to save its current configuration for later."),
+                .init(.navigation, "Return to your displays", "Return to Overview to adjust the result. Use the Scheme button (stacked squares) at the top right of the display's page to save its current configuration for later."),
             ]
         case .workshop:
             Self.workshopSteps
@@ -309,8 +309,8 @@ enum PageGuideContext: CaseIterable {
                 Self.playbackStep,
                 .init(.playback, "Reload or clear", "Reload at the right end of the bar restarts this display's content. Clear removes its wallpaper configuration after you confirm; the source file stays where it is."),
                 .init(.optionsPanel, "Wallpaper Properties", "Wallpaper Properties floats at the top right of the preview with this wallpaper's own options. The minus button folds it into a small button; the arrows widen it to half the preview. Reset Current Display, shown once you change something, restores the defaults and keeps the wallpaper."),
-                .init(.detailActions, "Change the wallpaper", "Change Wallpaper opens a menu: Choose from Library opens Wallpaper Library with this display as the target, or import a file or enter a web address instead. Only this display changes."),
-                .init(.detailShared, "Save, automate or share", "Wallpaper Automation switches this display by list, schedule or library shuffle. Bookmark marks the wallpaper; Scheme saves the display setup without copying source files. Apply to All Displays affects every connected display—check the target first."),
+                .init(.detailActions, "Change the wallpaper", "Change Wallpaper, the swapping rectangles icon at the top right, opens a menu: Choose from Library opens Wallpaper Library with this display as the target, or import a file or enter a web address instead. Only this display changes."),
+                .init(.detailShared, "Save, automate or share", "The four icons at the top right are, from left to right: Wallpaper Automation (calendar with clock), Bookmark, Scheme (stacked squares) and Apply to All Displays (overlapping squares). Wallpaper Automation switches this display by list, schedule or library shuffle. Bookmark marks the wallpaper; Scheme saves the display setup without copying source files. Apply to All Displays affects every connected display—check the target first."),
             ]
         case .overlays:
             [
@@ -319,14 +319,14 @@ enum PageGuideContext: CaseIterable {
                 .init(.overlayCanvas, "Edit a widget", "Click a widget on the canvas to open its settings in a panel beside it; drag the panel by its title to move it, and click the red cross on the widget to remove it. Drag to move a widget, and hold Command while dragging to place it without snapping."),
                 .init(.overlayTools, "Layers, visibility and effects", "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears the widgets, clock and music while the effect layer keeps its own switch. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer is the last row in Layers: its switch turns the particle effect on or off, and selecting the row opens its options."),
                 Self.overlayPreviewStep,
-                .init(.detailShared, "Copy or remove overlays", "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's widgets, clock and music while the effect layer keeps its own switch. Neither touches the wallpaper."),
+                .init(.detailShared, "Copy or remove overlays", "Copy to Other Displays, the overlapping squares icon at the top right, asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's widgets, clock and music while the effect layer keeps its own switch. Neither touches the wallpaper."),
             ]
         case .automation:
             [
                 .init(.automationModes, "Choose an automation mode", "Single keeps the current wallpaper and never switches; the three modes to its right switch automatically. List plays the wallpapers you add in order or shuffled, by hand or on a timer. Schedule assigns wallpapers to hours of the day. Library Shuffle picks a random wallpaper from your whole library at each interval."),
                 .init(.page, "Edit each mode", "In List, drag records to reorder them, click the + card to add more, and choose Preview on This Display from a record's menu to try one; the bar at the bottom sets the interval, Align to Clock, Auto-Advance, Loop and Shuffle. In Schedule, select a slot to choose its wallpaper and hours, drag the ends of its arc, or double-click an empty hour to add a slot; Unscheduled Hours covers the rest of the day. In Library Shuffle, click the deck to draw the next wallpaper; excluded wallpapers are never drawn."),
-                .init(.page, "Skipped wallpapers", "A wallpaper that fails to load is retried once, then marked Skipped. In List, click its Skipped badge to include it again; in Library Shuffle, choose Excluded and Skipped in the bottom bar, then Enable Again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed."),
-                .init(.automationRevert, "Valid changes apply right away", "Each valid change here applies to this display as you make it; there is no Save button. A schedule with overlapping slots or a slot without a wallpaper takes effect only once you fix it. Revert at the top right puts back the automation you had when you opened this page. After you leave, Undo reverses the whole visit in one step."),
+                .init(.page, "Skipped wallpapers", "A wallpaper that fails to load is retried once, then marked Skipped. In List, click its Skipped badge to include it again; in Library Shuffle, click Excluded and Skipped, the button with a count at the right of the bottom bar, then Enable Again. Automation pauses while the screen is locked or the display sleeps, and does not replay changes it missed."),
+                .init(.automationRevert, "Valid changes apply right away", "Each valid change here applies to this display as you make it; there is no Save button. A schedule with overlapping slots or a slot without a wallpaper takes effect only once you fix it. The Revert button (curved arrow) at the top right puts back the automation you had when you opened this page. After you leave, Undo reverses the whole visit in one step."),
             ]
         }
     }

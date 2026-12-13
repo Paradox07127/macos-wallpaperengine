@@ -138,10 +138,16 @@ struct AgentActivityPanel: View {
                     && (provider == "all" || $0.sourceID == provider)
                     && $0.state == "unauthorized"
             }
+            let clearsFilters = activeOnly || provider != "all"
             IllustratedEmptyState(
-                symbol: "waveform.path",
-                title: "No matching sessions",
-                message: unauthorized ? "Authorize the Claude or Codex folder in Loomscreen: Overlays › Widgets › AI Session History Access." : nil
+                symbol: search.isEmpty ? "waveform.path" : "magnifyingglass",
+                title: search.isEmpty ? "No matching sessions" : "No results for “\(search)” in Sessions",
+                message: unauthorized ? "Authorize the Claude or Codex folder in Loomscreen: Overlays › Widgets › AI Session History Access." : nil,
+                primary: .clearing(search: !search.isEmpty, filters: clearsFilters) {
+                    search = ""
+                    activeOnly = false
+                    provider = "all"
+                }
             )
         }
     }
