@@ -148,6 +148,7 @@ struct OverlayWorkspace: View {
                 }
                 .help(Text(session.overlaysVisible ? "Hide Overlays" : "Show Overlays"))
                 .accessibilityLabel(Text(session.overlaysVisible ? "Hide Overlays" : "Show Overlays"))
+                .atlasRole("OverlayVisibilityToggle")
                 .frame(height: OverlayWorkspaceLayout.panelTitleHeight)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -18,7 +18,7 @@ struct OverlayHiddenWidgetTests {
 
     @Test("A widget row's switch in the Layers panel hides the widget, the board saves it, and it shows it again")
     func layerSwitchTogglesHidden() async throws {
-        let fixture = LayersFixture(widgets: [Self.shown])
+        let fixture = try LayersFixture(widgets: [Self.shown])
         defer { fixture.close() }
         let before = await fixture.switches()
         #expect(before.count == 3, "the panel shows \(before.count) switches, not one per row")
@@ -53,13 +53,18 @@ struct OverlayHiddenWidgetTests {
 
     @MainActor
     private final class LayersFixture {
-        let session = OverlayEditorSession(defaults: UserDefaults(suiteName: "OverlayHiddenWidgetTests") ?? .standard)
+        let session: OverlayEditorSession
         let store: HiddenWidgetStore
+        private let suite: String
+        private let defaults: UserDefaults
         private let manager: ScreenManager
         private let window: NSWindow
         private let host: NSView
 
-        init(widgets: [MonitorWidgetPlacement]) {
+        init(widgets: [MonitorWidgetPlacement], function: String = #function) throws {
+            suite = "OverlayHiddenWidgetTests.\(function)"
+            defaults = try #require(UserDefaults(suiteName: suite))
+            session = OverlayEditorSession(defaults: defaults)
             store = HiddenWidgetStore(board: MonitorBoardConfiguration(widgets: widgets), logicalSize: CGSize(width: 1728, height: 1117))
             session.transition(to: store.identity, store: store, editing: true)
             manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
@@ -89,6 +94,7 @@ struct OverlayHiddenWidgetTests {
             window.contentView = nil
             window.close()
             manager.tearDownForTermination()
+            defaults.removePersistentDomain(forName: suite)
         }
 
         /// Every switch in the panel, top row first.

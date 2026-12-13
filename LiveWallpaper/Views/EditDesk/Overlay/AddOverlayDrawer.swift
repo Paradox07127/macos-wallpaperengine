@@ -47,6 +47,7 @@ struct AddOverlayDrawer: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .atlasRole("AddOverlayButton")
                 .onHover { hovered = $0 }
                 .accessibilityLabel(Text("Add Overlay"))
                 if let warning {

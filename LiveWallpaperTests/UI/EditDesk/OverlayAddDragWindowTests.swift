@@ -43,7 +43,7 @@ struct OverlayAddDragWindowTests {
 
     @Test("A preview dragged out of the library lands on the canvas under the release point")
     func dropOnCanvas() async throws {
-        let fixture = DragWindowFixture(size: Self.size)
+        let fixture = try DragWindowFixture(size: Self.size)
         defer { fixture.close() }
         let before = fixture.session.interaction.placements.count
         await Self.openLibrary(fixture)
@@ -74,7 +74,7 @@ struct OverlayAddDragWindowTests {
 
     @Test("Clicking a preview adds that size and closes the library")
     func clickAddsAtThatSize() async throws {
-        let fixture = DragWindowFixture(size: Self.size)
+        let fixture = try DragWindowFixture(size: Self.size)
         defer { fixture.close() }
         let before = fixture.session.interaction.placements.count
         await Self.openLibrary(fixture)
@@ -96,7 +96,7 @@ struct OverlayAddDragWindowTests {
         let widgets = cells.map { row, column in
             MonitorWidgetPlacement(kind: .cpu, size: .small, x: Double(column) * pitch / 1728, y: Double(row) * pitch / 1117)
         }
-        let fixture = DragWindowFixture(size: Self.size, widgets: widgets)
+        let fixture = try DragWindowFixture(size: Self.size, widgets: widgets)
         defer { fixture.close() }
         let before = fixture.session.interaction.placements.count
         await Self.openLibrary(fixture)
@@ -112,8 +112,8 @@ struct OverlayAddDragWindowTests {
     }
 
     @Test("Dragging a large preview over the canvas previews the landing at the large footprint")
-    func largeDragPreviewsLargeFootprint() async {
-        let fixture = DragWindowFixture(size: Self.size)
+    func largeDragPreviewsLargeFootprint() async throws {
+        let fixture = try DragWindowFixture(size: Self.size)
         defer { fixture.close() }
         await Self.openLibrary(fixture)
         await fixture.press(Self.overviewLarge)
@@ -131,8 +131,8 @@ struct OverlayAddDragWindowTests {
     }
 
     @Test("Escape closes the open library without reaching the page's Escape")
-    func escapeClosesLibrary() async {
-        let fixture = DragWindowFixture(size: Self.size)
+    func escapeClosesLibrary() async throws {
+        let fixture = try DragWindowFixture(size: Self.size)
         defer { fixture.close() }
         let before = fixture.session.interaction.placements.count
         await Self.openLibrary(fixture)
@@ -147,8 +147,8 @@ struct OverlayAddDragWindowTests {
     }
 
     @Test("Escape during a drag cancels the drag and does not reach the page's Escape")
-    func escapeCancelsDrag() async {
-        let fixture = DragWindowFixture(size: Self.size)
+    func escapeCancelsDrag() async throws {
+        let fixture = try DragWindowFixture(size: Self.size)
         defer { fixture.close() }
         fixture.escape()
         #expect(await fixture.settle { fixture.closes == 1 }, "the page's Escape never fired, so this harness proves nothing")
@@ -167,10 +167,13 @@ struct OverlayAddDragWindowTests {
     }
 
     @Test("Handing the workspace another display's session mid-drag ends the drag the same way")
-    func sessionSwapEndsDrag() async {
-        let fixture = DragWindowFixture(size: Self.size)
+    func sessionSwapEndsDrag() async throws {
+        let fixture = try DragWindowFixture(size: Self.size)
         defer { fixture.close() }
-        let other = OverlayEditorSession(defaults: UserDefaults(suiteName: "OverlayAddDragWindowTests") ?? .standard)
+        let suite = "OverlayAddDragWindowTests.\(#function).other"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let other = OverlayEditorSession(defaults: defaults)
         other.transition(to: fixture.otherStore.identity, store: fixture.otherStore, editing: true)
         // Detach and swap in one step, as `request` then a synchronous `onShow` would: both sessions now carry the same
         // generation, so only the session's identity tells the workspace anything changed.
@@ -183,7 +186,7 @@ struct OverlayAddDragWindowTests {
 
     @Test("Arrow keys still nudge the selected widget after its row in the Layers list is clicked")
     func arrowsNudgeAfterLayerRowClick() async throws {
-        let fixture = DragWindowFixture(size: Self.size, layersVisible: true)
+        let fixture = try DragWindowFixture(size: Self.size, layersVisible: true)
         defer { fixture.close() }
         let placement = try #require(fixture.session.interaction.placements.first)
         let id = placement.id
@@ -241,8 +244,13 @@ private final class DragWindowFixture {
     @ObservationIgnored var closes = 0
     let layersVisible: Bool
     private let size: CGSize
+    private let suite: String
+    private let defaults: UserDefaults
 
-    init(size: CGSize, widgets: [MonitorWidgetPlacement] = DragWindowStore.defaultWidgets, layersVisible: Bool = false) {
+    init(size: CGSize, widgets: [MonitorWidgetPlacement] = DragWindowStore.defaultWidgets, layersVisible: Bool = false,
+         function: String = #function) throws {
+        suite = "OverlayAddDragWindowTests.\(function)"
+        defaults = try #require(UserDefaults(suiteName: suite))
         self.size = size
         self.layersVisible = layersVisible
         store = DragWindowStore(widgets: widgets)
@@ -252,7 +260,7 @@ private final class DragWindowFixture {
             playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: [screen]),
             featureCatalog: FeatureCatalog(capabilities: .lite), originReconciler: PreservingOriginReconciler()
         ))
-        let session = OverlayEditorSession(defaults: UserDefaults(suiteName: "OverlayAddDragWindowTests") ?? .standard)
+        let session = OverlayEditorSession(defaults: defaults)
         session.transition(to: store.identity, store: store, editing: true)
         self.session = session
         window = ParkedTestWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
@@ -273,6 +281,7 @@ private final class DragWindowFixture {
         window.contentView = nil
         window.close()
         manager.tearDownForTermination()
+        defaults.removePersistentDomain(forName: suite)
     }
 
     /// Polls for up to two seconds; a condition that stays false just waits it out.

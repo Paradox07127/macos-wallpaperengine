@@ -49,4 +49,13 @@ struct OverlayLibraryPreviewTests {
                     "weather \(size) would read the live weather service instead of the sample reading")
         }
     }
+
+    @Test("The gallery's tail space lets the last section reach the top, and never goes negative")
+    func tailSpaceLetsLastSectionReachTop() {
+        #expect(OverlayWidgetLibrary.tailSpace(viewport: 500, lastSection: 180) == 320,
+                "the last section could not scroll up to the top anchor")
+        #expect(OverlayWidgetLibrary.tailSpace(viewport: 150, lastSection: 180) == 0,
+                "a section taller than the viewport got a negative tail")
+        #expect(OverlayWidgetLibrary.tailSpace(viewport: 0, lastSection: 0) == 0)
+    }
 }

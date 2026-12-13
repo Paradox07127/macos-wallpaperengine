@@ -13,6 +13,8 @@ struct OverlayWidgetLibrary: View {
     @State private var draggedCard: String?
     @State private var hoveredCard: String?
     @State private var hoveredRow: String?
+    @State private var viewportHeight: CGFloat = 0
+    @State private var lastSectionHeight: CGFloat = 0
 
     static let gripRow: CGFloat = 20
     static let listWidth: CGFloat = 220
@@ -69,14 +71,15 @@ struct OverlayWidgetLibrary: View {
             ScrollView {
                 VStack(spacing: DesignTokens.Spacing.xxs) {
                     ForEach(items) { item in
-                        row(icon: AddOverlayTileFace.icon(item), name: AddOverlayTileFace.name(item), selected: item.id == selected) {
+                        row(icon: AddOverlayTileFace.icon(item), name: AddOverlayTileFace.name(item), atlasLabel: item.id,
+                            selected: item.id == selected) {
                             withAnimation(OverlayWorkspace.panelAnimation(reduceMotion: reduceMotion)) {
                                 scrolledID = item.id
                             }
                         }
                     }
                     if query.isEmpty || effectName.localizedStandardContains(query) {
-                        row(icon: "sparkles", name: effectName, selected: false) {
+                        row(icon: "sparkles", name: effectName, atlasLabel: "effect", selected: false) {
                             session.setEffectVisible(true)
                             boardFull = false
                             close()
@@ -88,7 +91,7 @@ struct OverlayWidgetLibrary: View {
         .padding(Self.inset)
     }
 
-    private func row(icon: String, name: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func row(icon: String, name: String, atlasLabel: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: DesignTokens.EditDesk.Spacing.s8) {
                 Image(systemName: icon)
@@ -108,6 +111,7 @@ struct OverlayWidgetLibrary: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .atlasRole("OverlayLibrarySection", label: atlasLabel)
         .onHover { inside in
             if inside {
                 hoveredRow = name
@@ -121,16 +125,30 @@ struct OverlayWidgetLibrary: View {
 
     private var gallery: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Self.sectionGap) {
-                ForEach(items) { item in
-                    section(item)
+            VStack(alignment: .leading, spacing: 0) {
+                LazyVStack(alignment: .leading, spacing: Self.sectionGap) {
+                    ForEach(items) { item in
+                        section(item)
+                            .onGeometryChange(for: CGFloat?.self) { geometry in
+                                item.id == items.last?.id ? geometry.size.height : nil
+                            } action: { height in
+                                if let height { lastSectionHeight = height }
+                            }
+                    }
                 }
+                .scrollTargetLayout()
+                Color.clear
+                    .frame(height: Self.tailSpace(viewport: viewportHeight, lastSection: lastSectionHeight))
             }
-            .scrollTargetLayout()
             .padding(Self.inset)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
         .scrollPosition(id: $scrolledID, anchor: .top)
+    }
+
+    static func tailSpace(viewport: CGFloat, lastSection: CGFloat) -> CGFloat {
+        max(0, viewport - lastSection)
     }
 
     private func section(_ item: OverlayAddItem) -> some View {
@@ -169,6 +187,7 @@ struct OverlayWidgetLibrary: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .atlasRole("OverlayLibraryPreview", label: size.map { "\(item.id)-\($0.rawValue)" } ?? item.id)
         .settledHover { inside in
             if inside {
                 hoveredCard = key
