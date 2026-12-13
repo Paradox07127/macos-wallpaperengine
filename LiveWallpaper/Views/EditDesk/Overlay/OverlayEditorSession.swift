@@ -361,32 +361,99 @@ final class OverlayEditorSession {
         store.writeOverlayEnabled(enabled, for: identity)
     }
 
-    private static var layersBeforeHiding: [String: (clock: Bool, music: Bool)] = [:]
+    /// What the eye button reads: whether the board, the clock, music or the effect shows on the display.
+    static func overlaysVisible(_ overlay: MonitorOverlayConfiguration, effect: ParticleEffect) -> Bool {
+        #if MAS_BUILD
+        overlay.enabled || overlay.clock.enabled || effect != .none
+        #else
+        overlay.enabled || overlay.clock.enabled || overlay.music.enabled || effect != .none
+        #endif
+    }
+
+    var overlaysVisible: Bool {
+        Self.overlaysVisible(overlay, effect: draft.selectedParticleEffect)
+    }
+
+    /// The layers the eye turned off on one display.
+    private struct HiddenLayers {
+        var board = false
+        var clock = false
+        var music = false
+        /// `.none` when the effect layer was off.
+        var effect = ParticleEffect.none
+    }
+
+    /// By display fingerprint, in memory only: after a relaunch Show Overlays has nothing to restore but the board.
+    private static var hiddenLayers: [String: HiddenLayers] = [:]
+
+    private static func lastEffectKey(_ identity: OverlayEditorIdentity) -> String {
+        "Overlay.LastParticleEffect.\(identity.fingerprint)"
+    }
 
     func setAllOverlaysVisible(_ visible: Bool) {
         endKeyboardMove()
         guard let identity, let store else { return }
-        Self.setAllOverlaysVisible(visible, for: identity, in: store)
+        Self.setAllOverlaysVisible(visible, for: identity, in: store, defaults: defaults)
         guard let latest = store.read(identity)?.overlay else { return }
         overlay.enabled = latest.enabled
         overlay.clock = latest.clock
         overlay.music = latest.music
+        refreshAppliedConfiguration()
     }
 
-    static func setAllOverlaysVisible(_ visible: Bool, for identity: OverlayEditorIdentity, in store: any OverlayEditorStore) {
-        guard var next = store.read(identity)?.overlay else { return }
+    /// Writes only the layers that change, so a layer left off stays off across a hide and show.
+    static func setAllOverlaysVisible(
+        _ visible: Bool, for identity: OverlayEditorIdentity, in store: any OverlayEditorStore, defaults: UserDefaults = .appScoped()
+    ) {
+        guard let snapshot = store.read(identity) else { return }
+        var overlay = snapshot.overlay
+        let effect = snapshot.weather.particleEffect
         if visible {
-            let before = layersBeforeHiding.removeValue(forKey: identity.fingerprint)
-            next.clock.enabled = next.clock.enabled || before?.clock == true
-            next.music.enabled = next.music.enabled || before?.music == true
-        } else {
-            layersBeforeHiding[identity.fingerprint] = (next.clock.enabled, next.music.enabled)
-            next.clock.enabled = false
-            next.music.enabled = false
+            let hidden = hiddenLayers.removeValue(forKey: identity.fingerprint) ?? HiddenLayers(board: true)
+            if hidden.board, !overlay.enabled {
+                store.writeOverlayEnabled(true, for: identity)
+            }
+            if hidden.clock, !overlay.clock.enabled {
+                overlay.clock.enabled = true
+                store.writeClock(overlay.clock, for: identity)
+            }
+            #if !MAS_BUILD
+            if hidden.music, !overlay.music.enabled {
+                overlay.music.enabled = true
+                store.writeMusic(overlay.music, for: identity)
+            }
+            #endif
+            if hidden.effect != .none, effect == .none {
+                store.writeEffect(hidden.effect, for: identity)
+            }
+            return
         }
-        store.writeOverlayEnabled(visible, for: identity)
-        store.writeClock(next.clock, for: identity)
-        store.writeMusic(next.music, for: identity)
+        // A second hide adds to what the first one put away.
+        var hidden = hiddenLayers[identity.fingerprint] ?? HiddenLayers()
+        if overlay.enabled {
+            hidden.board = true
+            store.writeOverlayEnabled(false, for: identity)
+        }
+        if overlay.clock.enabled {
+            hidden.clock = true
+            overlay.clock.enabled = false
+            store.writeClock(overlay.clock, for: identity)
+        }
+        // The App Store edition has no music layer; a saved one is left as written.
+        #if !MAS_BUILD
+        if overlay.music.enabled {
+            hidden.music = true
+            overlay.music.enabled = false
+            store.writeMusic(overlay.music, for: identity)
+        }
+        #endif
+        if effect != .none {
+            hidden.effect = effect
+            // What the effect layer's own switch turns back on.
+            defaults.set(effect.rawValue, forKey: lastEffectKey(identity))
+            store.writeEffect(.none, for: identity)
+        }
+        hiddenLayers[identity.fingerprint] = hidden
     }
 
     func setMusicEnabled(_ enabled: Bool) {
@@ -414,11 +481,11 @@ final class OverlayEditorSession {
     @discardableResult
     func addWidget(kind: MonitorWidgetKind, size: MonitorWidgetSize? = nil, at origin: CGPoint? = nil) -> Bool {
         endKeyboardMove()
-        if !overlay.enabled, let identity, let store {
+        let added = origin.map { interaction.addWidget(kind: kind, size: size, at: $0) } ?? interaction.addWidget(kind: kind, size: size)
+        if added, !overlay.enabled, let identity, let store {
             overlay.enabled = true
             store.writeOverlayEnabled(true, for: identity)
         }
-        let added = origin.map { interaction.addWidget(kind: kind, size: size, at: $0) } ?? interaction.addWidget(kind: kind, size: size)
         if added, interaction.selectedID != nil {
             landed()
         }
@@ -493,6 +560,8 @@ final class OverlayEditorSession {
         gestureGeneration += 1
         flushPendingEdits()
         guard let snapshot = store.read(identity) else { return }
+        // Show Overlays must not bring back what Remove All just took off.
+        Self.hiddenLayers[identity.fingerprint] = nil
         let removed = OverlayObjects(overlay: snapshot.overlay, weather: snapshot.weather)
         // Straight to the store: through the canvas each widget would be reported to `onWidgetsRemoved` on its own.
         // Cards this edition cannot show stay in the saved board, so a backup restored in another edition keeps them.
@@ -773,17 +842,17 @@ final class OverlayEditorSession {
         draft.selectedParticleEffect != .none
     }
 
+    /// Turning on an effect that already runs keeps it; only an off layer takes the remembered one.
     func setEffectVisible(_ visible: Bool) {
         endKeyboardMove()
-        guard let identity, let store else { return }
-        let key = "Overlay.LastParticleEffect.\(identity.fingerprint)"
+        guard let identity, let store, let current = store.read(identity)?.weather.particleEffect,
+              (current != .none) != visible else { return }
+        let key = Self.lastEffectKey(identity)
         let next: ParticleEffect
         if visible {
             next = defaults.string(forKey: key).flatMap(ParticleEffect.init(rawValue:)) ?? .snow
         } else {
-            if draft.selectedParticleEffect != .none {
-                defaults.set(draft.selectedParticleEffect.rawValue, forKey: key)
-            }
+            defaults.set(current.rawValue, forKey: key)
             next = .none
         }
         store.writeEffect(next, for: identity)

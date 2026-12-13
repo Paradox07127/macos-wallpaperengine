@@ -305,6 +305,38 @@ struct SavedLibraryModelTests {
         #expect(filter.leavesOnlyAerials(in: FeatureCatalog(capabilities: .pro)))
     }
 
+    @Test("Narrowing the storage kinds keeps only the installed Workshop rows stored that way")
+    func storageFilterKeepsOnlyMatchingWorkshopRows() {
+        let managed = WPEHistoryEntry(origin: origin("1", location: .cache), importedAt: .distantPast)
+        let linked = WPEHistoryEntry(origin: origin("2", location: .sourceFolder), importedAt: .distantPast)
+        let unsupported = WPEHistoryEntry(origin: origin("3", location: .unsupported), importedAt: .distantPast)
+        var source = inputs([bookmark("Local")], aerials: [aerial()])
+        source.history = { [managed, linked, unsupported] }
+        let model = SavedLibraryModel(inputs: source)
+        #expect(model.visibleItems.count == 5, "control: both storage kinds are on by default")
+        model.filter.storage = [.managed]
+        #expect(model.visibleItems.map(\.id) == ["workshop:1"], "rows with no storage kind stayed under a narrowed storage filter")
+        model.filter.storage = []
+        #expect(model.visibleItems.isEmpty)
+    }
+
+    @Test("A Workshop video row probes its current import, not a saved video from another copy of it")
+    func workshopVideoProbesItsCurrentImport() async {
+        let entry = WPEHistoryEntry(origin: origin("123", type: .video, location: .cache), importedAt: .distantPast)
+        var saved = bookmark("Older copy")
+        saved.wpeOrigin = origin("123", type: .video, location: .sourceFolder)
+        let current = WallpaperContent.video(bookmarkData: Data("current".utf8))
+        var probed: [WallpaperContent] = []
+        var source = inputs([saved])
+        source.history = { [entry] }
+        source.workshopContent = { _ in current }
+        source.probeMetadata = { probed.append($0.content); return nil }
+        let model = SavedLibraryModel(inputs: source)
+        let row = model.items.first { $0.id == "workshop:123" }
+        if let row { await model.probeMetadata(for: row) }
+        #expect(probed == [current], "the probe read a saved video of another copy under the same Workshop ID")
+    }
+
     @Test("An old source's delayed tags cannot override its replacement")
     func lateTagReadCannotReplaceCurrentSource() async throws {
         let a = origin("123")

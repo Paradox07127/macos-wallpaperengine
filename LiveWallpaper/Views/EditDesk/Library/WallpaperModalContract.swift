@@ -207,8 +207,8 @@ struct ModalDisplayTarget: Identifiable, Equatable {
     let id: CGDirectDisplayID
     var name: String
     var shortcutIndex: Int
-    /// Width / height in points; the float layer sizes thumbnails from it (16:9 → 150×84).
-    var aspectRatio: CGFloat
+    /// In global screen points; the float layer lays the displays out in this arrangement.
+    var frame: CGRect
     var thumbnail: CGImage?
     /// The display the library was opened for, drawn prominent; false for every display when there is none.
     var isPrimary: Bool
@@ -220,7 +220,7 @@ struct ModalDisplayTarget: Identifiable, Equatable {
         lhs.id == rhs.id
             && lhs.name == rhs.name
             && lhs.shortcutIndex == rhs.shortcutIndex
-            && lhs.aspectRatio == rhs.aspectRatio
+            && lhs.frame == rhs.frame
             && lhs.thumbnail === rhs.thumbnail
             && lhs.isPrimary == rhs.isPrimary
             && lhs.isApplied == rhs.isApplied

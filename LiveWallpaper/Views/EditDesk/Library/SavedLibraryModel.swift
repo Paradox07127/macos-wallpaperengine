@@ -247,7 +247,11 @@ final class SavedLibraryModel {
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    sort = Self.savedOrder(in: self.defaults)
+                    // Every app-wide defaults write lands here; an equal assignment would still notify observers.
+                    let saved = Self.savedOrder(in: self.defaults)
+                    if sort != saved {
+                        sort = saved
+                    }
                 }
             }
             .store(in: &subscriptions)
@@ -385,10 +389,11 @@ final class SavedLibraryModel {
         let search = Search(query)
         let activeFilter = filter
         let order = sort
-        let recent = activeFilter.recentOnly
-            ? Set(items.filter { usage(of: $0) != nil }.sorted(by: recentlyUsed).prefix(14).map(\.id)) : nil
-        let rows = activeFilter == Filter() && search == nil ? items : items.filter {
-            matches($0, activeFilter, recent: recent) && matchesQuery($0, search)
+        // Rows, not IDs: row IDs are not unique, so an ID match could reach past the fourteen.
+        let candidates = activeFilter.recentOnly
+            ? Array(items.filter { usage(of: $0) != nil }.sorted(by: recentlyUsed).prefix(14)) : items
+        let rows = activeFilter == Filter() && search == nil ? items : candidates.filter {
+            matches($0, activeFilter) && matchesQuery($0, search)
         }
         return rows.sorted { lhs, rhs in
             switch order {
@@ -414,18 +419,18 @@ final class SavedLibraryModel {
         }
     }
 
-    private func matches(_ item: LibraryItem, _ filter: Filter, recent: Set<LibraryItem.ID>?) -> Bool {
+    private func matches(_ item: LibraryItem, _ filter: Filter) -> Bool {
         #if !MAS_BUILD
         let source: Filter.Source = item.kind == .aerial ? .aerials : item.isSteam ? .steam : .local
         #else
         let source: Filter.Source = item.isSteam ? .steam : .local
         #endif
-        guard filter.sources.contains(source), !filter.bookmarksOnly || bookmarkedIDs.contains(item.id),
-              recent?.contains(item.id) ?? true else { return false }
+        guard filter.sources.contains(source), !filter.bookmarksOnly || bookmarkedIDs.contains(item.id) else { return false }
         #if !LITE_BUILD
         if filter.needsUpdate, !needsUpdate(item) { return false }
         if filter.cantRun, !Self.cannotRun(item) { return false }
-        if case let .workshop(entry) = item.source, entry.origin.resourceLocation != .unsupported {
+        if filter.storage != Set(InstalledStorageKind.allCases) {
+            guard case let .workshop(entry) = item.source, entry.origin.resourceLocation != .unsupported else { return false }
             return filter.storage.contains { $0.matches(entry) }
         }
         #endif
@@ -858,9 +863,10 @@ final class SavedLibraryModel {
     }
 
     #if !LITE_BUILD
+    /// Only a save of this very import: another copy under the Workshop ID can point at a stale or missing file.
     private func savedVideo(for entry: WPEHistoryEntry) -> WallpaperBookmark? {
         inputs.bookmarks().first {
-            $0.wpeOrigin?.workshopID == entry.id && $0.content.wallpaperType == .video
+            $0.wpeOrigin == entry.origin && $0.content.wallpaperType == .video
         }
     }
 

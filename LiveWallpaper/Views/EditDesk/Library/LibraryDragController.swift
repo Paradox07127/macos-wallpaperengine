@@ -24,7 +24,16 @@ final class LibraryDragController {
     /// Every change runs the ghost's MOTION 9 miss shake once.
     private(set) var shakeTrigger = 0
     @ObservationIgnored var reduceMotion = false
-    @ObservationIgnored var thumbnailFrames: [CGDirectDisplayID: CGRect] = [:]
+    /// Each drop target's rect as the panel laid it out this drag; the panel mounts after `begin`, so a frame
+    /// arriving under a still pointer re-aims at once.
+    @ObservationIgnored var thumbnailFrames: [CGDirectDisplayID: CGRect] = [:] {
+        didSet {
+            if let point, !cancelled {
+                target = dropTarget(at: point)
+            }
+        }
+    }
+
     @ObservationIgnored private var endTask: Task<Void, Never>?
     /// Set by Escape; the rest of that gesture's events are ignored until its release.
     @ObservationIgnored private var cancelled = false
@@ -85,6 +94,8 @@ final class LibraryDragController {
             target = nil
             payload = nil
         }
+        // The panel unmounts with the drag; the next one reports the displays as they are then.
+        thumbnailFrames = [:]
     }
 
     private func dropTarget(at point: CGPoint) -> CGDirectDisplayID? {
@@ -122,14 +133,14 @@ extension LibraryDragController.Payload {
 struct LibraryDragOverlay: View {
     let drag: LibraryDragController
     let targets: [ModalDisplayTarget]
-
-    @Environment(ScreenManager.self) private var screenManager: ScreenManager?
+    /// False where no ⌘1…⌘9 shortcut is registered while the drag runs, so the panel advertises none.
+    var showsShortcuts = true
 
     var body: some View {
         if drag.point != nil {
             DisplayFloatLayer(
                 targets: targets,
-                frames: Dictionary(uniqueKeysWithValues: (screenManager?.screens ?? []).map { ($0.id, $0.frame) }),
+                showsShortcuts: showsShortcuts,
                 highlighted: drag.target,
                 preview: drag.payload?.image,
                 onTargetFrame: { drag.thumbnailFrames[$0.id] = $0.rect }

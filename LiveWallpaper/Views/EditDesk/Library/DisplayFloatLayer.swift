@@ -20,6 +20,8 @@ enum FloatLayerGeometry {
             size: panelSize
         )
         let box = panel.insetBy(dx: panelInset, dy: panelInset)
+        // A zero first layout pass or a cramped window leaves no room: the scale would go negative.
+        guard !box.isNull, box.width > 0, box.height > nameHeight, !frames.isEmpty else { return (panel, [:]) }
         let bounds = DisplayArrangementLayout.bounds(of: Array(frames.values))
         let scale = DisplayArrangementLayout.scale(
             bounds: bounds, in: CGSize(width: box.width, height: box.height - nameHeight)
@@ -40,14 +42,16 @@ enum FloatLayerGeometry {
 
 struct DisplayFloatLayer: View {
     let targets: [ModalDisplayTarget]
-    let frames: [CGDirectDisplayID: CGRect]
+    let showsShortcuts: Bool
     let highlighted: CGDirectDisplayID?
     let preview: CGImage?
     let onTargetFrame: (FloatTargetFrame) -> Void
 
     var body: some View {
         GeometryReader { proxy in
-            let layout = FloatLayerGeometry.layout(window: proxy.size, frames: frames)
+            let layout = FloatLayerGeometry.layout(
+                window: proxy.size, frames: Dictionary(uniqueKeysWithValues: targets.map { ($0.id, $0.frame) })
+            )
             ZStack(alignment: .topLeading) {
                 DesignTokens.EditDesk.Colors.modalScrim
                 Color.clear
@@ -64,6 +68,7 @@ struct DisplayFloatLayer: View {
                         FloatDisplayThumbnail(
                             target: target,
                             size: rect.size,
+                            showsShortcut: showsShortcuts && target.shortcutIndex <= 9,
                             preview: preview,
                             isHighlighted: highlighted == target.id,
                             onTargetFrame: onTargetFrame
@@ -87,6 +92,7 @@ struct DisplayFloatLayer: View {
 private struct FloatDisplayThumbnail: View {
     let target: ModalDisplayTarget
     let size: CGSize
+    let showsShortcut: Bool
     let preview: CGImage?
     let isHighlighted: Bool
     let onTargetFrame: (FloatTargetFrame) -> Void
@@ -97,7 +103,9 @@ private struct FloatDisplayThumbnail: View {
         artwork
             .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.chip))
-            .overlay(alignment: .topTrailing) { shortcutBadge }
+            .overlay(alignment: .topTrailing) {
+                if showsShortcut { shortcutBadge }
+            }
             .overlay {
                 RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.chip)
                     .strokeBorder(
@@ -105,11 +113,12 @@ private struct FloatDisplayThumbnail: View {
                         lineWidth: isHighlighted ? 2 : 1
                     )
             }
+            .scaleEffect(isHighlighted && !reduceMotion ? FloatLayerGeometry.highlightScale : 1)
+            .animation(DesignTokens.Motion.feedback, value: isHighlighted)
+            // Outside the highlight scale: the hit rect stays the laid-out one and does not grow into a neighbour.
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(EditDeskCoordinateSpace.name)) } action: {
                 onTargetFrame(FloatTargetFrame(id: target.id, rect: $0))
             }
-            .scaleEffect(isHighlighted && !reduceMotion ? FloatLayerGeometry.highlightScale : 1)
-            .animation(DesignTokens.Motion.feedback, value: isHighlighted)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: FloatLayerGeometry.thumbnailAccessibilityLabel(displayName: target.name)))
     }

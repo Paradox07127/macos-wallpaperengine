@@ -10,7 +10,8 @@ enum OverlayLibrarySample {
     )
 
     #if !MAS_BUILD
-    static let music: MonitorSnapshot = {
+    /// Computed: its track title follows an in-app language change.
+    static var music: MonitorSnapshot {
         var snapshot = board.snapshot
         var track = MonitorNowPlayingState(phase: .playing, title: AddOverlayTileFace.name(.music))
         track.duration = 245
@@ -18,6 +19,6 @@ enum OverlayLibrarySample {
         track.positionSampledAt = board.capturedAt.timeIntervalSince1970
         snapshot.nowPlaying = track
         return snapshot
-    }()
+    }
     #endif
 }

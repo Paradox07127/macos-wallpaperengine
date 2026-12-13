@@ -131,9 +131,9 @@ enum ProbeRenderer {
 enum ProbeFixtures {
     static func targets(thumbnail: CGImage?) -> [ModalDisplayTarget] {
         [
-            ModalDisplayTarget(id: 1, name: "MPG321CX", shortcutIndex: 1, aspectRatio: 1920.0 / 1080.0,
+            ModalDisplayTarget(id: 1, name: "MPG321CX", shortcutIndex: 1, frame: CGRect(x: 0, y: 0, width: 1920, height: 1080),
                                thumbnail: thumbnail, isPrimary: true),
-            ModalDisplayTarget(id: 2, name: "MacBook Pro", shortcutIndex: 2, aspectRatio: 1728.0 / 1080.0,
+            ModalDisplayTarget(id: 2, name: "MacBook Pro", shortcutIndex: 2, frame: CGRect(x: 1920, y: 0, width: 1728, height: 1080),
                                thumbnail: thumbnail, isPrimary: false),
         ]
     }

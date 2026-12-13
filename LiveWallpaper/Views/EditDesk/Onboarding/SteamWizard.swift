@@ -63,17 +63,28 @@ struct SteamWizard: View {
                 Spacer(minLength: 0)
             }
             .padding(DesignTokens.Spacing.xl)
-            SheetFooterBar(
-                primaryTitle: primaryTitle,
-                primaryAction: primaryAction,
-                primaryDisabled: setupController.isSteamCMDBusy || doctor.accountStepState == .working,
-                cancelTitle: "Close",
-                cancelAction: onDismiss,
-                leading: {
-                    Button("Import a Local Folder", action: importLocalFolder)
-                        .buttonStyle(.bordered)
+            // The sheet is fixed-width: where a translation's three buttons outrun one row, import moves above.
+            ViewThatFits(in: .horizontal) {
+                SheetFooterBar(
+                    primaryTitle: primaryTitle,
+                    primaryAction: primaryAction,
+                    primaryDisabled: primaryDisabled,
+                    cancelTitle: "Close",
+                    cancelAction: onDismiss,
+                    leading: { importButton }
+                )
+                VStack(alignment: .leading, spacing: 0) {
+                    importButton
+                        .padding([.horizontal, .top], DesignTokens.Spacing.lg)
+                    SheetFooterBar(
+                        primaryTitle: primaryTitle,
+                        primaryAction: primaryAction,
+                        primaryDisabled: primaryDisabled,
+                        cancelTitle: "Close",
+                        cancelAction: onDismiss
+                    )
                 }
-            )
+            }
         }
         .frame(width: SteamWizardMetrics.size.width, height: SteamWizardMetrics.size.height)
         .background(DesignTokens.EditDesk.Colors.console)
@@ -197,6 +208,15 @@ struct SteamWizard: View {
         case .signIn: "Sign In"
         case .done: "Done"
         }
+    }
+
+    private var primaryDisabled: Bool {
+        setupController.isSteamCMDBusy || doctor.accountStepState == .working
+    }
+
+    private var importButton: some View {
+        Button("Import a Local Folder", action: importLocalFolder)
+            .buttonStyle(.bordered)
     }
 
     private func primaryAction() {

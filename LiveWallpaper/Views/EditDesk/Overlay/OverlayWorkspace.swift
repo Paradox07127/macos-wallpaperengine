@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The floating panels hang from a fixed strip above the canvas; opening them never resizes the artwork.
 struct OverlayWorkspace: View {
-    /// Shared by the add strip's tile drags, the canvas frame and the drag ghost.
+    /// Shared by the widget library's card drags, the canvas frame and the drag ghost.
     nonisolated static let dragSpace = "overlayWorkspace"
 
     let session: OverlayEditorSession
@@ -20,9 +20,9 @@ struct OverlayWorkspace: View {
 
     @Environment(ScreenManager.self) private var screenManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
     @ObservedObject private var interaction: InteractionModel
     @State private var libraryOpen = false
-    @State private var libraryEscape: Any?
     @State private var boardFull = false
     @State private var addDrag: OverlayAddDragController
     @AppStorage(MonitorBoardPreviewMode.defaultsKey, store: .appScoped()) private var previewMode: MonitorBoardPreviewMode = .snapshot
@@ -59,6 +59,9 @@ struct OverlayWorkspace: View {
                 .overlay(alignment: .top) { Divider() }
                 .contentColumnBackground()
         }
+        // Under the open library the canvas would still take Delete and the arrow keys for its selection.
+        .disabled(libraryOpen)
+        .accessibilityHidden(libraryOpen)
         .pageGuideTarget(.overlayCanvas)
         .overlay(alignment: .bottom) { library }
         .coordinateSpace(name: Self.dragSpace)
@@ -67,31 +70,10 @@ struct OverlayWorkspace: View {
         .animation(Self.panelAnimation(reduceMotion: reduceMotion), value: layersVisible)
         .animation(libraryOpen ? DesignTokens.Motion.modalPresentation(reduceMotion: reduceMotion)
             : DesignTokens.Motion.modalDismissal(reduceMotion: reduceMotion), value: libraryOpen)
-        .onChange(of: libraryOpen) { _, open in
-            if open {
-                let isOpen = $libraryOpen
-                libraryEscape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-                    guard event.keyCode == 53 else { return event }
-                    MainActor.assumeIsolated { isOpen.wrappedValue = false }
-                    return nil
-                }
-            } else {
-                stopWatchingLibraryEscape()
-            }
-        }
+        .background(LibraryEscapeMonitor(isOpen: libraryOpen && isEnabled) { libraryOpen = false })
         .onChange(of: previewMode) { _, _ in session.capturePreview() }
         .onChange(of: sessionKey) { addDrag.cancel() }
-        .onDisappear {
-            addDrag.cancel()
-            stopWatchingLibraryEscape()
-        }
-    }
-
-    private func stopWatchingLibraryEscape() {
-        if let libraryEscape {
-            NSEvent.removeMonitor(libraryEscape)
-            self.libraryEscape = nil
-        }
+        .onDisappear { addDrag.cancel() }
     }
 
     private var library: some View {
@@ -112,6 +94,8 @@ struct OverlayWorkspace: View {
                 .frame(height: max(0, size.height - OverlayWorkspaceLayout.topBarHeight - OverlayGeometry.canvasInset))
                 .padding([.horizontal, .bottom], OverlayGeometry.canvasInset)
                 .offset(y: libraryOpen ? 0 : size.height)
+                // A drag keeps the library mounted as its gesture source; under Reduce Motion it leaves without sliding.
+                .transaction { if reduceMotion, addDrag.ghost != nil { $0.animation = nil } }
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom))
             }
         }
@@ -162,11 +146,11 @@ struct OverlayWorkspace: View {
             HStack(alignment: .top, spacing: DesignTokens.EditDesk.Spacing.s8) {
                 floatingLayers(availableHeight: editorHeight)
                     .frame(minWidth: 0, maxWidth: 220)
-                GlassIconButton(session.boardEnabled ? "eye" : "eye.slash", size: .extraLarge) {
-                    session.setAllOverlaysVisible(!session.boardEnabled)
+                GlassIconButton(session.overlaysVisible ? "eye" : "eye.slash", size: .extraLarge) {
+                    session.setAllOverlaysVisible(!session.overlaysVisible)
                 }
-                .help(Text(session.boardEnabled ? "Hide Overlays" : "Show Overlays"))
-                .accessibilityLabel(Text(session.boardEnabled ? "Hide Overlays" : "Show Overlays"))
+                .help(Text(session.overlaysVisible ? "Hide Overlays" : "Show Overlays"))
+                .accessibilityLabel(Text(session.overlaysVisible ? "Hide Overlays" : "Show Overlays"))
                 .frame(height: OverlayWorkspaceLayout.panelTitleHeight)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -215,7 +199,7 @@ struct OverlayWorkspace: View {
                 return box.offsetBy(dx: column.minX, dy: column.minY)
             } action: { addDrag.canvasFrame = $0 }
             // Outside the per-display identity: rebuilt mid-swipe, it would count the rest of the gesture as a second step.
-            .background(DetailSwipeNavigator(enabled: true, navigate: swipe))
+            .background(DetailSwipeNavigator(enabled: !libraryOpen, navigate: swipe))
             .overlay { settings(box: box) }
             .onChange(of: session.inspectorRequest) {
                 if settingsPanel == .collapsed { settingsPanel = .small }
@@ -229,7 +213,8 @@ struct OverlayWorkspace: View {
            let title = ObjectInspector.title(for: selection, placements: interaction.placements) {
             WallpaperOptionsPanel(mode: $settingsPanel, bottomLimit: nil, title: Text(verbatim: title),
                                   showLabel: Text("Show details"), hideLabel: Text("Hide details"),
-                                  anchor: Self.anchor(for: selection, in: box, session: session), anchorID: selection) { width in
+                                  anchor: Self.anchor(for: selection, in: box, session: session),
+                                  anchorID: [AnyHashable(screen.id), AnyHashable(selection)]) { width in
                 ObjectInspector(session: session, screen: screen, screenManager: screenManager,
                                 placements: interaction.placements, width: width, copyLayer: copyLayer)
             }
@@ -252,7 +237,9 @@ struct OverlayWorkspace: View {
         case .music, .clock:
             rect = session.rect(for: selection)
         }
-        let scale = OverlayGeometry.validScale(session.renderScale)
+        guard !rect.isEmpty else { return nil }
+        // From `box`, not `session.renderScale`: the canvas updates that a pass after the box changes.
+        let scale = OverlayGeometry.validScale(MonitorBoardRootContainer.previewScale(available: box.size, logical: session.logicalSize))
         return CGRect(x: box.minX + rect.minX * scale, y: box.minY + rect.minY * scale,
                       width: rect.width * scale, height: rect.height * scale)
     }
@@ -319,7 +306,8 @@ struct OverlayWorkspace: View {
     }
 }
 
-/// One add-strip drag at a time: where the ghost is, whether the pointer is over the canvas, and Escape.
+/// One widget-library card drag at a time: where the ghost is, whether the pointer is over the canvas, and Escape.
+/// The library closes when a drag starts but stays mounted as the gesture's source until it ends.
 @MainActor
 @Observable
 final class OverlayAddDragController {
@@ -341,6 +329,10 @@ final class OverlayAddDragController {
     func handle(_ phase: OverlayAddDragPhase, session: OverlayEditorSession) {
         switch phase {
         case let .began(item, size, point):
+            // A gesture cancelled without a release leaves its drop pending on the session it started on.
+            if ghost != nil {
+                self.session?.endAddDrag(commit: false)
+            }
             finish()
             self.session = session
             cancelled = false
@@ -352,6 +344,12 @@ final class OverlayAddDragController {
             track(point)
         case let .ended(point):
             guard !cancelled, ghost != nil else {
+                cancelled = false
+                return
+            }
+            // Released after a display switch: the drop belongs to the session the drag started on.
+            guard session === self.session else {
+                cancel()
                 cancelled = false
                 return
             }
@@ -401,6 +399,59 @@ final class OverlayAddDragController {
                 return true
             }
             return consumed ? nil : event
+        }
+    }
+}
+
+/// Closes the widget library on a plain Escape in its own window. A local monitor, because the detail page's Escape
+/// shortcut would take the key first; it leaves a sheet's, another window's or an input method's Escape alone.
+private struct LibraryEscapeMonitor: NSViewRepresentable {
+    let isOpen: Bool
+    let close: @MainActor () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeNSView(context _: Context) -> NSView {
+        NSView(frame: .zero)
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        guard isOpen, let window = nsView.window else {
+            context.coordinator.stop()
+            return
+        }
+        context.coordinator.start(in: window, close: close)
+    }
+
+    static func dismantleNSView(_: NSView, coordinator: Coordinator) {
+        coordinator.stop()
+    }
+
+    @MainActor
+    final class Coordinator {
+        private var monitor: Any?
+
+        func start(in window: NSWindow, close: @escaping @MainActor () -> Void) {
+            stop()
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak window] event in
+                let consumed = MainActor.assumeIsolated { () -> Bool in
+                    guard event.keyCode == 53, let window, event.window === window, window.attachedSheet == nil,
+                          event.modifierFlags.isDisjoint(with: [.command, .option, .control]),
+                          (window.firstResponder as? NSTextView)?.hasMarkedText() != true else { return false }
+                    close()
+                    return true
+                }
+                return consumed ? nil : event
+            }
+        }
+
+        func stop() {
+            if let monitor {
+                NSEvent.removeMonitor(monitor)
+            }
+            monitor = nil
         }
     }
 }

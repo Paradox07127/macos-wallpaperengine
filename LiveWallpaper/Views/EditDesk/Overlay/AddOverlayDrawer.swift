@@ -91,37 +91,8 @@ struct OverlayLibraryGrip: View {
     }
 }
 
-struct AddOverlayTileFace: View {
-    let item: OverlayAddItem
-    let onCanvas: Bool
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.gridCard, style: .continuous)
-        VStack(spacing: DesignTokens.Spacing.xs) {
-            Image(systemName: Self.icon(item))
-                .font(DesignTokens.EditDesk.Typography.stageTitle)
-                .foregroundStyle(DesignTokens.EditDesk.Colors.textPrimary)
-            Text(verbatim: Self.name(item))
-                .font(DesignTokens.EditDesk.Typography.footnote)
-                .foregroundStyle(DesignTokens.EditDesk.Colors.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(shape.fill(DesignTokens.EditDesk.Colors.fillShell))
-        .overlay(shape.strokeBorder(DesignTokens.EditDesk.Colors.strokeRegular, lineWidth: 1))
-        .overlay(alignment: .topTrailing) {
-            if onCanvas {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(DesignTokens.EditDesk.Typography.footnote)
-                    .foregroundStyle(DesignTokens.EditDesk.Colors.success)
-                    .padding(DesignTokens.Spacing.xs)
-                    .accessibilityHidden(true)
-            }
-        }
-        .contentShape(Rectangle())
-    }
-
+/// The name and symbol each addable overlay shows in the widget library.
+enum AddOverlayTileFace {
     static func name(_ item: OverlayAddItem) -> String {
         switch item {
         case let .widget(kind): WidgetFactory.displayName(kind)

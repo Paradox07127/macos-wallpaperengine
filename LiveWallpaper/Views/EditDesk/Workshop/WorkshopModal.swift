@@ -127,10 +127,13 @@ struct WorkshopModal: View {
                 .accessibilityHidden(true)
         }
         .overlay(alignment: .topLeading) {
-            mediaChip(Text("▶ GIF preview"))
-                .padding(DesignTokens.EditDesk.Spacing.s8)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            // nil while the preview loads, and for a missing or failed one: nothing to label.
+            if previewPixels != nil {
+                mediaChip(Text("▶ GIF preview"))
+                    .padding(DesignTokens.EditDesk.Spacing.s8)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .overlay {
             if shouldBlurPreview {

@@ -175,7 +175,10 @@ struct MenuBarContent: View {
                         canStepPlaylist: canStepPlaylist(for: screen),
                         screenID: screen.id,
                         audio: audioVolumeBinding(for: screen),
-                        overlaysEnabled: screenManager.monitorOverlay(for: screen).enabled,
+                        overlaysEnabled: OverlayEditorSession.overlaysVisible(
+                            screenManager.monitorOverlay(for: screen),
+                            effect: screenManager.weatherOverlay(for: screen).particleEffect
+                        ),
                         addAction: summary.wallpaperType == nil
                             ? { invokeAddWallpaper(screen.id) }
                             : nil,
@@ -450,8 +453,11 @@ struct MenuBarContent: View {
     }
 
     static func toggleOverlays(on screen: Screen, in screenManager: ScreenManager) {
+        let visible = OverlayEditorSession.overlaysVisible(
+            screenManager.monitorOverlay(for: screen), effect: screenManager.weatherOverlay(for: screen).particleEffect
+        )
         OverlayEditorSession.setAllOverlaysVisible(
-            !screenManager.monitorOverlay(for: screen).enabled,
+            !visible,
             for: OverlayEditorIdentity(displayID: screen.id, fingerprint: screen.displayFingerprint),
             in: OverlayEditorScreenStore(manager: screenManager)
         )

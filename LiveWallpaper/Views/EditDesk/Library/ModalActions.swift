@@ -233,7 +233,7 @@ final class ModalActions {
         return displays.enumerated().map { index, display in
             ModalDisplayTarget(
                 id: display.id, name: display.name, shortcutIndex: index + 1,
-                aspectRatio: display.frame.width / display.frame.height,
+                frame: display.frame,
                 thumbnail: covers[display.id], isPrimary: display.id == preferred,
                 isApplied: activeOn.contains(display.id)
             )

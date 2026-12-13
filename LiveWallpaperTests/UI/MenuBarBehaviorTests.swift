@@ -87,4 +87,36 @@ struct MenuBarBehaviorTests {
         #expect(shown.clock.enabled, "the clock was on before hiding")
         #expect(!shown.music.enabled, "music was off before hiding and came back on")
     }
+
+    @Test("A clock on a switched-off board counts as showing: the overlays item hides it and leaves the board off")
+    func overlaysItemHidesAClockAlone() throws {
+        let screen = try #require(NSScreen.screens.first.map(Screen.init(nsScreen:)))
+        let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
+            restoreSavedWallpapers: false,
+            startAutomation: false,
+            powerMonitor: FakePowerMonitor(),
+            fullScreenDetector: FakeFullScreenDetector(),
+            playableVideoLoader: FakePlayableVideoLoader(),
+            displayRegistry: FakeDisplayRegistry(screens: [screen]),
+            featureCatalog: FeatureCatalog(capabilities: .pro)
+        ))
+        defer { manager.tearDownForTermination() }
+        manager.setMonitorOverlayEnabled(false, for: screen)
+        var clock = manager.monitorOverlay(for: screen).clock
+        clock.enabled = true
+        manager.setClockOverlay(clock, for: screen)
+        var music = manager.monitorOverlay(for: screen).music
+        music.enabled = false
+        manager.setMusicOverlay(music, for: screen)
+
+        MenuBarContent.toggleOverlays(on: screen, in: manager)
+        let hidden = manager.monitorOverlay(for: screen)
+        #expect(!hidden.clock.enabled, "the item showed overlays while a clock was on screen")
+        #expect(!hidden.enabled)
+
+        MenuBarContent.toggleOverlays(on: screen, in: manager)
+        let shown = manager.monitorOverlay(for: screen)
+        #expect(shown.clock.enabled)
+        #expect(!shown.enabled, "the board was off before hiding and came back on")
+    }
 }

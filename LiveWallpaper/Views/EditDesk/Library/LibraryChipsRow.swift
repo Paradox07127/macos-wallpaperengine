@@ -12,8 +12,6 @@ struct LibraryChipsRow: View {
     let stage: EditDeskStageModel
     @Binding var sort: SavedLibraryModel.Sort
     let onImport: () -> Void
-    /// True shows Add to Library on the shelf too: with an empty library the shelf has nothing else to click.
-    var keepsImportOnShelf = false
     var showsAerialsControls = false
 
     static let filterPanelHeight = DesignTokens.Spacing.sm + DesignTokens.LibraryFilterBar.controlHeight
@@ -38,7 +36,7 @@ struct LibraryChipsRow: View {
                     AerialsSourceControls()
                 }
                 #endif
-                LibraryOnlyControl(stage: stage, pinned: keepsImportOnShelf) { importButton }
+                LibraryOnlyControl(stage: stage) { importButton }
             }
             if isFilterPanelExpanded {
                 LibraryOnlyControl(stage: stage) { filterPanel }
@@ -47,31 +45,34 @@ struct LibraryChipsRow: View {
         }
     }
 
+    /// Scrolls sideways where the chips outrun a narrow window or a long translation; the grid budgets one row.
     private var filterPanel: some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
-            ForEach(sources, id: \.self) { source in
-                FilterChip(title: Text(Self.sourceTitle(source)), isSelected: filter.sources.contains(source)) {
-                    filter.sources.formSymmetricDifference([source])
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                ForEach(sources, id: \.self) { source in
+                    FilterChip(title: Text(Self.sourceTitle(source)), isSelected: filter.sources.contains(source)) {
+                        filter.sources.formSymmetricDifference([source])
+                    }
                 }
-            }
-            groupDivider
-            FilterChip(title: Text("Bookmarks"), isSelected: filter.bookmarksOnly) { filter.bookmarksOnly.toggle() }
-            FilterChip(title: Text("Recent"), isSelected: filter.recentOnly) { filter.recentOnly.toggle() }
-            #if !LITE_BUILD
-            groupDivider
-            FilterChip(title: Text("Needs Update"), isSelected: filter.needsUpdate) { filter.needsUpdate.toggle() }
-            FilterChip(title: Text("Can't Run"), isSelected: filter.cantRun) { filter.cantRun.toggle() }
-            groupDivider
-            ForEach(InstalledStorageKind.allCases) { kind in
-                FilterChip(title: Text(verbatim: kind.title), isSelected: filter.storage.contains(kind)) {
-                    filter.storage.formSymmetricDifference([kind])
+                groupDivider
+                FilterChip(title: Text("Bookmarks"), isSelected: filter.bookmarksOnly) { filter.bookmarksOnly.toggle() }
+                FilterChip(title: Text("Recent"), isSelected: filter.recentOnly) { filter.recentOnly.toggle() }
+                #if !LITE_BUILD
+                groupDivider
+                FilterChip(title: Text("Needs Update"), isSelected: filter.needsUpdate) { filter.needsUpdate.toggle() }
+                FilterChip(title: Text("Can't Run"), isSelected: filter.cantRun) { filter.cantRun.toggle() }
+                groupDivider
+                ForEach(InstalledStorageKind.allCases) { kind in
+                    FilterChip(title: Text(verbatim: kind.title), isSelected: filter.storage.contains(kind)) {
+                        filter.storage.formSymmetricDifference([kind])
+                    }
                 }
+                #endif
+                groupDivider
+                Button("Reset") { filter = SavedLibraryModel.Filter() }
+                    .font(DesignTokens.EditDesk.Typography.body)
+                    .adaptiveGlassButton(.regular, shape: .capsule, size: .large)
             }
-            #endif
-            groupDivider
-            Button("Reset") { filter = SavedLibraryModel.Filter() }
-                .font(DesignTokens.EditDesk.Typography.body)
-                .adaptiveGlassButton(.regular, shape: .capsule, size: .large)
         }
     }
 
@@ -117,18 +118,13 @@ struct LibraryChipsRow: View {
 }
 
 /// A row control that fades in only as the row crosses from the shelf to the library. It stays laid out
-/// on the shelf, so the row does not reflow mid-swipe. `pinned` keeps it shown on the shelf as well.
+/// on the shelf, so the row does not reflow mid-swipe.
 struct LibraryOnlyControl<Content: View>: View {
     let stage: EditDeskStageModel
-    var pinned = false
     @ViewBuilder let content: Content
 
-    static func opacity(progress: Double, pinned: Bool) -> Double {
-        pinned ? 1 : HomeHints.ramp(progress, from: StageGeometry.chipRowSwitchProgress, to: StageGeometry.libraryHandoffProgress)
-    }
-
     var body: some View {
-        let opacity = Self.opacity(progress: stage.progress, pinned: pinned)
+        let opacity = HomeHints.ramp(stage.progress, from: StageGeometry.chipRowSwitchProgress, to: StageGeometry.libraryHandoffProgress)
         content
             .opacity(opacity)
             .allowsHitTesting(opacity > ShelfChromeRide.interactiveOpacity)
@@ -208,6 +204,8 @@ struct FiltersToggle: View {
                 Image(systemName: "chevron.down")
                     .font(DesignTokens.Typography.badge)
                     .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                    // The fade transaction would still turn the chevron; Reduce Motion flips it in place.
+                    .transaction { if reduceMotion { $0.animation = nil } }
             }
             .font(DesignTokens.EditDesk.Typography.body)
         }

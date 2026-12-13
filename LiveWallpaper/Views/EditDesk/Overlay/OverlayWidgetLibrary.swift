@@ -24,8 +24,11 @@ struct OverlayWidgetLibrary: View {
     private static let sectionGap = DesignTokens.Spacing.xl
     private static let dragThreshold: CGFloat = 6
 
+    private var query: String {
+        search.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private var items: [OverlayAddItem] {
-        let query = search.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return OverlayLayerList.addItems }
         return OverlayLayerList.addItems.filter { AddOverlayTileFace.name($0).localizedStandardContains(query) }
     }
@@ -49,6 +52,8 @@ struct OverlayWidgetLibrary: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // Cards scrolling past the bottom corners would otherwise draw square over the rounded panel.
+        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous))
         .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.panel))
         .background(
             RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous)
@@ -58,10 +63,11 @@ struct OverlayWidgetLibrary: View {
     }
 
     private var sidebar: some View {
-        let query = search.trimmingCharacters(in: .whitespaces)
-        let selected = scrolledID ?? items.first?.id
+        // A section the search filtered out leaves no row highlighted.
+        let selected = scrolledID.flatMap { id in items.contains { $0.id == id } ? id : nil } ?? items.first?.id
         return VStack(alignment: .leading, spacing: DesignTokens.EditDesk.Spacing.s8) {
             LibrarySearchField(text: $search, prompt: "Search overlays", maxWidth: .infinity)
+                .onChange(of: search) { scrolledID = nil }
             ScrollView {
                 VStack(spacing: DesignTokens.Spacing.xxs) {
                     ForEach(items) { item in
@@ -74,6 +80,7 @@ struct OverlayWidgetLibrary: View {
                     if query.isEmpty || effectName.localizedStandardContains(query) {
                         row(icon: "sparkles", name: effectName, selected: false) {
                             session.setEffectVisible(true)
+                            boardFull = false
                             close()
                         }
                     }
@@ -198,8 +205,10 @@ struct OverlayWidgetLibrary: View {
             boardFull = !session.addWidget(kind: kind, size: size)
         case .music:
             session.addSingleton(.music)
+            boardFull = false
         case .clock:
             session.addSingleton(.clock)
+            boardFull = false
         }
         close()
     }

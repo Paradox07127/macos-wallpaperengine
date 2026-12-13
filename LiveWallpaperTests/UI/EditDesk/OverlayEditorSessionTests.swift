@@ -150,6 +150,100 @@ struct OverlayEditorSessionTests {
         session.detach()
     }
 
+    @Test("Hiding overlays twice keeps what the first hide put away")
+    func hidingTwiceKeepsTheFirstHide() {
+        let store = FakeOverlayStore()
+        let display = store.displays[2]
+        let session = OverlayEditorSession()
+        session.transition(to: display, store: store, editing: true)
+        session.setAllOverlaysVisible(false)
+        session.setAllOverlaysVisible(false)
+        session.setAllOverlaysVisible(true)
+        let shown = store.snapshots[display]?.overlay
+        #expect(shown?.enabled == true && shown?.clock.enabled == true && shown?.music.enabled == true,
+                "a second hide forgot the layers the first one turned off")
+        session.detach()
+    }
+
+    @Test("Remove All while overlays are hidden leaves nothing for Show Overlays to bring back")
+    func removeAllWhileHiddenForgetsTheHiddenLayers() {
+        let store = FakeOverlayStore()
+        let display = store.displays[2]
+        let session = OverlayEditorSession()
+        session.transition(to: display, store: store, editing: true)
+        session.setAllOverlaysVisible(false)
+        session.removeAllObjects()
+        session.setAllOverlaysVisible(true)
+        let shown = store.snapshots[display]?.overlay
+        #expect(shown?.clock.enabled == false && shown?.music.enabled == false,
+                "Show Overlays brought back layers Remove All took off")
+        session.detach()
+    }
+
+    @Test("A clock on a switched-off board counts as showing; hiding and showing it leaves the board off")
+    func clockAloneCountsAsShowing() {
+        let store = FakeOverlayStore()
+        let display = store.displays[2]
+        store.snapshots[display]?.overlay.enabled = false
+        store.snapshots[display]?.overlay.music.enabled = false
+        let session = OverlayEditorSession()
+        session.transition(to: display, store: store, editing: true)
+        #expect(session.overlaysVisible, "the eye offered Show Overlays with a clock on screen")
+        session.setAllOverlaysVisible(false)
+        #expect(store.snapshots[display]?.overlay.clock.enabled == false)
+        #expect(!session.overlaysVisible)
+        session.setAllOverlaysVisible(true)
+        let shown = store.snapshots[display]?.overlay
+        #expect(shown?.clock.enabled == true)
+        #expect(shown?.enabled == false, "showing overlays switched on a board that was off before hiding")
+        session.detach()
+    }
+
+    @Test("Hiding overlays takes the effect layer off too, and showing them puts the same effect back")
+    func hideAllIncludesTheEffect() throws {
+        let suite = "OverlayEditorSessionTests.\(#function)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = FakeOverlayStore()
+        let display = store.displays[0]
+        store.snapshots[display]?.weather.particleEffect = .rain
+        let session = OverlayEditorSession(defaults: defaults)
+        session.transition(to: display, store: store, editing: true)
+        session.setAllOverlaysVisible(false)
+        #expect(store.snapshots[display]?.weather.particleEffect == ParticleEffect.none, "the effect kept running with overlays hidden")
+        session.setAllOverlaysVisible(true)
+        #expect(store.snapshots[display]?.weather.particleEffect == .rain)
+        session.detach()
+    }
+
+    @Test("Turning the effect layer on while it already shows keeps the effect that runs")
+    func enablingAShowingEffectKeepsIt() throws {
+        let suite = "OverlayEditorSessionTests.\(#function)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = FakeOverlayStore()
+        let display = store.displays[0]
+        store.snapshots[display]?.weather.particleEffect = .rain
+        let session = OverlayEditorSession(defaults: defaults)
+        session.transition(to: display, store: store, editing: true)
+        session.setEffectVisible(true)
+        #expect(store.snapshots[display]?.weather.particleEffect == .rain, "the running effect was replaced by a remembered one")
+        session.detach()
+    }
+
+    @Test("A widget that does not fit leaves a switched-off board off")
+    func rejectedAddLeavesTheBoardOff() {
+        let store = FakeOverlayStore()
+        let display = store.displays[1]
+        store.snapshots[display]?.logicalSize = CGSize(width: 200, height: 200)
+        store.snapshots[display]?.overlay.enabled = false
+        let session = OverlayEditorSession()
+        session.transition(to: display, store: store, editing: true)
+        #expect(!session.addWidget(kind: .gpu))
+        #expect(store.snapshots[display]?.overlay.enabled == false, "a rejected add switched the board on")
+        session.detach()
+    }
+
     private static func same(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
         abs(lhs.minX - rhs.minX) < 0.001 && abs(lhs.minY - rhs.minY) < 0.001
             && abs(lhs.width - rhs.width) < 0.001 && abs(lhs.height - rhs.height) < 0.001
