@@ -84,6 +84,10 @@ final class AppleAerialsLibrary {
 
     func refresh() async {
         scanTask?.cancel()
+        // Advanced before any early exit, so the scan this one replaces cannot publish over its outcome.
+        scanGeneration &+= 1
+        let myGeneration = scanGeneration
+        isScanning = false
 
         let directoryURL: URL
         let isSecurityScoped: Bool
@@ -110,8 +114,6 @@ final class AppleAerialsLibrary {
             }
         }
 
-        scanGeneration &+= 1
-        let myGeneration = scanGeneration
         isScanning = true
 
         defer {

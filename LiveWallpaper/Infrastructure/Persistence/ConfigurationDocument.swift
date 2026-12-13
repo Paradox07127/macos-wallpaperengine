@@ -7,23 +7,35 @@ struct ConfigurationDocument: FileDocument {
     static let readableContentTypes: [UTType] = [ConfigurationBundle.contentType, .json]
     static let writableContentTypes: [UTType] = [ConfigurationBundle.contentType]
 
-    private let encodedPayload: Data
-    let unreadableSections: Set<SettingsPersistenceDomain>
+    enum Section: Hashable {
+        case configurations, globalSettings, bookmarks, schemes, libraryBookmarks, workshopBookmarks
+    }
 
-    init(encodedPayload: Data, unreadableSections: Set<SettingsPersistenceDomain>) {
+    private let encodedPayload: Data
+    let unreadableSections: Set<Section>
+
+    init(encodedPayload: Data, unreadableSections: Set<Section>) {
         self.encodedPayload = encodedPayload
         self.unreadableSections = unreadableSections
     }
 
     @MainActor
-    static func snapshot(from manager: SettingsManager = .shared) throws -> ConfigurationDocument {
-        let bundle = ConfigurationPorter.currentBundle(from: manager)
+    static func snapshot(
+        from manager: SettingsManager = .shared,
+        libraryBookmarks: LibraryBookmarkStore = .shared,
+        workshopBookmarks: WorkshopBookmarkStore? = nil
+    ) throws -> ConfigurationDocument {
+        let bundle = ConfigurationPorter.currentBundle(from: manager, libraryBookmarks: libraryBookmarks, workshopBookmarks: workshopBookmarks)
         let data = try ConfigurationPorter.encode(bundle)
-        var unreadable: Set<SettingsPersistenceDomain> = []
+        var unreadable: Set<Section> = []
         if bundle.screenConfigurations == nil { unreadable.insert(.configurations) }
         if bundle.globalSettings == nil { unreadable.insert(.globalSettings) }
         if bundle.wallpaperBookmarks == nil { unreadable.insert(.bookmarks) }
         if bundle.screenSchemes == nil { unreadable.insert(.schemes) }
+        if bundle.libraryBookmarks == nil { unreadable.insert(.libraryBookmarks) }
+        #if !LITE_BUILD
+        if (workshopBookmarks ?? .shared).isArchiveUnreadable { unreadable.insert(.workshopBookmarks) }
+        #endif
         return ConfigurationDocument(encodedPayload: data, unreadableSections: unreadable)
     }
 

@@ -137,7 +137,7 @@ actor WorkshopKeychainStore {
             return key
         case .absent:
             readWasDenied = false
-            let migrated = migrateContainerFileIfPresent()
+            let migrated = try migrateContainerFileIfPresent()
             storedKeyFingerprint = migrated.map { WorkshopQueryService.keyFingerprint($0) }
             return migrated
         case .denied:
@@ -150,11 +150,11 @@ actor WorkshopKeychainStore {
     }
 
     func deleteWebAPIKey() async throws {
-        try removeLegacyFile()
         let status = slot.delete()
         guard status == errSecSuccess else { throw Self.error(for: status) }
         readWasDenied = false
         storedKeyFingerprint = nil
+        try removeLegacyFile()
     }
 
     private func removeLegacyFile() throws {
@@ -175,12 +175,12 @@ actor WorkshopKeychainStore {
     }
 
     /// Copy the container file into the keychain and drop it only once the keychain verifiably holds the key — a refused write must leave the key where it still works.
-    private func migrateContainerFileIfPresent() -> String? {
+    private func migrateContainerFileIfPresent() throws -> String? {
         guard Self.legacyFileMetadataIsSafe(at: fileURL) else {
             try? removeLegacyFile()
             return nil
         }
-        guard let data = Self.readBoundedLegacyFile(at: fileURL) else { return nil }
+        guard let data = try Self.readBoundedLegacyFile(at: fileURL) else { return nil }
         guard let key = String(data: data, encoding: .utf8),
               Self.isValidAPIKeyShape(key) else {
             try? removeLegacyFile()
@@ -206,9 +206,13 @@ actor WorkshopKeychainStore {
     }
 
     /// Open without following the final symlink, fstat the descriptor (closes the lstat/open race), and read at most one byte beyond the limit so concurrent growth is rejected too.
-    private static func readBoundedLegacyFile(at url: URL) -> Data? {
+    /// nil for a file that is gone or fails those checks; throws when the open or a read fails.
+    private static func readBoundedLegacyFile(at url: URL) throws -> Data? {
         let descriptor = Darwin.open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
-        guard descriptor >= 0 else { return nil }
+        guard descriptor >= 0 else {
+            if errno == ENOENT || errno == ELOOP { return nil }
+            throw WorkshopKeychainError.ioFailure
+        }
         defer { Darwin.close(descriptor) }
 
         var metadata = stat()
@@ -236,7 +240,7 @@ actor WorkshopKeychainStore {
                 if errno == EINTR {
                     continue
                 }
-                return nil
+                throw WorkshopKeychainError.ioFailure
             }
             count += result
         }

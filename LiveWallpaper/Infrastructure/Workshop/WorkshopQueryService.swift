@@ -662,10 +662,10 @@ actor WorkshopQueryService {
     func resolveCreatorNames(for page: WorkshopQueryPage, request: WorkshopQueryRequest, cacheKey: String) async -> [String: String] {
         let ids = Set(page.items.filter { $0.creatorPersonaName == nil }.compactMap(\.creatorID))
             .filter { !$0.isEmpty }
-        guard !ids.isEmpty, let apiKey = try? await loadAPIKey() else { return [:] }
+        guard !ids.isEmpty, let apiKey = try? await loadAPIKey(),
+              cacheKey == Self.namespacedCacheKey(WorkshopQueryCacheKey.canonical(request), apiKey: apiKey) else { return [:] }
         let names = await fetchPersonaNames(ids: Array(ids), apiKey: apiKey)
         guard !names.isEmpty else { return [:] }
-        guard cacheKey == Self.namespacedCacheKey(WorkshopQueryCacheKey.canonical(request), apiKey: apiKey) else { return names }
         let updated = page.items.map { item -> WorkshopQueryItem in
             guard let id = item.creatorID, let name = names[id] else { return item }
             var copy = item

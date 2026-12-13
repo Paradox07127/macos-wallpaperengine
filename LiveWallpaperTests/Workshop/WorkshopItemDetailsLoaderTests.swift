@@ -37,6 +37,21 @@ struct WorkshopItemDetailsLoaderTests {
         #expect(stub.bodies.count == 1)
     }
 
+    @Test("An endpoint error or an unparseable batch says nothing about the ids", arguments: [
+        (404, Data("not found".utf8)),
+        (403, Data()),
+        (200, Data("{ not json".utf8)),
+    ])
+    @MainActor
+    func batchLevelFailureIsTransient(status: Int, body: Data) async {
+        let (loader, stub) = Self.makeLoader(body: body, status: status)
+        defer { stub.reset() }
+
+        let outcome = await loader.load(ids: [111, 222])
+        #expect(outcome.transientFailure, "a whole-request failure was reported as two unavailable items")
+        #expect(outcome.failedIDs.isEmpty)
+    }
+
     // MARK: - Fixtures
 
     private enum Payload {

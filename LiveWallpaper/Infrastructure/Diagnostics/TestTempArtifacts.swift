@@ -48,6 +48,8 @@ enum TestTempArtifacts {
         "LiveWallpaper-local-access-",
         "LiveWallpaper-local-video-",
         "ProtocolizedDependencies-",
+        "SettingsManagerMigrationTests-",
+        "SettingsManagerUnwritable-",
         "UsageBackfill-",
         "UsageOversized-",
         "UsageStream-",
@@ -98,26 +100,29 @@ enum TestTempArtifacts {
     /// actor — this is a full filesystem walk.
     static func scan(fileManager fm: FileManager = .default) -> Summary {
         let items = candidates(fileManager: fm)
-        var bytes: UInt64 = 0
-        for url in items {
-            let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-            bytes += isDirectory
-                ? WPEStoragePaths.allocatedBytes(at: url, fileManager: fm)
-                : UInt64((try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize) ?? 0)
-        }
+        let bytes = items.reduce(UInt64(0)) { $0 + allocatedBytes(of: $1, fileManager: fm) }
         return Summary(itemCount: items.count, totalBytes: bytes)
     }
 
     /// Deletes every candidate outright (not to the Trash — this is scratch data
-    /// no user ever created). Returns the freed footprint. Call off the main actor.
+    /// no user ever created). Returns the footprint of the entries it removed. Call off the main actor.
     @discardableResult
     static func purge(fileManager fm: FileManager = .default) -> UInt64 {
-        let before = scan(fileManager: fm).totalBytes
+        var freed: UInt64 = 0
         for url in candidates(fileManager: fm) {
-            try? fm.removeItem(at: url)
+            let bytes = allocatedBytes(of: url, fileManager: fm)
+            if (try? fm.removeItem(at: url)) != nil {
+                freed += bytes
+            }
         }
-        let after = scan(fileManager: fm).totalBytes
-        return before > after ? before - after : 0
+        return freed
+    }
+
+    private static func allocatedBytes(of url: URL, fileManager fm: FileManager) -> UInt64 {
+        let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+        return isDirectory
+            ? WPEStoragePaths.allocatedBytes(at: url, fileManager: fm)
+            : UInt64((try? url.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize) ?? 0)
     }
 }
 #endif

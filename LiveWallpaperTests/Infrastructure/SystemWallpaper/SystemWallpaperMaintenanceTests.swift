@@ -13,6 +13,31 @@ struct SystemWallpaperMaintenanceTests {
         #expect(report.copies.allSatisfy { SystemWallpaperRegistrationPolicy.hostIDs.contains($0.bundleID) })
     }
 
+    /// `removedCount` changes only on the main actor: the test releases the controller there, which runs the removal.
+    private final class RemovalRecordingCenter: NotificationCenter, @unchecked Sendable {
+        private(set) var removedCount = 0
+
+        override func removeObserver(_ observer: Any) {
+            removedCount += 1
+            super.removeObserver(observer)
+        }
+    }
+
+    @Test @MainActor
+    func releasedControllerUnregistersItsDisplaySetObserver() throws {
+        let suite = try TestScratch.defaultsSuite(prefix: "SystemWallpaperMaintenanceTests")
+        defer { suite.discard() }
+        let center = RemovalRecordingCenter()
+        var controller: SystemWallpaperMaintenanceController? = SystemWallpaperMaintenanceController(
+            defaults: suite.defaults, perform: { _ in .init(outcome: .inspected) }
+        )
+        controller?.observeDisplaySetChanges(center: center)
+
+        controller = nil
+
+        #expect(center.removedCount == 1, "a released controller left its display-set observer registered")
+    }
+
     @Test(.timeLimit(.minutes(1))) @MainActor
     func newMaintenanceOperationsClearResultsAndPreservePartialFailure() async throws {
         let suite = try TestScratch.defaultsSuite(prefix: "SystemWallpaperMaintenanceTests")

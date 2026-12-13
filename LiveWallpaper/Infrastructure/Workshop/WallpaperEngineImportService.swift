@@ -46,11 +46,11 @@ final class WallpaperEngineImportService {
 
         switch project.type {
         case .video:
-            return await importVideo(project: project, folderURL: folderURL, sourceBookmark: sourceBookmark)
+            return try await importVideo(project: project, folderURL: folderURL, sourceBookmark: sourceBookmark)
         case .web:
-            return await importWeb(project: project, folderURL: folderURL, sourceBookmark: sourceBookmark)
+            return try await importWeb(project: project, folderURL: folderURL, sourceBookmark: sourceBookmark)
         case .scene:
-            return await importScene(project: project, folderURL: folderURL, sourceBookmark: sourceBookmark)
+            return try await importScene(project: project, folderURL: folderURL, sourceBookmark: sourceBookmark)
         case .application, .unknown:
             return .unsupported(origin: makeOrigin(
                 project: project,
@@ -65,20 +65,31 @@ final class WallpaperEngineImportService {
         project: WallpaperEngineProject,
         folderURL: URL,
         sourceBookmark: Data
-    ) async -> ImportResult {
+    ) async throws -> ImportResult {
         let pkgURL = folderURL.appendingPathComponent(project.packageFileName(in: folderURL, fileManager: fileManager))
         if fileManager.fileExists(atPath: pkgURL.path) {
-            return await importPackagedVideo(project: project, pkgURL: pkgURL, sourceBookmark: sourceBookmark)
+            return try await importPackagedVideo(project: project, pkgURL: pkgURL, sourceBookmark: sourceBookmark)
         }
-        return await importUnpackagedVideo(project: project, folderURL: folderURL, sourceBookmark: sourceBookmark)
+        return try await importUnpackagedVideo(project: project, folderURL: folderURL, sourceBookmark: sourceBookmark)
+    }
+
+    /// nil when the package cannot be opened; cancellation propagates.
+    private func openPackage(_ pkgURL: URL) async throws -> WPEPackageSceneAssetProvider? {
+        do {
+            return try await WPEPackageSceneAssetProvider.open(packageURL: pkgURL)
+        } catch let error as CancellationError {
+            throw error
+        } catch {
+            return nil
+        }
     }
 
     private func importPackagedVideo(
         project: WallpaperEngineProject,
         pkgURL: URL,
         sourceBookmark: Data
-    ) async -> ImportResult {
-        guard let provider = try? await WPEPackageSceneAssetProvider.open(packageURL: pkgURL),
+    ) async throws -> ImportResult {
+        guard let provider = try await openPackage(pkgURL),
               provider.exists(atRelativePath: project.entryFile) else {
             return .rejected(reason: String(localized: "Missing video entry \(project.entryFile) in package", bundle: .appLanguage, comment: "Wallpaper Engine import rejection reason; appears inside the invalid-package alert."))
         }
@@ -88,6 +99,8 @@ final class WallpaperEngineImportService {
         do {
             let stagedURL = try provider.stagedURL(atRelativePath: project.entryFile)
             try await validateVideo(stagedURL)
+        } catch let error as CancellationError {
+            throw error
         } catch {
             return .rejected(reason: describe(error))
         }
@@ -113,7 +126,7 @@ final class WallpaperEngineImportService {
         project: WallpaperEngineProject,
         folderURL: URL,
         sourceBookmark: Data
-    ) async -> ImportResult {
+    ) async throws -> ImportResult {
         guard let videoURL = WPEPathSafety.resourceURL(root: folderURL, relativePath: project.entryFile),
               fileManager.fileExists(atPath: videoURL.path) else {
             return .rejected(reason: String(localized: "Missing video entry \(project.entryFile)", bundle: .appLanguage, comment: "Wallpaper Engine import rejection reason; appears inside the invalid-package alert."))
@@ -121,6 +134,8 @@ final class WallpaperEngineImportService {
 
         do {
             try await validateVideo(videoURL)
+        } catch let error as CancellationError {
+            throw error
         } catch {
             return .rejected(reason: describe(error))
         }
@@ -142,10 +157,10 @@ final class WallpaperEngineImportService {
         project: WallpaperEngineProject,
         folderURL: URL,
         sourceBookmark: Data
-    ) async -> ImportResult {
+    ) async throws -> ImportResult {
         let pkgURL = folderURL.appendingPathComponent(project.packageFileName(in: folderURL, fileManager: fileManager))
         if fileManager.fileExists(atPath: pkgURL.path) {
-            guard let provider = try? await WPEPackageSceneAssetProvider.open(packageURL: pkgURL),
+            guard let provider = try await openPackage(pkgURL),
                   provider.exists(atRelativePath: project.entryFile) else {
                 return .rejected(reason: String(localized: "Missing web entry \(project.entryFile) in package", bundle: .appLanguage, comment: "Wallpaper Engine import rejection reason; appears inside the invalid-package alert."))
             }
@@ -199,7 +214,7 @@ final class WallpaperEngineImportService {
         project: WallpaperEngineProject,
         folderURL: URL,
         sourceBookmark: Data
-    ) async -> ImportResult {
+    ) async throws -> ImportResult {
         if project.requiresWindowsPlugin {
             return .unsupported(origin: makeOrigin(
                 project: project,
@@ -249,6 +264,8 @@ final class WallpaperEngineImportService {
                 return .unsupported(origin: origin)
             }
             return .ready(.scene(descriptor), origin: origin)
+        } catch let error as CancellationError {
+            throw error
         } catch {
             let origin = makeOrigin(project: project, sourceBookmark: sourceBookmark, cacheRelativePath: cacheRelativePath(for: project), resourceLocation: .cache)
             let descriptor = SceneDescriptor(workshopID: project.workshopID, cacheRelativePath: cacheRelativePath(for: project), entryFile: project.entryFile, capabilityTier: .imageOnly, assetStorage: packaged ? .packageSource(fileName: pkgURL.lastPathComponent) : .sourceDirectory, dependencyWorkshopIDs: project.dependencyWorkshopIDs)

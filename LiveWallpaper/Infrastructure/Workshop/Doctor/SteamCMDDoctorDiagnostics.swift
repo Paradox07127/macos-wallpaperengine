@@ -182,6 +182,7 @@ extension SteamCMDDiagnosis {
                 bundle: .appLanguage, comment: "SteamCMD setup remedy; %@ is an optional parenthesised reason (may be empty)."
             )
         }
+        let command = SteamCMDDoctorService.shellEscaped(path)
         // A trust-gate refusal has no launch receipt. Explain the gate before
         // falling back to the missing-receipt message.
         if launch == nil || launch?.outcome == .couldNotSpawn {
@@ -193,7 +194,7 @@ extension SteamCMDDiagnosis {
             }
             if isQuarantined {
                 return String(
-                    localized: "macOS quarantined \(path), and a quarantined command-line binary cannot be launched at all. Clear it with `xattr -d com.apple.quarantine \(path)`, then run the check again.",
+                    localized: "macOS quarantined \(path), and a quarantined command-line binary cannot be launched at all. Clear it with `xattr -d com.apple.quarantine \(command)`, then run the check again.",
                     bundle: .appLanguage, comment: "SteamCMD setup remedy; both %@ are the SteamCMD path. Keep the Terminal command verbatim."
                 )
             }
@@ -208,17 +209,17 @@ extension SteamCMDDiagnosis {
         switch launch.outcome {
         case .couldNotSpawn:
             return String(
-                localized: "\(path) could not be launched: \(Self.condensed(launch.outputTail)). Check that it is executable with `chmod +x \(path)`.",
+                localized: "\(path) could not be launched: \(Self.condensed(launch.outputTail)). Check that it is executable with `chmod +x \(command)`.",
                 bundle: .appLanguage, comment: "SteamCMD setup remedy; first and last %@ are the SteamCMD path, the middle one is its raw output. Keep the Terminal command verbatim."
             )
         case .timedOut:
             return String(
-                localized: "SteamCMD did not finish its first run within \(Int(launch.timeout)) seconds. It self-updates on first launch, so this is usually a network problem — run `\(path) +quit` in Terminal once and let it finish.",
+                localized: "SteamCMD did not finish its first run within \(Int(launch.timeout)) seconds. It self-updates on first launch, so this is usually a network problem — run `\(command) +quit` in Terminal once and let it finish.",
                 bundle: .appLanguage, comment: "SteamCMD setup remedy; %lld is seconds, %@ is the SteamCMD path. Keep the Terminal command verbatim."
             )
         case .exitedNonZero:
             return String(
-                localized: "SteamCMD exited with status \(Int(launch.exitCode)): \(Self.condensed(launch.outputTail)). Running `\(path) +quit` in Terminal shows the full log.",
+                localized: "SteamCMD exited with status \(Int(launch.exitCode)): \(Self.condensed(launch.outputTail)). Running `\(command) +quit` in Terminal shows the full log.",
                 bundle: .appLanguage, comment: "SteamCMD setup remedy; %lld is the exit status, first %@ its raw output, second the SteamCMD path. Keep the Terminal command verbatim."
             )
         case .succeeded:

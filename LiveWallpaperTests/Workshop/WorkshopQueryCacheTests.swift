@@ -378,6 +378,40 @@ struct WorkshopKeychainStoreTests {
         #expect(spy.storedKey == nil)
     }
 
+    @Test("Forget clears the keychain even when the legacy file path cannot be inspected")
+    func forgetClearsKeychainPastLegacyFileFailure() async throws {
+        let spy = WorkshopKeychainSlotSpy(stored: Self.sampleKey)
+        let parent = FileManager.default.temporaryDirectory
+            .appendingPathComponent("workshop-apikey-\(UUID().uuidString)", isDirectory: false)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        // A file where the Workshop directory should be: lstat of the legacy path fails with ENOTDIR.
+        try Data().write(to: parent)
+        let store = WorkshopKeychainStore(directory: parent, slot: spy.slot())
+
+        await #expect(throws: WorkshopKeychainStore.WorkshopKeychainError.ioFailure) {
+            try await store.deleteWebAPIKey()
+        }
+        #expect(spy.storedKey == nil, "a legacy-file error kept the Web API key in the keychain")
+    }
+
+    @Test("A legacy key file that cannot be read is reported, not treated as no key")
+    func unreadableLegacyFileIsAnError() async throws {
+        let spy = WorkshopKeychainSlotSpy()
+        let env = Self.makeStore(slot: spy)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: env.fileURL.path)
+            try? FileManager.default.removeItem(at: env.directory)
+        }
+        try Self.writeContainerFile(Self.sampleKey, at: env.fileURL)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: env.fileURL.path)
+        try #require(await env.store.hasWebAPIKey())
+
+        await #expect(throws: WorkshopKeychainStore.WorkshopKeychainError.ioFailure) {
+            try await env.store.loadWebAPIKey()
+        }
+        #expect(FileManager.default.fileExists(atPath: env.fileURL.path), "the only copy of the key was dropped")
+    }
+
     @Test("Legacy metadata requires a regular file owned by the current user")
     func legacyMetadataRequiresExpectedOwner() throws {
         let spy = WorkshopKeychainSlotSpy()

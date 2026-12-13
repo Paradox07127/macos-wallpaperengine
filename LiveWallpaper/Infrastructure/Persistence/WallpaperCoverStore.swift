@@ -27,6 +27,7 @@ final class WallpaperCoverStore {
     private let fileManager: FileManager
     private let bookmarkArchive: AtomicFileStore<[WallpaperBookmark]>
     private let schemeArchive: AtomicFileStore<[ScreenScheme]>
+    private let globalSettingsArchive: AtomicFileStore<GlobalSettings>
 
     init(
         directory: ConfigurationDirectory = ConfigurationDirectory(),
@@ -37,6 +38,7 @@ final class WallpaperCoverStore {
         self.fileManager = fileManager
         bookmarkArchive = AtomicFileStore(fileURL: directory.url(for: .wallpaperBookmarks), fileManager: fileManager)
         schemeArchive = AtomicFileStore(fileURL: directory.url(for: .screenSchemes), fileManager: fileManager)
+        globalSettingsArchive = AtomicFileStore(fileURL: directory.url(for: .globalSettings), fileManager: fileManager)
         self.readGate = readGate
         reads = PreviewRequestPool(gate: readGate)
     }
@@ -87,7 +89,7 @@ final class WallpaperCoverStore {
                   let height = info[kCGImagePropertyPixelHeight] as? Int, height > 0 else { return nil }
             let scale = min(1, max(box.width / CGFloat(width), box.height / CGFloat(height)))
             let longSide = ceil(CGFloat(max(width, height)) * scale)
-            let maxPixelSize = Int(min(longSide, 2 * max(box.width, box.height), 8192))
+            let maxPixelSize = Int(min(longSide, 8192))
             return CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
@@ -157,17 +159,25 @@ final class WallpaperCoverStore {
         try? fileManager.removeItem(at: root.appendingPathComponent(fileName, isDirectory: false))
     }
 
+    /// Also keeps whatever the archives on disk name, since the stores behind `liveFileNames` can hold a fallback.
     func removeOrphans(keeping liveFileNames: Set<String>) {
-        guard !isUnreadable(bookmarkArchive), !isUnreadable(schemeArchive),
+        guard let bookmarks = archived(bookmarkArchive, orEmpty: []),
+              let schemes = archived(schemeArchive, orEmpty: []),
+              let globalSettings = archived(globalSettingsArchive, orEmpty: GlobalSettings()),
               let names = try? fileManager.contentsOfDirectory(atPath: root.path) else { return }
-        for name in names where !liveFileNames.contains(name) {
+        let kept = liveFileNames.union(
+            Self.keptFileNames(bookmarks: bookmarks, schemes: schemes, workshopImports: globalSettings.recentWPEImports)
+        )
+        for name in names where !kept.contains(name) {
             remove(named: name)
         }
     }
 
-    private func isUnreadable(_ archive: AtomicFileStore<some Codable>) -> Bool {
-        archive.read() == nil
-            && [archive.fileURL, archive.backupURL].contains { fileManager.fileExists(atPath: $0.path(percentEncoded: false)) }
+    /// `empty` when neither the archive nor its backup exists; nil when one exists but neither decodes.
+    private func archived<Value>(_ archive: AtomicFileStore<Value>, orEmpty empty: Value) -> Value? {
+        if let value = archive.read() { return value }
+        let exists = [archive.fileURL, archive.backupURL].contains { fileManager.fileExists(atPath: $0.path(percentEncoded: false)) }
+        return exists ? nil : empty
     }
 
     /// What the orphan sweep keeps: the covers bookmarks and schemes name, and each listed Workshop import's own.

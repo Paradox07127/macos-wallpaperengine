@@ -1734,7 +1734,7 @@ final class SteamCMDDoctorService {
         "xattr -dr com.apple.quarantine \(Self.shellEscaped(binary.path(percentEncoded: false)))"
     }
 
-    private static func shellEscaped(_ value: String) -> String {
+    nonisolated static func shellEscaped(_ value: String) -> String {
         if value.range(of: #"[^A-Za-z0-9_@%+=:,./-]"#, options: .regularExpression) == nil {
             return value
         }

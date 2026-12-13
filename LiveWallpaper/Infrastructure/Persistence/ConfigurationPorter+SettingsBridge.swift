@@ -3,7 +3,12 @@ import LiveWallpaperCore
 
 @MainActor
 extension ConfigurationPorter {
-    static func currentBundle(from manager: SettingsManager = .shared) -> ConfigurationBundle {
+    /// `workshopBookmarks` nil reads the app's own store; Lite exports none.
+    static func currentBundle(
+        from manager: SettingsManager = .shared,
+        libraryBookmarks: LibraryBookmarkStore = .shared,
+        workshopBookmarks: WorkshopBookmarkStore? = nil
+    ) -> ConfigurationBundle {
         var global = manager.loadGlobalSettings()
         // Paused displays belong to this machine; a backup never carries them.
         global.pausedDisplayKeys = []
@@ -16,10 +21,10 @@ extension ConfigurationPorter {
             wallpaperBookmarks: manager.isArchiveUnreadable(.bookmarks) ? nil : wallpaperBookmarks,
             screenSchemes: manager.isArchiveUnreadable(.schemes) ? nil : screenSchemes
         )
-        bundle.libraryBookmarks = LibraryBookmarkStore.shared.ids
+        bundle.libraryBookmarks = libraryBookmarks.isArchiveUnreadable ? nil : libraryBookmarks.ids
         #if !LITE_BUILD
-        let workshopBookmarks = WorkshopBookmarkStore.shared.bookmarks
-        bundle.workshopBookmarks = workshopBookmarks.isEmpty ? nil : workshopBookmarks
+        let workshop = workshopBookmarks ?? .shared
+        bundle.workshopBookmarks = workshop.isArchiveUnreadable || workshop.bookmarks.isEmpty ? nil : workshop.bookmarks
         #endif
         return bundle
     }

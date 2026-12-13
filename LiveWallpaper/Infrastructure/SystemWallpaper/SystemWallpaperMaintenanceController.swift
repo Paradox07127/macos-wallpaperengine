@@ -28,7 +28,7 @@ final class SystemWallpaperMaintenanceController {
     @ObservationIgnored private let allowsAutomaticRecovery = !AppRuntimeOptions().isTesting
     @ObservationIgnored private var recoveryPolicy: SystemWallpaperRecoveryPolicy
     @ObservationIgnored private var recoveryTask: Task<Void, Never>?
-    @ObservationIgnored private var displaySetObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var displaySetObserver: NotificationRegistration?
 
     init(defaults: UserDefaults = .appScoped(),
          perform: @escaping @MainActor (SystemWallpaperMaintenanceClient.Operation) async -> SystemWallpaperMaintenanceReport = SystemWallpaperMaintenanceClient.perform) {
@@ -52,9 +52,10 @@ final class SystemWallpaperMaintenanceController {
 
     func observeDisplaySetChanges(center: NotificationCenter = .default) {
         guard displaySetObserver == nil else { return }
-        displaySetObserver = center.addObserver(forName: .displaySetDidChange, object: nil, queue: .main) { [weak self] _ in
+        let token = center.addObserver(forName: .displaySetDidChange, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in await self?.inspect() }
         }
+        displaySetObserver = NotificationRegistration(center: center, token: token)
     }
 
     func recover(service: WallpaperExportService, repair: Bool = false) async {
@@ -112,6 +113,21 @@ final class SystemWallpaperMaintenanceController {
 
     func reveal(_ path: String) {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+    }
+}
+
+/// Unregisters its block observer when the owner releases it; the center keeps a block registration alive on its own.
+private final class NotificationRegistration {
+    private let center: NotificationCenter
+    private let token: any NSObjectProtocol
+
+    init(center: NotificationCenter, token: any NSObjectProtocol) {
+        self.center = center
+        self.token = token
+    }
+
+    deinit {
+        center.removeObserver(token)
     }
 }
 

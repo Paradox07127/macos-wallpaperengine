@@ -40,6 +40,22 @@ struct WorkshopQueryServiceCreatorNameTests {
         #expect(underNewKey.items.first?.creatorPersonaName == nil)
     }
 
+    @Test("A key swapped after the page loaded spends no persona request on that page")
+    func keySwapBeforeNameResolutionSkipsThePersonaRequest() async throws {
+        let issued = IssuedRequestCounter()
+        let (service, keychain, serviceDirectory) = Self.makeService(countIssuedRequest: { issued.increment() })
+        defer { try? FileManager.default.removeItem(at: serviceDirectory) }
+        let request = WorkshopQueryRequest(sort: .mostPopular)
+
+        let (page, cacheKey) = try await service.fetchWithCacheKey(request)
+        let afterPage = issued.count
+        try await keychain.setWebAPIKey(String(repeating: "e5f6a7b8", count: 4))
+        let names = await service.resolveCreatorNames(for: page, request: request, cacheKey: cacheKey)
+
+        #expect(names.isEmpty, "names fetched under the new key were handed back for the old key's page")
+        #expect(issued.count == afterPage, "the new key paid for a persona request on the old key's page")
+    }
+
     private static func makeService(
         countIssuedRequest: @escaping @Sendable () -> Void = {}
     ) -> (service: WorkshopQueryService, keychain: WorkshopKeychainStore, directory: URL) {
@@ -58,6 +74,17 @@ struct WorkshopQueryServiceCreatorNameTests {
             countIssuedRequest: countIssuedRequest
         )
         return (service, keychain, directory)
+    }
+}
+
+private final class IssuedRequestCounter: @unchecked Sendable { // `value` only read or written under `lock`
+    private let lock = NSLock()
+    private var value = 0
+
+    var count: Int { lock.withLock { value } }
+
+    func increment() {
+        lock.withLock { value += 1 }
     }
 }
 

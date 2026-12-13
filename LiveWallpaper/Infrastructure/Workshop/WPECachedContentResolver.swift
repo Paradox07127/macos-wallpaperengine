@@ -69,7 +69,7 @@ struct WPECachedContentResolver {
         return created
     }
 
-    private struct PreviewKey: Hashable {
+    private struct PreviewKey: Hashable, Sendable {
         let origin: WPEOrigin
 
         func hash(into hasher: inout Hasher) {
@@ -77,23 +77,48 @@ struct WPECachedContentResolver {
         }
     }
 
-    private static var previewVideos: [PreviewKey: Task<WallpaperContent?, Never>] = [:]
+    private static let previewVideos = KeyedPreviewRequestPool<PreviewKey, WallpaperContent>(gate: .shared)
 
+    /// Resolves the folder and inspects the package off the main actor; only an uncached bookmark is made on it.
     static func previewVideo(for origin: WPEOrigin) async -> WallpaperContent? {
         guard !Task.isCancelled, origin.originalType == .video,
               origin.resourceLocation == .sourceFolder || origin.resourceLocation == .cache,
               let entryFile = origin.entryFile, !entryFile.isEmpty else { return nil }
-        let key = PreviewKey(origin: origin)
-        if let pending = previewVideos[key] { return await pending.value }
-        let task = Task {
-            defer { previewVideos[key] = nil }
-            let folder = await LibraryContentLocator.resolvePreviewBookmark(origin.sourceFolderBookmark)
+        return await previewVideos.value(for: PreviewKey(origin: origin)) {
+            let lookup = Task.detached(priority: .utility) { () -> (folderURL: URL, kind: CreatedBookmarkKind, url: URL)? in
+                guard !Task.isCancelled,
+                      let folderURL = try? SecurityScopedBookmarkResolver.shared
+                          .resolve(origin.sourceFolderBookmark, target: .transient).get().url else { return nil }
+                let didStart = folderURL.startAccessingSecurityScopedResource()
+                defer { if didStart { folderURL.stopAccessingSecurityScopedResource() } }
+                return videoEntry(in: folderURL, entryFile: entryFile, fileManager: .default).map { (folderURL, $0.kind, $0.url) }
+            }
+            let found = await withTaskCancellationHandler { await lookup.value } onCancel: { lookup.cancel() }
             let resolver = WPECachedContentResolver()
-            return folder.flatMap { resolver.sourceFolderContent(for: origin, folderURL: $0.url, entryFile: entryFile) }
-                ?? resolver.cacheContent(for: origin)
+            guard !Task.isCancelled else { return nil }
+            guard let found else { return resolver.cacheContent(for: origin) }
+            let didStart = found.folderURL.startAccessingSecurityScopedResource()
+            defer { if didStart { found.folderURL.stopAccessingSecurityScopedResource() } }
+            guard let bookmark = resolver.createdBookmark(found.kind, of: found.url, origin: origin, entryFile: entryFile) else { return nil }
+            return found.kind == .videoEntry
+                ? .video(bookmarkData: bookmark)
+                : .video(bookmarkData: bookmark, packageEntryName: entryFile)
         }
-        previewVideos[key] = task
-        return await task.value
+    }
+
+    /// The loose entry file when it exists, else the package that holds it.
+    private nonisolated static func videoEntry(
+        in folderURL: URL, entryFile: String, fileManager: FileManager
+    ) -> (kind: CreatedBookmarkKind, url: URL)? {
+        if let looseURL = WPEPathSafety.resourceURL(root: folderURL, relativePath: entryFile),
+           fileManager.fileExists(atPath: looseURL.path) {
+            return (.videoEntry, looseURL)
+        }
+        let pkgURL = folderURL.appendingPathComponent(
+            WallpaperEngineProject.packageFileName(entryFile: entryFile, in: folderURL, fileManager: fileManager)
+        )
+        guard fileManager.fileExists(atPath: pkgURL.path), packageContainsEntry(pkgURL, relativePath: entryFile) else { return nil }
+        return (.packageEntry, pkgURL)
     }
 
     private func sourceFolderContent(for origin: WPEOrigin) -> WallpaperContent? {
@@ -109,25 +134,19 @@ struct WPECachedContentResolver {
         let didStart = folderURL.startAccessingSecurityScopedResource()
         defer { if didStart { folderURL.stopAccessingSecurityScopedResource() } }
 
-        let looseEntryURL = WPEPathSafety.resourceURL(root: folderURL, relativePath: entryFile)
-        let looseEntryExists = looseEntryURL.map { fileManager.fileExists(atPath: $0.path) } ?? false
-        let pkgURL = folderURL.appendingPathComponent(
-            WallpaperEngineProject.packageFileName(entryFile: entryFile, in: folderURL, fileManager: fileManager)
-        )
-
         switch origin.originalType {
         case .video:
-            if looseEntryExists, let entryURL = looseEntryURL,
-               let bookmark = createdBookmark(.videoEntry, of: entryURL, origin: origin, entryFile: entryFile) {
-                return .video(bookmarkData: bookmark)
-            }
-            if fileManager.fileExists(atPath: pkgURL.path),
-               Self.packageContainsEntry(pkgURL, relativePath: entryFile),
-               let bookmark = createdBookmark(.packageEntry, of: pkgURL, origin: origin, entryFile: entryFile) {
-                return .video(bookmarkData: bookmark, packageEntryName: entryFile)
-            }
-            return nil
+            guard let entry = Self.videoEntry(in: folderURL, entryFile: entryFile, fileManager: fileManager),
+                  let bookmark = createdBookmark(entry.kind, of: entry.url, origin: origin, entryFile: entryFile) else { return nil }
+            return entry.kind == .videoEntry
+                ? .video(bookmarkData: bookmark)
+                : .video(bookmarkData: bookmark, packageEntryName: entryFile)
         case .web:
+            let looseEntryExists = WPEPathSafety.resourceURL(root: folderURL, relativePath: entryFile)
+                .map { fileManager.fileExists(atPath: $0.path) } ?? false
+            let pkgURL = folderURL.appendingPathComponent(
+                WallpaperEngineProject.packageFileName(entryFile: entryFile, in: folderURL, fileManager: fileManager)
+            )
             guard looseEntryExists || (fileManager.fileExists(atPath: pkgURL.path)
                 && Self.packageContainsEntry(pkgURL, relativePath: entryFile)),
                 let bookmark = createdBookmark(.webFolder, of: folderURL, origin: origin, entryFile: entryFile) else { return nil }
@@ -149,7 +168,7 @@ struct WPECachedContentResolver {
         }
     }
 
-    private static func packageContainsEntry(_ pkgURL: URL, relativePath: String) -> Bool {
+    private nonisolated static func packageContainsEntry(_ pkgURL: URL, relativePath: String) -> Bool {
         guard let provider = try? WPEPackageSceneAssetProvider(packageURL: pkgURL) else { return false }
         return provider.exists(atRelativePath: relativePath)
     }

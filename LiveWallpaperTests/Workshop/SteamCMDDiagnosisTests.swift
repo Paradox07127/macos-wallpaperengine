@@ -18,6 +18,22 @@ struct SteamCMDDiagnosisRemedyTests {
         #expect(advice?.contains(String(localized: "Set up SteamCMD", bundle: .appLanguage)) == true)
         #expect(advice?.contains("xattr") == false)
     }
+
+    @Test("The Terminal command quotes a path with a space")
+    func terminalCommandQuotesPath() {
+        let path = "/Users/p/Library/Application Support/Loomscreen/SteamCMD/MacOS/steamcmd"
+        let advice = SteamCMDDiagnosis(
+            source: .homebrew,
+            canonicalPath: path,
+            resolutionFailure: nil,
+            sha256: nil,
+            signature: SteamCMDSignatureVerdict(
+                isValid: true, teamIdentifier: SteamCMDBootstrapPackage.expectedTeamIdentifier, isHardenedRuntime: true
+            ),
+            isQuarantined: true, launch: nil, unavailableReason: nil
+        ).remedy
+        #expect(advice?.contains("com.apple.quarantine '\(path)'") == true, "the suggested command splits the path at the space")
+    }
 }
 
 @Suite("SteamCMD diagnosis resolution plan")

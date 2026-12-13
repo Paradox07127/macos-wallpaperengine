@@ -55,6 +55,16 @@ struct WallpaperCoverStoreTests {
         #expect(full.size.width >= 400 && full.size.height >= 600)
     }
 
+    @Test("A wide cover decodes tall enough to fill a square tile")
+    func wideCoverFillsSquareTile() async throws {
+        let (writer, root) = try Self.makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let name = try #require(writer.store(Self.solidImage(.green, size: NSSize(width: 400, height: 100)), for: UUID()))
+        let reader = WallpaperCoverStore(directory: ConfigurationDirectory(root: root))
+        let tile = try #require(await reader.cover(named: name, filling: CGSize(width: 20, height: 20)))
+        #expect(tile.width == 80 && tile.height == 20, "the short side came back shorter than the tile it has to fill")
+    }
+
     @Test func concurrentColdReadsPreserveImages() async throws {
         let (writer, root) = try Self.makeStore()
         defer { try? FileManager.default.removeItem(at: root) }

@@ -35,8 +35,7 @@ final class WorkshopItemDetailsLoader {
         } catch {
             return Outcome(items: [], failedIDs: [], transientFailure: true)
         }
-        let status = response.http.statusCode
-        if status == 429 || (500 ... 599).contains(status) {
+        guard response.http.statusCode == 200 else {
             return Outcome(items: [], failedIDs: [], transientFailure: true)
         }
         let results = SteamWorkshopMetadataService.results(from: response, requestedIDs: unique)
@@ -47,7 +46,8 @@ final class WorkshopItemDetailsLoader {
             switch results[id] {
             case let .success(entry)?:
                 items.append(WorkshopPublicSearchSource.queryItem(from: entry))
-            case .failure(.unknown)?:
+            // An unparseable batch fails every id alike, which says nothing about any one of them.
+            case .failure(.unknown)?, .failure(.responseParseFailure)?:
                 unknownFailures += 1
                 failed.append(id)
             default:

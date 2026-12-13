@@ -178,6 +178,44 @@ struct ConfigurationPorterTests {
         await TestScratch.discard(root, flushing: manager)
     }
 
+    @Test("An export leaves out and reports unreadable library and Workshop bookmark archives")
+    func exportReportsUnreadableBookmarkStores() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.ExportUnreadableStores")
+        defer { scratch.discard() }
+        let root = try makeTempDirectory()
+        let manager = SettingsManager(directory: ConfigurationDirectory(root: root), defaults: scratch.defaults)
+        scratch.defaults.set(Data("{ not json".utf8), forKey: LibraryBookmarkStore.preferencesKey)
+        scratch.defaults.set(Data("{ not json".utf8), forKey: WorkshopBookmarkStore.preferencesKey)
+        let library = LibraryBookmarkStore(defaults: scratch.defaults)
+        let workshop = WorkshopBookmarkStore(defaults: scratch.defaults)
+
+        let bundle = ConfigurationPorter.currentBundle(from: manager, libraryBookmarks: library, workshopBookmarks: workshop)
+        let document = try ConfigurationDocument.snapshot(from: manager, libraryBookmarks: library, workshopBookmarks: workshop)
+
+        #expect(bundle.libraryBookmarks == nil, "an empty list would tell a restore this machine marked nothing")
+        #expect(bundle.workshopBookmarks == nil)
+        #expect(document.unreadableSections == [.libraryBookmarks, .workshopBookmarks], "the user is not told the export left out the bookmarks")
+        await TestScratch.discard(root, flushing: manager)
+    }
+
+    @Test("An export takes its bookmarks from the stores it is given")
+    func exportReadsGivenBookmarkStores() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.ExportGivenStores")
+        defer { scratch.discard() }
+        let root = try makeTempDirectory()
+        let manager = SettingsManager(directory: ConfigurationDirectory(root: root), defaults: scratch.defaults)
+        let library = LibraryBookmarkStore(defaults: scratch.defaults)
+        library.add("workshop:42")
+        let workshop = WorkshopBookmarkStore(defaults: scratch.defaults)
+        workshop.add(WorkshopBookmark(id: 42, rawTitle: "Given", previewImageURL: nil, tags: []))
+
+        let bundle = ConfigurationPorter.currentBundle(from: manager, libraryBookmarks: library, workshopBookmarks: workshop)
+
+        #expect(bundle.libraryBookmarks == ["workshop:42"])
+        #expect(bundle.workshopBookmarks?.map(\.id) == [42])
+        await TestScratch.discard(root, flushing: manager)
+    }
+
     @Test("apply merges backup schemes into the current archive instead of replacing it")
     func applyMergesSchemesIntoArchive() {
         let manager = SettingsManager.shared

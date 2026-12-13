@@ -5,7 +5,7 @@ import LiveWallpaperCore
 import Testing
 
 @MainActor
-@Suite("Cover sweep against the bookmark and scheme archives", .serialized)
+@Suite("Cover sweep against the archives that name covers", .serialized)
 struct CoverSweepArchiveTests {
     private func coverSurvivesOpeningLibrary(root: URL, corrupting files: [ConfigurationDirectory.File]) async throws -> Bool {
         let directory = ConfigurationDirectory(root: root)
@@ -60,8 +60,34 @@ struct CoverSweepArchiveTests {
         #expect(try await coverSurvivesOpeningLibrary(root: scratchRoot(), corrupting: [.screenSchemes]), "the sweep deleted a cover while the scheme archive could not be read")
     }
 
+    @Test("Unreadable global settings and backup leave every cover in place")
+    func unreadableGlobalSettingsKeepCovers() async throws {
+        #expect(try await coverSurvivesOpeningLibrary(root: scratchRoot(), corrupting: [.globalSettings]), "the sweep deleted a cover while the Workshop import history could not be read")
+    }
+
     @Test("With no archive on disk the sweep still deletes a cover nothing names")
     func missingArchivesStillSweep() async throws {
         #expect(try await !coverSurvivesOpeningLibrary(root: scratchRoot(), corrupting: []), "a cover nothing names outlived the sweep on a first launch")
+    }
+
+    @Test("A cover the bookmark archive names survives a keep-set that misses it")
+    func archivedCoverSurvivesStaleKeepSet() throws {
+        let root = try scratchRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = ConfigurationDirectory(root: root)
+        let store = WallpaperCoverStore(directory: directory)
+        let image = NSImage(size: NSSize(width: 8, height: 6))
+        image.lockFocus()
+        NSColor.red.setFill()
+        NSRect(x: 0, y: 0, width: 8, height: 6).fill()
+        image.unlockFocus()
+        let cover = try #require(store.store(image, for: UUID()))
+        let bookmark = WallpaperBookmark(label: "Named", content: .video(bookmarkData: Data([1])), coverFileName: cover)
+        try AtomicFileStore<[WallpaperBookmark]>(fileURL: directory.url(for: .wallpaperBookmarks)).write([bookmark])
+
+        store.removeOrphans(keeping: [])
+
+        let coverURL = root.appendingPathComponent("Covers", isDirectory: true).appendingPathComponent(cover)
+        #expect(FileManager.default.fileExists(atPath: coverURL.path), "the sweep deleted a cover the bookmark archive on disk still names")
     }
 }

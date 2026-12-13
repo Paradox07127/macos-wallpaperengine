@@ -34,10 +34,7 @@ enum WPEPackageIndexLoader {
                                 limits: limits,
                                 shouldCancel: { cancelled.withLock { $0 } }
                             )
-                            guard !cancelled.withLock({ $0 }) else {
-                                try? handle.close()
-                                throw CancellationError()
-                            }
+                            guard !cancelled.withLock({ $0 }) else { throw CancellationError() }
                             continuation.resume(returning: PreparedPackage(package: package, handle: handle))
                         } catch {
                             try? handle.close()

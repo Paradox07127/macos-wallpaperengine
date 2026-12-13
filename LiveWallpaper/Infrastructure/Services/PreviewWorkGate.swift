@@ -112,9 +112,11 @@ actor PreviewWorkGate {
     }
 }
 
+typealias PreviewRequestPool<Value: Sendable> = KeyedPreviewRequestPool<String, Value>
+
 /// A key owns one producer; cancelling one waiter must not cancel another card's result.
 @MainActor
-final class PreviewRequestPool<Value: Sendable> {
+final class KeyedPreviewRequestPool<Key: Hashable & Sendable, Value: Sendable> {
     private struct Request {
         let id: UUID
         let task: Task<Void, Never>
@@ -122,7 +124,7 @@ final class PreviewRequestPool<Value: Sendable> {
     }
 
     private let gate: PreviewWorkGate
-    private var requests: [String: Request] = [:]
+    private var requests: [Key: Request] = [:]
 
     init(gate: PreviewWorkGate) {
         self.gate = gate
@@ -137,7 +139,7 @@ final class PreviewRequestPool<Value: Sendable> {
     }
 
     func value(
-        for key: String,
+        for key: Key,
         operation: @escaping @MainActor @Sendable () async -> Value?
     ) async -> Value? {
         let waiterID = UUID()
@@ -164,7 +166,7 @@ final class PreviewRequestPool<Value: Sendable> {
         return Task.isCancelled ? nil : result
     }
 
-    func invalidate(_ key: String) {
+    func invalidate(_ key: Key) {
         guard let request = requests.removeValue(forKey: key) else { return }
         request.task.cancel()
         for waiter in request.waiters.values {
@@ -178,7 +180,7 @@ final class PreviewRequestPool<Value: Sendable> {
         }
     }
 
-    private func cancel(key: String, waiterID: UUID) {
+    private func cancel(key: Key, waiterID: UUID) {
         guard let waiter = requests[key]?.waiters.removeValue(forKey: waiterID) else { return }
         waiter.resume(returning: nil)
         if requests[key]?.waiters.isEmpty == true {
@@ -186,7 +188,7 @@ final class PreviewRequestPool<Value: Sendable> {
         }
     }
 
-    private func complete(key: String, id: UUID, value: Value?) {
+    private func complete(key: Key, id: UUID, value: Value?) {
         guard requests[key]?.id == id, let request = requests.removeValue(forKey: key) else { return }
         for waiter in request.waiters.values {
             waiter.resume(returning: value)

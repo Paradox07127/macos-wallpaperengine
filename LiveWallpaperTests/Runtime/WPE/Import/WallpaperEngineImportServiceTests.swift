@@ -56,6 +56,21 @@ struct WallpaperEngineImportServiceTests {
         #expect(origin.entryFile == "video.mp4")
     }
 
+    @Test("Cancelling a packaged import surfaces cancellation, not an invalid package", arguments: [WPEType.video, .web])
+    func cancelledPackagedImportThrowsCancellation(type: WPEType) async throws {
+        let entryFile = type == .video ? "video.mp4" : "index.html"
+        let fixture = try makeFixture(type: type, entryFile: entryFile, pkgEntries: [PackageEntrySpec(entryFile, [0x01])])
+        defer { fixture.cleanup() }
+
+        // Inherits the main actor, so it cannot start before the cancel below.
+        let task = Task { try await fixture.service.importProject(folder: fixture.folderURL) }
+        task.cancel()
+
+        await #expect(throws: CancellationError.self, "a cancelled import was reported as a package missing its entry") {
+            _ = try await task.value
+        }
+    }
+
     @Test("Packaged scene imports with packageSource storage")
     func packagedSceneImportsInPlaceWithoutExtraction() async throws {
         let pngBytes = try makeFixturePNG(width: 4, height: 4)
@@ -306,6 +321,27 @@ struct WallpaperEngineImportServiceTests {
         #expect(previews.1 == .video(bookmarkData: Data(made.urls[2].path.utf8)))
         try fileManager.removeItem(at: made.urls[0])
         #expect(await WPECachedContentResolver.previewVideo(for: first) == nil)
+    }
+
+    @Test("A preview request cancelled while it resolves gets no content")
+    func cancelledPreviewVideoGetsNothing() async throws {
+        let fileManager = FileManager.default
+        let folder = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: folder) }
+        try Data([0x00]).write(to: folder.appendingPathComponent("video.mp4"))
+        let origin = try WPEOrigin(
+            workshopID: "cancelled-preview", title: "Cancelled", originalType: .video,
+            sourceFolderBookmark: folder.bookmarkData(),
+            cacheRelativePath: nil, previewFileName: nil, entryFile: "video.mp4", resourceLocation: .sourceFolder
+        )
+
+        let request = Task { await WPECachedContentResolver.previewVideo(for: origin) }
+        // Lets the request start and suspend on its lookup before it is cancelled.
+        await Task.yield()
+        request.cancel()
+
+        #expect(await request.value == nil, "a request cancelled mid-lookup still received content")
     }
 
     private func makeFixture(
