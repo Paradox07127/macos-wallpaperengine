@@ -23,6 +23,40 @@ struct WorkshopMetadataBatchTests {
         #expect(recorder.bodies == ["itemcount=3&publishedfileids%5B0%5D=111&publishedfileids%5B1%5D=222&publishedfileids%5B2%5D=333"])
     }
 
+    @Test("A transient network failure is retried and the batch then succeeds")
+    @MainActor
+    func transientFailureIsRetried() async throws {
+        let recorder = BatchRequestRecorder { ordinal, body in
+            ordinal == 1
+                ? .error(URLError(.timedOut))
+                : .http(status: 200, headers: [:], body: Self.successPayload(forRequestBody: body))
+        }
+        defer { recorder.releaseAll() }
+        let service = Self.metadataService(recorder)
+
+        let results = await service.fetch(publishedFileIDs: [111])
+        #expect(recorder.bodies.count == 2)
+        let metadata = try #require(results[111]).get()
+        #expect(metadata.publishedFileID == 111)
+    }
+
+    @Test("A rate-limited batch waits out the host cooldown before giving up and still reports rateLimited")
+    @MainActor
+    func rateLimitGoesThroughRetryPolicy() async {
+        let recorder = BatchRequestRecorder { _, _ in
+            .http(status: 429, headers: [:], body: Data())
+        }
+        defer { recorder.releaseAll() }
+        let clock = RetryVirtualClock()
+        let service = Self.metadataService(recorder, retryPolicy: clock.makePolicy())
+
+        let results = await service.fetch(publishedFileIDs: [111, 222])
+        #expect(recorder.bodies.count == WorkshopRetryPolicy.maxAttempts)
+        #expect(clock.sleeps == [WorkshopRetryPolicy.assumedCooldown, WorkshopRetryPolicy.assumedCooldown])
+        #expect(results[111] == .failure(.rateLimited(retryAfter: nil)))
+        #expect(results[222] == .failure(.rateLimited(retryAfter: nil)))
+    }
+
     @Test("Invalid pasted URLs cannot carry credentials into diagnostic JSON")
     @MainActor
     func invalidInputDiagnosticsRedactURLSecrets() throws {
@@ -184,11 +218,14 @@ struct WorkshopMetadataBatchTests {
     }
 
     @MainActor
-    private static func metadataService(_ recorder: BatchRequestRecorder) -> SteamWorkshopMetadataService {
+    private static func metadataService(
+        _ recorder: BatchRequestRecorder,
+        retryPolicy: WorkshopRetryPolicy = RetryVirtualClock().makePolicy()
+    ) -> SteamWorkshopMetadataService {
         BatchMetadataStubProtocol.recorder = recorder
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [BatchMetadataStubProtocol.self]
-        return SteamWorkshopMetadataService(session: URLSession(configuration: configuration))
+        return SteamWorkshopMetadataService(session: URLSession(configuration: configuration), retryPolicy: retryPolicy)
     }
 
     @MainActor

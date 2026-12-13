@@ -35,6 +35,7 @@ struct BrowseFilterRibbon: View {
         LibraryToolbarRow {
             FiltersToggle(isExpanded: $isFilterPanelExpanded, activeCount: viewModel.activeFilterCount)
                 .disabled(controlsDisabled)
+                .atlasRole("WorkshopFiltersToggle")
             // Likes are local: this stays live while the Steam-backed controls are disabled.
             WorkshopLikedToggle(isOn: $showsLikes)
         } search: {
@@ -84,6 +85,7 @@ struct BrowseFilterRibbon: View {
         .disabled(controlsDisabled)
         .help(Text("Sort criteria"))
         .accessibilityLabel(Text("Sort Order"))
+        .atlasRole("WorkshopSortMenu")
     }
 
     // MARK: - Expanding filter panel

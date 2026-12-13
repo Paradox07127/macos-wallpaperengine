@@ -237,7 +237,10 @@ private final class SyncFixture {
         let listing = SubscriptionListing()
         self.listing = listing
         sync = WorkshopSubscriptionSync(
-            metadataService: SteamWorkshopMetadataService(session: URLSession(configuration: offline)),
+            metadataService: SteamWorkshopMetadataService(
+                session: URLSession(configuration: offline),
+                retryPolicy: RetryVirtualClock().makePolicy()
+            ),
             downloads: downloads,
             queue: WorkshopDownloadQueue(downloads: downloads),
             listSubscriptions: { _ in

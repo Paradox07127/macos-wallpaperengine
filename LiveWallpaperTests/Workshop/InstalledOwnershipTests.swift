@@ -306,8 +306,9 @@ struct InstalledOwnershipCharacterizationTests {
                 expected[id] = Double(updated)
             }
         }
-        #expect(requests.batches.map(\.count) == [50, 50, 20])
-        #expect(Array(requests.batches.joined()) == ids)
+        #expect(requests.batches == [Array(ids[..<50])]
+            + Array(repeating: Array(ids[50 ..< 100]), count: WorkshopRetryPolicy.maxAttempts)
+            + [Array(ids[100...])])
         #expect(store.remoteEpochs == expected)
         #expect(store.remoteSaveCount == 1)
         #expect(store.lastCheckSaveCount == 1)
@@ -653,7 +654,10 @@ struct InstalledOwnershipCharacterizationTests {
         WorkshopMetadataURLProtocolStub.plan = plan
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [WorkshopMetadataURLProtocolStub.self]
-        return SteamWorkshopMetadataService(session: URLSession(configuration: configuration))
+        return SteamWorkshopMetadataService(
+            session: URLSession(configuration: configuration),
+            retryPolicy: RetryVirtualClock().makePolicy()
+        )
     }
 
         private static func metadataPayload(id: String, updated: Int, consumerAppIDLiteral: String? = "431960") -> Data {
@@ -697,7 +701,7 @@ private final class WorkshopInstalledLibraryStoreProbe {
         now: Date = Date(timeIntervalSince1970: 1000),
         lastUpdateCheckEpoch: Double? = nil,
         makeMetadataService: @escaping @MainActor () -> SteamWorkshopMetadataService = {
-            SteamWorkshopMetadataService()
+            SteamWorkshopMetadataService(retryPolicy: RetryVirtualClock().makePolicy())
         }
     ) {
         self.entries = entries
@@ -721,7 +725,7 @@ private final class WorkshopInstalledLibraryStoreProbe {
                 self?.lastCheckSaveCount += 1
             },
             makeMetadataService: { [weak self] in
-                self?.makeMetadataService() ?? SteamWorkshopMetadataService()
+                self?.makeMetadataService() ?? SteamWorkshopMetadataService(retryPolicy: RetryVirtualClock().makePolicy())
             },
             now: { [weak self] in self?.now ?? .distantPast }
         )

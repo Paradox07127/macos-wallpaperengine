@@ -63,6 +63,7 @@ final class SteamWorkshopMetadataService {
 
     private let session: URLSession
     private let now: @Sendable () -> Date
+    private let retryPolicy: WorkshopRetryPolicy
 
     static let endpoint = URL(string: "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/")!
         /// Payloads are a few KB per item and callers batch ≤50 ids. Bounds a
@@ -70,17 +71,26 @@ final class SteamWorkshopMetadataService {
         static let maxResponseBytes = 8 * 1024 * 1024
 
     init(session: URLSession = SteamWorkshopMetadataService.defaultSession(),
-         now: @escaping @Sendable () -> Date = Date.init) {
+         now: @escaping @Sendable () -> Date = Date.init,
+         retryPolicy: WorkshopRetryPolicy = .shared) {
         self.session = session
         self.now = now
+        self.retryPolicy = retryPolicy
     }
 
     func fetch(publishedFileIDs ids: [UInt64]) async -> [UInt64: Result<SteamWorkshopMetadata, SteamWorkshopMetadataError>] {
         guard !ids.isEmpty else { return [:] }
         do {
-            return try await Self.results(from: post(publishedFileIDs: ids), requestedIDs: ids)
+            let response = try await retryPolicy.run(host: Self.endpoint.host() ?? "") {
+                try await self.post(publishedFileIDs: ids)
+            }
+            return Self.results(from: response, requestedIDs: ids)
         } catch let urlError as URLError {
             return Self.uniformFailure(.transport(WorkshopQueryError(urlError)), ids: ids)
+        } catch let WorkshopQueryError.rateLimited(retryAfter) {
+            return Self.uniformFailure(.rateLimited(retryAfter: retryAfter), ids: ids)
+        } catch is CancellationError {
+            return Self.uniformFailure(.transport(.cancelled), ids: ids)
         } catch let error as SteamWorkshopMetadataError {
             return Self.uniformFailure(error, ids: ids)
         } catch {
