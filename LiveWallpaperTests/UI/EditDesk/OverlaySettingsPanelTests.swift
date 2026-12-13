@@ -83,6 +83,7 @@ struct OverlaySettingsPanelTests {
     final class PanelProbe {
         var mode = WallpaperOptionsPanelMode.small
         var reports: [(token: UUID, width: CGFloat)] = []
+        var heights: [CGFloat] = []
     }
 
     private struct ProbeContent: View {
@@ -138,5 +139,36 @@ struct OverlaySettingsPanelTests {
         try await settle { probe.reports.last?.width == large }
         try #require(probe.reports.last?.width == large, "the large panel never laid out")
         #expect(Set(probe.reports.map(\.token)).count == 1, "switching to the large panel rebuilt its content")
+    }
+
+    @Test("The large panel is only as tall as its content when that fits", .timeLimit(.minutes(1)))
+    @MainActor
+    func largePanelHugsShortContent() async throws {
+        let probe = PanelProbe()
+        let hosting = NSHostingView(rootView: WallpaperOptionsPanel(mode: .constant(.large), bottomLimit: nil) { width in
+            Color.clear
+                .frame(width: width)
+                .frame(minHeight: 80, idealHeight: 80, maxHeight: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { probe.heights.append($0) }
+        })
+        hosting.sizingOptions = []
+        let window = ParkedTestWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 1200, height: 700), styleMask: [.titled, .closable],
+            backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        window.parkOffScreen()
+        defer {
+            window.orderOut(nil)
+            window.contentView = nil
+            window.close()
+        }
+        let deadline = Date().addingTimeInterval(2)
+        while Date() < deadline, probe.heights.last != 80 {
+            hosting.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(probe.heights.last == 80, "the large panel stretched its content to \(probe.heights.last ?? 0)pt")
     }
 }

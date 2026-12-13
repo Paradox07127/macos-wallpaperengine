@@ -370,11 +370,15 @@ struct DetailInspectorPanel: View {
         HStack {
             Spacer()
             Button(action: onResetDisplaySettings) {
-                Label("Reset Current Display", systemImage: "arrow.counterclockwise.circle")
+                Label {
+                    Text("Reset Current Display")
+                } icon: {
+                    Image(systemName: "arrow.counterclockwise.circle")
+                        .foregroundStyle(DesignTokens.Colors.Status.danger)
+                }
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
-            .tint(DesignTokens.Colors.Status.danger)
             .help(Text("Resets playback, effects, web options, and scheduling. Keeps the wallpaper, playlist, and bookmarks."))
             Spacer()
         }

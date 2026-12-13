@@ -21,6 +21,7 @@ struct PreviewControlLabel: View {
             Image(systemName: systemImage)
                 .font(DesignTokens.Glyph.previewControl)
                 .frame(height: 18)
+                .foregroundStyle(tint ?? captionColor)
             if !compact {
                 Text(title)
                     .font(DesignTokens.Typography.caption)
@@ -28,18 +29,13 @@ struct PreviewControlLabel: View {
                     .truncationMode(.tail)
             }
         }
-        .foregroundStyle(resolvedTint)
+        .foregroundStyle(captionColor)
         .frame(width: compact ? 32 : Self.width, height: 32)
         .contentShape(Rectangle())
         .atlasRole("PreviewControl", label: systemImage)
     }
 
-    private var resolvedTint: AnyShapeStyle {
-        if let tint {
-            return AnyShapeStyle(tint)
-        }
-        return AnyShapeStyle(
-            DesignTokens.Colors.overlayForeground.opacity(isActive ? 1 : DesignTokens.Opacity.restingSegment)
-        )
+    private var captionColor: Color {
+        DesignTokens.Colors.overlayForeground.opacity(isActive ? 1 : DesignTokens.Opacity.restingSegment)
     }
 }

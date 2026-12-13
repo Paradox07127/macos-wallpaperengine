@@ -113,7 +113,7 @@ struct WallpaperOptionsPanel<Content: View>: View {
 
     private func panel(available: CGSize, move: some Gesture) -> some View {
         let width = mode.width(available: available.width)
-        return ContentHeightCap(maxHeight: available.height, fillsHeight: mode == .large) {
+        return ContentHeightCap(maxHeight: available.height) {
             VStack(spacing: 0) {
                 header
                     .contentShape(Rectangle())
@@ -169,11 +169,10 @@ private extension View {
 
 private struct ContentHeightCap: Layout {
     let maxHeight: CGFloat
-    let fillsHeight: Bool
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let ideal = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
-        return CGSize(width: ideal.width, height: fillsHeight ? maxHeight : min(ideal.height, maxHeight))
+        return CGSize(width: ideal.width, height: min(ideal.height, maxHeight))
     }
 
     func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
