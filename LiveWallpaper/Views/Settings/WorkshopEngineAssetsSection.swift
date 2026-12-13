@@ -149,6 +149,7 @@ struct WorkshopEngineAssetsSection: View {
             if engineInstaller.updateAvailable {
                 Button("Update") { controller.downloadEngineAssets() }
                     .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
                     .fixedSize()
             } else {
                 Button("Check for updates") { controller.checkEngineAssetsUpdate() }

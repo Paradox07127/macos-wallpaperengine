@@ -149,6 +149,7 @@ extension GeneralSettingsView {
 private struct CopyDiagnosticSummaryButton: View {
     let copy: () -> Void
     @State private var didCopy = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
@@ -164,7 +165,7 @@ private struct CopyDiagnosticSummaryButton: View {
         }
         .fixedSize()
         .accessibilityLabel(Text("Copy diagnostic summary"))
-        .animation(.snappy, value: didCopy)
+        .animation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.stateChange), value: didCopy)
         .task(id: didCopy) {
             guard didCopy else { return }
             try? await Task.sleep(for: .seconds(2))

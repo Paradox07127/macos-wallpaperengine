@@ -157,6 +157,7 @@ struct SecurityInspector: View {
                 pendingTrustOrigin = origin
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.small)
             .fixedSize()
             .htmlOriginTrustDialog(pending: $pendingTrustOrigin, source: source)
         }

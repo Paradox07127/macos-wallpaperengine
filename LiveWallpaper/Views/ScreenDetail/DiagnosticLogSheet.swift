@@ -66,6 +66,7 @@ struct DiagnosticLogSheet: View {
     @State private var copied: CopyTarget?
     @State private var isCopyingBatch = false
     @State private var rendered: AttributedString?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -112,7 +113,7 @@ struct DiagnosticLogSheet: View {
                 copy(log, as: .scene)
             } label: {
                 Label(copied == .scene ? "Copied" : "Copy", systemImage: copied == .scene ? "checkmark" : "doc.on.doc")
-                    .animation(.snappy, value: copied)
+                    .animation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.stateChange), value: copied)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)

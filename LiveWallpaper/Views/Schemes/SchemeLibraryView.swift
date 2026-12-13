@@ -177,7 +177,7 @@ struct SchemeLibraryView: View {
 
     private var emptyState: some View {
         LibraryGuideCard(
-            icon: "square.stack.3d.up",
+            icon: "square.stack",
             tint: DesignTokens.Colors.LibraryTint.schemes,
             title: "No schemes yet",
             message: "Use Save as Scheme in display details to capture a display's wallpaper, overlays, and settings together. Applying one replaces all of them."

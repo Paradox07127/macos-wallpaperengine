@@ -26,7 +26,7 @@ struct WorkshopProbeRow: View {
         }
         .padding(.vertical, DesignTokens.Spacing.xxs)
         .animation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure, value: isExpanded)
-        .animation(.easeInOut(duration: 0.18), value: report.status)
+        .animation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.stateChange), value: report.status)
         // Include initial status because a probe can finish before the view appears.
         .onChange(of: report.status, initial: true) { _, status in
             guard !didAutoExpand, isFailure(status) else { return }

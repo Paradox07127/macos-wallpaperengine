@@ -27,7 +27,7 @@ struct EmptyDisplaySetup<Accessory: View>: View {
                             GlassIconButton("chevron.left") { showsWebSetup = false }
                                 .help(Text("Set up this display"))
                                 .accessibilityLabel(Text("Set up this display"))
-                                .padding(16)
+                                .padding(DesignTokens.Spacing.lg)
                         }
                 } else {
                     introduction
@@ -53,8 +53,8 @@ struct EmptyDisplaySetup<Accessory: View>: View {
             Text("Choose a wallpaper for this display, or drop a file here.")
         } actions: {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { setupButtons }
-                VStack(spacing: 8) { setupButtons }
+                HStack(spacing: DesignTokens.Spacing.md) { setupButtons }
+                VStack(spacing: DesignTokens.Spacing.sm) { setupButtons }
             }
         }
         .frame(width: introductionWidth)

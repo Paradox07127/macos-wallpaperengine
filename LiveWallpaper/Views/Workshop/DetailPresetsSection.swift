@@ -238,22 +238,9 @@ struct DetailPresetsSection: View {
     }
 
     private var searchField: some View {
-        HStack(spacing: DesignTokens.Spacing.xs) {
-            Image(systemName: "magnifyingglass")
-                .font(DesignTokens.Typography.caption)
-                .foregroundStyle(.secondary)
-            // Local filtering only: the whole candidate set arrived in one request, and
-            // re-querying per keystroke would burn the shared Steam rate limit.
-            TextField("Filter presets", text: $searchText)
-                .textFieldStyle(.plain)
-                .font(DesignTokens.Typography.caption)
-        }
-        .padding(.horizontal, DesignTokens.Spacing.sm)
-        .padding(.vertical, DesignTokens.Spacing.xs)
-        .background(
-            RoundedRectangle(cornerRadius: DesignTokens.Corner.sm, style: .continuous)
-                .fill(DesignTokens.Colors.surfaceRaised.opacity(0.72))
-        )
+        // Local filtering only: the whole candidate set arrived in one request, and
+        // re-querying per keystroke would burn the shared Steam rate limit.
+        LibrarySearchField(text: $searchText, prompt: "Filter presets")
     }
 
     private func filtered(_ presets: [WorkshopQueryItem]) -> [WorkshopQueryItem] {

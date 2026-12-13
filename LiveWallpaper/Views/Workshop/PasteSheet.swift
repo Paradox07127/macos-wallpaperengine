@@ -204,6 +204,7 @@ struct PasteSheet: View {
                         .font(DesignTokens.Typography.bodyEmphasized)
                 }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.small)
                 .keyboardShortcut(.return, modifiers: [.command])
                 .disabled(model.rawInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
