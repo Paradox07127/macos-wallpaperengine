@@ -105,7 +105,6 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
         ZStack(alignment: .top) {
             VStack(spacing: 0) {
                 DetailTopBar(tags: tags, section: $section, actions: actions,
-                             inspectorVisible: $inspectorVisible,
                              hasWallpaper: !isEmpty, screen: screen,
                              attemptShown: section == .wallpaper && preview.showsAttempt,
                              segments: segments, segmentsAreSource: !automationEntered)

@@ -2,12 +2,11 @@ import CoreGraphics
 import LiveWallpaperCore
 import SwiftUI
 
-/// Identical slots on both pages; labels remain in tooltips and accessibility.
+/// Identical slots on both pages; icon labels remain in tooltips and accessibility.
 struct DetailTopBar: View {
     let tags: [DetailDisplayTag]
     @Binding var section: DetailSection
     let actions: DetailActions
-    @Binding var inspectorVisible: Bool
     var hasWallpaper = true
     /// The shown display, which Save as Scheme captures; nil leaves the popover empty.
     var screen: Screen?
@@ -22,25 +21,33 @@ struct DetailTopBar: View {
     @State private var schemeStore = SchemeStore.shared
 
     var body: some View {
+        // Both sides take equal shares of the free width, which keeps the section control centred in the bar.
         HStack(spacing: 12) {
-            Color.clear.frame(width: 68)
-            GlassToolbarGroup {
-                icon("chevron.left", actions.backLabel, action: actions.back)
+            HStack(spacing: 12) {
+                Color.clear.frame(width: 68)
+                GlassToolbarGroup {
+                    icon("chevron.left", actions.backLabel, action: actions.back)
+                }
+                displayPicker
+                Spacer(minLength: 8).background(WindowDragRegion())
             }
-            displayPicker
-            Spacer(minLength: 8).background(WindowDragRegion())
-            AdaptiveGlassContainer(spacing: GlassToolbarMetrics.containerSpacing) {
-                HStack(spacing: GlassToolbarMetrics.groupSpacing) {
-                    sectionPicker.pageGuideTarget(.detailLayers)
-                    GlassToolbarGroup { displayActions }.pageGuideTarget(.detailActions)
-                    GlassToolbarGroup { sharedActions }.pageGuideTarget(.detailShared)
-                    GlassToolbarGroup {
-                        PageGuideButton(context: section == .overlay ? .overlays : .configuration, grouped: true)
-                        icon("sidebar.right", "Settings") { inspectorVisible.toggle() }
-                            .disabled(section == .wallpaper && !hasWallpaper)
+            .frame(maxWidth: .infinity)
+            sectionPicker.pageGuideTarget(.detailLayers)
+            HStack(spacing: 12) {
+                Spacer(minLength: 8).background(WindowDragRegion())
+                AdaptiveGlassContainer(spacing: GlassToolbarMetrics.containerSpacing) {
+                    HStack(spacing: GlassToolbarMetrics.groupSpacing) {
+                        if section != .overlay {
+                            GlassToolbarGroup { changeButton }.pageGuideTarget(.detailActions)
+                        }
+                        GlassToolbarGroup { sharedActions }.pageGuideTarget(.detailShared)
+                        GlassToolbarGroup {
+                            PageGuideButton(context: section == .overlay ? .overlays : .configuration, grouped: true)
+                        }
                     }
                 }
             }
+            .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 16)
         .frame(height: DetailGeometry.topBarHeight)
@@ -51,25 +58,12 @@ struct DetailTopBar: View {
         }
     }
 
-    /// First capsule: what this display shows — change, clear; snapping in the overlay section.
-    @ViewBuilder
-    private var displayActions: some View {
-        if section != .overlay {
-            NativeMenuButton(toolbarItem: true) { changeMenu } label: {
-                menuIcon("rectangle.2.swap")
-            }
-            .help(Text("Change Wallpaper"))
-            .accessibilityLabel(Text("Change Wallpaper"))
-            GlassToolbarItem("trash", role: .destructive, action: actions.clearWallpaper)
-                .help(Text("Clear Wallpaper"))
-                .accessibilityLabel(Text("Clear Wallpaper"))
-                .disabled(!hasWallpaper || attemptShown)
-        } else {
-            icon(actions.snapEnabled.wrappedValue ? "viewfinder" : "viewfinder.circle", "Alignment Snapping") {
-                actions.snapEnabled.wrappedValue.toggle()
-            }
-            .accessibilityValue(Text(actions.snapEnabled.wrappedValue ? "On" : "Off"))
+    private var changeButton: some View {
+        NativeMenuButton(toolbarItem: true) { changeMenu } label: {
+            menuIcon("rectangle.2.swap")
         }
+        .help(Text("Change Wallpaper"))
+        .accessibilityLabel(Text("Change Wallpaper"))
     }
 
     /// Second capsule: what reaches past this display — playlist and schedule, schemes, the other displays.
@@ -166,15 +160,14 @@ struct DetailTopBar: View {
     }
 
     private var sectionPicker: some View {
-        GlassSegmentedPicker(selection: $section, values: [DetailSection.wallpaper, .overlay], shell: .detail) { item, _ in
+        GlassSegmentedPicker(selection: $section, values: [DetailSection.wallpaper, .overlay], shell: .editDesk) { item, _ in
             let segment: (symbol: String, name: LocalizedStringKey, id: String) = switch item {
             case .wallpaper: ("photo", "Wallpaper", "detail.wallpaper")
             case .overlay: ("square.3.layers.3d", "Overlays", "detail.overlay")
             }
-            Image(systemName: segment.symbol)
-                .imageScale(.large)
-                .help(Text(segment.name))
-                .accessibilityLabel(Text(segment.name))
+            Label(segment.name, systemImage: segment.symbol)
+                .font(DesignTokens.EditDesk.Typography.navItem)
+                .foregroundStyle(DesignTokens.Colors.textPrimary)
                 .accessibilityIdentifier(segment.id)
         }
         .accessibilityElement(children: .contain)

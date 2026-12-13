@@ -390,6 +390,14 @@ struct DisplayDetailHost: View {
             .help(Text("Reload display content"))
             .accessibilityLabel(Text("Reload display"))
             .disabled(screenManager.getConfiguration(for: screen) == nil || previewState(for: screen).showsAttempt)
+            // An attempt's page carries its own Clear in the display section; a second entry would duplicate it.
+            Button { requestClearWallpaper(for: screen) } label: {
+                PreviewControlLabel(systemImage: "trash", title: "Clear", tint: DesignTokens.Colors.Status.danger)
+            }
+            .buttonStyle(.borderless)
+            .help(Text("Clear Wallpaper"))
+            .accessibilityLabel(Text("Clear Wallpaper"))
+            .disabled(previewState(for: screen).showsAttempt)
         }
     }
 
