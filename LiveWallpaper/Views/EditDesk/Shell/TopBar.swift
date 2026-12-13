@@ -19,16 +19,19 @@ struct TopBar<Trailing: View>: View {
     @State private var pillWidth: CGFloat = 0
     @State private var statusWidth: CGFloat = 0
     @State private var pageControlsWidth: CGFloat = 0
+    @State private var guideGroupWidth: CGFloat = 0
 
     private static var trafficLightReserve: CGFloat {
         68
     }
 
     private var budget: TopBarBudget.Layout {
-        TopBarBudget.layout(
+        // The budget reserves a lone guide button; the gear sharing its capsule widens the cluster by the rest.
+        let guideGroupExtra = max(0, guideGroupWidth - DesignTokens.iconButtonDiameter(.large))
+        return TopBarBudget.layout(
             windowWidth: windowWidth, pillWidth: pillWidth,
             capsuleWidth: OnboardingCapsuleFit.width(progress: progress),
-            statusWidth: statusWidth, pageControlsWidth: pageControlsWidth
+            statusWidth: statusWidth, pageControlsWidth: pageControlsWidth + guideGroupExtra
         )
     }
 
@@ -55,7 +58,14 @@ struct TopBar<Trailing: View>: View {
             if budget.showsCapsule {
                 OnboardingCapsule()
             }
-            PageGuideButton(context: .page(page))
+            GlassToolbarGroup {
+                PageGuideButton(context: .page(page), grouped: true)
+                GlassToolbarItem("gearshape") { page = .settings }
+                    .help(Text("Settings"))
+                    .accessibilityLabel(Text("Settings"))
+            }
+            .fixedSize()
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { guideGroupWidth = $0 }
             trailing()
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { pageControlsWidth = $0 }
             // Stay compact, but give long status text only the space beside navigation.

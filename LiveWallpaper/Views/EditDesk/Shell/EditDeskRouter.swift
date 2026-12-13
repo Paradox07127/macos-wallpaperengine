@@ -17,6 +17,8 @@ final class EditDeskRouter {
     }
 
     var page: Page = .home
+    /// Where the settings page's back button returns to.
+    private(set) var pageBeforeSettings: Page = .home
     var detailDisplayID: CGDirectDisplayID?
     var overlayEditorDisplayID: CGDirectDisplayID?
     /// The display the library page is choosing a wallpaper for; nil when none is preselected.
@@ -121,7 +123,14 @@ final class EditDeskRouter {
             libraryTarget = nil
         }
         guard destination != self.page else { return }
+        if destination == .settings, self.page != .settings {
+            pageBeforeSettings = self.page
+        }
         self.page = destination
+    }
+
+    func leaveSettings() {
+        select(pageBeforeSettings)
     }
 
     func openSettings(_ destination: SettingsNavigation, anchor: SettingsSearchAnchor? = nil) {

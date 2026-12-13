@@ -37,44 +37,38 @@ struct SettingsSidebar: View {
 
     var body: some View {
         let searchResults = results
-        VStack(spacing: 0) {
-            SettingsSidebarSearchField(text: $searchText)
-            .padding(.horizontal, DesignTokens.Spacing.md)
-            .padding(.bottom, DesignTokens.Spacing.sm)
-
-            ScrollViewReader { proxy in
-                List(selection: sidebarSelection) {
-                    // Search ranks across the whole window, so its hits stay one flat list;
-                    // grouping them would scatter the best match down the column.
-                    if isSearching {
-                        Section {
-                            if searchResults.isEmpty {
-                                emptySearchRow
-                            } else {
-                                rows(for: searchResults)
-                            }
-                        } header: {
-                            SidebarSectionHeader(title: "Search Results")
+        ScrollViewReader { proxy in
+            List(selection: sidebarSelection) {
+                // Search ranks across the whole window, so its hits stay one flat list;
+                // grouping them would scatter the best match down the column.
+                if isSearching {
+                    Section {
+                        if searchResults.isEmpty {
+                            emptySearchRow
+                        } else {
+                            rows(for: searchResults)
                         }
-                    } else {
-                        ForEach(SettingsNavigationGroup.allCases) { group in
-                            let groupResults = searchResults.filter { $0.item.group == group }
-                            if !groupResults.isEmpty {
-                                Section {
-                                    rows(for: groupResults)
-                                } header: {
-                                    SidebarSectionHeader(title: group.title)
-                                }
+                    } header: {
+                        SidebarSectionHeader(title: "Search Results")
+                    }
+                } else {
+                    ForEach(SettingsNavigationGroup.allCases) { group in
+                        let groupResults = searchResults.filter { $0.item.group == group }
+                        if !groupResults.isEmpty {
+                            Section {
+                                rows(for: groupResults)
+                            } header: {
+                                SidebarSectionHeader(title: group.title)
                             }
                         }
                     }
                 }
-                .listStyle(.sidebar)
-                .scrollContentBackground(.hidden)
-                .onChange(of: selection, initial: true) { previous, destination in
-                    guard let destination, previous != destination || destination != searchResults.first?.destination else { return }
-                    proxy.scrollTo(destination)
-                }
+            }
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+            .onChange(of: selection, initial: true) { previous, destination in
+                guard let destination, previous != destination || destination != searchResults.first?.destination else { return }
+                proxy.scrollTo(destination)
             }
         }
         .navigationSplitViewColumnWidth(
@@ -108,7 +102,7 @@ struct SettingsSidebar: View {
     }
 }
 
-private struct SettingsSidebarSearchField: View {
+struct SettingsSidebarSearchField: View {
     @Binding var text: String
     @State private var refocus = 0
 

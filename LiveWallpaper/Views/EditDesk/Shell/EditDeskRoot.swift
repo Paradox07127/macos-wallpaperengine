@@ -110,7 +110,7 @@ struct EditDeskRoot: View {
                         Color.clear
                         #endif
                     case .settings:
-                        SettingsPageLayout(router: router, workshopAvailable: featureCatalog.isEnabled(.wpeImport))
+                        SettingsPageLayout(router: router)
                             .ignoresSafeArea()
                             .transition(.opacity)
                     }
@@ -326,39 +326,58 @@ struct EditDeskRoot: View {
 
 private struct SettingsPageLayout: View {
     @Bindable var router: EditDeskRouter
-    let workshopAvailable: Bool
+
+    private static let searchFieldWidth: CGFloat = 320
 
     var body: some View {
-        GeometryReader { geometry in
-            VStack(spacing: 0) {
-                TopBar(
-                    page: Binding(get: { router.page }, set: { router.select($0) }),
-                    workshopAvailable: workshopAvailable,
-                    windowWidth: geometry.size.width, status: nil
-                )
+        VStack(spacing: 0) {
+            topBar
                 // Above the columns, whose scroll view reaches up into this strip and would cover it.
                 .zIndex(1)
-                HStack(spacing: 0) {
-                    SettingsSidebar(
-                        selection: $router.settingsSelection,
-                        searchText: $router.settingsSearchText,
-                        pendingSearchAnchor: $router.pendingSettingsSearchAnchor,
-                        searchRequest: $router.settingsSearchRequest
-                    )
-                    .frame(width: SettingsWindowMetrics.sidebarColumnWidth)
-                    .pageGuideTarget(.settingsSidebar)
-                    Divider()
-                    SettingsDetailContent(
-                        selection: $router.settingsSelection,
-                        pendingSearchAnchor: $router.pendingSettingsSearchAnchor
-                    )
-                    .modifier(SettingsSearchContext(
-                        searchText: $router.settingsSearchText,
-                        searchRequest: $router.settingsSearchRequest
-                    ))
+            HStack(spacing: 0) {
+                SettingsSidebar(
+                    selection: $router.settingsSelection,
+                    searchText: $router.settingsSearchText,
+                    pendingSearchAnchor: $router.pendingSettingsSearchAnchor,
+                    searchRequest: $router.settingsSearchRequest
+                )
+                .frame(width: SettingsWindowMetrics.sidebarColumnWidth)
+                .pageGuideTarget(.settingsSidebar)
+                Divider()
+                SettingsDetailContent(
+                    selection: $router.settingsSelection,
+                    pendingSearchAnchor: $router.pendingSettingsSearchAnchor
+                )
+                .modifier(SettingsSearchContext(
+                    searchText: $router.settingsSearchText,
+                    searchRequest: $router.settingsSearchRequest
+                ))
+            }
+        }
+    }
+
+    /// The search field sits under the buttons' row so it stays centred; the row's clear space takes no hits.
+    private var topBar: some View {
+        ZStack {
+            SettingsSidebarSearchField(text: $router.settingsSearchText)
+                .frame(width: Self.searchFieldWidth)
+            HStack(spacing: DesignTokens.EditDesk.Spacing.s12) {
+                // The system's traffic lights.
+                Color.clear.frame(width: 68)
+                GlassToolbarGroup {
+                    GlassToolbarItem("chevron.left") { router.leaveSettings() }
+                        .help(Text("Back"))
+                        .accessibilityLabel(Text("Back"))
+                }
+                Spacer(minLength: 0)
+                GlassToolbarGroup {
+                    PageGuideButton(context: .page(.settings), grouped: true)
                 }
             }
         }
+        .padding(.horizontal, DesignTokens.Spacing.lg)
+        .frame(height: DesignTokens.EditDesk.Spacing.topBar)
+        .background(WindowDragRegion())
     }
 }
 

@@ -10,7 +10,7 @@ struct NavPill: View {
         if systemWallpaperAvailable {
             items.append(.systemWallpaper)
         }
-        return items + (workshopAvailable ? [.workshop] : []) + [.settings]
+        return items + (workshopAvailable ? [.workshop] : [])
     }
 
     var body: some View {

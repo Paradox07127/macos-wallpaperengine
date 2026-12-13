@@ -92,6 +92,25 @@ struct EditDeskRouterTests {
         #expect(router.libraryTarget == nil)
     }
 
+    @Test("Leaving settings returns to the page settings was opened from")
+    func leaveSettingsReturnsToPreviousPage() {
+        let router = makeRouter(on: .schemes)
+        router.openSettings(.general)
+        router.openSettings(.advanced)
+        router.leaveSettings()
+        #expect(router.page == .schemes)
+
+        let launched = makeRouter(.general)
+        launched.leaveSettings()
+        #expect(launched.page == .home)
+    }
+
+    @Test("Settings is reached from the gear, not the page tabs")
+    func settingsLeavesNavigationTabs() {
+        let items = NavPill.items(workshopAvailable: true, systemWallpaperAvailable: true)
+        #expect(items == [.home, .library, .schemes, .systemWallpaper, .workshop])
+    }
+
     private func makeRouter(
         _ navigation: Navigation? = nil, on page: EditDeskRouter.Page? = nil, systemWallpaperAvailable: Bool = true
     ) -> EditDeskRouter {
