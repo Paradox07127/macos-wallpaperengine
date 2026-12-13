@@ -309,8 +309,6 @@ struct StatusCapsule: View {
     private var expandedPanel: some View {
         VStack(alignment: .leading, spacing: DesignTokens.EditDesk.Spacing.s8) {
             RAMScopePicker(selection: $ramScope)
-            // The panel covers the trigger, so its own headline carries the way back: the chevron
-            // is the only affordance still on screen once the dials are up.
             Button(action: collapse) {
                 headlineRow
             }
@@ -361,10 +359,6 @@ struct StatusCapsule: View {
                 .foregroundStyle(DesignTokens.Colors.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-            Spacer(minLength: DesignTokens.EditDesk.Spacing.s8)
-            Text(verbatim: "︿")
-                .font(DesignTokens.EditDesk.Typography.metaMono)
-                .foregroundStyle(DesignTokens.Colors.textPrimary)
         }
     }
 

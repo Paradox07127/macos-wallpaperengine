@@ -86,6 +86,7 @@ struct LibraryGridTile: View {
     /// nil when the item has no preview to decode.
     let thumbnail: Thumbnail?
     let thumbnails: ShelfThumbnailCache
+    let stage: EditDeskStageModel
     let badges: LibraryCardBadges
     /// nil for a tile that never plays its preview.
     var preview: LibraryGridPreview?
@@ -105,6 +106,7 @@ struct LibraryGridTile: View {
             return loaded.image
         }
         return HomePage.gridImage(thumbnail, in: thumbnails)
+            ?? stage.shelfItems.first { $0.id == item.id }?.thumbnail
     }
 
     var body: some View {

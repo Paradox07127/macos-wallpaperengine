@@ -1122,7 +1122,7 @@ struct HomePage: View {
             }
         } label: {
             LibraryGridTile(
-                item: item, thumbnail: gridThumbnail(for: item), thumbnails: thumbnails, badges: badges,
+                item: item, thumbnail: gridThumbnail(for: item), thumbnails: thumbnails, stage: stage, badges: badges,
                 preview: gridPreview
             )
         }
