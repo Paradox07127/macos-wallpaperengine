@@ -757,64 +757,6 @@
         }
       }
     },
-    "Add Overlay at the bottom opens the widget library; you can also pull the handle up. Choose a type on the left, then click a size to add it or drag it onto the canvas." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Überlagerung hinzufügen“ unten öffnet die Widget-Bibliothek; Sie können auch den Griff nach oben ziehen. Wählen Sie links einen Typ und klicken Sie dann auf eine Größe, um sie hinzuzufügen, oder ziehen Sie sie auf die Arbeitsfläche."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add Overlay at the bottom opens the widget library; you can also pull the handle up. Choose a type on the left, then click a size to add it or drag it onto the canvas."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir superposición, en la parte inferior, abre la biblioteca de widgets; también puedes tirar del asa hacia arriba. Elige un tipo a la izquierda y haz clic en un tamaño para añadirlo o arrástralo al lienzo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter une superposition, en bas, ouvre la bibliothèque de widgets ; vous pouvez aussi tirer la poignée vers le haut. Choisissez un type à gauche, puis cliquez sur une taille pour l’ajouter ou faites-la glisser sur le canevas."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下部の「オーバーレイを追加」でウィジェットライブラリが開きます。ハンドルを上に引いて開くこともできます。左側で種類を選び、サイズをクリックして追加するか、キャンバスにドラッグします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아래쪽의 오버레이 추가를 누르면 위젯 라이브러리가 열리며, 핸들을 위로 끌어 열 수도 있습니다. 왼쪽에서 유형을 선택한 다음 크기를 클릭하여 추가하거나 캔버스로 드래그하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adicionar sobreposição, na parte inferior, abre a biblioteca de widgets; você também pode puxar a alça para cima. Escolha um tipo à esquerda e clique em um tamanho para adicioná-lo ou arraste-o para o quadro."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底部的“添加叠加层”会打开小组件目录，也可以向上拖动把手打开。在左侧选择类型，然后点按某个尺寸添加，或将其拖到画布上。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "底部的「加入疊加層」會開啟小工具目錄，也可以向上拖移把手開啟。在左側選擇類型，然後按一下某個尺寸加入，或將其拖到畫布上。"
-          }
-        }
-      }
-    },
     "Allow control in System Settings › Privacy & Security › Automation." : {
       "comment" : "Now Playing layer notice shown once when a transport button is pressed without Automation permission.",
       "extractionState" : "manual",
@@ -2044,64 +1986,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按一下底部「桌布庫」或向上捲動可展開桌布架，繼續向上可進入完整桌布庫。桌布架僅顯示封面；搜尋、篩選和排序位於完整桌布庫中。"
-          }
-        }
-      }
-    },
-    "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's overlays. Neither touches the wallpaper." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Auf andere Anzeigen kopieren“ fordert eine Bestätigung an und ersetzt dann die Überlagerungen auf jedem anderen angeschlossenen Monitor. Das rote Kreuz an einem ausgewählten Widget entfernt dieses Widget, und „Alle entfernen“ unter „Ebenen“ löscht die Überlagerungen dieses Monitors. Beides lässt das Hintergrundbild unberührt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's overlays. Neither touches the wallpaper."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiar a otras pantallas pide confirmación y luego reemplaza las superposiciones de todas las demás pantallas conectadas. La cruz roja de un widget seleccionado lo quita, y Eliminar todo en Capas borra las superposiciones de esta pantalla. Ninguno de los dos afecta al fondo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copier vers d’autres écrans demande une confirmation, puis remplace les superpositions de tous les autres moniteurs connectés. La croix rouge d’un widget sélectionné supprime ce widget, et Supprimer tout dans Calques efface les superpositions de ce moniteur. Aucun des deux ne touche au fond d’écran."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「ほかのディスプレイにコピー」は確認のあと、接続中のほかのすべてのディスプレイのオーバーレイを置き換えます。選択したウィジェットの赤い × はそのウィジェットを削除し、「レイヤー」の「すべて削除」はこのディスプレイのオーバーレイを消去します。どちらも壁紙には影響しません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 디스플레이로 복사는 확인 후 연결된 다른 모든 디스플레이의 오버레이를 교체합니다. 선택한 위젯의 빨간색 X는 해당 위젯을 제거하고, 레이어의 모두 제거는 이 디스플레이의 오버레이를 지웁니다. 둘 다 배경화면에는 영향을 주지 않습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiar para Outros Displays pede confirmação e, em seguida, substitui as sobreposições em todos os outros monitores conectados. O X vermelho em um widget selecionado remove esse widget, e Remover Todos em Camadas apaga as sobreposições deste monitor. Nenhum dos dois afeta o papel de parede."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“复制到其他显示器”会先请求确认，再替换其他所有已连接显示器上的叠加层。所选小组件上的红色叉号会移除该小组件，“图层”中的“全部移除”会清除此显示器的叠加层。两者都不影响壁纸。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「複製到其他顯示器」會先要求確認，再取代其他所有已連接顯示器上的疊加層。所選小工具上的紅色叉號會移除該小工具，「圖層」中的「全部移除」會清除此顯示器的疊加層。兩者都不影響桌布。"
           }
         }
       }
@@ -4620,64 +4504,6 @@
         }
       }
     },
-    "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears them. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer is the last row in Layers: its switch turns the particle effect on or off, and selecting the row opens its options." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Ebenen“ listet die Überlagerungen dieses Monitors auf; wählen Sie eine aus, um sie zu bearbeiten, und „Alle entfernen“ unten in der Liste löscht sie. Die Augentaste blendet alle Überlagerungen auf diesem Monitor ein oder aus und behält ihre Anordnung. „Effektschicht“ ist die letzte Zeile in „Ebenen“: Ihr Schalter schaltet den Partikeleffekt ein oder aus, und ein Klick auf die Zeile öffnet ihre Optionen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears them. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer is the last row in Layers: its switch turns the particle effect on or off, and selecting the row opens its options."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Capas muestra las superposiciones de esta pantalla; selecciona una para editarla, y Eliminar todo, al final de la lista, las borra. El botón del ojo oculta o muestra todas las superposiciones de esta pantalla y conserva su disposición. Capa de efectos es la última fila de Capas: su interruptor activa o desactiva el efecto de partículas, y al seleccionar la fila se abren sus opciones."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Calques liste les superpositions de ce moniteur ; sélectionnez-en une pour la modifier, et Supprimer tout, en bas de la liste, les efface. Le bouton en forme d’œil masque ou affiche toutes les superpositions de ce moniteur et conserve leur disposition. Couche d’effet est la dernière ligne de Calques : son commutateur active ou désactive l’effet de particules, et sélectionner la ligne ouvre ses options."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「レイヤー」にはこのディスプレイのオーバーレイが一覧表示されます。選択すると編集でき、リスト下部の「すべて削除」ですべて消去します。目のボタンでこのディスプレイのオーバーレイをすべて表示・非表示にでき、配置は保持されます。「エフェクトレイヤー」は「レイヤー」の最後の行です。スイッチでパーティクルエフェクトのオン／オフを切り替え、行を選択するとオプションが開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "레이어에는 이 디스플레이의 오버레이가 나열됩니다. 하나를 선택하면 편집할 수 있고, 목록 아래쪽의 모두 제거를 누르면 모두 지워집니다. 눈 버튼은 이 디스플레이의 모든 오버레이를 숨기거나 표시하며 배치는 유지합니다. 효과 레이어는 레이어 목록의 마지막 행입니다. 스위치로 파티클 효과를 켜거나 끄고, 행을 선택하면 옵션이 열립니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Camadas lista as sobreposições deste monitor; selecione uma para editá-la, e Remover Todos, no fim da lista, apaga todas. O botão de olho oculta ou mostra todas as sobreposições deste monitor e mantém o layout. Camada de Efeito é a última linha de Camadas: o interruptor liga ou desliga o efeito de partículas, e selecionar a linha abre as opções."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“图层”列出此显示器的叠加层；选择其中一个即可编辑，列表底部的“全部移除”会清除全部叠加层。眼睛按钮可隐藏或显示此显示器上的所有叠加层，并保留其布局。“效果层”是“图层”列表的最后一行：行上的开关可开启或关闭粒子效果，选择该行可打开其选项。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「圖層」列出此顯示器的疊加層；選擇其中一個即可編輯，列表底部的「全部移除」會清除所有疊加層。眼睛按鈕可隱藏或顯示此顯示器上的所有疊加層，並保留其配置。「效果層」是「圖層」列表的最後一列：列上的開關可開啟或關閉粒子效果，選擇該列可打開其選項。"
-          }
-        }
-      }
-    },
     "Layers, visibility and effects" : {
       "localizations" : {
         "de" : {
@@ -6083,64 +5909,6 @@
         }
       }
     },
-    "Open Filters and turn off every source except Aerials to connect the local aerial folder. Download videos first in macOS System Settings › Wallpaper if the list is empty." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnen Sie „Filter“ und schalten Sie alle Quellen außer Luftaufnahmen aus, um den lokalen Luftaufnahmen-Ordner zu verbinden. Ist die Liste leer, laden Sie zunächst Videos in macOS unter Systemeinstellungen › Hintergrundbild herunter."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Filters and turn off every source except Aerials to connect the local aerial folder. Download videos first in macOS System Settings › Wallpaper if the list is empty."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Filtros y desactiva todas las fuentes salvo Vistas aéreas para conectar la carpeta local. Si la lista está vacía, descarga vídeos primero en Ajustes del Sistema de macOS › Fondo de pantalla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez Filtres et désactivez toutes les sources sauf Vues aériennes pour connecter le dossier local. Si la liste est vide, téléchargez d’abord des vidéos dans Réglages Système › Fond d’écran."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「フィルタ」を開いて「空撮」以外のソースをすべてオフにすると、ローカルの空撮フォルダに接続します。一覧が空なら、macOS の「システム設定 › 壁紙」で先に動画をダウンロードしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "필터를 열고 항공 영상을 제외한 모든 소스를 끄면 로컬 항공 영상 폴더가 연결됩니다. 목록이 비어 있으면 먼저 macOS 시스템 설정 › 배경화면에서 동영상을 다운로드하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra Filtros e desative todas as origens, exceto Vistas aéreas, para conectar a pasta local. Se a lista estiver vazia, baixe vídeos primeiro em Ajustes do Sistema › Imagem de Fundo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开“筛选”，关闭“航拍”以外的所有来源，即可连接本地航拍文件夹。列表为空时，先到 macOS“系统设置 › 墙纸”下载视频。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟「篩選」，關閉「空照圖」以外的所有來源，即可連接本機空照圖資料夾。列表為空時，先到 macOS「系統設定 › 背景圖片」下載影片。"
-          }
-        }
-      }
-    },
     "Open Loomscreen" : {
       "localizations" : {
         "de" : {
@@ -7305,64 +7073,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "場景中的按鈕接收點按，此顯示器桌面的其他位置照常使用。關閉後，場景不再接收任何點按。"
-          }
-        }
-      }
-    },
-    "Search overlays" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Überlagerungen suchen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search overlays"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar superposiciones"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechercher des superpositions"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オーバーレイを検索"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오버레이 검색"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar sobreposições"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索叠加层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜尋疊加層"
           }
         }
       }
@@ -8975,64 +8685,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此桌布已不在系統桌布中。"
-          }
-        }
-      }
-    },
-    "To change it, choose another wallpaper from the library." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um es zu ändern, wählen Sie ein anderes Hintergrundbild aus der Mediathek aus."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To change it, choose another wallpaper from the library."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para cambiarlo, elige otro fondo de pantalla de la biblioteca."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pour le modifier, choisissez un autre fond d'écran dans la bibliothèque."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "変更するには、ライブラリから別の壁紙を選んでください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "변경하려면 라이브러리에서 다른 배경화면을 선택하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para alterá-lo, escolha outro papel de parede na biblioteca."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "如需更换，请从壁纸库中选择其他壁纸。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "如需更換，請從桌布庫中選擇其他桌布。"
           }
         }
       }
@@ -89362,13 +89014,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "小组件层级"
+            "value" : "叠加层层级"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "小工具層級"
+            "value" : "疊加層層級"
           }
         }
       }
@@ -151794,6 +151446,319 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%@」正顯示在螢幕上。它會停止播放，檔案立即刪除；在你到「系統設定 › 背景圖片」中更換之前，桌面會保留最後一幀。"
+          }
+        }
+      }
+    },
+    "Search widgets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets suchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar widgets"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher des widgets"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウィジェットを検索"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "위젯 검색"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar widgets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索小组件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋小工具"
+          }
+        }
+      }
+    },
+    "CPU %@" : {
+      "comment" : "Collapsed status capsule. Placeholder is a CPU load percentage such as 12%.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CPU %@"
+          }
+        }
+      }
+    },
+    "Open Filters and turn on only Aerials to connect the local aerial folder. Download videos first in macOS System Settings › Wallpaper if the list is empty." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie „Filter“ und schalten Sie nur Luftaufnahmen ein, um den lokalen Luftaufnahmen-Ordner zu verbinden. Ist die Liste leer, laden Sie zunächst Videos in macOS unter Systemeinstellungen › Hintergrundbild herunter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Filtros y activa solo Vistas aéreas para conectar la carpeta local. Si la lista está vacía, descarga vídeos primero en Ajustes del Sistema de macOS › Fondo de pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Filtres et activez uniquement Vues aériennes pour connecter le dossier local. Si la liste est vide, téléchargez d’abord des vidéos dans Réglages Système › Fond d’écran."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「フィルタ」を開いて「空撮」だけをオンにすると、ローカルの空撮フォルダに接続します。一覧が空なら、macOS の「システム設定 › 壁紙」で先に動画をダウンロードしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "필터를 열고 항공 영상만 켜면 로컬 항공 영상 폴더가 연결됩니다. 목록이 비어 있으면 먼저 macOS 시스템 설정 › 배경화면에서 동영상을 다운로드하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Filtros e ative apenas Vistas aéreas para conectar a pasta local. Se a lista estiver vazia, baixe vídeos primeiro em Ajustes do Sistema › Imagem de Fundo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“筛选”，只开启“航拍”，即可连接本地航拍文件夹。列表为空时，先到 macOS“系统设置 › 墙纸”下载视频。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟「篩選」，只開啟「空照圖」，即可連接本機空照圖資料夾。列表為空時，先到 macOS「系統設定 › 背景圖片」下載影片。"
+          }
+        }
+      }
+    },
+    "Add Widget at the bottom opens the widget library; you can also pull the handle up. Choose a type on the left, then click a size to add it or drag it onto the canvas." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Widget hinzufügen“ unten öffnet die Widget-Bibliothek; Sie können auch den Griff nach oben ziehen. Wählen Sie links einen Typ und klicken Sie dann auf eine Größe, um sie hinzuzufügen, oder ziehen Sie sie auf die Arbeitsfläche."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir widget, en la parte inferior, abre la biblioteca de widgets; también puedes tirar del asa hacia arriba. Elige un tipo a la izquierda y haz clic en un tamaño para añadirlo o arrástralo al lienzo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un widget, en bas, ouvre la bibliothèque de widgets ; vous pouvez aussi tirer la poignée vers le haut. Choisissez un type à gauche, puis cliquez sur une taille pour l’ajouter ou faites-la glisser sur le canevas."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下部の「ウィジェットを追加」でウィジェットライブラリが開きます。ハンドルを上に引いて開くこともできます。左側で種類を選び、サイズをクリックして追加するか、キャンバスにドラッグします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아래쪽의 위젯 추가를 누르면 위젯 라이브러리가 열리며, 핸들을 위로 끌어 열 수도 있습니다. 왼쪽에서 유형을 선택한 다음 크기를 클릭하여 추가하거나 캔버스로 드래그하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar widget, na parte inferior, abre a biblioteca de widgets; você também pode puxar a alça para cima. Escolha um tipo à esquerda e clique em um tamanho para adicioná-lo ou arraste-o para o quadro."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底部的“添加小组件”会打开小组件目录，也可以向上拖动把手打开。在左侧选择类型，然后点按某个尺寸添加，或将其拖到画布上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底部的「加入小工具」會開啟小工具目錄，也可以向上拖移把手開啟。在左側選擇類型，然後按一下某個尺寸加入，或將其拖到畫布上。"
+          }
+        }
+      }
+    },
+    "Layers lists this display's overlays; select one to edit it, and Remove All at the bottom of the list clears the widgets, clock and music while the effect layer keeps its own switch. The eye button hides or shows every overlay on this display and keeps their layout. Effect Layer is the last row in Layers: its switch turns the particle effect on or off, and selecting the row opens its options." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Ebenen“ listet die Überlagerungen dieses Monitors auf; wählen Sie eine aus, um sie zu bearbeiten, und „Alle entfernen“ unten in der Liste löscht Widgets, Uhr und Musik, während die Effektschicht ihren eigenen Schalter behält. Die Augentaste blendet alle Überlagerungen auf diesem Monitor ein oder aus und behält ihre Anordnung. „Effektschicht“ ist die letzte Zeile in „Ebenen“: Ihr Schalter schaltet den Partikeleffekt ein oder aus, und ein Klick auf die Zeile öffnet ihre Optionen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capas muestra las superposiciones de esta pantalla; selecciona una para editarla, y Eliminar todo, al final de la lista, borra los widgets, el reloj y la música, mientras que la capa de efectos conserva su propio interruptor. El botón del ojo oculta o muestra todas las superposiciones de esta pantalla y conserva su disposición. Capa de efectos es la última fila de Capas: su interruptor activa o desactiva el efecto de partículas, y al seleccionar la fila se abren sus opciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calques liste les superpositions de ce moniteur ; sélectionnez-en une pour la modifier, et Supprimer tout, en bas de la liste, efface les widgets, l’horloge et la musique, tandis que la couche d’effet garde son propre commutateur. Le bouton en forme d’œil masque ou affiche toutes les superpositions de ce moniteur et conserve leur disposition. Couche d’effet est la dernière ligne de Calques : son commutateur active ou désactive l’effet de particules, et sélectionner la ligne ouvre ses options."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「レイヤー」にはこのディスプレイのオーバーレイが一覧表示されます。選択すると編集でき、リスト下部の「すべて削除」はウィジェット、時計、音楽を消去し、エフェクトレイヤーは独自のスイッチのまま残ります。目のボタンでこのディスプレイのオーバーレイをすべて表示・非表示にでき、配置は保持されます。「エフェクトレイヤー」は「レイヤー」の最後の行です。スイッチでパーティクルエフェクトのオン／オフを切り替え、行を選択するとオプションが開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "레이어에는 이 디스플레이의 오버레이가 나열됩니다. 하나를 선택하면 편집할 수 있고, 목록 아래쪽의 모두 제거는 위젯, 시계, 음악을 지우며 효과 레이어는 자체 스위치를 그대로 유지합니다. 눈 버튼은 이 디스플레이의 모든 오버레이를 숨기거나 표시하며 배치는 유지합니다. 효과 레이어는 레이어 목록의 마지막 행입니다. 스위치로 파티클 효과를 켜거나 끄고, 행을 선택하면 옵션이 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camadas lista as sobreposições deste monitor; selecione uma para editá-la, e Remover Todos, no fim da lista, apaga os widgets, o relógio e a música, enquanto a Camada de Efeito mantém o próprio interruptor. O botão de olho oculta ou mostra todas as sobreposições deste monitor e mantém o layout. Camada de Efeito é a última linha de Camadas: o interruptor liga ou desliga o efeito de partículas, e selecionar a linha abre as opções."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“图层”列出此显示器的叠加层；选择其中一个即可编辑，列表底部的“全部移除”会清除小组件、时钟和音乐，效果层仍由自己的开关控制。眼睛按钮可隐藏或显示此显示器上的所有叠加层，并保留其布局。“效果层”是“图层”列表的最后一行：行上的开关可开启或关闭粒子效果，选择该行可打开其选项。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「圖層」列出此顯示器的疊加層；選擇其中一個即可編輯，列表底部的「全部移除」會清除小工具、時鐘和音樂，效果層仍由自己的開關控制。眼睛按鈕可隱藏或顯示此顯示器上的所有疊加層，並保留其配置。「效果層」是「圖層」列表的最後一列：列上的開關可開啟或關閉粒子效果，選擇該列可打開其選項。"
+          }
+        }
+      }
+    },
+    "Copy to Other Displays asks for confirmation, then replaces overlays on every other connected display. The red cross on a selected widget removes that widget, and Remove All in Layers clears this display's widgets, clock and music while the effect layer keeps its own switch. Neither touches the wallpaper." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Auf andere Anzeigen kopieren“ fordert eine Bestätigung an und ersetzt dann die Überlagerungen auf jedem anderen angeschlossenen Monitor. Das rote Kreuz an einem ausgewählten Widget entfernt dieses Widget, und „Alle entfernen“ unter „Ebenen“ löscht Widgets, Uhr und Musik dieses Monitors, während die Effektschicht ihren eigenen Schalter behält. Beides lässt das Hintergrundbild unberührt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar a otras pantallas pide confirmación y luego reemplaza las superposiciones de todas las demás pantallas conectadas. La cruz roja de un widget seleccionado lo quita, y Eliminar todo en Capas borra los widgets, el reloj y la música de esta pantalla, mientras que la capa de efectos conserva su propio interruptor. Ninguno de los dos afecta al fondo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier vers d’autres écrans demande une confirmation, puis remplace les superpositions de tous les autres moniteurs connectés. La croix rouge d’un widget sélectionné supprime ce widget, et Supprimer tout dans Calques efface les widgets, l’horloge et la musique de ce moniteur, tandis que la couche d’effet garde son propre commutateur. Aucun des deux ne touche au fond d’écran."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ほかのディスプレイにコピー」は確認のあと、接続中のほかのすべてのディスプレイのオーバーレイを置き換えます。選択したウィジェットの赤い × はそのウィジェットを削除し、「レイヤー」の「すべて削除」はこのディスプレイのウィジェット、時計、音楽を消去し、エフェクトレイヤーは独自のスイッチのまま残ります。どちらも壁紙には影響しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 디스플레이로 복사는 확인 후 연결된 다른 모든 디스플레이의 오버레이를 교체합니다. 선택한 위젯의 빨간색 X는 해당 위젯을 제거하고, 레이어의 모두 제거는 이 디스플레이의 위젯, 시계, 음악을 지우며 효과 레이어는 자체 스위치를 그대로 유지합니다. 둘 다 배경화면에는 영향을 주지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar para Outros Displays pede confirmação e, em seguida, substitui as sobreposições em todos os outros monitores conectados. O X vermelho em um widget selecionado remove esse widget, e Remover Todos em Camadas apaga os widgets, o relógio e a música deste monitor, enquanto a Camada de Efeito mantém o próprio interruptor. Nenhum dos dois afeta o papel de parede."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“复制到其他显示器”会先请求确认，再替换其他所有已连接显示器上的叠加层。所选小组件上的红色叉号会移除该小组件，“图层”中的“全部移除”会清除此显示器的小组件、时钟和音乐，效果层仍由自己的开关控制。两者都不影响壁纸。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「複製到其他顯示器」會先要求確認，再取代其他所有已連接顯示器上的疊加層。所選小工具上的紅色叉號會移除該小工具，「圖層」中的「全部移除」會清除此顯示器的小工具、時鐘和音樂，效果層仍由自己的開關控制。兩者都不影響桌布。"
           }
         }
       }
