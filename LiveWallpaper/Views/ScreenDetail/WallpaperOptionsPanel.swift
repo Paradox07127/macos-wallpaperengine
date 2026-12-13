@@ -17,6 +17,26 @@ enum WallpaperOptionsPanelMode: String {
     }
 }
 
+enum WallpaperOptionsPanelPlacement {
+    static func origin(beside object: CGRect, panel: CGSize, in bounds: CGRect) -> CGPoint {
+        let gap = DesignTokens.Spacing.sm
+        let aligned = clamp(object.origin, panel: panel, in: bounds)
+        let candidates = [
+            CGPoint(x: object.maxX + gap, y: aligned.y),
+            CGPoint(x: object.minX - gap - panel.width, y: aligned.y),
+            CGPoint(x: aligned.x, y: object.minY - gap - panel.height),
+            CGPoint(x: aligned.x, y: object.maxY + gap),
+        ]
+        return candidates.first { bounds.contains(CGRect(origin: $0, size: panel)) }
+            ?? clamp(candidates[0], panel: panel, in: bounds)
+    }
+
+    static func clamp(_ origin: CGPoint, panel: CGSize, in bounds: CGRect) -> CGPoint {
+        CGPoint(x: min(max(origin.x, bounds.minX), max(bounds.minX, bounds.maxX - panel.width)),
+                y: min(max(origin.y, bounds.minY), max(bounds.minY, bounds.maxY - panel.height)))
+    }
+}
+
 struct WallpaperOptionsPanel<Content: View>: View {
     @Binding var mode: WallpaperOptionsPanelMode
     let bottomLimit: CGFloat?
@@ -24,15 +44,26 @@ struct WallpaperOptionsPanel<Content: View>: View {
     var showLabel = Text("Show Wallpaper Properties")
     var hideLabel = Text("Hide Wallpaper Properties")
     var edge: HorizontalEdge = .trailing
+    var anchor: CGRect?
+    var anchorID: AnyHashable?
     @ViewBuilder let content: (CGFloat) -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var size = CGSize.zero
+    @State private var dragged: CGPoint?
+    @State private var dragStart: CGPoint?
 
     var body: some View {
         GeometryReader { proxy in
             let inset = WallpaperOptionsPanelMode.margin
             let available = CGSize(width: max(0, proxy.size.width - 2 * inset),
                                    height: max(0, min(bottomLimit ?? proxy.size.height, proxy.size.height) - 2 * inset))
+            let bounds = CGRect(origin: CGPoint(x: inset, y: inset), size: available)
+            let placed = dragged ?? (mode == .large ? nil : anchor.map {
+                WallpaperOptionsPanelPlacement.origin(beside: $0, panel: size, in: bounds)
+            })
+            let origin = placed.map { WallpaperOptionsPanelPlacement.clamp($0, panel: size, in: bounds) }
+            let resting = origin ?? CGPoint(x: edge == .leading ? bounds.minX : bounds.maxX - size.width, y: bounds.minY)
             Group {
                 switch mode {
                 case .collapsed:
@@ -40,21 +71,48 @@ struct WallpaperOptionsPanel<Content: View>: View {
                         .help(showLabel)
                         .accessibilityLabel(showLabel)
                 case .small, .large:
-                    panel(available: available)
+                    panel(available: available, move: move(from: resting, in: bounds))
                 }
             }
-            .padding(inset)
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: edge == .leading ? .topLeading : .topTrailing)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .offset(x: origin?.x ?? 0, y: origin?.y ?? 0)
+            .padding(origin == nil ? inset : 0)
+            .frame(width: proxy.size.width, height: proxy.size.height,
+                   alignment: origin == nil && edge == .trailing ? .topTrailing : .topLeading)
         }
-        .animation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure, value: mode)
+        .animation(animation, value: mode)
+        .animation(animation, value: anchorID)
+        .animation(animation, value: size)
+        .onChange(of: anchorID) { dragged = nil }
+    }
+
+    private var animation: Animation {
+        reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure
+    }
+
+    private func move(from resting: CGPoint, in bounds: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 2, coordinateSpace: .global)
+            .onChanged { value in
+                let start = dragStart ?? resting
+                dragStart = start
+                dragged = WallpaperOptionsPanelPlacement.clamp(
+                    CGPoint(x: start.x + value.translation.width, y: start.y + value.translation.height),
+                    panel: size, in: bounds
+                )
+            }
+            .onEnded { _ in dragStart = nil }
     }
 
     @ViewBuilder
-    private func panel(available: CGSize) -> some View {
+    private func panel(available: CGSize, move: some Gesture) -> some View {
         let width = mode.width(available: available.width)
         let stack = VStack(spacing: 0) {
             header
+                .contentShape(Rectangle())
+                .gesture(move)
+                .grabCursor(dragging: dragStart != nil)
             content(width)
+                .environment(\.groupBoxOverGlass, true)
         }
         .frame(width: width)
         let base = RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous)
@@ -89,6 +147,17 @@ struct WallpaperOptionsPanel<Content: View>: View {
         }
         .padding(.horizontal, DesignTokens.Spacing.md)
         .padding(.top, DesignTokens.Spacing.md)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func grabCursor(dragging: Bool) -> some View {
+        if #available(macOS 15.0, *) {
+            pointerStyle(dragging ? .grabActive : .grabIdle)
+        } else {
+            self
+        }
     }
 }
 

@@ -287,7 +287,8 @@ struct OverlayObjectChrome: ViewModifier {
                         let boost = MonitorChromeScale.boost(forRenderScale: renderScale)
                         // Board points: from the unscaled circle's centre to the corner, less 4pt on screen.
                         let reach = DesignTokens.iconButtonDiameter(.small) / 2 - DesignTokens.Spacing.xs * boost
-                        GlassIconButton("xmark", size: .small, action: onRemove)
+                        GlassIconButton("xmark", prominence: .prominent, size: .small,
+                                        tint: DesignTokens.Colors.Status.danger, action: onRemove)
                             .help(Text("Remove"))
                             .accessibilityLabel(Text("Remove"))
                             // Undoes the board shrink so the circle stays 20pt on screen; the offset centres it 4pt in from the corner.

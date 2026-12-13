@@ -27,7 +27,6 @@ struct OverlayWorkspace: View {
     @State private var addDrag: OverlayAddDragController
     @AppStorage(MonitorBoardPreviewMode.defaultsKey, store: .appScoped()) private var previewMode: MonitorBoardPreviewMode = .snapshot
     @AppStorage("loomscreen.editDesk.overlaySettingsPanel", store: .appScoped()) private var settingsPanel = WallpaperOptionsPanelMode.small
-    @State private var settingsEdge: HorizontalEdge = .trailing
 
     init(session: OverlayEditorSession, cover: CGImage?, screen: Screen, size: CGSize,
          layersVisible: Binding<Bool>,
@@ -66,7 +65,8 @@ struct OverlayWorkspace: View {
         .overlay(alignment: .topLeading) { ghost }
         .agentActivityOverlay()
         .animation(Self.panelAnimation(reduceMotion: reduceMotion), value: layersVisible)
-        .animation(Self.panelAnimation(reduceMotion: reduceMotion), value: libraryOpen)
+        .animation(libraryOpen ? DesignTokens.Motion.modalPresentation(reduceMotion: reduceMotion)
+            : DesignTokens.Motion.modalDismissal(reduceMotion: reduceMotion), value: libraryOpen)
         .onChange(of: libraryOpen) { _, open in
             if open {
                 let isOpen = $libraryOpen
@@ -94,15 +94,15 @@ struct OverlayWorkspace: View {
         }
     }
 
-    @ViewBuilder
     private var library: some View {
-        if libraryOpen || addDrag.ghost != nil {
-            ZStack(alignment: .bottom) {
-                if libraryOpen {
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .onTapGesture { libraryOpen = false }
-                }
+        ZStack(alignment: .bottom) {
+            if libraryOpen {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { libraryOpen = false }
+                    .transition(.opacity)
+            }
+            if libraryOpen || addDrag.ghost != nil {
                 OverlayWidgetLibrary(session: session, boardFull: $boardFull, close: { libraryOpen = false }, onDrag: { phase in
                     if case .began = phase {
                         libraryOpen = false
@@ -112,8 +112,8 @@ struct OverlayWorkspace: View {
                 .frame(height: max(0, size.height - OverlayWorkspaceLayout.topBarHeight - OverlayGeometry.canvasInset))
                 .padding([.horizontal, .bottom], OverlayGeometry.canvasInset)
                 .offset(y: libraryOpen ? 0 : size.height)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom))
             }
-            .transition(reduceMotion ? .opacity : .move(edge: .bottom))
         }
     }
 
@@ -125,13 +125,6 @@ struct OverlayWorkspace: View {
     /// Reduce Motion fades in place instead of sliding down.
     static func panelTransition(reduceMotion: Bool) -> AnyTransition {
         reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top))
-    }
-
-    static func settingsPanelEdge(object: CGRect, column: CGSize, mode: WallpaperOptionsPanelMode) -> HorizontalEdge {
-        let margin = WallpaperOptionsPanelMode.margin
-        let width = mode.width(available: max(0, column.width - 2 * margin))
-        let panel = CGRect(x: column.width - margin - width, y: margin, width: width, height: max(0, column.height - 2 * margin))
-        return panel.intersects(object) ? .leading : .trailing
     }
 
     /// A tile drag belongs to one session: it ends when that session is detached or another display's replaces it.
@@ -230,36 +223,44 @@ struct OverlayWorkspace: View {
             } action: { addDrag.canvasFrame = $0 }
             // Outside the per-display identity: rebuilt mid-swipe, it would count the rest of the gesture as a second step.
             .background(DetailSwipeNavigator(enabled: true, navigate: swipe))
-            .overlay { settings }
+            .overlay { settings(box: box) }
             .onChange(of: session.inspectorRequest) {
                 if settingsPanel == .collapsed { settingsPanel = .small }
-            }
-            .onChange(of: session.selection) { _, selection in
-                guard let selection else { return }
-                let rect = if case let .widget(id) = selection, let placement = interaction.placements.first(where: { $0.id == id }) {
-                    CGRect(origin: interaction.pixelOrigin(for: placement), size: interaction.footprint(for: placement))
-                } else {
-                    session.rect(for: selection)
-                }
-                let scale = OverlayGeometry.validScale(session.renderScale)
-                settingsEdge = Self.settingsPanelEdge(
-                    object: CGRect(x: box.minX + rect.minX * scale, y: box.minY + rect.minY * scale,
-                                   width: rect.width * scale, height: rect.height * scale),
-                    column: proxy.size, mode: settingsPanel
-                )
             }
         }
     }
 
     @ViewBuilder
-    private var settings: some View {
-        if let title = ObjectInspector.title(for: session.selection, placements: interaction.placements) {
+    private func settings(box: CGRect) -> some View {
+        if let selection = session.selection,
+           let title = ObjectInspector.title(for: selection, placements: interaction.placements) {
             WallpaperOptionsPanel(mode: $settingsPanel, bottomLimit: nil, title: Text(verbatim: title),
-                                  showLabel: Text("Show details"), hideLabel: Text("Hide details"), edge: settingsEdge) { width in
+                                  showLabel: Text("Show details"), hideLabel: Text("Hide details"),
+                                  anchor: anchor(for: selection, in: box), anchorID: selection) { width in
                 ObjectInspector(session: session, screen: screen, screenManager: screenManager,
                                 placements: interaction.placements, width: width)
             }
         }
+    }
+
+    private func anchor(for selection: OverlaySelection, in box: CGRect) -> CGRect? {
+        let rect: CGRect
+        switch selection {
+        case .board:
+            return nil
+        case let .widget(id):
+            guard let placement = interaction.placements.first(where: { $0.id == id }) else { return nil }
+            rect = if let drag = interaction.drag, drag.widgetID == id {
+                CGRect(origin: drag.freeOrigin, size: drag.footprint)
+            } else {
+                CGRect(origin: interaction.pixelOrigin(for: placement), size: interaction.footprint(for: placement))
+            }
+        case .music, .clock:
+            rect = session.rect(for: selection)
+        }
+        let scale = OverlayGeometry.validScale(session.renderScale)
+        return CGRect(x: box.minX + rect.minX * scale, y: box.minY + rect.minY * scale,
+                      width: rect.width * scale, height: rect.height * scale)
     }
 
     /// Follows the pointer off the canvas; over it the canvas draws the landing instead.

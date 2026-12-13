@@ -44,16 +44,6 @@ struct ObjectInspector: View {
                             onRemove: { session.removeWidget(id: id) },
                             embedded: true
                         )
-                        Button(role: .destructive) {
-                            session.removeWidget(id: id)
-                        } label: {
-                            Label("Remove", systemImage: "trash")
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .tint(DesignTokens.Colors.Status.danger)
-                        .help(Text("Remove"))
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
