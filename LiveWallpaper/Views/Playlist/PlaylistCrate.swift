@@ -27,6 +27,7 @@ struct PlaylistCrate: View {
     @State private var addHovered = false
     @State private var removeHovered = false
     @State private var lift: Lift?
+    @State private var focusedID: Record.ID?
 
     private struct Lift {
         let id: Record.ID
@@ -40,8 +41,8 @@ struct PlaylistCrate: View {
 
     private static let space = "PlaylistCrate"
 
-    private var currentIndex: Int {
-        records.firstIndex { $0.id == currentID } ?? 0
+    private var centredIndex: Int {
+        records.firstIndex { $0.id == focusedID } ?? records.firstIndex { $0.id == currentID } ?? 0
     }
 
     private var dragAnimation: Animation {
@@ -51,7 +52,7 @@ struct PlaylistCrate: View {
     var body: some View {
         GeometryReader { proxy in
             let fit = CanvasFit(size: proxy.size)
-            let anchor = lift?.anchor ?? currentIndex
+            let anchor = lift?.anchor ?? centredIndex
             ZStack(alignment: .topLeading) {
                 guide(fit)
                 if let lift {
@@ -66,6 +67,8 @@ struct PlaylistCrate: View {
         }
         .coordinateSpace(.named(Self.space))
         .animation(DesignTokens.Motion.pageSwitch(reduceMotion: reduceMotion), value: currentID)
+        .animation(DesignTokens.Motion.pageSwitch(reduceMotion: reduceMotion), value: focusedID)
+        .onChange(of: currentID) { focusedID = nil }
     }
 
     private func recordView(_ record: Record, index: Int, anchor: Int, fit: CanvasFit) -> some View {
@@ -100,6 +103,7 @@ struct PlaylistCrate: View {
 
         return Button {
             selectedID = record.id
+            focusedID = record.id
         } label: {
             CrateRecordCard(
                 record: record,
@@ -227,7 +231,7 @@ struct PlaylistCrate: View {
                 guard var moving = lift else {
                     withAnimation(dragAnimation) {
                         hoveredID = nil
-                        lift = Lift(id: record.id, from: index, anchor: currentIndex, travel: travel, target: index)
+                        lift = Lift(id: record.id, from: index, anchor: centredIndex, travel: travel, target: index)
                     }
                     return
                 }

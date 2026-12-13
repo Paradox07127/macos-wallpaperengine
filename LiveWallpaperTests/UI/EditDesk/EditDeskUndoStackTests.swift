@@ -172,14 +172,15 @@ struct EditDeskUndoStackTests {
         let stack = stack()
         let stepID = try #require(apply(Self.page("B"), on: [manager.left], in: stack))
         var reverted = 0
-        stack.pageRevert = { reverted += 1 }
+        let page = UUID()
+        stack.setPageRevert({ reverted += 1 }, owner: page)
 
         #expect(await stack.undo() == nil)
         #expect(reverted == 1)
         #expect(stack.undoSteps.map(\.id) == [stepID], "Undo ran a step while the page held the revert")
         #expect(manager.restores.isEmpty)
 
-        stack.pageRevert = nil
+        stack.setPageRevert(nil, owner: page)
         #expect(await stack.undo()?.stepID == stepID)
     }
 
@@ -187,8 +188,22 @@ struct EditDeskUndoStackTests {
     func pageRevertEnablesUndo() {
         let stack = stack()
         #expect(!stack.canUndo)
-        stack.pageRevert = {}
+        stack.setPageRevert({}, owner: UUID())
         #expect(stack.canUndo, "Undo reads as unavailable while ⌘Z would run the page's revert")
+    }
+
+    @Test("A page clearing its revert leaves alone a revert another page set since")
+    func pageRevertClearsOnlyForItsOwner() {
+        let stack = stack()
+        let older = UUID()
+        let newer = UUID()
+        stack.setPageRevert({}, owner: older)
+        stack.setPageRevert({}, owner: newer)
+
+        stack.setPageRevert(nil, owner: older)
+        #expect(stack.canUndo, "the older page's clear dropped the newer page's revert")
+        stack.setPageRevert(nil, owner: newer)
+        #expect(!stack.canUndo)
     }
 
     @Test("While a page holds its own revert, Redo is unavailable and leaves the history alone", .timeLimit(.minutes(1)))
@@ -197,7 +212,7 @@ struct EditDeskUndoStackTests {
         apply(Self.page("B"), on: [manager.left], in: stack)
         _ = try #require(await stack.undo())
         let restores = manager.restores.count
-        stack.pageRevert = {}
+        stack.setPageRevert({}, owner: UUID())
 
         #expect(!stack.canRedo)
         #expect(await stack.redo() == nil)
@@ -502,7 +517,8 @@ final class UndoTestManager: UndoRestoring {
         rotationMinutes: Int?, autoAdvance: Bool, loops: Bool, alignsToClock: Bool,
         shuffle: Bool, libraryShuffleRotationMinutes: Int?, libraryShuffleExcludedIDs: [String]?,
         previewedEntryID _: WallpaperQueueEntry.ID?, for screen: Screen
-    ) {
+    ) -> Bool {
+        guard configurations[screen.id] != nil else { return false }
         editAutomation(on: screen) { configuration in
             configuration.wallpaperQueue = queue
             configuration.scheduleSlots = slots.isEmpty ? nil : slots
@@ -522,6 +538,7 @@ final class UndoTestManager: UndoRestoring {
                 configuration.libraryShuffleExcludedIDs = libraryShuffleExcludedIDs
             }
         }
+        return true
     }
 
     func updateSceneDescriptor(_ descriptor: SceneDescriptor, for screen: Screen) async {

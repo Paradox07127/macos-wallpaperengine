@@ -33,6 +33,7 @@ private final class PreviewTestNSScreen: NSScreen {
 @MainActor @Observable
 private final class PageMount {
     var shown = true
+    var closes = 0
 }
 
 /// Stands in for the display detail: supplies the namespace and unmounts the page the way switching displays does.
@@ -48,7 +49,7 @@ private struct MountedAutomationPage: View {
         if mount.shown {
             WallpaperAutomationSheet(
                 screen: screen, library: library,
-                presentation: DetailAutomationPresentation(entered: true, segments: segments, close: {})
+                presentation: DetailAutomationPresentation(entered: true, segments: segments, close: { mount.closes += 1 })
             )
             .environment(manager)
             .environment(undo)
@@ -118,7 +119,7 @@ struct AutomationPreviewTeardownTests {
             try #require(found.accessibilityPerformPress?() == true, "\(name) did not take the press")
         }
 
-        private static func element(named name: String, in node: AnyObject) -> AnyObject? {
+        static func element(named name: String, in node: AnyObject) -> AnyObject? {
             if node.accessibilityLabel?() == name || node.accessibilityTitle?() == name {
                 return node
             }
@@ -162,9 +163,15 @@ struct AutomationPreviewTeardownTests {
         manager.configurationStore.save(shown)
 
         let mount = PageMount()
-        let host = NSHostingView(rootView: MountedAutomationPage(
+        let (host, window) = Self.park(MountedAutomationPage(
             screen: screen, library: SavedLibraryModel(inputs: SavedLibraryModel.Inputs()), manager: manager, undo: undo, mount: mount
         ))
+        defer { Self.unpark(window) }
+        try await body(Page(manager: manager, undo: undo, screen: screen, host: host, window: window, mount: mount, shown: shown, trial: trial))
+    }
+
+    private static func park(_ page: MountedAutomationPage) -> (NSHostingView<MountedAutomationPage>, NSWindow) {
+        let host = NSHostingView(rootView: page)
         host.sizingOptions = []
         let window = ParkedTestWindow(
             contentRect: CGRect(origin: .zero, size: StageGeometry.designWindow),
@@ -173,12 +180,13 @@ struct AutomationPreviewTeardownTests {
         window.isReleasedWhenClosed = false
         window.contentView = host
         window.parkOffScreen()
-        defer {
-            window.orderOut(nil)
-            window.contentView = nil
-            window.close()
-        }
-        try await body(Page(manager: manager, undo: undo, screen: screen, host: host, window: window, mount: mount, shown: shown, trial: trial))
+        return (host, window)
+    }
+
+    private static func unpark(_ window: NSWindow) {
+        window.orderOut(nil)
+        window.contentView = nil
+        window.close()
     }
 
     @Test("Leaving the page while a preview is on the display puts the display's own wallpaper back", .timeLimit(.minutes(1)))
@@ -320,6 +328,69 @@ struct AutomationPreviewTeardownTests {
             let config = try #require(page.manager.getConfiguration(for: page.screen))
             #expect(config.wallpaperQueue?.map(\.id) == [playing.id])
             #expect(config.activeWallpaper == playing.content, "the removed record stayed on the display")
+        }
+    }
+
+    @Test("A page leaving after a newer page took over Undo leaves the newer page's revert in place", .timeLimit(.minutes(1)))
+    func leavingPageKeepsTheNewerPagesRevert() async throws {
+        try await withPage(displayID: 0xA171_000A) { page in
+            try await page.toggleLoop()
+            try #require(page.undo.pageRevert != nil, "the first page never offered its revert")
+            let opened = try #require(page.manager.getConfiguration(for: page.screen))
+            let mount = PageMount()
+            let (host, window) = Self.park(MountedAutomationPage(
+                screen: page.screen, library: SavedLibraryModel(inputs: SavedLibraryModel.Inputs()),
+                manager: page.manager, undo: page.undo, mount: mount
+            ))
+            defer { Self.unpark(window) }
+            let newer = Page(
+                manager: page.manager, undo: page.undo, screen: page.screen, host: host, window: window, mount: mount,
+                shown: opened, trial: page.trial
+            )
+            try await newer.toggleLoop()
+            try #require(newer.loops != opened.playlistLoops, "the newer page's edit never reached the display")
+
+            page.mount.shown = false
+            try await page.settle(for: .milliseconds(500))
+
+            #expect(page.undo.pageRevert != nil, "the page that left took the newer page's revert with it")
+            #expect(await page.undo.undo() == nil, "Undo ran a history step while the newer page held the revert")
+            try await newer.settle(for: .seconds(2)) { newer.loops == opened.playlistLoops }
+            #expect(newer.loops == opened.playlistLoops, "Undo did not run the newer page's revert")
+        }
+    }
+
+    @Test("An edit the display's configuration never took leaves no undo step behind", .timeLimit(.minutes(1)))
+    func unwrittenEditRecordsNoStep() async throws {
+        try await withPage(displayID: 0xA171_000B) { page in
+            try await page.settle(for: .seconds(3)) { Page.element(named: page.trial.title, in: page.host) != nil }
+            page.manager.isTerminating = true
+            try await page.press("Loop")
+            try await page.settle(for: .milliseconds(300))
+            page.manager.isTerminating = false
+            try #require(page.loops == page.shown.playlistLoops, "the refused edit reached the display")
+
+            page.mount.shown = false
+            try await page.settle(for: .milliseconds(500))
+
+            #expect(page.undo.undoSteps.isEmpty, "leaving the page recorded a step for an edit that never reached the display")
+        }
+    }
+
+    @Test("Leaving a schedule whose slots cannot be saved asks first instead of closing", .timeLimit(.minutes(1)))
+    func backWithUnsavableSlotsAsksFirst() async throws {
+        let unsavable: (inout ScreenConfiguration, WallpaperQueueEntry) -> Void = { config, trial in
+            config.wallpaperMode = .schedule
+            config.scheduleSlots = [ScheduleSlot(startHour: 6, endHour: 12, label: "Morning")]
+            config.scheduleFallback = trial
+        }
+        try await withPage(displayID: 0xA171_000C, configure: unsavable) { page in
+            let language = AppLanguagePreference.current(in: .appScoped()).localizationBundle()
+            try await page.settle(for: .seconds(1))
+            try await page.press(String(localized: "Back to \(page.screen.name)", bundle: language))
+            try await page.settle(for: .milliseconds(300))
+
+            #expect(page.mount.closes == 0, "Back closed the page and dropped slots that were never saved")
         }
     }
 }

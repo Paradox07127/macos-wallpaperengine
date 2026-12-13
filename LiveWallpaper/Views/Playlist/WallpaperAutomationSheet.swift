@@ -89,6 +89,8 @@ struct WallpaperAutomationSheet: View {
     @State private var loadedDraft: Draft?
     @State private var committedDraft: Draft?
     @State private var edited = false
+    @State private var revertOwner = UUID()
+    @State private var confirmingDiscard = false
     @State private var entryConfiguration: ScreenConfiguration?
     @State private var showsSidelined = false
     @State private var selectedQueueID: WallpaperQueueEntry.ID?
@@ -326,12 +328,10 @@ struct WallpaperAutomationSheet: View {
         // On the container, not `panel`: the panel reappears after each pick, and reloading then would drop the draft.
         .onAppear(perform: load)
         .onChange(of: canRevert) { _, revertible in
-            undo?.pageRevert = revertible ? revert : nil
+            undo?.setPageRevert(revertible ? revert : nil, owner: revertOwner)
         }
         .onDisappear {
-            if canRevert {
-                undo?.pageRevert = nil
-            }
+            undo?.setPageRevert(nil, owner: revertOwner)
             let record: @MainActor () -> Void = { [undo, entryConfiguration, edited, screen] in
                 if let entryConfiguration, edited {
                     undo?.recordAutomationEdit(restoring: entryConfiguration, on: screen)
@@ -384,6 +384,11 @@ struct WallpaperAutomationSheet: View {
             } else if canSave {
                 save()
             }
+        }
+        .alert("Discard changes to wallpaper automation?", isPresented: $confirmingDiscard) {
+            Button("Discard Changes", action: presentation.close)
+            Button("Keep Editing", role: .cancel) {}
+                .keyboardShortcut(.defaultAction)
         }
     }
 
@@ -589,6 +594,8 @@ struct WallpaperAutomationSheet: View {
         } else if guide.context != nil {
             // Back and the breadcrumb stay live while the guide is open; they belong to the guide then.
             guide.close()
+        } else if !canSave {
+            confirmingDiscard = true
         } else {
             presentation.close()
         }
@@ -1549,11 +1556,11 @@ struct WallpaperAutomationSheet: View {
         if !slotsAreValid {
             saved.slots = committedDraft?.slots ?? []
         }
-        manager.updateWallpaperAutomation(
+        guard manager.updateWallpaperAutomation(
             queue: queue, slots: saved.slots, fallback: fallback ?? (mode == .schedule ? derivedFallback : nil), mode: mode,
             rotationMinutes: rotation, autoAdvance: autoAdvance, loops: loops, alignsToClock: alignsToClock, shuffle: shuffle,
             libraryShuffleRotationMinutes: libraryRotation, libraryShuffleExcludedIDs: excludedIDs.sorted(), previewedEntryID: preview?.entryID, for: screen
-        )
+        ) else { return }
         committedDraft = saved
         edited = true
         shownBeforeTrial = nil

@@ -202,14 +202,16 @@ final class WallpaperAutomationOrchestrator {
         startAutomaticSelection(indices.map { (queue[$0], Optional($0)) }, source: .playlist, for: screen)
     }
 
+    @discardableResult
     func updateAutomation(
         queue: [WallpaperQueueEntry], slots: [ScheduleSlot], fallback: WallpaperQueueEntry? = nil, mode: WallpaperMode,
         rotationMinutes: Int?, autoAdvance: Bool = true, loops: Bool = true, alignsToClock: Bool = false,
         shuffle: Bool, libraryShuffleRotationMinutes: Int? = nil, libraryShuffleExcludedIDs: [String]? = nil,
         previewedEntryID: WallpaperQueueEntry.ID? = nil, for screen: Screen
-    ) {
+    ) -> Bool {
         guard var config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint),
-              mode != .schedule || slots.allSatisfy({ SchedulePolicy.conflicts(slot: $0, against: slots).isEmpty }) else { return }
+              mode != .schedule || slots.allSatisfy({ SchedulePolicy.conflicts(slot: $0, against: slots).isEmpty }) else { return false }
+        let previous = config
         let previousMode = config.wallpaperMode
         let previousQueue = config.effectiveWallpaperQueue
         let cursor = config.playlistCursorIndex ?? 0
@@ -243,7 +245,11 @@ final class WallpaperAutomationOrchestrator {
             var seenExcluded: Set<String> = []
             config.libraryShuffleExcludedIDs = libraryShuffleExcludedIDs.filter { seenExcluded.insert($0).inserted }
         }
-        cancelAutomaticSelection(for: screen.id)
+        if mode != previousMode || config.wallpaperQueue != previousQueue || config.scheduleSlots != previous.scheduleSlots
+            || config.scheduleFallback != previous.scheduleFallback
+            || config.libraryShuffleExcludedIDs != previous.libraryShuffleExcludedIDs {
+            cancelAutomaticSelection(for: screen.id)
+        }
         saveConfiguration(config)
         if mode != .libraryShuffle {
             shuffleDecks[screen.id] = LibraryShuffleDeck()
@@ -253,12 +259,18 @@ final class WallpaperAutomationOrchestrator {
                 advanceLibraryShuffle(for: screen)
             }
         } else if mode == .schedule {
-            checkAndApplySchedule(for: screen, force: true)
-        } else if mode == .playlist, previousMode != .playlist || (previewedCursor == nil && currentID != nil && keptCursor == nil),
+            let minute = SchedulePolicy.minuteOfDay(now(), calendar: calendar())
+            let plannedChanged = previousMode != .schedule
+                || SchedulePolicy.plannedEntry(for: previous, minute: minute)?.content
+                != SchedulePolicy.plannedEntry(for: config, minute: minute)?.content
+            checkAndApplySchedule(for: screen, force: plannedChanged)
+        } else if mode == .playlist,
+                  previousMode != .playlist || previousQueue.isEmpty || (previewedCursor == nil && currentID != nil && keptCursor == nil),
                   let entries = config.wallpaperQueue, !entries.isEmpty {
             let index = config.playlistCursorIndex ?? 0
             applyEntry(entries[index], cursor: index, for: screen)
         }
+        return true
     }
 
     func replaceWallpaperQueue(_ entries: [WallpaperQueueEntry], for screen: Screen) {

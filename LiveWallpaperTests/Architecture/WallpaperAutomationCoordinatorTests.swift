@@ -536,6 +536,51 @@ struct WallpaperAutomationCoordinatorTests {
         #expect(removedOther.cursor == 0)
     }
 
+    @Test("Adding records to an empty playlist plays the first one")
+    func fillingAnEmptyPlaylistPlaysItsFirstRecord() async throws {
+        let screen = try Screen(nsScreen: #require(NSScreen.screens.first))
+        let rows = ["A", "B"].map { WallpaperQueueEntry(id: $0, title: $0, content: .html(source: .inline($0), config: .default)) }
+        var config = ScreenConfiguration(screenID: screen.id, wallpaper: .html(source: .inline("P"), config: .default))
+        config.wallpaperMode = .playlist
+        config.wallpaperQueue = []
+        let store = WallpaperConfigurationStore(persistence: AutomationTestConfigurationPersistence([config]))
+        var restored: [WallpaperContent] = []
+        let orchestrator = Self.scheduleOrchestrator(store: store, screen: screen, clock: { automationTime(12) }, restore: { _, proposed in
+            restored.append(proposed.activeWallpaper)
+            store.save(proposed)
+        })
+
+        orchestrator.updateAutomation(queue: rows, slots: [], mode: .playlist, rotationMinutes: nil, shuffle: false, for: screen)
+        await Self.settle()
+
+        #expect(restored == [rows[0].content], "the display kept its old wallpaper after the empty playlist was filled")
+        #expect(store.get(for: screen.id)?.playlistCursorIndex == 0)
+    }
+
+    @Test("Saving a schedule whose current slot is unchanged keeps a hand-picked wallpaper")
+    func unchangedSlotSaveKeepsTheHandPick() async throws {
+        let screen = try Screen(nsScreen: #require(NSScreen.screens.first))
+        let store = WallpaperConfigurationStore(persistence: AutomationTestConfigurationPersistence([Self.plannedConfiguration(for: screen)]))
+        var restored: [WallpaperContent] = []
+        let orchestrator = Self.scheduleOrchestrator(store: store, screen: screen, clock: { automationTime(13) }, restore: { _, config in
+            restored.append(config.activeWallpaper)
+            store.save(config)
+        })
+        orchestrator.checkAndApplySchedule(for: screen)
+        await Self.settle()
+        try #require(restored == [Self.dayPage.content])
+        try Self.pickByHand(on: screen, in: store)
+
+        var slots = try #require(store.get(for: screen.id)?.scheduleSlots)
+        slots[1].endMinute = 23 * 60
+        orchestrator.updateAutomation(
+            queue: [], slots: slots, fallback: Self.fallbackVideo, mode: .schedule, rotationMinutes: nil, shuffle: false, for: screen
+        )
+        await Self.settle()
+
+        #expect(restored.count == 1, "saving another slot's hours put the planned wallpaper back over the hand pick")
+    }
+
     @Test("Without a picked fallback, an old video-only plan still falls back to its primary video")
     func legacyPlanFallsBackToPrimaryVideo() throws {
         let screen = try Screen(nsScreen: #require(NSScreen.screens.first))

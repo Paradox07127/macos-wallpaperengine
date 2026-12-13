@@ -19,12 +19,13 @@ protocol UndoRestoring: WallpaperApplying {
     func weatherOverlay(for screen: Screen) -> WeatherOverlayConfiguration
     func updateSceneDescriptor(_ descriptor: SceneDescriptor, for screen: Screen) async
     func automaticSwitchMark(for fingerprint: String) -> AutomaticSwitchMark?
+    @discardableResult
     func updateWallpaperAutomation(
         queue: [WallpaperQueueEntry], slots: [ScheduleSlot], fallback: WallpaperQueueEntry?, mode: WallpaperMode,
         rotationMinutes: Int?, autoAdvance: Bool, loops: Bool, alignsToClock: Bool,
         shuffle: Bool, libraryShuffleRotationMinutes: Int?, libraryShuffleExcludedIDs: [String]?,
         previewedEntryID: WallpaperQueueEntry.ID?, for screen: Screen
-    )
+    ) -> Bool
 }
 
 /// The Edit Desk window's undo history: what each change replaced, put back through the product restore path.
@@ -220,7 +221,8 @@ final class EditDeskUndoStack {
     private(set) var undoSteps: [Step] = []
     private(set) var redoSteps: [Step] = []
     var commandsSuppressed = false
-    var pageRevert: (@MainActor () -> Void)?
+    private(set) var pageRevert: (@MainActor () -> Void)?
+    @ObservationIgnored private var pageRevertOwner: UUID?
     /// Posts the line announcing a step a `record…` call added, with that step's Undo button.
     @ObservationIgnored var onRecord: (@MainActor (_ text: String, _ stepID: UUID) -> Void)?
     @ObservationIgnored private let manager: any UndoRestoring
@@ -296,6 +298,16 @@ final class EditDeskUndoStack {
         Task {
             guard let outcome = redo ? await self.redo() : await self.undo() else { return }
             toasts.post(outcome)
+        }
+    }
+
+    func setPageRevert(_ revert: (@MainActor () -> Void)?, owner: UUID) {
+        if let revert {
+            pageRevert = revert
+            pageRevertOwner = owner
+        } else if pageRevertOwner == owner {
+            pageRevert = nil
+            pageRevertOwner = nil
         }
     }
 

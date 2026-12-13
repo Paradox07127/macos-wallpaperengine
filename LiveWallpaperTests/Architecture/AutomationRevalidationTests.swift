@@ -85,6 +85,21 @@ struct AutomationQueueEditRaceTests {
         #expect(saved.playlistCursorIndex == 0)
     }
 
+    @Test("Saving only playback settings lets the row being checked land", .timeLimit(.minutes(1)))
+    func settingsOnlySaveKeepsTheSelection() async throws {
+        let screen = try Screen(nsScreen: #require(NSScreen.screens.first))
+        let (orchestrator, store, gate, landed) = makeRig(screen: screen)
+
+        orchestrator.advancePlaylist(for: screen)
+        await gate.waitForPending(1)
+        orchestrator.updateAutomation(queue: rows, slots: [], mode: .playlist, rotationMinutes: 30, loops: false, shuffle: false, for: screen)
+        _ = gate.resumeOldest(true)
+        await settle()
+
+        #expect(landed() == [rows[1].content], "a settings change cancelled the switch under way")
+        #expect(store.get(for: screen.id)?.playlistLoops == false)
+    }
+
     @Test("A row removed behind the selection's back is skipped and the next row lands at its own index", .timeLimit(.minutes(1)))
     func removedCandidateIsSkippedAfterTheCheck() async throws {
         let screen = try Screen(nsScreen: #require(NSScreen.screens.first))
