@@ -117,6 +117,7 @@ struct BrowsePane: View {
             VStack(spacing: 0) {
                 filterBand
                 if showsResults {
+                    downloadRequirementBanner
                     keyRejectedBanner
                     rateLimitBanner
                 }
@@ -167,6 +168,19 @@ struct BrowsePane: View {
             )
         } else {
             ScrollView { cardGrid(liked) }
+        }
+    }
+
+    @ViewBuilder
+    private var downloadRequirementBanner: some View {
+        if doctor.username == nil {
+            InlineNoticeBanner(
+                tint: DesignTokens.Colors.Status.info,
+                symbol: "info.circle.fill",
+                title: Text("Browsing is free. Downloading needs a Steam account that owns Wallpaper Engine.")
+            )
+            .padding(.horizontal, DesignTokens.LibraryFilterBar.horizontalPadding)
+            .padding(.top, DesignTokens.LibraryFilterBar.verticalPadding)
         }
     }
 

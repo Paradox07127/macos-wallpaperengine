@@ -200,7 +200,7 @@ struct PasteSheet: View {
                 Button {
                     model.ingestFromRawInput()
                 } label: {
-                    Label("Add to List", systemImage: "plus.circle.fill")
+                    Label("Add to Download List", systemImage: "plus.circle.fill")
                         .font(DesignTokens.Typography.bodyEmphasized)
                 }
                 .buttonStyle(.borderedProminent)

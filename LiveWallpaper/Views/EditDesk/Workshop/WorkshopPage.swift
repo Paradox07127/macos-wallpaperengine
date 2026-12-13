@@ -177,7 +177,18 @@ struct WorkshopPage: View {
                 }
                 .infoOverlay(isPresented: page.$isShowingDownloads) { close in
                     AppLanguageScope(defaults: .appScoped()) {
-                        WorkshopDownloadsSheet(onConnectSteam: page.presentWizard, onDismiss: close)
+                        WorkshopDownloadsSheet(
+                            onConnectSteam: page.presentWizard,
+                            onApply: { itemID, screenID in
+                                WorkshopModalWiring.live(
+                                    session: page.session, doctor: page.doctor, screenManager: page.screenManager,
+                                    sceneCapable: page.featureCatalog.isEnabled(.scene), undo: page.undo, toasts: page.toasts,
+                                    item: { id in page.session.browse.items.first { $0.id == id } },
+                                    confirm: { page.pendingReplacement = $0 }
+                                ).press(screenID, itemID: itemID)
+                            },
+                            onDismiss: close
+                        )
                     }
                 }
                 .sheet(isPresented: page.$isShowingPasteSheet) {
