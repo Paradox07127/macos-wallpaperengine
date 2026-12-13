@@ -46,9 +46,6 @@ enum StageGeometry {
     /// that left 60pt of dead air under the cards, so the shelf sits lower and tighter.
     static let cardRowBottomInset: CGFloat = 157
     static let cardRowMinLeading: CGFloat = 48
-    /// Perspective distance for each shelf card's own projection. 1100 (the design comp's value)
-    /// leaves a 200pt card with an 8% taper, which reads as flat; this is close enough for the
-    /// card's far edge to foreshorten visibly.
     static let shelfPerspective: CGFloat = 500
     /// Cards the shelf shows at once; the band is this many slots wide. Also the settings default.
     static let shelfCapacity = 20
@@ -58,7 +55,6 @@ enum StageGeometry {
     static let fanRadius: CGFloat = 1500
     static let fanRise: CGFloat = 18
     static let fanFadeDegrees: ClosedRange<CGFloat> = 13 ... 16
-    /// Focus Row: 176pt cards (0.88) whose middle one grows by a quarter, to 220pt, within one slot.
     static let focusRowRestScale: CGFloat = 0.88
     static let focusRowGrowth: CGFloat = 0.25
     static let shelfHeight: CGFloat = 283
@@ -549,7 +545,6 @@ enum StageGeometry {
                 anchorX: 0.5, hoverLift: -30, hoverDepth: 0, hoverTiltDegrees: 0
             )
         case .focusRow:
-            // A 176pt card and an 18pt gap per slot.
             ShelfMetrics(
                 pitch: 229, tiltDegrees: 0, depthStep: 0, dimStep: 0.3, maxDim: 0.3,
                 anchorX: 0.5, hoverLift: -8, hoverDepth: 0, hoverTiltDegrees: 0
