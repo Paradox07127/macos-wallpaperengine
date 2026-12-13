@@ -6,6 +6,7 @@ import Testing
 @MainActor
 @Suite("Video preload switch")
 struct VideoPreloadToggleTests {
+    @MainActor
     private final class BudgetBox {
         var bytes: Int
 

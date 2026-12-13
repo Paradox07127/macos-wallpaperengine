@@ -142,7 +142,7 @@ struct SystemWallpaperLibraryView: View {
         }
     }
 
-    private func updateAction(for item: SystemWallpaperManifest.Item) -> (() -> Void)? {
+    private func updateAction(for item: SystemWallpaperManifest.Item) -> (@MainActor () -> Void)? {
         let candidates = SystemWallpaperCandidate.all(bookmarks: BookmarkStore.shared.bookmarks,
                                                       service: service, includingPublished: true)
         guard let candidate = candidates.first(where: { $0.publicationID == item.id }) else { return nil }
@@ -243,8 +243,8 @@ struct SystemWallpaperTile: View {
     let thumbnailURL: URL?
     let videoURL: URL?
     let isInUse: Bool
-    var onUpdate: (() -> Void)?
-    let onRemove: () -> Void
+    var onUpdate: (@MainActor () -> Void)?
+    let onRemove: @MainActor () -> Void
 
     @State private var isHovering = false
     @State private var thumbnail: CGImage?
@@ -283,7 +283,7 @@ struct SystemWallpaperTile: View {
     }
 
     private var menuSections: [[StageMenuItem]] {
-        Self.menuSections(videoURL: videoURL, onUpdate: onUpdate.map { update in { update() } }, onRemove: { onRemove() })
+        Self.menuSections(videoURL: videoURL, onUpdate: onUpdate, onRemove: onRemove)
     }
 
     static func menuSections(

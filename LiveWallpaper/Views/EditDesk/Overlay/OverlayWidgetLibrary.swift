@@ -128,9 +128,10 @@ struct OverlayWidgetLibrary: View {
             VStack(alignment: .leading, spacing: 0) {
                 LazyVStack(alignment: .leading, spacing: Self.sectionGap) {
                     ForEach(items) { item in
+                        let isLast = item.id == items.last?.id
                         section(item)
-                            .onGeometryChange(for: CGFloat?.self) { geometry in
-                                item.id == items.last?.id ? geometry.size.height : nil
+                            .onGeometryChange(for: CGFloat?.self) { @Sendable geometry in
+                                isLast ? geometry.size.height : nil
                             } action: { height in
                                 if let height { lastSectionHeight = height }
                             }

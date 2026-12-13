@@ -6,6 +6,7 @@ import Testing
 @MainActor
 @Suite("Pause when covered by windows switch")
 struct CoveredPauseToggleTests {
+    @MainActor
     private final class SettingsBox {
         var settings: GlobalSettings
 

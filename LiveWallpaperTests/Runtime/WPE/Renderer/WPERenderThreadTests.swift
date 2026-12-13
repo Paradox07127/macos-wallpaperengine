@@ -213,7 +213,7 @@ struct WPERenderThreadTests {
     @Test("a stopped and released render thread frees its lifecycle state (no source/context cycle)")
     func stoppedThreadFreesLifecycle() async {
         var thread: WPERenderThread? = WPERenderThread(label: "test.lifecycle.release")
-        weak var lifecycle = thread?.lifecycleForTesting
+        weak let lifecycle = thread?.lifecycleForTesting
         let ran = Counter()
         thread?.perform { ran.increment() }
         #expect(await eventually { ran.count == 1 })

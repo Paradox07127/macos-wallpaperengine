@@ -377,8 +377,7 @@ struct SettingsPersistenceFailureTests {
 }
 
 /// Only fails the actual tmp → primary promotion, allowing backup rotation and rollback.
-/// Every mutation of the injector is protected: FileManager is called on the persistence actor.
-private final class PromotionFailureFileManager: FileManager, @unchecked Sendable {
+private final class PromotionFailureFileManager: FileManager {
     private let gate = NSLock()
     private var blocked: Set<String> = []
     private var receipts: [String: Int] = [:]

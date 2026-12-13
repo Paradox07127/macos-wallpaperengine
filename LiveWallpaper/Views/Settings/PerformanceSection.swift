@@ -1,6 +1,7 @@
 import LiveWallpaperCore
 import SwiftUI
 
+@MainActor
 enum CoveredPauseToggle {
     static func binding(
         fullScreen: Binding<Bool>,

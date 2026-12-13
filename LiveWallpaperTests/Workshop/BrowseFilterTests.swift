@@ -400,22 +400,25 @@ struct BrowseRequestShapeTests {
 
     @Test("Searching by Relevance before any browse pick keeps later Settings default changes in effect")
     func relevanceDoesNotFreezeTheSettingsDefault() async throws {
-        var settings = GlobalSettings()
-        settings.workshopDefaultSort = WorkshopSortMode.newest.rawValue
+        final class SettingsSource {
+            var settings = GlobalSettings()
+        }
+        let source = SettingsSource()
+        source.settings.workshopDefaultSort = WorkshopSortMode.newest.rawValue
         let suite = try TestScratch.defaultsSuite("workshop.browse.request.relevanceKeepsSettingsDefault")
         defer { suite.discard() }
         let (services, servicesDirectory) = Self.makeStubbedServices()
         defer { try? FileManager.default.removeItem(at: servicesDirectory) }
         services.hasWebAPIKey = true
         let model = BrowseViewModel(
-            services: services, defaults: suite.defaults, loadGlobalSettings: { settings },
+            services: services, defaults: suite.defaults, loadGlobalSettings: { source.settings },
             publicSource: Self.makeStubbedPublicSource(in: servicesDirectory)
         )
 
         model.searchInput = "rain"
         model.updateSort(.search)
         model.searchInput = ""
-        settings.workshopDefaultSort = WorkshopSortMode.mostSubscribed.rawValue
+        source.settings.workshopDefaultSort = WorkshopSortMode.mostSubscribed.rawValue
         model.onAppear()
         await model.appearRefresh?.value
 

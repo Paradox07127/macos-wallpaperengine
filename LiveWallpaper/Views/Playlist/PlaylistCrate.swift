@@ -72,14 +72,14 @@ struct PlaylistCrate: View {
     }
 
     private func recordView(_ record: Record, index: Int, anchor: Int, fit: CanvasFit) -> some View {
-        let lifted = lift?.id == record.id ? lift : nil
-        let position = lift.map { Self.previewIndex(of: index, from: $0.from, to: $0.target) } ?? index
-        let playingPosition = records.firstIndex { $0.id == currentID }.map { playing in
+        let lifted: Lift? = lift?.id == record.id ? lift : nil
+        let position: Int = lift.map { Self.previewIndex(of: index, from: $0.from, to: $0.target) } ?? index
+        let playingPosition: Int? = records.firstIndex { $0.id == currentID }.map { playing in
             lift.map { Self.previewIndex(of: playing, from: $0.from, to: $0.target) } ?? playing
         }
-        let offset = position - anchor
-        let slot = Self.slot(lifted.map { $0.from - anchor } ?? offset)
-        let hovered = hoveredID == record.id && lift == nil && offset != 0
+        let offset: Int = position - anchor
+        let slot: Slot = Self.slot(lifted.map { $0.from - anchor } ?? offset)
+        let hovered: Bool = hoveredID == record.id && lift == nil && offset != 0
         var center = slot.center
         var scale = slot.scale
         if let lifted {
@@ -96,30 +96,38 @@ struct PlaylistCrate: View {
         let isSelected = selectedID == record.id
         let number = String(format: "%02d", position + 1)
         // The played record next to the centre stays undimmed; earlier ones darken under an opaque scrim.
-        let dimmed = lifted == nil && offset != 0 && playingPosition.map { position < $0 - 1 } == true
+        let dimmed: Bool = lifted == nil && offset != 0 && playingPosition.map { position < $0 - 1 } == true
         let elevation: CrateElevation = lifted != nil ? .lifted : offset == 0 ? .centered : .resting
         // Played records stack nearer the viewer the farther they sit from the centre; upcoming ones recede.
         let layer: Double = lifted != nil ? 300 : offset == 0 ? 100 : Double(50 - offset)
+        let tab: String? = hoveredID == record.id && lift == nil
+            ? "\(number)  \(record.title)"
+            : abs(offset) > Self.evenlySpaced ? nil : number
+        let unscale: CGFloat = 1 / scale
+        let value: Text = isPlaying ? Text("Now playing") : Text(verbatim: "")
+        let traits: AccessibilityTraits = isSelected ? .isSelected : []
+        let badgeInset: CGFloat = PlaylistCrate.cardInset + 10
+        let pose = Slot(center: center, scale: scale, tilt: slot.tilt, roll: slot.roll)
 
-        return Button {
+        let card = Button {
             selectedID = record.id
             focusedID = record.id
         } label: {
             CrateRecordCard(
                 record: record,
-                tab: hoveredID == record.id && lift == nil ? "\(number)  \(record.title)" : abs(offset) > Self.evenlySpaced ? nil : number,
+                tab: tab,
                 isPlaying: isPlaying,
                 showsNowPlaying: isPlaying && offset == 0,
                 isSelected: isSelected,
                 isDimmed: dimmed,
                 elevation: elevation,
-                tabScale: 1 / scale
+                tabScale: unscale
             )
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: record.title))
-        .accessibilityValue(isPlaying ? Text("Now playing") : Text(verbatim: ""))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityValue(value)
+        .accessibilityAddTraits(traits)
         .accessibilityAction(named: Text("Preview on This Display")) { onPreview(index) }
         .accessibilityAction(named: Text("Move Up")) {
             if index > 0 {
@@ -132,31 +140,32 @@ struct PlaylistCrate: View {
             }
         }
         .accessibilityAction(named: Text("Remove")) { onRemove(index) }
-        .highPriorityGesture(liftGesture(record, index: index, fit: fit))
-        .overlay(alignment: .topTrailing) {
-            HStack(spacing: 6) {
-                if hoveredID == record.id, lift == nil {
-                    removeButton(index: index)
+        return card
+            .highPriorityGesture(liftGesture(record, index: index, fit: fit))
+            .overlay(alignment: .topTrailing) {
+                HStack(spacing: 6) {
+                    if hoveredID == record.id, lift == nil {
+                        removeButton(index: index)
+                    }
+                    badge(index)
                 }
-                badge(index)
+                .scaleEffect(unscale, anchor: .topTrailing)
+                .padding(badgeInset)
             }
-            .scaleEffect(1 / scale, anchor: .topTrailing)
-            .padding(PlaylistCrate.cardInset + 10)
-        }
-        .onHover { inside in hover(record.id, inside) }
-        .contextMenu {
-            Button("Preview on This Display", systemImage: "play.fill") { onPreview(index) }
-            Button("Move Up", systemImage: "arrow.up") { onStep(index, -1) }
-                .disabled(index == 0)
-            Button("Move Down", systemImage: "arrow.down") { onStep(index, 1) }
-                .disabled(index == records.count - 1)
-            Divider()
-            Button(role: .destructive) { onRemove(index) } label: {
-                Label { Text("Remove").foregroundStyle(DesignTokens.Colors.Status.danger) } icon: { Image(systemName: "trash") }
+            .onHover { inside in hover(record.id, inside) }
+            .contextMenu {
+                Button("Preview on This Display", systemImage: "play.fill") { onPreview(index) }
+                Button("Move Up", systemImage: "arrow.up") { onStep(index, -1) }
+                    .disabled(index == 0)
+                Button("Move Down", systemImage: "arrow.down") { onStep(index, 1) }
+                    .disabled(index == records.count - 1)
+                Divider()
+                Button(role: .destructive) { onRemove(index) } label: {
+                    Label { Text("Remove").foregroundStyle(DesignTokens.Colors.Status.danger) } icon: { Image(systemName: "trash") }
+                }
             }
-        }
-        .crateTransform(Slot(center: center, scale: scale, tilt: slot.tilt, roll: slot.roll), fit: fit)
-        .zIndex(layer)
+            .crateTransform(pose, fit: fit)
+            .zIndex(layer)
     }
 
     private func removeButton(index: Int) -> some View {

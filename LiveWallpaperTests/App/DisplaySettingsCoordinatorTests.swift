@@ -89,12 +89,13 @@ final class DisplaySettingsCoordinatorTests {
             try await Task.sleep(for: .milliseconds(10))
         }
 
-        #expect(displays.calls == [
+        let expected: [FakeDisplayCall] = [
             .applyMode(Self.looksLike1512, screen.id),
             .applyMode(Self.native, screen.id),
             .applyMode(Self.looksLike1800, screen.id),
             .persistMode(screen.id),
-        ])
+        ]
+        #expect(displays.calls == expected)
         #expect(displays.mode(of: screen.id) == Self.looksLike1800)
     }
 
