@@ -220,7 +220,7 @@ struct MusicOverlaySection: View {
                     source == .albumArt ? "Album art" : "Custom color"
                 }
             )
-            .frame(maxWidth: 210)
+            .frame(width: 180)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Accent"))
         }
