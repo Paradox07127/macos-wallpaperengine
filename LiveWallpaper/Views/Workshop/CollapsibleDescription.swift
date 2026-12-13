@@ -7,8 +7,6 @@ struct CollapsibleDescription: View {
     @Binding var isExpanded: Bool
     let collapsedLineLimit: Int
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     /// The text's height with no crop of any kind.
     @State private var fullHeight: CGFloat = 0
     @State private var limitedHeight: CGFloat = 0
@@ -22,15 +20,7 @@ struct CollapsibleDescription: View {
         VStack(alignment: .leading, spacing: 4) {
             description(collapsed: collapsed)
             if isExpandable {
-                Button {
-                    withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.disclosure)) { isExpanded.toggle() }
-                } label: {
-                    Text(isExpanded ? "Show less" : "Show more")
-                        .font(DesignTokens.Typography.caption)
-                        .foregroundStyle(Color.accentColor)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(Text(isExpanded ? "Show less" : "Show more"))
+                DisclosureDivider(Text(isExpanded ? "Show less" : "Show more"), isExpanded: $isExpanded)
             }
         }
         .onChange(of: text) { _, _ in

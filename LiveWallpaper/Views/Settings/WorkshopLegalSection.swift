@@ -75,9 +75,13 @@ struct WorkshopLegalSection: View {
                     Button {
                         NSWorkspace.shared.open(reference.url)
                     } label: {
-                        Text(reference.title)
+                        HStack(spacing: DesignTokens.Spacing.xs) {
+                            Text(reference.title)
+                            Image(systemName: "arrow.up.right")
+                        }
                     }
-                    .buttonStyle(.link)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .fixedSize()
                 }
                 Spacer(minLength: 0)

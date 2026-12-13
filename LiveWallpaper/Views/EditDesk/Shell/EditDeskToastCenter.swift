@@ -176,16 +176,16 @@ struct EditDeskToastHost: View {
                     Text("Undo", comment: "Button on the toast after a wallpaper change in the Edit Desk; reverts that change.")
                         .font(DesignTokens.EditDesk.Typography.body)
                 }
-                .buttonStyle(.borderless)
-                .foregroundStyle(DesignTokens.EditDesk.Colors.link)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
             if let action = toast.action {
                 Button { center.performAction(toast.id) } label: {
                     Text(verbatim: action.title)
                         .font(DesignTokens.EditDesk.Typography.body)
                 }
-                .buttonStyle(.borderless)
-                .foregroundStyle(DesignTokens.EditDesk.Colors.link)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
             if toast.lifetime == nil {
                 GlassIconButton("xmark", size: .small) { center.dismiss(toast.id) }

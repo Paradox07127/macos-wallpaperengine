@@ -146,9 +146,9 @@ struct WallpaperFactGrid: View {
                     Image(systemName: authorLink.symbol)
                         .imageScale(.small)
                 }
-                .foregroundStyle(Color.accentColor)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
             .font(DesignTokens.EditDesk.Typography.chip)
             .frame(maxWidth: .infinity, alignment: .leading)
             .help(Text(verbatim: authorLink.help))

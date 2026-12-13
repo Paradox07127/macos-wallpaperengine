@@ -94,9 +94,13 @@ struct SteamWebAPIKeyEditor: View {
         Button {
             NSWorkspace.shared.open(url)
         } label: {
-            Text(title)
+            HStack(spacing: DesignTokens.Spacing.xs) {
+                Text(title)
+                Image(systemName: "arrow.up.right")
+            }
         }
-        .buttonStyle(.link)
+        .buttonStyle(.bordered)
+        .controlSize(.small)
         .fixedSize()
     }
 }
