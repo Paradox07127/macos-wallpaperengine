@@ -16,8 +16,6 @@ struct LibraryChipsRow: View {
     var keepsImportOnShelf = false
     var showsAerialsControls = false
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     static let filterPanelHeight = DesignTokens.Spacing.sm + DesignTokens.LibraryFilterBar.controlHeight
 
     var body: some View {
@@ -43,9 +41,9 @@ struct LibraryChipsRow: View {
             }
             if isFilterPanelExpanded {
                 LibraryOnlyControl(stage: stage) { filterPanel }
+                    .foldTransition()
             }
         }
-        .animation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.disclosure), value: isFilterPanelExpanded)
     }
 
     private var filterPanel: some View {
@@ -194,9 +192,13 @@ struct FiltersToggle: View {
     @Binding var isExpanded: Bool
     let activeCount: Int
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         Button {
-            isExpanded.toggle()
+            withAnimation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure) {
+                isExpanded.toggle()
+            }
         } label: {
             HStack(spacing: DesignTokens.Spacing.xs) {
                 Image(systemName: "line.3.horizontal.decrease")

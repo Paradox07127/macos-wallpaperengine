@@ -64,7 +64,7 @@ struct SettingsSearchSectionHeader: View {
                         .padding(.vertical, -3)
                 }
             }
-            .animation(.easeInOut(duration: 0.16), value: isHighlighted)
+            .animation(DesignTokens.Motion.feedback, value: isHighlighted)
     }
 
     private var isHighlighted: Bool {
@@ -159,11 +159,7 @@ private struct SettingsSearchAnchorScrollModifier: ViewModifier {
     }
 
     private func move(_ change: () -> Void) {
-        if reduceMotion {
-            change()
-        } else {
-            withAnimation(.easeInOut(duration: 0.22), change)
-        }
+        withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.disclosure), change)
     }
 }
 
@@ -188,7 +184,7 @@ private struct SettingsSearchAnchorTargetModifier: ViewModifier {
                         .stroke(DesignTokens.Colors.accent.opacity(DesignTokens.Opacity.quietStroke), lineWidth: 1)
                 }
             }
-            .animation(.easeInOut(duration: 0.16), value: isHighlighted)
+            .animation(DesignTokens.Motion.feedback, value: isHighlighted)
     }
 
     private var isHighlighted: Bool {

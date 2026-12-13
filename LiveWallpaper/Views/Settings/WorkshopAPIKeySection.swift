@@ -58,11 +58,11 @@ struct WorkshopAPIKeySection: View {
     private var summaryControl: some View {
         if isEditing {
             if services.hasWebAPIKey {
-                Button("Cancel") { isEditing = false }
+                Button("Cancel") { setEditing(false) }
             }
         } else if services.hasWebAPIKey {
             HStack(spacing: DesignTokens.Spacing.xs) {
-                Button("Replace") { isEditing = true }
+                Button("Replace") { setEditing(true) }
                 Button("Forget", role: .destructive) {
                     pendingDestructive = PendingDestructive(.forgetSteamWebAPIKey) {
                         Task { await model.forget() }
@@ -72,7 +72,7 @@ struct WorkshopAPIKeySection: View {
                 .help(Text(verbatim: WorkshopAPIKeyOwnershipInfo.forgetTooltip))
             }
         } else {
-            Button("Set key") { isEditing = true }
+            Button("Set key") { setEditing(true) }
                 .buttonStyle(.borderedProminent)
         }
     }
@@ -85,8 +85,14 @@ struct WorkshopAPIKeySection: View {
     private func save() {
         Task {
             if await model.save() {
-                isEditing = false
+                setEditing(false)
             }
+        }
+    }
+
+    private func setEditing(_ editing: Bool) {
+        withAnimation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.disclosure) {
+            isEditing = editing
         }
     }
 }

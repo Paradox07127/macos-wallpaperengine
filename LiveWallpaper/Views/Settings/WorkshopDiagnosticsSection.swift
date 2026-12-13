@@ -49,6 +49,7 @@ struct WorkshopDiagnosticsSection: View {
     @State private var showingSteamCMDSetup = false
     @State private var fold = WorkshopSettingsFold(anchor: .workshopDiagnostics)
     @Environment(\.settingsSearchMarks) private var searchMarks
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var failed: Bool {
         DoctorProbeKind.allCases.contains { kind in
@@ -113,12 +114,15 @@ struct WorkshopDiagnosticsSection: View {
                 isExpanded: Binding(get: { fold.isExpanded }, set: { fold.setByUser($0) })
             )
             .onChange(of: searchMarks, initial: true) { _, marks in fold.reveal(marks) }
-            .onChange(of: failed, initial: true) { _, failed in fold.openForFailure(failed) }
+            .onAppear { fold.openForFailure(failed) }
+            .onChange(of: failed) { _, failed in
+                withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.disclosure)) { fold.openForFailure(failed) }
+            }
             .onChange(of: service.state) { _, state in
                 if state == .probing {
                     fold.recheck()
                 } else {
-                    fold.openForFailure(failed)
+                    withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.disclosure)) { fold.openForFailure(failed) }
                 }
             }
 

@@ -66,7 +66,7 @@ struct WorkshopSetupOverview: View {
             }
         }
         .frame(height: DesignTokens.StatusBar.height)
-        .animation(DesignTokens.motion(reduceMotion, .easeInOut(duration: 0.2)), value: facets.map(\.state))
+        .animation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.stateChange), value: facets.map(\.state))
         .accessibilityHidden(true)
     }
 

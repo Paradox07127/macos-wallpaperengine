@@ -29,7 +29,7 @@ struct ModalDragGhost: View {
             )
             .rotationEffect(.degrees(-5))
             .scaleEffect(isOverTarget && !reduceMotion ? 0.8 : 1)
-            .animation(.easeOut(duration: 0.18), value: isOverTarget)
+            .animation(DesignTokens.Motion.feedback, value: isOverTarget)
             .modifier(DragGhostShake(trigger: shakeTrigger, reduceMotion: reduceMotion))
             .allowsHitTesting(false)
             .transition(transition)

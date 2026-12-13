@@ -869,7 +869,7 @@ private struct MenuBarPressFeedbackStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1.0)
             .opacity(configuration.isPressed ? 0.85 : 1.0)
-            .animation(.snappy(duration: 0.12), value: configuration.isPressed)
+            .animation(DesignTokens.Motion.feedback, value: configuration.isPressed)
     }
 }
 

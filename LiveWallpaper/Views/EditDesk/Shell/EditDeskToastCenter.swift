@@ -144,10 +144,7 @@ struct EditDeskToastHost: View {
             }
         }
         .padding(.top, Self.newestTopInset)
-        .animation(
-            DesignTokens.motion(reduceMotion, DesignTokens.Motion.modalPresentation(reduceMotion: reduceMotion)),
-            value: center.toasts.map(\.id)
-        )
+        .animation(DesignTokens.Motion.modalPresentation(reduceMotion: reduceMotion), value: center.toasts.map(\.id))
         .task(id: center.nextExpiry) {
             while let deadline = center.nextExpiry {
                 do {
