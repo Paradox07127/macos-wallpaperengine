@@ -71,6 +71,7 @@ struct HomePage: View {
     @State private var offBannerHeight: CGFloat = 0
     /// The library's display banner as laid out above the grid, its top padding included; the stage lands its cards below it.
     @State private var libraryBannerHeight: CGFloat = 0
+    @State private var isLibraryFilterPanelExpanded = false
     /// The display the rename alert is open for; nil closes it.
     @State private var renameTarget: CGDirectDisplayID?
     @State private var renameDraft = ""
@@ -331,7 +332,9 @@ struct HomePage: View {
             content
                 .onChange(of: page.router.libraryTarget) { _, target in
                     if target != nil {
-                        page.library?.chip = .all
+                        page.library?.filter.sources = Set(SavedLibraryModel.Filter.Source.allCases)
+                        page.library?.filter.bookmarksOnly = false
+                        page.library?.filter.recentOnly = false
                     }
                 }
                 .onChange(of: page.gridContentInset, initial: true) { page.stage.gridContentInset = page.gridContentInset }
@@ -856,9 +859,14 @@ struct HomePage: View {
     /// Between the display banner and the grid inside the library's scroll view.
     private static let libraryStackSpacing = DesignTokens.Spacing.sm
 
-    /// What the library stacks above the grid's first row inside its scroll view.
+    /// The open filter panel's height, reserved under the toolbar's band.
+    private var libraryFilterPanelInset: CGFloat {
+        isLibraryFilterPanelExpanded ? LibraryChipsRow.filterPanelHeight : 0
+    }
+
+    /// What the library stacks above the grid's first row, below the toolbar's band.
     private var gridContentInset: CGFloat {
-        var inset: CGFloat = 0
+        var inset = libraryFilterPanelInset
         if libraryTargetScreen != nil {
             inset += libraryBannerHeight + Self.libraryStackSpacing
         }
@@ -910,13 +918,6 @@ struct HomePage: View {
         Binding(get: { library?.query ?? "" }, set: { library?.query = $0 })
     }
 
-    private var chipBinding: Binding<String> {
-        Binding(
-            get: { Self.chipID(library?.chip ?? .all) },
-            set: { library?.chip = SavedLibraryModel.Chip.selection($0, in: featureCatalog) }
-        )
-    }
-
     /// Writing `router.page` straight from the pill skips `select`, which is what records the page
     /// to come back to and what turns Workshop away when the SKU does not have it.
     private var pageBinding: Binding<EditDeskRouter.Page> {
@@ -926,15 +927,14 @@ struct HomePage: View {
     private var chipsRow: some View {
         VStack(alignment: .leading, spacing: DesignTokens.EditDesk.Spacing.s12) {
             LibraryChipsRow(
-                chips: SavedLibraryModel.Chip.displayed(in: featureCatalog).map { LibraryChip(id: Self.chipID($0), title: Self.chipTitle($0)) },
-                selection: chipBinding,
+                sources: SavedLibraryModel.Filter.Source.displayed(in: featureCatalog),
+                filter: Binding(get: { library?.filter ?? .init() }, set: { library?.filter = $0 }),
+                isFilterPanelExpanded: $isLibraryFilterPanelExpanded,
                 searchText: queryBinding,
                 searchPrompt: featureCatalog.isEnabled(.wpeImport) ? "Search by name or tag" : "Search by name",
                 searchShortPrompt: "Search",
                 stage: stage,
                 sort: Binding(get: { library?.sort ?? .recentlyUsed }, set: { library?.sort = $0 }),
-                filter: Binding(get: { library?.filter }, set: { library?.filter = $0 }),
-                filterCount: countLibraryItems(for:),
                 onImport: promptLibraryImport,
                 keepsImportOnShelf: library?.items.isEmpty == true,
                 showsAerialsControls: showsAerialsControls
@@ -947,7 +947,7 @@ struct HomePage: View {
         #if MAS_BUILD
         false
         #else
-        library?.chip == .aerials && library?.aerialsStatus.isAuthorized == true
+        library?.filter.sources == [.aerials] && library?.aerialsStatus.isAuthorized == true
         #endif
     }
 
@@ -955,13 +955,7 @@ struct HomePage: View {
         #if MAS_BUILD
         false
         #else
-        library.chip == .aerials && library.aerialsStatus.isEmpty
-        #endif
-    }
-
-    private func countLibraryItems(for filter: SavedLibraryModel.Filter) -> Int {
-        #if !LITE_BUILD
-        library?.count(of: filter) ?? 0
+        library.filter.sources == [.aerials] && library.aerialsStatus.isEmpty
         #endif
     }
 
@@ -1029,23 +1023,6 @@ struct HomePage: View {
         .position(x: playback.rect.midX, y: playback.rect.midY)
     }
 
-    private static func chipID(_ chip: SavedLibraryModel.Chip) -> String {
-        chip.rawValue
-    }
-
-    static func chipTitle(_ chip: SavedLibraryModel.Chip) -> LocalizedStringKey {
-        switch chip {
-        case .all: "All"
-        case .bookmarks: "Bookmarks"
-        case .recent: "Recent"
-        case .steam: "Steam"
-        case .local: "Local"
-        #if !MAS_BUILD
-        case .aerials: "Aerials"
-        #endif
-        }
-    }
-
     // MARK: Library page
 
     private enum LibraryGridContent {
@@ -1082,7 +1059,7 @@ struct HomePage: View {
         .libraryScrollBars {
             // Reserves the chips row's band; the row itself stays on `shelfChrome` so it can ride the stage in flight.
             Color.clear
-                .frame(height: StageGeometry.gridTop - StageGeometry.topBarHeight)
+                .frame(height: StageGeometry.gridTop - StageGeometry.topBarHeight + libraryFilterPanelInset)
         } bottom: {
             if let library, !library.items.isEmpty {
                 LibraryStatusBar(summary: statusSummary(library))
@@ -1195,7 +1172,7 @@ struct HomePage: View {
                             .transition(.opacity)
                         } else {
                             let clearsSearch = !library.query.isEmpty
-                            let clearsFilters = library.chip != .all || library.filter != nil
+                            let clearsFilters = library.filter.activeCount > 0
                             IllustratedEmptyState(
                                 symbol: "magnifyingglass",
                                 title: library.query.isEmpty ? "No Results" : "No results for “\(library.query)” in Wallpaper Library",
@@ -1204,8 +1181,7 @@ struct HomePage: View {
                                         library.query = ""
                                     }
                                     if clearsFilters {
-                                        library.chip = .all
-                                        library.filter = nil
+                                        library.filter = SavedLibraryModel.Filter()
                                     }
                                 }
                             )

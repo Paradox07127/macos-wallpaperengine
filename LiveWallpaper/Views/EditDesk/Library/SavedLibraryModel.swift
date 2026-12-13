@@ -6,40 +6,41 @@ import Observation
 
 @MainActor @Observable
 final class SavedLibraryModel {
-    enum Chip: String, CaseIterable {
-        case all, bookmarks, recent, steam, local
-        #if !MAS_BUILD
-        case aerials
-        #endif
-
-        static func displayed(in catalog: FeatureCatalog) -> [Chip] {
-            allCases.filter { $0 != .steam || catalog.isEnabled(.wpeImport) }
-        }
-
-        /// A chip this edition does not show selects All.
-        static func selection(_ id: String, in catalog: FeatureCatalog) -> Chip {
-            guard let chip = Chip(rawValue: id), displayed(in: catalog).contains(chip) else { return .all }
-            return chip
-        }
-    }
-
     enum Sort: CaseIterable {
         case recentlyUsed, dateAdded, name, type, size
     }
 
-    enum Filter: Hashable {
+    /// A row is listed when it meets every condition; the defaults list every row.
+    struct Filter: Equatable {
+        enum Source: CaseIterable {
+            case steam, local
+            #if !MAS_BUILD
+            case aerials
+            #endif
+
+            static func displayed(in catalog: FeatureCatalog) -> [Source] {
+                allCases.filter { $0 != .steam || catalog.isEnabled(.wpeImport) }
+            }
+        }
+
+        var sources = Set(Source.allCases)
+        var bookmarksOnly = false
+        /// Keeps the 14 most recently used rows of the whole library.
+        var recentOnly = false
         #if !LITE_BUILD
-        case needsUpdate, cantRun
-        case storage(InstalledStorageKind)
+        var needsUpdate = false
+        var cantRun = false
+        /// Hides the installed projects stored in a way left out; other rows are not stored either way.
+        var storage = Set(InstalledStorageKind.allCases)
         #endif
 
-        /// The Filters menu's order; empty in a build without filters.
-        static var menuOrder: [Filter] {
+        /// How many conditions differ from their defaults.
+        var activeCount: Int {
+            var changed = [sources != Set(Source.allCases), bookmarksOnly, recentOnly]
             #if !LITE_BUILD
-            [.needsUpdate, .cantRun] + InstalledStorageKind.allCases.map { .storage($0) }
-            #else
-            []
+            changed += [needsUpdate, cantRun, storage != Set(InstalledStorageKind.allCases)]
             #endif
+            return changed.filter(\.self).count
         }
     }
 
@@ -170,8 +171,6 @@ final class SavedLibraryModel {
         }
     }
 
-    var chip: Chip = .all
-
     var sort: Sort = .recentlyUsed {
         didSet {
             guard sort != oldValue else { return }
@@ -179,7 +178,7 @@ final class SavedLibraryModel {
         }
     }
 
-    var filter: Filter?
+    var filter = Filter()
     #if !LITE_BUILD
     var updatedWorkshopIDs: Set<String> = [] {
         didSet { rowsRevision &+= 1 }
@@ -337,26 +336,10 @@ final class SavedLibraryModel {
         }
     }
 
-    private var chipItems: [LibraryItem] {
-        switch chip {
-        case .all: items
-        case .bookmarks: items.filter { bookmarkedIDs.contains($0.id) }
-        case .recent:
-            // The recent shelf is limited to the 14 most recently used items before sorting.
-            Array(items.filter { usage(of: $0) != nil }.sorted(by: recentlyUsed).prefix(14))
-        case .steam: items.filter(\.isSteam)
-        case .local: items.filter { !$0.isSteam && $0.kind != .aerial }
-        #if !MAS_BUILD
-        case .aerials: items.filter { $0.kind == .aerial }
-        #endif
-        }
-    }
-
     @MainActor private struct RowsKey: Equatable {
         let revision: Int
-        let chip: Chip
         let sort: Sort
-        let filter: Filter?
+        let filter: Filter
         let query: String
         let language: AppLanguagePreference?
         let locale: Locale
@@ -370,7 +353,7 @@ final class SavedLibraryModel {
 
     var visibleItems: [LibraryItem] {
         let key = RowsKey(
-            revision: rowsRevision, chip: chip, sort: sort, filter: filter, query: query,
+            revision: rowsRevision, sort: sort, filter: filter, query: query,
             language: query.isEmpty ? nil : .current, locale: .current
         )
         if let visibleCache, visibleCache.key == key { return visibleCache.rows }
@@ -383,8 +366,11 @@ final class SavedLibraryModel {
         let search = Search(query)
         let activeFilter = filter
         let order = sort
-        let rows = activeFilter == nil && search == nil ? chipItems : chipItems.filter {
-            matches($0, activeFilter) && matchesQuery($0, search)
+        // Picked before sorting and before the other conditions narrow the rows.
+        let recent = activeFilter.recentOnly
+            ? Set(items.filter { usage(of: $0) != nil }.sorted(by: recentlyUsed).prefix(14).map(\.id)) : nil
+        let rows = activeFilter == Filter() && search == nil ? items : items.filter {
+            matches($0, activeFilter, recent: recent) && matchesQuery($0, search)
         }
         return rows.sorted { lhs, rhs in
             switch order {
@@ -410,27 +396,23 @@ final class SavedLibraryModel {
         }
     }
 
-    /// The rows `filter` would list under the current chip and search.
-    func count(of filter: Filter) -> Int {
-        #if !LITE_BUILD
-        let search = Search(query)
-        return chipItems.count { matches($0, filter) && matchesQuery($0, search) }
-        #endif
-    }
-
-    private func matches(_ item: LibraryItem, _ filter: Filter?) -> Bool {
-        #if !LITE_BUILD
-        switch filter {
-        case nil: return true
-        case .needsUpdate: return needsUpdate(item)
-        case .cantRun: return Self.cannotRun(item)
-        case let .storage(kind):
-            guard case let .workshop(entry) = item.source, entry.origin.resourceLocation != .unsupported else { return false }
-            return kind.matches(entry)
-        }
+    /// `recent`: the rows Recent only keeps; nil while it is off.
+    private func matches(_ item: LibraryItem, _ filter: Filter, recent: Set<LibraryItem.ID>?) -> Bool {
+        #if !MAS_BUILD
+        let source: Filter.Source = item.kind == .aerial ? .aerials : item.isSteam ? .steam : .local
         #else
-        return true
+        let source: Filter.Source = item.isSteam ? .steam : .local
         #endif
+        guard filter.sources.contains(source), !filter.bookmarksOnly || bookmarkedIDs.contains(item.id),
+              recent?.contains(item.id) ?? true else { return false }
+        #if !LITE_BUILD
+        if filter.needsUpdate, !needsUpdate(item) { return false }
+        if filter.cantRun, !Self.cannotRun(item) { return false }
+        if case let .workshop(entry) = item.source, entry.origin.resourceLocation != .unsupported {
+            return filter.storage.contains { $0.matches(entry) }
+        }
+        #endif
+        return true
     }
 
     /// Finder order of the name the card shows.

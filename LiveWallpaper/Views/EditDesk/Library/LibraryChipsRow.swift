@@ -1,70 +1,110 @@
 import LiveWallpaperCore
 import SwiftUI
 
-struct LibraryChip: Identifiable, Hashable {
-    let id: String
-    let title: LocalizedStringKey
-
-    /// `LocalizedStringKey` is only `Equatable`, so `Hashable` cannot be synthesized —
-    /// equality and hashing both key off `id`, matching `Identifiable`.
-    static func == (lhs: LibraryChip, rhs: LibraryChip) -> Bool {
-        lhs.id == rhs.id
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-    }
-}
-
 struct LibraryChipsRow: View {
-    let chips: [LibraryChip]
-    @Binding var selection: String
+    /// The source chips this edition shows.
+    let sources: [SavedLibraryModel.Filter.Source]
+    @Binding var filter: SavedLibraryModel.Filter
+    @Binding var isFilterPanelExpanded: Bool
     @Binding var searchText: String
     let searchPrompt: LocalizedStringKey
     let searchShortPrompt: LocalizedStringKey
     /// The search follows the shelf/library state without invalidating the whole toolbar each frame.
     let stage: EditDeskStageModel
     @Binding var sort: SavedLibraryModel.Sort
-    @Binding var filter: SavedLibraryModel.Filter?
-    /// The rows each filter would list under the current chip and search.
-    let filterCount: (SavedLibraryModel.Filter) -> Int
     let onImport: () -> Void
     /// True shows Add to Library on the shelf too: with an empty library the shelf has nothing else to click.
     var keepsImportOnShelf = false
     var showsAerialsControls = false
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// What the open filter panel adds under the toolbar; the library grid starts this much lower.
+    static let filterPanelHeight = DesignTokens.Spacing.sm + DesignTokens.LibraryFilterBar.controlHeight
+
     var body: some View {
-        LibraryToolbarRow(centersFilters: true) {
-            ForEach(chips) { chip in
-                FilterChip(title: Text(chip.title), isSelected: selection == chip.id) {
-                    selection = chip.id
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            LibraryToolbarRow {
+                LibraryOnlyControl(stage: stage) { filtersToggle }
+            } search: {
+                AdaptiveLibrarySearch(text: $searchText, prompt: searchPrompt, shortPrompt: searchShortPrompt, stage: stage)
+            } sort: {
+                LibraryOnlyControl(stage: stage) {
+                    LibrarySortControl(label: Text(Self.sortTitle(sort))) { sortMenu }
+                        .id(stage.snappedIndex)
+                }
+            } actions: {
+                #if !MAS_BUILD
+                if showsAerialsControls {
+                    AerialsSourceControls()
+                }
+                #endif
+                LibraryOnlyControl(stage: stage, pinned: keepsImportOnShelf) { importButton }
+            }
+            if isFilterPanelExpanded {
+                LibraryOnlyControl(stage: stage) { filterPanel }
+            }
+        }
+        .animation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.disclosure), value: isFilterPanelExpanded)
+    }
+
+    private var filtersToggle: some View {
+        let activeCount = filter.activeCount
+        return Button {
+            isFilterPanelExpanded.toggle()
+        } label: {
+            HStack(spacing: DesignTokens.Spacing.xs) {
+                Image(systemName: "line.3.horizontal.decrease")
+                Text("Filters")
+                if activeCount > 0 {
+                    Text(verbatim: "\(activeCount)")
+                        .monospacedDigit()
+                }
+                Image(systemName: "chevron.down")
+                    .font(DesignTokens.Typography.badge)
+                    .rotationEffect(.degrees(isFilterPanelExpanded ? 180 : 0))
+            }
+            .font(DesignTokens.EditDesk.Typography.body)
+        }
+        .adaptiveGlassButton(activeCount > 0 ? .prominent : .regular, shape: .capsule, size: .large)
+        .help(Text("Filter options"))
+        .accessibilityLabel(Text("Filters"))
+        .accessibilityValue(activeCount > 0 ? Text("\(activeCount) active") : Text("None active"))
+    }
+
+    private var filterPanel: some View {
+        HStack(spacing: DesignTokens.Spacing.sm) {
+            ForEach(sources, id: \.self) { source in
+                FilterChip(title: Text(Self.sourceTitle(source)), isSelected: filter.sources.contains(source)) {
+                    filter.sources.formSymmetricDifference([source])
                 }
                 #if !MAS_BUILD
-                .pageGuideTarget(chip.id == "aerials" ? .aerials : nil)
+                .pageGuideTarget(source == .aerials ? .aerials : nil)
                 #endif
             }
-        } search: {
-            AdaptiveLibrarySearch(text: $searchText, prompt: searchPrompt, shortPrompt: searchShortPrompt, stage: stage)
-        } sort: {
-            LibraryOnlyControl(stage: stage) {
-                HStack(spacing: DesignTokens.Spacing.sm) {
-                    #if !LITE_BUILD
-                    if showsFilterControl {
-                        filterControl
-                    }
-                    #endif
-                    LibrarySortControl(label: Text(Self.sortTitle(sort))) { sortMenu }
+            groupDivider
+            FilterChip(title: Text("Bookmarks"), isSelected: filter.bookmarksOnly) { filter.bookmarksOnly.toggle() }
+            FilterChip(title: Text("Recent"), isSelected: filter.recentOnly) { filter.recentOnly.toggle() }
+            #if !LITE_BUILD
+            groupDivider
+            FilterChip(title: Text("Needs Update"), isSelected: filter.needsUpdate) { filter.needsUpdate.toggle() }
+            FilterChip(title: Text("Can't Run"), isSelected: filter.cantRun) { filter.cantRun.toggle() }
+            groupDivider
+            ForEach(InstalledStorageKind.allCases) { kind in
+                FilterChip(title: Text(verbatim: kind.title), isSelected: filter.storage.contains(kind)) {
+                    filter.storage.formSymmetricDifference([kind])
                 }
-                .id(stage.snappedIndex)
-            }
-        } actions: {
-            #if !MAS_BUILD
-            if showsAerialsControls {
-                AerialsSourceControls()
             }
             #endif
-            LibraryOnlyControl(stage: stage, pinned: keepsImportOnShelf) { importButton }
+            groupDivider
+            Button("Reset") { filter = SavedLibraryModel.Filter() }
+                .font(DesignTokens.EditDesk.Typography.body)
+                .adaptiveGlassButton(.regular, shape: .capsule, size: .large)
         }
+    }
+
+    private var groupDivider: some View {
+        Divider().frame(height: DesignTokens.Spacing.lg)
     }
 
     private var sortMenu: some View {
@@ -76,40 +116,6 @@ struct LibraryChipsRow: View {
         .labelsHidden()
         .pickerStyle(.inline)
     }
-
-    #if !LITE_BUILD
-    /// No filter ever matches an aerial, so that chip keeps the button only while a filter is on, to turn it off.
-    private var showsFilterControl: Bool {
-        selection != SavedLibraryModel.Chip.aerials.rawValue || filter != nil
-    }
-
-    private var filterControl: some View {
-        let activeCount = filter == nil ? 0 : 1
-        return LibrarySortControl(
-            name: Text("Filters"),
-            value: activeCount > 0 ? Text("\(activeCount) active") : Text("None active")
-        ) {
-            ForEach(SavedLibraryModel.Filter.menuOrder, id: \.self) { option in
-                let count = filterCount(option)
-                Toggle(isOn: Binding(
-                    get: { filter == option },
-                    set: { filter = $0 ? option : nil }
-                )) { Text("\(Self.filterTitle(option)) (\(count))") }
-                    // The chosen filter stays clickable at zero, so it can still be turned off.
-                    .disabled(count == 0 && filter != option)
-            }
-        } label: {
-            HStack(spacing: DesignTokens.Spacing.xs) {
-                Image(systemName: "line.3.horizontal.decrease")
-                Text("Filters")
-                if activeCount > 0 {
-                    ActiveFilterCountBadge(count: activeCount)
-                }
-            }
-        }
-        .help(Text("Filter options"))
-    }
-    #endif
 
     private var importButton: some View {
         GlassIconButton("plus", size: .large, action: onImport)
@@ -127,15 +133,15 @@ struct LibraryChipsRow: View {
         }
     }
 
-    #if !LITE_BUILD
-    private static func filterTitle(_ filter: SavedLibraryModel.Filter) -> Text {
-        switch filter {
-        case .needsUpdate: Text("Needs Update")
-        case .cantRun: Text("Can't Run")
-        case let .storage(kind): Text(verbatim: kind.title)
+    private static func sourceTitle(_ source: SavedLibraryModel.Filter.Source) -> LocalizedStringKey {
+        switch source {
+        case .steam: "Steam"
+        case .local: "Local"
+        #if !MAS_BUILD
+        case .aerials: "Aerials"
+        #endif
         }
     }
-    #endif
 }
 
 /// A row control that fades in only as the row crosses from the shelf to the library. It stays laid out
@@ -209,68 +215,20 @@ struct AdaptiveLibrarySearch: View {
 }
 
 struct LibraryToolbarRow<Filters: View, Search: View, Sort: View, Actions: View>: View {
-    var centersFilters = false
     @ViewBuilder let filters: Filters
     @ViewBuilder let search: Search
     @ViewBuilder let sort: Sort
     @ViewBuilder let actions: Actions
 
     var body: some View {
-        if centersFilters {
-            CenteredLibraryToolbarLayout {
-                search
-                HStack(spacing: DesignTokens.Spacing.sm) { filters }
-                HStack(spacing: DesignTokens.Spacing.sm) {
-                    sort
-                    actions
-                }
-            }
-            .atlasRole("LibraryToolbarRow")
-        } else {
-            HStack(spacing: DesignTokens.Spacing.sm) {
-                search
-                filters
-                Spacer(minLength: DesignTokens.Spacing.md)
-                sort
-                actions
-            }
-            .atlasRole("LibraryToolbarRow")
+        HStack(spacing: DesignTokens.Spacing.sm) {
+            search
+            filters
+            Spacer(minLength: DesignTokens.Spacing.md)
+            sort
+            actions
         }
-    }
-}
-
-/// Keep the filters on the row's centre, independently of the unequal controls at its ends.
-/// At narrow widths the search gives back its extra width before the filters move off-centre.
-private struct CenteredLibraryToolbarLayout: Layout {
-    private let gap = DesignTokens.Spacing.sm
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        let minimumWidth = subviews[0].sizeThatFits(.zero).width + sizes[1].width + sizes[2].width + 2 * gap
-        return CGSize(
-            width: max(minimumWidth, proposal.width ?? sizes.reduce(2 * gap) { $0 + $1.width }),
-            height: sizes.map(\.height).max() ?? 0
-        )
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 3 else { return }
-        let searchMinimum = subviews[0].sizeThatFits(.zero).width
-        let searchMaximum = subviews[0].sizeThatFits(ProposedViewSize(width: bounds.width, height: bounds.height)).width
-        let filters = subviews[1].sizeThatFits(.unspecified)
-        let actions = subviews[2].sizeThatFits(.unspecified)
-        let searchWidth = min(searchMaximum, max(searchMinimum,
-            min((bounds.width - filters.width) / 2 - gap,
-                bounds.width - filters.width - actions.width - 2 * gap)))
-        let filtersX = max(searchWidth + gap,
-            min((bounds.width - filters.width) / 2,
-                bounds.width - actions.width - gap - filters.width))
-        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
-                          proposal: ProposedViewSize(width: searchWidth, height: bounds.height))
-        subviews[1].place(at: CGPoint(x: bounds.minX + filtersX, y: bounds.midY), anchor: .leading,
-                          proposal: ProposedViewSize(filters))
-        subviews[2].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
-                          proposal: ProposedViewSize(actions))
+        .atlasRole("LibraryToolbarRow")
     }
 }
 

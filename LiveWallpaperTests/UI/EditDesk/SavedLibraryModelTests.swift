@@ -104,14 +104,31 @@ struct SavedLibraryModelTests {
         var source = inputs([marked, plain], aerials: [aerial()])
         source.libraryBookmarks = { marks.withLock { $0 } }
         let model = SavedLibraryModel(inputs: source)
-        model.chip = .bookmarks
+        model.filter.bookmarksOnly = true
         #expect(Set(model.visibleItems.map(\.id)) == ["bookmark:\(marked.id)", "aerial:/sky.mov"])
 
         marks.withLock { $0 = ["bookmark:\(plain.id)"] }
         model.refresh()
         #expect(model.visibleItems.map(\.title) == ["Plain"])
-        model.chip = .all
-        #expect(model.visibleItems.count == 3, "control: the other rows left the library, not just the chip")
+        model.filter.bookmarksOnly = false
+        #expect(model.visibleItems.count == 3, "control: the other rows left the library, not just the filter")
+    }
+
+    @Test("Bookmarks only and Recent only together keep the marked rows among the recently used")
+    func bookmarksOnlyAndRecentOnlyCombine() {
+        let markedUsed = bookmark("Marked used", used: 10)
+        let markedUnused = bookmark("Marked unused")
+        let plainUsed = bookmark("Plain used", used: 20)
+        var source = inputs([markedUsed, markedUnused, plainUsed])
+        source.libraryBookmarks = { ["bookmark:\(markedUsed.id)", "bookmark:\(markedUnused.id)"] }
+        let model = SavedLibraryModel(inputs: source)
+        model.filter.bookmarksOnly = true
+        model.filter.recentOnly = true
+        #expect(model.visibleItems.map(\.title) == ["Marked used"])
+        #expect(model.filter.activeCount == 2)
+        model.filter = SavedLibraryModel.Filter()
+        #expect(model.visibleItems.count == 3, "control: Reset brings back every row")
+        #expect(model.filter.activeCount == 0)
     }
 
     #if !LITE_BUILD
@@ -242,6 +259,20 @@ struct SavedLibraryModelTests {
         #expect(variant?.isVariant == true)
         #expect(variant?.parentID == "workshop:123")
         #expect(variant?.source == .bookmark(saved))
+    }
+
+    @Test("Sources combine: the rows listed are exactly those from the sources left on")
+    func sourcesCombine() {
+        let entry = WPEHistoryEntry(origin: origin("123"), importedAt: .distantPast)
+        var source = inputs([bookmark("Local")], aerials: [aerial()])
+        source.history = { [entry] }
+        let model = SavedLibraryModel(inputs: source)
+        #expect(model.visibleItems.count == 3, "control: every source is on by default")
+        model.filter.sources = [.steam, .aerials]
+        #expect(Set(model.visibleItems.map(\.id)) == ["workshop:123", "aerial:/sky.mov"])
+        model.filter.sources = [.local, .aerials]
+        #expect(Set(model.visibleItems.map(\.title)) == ["Local", "sky"])
+        #expect(model.filter.activeCount == 1, "the sources count as one condition however many are off")
     }
 
     @Test("An old source's delayed tags cannot override its replacement")
