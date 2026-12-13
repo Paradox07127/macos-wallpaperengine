@@ -84,20 +84,27 @@ struct AutomationPreviewTeardownTests {
         }
 
         func previewTrial() async throws {
-            let language = AppLanguagePreference.current(in: .appScoped()).localizationBundle()
-            let name = String(localized: "Preview on This Display", bundle: language)
-            var action: NSAccessibilityCustomAction?
-            try await settle(for: .seconds(3)) {
-                action = Self.customAction(named: name, in: host)
-                return action != nil
-            }
-            let preview = try #require(action, "no crate record offered Preview on This Display")
-            try #require(preview.handler?() == true)
+            try await perform("Preview on This Display", on: trial.title)
         }
 
-        private static func customAction(named name: String, in node: AnyObject) -> NSAccessibilityCustomAction? {
-            node.accessibilityCustomActions?()?.first { $0.name == name }
-                ?? (node.accessibilityChildren?() ?? []).lazy.compactMap { customAction(named: name, in: $0 as AnyObject) }.first
+        /// Runs the custom action `title` of the crate record labelled `record`.
+        func perform(_ title: String, on record: String) async throws {
+            let language = AppLanguagePreference.current(in: .appScoped()).localizationBundle()
+            let name = String(localized: String.LocalizationValue(title), bundle: language)
+            var action: NSAccessibilityCustomAction?
+            try await settle(for: .seconds(3)) {
+                action = Self.customAction(named: name, onRecord: record, in: host)
+                return action != nil
+            }
+            let found = try #require(action, "the record \(record) offered no \(name)")
+            try #require(found.handler?() == true)
+        }
+
+        private static func customAction(named name: String, onRecord record: String, in node: AnyObject) -> NSAccessibilityCustomAction? {
+            let own = node.accessibilityLabel?() == record ? node.accessibilityCustomActions?()?.first { $0.name == name } : nil
+            return own ?? (node.accessibilityChildren?() ?? []).lazy.compactMap {
+                customAction(named: name, onRecord: record, in: $0 as AnyObject)
+            }.first
         }
 
         func press(_ title: String) async throws {
@@ -130,7 +137,10 @@ struct AutomationPreviewTeardownTests {
         }
     }
 
-    private func withPage(displayID: UInt32, _ body: (Page) async throws -> Void) async throws {
+    private func withPage(
+        displayID: UInt32, configure: (inout ScreenConfiguration, WallpaperQueueEntry) -> Void = { _, _ in },
+        _ body: (Page) async throws -> Void
+    ) async throws {
         let screen = Screen(nsScreen: PreviewTestNSScreen(displayID: displayID))
         let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
             restoreSavedWallpapers: false, startAutomation: false,
@@ -149,6 +159,7 @@ struct AutomationPreviewTeardownTests {
         shown.savedHTMLSource = .inline("P")
         shown.wallpaperMode = .playlist
         shown.wallpaperQueue = [trial]
+        configure(&shown, trial)
         manager.configurationStore.save(shown)
 
         let mount = PageMount()
@@ -240,6 +251,76 @@ struct AutomationPreviewTeardownTests {
             #expect(outcome.restored == [page.screen.name])
             #expect(page.loops == page.shown.playlistLoops, "Undo left the page's edit on the display")
             #expect(page.manager.getConfiguration(for: page.screen)?.wallpaperQueue == page.shown.wallpaperQueue)
+        }
+    }
+
+    @Test("Revert after a preview and an edit puts back the wallpaper the page opened with", .timeLimit(.minutes(1)))
+    func revertAfterAPreviewRestoresTheOpeningWallpaper() async throws {
+        try await withPage(displayID: 0xA171_0006) { page in
+            try await page.previewTrial()
+            try await page.settle(for: .seconds(3)) { page.active == page.trial.content }
+            try #require(page.active == page.trial.content, "the preview never reached the display")
+            try await page.toggleLoop()
+
+            try await page.press("Revert")
+            try await page.settle(for: .seconds(2)) { page.active == page.shown.activeWallpaper }
+
+            #expect(page.active == page.shown.activeWallpaper, "Revert left the previewed wallpaper on the display")
+            #expect(page.loops == page.shown.playlistLoops)
+        }
+    }
+
+    @Test("Undo after leaving the page during a preview still puts back the opening configuration", .timeLimit(.minutes(1)))
+    func undoAfterLeavingDuringAPreviewRestores() async throws {
+        try await withPage(displayID: 0xA171_0007) { page in
+            try await page.toggleLoop()
+            try await page.previewTrial()
+            try await page.settle(for: .seconds(3)) { page.active == page.trial.content }
+            try #require(page.active == page.trial.content, "the preview never reached the display")
+
+            page.mount.shown = false
+            try await page.settle(for: .seconds(2)) { !page.undo.undoSteps.isEmpty && page.active == page.shown.activeWallpaper }
+            try #require(page.undo.undoSteps.count == 1, "leaving the page recorded no step")
+
+            let outcome = try #require(await page.undo.undo(), "Undo found nothing to put back")
+            #expect(outcome.restored == [page.screen.name], "Undo skipped the step the page recorded")
+            #expect(page.loops == page.shown.playlistLoops)
+        }
+    }
+
+    @Test("Opening a schedule with no time slots leaves it without slots", .timeLimit(.minutes(1)))
+    func openingAnEmptyScheduleKeepsItEmpty() async throws {
+        let emptySchedule: (inout ScreenConfiguration, WallpaperQueueEntry) -> Void = { config, trial in
+            config.wallpaperMode = .schedule
+            config.scheduleSlots = nil
+            config.scheduleFallback = trial
+        }
+        try await withPage(displayID: 0xA171_0008, configure: emptySchedule) { page in
+            try await page.settle(for: .seconds(1))
+            #expect(page.manager.getConfiguration(for: page.screen)?.scheduleSlots == nil, "opening the page wrote default slots")
+        }
+    }
+
+    @Test("Removing the previewed record puts the playing record back on the display", .timeLimit(.minutes(1)))
+    func removingThePreviewedRecordRestoresPlayback() async throws {
+        let playing = WallpaperQueueEntry(title: "A", content: .html(source: .inline("A"), config: .default))
+        let twoRecords: (inout ScreenConfiguration, WallpaperQueueEntry) -> Void = { config, trial in
+            config = ScreenConfiguration(screenID: config.screenID, wallpaper: playing.content)
+            config.wallpaperMode = .playlist
+            config.wallpaperQueue = [playing, trial]
+            config.playlistCursorIndex = 0
+        }
+        try await withPage(displayID: 0xA171_0009, configure: twoRecords) { page in
+            try await page.previewTrial()
+            try await page.settle(for: .seconds(3)) { page.active == page.trial.content }
+            try #require(page.active == page.trial.content, "the preview never reached the display")
+
+            try await page.perform("Remove", on: page.trial.title)
+            try await page.settle(for: .seconds(3)) { page.active == playing.content }
+
+            let config = try #require(page.manager.getConfiguration(for: page.screen))
+            #expect(config.wallpaperQueue?.map(\.id) == [playing.id])
+            #expect(config.activeWallpaper == playing.content, "the removed record stayed on the display")
         }
     }
 }

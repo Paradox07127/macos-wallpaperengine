@@ -97,6 +97,15 @@ struct MonitorBoardPlacementAccessibilityCharacterizationTests {
         #expect(origin.y + footprint.height <= safe.maxY + 0.5)
     }
 
+    @Test("a widget can't be added at a size its kind doesn't offer")
+    @MainActor
+    func addingRejectsDisallowedSizes() {
+        let model = makeModel(placements: [])
+        #expect(!model.addWidget(kind: .power, size: .large))
+        #expect(!model.addWidget(kind: .processes, size: .small, at: CGPoint(x: 400, y: 300)))
+        #expect(model.placements.isEmpty)
+    }
+
     @Test("laying out a board stored under the Dock emits no configuration edit")
     @MainActor
     func drawingDoesNotWriteBackTheClamp() throws {

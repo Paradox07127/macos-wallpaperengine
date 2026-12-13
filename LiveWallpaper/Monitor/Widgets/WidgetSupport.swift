@@ -54,8 +54,6 @@ extension MonitorWidgetContext {
 }
 #endif
 
-/// One position on the shared time axis. `value == nil` is "no reading at that
-/// instant"; a measured zero is `0`, and the two must never draw the same.
 extension Format {
     /// The current-rate readout falls back to the peak tag's own "—" when the
     /// sampler has no reading yet (or the last one failed) — never a fake 0 B/s.
@@ -64,6 +62,8 @@ extension Format {
     }
 }
 
+/// One position on the shared time axis. `value == nil` is "no reading at that
+/// instant"; a measured zero is `0`, and the two must never draw the same.
 struct MonitorHistoryPoint: Sendable, Equatable {
     var time: Double
     var value: Double?

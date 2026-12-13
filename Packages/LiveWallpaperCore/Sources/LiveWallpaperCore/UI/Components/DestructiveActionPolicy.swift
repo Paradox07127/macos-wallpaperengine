@@ -117,7 +117,10 @@ public enum DestructiveAction: Identifiable, Equatable {
                 bundle: .appLanguage, locale: AppLanguagePreference.current.locale, comment: "Destructive confirm message for removing system wallpaper copies that Loomscreen no longer follows. Placeholders are the item count and the formatted size on disk."
             )
             guard !playingTitles.isEmpty else { return removed }
-            let titles = ListFormatter.localizedString(byJoining: playingTitles.map { "“\($0)”" })
+            let quoted = playingTitles.map { "“\($0)”" }
+            let formatter = ListFormatter()
+            formatter.locale = AppLanguagePreference.current.locale
+            let titles = formatter.string(from: quoted) ?? quoted.joined(separator: ", ")
             return removed + "\n\n" + String(
                 localized: "On screen now: \(titles). Those displays stop playing until you select “\(tileName)” again in System Settings › Wallpaper.",
                 bundle: .appLanguage, comment: "Second paragraph of the old-copies removal confirm. Placeholders are a list of quoted wallpaper titles and the tile name macOS shows, such as Loomscreen — Selected Wallpaper."

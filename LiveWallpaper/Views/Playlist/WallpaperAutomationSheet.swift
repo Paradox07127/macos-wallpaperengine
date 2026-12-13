@@ -51,7 +51,8 @@ extension WallpaperQueueEntry {
     }
 }
 
-/// A display's automation is edited as one draft; Save commits only valid, non-overlapping slots.
+/// A display's automation is edited as one draft that saves on every valid change; time slots are only ever
+/// saved valid and non-overlapping. Revert puts back the configuration the page opened with.
 struct WallpaperAutomationSheet: View {
     let screen: Screen
     let library: SavedLibraryModel
@@ -59,6 +60,7 @@ struct WallpaperAutomationSheet: View {
     let presentation: DetailAutomationPresentation
     @Environment(ScreenManager.self) private var manager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(EditDeskUndoStack.self) private var undo: EditDeskUndoStack?
     @State private var queue: [WallpaperQueueEntry] = []
     @State private var slots: [ScheduleSlot] = []
@@ -88,6 +90,8 @@ struct WallpaperAutomationSheet: View {
     /// The draft as `load()` left it; nil until then.
     @State private var loadedDraft: Draft?
     @State private var committedDraft: Draft?
+    /// The page has written the display's configuration since it opened or was last reverted.
+    @State private var edited = false
     @State private var entryConfiguration: ScreenConfiguration?
     @State private var showsSidelined = false
     @State private var selectedQueueID: WallpaperQueueEntry.ID?
@@ -122,7 +126,7 @@ struct WallpaperAutomationSheet: View {
     private struct Draft: Equatable {
         let mode: WallpaperMode
         let queue: [WallpaperQueueEntry]
-        let slots: [ScheduleSlot]
+        var slots: [ScheduleSlot]
         let fallback: WallpaperQueueEntry?
         let autoAdvance: Bool
         let rotation: Int
@@ -162,8 +166,17 @@ struct WallpaperAutomationSheet: View {
         slots.first { $0.wallpaper == nil && $0.videoBookmarkData == nil }?.id
     }
 
+    private var slotsAreValid: Bool {
+        problem == nil && slotWithoutWallpaper == nil
+    }
+
     private var canSave: Bool {
-        !(mode == .schedule && (problem != nil || slotWithoutWallpaper != nil))
+        mode != .schedule || slotsAreValid
+    }
+
+    private var canRevert: Bool {
+        guard let loadedDraft else { return false }
+        return edited || draft != loadedDraft || preview != nil
     }
 
     static func startTrial(
@@ -175,11 +188,14 @@ struct WallpaperAutomationSheet: View {
         manager.previewWallpaperQueueEntry(entry, for: screen)
     }
 
-    static func cancelTrial(restoring shownBeforeTrial: ScreenConfiguration?, manager: ScreenManager, screen: Screen) {
+    static func cancelTrial(
+        restoring shownBeforeTrial: ScreenConfiguration?, manager: ScreenManager, screen: Screen,
+        onCommit: @MainActor @escaping () -> Void = {}
+    ) {
         guard let shownBeforeTrial else { return }
         // The whole configuration, not just the content: a trial also rewrites the remembered page, scene and scene edits.
         manager.beginExplicitWallpaperSelection(for: screen)
-        manager.restoreProposedWallpaperSession(for: screen, configuration: shownBeforeTrial)
+        manager.restoreProposedWallpaperSession(for: screen, configuration: shownBeforeTrial, onCommit: onCommit)
     }
 
     /// A playlist step or schedule switch since the preview began has put another wallpaper on the display.
@@ -214,6 +230,11 @@ struct WallpaperAutomationSheet: View {
         items.filter { ids.contains($0.id) }
     }
 
+    /// Wallpapers the shuffle leaves out: the excluded ones the library shows, plus the skipped ones.
+    static func sidelinedCount(excludedIDs: Set<LibraryItem.ID>, failedIDs: Set<String>, in items: [LibraryItem]) -> Int {
+        Set(excludedItems(excludedIDs, in: items).map(\.id)).union(failedIDs).count
+    }
+
     static func presetSlot(_ preset: Preset, in slots: [ScheduleSlot]) -> ScheduleSlot? {
         preset.conflicts(with: slots) ? nil : preset.makeSlot()
     }
@@ -246,13 +267,14 @@ struct WallpaperAutomationSheet: View {
     }
 
     /// By the cursor, not by content: editing a playing scene's properties changes its content but not its row.
+    /// `insertedCurrent` stands in only until a queue is saved; from then on the cursor says what plays.
     static func nowPlayingEntryID(
         in configuration: ScreenConfiguration?, insertedCurrent: WallpaperQueueEntry.ID?, previewing: WallpaperQueueEntry.ID?
     ) -> WallpaperQueueEntry.ID? {
         if let previewing {
             return previewing
         }
-        if let insertedCurrent {
+        if let insertedCurrent, configuration?.wallpaperQueue == nil {
             return insertedCurrent
         }
         guard let configuration, configuration.wallpaperMode == .playlist else { return nil }
@@ -307,17 +329,27 @@ struct WallpaperAutomationSheet: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlayPreferenceValue(PageGuideAnchorKey.self) { PageGuideHost(session: guide, anchors: $0) }
         // On the container, not `panel`: the panel reappears after each pick, and reloading then would drop the draft.
-        .onAppear {
-            load()
-            undo?.pageRevert = revert
+        .onAppear(perform: load)
+        // Held only while there is something to revert, so a page with none leaves Undo to the stack and never clears a newer page's hold.
+        .onChange(of: canRevert) { _, revertible in
+            undo?.pageRevert = revertible ? revert : nil
         }
         .onDisappear {
-            if let entryConfiguration, committedDraft != loadedDraft {
-                undo?.recordAutomationEdit(restoring: entryConfiguration, on: screen)
+            if canRevert {
+                undo?.pageRevert = nil
             }
-            undo?.pageRevert = nil
-            Self.cancelTrial(restoring: shownBeforeTrial, manager: manager, screen: screen)
-            shownBeforeTrial = nil
+            let record: @MainActor () -> Void = { [undo, entryConfiguration, edited, screen] in
+                if let entryConfiguration, edited {
+                    undo?.recordAutomationEdit(restoring: entryConfiguration, on: screen)
+                }
+            }
+            if shownBeforeTrial == nil {
+                record()
+            } else {
+                // Recorded once the preview is gone: the step refuses to undo over a wallpaper other than the one it saw.
+                Self.cancelTrial(restoring: shownBeforeTrial, manager: manager, screen: screen, onCommit: record)
+                shownBeforeTrial = nil
+            }
         }
         .onChange(of: screen.configurationRevision) {
             let mark = manager.automaticSwitchMark(for: screen.displayFingerprint)
@@ -348,6 +380,8 @@ struct WallpaperAutomationSheet: View {
             artwork.merge(loaded) { _, new in new }
         }
         .onChange(of: draft) { old, new in
+            // Load and Revert set the committed draft first; only the user's own edits get here.
+            guard new != committedDraft else { return }
             if new.mode == .schedule, old.mode != .schedule, slots.isEmpty {
                 let fallback = currentEntry
                 slots = ScheduleSlot.defaultSlots.map {
@@ -355,7 +389,7 @@ struct WallpaperAutomationSheet: View {
                     slot.wallpaper = fallback
                     return slot
                 }
-            } else if canSave, new != committedDraft {
+            } else if canSave {
                 save()
             }
         }
@@ -423,33 +457,6 @@ struct WallpaperAutomationSheet: View {
             .opacity(selected || hovered ? 1 : 0)
     }
 
-    private func sectionHeader(
-        _ title: LocalizedStringKey,
-        count: Int? = nil,
-        actionTitle: LocalizedStringKey? = nil,
-        actionIcon: String? = nil,
-        action: (() -> Void)? = nil
-    ) -> some View {
-        HStack(spacing: DesignTokens.Spacing.sm) {
-            Text(title)
-            if let count {
-                StatusChip(text: Text(count, format: .number), tint: .secondary)
-            }
-            if let actionTitle, let action {
-                Spacer(minLength: DesignTokens.Spacing.sm)
-                Button(action: action) {
-                    if let actionIcon {
-                        Label(actionTitle, systemImage: actionIcon)
-                    } else {
-                        Text(actionTitle)
-                    }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-        }
-    }
-
     private var topBar: some View {
         HStack(spacing: DesignTokens.Spacing.md) {
             HStack(spacing: DesignTokens.Spacing.md) {
@@ -483,7 +490,7 @@ struct WallpaperAutomationSheet: View {
                                 GlassToolbarItem("arrow.uturn.backward", action: revert)
                                     .help(Text("Revert"))
                                     .accessibilityLabel(Text("Revert"))
-                                    .disabled(draft == loadedDraft)
+                                    .disabled(!canRevert)
                             }
                             .pageGuideTarget(.automationRevert)
                             GlassToolbarGroup {
@@ -597,6 +604,15 @@ struct WallpaperAutomationSheet: View {
 
     private func revert() {
         guard let loadedDraft else { return }
+        if let entryConfiguration {
+            // The whole opening configuration, through the same path undo uses: autosave and previews also moved
+            // the wallpaper, cursor and fallback, which the draft fields can't put back.
+            preview = nil
+            shownBeforeTrial = nil
+            manager.restoreRecordedConfiguration(entryConfiguration, overlay: nil, on: screen)
+            committedDraft = loadedDraft
+            edited = false
+        }
         mode = loadedDraft.mode
         queue = loadedDraft.queue
         slots = loadedDraft.slots
@@ -608,6 +624,13 @@ struct WallpaperAutomationSheet: View {
         libraryRotation = loadedDraft.libraryRotation
         shuffle = loadedDraft.shuffle
         excludedIDs = loadedDraft.excludedIDs
+        error = nil
+        if !slots.contains(where: { $0.id == selectedSlotID }) {
+            selectedSlotID = slots.first?.id
+        }
+        if !queue.contains(where: { $0.id == selectedQueueID }) {
+            selectedQueueID = nil
+        }
     }
 
     private static let singleRecordMaximumScale: CGFloat = 2.5
@@ -671,18 +694,20 @@ struct WallpaperAutomationSheet: View {
                 } label: {
                     HStack(spacing: DesignTokens.Spacing.xxs) {
                         Image(systemName: "line.3.horizontal.decrease.circle")
-                        Text(Self.excludedItems(excludedIDs, in: library.items).count + failures.count, format: .number)
+                        Text(Self.sidelinedCount(excludedIDs: excludedIDs, failedIDs: Set(failures.keys), in: library.items), format: .number)
                             .monospacedDigit()
                     }
                 }
                 .help(Text("Excluded and Skipped"))
                 .accessibilityLabel(Text("Excluded and Skipped"))
-                .popover(isPresented: $showsSidelined) {
+                .appLanguagePopover(isPresented: $showsSidelined, arrowEdge: .top) {
                     VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
                         excludedWallpapers
                         skippedSources
                     }
                     .settingsPopoverChrome(width: DesignTokens.Inspector.compactWidth)
+                    // The bar it hangs from is forced dark; the popover follows the window.
+                    .environment(\.colorScheme, colorScheme)
                 }
             }
         }
@@ -764,7 +789,10 @@ struct WallpaperAutomationSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
-            sectionHeader("Excluded wallpapers", count: items.count)
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                Text("Excluded wallpapers")
+                StatusChip(text: Text(items.count, format: .number), tint: .secondary)
+            }
         }
         .groupBoxStyle(ContainerGroupBoxStyle())
     }
@@ -893,7 +921,14 @@ struct WallpaperAutomationSheet: View {
                     selectedID: $selectedQueueID,
                     onMove: { queue.move(fromOffsets: $0, toOffset: $1) },
                     onStep: move,
-                    onRemove: { queue.remove(at: $0) },
+                    onRemove: { index in
+                        if queue[index].id == preview?.entryID {
+                            // The preview is kept as an edit keeps it, so removing it moves playback on as removing the playing record does.
+                            save()
+                            preview = nil
+                        }
+                        queue.remove(at: index)
+                    },
                     onPreview: { index in
                         let entry = queue[index]
                         preview = (entry.id, manager.automaticSwitchMark(for: screen.displayFingerprint)?.serial)
@@ -927,7 +962,7 @@ struct WallpaperAutomationSheet: View {
     private var playlistSettings: some View {
         Group {
             Picker("Rotate", selection: $rotation) {
-                ForEach([1, 5, 15, 30, 60, 120], id: \.self) { value in
+                ForEach(Array(Set([1, 5, 15, 30, 60, 120, rotation])).sorted(), id: \.self) { value in
                     Text("Every \(value) min").tag(value)
                 }
             }
@@ -1522,12 +1557,18 @@ struct WallpaperAutomationSheet: View {
     }
 
     private func save() {
+        // Leaving Schedule with unfinished slots keeps the last valid schedule stored.
+        var saved = draft
+        if !slotsAreValid {
+            saved.slots = committedDraft?.slots ?? []
+        }
         manager.updateWallpaperAutomation(
-            queue: queue, slots: slots, fallback: fallback ?? (mode == .schedule ? derivedFallback : nil), mode: mode,
+            queue: queue, slots: saved.slots, fallback: fallback ?? (mode == .schedule ? derivedFallback : nil), mode: mode,
             rotationMinutes: rotation, autoAdvance: autoAdvance, loops: loops, alignsToClock: alignsToClock, shuffle: shuffle,
             libraryShuffleRotationMinutes: libraryRotation, libraryShuffleExcludedIDs: excludedIDs.sorted(), previewedEntryID: preview?.entryID, for: screen
         )
-        committedDraft = draft
+        committedDraft = saved
+        edited = true
         shownBeforeTrial = nil
     }
 }

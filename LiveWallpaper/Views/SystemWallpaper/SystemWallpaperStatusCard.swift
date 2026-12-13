@@ -2,7 +2,7 @@
 import LiveWallpaperCore
 import SwiftUI
 
-/// Answers "is the system side set up?" at the top of the System Wallpaper page.
+/// Answers "is the system side set up?" as a row of Settings › System Wallpaper.
 @available(macOS 26.0, *)
 struct SystemWallpaperStatusCard: View {
     let service: WallpaperExportService
@@ -54,37 +54,31 @@ struct SystemWallpaperStatusCard: View {
                 surface: .content
             )
         case .notConfigured:
-            GroupBox {
-                HStack(alignment: .top, spacing: DesignTokens.Spacing.lg) {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                        Text("Let macOS follow Loomscreen")
-                            .font(DesignTokens.Typography.bodyEmphasized)
-                        Text("1. Open System Settings › Wallpaper.")
-                        Text("2. Choose “\(SystemWallpaperStatusCard.tileName)” for each display.")
-                    }
-                    .font(DesignTokens.Typography.body)
-                    Spacer(minLength: 0)
-                    Button("Open Wallpaper Settings") { service.openWallpaperSettings() }
-                        .buttonStyle(.borderedProminent)
+            HStack(alignment: .top, spacing: DesignTokens.Spacing.lg) {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                    Text("Let macOS follow Loomscreen")
+                        .font(DesignTokens.Typography.bodyEmphasized)
+                    Text("1. Open System Settings › Wallpaper.")
+                    Text("2. Choose “\(SystemWallpaperStatusCard.tileName)” for each display.")
                 }
+                .font(DesignTokens.Typography.body)
+                Spacer(minLength: 0)
+                Button("Open Wallpaper Settings") { service.openWallpaperSettings() }
+                    .buttonStyle(.borderedProminent)
             }
-            .groupBoxStyle(ContainerGroupBoxStyle())
         case let .following(displayCount):
-            GroupBox {
-                HStack(spacing: DesignTokens.Spacing.lg) {
-                    Label {
-                        Text("Following Loomscreen on \(displayCount) displays")
-                    } icon: {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(DesignTokens.Colors.Status.active)
-                    }
-                    .font(DesignTokens.Typography.body)
-                    Spacer(minLength: 0)
-                    Button("Open Wallpaper Settings") { service.openWallpaperSettings() }
-                        .buttonStyle(.bordered)
+            HStack(spacing: DesignTokens.Spacing.lg) {
+                Label {
+                    Text("Following Loomscreen on \(displayCount) displays")
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(DesignTokens.Colors.Status.active)
                 }
+                .font(DesignTokens.Typography.body)
+                Spacer(minLength: 0)
+                Button("Open Wallpaper Settings") { service.openWallpaperSettings() }
+                    .buttonStyle(.bordered)
             }
-            .groupBoxStyle(ContainerGroupBoxStyle())
         }
     }
 

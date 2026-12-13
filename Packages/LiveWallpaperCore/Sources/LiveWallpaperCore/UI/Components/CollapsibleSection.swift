@@ -10,6 +10,10 @@ public struct CollapsibleSection<Content: View, TrailingAccessory: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private static var minimumHitSize: CGFloat {
+        28
+    }
+
     public init(
         title: LocalizedStringKey,
         systemImage: String,
@@ -28,7 +32,7 @@ public struct CollapsibleSection<Content: View, TrailingAccessory: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: DesignTokens.Spacing.sm) {
                 Button {
-                    withAnimation(DesignTokens.motion(reduceMotion, .snappy(duration: 0.28))) {
+                    withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.disclosure)) {
                         isExpanded.toggle()
                     }
                 } label: {
@@ -38,6 +42,7 @@ public struct CollapsibleSection<Content: View, TrailingAccessory: View>: View {
                             .foregroundStyle(DesignTokens.Colors.textPrimary)
                         Spacer(minLength: 0)
                     }
+                    .frame(minHeight: Self.minimumHitSize)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -50,7 +55,7 @@ public struct CollapsibleSection<Content: View, TrailingAccessory: View>: View {
                 trailingAccessory()
 
                 Button {
-                    withAnimation(DesignTokens.motion(reduceMotion, .snappy(duration: 0.28))) {
+                    withAnimation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.disclosure)) {
                         isExpanded.toggle()
                     }
                 } label: {
@@ -58,6 +63,7 @@ public struct CollapsibleSection<Content: View, TrailingAccessory: View>: View {
                         .font(DesignTokens.EditDesk.Typography.floatName)
                         .foregroundStyle(DesignTokens.Colors.textSecondary)
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: Self.minimumHitSize, height: Self.minimumHitSize)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

@@ -66,7 +66,7 @@ enum NowPlayingAudioLayer {
     }
 
     /// Split by bin fraction: at the shipped 64-bin frame these are bins 0–7
-    /// (bass, the `lowBandCount` band), 8–31 (mid) and 32–63 (treble).
+    /// (bass, the `lowBandCount` band) and 32–63 (treble); bins 8–31 drive nothing.
     nonisolated static func instantDrives(
         left: [Float], right: [Float]
     ) -> (bass: Float, treb: Float) {

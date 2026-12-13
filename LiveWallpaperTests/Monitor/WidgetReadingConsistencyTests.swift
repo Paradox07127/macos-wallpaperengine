@@ -74,7 +74,7 @@ struct ProcessRankingTests {
     @Test("CPU text shows one decimal under ten percent and whole numbers above")
     func cpuText() {
         #expect(CPUWidgetView.cpuText(9.94) == "9.9")
-        #expect(CPUWidgetView.cpuText(9.96) == "10.0")
+        #expect(CPUWidgetView.cpuText(9.96) == "10")
         #expect(CPUWidgetView.cpuText(12.4) == "12")
         #expect(CPUWidgetView.cpuText(-3) == "0.0")
         #expect(CPUWidgetView.cpuText(.nan) == "0.0")

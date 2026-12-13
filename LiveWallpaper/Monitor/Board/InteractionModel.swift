@@ -296,8 +296,8 @@ final class InteractionModel: ObservableObject {
     /// First-fit free position; false if the board is full.
     @discardableResult
     func addWidget(kind: MonitorWidgetKind, size: MonitorWidgetSize? = nil) -> Bool {
-        guard isEditing else { return false }
         let size = size ?? Self.defaultSize(for: kind)
+        guard isEditing, kind.allowedSizes.contains(size) else { return false }
         let footprintSize = geometry.pixelSize(for: kind, size: size)
         guard let origin = LayoutEngine.firstFit(
             footprint: footprintSize, geometry: geometry, items: items(excluding: nil)
@@ -312,8 +312,8 @@ final class InteractionModel: ObservableObject {
     /// false when there is none.
     @discardableResult
     func addWidget(kind: MonitorWidgetKind, size: MonitorWidgetSize? = nil, at origin: CGPoint) -> Bool {
-        guard isEditing, !geometry.isDegenerate else { return false }
         let size = size ?? Self.defaultSize(for: kind)
+        guard isEditing, !geometry.isDegenerate, kind.allowedSizes.contains(size) else { return false }
         let footprintSize = geometry.pixelSize(for: kind, size: size)
         guard let landed = LayoutEngine.land(
             freeOrigin: origin, snappedOrigin: nil, footprint: footprintSize,

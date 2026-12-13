@@ -60,7 +60,7 @@ struct PlaylistCrate: View {
                 ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                     recordView(record, index: index, anchor: anchor, fit: fit)
                 }
-                addCard(offset: records.count - anchor, fit: fit)
+                addCard(fit: fit)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
@@ -103,7 +103,7 @@ struct PlaylistCrate: View {
         } label: {
             CrateRecordCard(
                 record: record,
-                tab: hovered ? "\(number)  \(record.title)" : abs(offset) > Self.evenlySpaced ? nil : number,
+                tab: hoveredID == record.id && lift == nil ? "\(number)  \(record.title)" : abs(offset) > Self.evenlySpaced ? nil : number,
                 isPlaying: isPlaying,
                 showsNowPlaying: isPlaying && offset == 0,
                 isSelected: isSelected,
@@ -127,6 +127,7 @@ struct PlaylistCrate: View {
                 onStep(index, 1)
             }
         }
+        .accessibilityAction(named: Text("Remove")) { onRemove(index) }
         .highPriorityGesture(liftGesture(record, index: index, fit: fit))
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 6) {
@@ -169,9 +170,9 @@ struct PlaylistCrate: View {
         .accessibilityLabel(Text("Remove"))
     }
 
-    private func addCard(offset: Int, fit: CanvasFit) -> some View {
+    private func addCard(fit: CanvasFit) -> some View {
         let shape = RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous)
-        var slot = Self.slot(offset)
+        var slot = Self.addCardSlot
         if addHovered, lift == nil, !reduceMotion {
             slot.center.y -= Self.hoverRise
         }
@@ -201,15 +202,17 @@ struct PlaylistCrate: View {
         .help(Text("Add Wallpaper"))
         .accessibilityLabel(Text("Add Wallpaper"))
         .crateTransform(slot, fit: fit)
-        .zIndex(Double(50 - offset))
     }
 
     private func hover(_ id: Record.ID, _ inside: Bool) {
         withAnimation(reduceMotion ? DesignTokens.Motion.reducedMotionFade : DesignTokens.Motion.feedback) {
-            if inside {
+            if inside, hoveredID != id {
                 hoveredID = id
-            } else if hoveredID == id {
+                removeHovered = false
+            } else if !inside, hoveredID == id {
                 hoveredID = nil
+                // The remove button can unmount before it hears the pointer leave.
+                removeHovered = false
             }
         }
     }
@@ -353,6 +356,10 @@ extension PlaylistCrate {
         guard extra > 0 else { return full }
         return full + compression * (1 - pow(compression, CGFloat(extra))) / (1 - compression)
     }
+
+    /// Pose of the add card: the free corner below the upcoming records, because past them every
+    /// position along the converging tail lies under a nearer record.
+    nonisolated static let addCardSlot = Slot(center: CGPoint(x: 846, y: 404), scale: 0.5, tilt: -22, roll: 3)
 
     /// Final queue index for a record dropped at `point` (canvas units): the slot nearest the point's projection
     /// onto the crate's diagonal. `anchor` is the queue index held in the centre.

@@ -18,6 +18,7 @@ public struct ExternalLinkButton: View {
             HStack(spacing: DesignTokens.Spacing.xs) {
                 title
                 Image(systemName: "arrow.up.right")
+                    .accessibilityHidden(true)
             }
         }
         .buttonStyle(.bordered)

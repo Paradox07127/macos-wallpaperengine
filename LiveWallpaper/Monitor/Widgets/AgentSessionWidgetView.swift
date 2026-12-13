@@ -155,7 +155,7 @@ struct AgentSessionWidgetView: View {
         HStack(spacing: scale.label * 0.6) {
             if c.needsInput > 0 {
                 actionSeg(dot: Design.signalCoral, count: c.needsInput,
-                          keyword: AgentSessionStrings.needsYou, emphatic: true, scale: scale)
+                          keyword: AgentSessionStrings.needsInput, emphatic: true, scale: scale)
             }
             if c.running > 0 {
                 if c.needsInput > 0 {
@@ -680,7 +680,7 @@ private enum AgentSessionStrings {
         "done"
     }
 
-    static var needsYou: LocalizedStringKey {
+    static var needsInput: LocalizedStringKey {
         "needs input"
     }
 
@@ -721,7 +721,7 @@ extension AgentSessionWidgetView {
     nonisolated static func statusWord(_ status: MonitorAgentStatus) -> LocalizedStringKey {
         switch status {
         case .running: AgentSessionStrings.runningKeyword
-        case .needsInput: AgentSessionStrings.needsYou
+        case .needsInput: AgentSessionStrings.needsInput
         case .idle: AgentSessionStrings.idleKeyword
         case .ended: AgentSessionStrings.ended
         case .unknown: "Status unknown"

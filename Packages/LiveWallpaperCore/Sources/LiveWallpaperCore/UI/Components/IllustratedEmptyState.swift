@@ -2,6 +2,7 @@ import SwiftUI
 
 public enum EmptyStateVariant {
     case standard
+    /// Accent-tinted frame for a spot that takes a drop.
     case dropTarget
     /// For use inside inspector rows.
     case compact

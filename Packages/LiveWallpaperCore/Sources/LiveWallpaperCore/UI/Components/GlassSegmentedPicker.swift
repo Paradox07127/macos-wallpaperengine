@@ -5,6 +5,7 @@ import SwiftUI
 public enum GlassSegmentedShell: Sendable, Equatable {
     case glass
     case flat
+    /// Edit Desk top bars: a glass shell as tall as the `GlassToolbarMetrics.height` groups beside it.
     case editDesk
 }
 
@@ -37,12 +38,12 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
     }
 
     public var body: some View {
-        let row = HStack(spacing: shell == .editDesk ? 2 : 0) {
+        let row = HStack(spacing: shell == .editDesk ? DesignTokens.Spacing.xxs : 0) {
             ForEach(values, id: \.self) { value in
                 segment(value)
             }
         }
-        .padding(shell == .editDesk ? Self.editDeskInset : 2)
+        .padding(shell == .editDesk ? Self.editDeskInset : DesignTokens.Spacing.xxs)
         .atlasRole("GlassSegmentedPicker")
 
         switch shell {
@@ -76,7 +77,7 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
             label(value, isSelected)
                 .frame(maxWidth: shell == .editDesk ? nil : .infinity)
                 .frame(height: shell == .editDesk ? Self.editDeskSegmentHeight : nil)
-                .padding(.horizontal, shell == .editDesk ? 14 : 0)
+                .padding(.horizontal, shell == .editDesk ? DesignTokens.EditDesk.Spacing.s14 : 0)
                 .padding(.vertical, shell == .editDesk ? 0 : 3)
                 .background(selectionBacking(isSelected: isSelected))
                 .contentShape(Capsule())
@@ -92,17 +93,14 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
     private func selectionBacking(isSelected: Bool) -> some View {
         if shell == .editDesk {
             if isSelected {
+                // Keyed by the segment set: pages rebuilding the same nav pill share a capsule, while the other
+                // Edit Desk pickers mounted under the same namespace (detail tabs, automation modes) keep their own.
                 AdaptiveGlassSelectionCapsule(fill: segmentFill(isSelected: true))
-                    .matchedGeometryEffect(id: "selectedSegment", in: backingNamespace)
+                    .matchedGeometryEffect(id: values, in: sharedSelectionNamespace ?? selectionNamespace)
             }
         } else {
             Capsule().fill(segmentFill(isSelected: isSelected))
         }
-    }
-
-    /// Only `.editDesk` joins a shared namespace: other shells can share a screen, and a shared id would collide.
-    private var backingNamespace: Namespace.ID {
-        shell == .editDesk ? sharedSelectionNamespace ?? selectionNamespace : selectionNamespace
     }
 
     private func segmentFill(isSelected: Bool) -> Color {
