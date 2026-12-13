@@ -550,18 +550,14 @@ struct WallpaperAutomationSheet: View {
     private var modePicker: some View {
         let values = [WallpaperMode.single] + WallpaperMode.allCases.filter { $0 != .single }
         return GlassSegmentedPicker(selection: $mode, values: values, shell: .editDesk) { mode, _ in
-            Group {
-                if let symbol = Self.modeSymbol(mode) {
-                    Label(Self.modeTitle(mode), systemImage: symbol)
-                } else {
-                    Text(Self.modeTitle(mode))
-                        .overlay(alignment: .trailing) {
-                            Divider().frame(height: 14).offset(x: 15)
-                        }
+            Label(Self.modeTitle(mode), systemImage: Self.modeSymbol(mode))
+                .overlay(alignment: .trailing) {
+                    if mode == .single {
+                        Divider().frame(height: 14).offset(x: 15)
+                    }
                 }
-            }
-            .font(DesignTokens.EditDesk.Typography.navItem)
-            .foregroundStyle(DesignTokens.Colors.textPrimary)
+                .font(DesignTokens.EditDesk.Typography.navItem)
+                .foregroundStyle(DesignTokens.Colors.textPrimary)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Playback Mode"))
@@ -579,12 +575,12 @@ struct WallpaperAutomationSheet: View {
         }
     }
 
-    private static func modeSymbol(_ mode: WallpaperMode) -> String? {
+    private static func modeSymbol(_ mode: WallpaperMode) -> String {
         switch mode {
         case .playlist: "list.bullet"
         case .schedule: "clock"
         case .libraryShuffle: "shuffle"
-        case .single: nil
+        case .single: "photo"
         }
     }
 

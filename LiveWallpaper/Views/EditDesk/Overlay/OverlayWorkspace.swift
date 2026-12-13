@@ -175,7 +175,7 @@ struct OverlayWorkspace: View {
             HStack(alignment: .top, spacing: DesignTokens.EditDesk.Spacing.s8) {
                 floatingLayers(availableHeight: editorHeight)
                     .frame(minWidth: 0, maxWidth: 220)
-                GlassIconButton(session.boardEnabled ? "eye" : "eye.slash") {
+                GlassIconButton(session.boardEnabled ? "eye" : "eye.slash", size: .extraLarge) {
                     session.setAllOverlaysVisible(!session.boardEnabled)
                 }
                 .help(Text(session.boardEnabled ? "Hide Overlays" : "Show Overlays"))
@@ -195,7 +195,7 @@ struct OverlayWorkspace: View {
             .fixedSize()
             .accessibilityLabel(Text("Preview Contents"))
             .frame(height: OverlayWorkspaceLayout.panelTitleHeight)
-            GlassIconButton("arrow.clockwise", action: recapture)
+            GlassIconButton("arrow.clockwise", size: .extraLarge, action: recapture)
                 .help(Text("Recapture preview"))
                 .accessibilityLabel(Text("Recapture preview"))
                 .frame(height: OverlayWorkspaceLayout.panelTitleHeight)

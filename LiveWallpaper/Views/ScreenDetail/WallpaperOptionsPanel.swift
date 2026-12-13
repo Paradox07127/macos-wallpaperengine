@@ -57,13 +57,17 @@ struct WallpaperOptionsPanel<Content: View>: View {
             content(width)
         }
         .frame(width: width)
+        let base = RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous)
+            .fill(DesignTokens.EditDesk.Colors.panel.opacity(DesignTokens.Opacity.dimmedIcon))
         if mode == .large {
             stack
                 .frame(height: available.height, alignment: .top)
                 .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.panel))
+                .background(base)
         } else {
             ContentHeightCap(maxHeight: available.height) { stack }
                 .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.panel))
+                .background(base)
         }
     }
 

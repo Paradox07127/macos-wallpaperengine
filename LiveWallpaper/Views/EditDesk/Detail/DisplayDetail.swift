@@ -200,6 +200,11 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                         if let screen {
                                             displayBar(screen)
                                                 .frame(width: box.width)
+                                                .overlay(alignment: .trailing) {
+                                                    GlassIconButton("arrow.clockwise", size: .regular, action: actions.recapture)
+                                                        .help(Text("Recapture preview"))
+                                                        .accessibilityLabel(Text("Recapture preview"))
+                                                }
                                         }
                                         DetailHero(status: hero, image: heroImage, size: box.size, hud: {
                                             hud().onGeometryChange(for: CGFloat.self,
@@ -207,16 +212,10 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                                                    action: { heroHUDTop = $0 })
                                         }, playback: actions.playback, webTransform: webTransform)
                                             .background(previewMeasurement)
-                                            .overlay(alignment: .topTrailing) {
-                                                GlassIconButton("arrow.clockwise", action: actions.recapture)
-                                                    .help(Text("Recapture preview"))
-                                                    .accessibilityLabel(Text("Recapture preview"))
-                                                    .padding(12)
-                                            }
+                                            .coordinateSpace(name: DetailPreviewSpace.hero)
+                                            .overlay { optionsOverlay(bottomLimit: heroHUDTop) }
                                     }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .coordinateSpace(name: DetailPreviewSpace.hero)
-                                    .overlay { optionsOverlay(bottomLimit: heroHUDTop) }
                                 }
                             }
                         }

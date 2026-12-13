@@ -208,11 +208,10 @@ struct DetailInspectorPanel: View {
     }
 
     private var sceneWithoutOptionsNotice: some View {
-        IllustratedEmptyState(
-            symbol: "slider.horizontal.3",
-            title: "No scene options",
-            variant: .compact
-        )
+        Text("No scene options")
+            .font(DesignTokens.Typography.callout)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @MainActor

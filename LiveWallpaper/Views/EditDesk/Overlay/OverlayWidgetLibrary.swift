@@ -50,6 +50,10 @@ struct OverlayWidgetLibrary: View {
             }
         }
         .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.panel))
+        .background(
+            RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous)
+                .fill(DesignTokens.EditDesk.Colors.panel.opacity(DesignTokens.Opacity.dimmedIcon))
+        )
         .accessibilityAction(.escape, close)
     }
 
@@ -153,8 +157,8 @@ struct OverlayWidgetLibrary: View {
                     .cardHoverEffect(isActive: hoveredCard == key, reduceMotion: reduceMotion)
                 if let size {
                     Text(WidgetSettingsPopover.sizeLabel(size))
-                        .font(DesignTokens.EditDesk.Typography.footnote)
-                        .foregroundStyle(DesignTokens.EditDesk.Colors.textSecondary)
+                        .font(DesignTokens.Typography.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             .contentShape(Rectangle())
