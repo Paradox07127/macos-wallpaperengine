@@ -114,6 +114,24 @@ struct SavedLibraryModelTests {
         #expect(model.sort == .size, "a live model missed the order written from Settings")
     }
 
+    @Test("Sorting a list by an order matches the library's own rows in that order")
+    func sortedMatchesLibraryOrder() throws {
+        let suite = "SavedLibraryModelTests.\(#function)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = SavedLibraryModel(
+            inputs: inputs(
+                [bookmark("Beta", used: 30, created: 10), bookmark("Alpha", created: 20), bookmark("Gamma", used: 40, created: 5)],
+                aerials: [aerial("Delta")]
+            ),
+            defaults: defaults
+        )
+        for order in SavedLibraryModel.Sort.allCases {
+            model.sort = order
+            #expect(model.sorted(model.items.reversed(), by: order).map(\.id) == model.visibleItems.map(\.id), "\(order)")
+        }
+    }
+
 
     @Test("Bookmarks keeps only the marked rows, and follows a mark added or taken off")
     func bookmarksChipKeepsOnlyMarkedRows() {

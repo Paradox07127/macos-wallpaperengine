@@ -387,13 +387,16 @@ final class SavedLibraryModel {
     private func sortedRows() -> [LibraryItem] {
         let search = Search(query)
         let activeFilter = filter
-        let order = sort
         let candidates = activeFilter.recentOnly
             ? Array(items.filter { usage(of: $0) != nil }.sorted(by: recentlyUsed).prefix(14)) : items
         let rows = activeFilter == Filter() && search == nil ? items : candidates.filter {
             matches($0, activeFilter) && matchesQuery($0, search)
         }
-        return rows.sorted { lhs, rhs in
+        return sorted(rows, by: sort)
+    }
+
+    func sorted(_ rows: [LibraryItem], by order: Sort) -> [LibraryItem] {
+        rows.sorted { lhs, rhs in
             switch order {
             case .recentlyUsed: return recentlyUsed(lhs, rhs)
             case .dateAdded:
@@ -781,7 +784,7 @@ final class SavedLibraryModel {
     }
 
     /// A video's probed file size; an installed scene or web project counts its source folder's saved size.
-    private static func knownFileSize(_ item: LibraryItem) -> Int64? {
+    static func knownFileSize(_ item: LibraryItem) -> Int64? {
         if case let .video(video)? = item.metadata, let size = video.fileSize, size >= 0 {
             return size
         }

@@ -63,6 +63,7 @@ struct AutomationLibraryPicker: View {
     @State private var search = ""
     /// nil shows every kind.
     @State private var kindName: String?
+    @State private var sort: SavedLibraryModel.Sort
 
     #if !MAS_BUILD
     private static let kinds: [LibraryItem.Kind] = [.video, .web, .scene, .aerial]
@@ -82,6 +83,7 @@ struct AutomationLibraryPicker: View {
         self.commit = commit
         self.chooseVideos = chooseVideos
         self.cancel = cancel
+        _sort = State(initialValue: library.sort)
         if case let .exclude(excluded) = purpose {
             _order = State(initialValue: AutomationPickOrder(ids: excluded.sorted()))
         } else {
@@ -116,11 +118,11 @@ struct AutomationLibraryPicker: View {
     }
 
     private var shownItems: [LibraryItem] {
-        library.items.filter { item in
+        library.sorted(library.items.filter { item in
             (kindName == nil || item.kind.localizedName == kindName)
                 && (search.isEmpty || item.title.localizedCaseInsensitiveContains(search)
                     || item.title.translatedWallpaperName.localizedCaseInsensitiveContains(search))
-        }
+        }, by: sort)
     }
 
     var body: some View {
@@ -137,7 +139,7 @@ struct AutomationLibraryPicker: View {
             } search: {
                 LibrarySearchField(text: $search, prompt: "Search wallpapers")
             } sort: {
-                EmptyView()
+                LibrarySortMenu(sort: $sort)
             } actions: {
                 EmptyView()
             }
@@ -157,6 +159,10 @@ struct AutomationLibraryPicker: View {
                         .monospacedDigit()
                         .allowsHitTesting(false)
                 }
+        }
+        .task(id: sort) {
+            guard sort == .size else { return }
+            await library.probeMetadata(for: library.items.filter { SavedLibraryModel.knownFileSize($0) == nil }.map(\.id))
         }
     }
 

@@ -25,7 +25,7 @@ struct LibraryChipsRow: View {
             } search: {
                 AdaptiveLibrarySearch(text: $searchText, prompt: searchPrompt, shortPrompt: searchShortPrompt, stage: stage)
             } sort: {
-                LibrarySortControl(label: Text(Self.sortTitle(sort))) { sortMenu }
+                LibrarySortMenu(sort: $sort)
                     .id(stage.snappedIndex)
             } actions: {
                 #if !MAS_BUILD
@@ -86,16 +86,6 @@ struct LibraryChipsRow: View {
         Divider().frame(height: DesignTokens.Spacing.lg)
     }
 
-    private var sortMenu: some View {
-        Picker("Sort", selection: $sort) {
-            ForEach(SavedLibraryModel.Sort.allCases, id: \.self) { order in
-                Text(Self.sortTitle(order)).tag(order)
-            }
-        }
-        .labelsHidden()
-        .pickerStyle(.inline)
-    }
-
     private var importButton: some View {
         GlassIconButton("plus", size: .large, action: onImport)
             .help(Text("Add to Library"))
@@ -119,6 +109,22 @@ struct LibraryChipsRow: View {
         #if !MAS_BUILD
         case .aerials: "Aerials"
         #endif
+        }
+    }
+}
+
+struct LibrarySortMenu: View {
+    @Binding var sort: SavedLibraryModel.Sort
+
+    var body: some View {
+        LibrarySortControl(label: Text(LibraryChipsRow.sortTitle(sort))) {
+            Picker("Sort", selection: $sort) {
+                ForEach(SavedLibraryModel.Sort.allCases, id: \.self) { order in
+                    Text(LibraryChipsRow.sortTitle(order)).tag(order)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.inline)
         }
     }
 }
