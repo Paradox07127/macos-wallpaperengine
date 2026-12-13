@@ -72,6 +72,7 @@ struct WallpaperOptionsPanel<Content: View>: View {
                     GlassIconButton("slider.horizontal.3") { mode = .small }
                         .help(showLabel)
                         .accessibilityLabel(showLabel)
+                        .atlasRole("OptionsPanelMode", label: WallpaperOptionsPanelMode.small.rawValue)
                 case .small, .large:
                     panel(available: available, move: move(from: resting, panel: footprint, in: bounds))
                 }
@@ -128,6 +129,7 @@ struct WallpaperOptionsPanel<Content: View>: View {
             RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous)
                 .fill(DesignTokens.EditDesk.Colors.panel.opacity(DesignTokens.Opacity.dimmedIcon))
         )
+        .atlasRole("WallpaperOptionsPanel")
     }
 
     private var header: some View {
@@ -139,12 +141,15 @@ struct WallpaperOptionsPanel<Content: View>: View {
             GlassIconButton("minus", size: .regular) { mode = .collapsed }
                 .help(hideLabel)
                 .accessibilityLabel(hideLabel)
+                .atlasRole("OptionsPanelMode", label: WallpaperOptionsPanelMode.collapsed.rawValue)
             let enlarged = mode == .large
+            let target: WallpaperOptionsPanelMode = enlarged ? .small : .large
             GlassIconButton(enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", size: .regular) {
-                mode = enlarged ? .small : .large
+                mode = target
             }
             .help(Text(enlarged ? "Shrink Panel" : "Expand Panel"))
             .accessibilityLabel(Text(enlarged ? "Shrink Panel" : "Expand Panel"))
+            .atlasRole("OptionsPanelMode", label: target.rawValue)
         }
         .padding(.horizontal, DesignTokens.Spacing.md)
         .padding(.top, DesignTokens.Spacing.md)

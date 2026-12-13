@@ -10,9 +10,10 @@ enum FloatLayerGeometry {
     static let panelInset = DesignTokens.EditDesk.Spacing.gutter
     static let nameHeight: CGFloat = 20
     static let highlightScale: CGFloat = 1.04
+    static let minimumTileSide: CGFloat = 64
 
     static func layout(
-        window: CGSize, frames: [CGDirectDisplayID: CGRect]
+        window: CGSize, frames: [(id: CGDirectDisplayID, frame: CGRect)]
     ) -> (panel: CGRect, displays: [CGDirectDisplayID: CGRect]) {
         let panelSize = CGSize(width: window.width * panelWidthShare, height: window.height * panelHeightShare)
         let panel = CGRect(
@@ -21,17 +22,49 @@ enum FloatLayerGeometry {
         )
         let box = panel.insetBy(dx: panelInset, dy: panelInset)
         guard !box.isNull, box.width > 0, box.height > nameHeight, !frames.isEmpty else { return (panel, [:]) }
-        let bounds = DisplayArrangementLayout.bounds(of: Array(frames.values))
+        let bounds = DisplayArrangementLayout.bounds(of: frames.map(\.frame))
         let scale = DisplayArrangementLayout.scale(
             bounds: bounds, in: CGSize(width: box.width, height: box.height - nameHeight)
         )
         let originX = box.minX + (box.width - bounds.width * scale) / 2
         let originY = box.minY + (box.height - nameHeight - bounds.height * scale) / 2
-        let displays = frames.mapValues {
-            DisplayArrangementLayout.tileRect(for: $0, bounds: bounds, scale: scale, gap: nameHeight)
-                .offsetBy(dx: originX, dy: originY)
+        let displays = Dictionary(uniqueKeysWithValues: frames.map {
+            ($0.id, DisplayArrangementLayout.tileRect(for: $0.frame, bounds: bounds, scale: scale, gap: nameHeight)
+                .offsetBy(dx: originX, dy: originY))
+        })
+        guard displays.values.contains(where: { min($0.width, $0.height) < minimumTileSide }) else { return (panel, displays) }
+
+        let aspect: CGFloat = 16 / 10
+        let spacing = DesignTokens.EditDesk.Spacing.s12
+        var columns = 1
+        var fittedWidth: CGFloat = 0
+        for candidate in 1 ... frames.count {
+            let rows = CGFloat((frames.count + candidate - 1) / candidate)
+            let byWidth = (box.width - spacing * CGFloat(candidate - 1)) / CGFloat(candidate)
+            let byHeight = (box.height - rows * nameHeight - spacing * (rows - 1)) / rows * aspect
+            if min(byWidth, byHeight) > fittedWidth {
+                columns = candidate
+                fittedWidth = min(byWidth, byHeight)
+            }
         }
-        return (panel, displays)
+        let tileWidth = max(fittedWidth, minimumTileSide * aspect)
+        let tile = CGSize(width: tileWidth, height: tileWidth / aspect)
+        let rows = (frames.count + columns - 1) / columns
+        let gridSize = CGSize(
+            width: CGFloat(columns) * tile.width + CGFloat(columns - 1) * spacing,
+            height: CGFloat(rows) * (tile.height + nameHeight) + CGFloat(rows - 1) * spacing
+        )
+        let gridOrigin = CGPoint(x: box.midX - gridSize.width / 2, y: box.midY - gridSize.height / 2)
+        let grid = Dictionary(uniqueKeysWithValues: frames.enumerated().map { index, entry in
+            (entry.id, CGRect(
+                origin: CGPoint(
+                    x: gridOrigin.x + CGFloat(index % columns) * (tile.width + spacing),
+                    y: gridOrigin.y + CGFloat(index / columns) * (tile.height + nameHeight + spacing)
+                ),
+                size: tile
+            ))
+        })
+        return (panel, grid)
     }
 
     static func thumbnailAccessibilityLabel(displayName: String) -> String {
@@ -49,7 +82,7 @@ struct DisplayFloatLayer: View {
     var body: some View {
         GeometryReader { proxy in
             let layout = FloatLayerGeometry.layout(
-                window: proxy.size, frames: Dictionary(uniqueKeysWithValues: targets.map { ($0.id, $0.frame) })
+                window: proxy.size, frames: targets.map { ($0.id, $0.frame) }
             )
             ZStack(alignment: .topLeading) {
                 DesignTokens.EditDesk.Colors.modalScrim

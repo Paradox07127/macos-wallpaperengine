@@ -52,7 +52,7 @@ user-approved page/sheet/modal hierarchy is fixed at 17/20/22pt semibold
 | `captionEmphasized` | `.caption.semibold` | 10 | emphasized metadata | — |
 | `body` | `.body` | 13 | body copy, form labels | 12, 13 |
 | `bodyEmphasized` | `.body.semibold` | 13 | card / list-row titles | 13 (semibold) |
-| `sectionTitle` | `.title3.semibold` | 15 | group & inspector headers | 14, 15, 16 |
+| `sectionTitle` | `.title3.semibold` | 15 | group & options-panel headers | 14, 15, 16 |
 | `pageTitle` | fixed semibold | 17 | page headings | 17 |
 | `sheetTitle` | fixed semibold | 20 | sheet headings | 20 |
 | `modalTitle` | fixed semibold | 22 | custom modal headings | 22 |
@@ -69,9 +69,9 @@ user-approved page/sheet/modal hierarchy is fixed at 17/20/22pt semibold
 The shared `IllustratedEmptyState` uses `bodyEmphasized` for a standard title,
 `subheadline.semibold` for compact titles, and `caption` for supporting copy.
 Its standalone glyph is `EmptyState.iconSize` (44pt), or `compactIconSize`
-(28pt) in an inspector. Guided library onboarding can retain its illustration
+(28pt) in a compact panel such as `WallpaperOptionsPanel`. Guided library onboarding can retain its illustration
 and 17pt page title. Compact sidebar group labels use `captionEmphasized`;
-Form and inspector section headers use `sectionTitle`.
+Form and options-panel section headers use `sectionTitle`.
 
 Library thumbnail titles use `EditDesk.Typography.cardTitle` (12pt semibold),
 one line with hover marquee. `ThumbnailTitleBand` adds no second backing

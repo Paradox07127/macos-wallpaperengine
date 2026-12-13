@@ -48,25 +48,32 @@ struct LibraryChipsRow: View {
                     FilterChip(title: Text(Self.sourceTitle(source)), isSelected: filter.sources.contains(source)) {
                         filter.sources.formSymmetricDifference([source])
                     }
+                    .atlasRole("LibraryFilterChip", label: "\(source)")
                 }
                 groupDivider
                 FilterChip(title: Text("Bookmarks"), isSelected: filter.bookmarksOnly) { filter.bookmarksOnly.toggle() }
+                    .atlasRole("LibraryFilterChip", label: "bookmarks")
                 FilterChip(title: Text("Recent"), isSelected: filter.recentOnly) { filter.recentOnly.toggle() }
+                    .atlasRole("LibraryFilterChip", label: "recent")
                 #if !LITE_BUILD
                 groupDivider
                 FilterChip(title: Text("Needs Update"), isSelected: filter.needsUpdate) { filter.needsUpdate.toggle() }
+                    .atlasRole("LibraryFilterChip", label: "needsUpdate")
                 FilterChip(title: Text("Can't Run"), isSelected: filter.cantRun) { filter.cantRun.toggle() }
+                    .atlasRole("LibraryFilterChip", label: "cantRun")
                 groupDivider
                 ForEach(InstalledStorageKind.allCases) { kind in
                     FilterChip(title: Text(verbatim: kind.title), isSelected: filter.storage.contains(kind)) {
                         filter.storage.formSymmetricDifference([kind])
                     }
+                    .atlasRole("LibraryFilterChip", label: kind.rawValue)
                 }
                 #endif
                 groupDivider
                 Button("Reset") { filter = SavedLibraryModel.Filter() }
                     .font(DesignTokens.EditDesk.Typography.body)
                     .adaptiveGlassButton(.regular, shape: .capsule, size: .large)
+                    .atlasRole("LibraryFilterReset")
             }
         }
     }
@@ -209,6 +216,7 @@ struct FiltersToggle: View {
             Text(isExpanded ? "Expanded" : "Collapsed") + Text(verbatim: ", ")
                 + (activeCount > 0 ? Text("\(activeCount) active") : Text("None active"))
         )
+        .atlasRole("LibraryFiltersToggle")
     }
 }
 

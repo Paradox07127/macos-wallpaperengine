@@ -236,7 +236,7 @@ private final class GridDragHost {
 
     var panelDisplays: [CGDirectDisplayID: CGRect] {
         FloatLayerGeometry.layout(
-            window: size, frames: Dictionary(uniqueKeysWithValues: manager.screens.map { ($0.id, $0.frame) })
+            window: size, frames: manager.screens.map { ($0.id, $0.frame) }
         ).displays
     }
 

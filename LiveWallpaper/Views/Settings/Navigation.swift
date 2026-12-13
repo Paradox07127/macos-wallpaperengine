@@ -427,7 +427,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                         label: "Audio",
                         anchor: .integrationsAudio,
                         rows: ["Audio Response"],
-                        keywords: ["audio", "music", "sound", "reactive", "frequency spectrum"]
+                        keywords: ["audio", "music", "sound", "reactive", "frequency spectrum", "声音", "音乐"]
                     )
                 )
             }
@@ -449,14 +449,14 @@ struct SettingsNavigationItem: Identifiable, Equatable {
             }
             #if MAS_BUILD
             let startupRows = ["Start at login", "Show in Dock"]
-            let startupKeywords = ["login", "start", "launch", "dock", "menu bar"]
+            let startupKeywords = ["login", "start", "launch", "dock", "menu bar", "开机启动", "开机自启", "登录时打开", "菜单栏"]
             let wallpaperRows = ["Show wallpaper in screen captures", "Opening animation", "Wallpaper transition"]
-            let wallpaperKeywords = ["capture", "screenshot", "screen capture", "recording", "sharing", "transition", "animation", "crossfade"]
+            let wallpaperKeywords = ["capture", "screenshot", "screen capture", "recording", "sharing", "transition", "animation", "crossfade", "截图", "录屏"]
             #else
             let startupRows = ["Start at login", "Check for updates automatically", "Update channel", "Show in Dock"]
-            let startupKeywords = ["login", "start", "launch", "update", "beta", "channel", "dock", "menu bar"]
+            let startupKeywords = ["login", "start", "launch", "update", "beta", "channel", "dock", "menu bar", "开机启动", "开机自启", "登录时打开", "菜单栏"]
             let wallpaperRows = ["Keep a video frame as the desktop picture", "Show wallpaper in screen captures", "Opening animation", "Wallpaper transition"]
-            let wallpaperKeywords = ["lock", "lock screen", "capture", "screenshot", "screen capture", "recording", "sharing", "desktop picture", "transition", "animation", "crossfade"]
+            let wallpaperKeywords = ["lock", "lock screen", "capture", "screenshot", "screen capture", "recording", "sharing", "desktop picture", "transition", "animation", "crossfade", "锁屏", "截图", "录屏"]
             #endif
             return [
                 SettingsNavigationSearchTarget(
@@ -484,7 +484,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     label: "Window",
                     anchor: .appearanceWindow,
                     rows: ["Appearance", "Light", "Dark", "Main window background", "Home background ripples"],
-                    keywords: ["appearance", "theme", "dark", "light", "background", "ripple", "ripples", "水波"]
+                    keywords: ["appearance", "theme", "dark", "light", "background", "ripple", "ripples", "水波", "主题"]
                 ),
                 SettingsNavigationSearchTarget(
                     label: "Library & Shelf",
@@ -516,6 +516,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                         "pause", "full-screen", "fullscreen", "battery", "low power",
                         "cover", "occlusion", "application", "window", "visible", "per display", "rules", "exceptions",
                         "memory", "ram", "video preload", "preload", "cache",
+                        "全屏", "游戏", "省电",
                     ]
                 ),
             ]
@@ -562,7 +563,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                         "Previous Wallpaper (Active Display)", "Toggle Mute", "Toggle Interaction",
                         "Show / Hide All Wallpapers", "Reload All Wallpapers", "Open Settings Window",
                     ],
-                    keywords: ["global shortcuts", "hotkeys", "keyboard", "bindings"]
+                    keywords: ["global shortcuts", "hotkeys", "keyboard", "bindings", "热键", "键盘"]
                 )
             ]
         case .storage:
@@ -583,7 +584,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                            "Local Wallpaper Files", "Credential Files", "Application"],
                     keywords: [
                         "storage", "downloaded projects", "engine assets", "projects",
-                        "archives", "download archives", "reclaim",
+                        "archives", "download archives", "reclaim", "磁盘",
                     ]
                 ),
                 SettingsNavigationSearchTarget(
@@ -594,7 +595,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                            "Memory Caches"],
                     keywords: [
                         "cache", "caches", "video cache", "scene video texture cache",
-                        "clear all caches", "wallpaper engine cache", "shader", "audio", "preview", "WebKit",
+                        "clear all caches", "wallpaper engine cache", "shader", "audio", "preview", "WebKit", "清理",
                     ]
                 )
             ]

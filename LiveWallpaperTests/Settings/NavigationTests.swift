@@ -15,6 +15,22 @@ struct NavigationTests {
         #expect(items.map(\.destination).contains(.displayDefaults))
     }
 
+    @Test("Everyday Chinese words reach the section that holds their setting")
+    func everydayChineseWordsReachTheirSection() {
+        let cases: [(term: String, destination: SettingsNavigation, anchor: SettingsSearchAnchor?)] = [
+            ("全屏", .performancePower, .performancePause),
+            ("内存", .performancePower, .performancePause),
+            ("备份", .backupRestore, nil),
+        ]
+        for searchCase in cases {
+            let results = SettingsNavigation.filteredResults(matching: searchCase.term, capabilities: .pro)
+            #expect(
+                results.contains { $0.destination == searchCase.destination && $0.anchor == searchCase.anchor },
+                "\"\(searchCase.term)\" lands on \(results.map { "\($0.destination.rawValue) [\($0.anchor?.rawValue ?? "page")]" })"
+            )
+        }
+    }
+
     @Test("Lite search does not expose unavailable display default sections")
     func liteSearchDoesNotExposeUnavailableDisplayDefaultSections() {
         let sceneResults = SettingsNavigation.filteredResults(
