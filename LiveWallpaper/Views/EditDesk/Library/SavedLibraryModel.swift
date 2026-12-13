@@ -38,6 +38,12 @@ final class SavedLibraryModel {
             #endif
             return changed.filter(\.self).count
         }
+
+        #if !MAS_BUILD
+        func leavesOnlyAerials(in catalog: FeatureCatalog) -> Bool {
+            sources.intersection(Source.displayed(in: catalog)) == [.aerials]
+        }
+        #endif
     }
 
     #if !MAS_BUILD

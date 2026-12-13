@@ -18,7 +18,7 @@ struct AppExceptionsSheet: View {
     }
 
     private var header: some View {
-        SteamSheetHeader(
+        SheetHeader(
             title: "Application Pause Rules"
         )
         .padding(DesignTokens.Spacing.lg)

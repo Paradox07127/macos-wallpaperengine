@@ -195,7 +195,7 @@ struct WallpaperFailureDetails: View {
 
     var body: some View {
         VStack(spacing: DesignTokens.Spacing.lg) {
-            SteamSheetHeader(
+            SheetHeader(
                 icon: "doc.text.magnifyingglass",
                 title: "Failure Details",
                 iconTint: failure.cause.failureClass.tint

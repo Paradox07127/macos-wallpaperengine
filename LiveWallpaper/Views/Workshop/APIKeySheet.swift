@@ -19,7 +19,7 @@ struct SteamWebAPIKeyEntrySheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                SteamSheetHeader(
+                SheetHeader(
                     icon: "key",
                     title: "Steam Web API key",
                     info: "Optional. Adds ratings, authors, and faster search. Stored only on this Mac; requests go directly to Steam."

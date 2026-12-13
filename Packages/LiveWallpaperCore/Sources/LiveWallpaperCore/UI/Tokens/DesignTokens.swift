@@ -357,9 +357,7 @@ public enum DesignTokens {
         public static let minWidth: CGFloat = 268
         public static let maxWidth: CGFloat = 480
         public static let defaultWidth: CGFloat = 372
-        /// What `defaultWidth` falls back to while the window is no wider than `compactWindowWidth`.
         public static let compactWidth: CGFloat = 332
-        public static let compactWindowWidth: CGFloat = 1040
         public static let horizontalPadding: CGFloat = Spacing.md
         /// Shared geometry for inspector "label … [slider][value]" rows. `Typography.metric`
         /// is already monospaced, so call sites don't add `.monospacedDigit()`.
@@ -480,6 +478,8 @@ public enum DesignTokens {
 
         /// A drag ghost appearing, settling back, or missing its drop.
         public static let dragSettle: Animation = .spring(response: 0.25, dampingFraction: 0.82)
+
+        public static let pulse: Animation = .easeInOut(duration: 1.5).repeatForever(autoreverses: true)
 
         public static func modalPresentation(reduceMotion: Bool) -> Animation {
             reduceMotion ? reducedMotionFade : .spring(response: 0.45, dampingFraction: 0.82)

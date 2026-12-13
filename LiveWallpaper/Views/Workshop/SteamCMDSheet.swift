@@ -11,7 +11,7 @@ struct SteamCMDSetupSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                SteamSheetHeader(
+                SheetHeader(
                     icon: "terminal",
                     title: "Set up SteamCMD"
                 )

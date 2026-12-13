@@ -125,7 +125,7 @@ enum BugReporter {
         ]
 
         sections.append("""
-        - **\(text("App", "应用"))**\(colon)\(BundleIdentity.productDisplayName) \(snapshot.appVersion)\(text(" (Build \(snapshot.appBuild)) — ", "（Build \(snapshot.appBuild)）— "))\(snapshot.sku.rawValue) \(text("SKU", "版"))
+        - **App**\(colon)\(BundleIdentity.productDisplayName) \(snapshot.appVersion)\(text(" (Build \(snapshot.appBuild)) — ", "（Build \(snapshot.appBuild)）— "))\(snapshot.sku.rawValue) \(text("SKU", "版"))
         - **macOS**\(colon)\(snapshot.macOSVersion)\(text(" (\(snapshot.macOSBuild))", "（\(snapshot.macOSBuild)）"))
         - **\(text("Hardware", "硬件"))**\(colon)\(snapshot.hardwareModel) · \(snapshot.chip) · \(snapshot.physicalMemoryGiB) GB
         - **\(text("Displays", "显示器"))**\(colon)\(formatDisplays(snapshot.displays, form: form))

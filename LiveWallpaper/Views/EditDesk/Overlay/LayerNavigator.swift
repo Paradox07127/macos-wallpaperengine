@@ -11,13 +11,20 @@ struct LayerNavigator: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(rows.filter { $0.kind != .effect }) { row in
-                        OverlayLayerRowView(session: session, row: row, copyLayer: copyLayer)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(rows.filter { $0.kind != .effect }) { row in
+                            OverlayLayerRowView(session: session, row: row, copyLayer: copyLayer)
+                        }
+                    }
+                    .padding(.horizontal, DesignTokens.EditDesk.Spacing.s8)
+                }
+                .onChange(of: session.selection) { _, selection in
+                    if let selection {
+                        proxy.scrollTo(selection)
                     }
                 }
-                .padding(.horizontal, DesignTokens.EditDesk.Spacing.s8)
             }
             ForEach(rows.filter { $0.kind == .effect }) { row in
                 Divider()
@@ -27,7 +34,7 @@ struct LayerNavigator: View {
         }
         .frame(height: height, alignment: .top)
         .clipped()
-        .focusable()
+        .focusable(interactions: .activate)
         .focusEffectDisabled()
         .onKeyPress(keys: [.upArrow, .downArrow]) { press in
             let current = rows.firstIndex { $0.selection == session.selection }

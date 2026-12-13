@@ -36,7 +36,7 @@ struct SystemWallpaperAddSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SteamSheetHeader(
+            SheetHeader(
                 icon: "macwindow.on.rectangle",
                 title: "Generate Copy",
                 iconTint: .accentColor,

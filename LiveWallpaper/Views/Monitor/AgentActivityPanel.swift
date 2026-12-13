@@ -33,7 +33,7 @@ struct AgentActivityPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SteamSheetHeader(icon: "waveform.path", title: "Agent Activity")
+            SheetHeader(icon: "waveform.path", title: "Agent Activity")
                 .padding(DesignTokens.Spacing.lg)
             filters
             sourceHealth

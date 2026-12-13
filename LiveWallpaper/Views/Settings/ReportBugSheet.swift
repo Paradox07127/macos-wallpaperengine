@@ -41,7 +41,7 @@ struct ReportBugSheet: View {
 
     private var header: some View {
         let subtitle: LocalizedStringKey = "Continuing sends the prefilled diagnostics to GitHub. Review them first; published issues are public."
-        return SteamSheetHeader(
+        return SheetHeader(
             icon: "ladybug.fill",
             title: "Report a Bug",
             iconTint: DesignTokens.Colors.Status.danger,

@@ -102,7 +102,7 @@ struct BugReporterBodyLanguageTests {
         #expect(render(.simplifiedChinese) == [
             "<details><summary>诊断信息 — 自动生成，提交前请自行过目</summary>",
             "",
-            "- **应用**：\(app) 0.6.0（Build 1）— Pro 版",
+            "- **App**：\(app) 0.6.0（Build 1）— Pro 版",
             "- **macOS**：15.2（24C101）",
             "- **硬件**：Mac17,8 · Apple M4 Pro · 24 GB",
             "- **显示器**：1 台（3456×2234 @2x）",
@@ -181,7 +181,7 @@ struct BugReporterBodyLanguageTests {
         #expect(render(.simplifiedChinese) == [
             "<details><summary>诊断信息 — 自动生成，提交前请自行过目</summary>",
             "",
-            "- **应用**：\(app) 0.6.0（Build 1）— Pro 版",
+            "- **App**：\(app) 0.6.0（Build 1）— Pro 版",
             "- **macOS**：15.2（24C101）",
             "- **硬件**：Mac17,8 · Apple M4 Pro · 24 GB",
             "- **显示器**：（没有检测到）",

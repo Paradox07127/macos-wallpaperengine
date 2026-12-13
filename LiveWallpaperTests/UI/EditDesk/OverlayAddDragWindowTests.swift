@@ -181,6 +181,30 @@ struct OverlayAddDragWindowTests {
         other.detach()
     }
 
+    @Test("Arrow keys still nudge the selected widget after its row in the Layers list is clicked")
+    func arrowsNudgeAfterLayerRowClick() async throws {
+        let fixture = DragWindowFixture(size: Self.size, layersVisible: true)
+        defer { fixture.close() }
+        let placement = try #require(fixture.session.interaction.placements.first)
+        let id = placement.id
+        fixture.session.select(.widget(id))
+        try? await Task.sleep(for: .milliseconds(400))
+        await fixture.pressUpArrow()
+        #expect(await fixture.settle { (fixture.session.interaction.placements.first?.y ?? placement.y) < placement.y },
+                "the canvas never nudged the widget, so this harness proves nothing")
+        let widgetRow = CGPoint(
+            x: OverlayGeometry.canvasInset + 60,
+            y: OverlayGeometry.canvasInset + OverlayWorkspaceLayout.panelTitleHeight + 7 + OverlayWorkspaceLayout.rowHeight * 1.5
+        )
+        await fixture.click(widgetRow)
+        #expect(await fixture.settle { fixture.session.inspectorRequest > 0 }, "the click missed the widget's row")
+        let clicked = try #require(fixture.session.interaction.placements.first?.y)
+        await fixture.pressUpArrow()
+        #expect(await fixture.settle { (fixture.session.interaction.placements.first?.y ?? clicked) < clicked },
+                "after the row click the arrow no longer nudged the widget")
+        #expect(fixture.session.selection == .widget(id), "the arrow moved the list's selection instead of the widget")
+    }
+
     /// Starts a tile drag onto the canvas, runs `end`, then checks the drag let go of everything it held.
     private static func dragThenEndSession(_ fixture: DragWindowFixture, _ end: () -> Void) async {
         NSCursor.crosshair.push()
@@ -215,10 +239,12 @@ private final class DragWindowFixture {
     let dragController = OverlayAddDragController()
     let window: NSWindow
     @ObservationIgnored var closes = 0
+    let layersVisible: Bool
     private let size: CGSize
 
-    init(size: CGSize, widgets: [MonitorWidgetPlacement] = DragWindowStore.defaultWidgets) {
+    init(size: CGSize, widgets: [MonitorWidgetPlacement] = DragWindowStore.defaultWidgets, layersVisible: Bool = false) {
         self.size = size
+        self.layersVisible = layersVisible
         store = DragWindowStore(widgets: widgets)
         manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
             restoreSavedWallpapers: false, startAutomation: false,
@@ -270,6 +296,19 @@ private final class DragWindowFixture {
         ) else { return }
         window.sendEvent(event)
         try? await Task.sleep(for: .milliseconds(20))
+    }
+
+    func pressUpArrow() async {
+        let characters = String(Character(UnicodeScalar(UInt16(NSUpArrowFunctionKey))!))
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            guard let event = NSEvent.keyEvent(
+                with: type, location: .zero, modifierFlags: [.numericPad, .function],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: 126
+            ) else { return }
+            window.sendEvent(event)
+            try? await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     func click(_ point: CGPoint) async {
@@ -325,7 +364,7 @@ private struct DragWindowHost: View {
             OverlayWorkspace(
                 session: fixture.session, cover: nil, screen: fixture.screen,
                 size: CGSize(width: 1280, height: 764),
-                layersVisible: .constant(false),
+                layersVisible: .constant(fixture.layersVisible),
                 recapture: {}, swipe: { _ in }, switchEdge: .trailing, dragController: fixture.dragController
             )
             Button { fixture.closes += 1 } label: { EmptyView() }

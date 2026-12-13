@@ -17,7 +17,7 @@ struct PasteSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                SteamSheetHeader(
+                SheetHeader(
                     icon: "tray.and.arrow.down.fill",
                     title: "Add from Steam Workshop",
                     iconTint: .accentColor

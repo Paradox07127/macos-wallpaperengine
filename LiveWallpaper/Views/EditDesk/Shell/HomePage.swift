@@ -940,22 +940,22 @@ struct HomePage: View {
         #if MAS_BUILD
         false
         #else
-        library?.filter.sources == [.aerials] && library?.aerialsStatus.isAuthorized == true
+        library?.filter.leavesOnlyAerials(in: featureCatalog) == true && library?.aerialsStatus.isAuthorized == true
         #endif
     }
 
-    private static func showsAerialsStatus(_ library: SavedLibraryModel) -> Bool {
+    private func showsAerialsStatus(_ library: SavedLibraryModel) -> Bool {
         #if MAS_BUILD
         false
         #else
-        library.filter.sources == [.aerials] && library.aerialsStatus.isEmpty
+        library.filter.leavesOnlyAerials(in: featureCatalog) && library.aerialsStatus.isEmpty
         #endif
     }
 
     @ViewBuilder
     private var shelfEmptyHint: some View {
         if router.page == .home, let library, library.visibleItems.isEmpty {
-            if Self.showsAerialsStatus(library) {
+            if showsAerialsStatus(library) {
                 #if !MAS_BUILD
                 AerialsSourceStatusCard(presentation: .inline)
                 #endif
@@ -1025,7 +1025,7 @@ struct HomePage: View {
     /// Which of `wallpaperGrid`'s branches is showing; nil without a library model.
     private var libraryGridContent: LibraryGridContent? {
         guard let library else { return nil }
-        if Self.showsAerialsStatus(library) {
+        if showsAerialsStatus(library) {
             return .aerialsStatus
         }
         if library.visibleItems.isEmpty {
@@ -1146,7 +1146,7 @@ struct HomePage: View {
                         libraryTargetBanner(for: screen)
                             .transition(.opacity)
                     }
-                    if let library, Self.showsAerialsStatus(library) {
+                    if let library, showsAerialsStatus(library) {
                         #if !MAS_BUILD
                         AerialsSourceStatusCard()
                             .transition(.opacity)

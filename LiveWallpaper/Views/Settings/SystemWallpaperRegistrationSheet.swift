@@ -28,7 +28,7 @@ struct SystemWallpaperRegistrationSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SteamSheetHeader(
+            SheetHeader(
                 icon: "puzzlepiece.extension",
                 title: "Extension Registrations",
                 iconTint: .accentColor,

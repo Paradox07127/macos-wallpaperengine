@@ -50,7 +50,6 @@ final class InteractionModel: ObservableObject {
 
     var safeArea: MonitorSafeAreaInsets = .none
     var renderScale: CGFloat = 1
-    var snapEnabled = true
     var onSelectionChanged: ((UUID?) -> Void)?
 
     /// Committing edits only (drag-end, add, remove, resize) — never per mouse-move.
@@ -173,7 +172,7 @@ final class InteractionModel: ObservableObject {
         }
         current.freeOrigin = free
 
-        if bypassSnap || !snapEnabled {
+        if bypassSnap {
             current.snappedOrigin = nil
             current.guideX = nil
             current.guideY = nil
@@ -199,7 +198,7 @@ final class InteractionModel: ObservableObject {
         drag = nil
         guard current.didMove else { return }
 
-        let target = (bypassSnap || !snapEnabled) ? current.freeOrigin : current.snappedOrigin ?? current.freeOrigin
+        let target = bypassSnap ? current.freeOrigin : current.snappedOrigin ?? current.freeOrigin
         perform(.move(id: current.widgetID, pixelOrigin: target))
     }
 

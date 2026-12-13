@@ -733,7 +733,7 @@ private struct WorkshopShimmer: View {
     var body: some View {
         Rectangle()
             .fill(Color.primary.opacity(opacity))
-            .animation(pulsed ? .easeInOut(duration: 0.9).repeatForever(autoreverses: true) : nil, value: pulsed)
+            .animation(pulsed ? DesignTokens.Motion.pulse : nil, value: pulsed)
             .onAppear { isVisible = true }
             .onDisappear { isVisible = false }
     }

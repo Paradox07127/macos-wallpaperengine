@@ -28,7 +28,7 @@ struct SteamSignInSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                SteamSheetHeader(
+                SheetHeader(
                     icon: "person.badge.key",
                     title: "Sign in to Steam",
                     subtitle: "SteamCMD downloads Workshop items using this account."

@@ -1,3 +1,4 @@
+import LiveWallpaperCore
 import SwiftUI
 
 struct BreathingDot: View {
@@ -33,8 +34,7 @@ struct BreathingDot: View {
             )
             .scaleEffect(breathing && phase ? 1.0 : 0.86)
             .opacity(breathing ? (phase ? 1.0 : 0.5) : 1.0)
-            .animation(breathing ? .easeInOut(duration: 1.5).repeatForever(autoreverses: true) : nil,
-                       value: phase)
+            .animation(breathing ? DesignTokens.Motion.pulse : nil, value: phase)
             .onAppear { if breathing { phase = true } }
             .onChange(of: breathing) { _, isBreathing in phase = isBreathing }
     }

@@ -21,12 +21,6 @@ struct FilterChipBackground: ViewModifier {
     }
 }
 
-extension View {
-    public func filterChipBackground(isSelected: Bool) -> some View {
-        modifier(FilterChipBackground(isSelected: isSelected))
-    }
-}
-
 public struct FilterChip: View {
     private let title: Text
     private let isSelected: Bool

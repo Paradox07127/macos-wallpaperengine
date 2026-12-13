@@ -21,7 +21,7 @@ struct SubscriptionSyncSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                SteamSheetHeader(
+                SheetHeader(
                     icon: "arrow.down.circle",
                     title: "Sync subscribed wallpapers",
                     subtitle: "Downloads subscribed Wallpaper Engine items missing from this Mac. No files are deleted or subscriptions removed."

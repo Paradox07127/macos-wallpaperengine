@@ -294,6 +294,17 @@ struct SavedLibraryModelTests {
         #expect(model.filter.activeCount == 1, "the sources count as one condition however many are off")
     }
 
+    @Test("Turning off Local leaves only Aerials where Workshop is not shown, but not where it is")
+    func onlyAerialsAmongDisplayedSources() {
+        var filter = SavedLibraryModel.Filter()
+        filter.sources.formSymmetricDifference([.local])
+        #expect(filter.leavesOnlyAerials(in: FeatureCatalog(capabilities: .lite)),
+                "the hidden Workshop source keeps the Aerials connection card from showing in Lite")
+        #expect(!filter.leavesOnlyAerials(in: FeatureCatalog(capabilities: .pro)), "Workshop is still on where it is shown")
+        filter.sources.formSymmetricDifference([.steam])
+        #expect(filter.leavesOnlyAerials(in: FeatureCatalog(capabilities: .pro)))
+    }
+
     @Test("An old source's delayed tags cannot override its replacement")
     func lateTagReadCannotReplaceCurrentSource() async throws {
         let a = origin("123")

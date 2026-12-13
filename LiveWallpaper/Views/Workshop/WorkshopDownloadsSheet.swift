@@ -12,7 +12,7 @@ struct WorkshopDownloadsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SteamSheetHeader(icon: "arrow.down.circle", title: "Downloads")
+            SheetHeader(icon: "arrow.down.circle", title: "Downloads")
                 .padding(DesignTokens.Spacing.xl)
             SteamDownloadBlockerBanner {
                 onDismiss()

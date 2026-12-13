@@ -4,7 +4,7 @@ import SwiftUI
 
 // MARK: - Header
 
-struct SteamSheetHeader: View {
+struct SheetHeader: View {
     var icon: String?
     let title: LocalizedStringKey
     /// Callers must match the tint to state; warning glyphs must not use the success tint.
