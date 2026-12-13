@@ -65,7 +65,44 @@ struct SteamConnectorClientCancellationTests {
         #expect(assets.contains("guard !run.cancellationRequested else { respond(.cancelled, tail: out, executed: steamCMDPath); return }"))
         let signIn = try body(from: "    func signInSteamAccount(", to: "    static func runLoginSession(")
         let queueGuard = try #require(signIn.range(of: "guard liveness.isLive(enqueuedAt: enqueuedAt) else {"))
-        #expect(signIn[queueGuard.upperBound...].prefix(60).contains("send(.failed(.timedOutInQueue))"))
+        #expect(signIn[queueGuard.upperBound...].prefix(100).contains("send(.failed(liveness.canContinue ? .timedOutInQueue : .cancelled))"))
+    }
+
+    @Test("work the caller abandoned or cancelled reports cancelled at every queue, verification and publication boundary")
+    func abandonedWorkReportsCancelled() throws {
+        let source = try RepositoryRoot.source("SteamConnector/SteamConnector.swift")
+        func body(from start: String, to end: String) throws -> Substring {
+            let lower = try #require(source.range(of: start))
+            let upper = try #require(source.range(of: end, range: lower.upperBound ..< source.endIndex))
+            return source[lower.lowerBound ..< upper.lowerBound]
+        }
+        let download = try body(from: "    func downloadWorkshopItem(", to: "    private static let stagingPollQueue")
+        let queueOutcome = "respond(liveness.canContinue && !job.isCancelled ? .timedOut : .cancelled)"
+        #expect(download.components(separatedBy: queueOutcome).count - 1 == 2)
+        #expect(!download.contains("respond(job.isCancelled ? .cancelled : .timedOut)"))
+        let verify = try #require(download.range(of: "case .success = SteamCMDManagedInstaller.rejectIfQuarantined(binaryPath: binary.path) else {"))
+        #expect(download[verify.upperBound...].prefix(160).contains("guard liveness.canContinue, !job.isCancelled else { throw CancellationError() }"))
+        let publish = try #require(download.range(of: "try SteamLibraryWriter.publishWorkshopItem("))
+        #expect(download[publish.upperBound...].contains("} catch is CancellationError {\n                respond(.cancelled,"))
+
+        let assets = try body(from: "    func installWallpaperEngineAssets(", to: "    private static func runCachedLoginProbe(")
+        #expect(assets.contains("guard liveness.isLive(enqueuedAt: enqueuedAt) else { respond(liveness.canContinue ? .timedOut : .cancelled); return }"))
+        let prune = try #require(assets.range(of: "SteamLibraryWriter.pruneWallpaperEngineInstall("))
+        let beforePrune = try #require(assets.range(of: "guard out.contains(\"Success! App"))
+        #expect(assets[beforePrune.upperBound ..< prune.lowerBound].contains("guard liveness.canContinue else { respond(.cancelled, tail: out, executed: steamCMDPath); return }"))
+
+        let probe = try body(from: "    func runSteamCMDProbe(", to: "    func diagnoseSteamCMD(")
+        #expect(probe.contains("isCancelled: { !liveness.canContinue }"))
+    }
+
+    @Test("a published engine install stays installed when the build lookup cannot find SteamCMD")
+    func publishedInstallSurvivesMissingBuildLookup() throws {
+        let source = try RepositoryRoot.source("SteamConnector/SteamConnector.swift")
+        let lower = try #require(source.range(of: "    func installWallpaperEngineAssets("))
+        let upper = try #require(source.range(of: "    private static func runCachedLoginProbe(", range: lower.upperBound ..< source.endIndex))
+        let assets = source[lower.lowerBound ..< upper.lowerBound]
+        let publish = try #require(assets.range(of: "SteamLibraryWriter.publishContent("))
+        #expect(!assets[publish.upperBound...].contains("respond(.steamCMDUnavailable"))
     }
 
     @Test("a login cancelled before SteamCMD starts reports cancelled, and an install that expired in the queue reports timed out")

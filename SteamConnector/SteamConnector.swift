@@ -533,7 +533,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                     send(result.outcome, tail: result.diagnosticTail, path: result.itemPath, executed: result.executedBinaryPath, exitCode: result.exitCode, signal: result.terminationSignal, detail: result.failureDetail)
                 }
             }
-            guard liveness.isLive(enqueuedAt: enqueuedAt), !job.isCancelled else { respond(job.isCancelled ? .cancelled : .timedOut); return }
+            guard liveness.isLive(enqueuedAt: enqueuedAt), !job.isCancelled else { respond(liveness.canContinue && !job.isCancelled ? .timedOut : .cancelled); return }
             let workspace: URL
             let steamCMDPath: String
             let workspaceLease: Int32
@@ -553,6 +553,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                                   return (run.output, run.exitCode, run.timedOut)
                               }),
                               case .success = SteamCMDManagedInstaller.rejectIfQuarantined(binaryPath: binary.path) else {
+                            guard liveness.canContinue, !job.isCancelled else { throw CancellationError() }
                             throw SteamLibraryWriter.WriteError.unexpectedLayout
                         }
                         return (root, lease.fd, binary.path)
@@ -563,7 +564,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                     }
                 }
             } catch is CancellationError {
-                respond(job.isCancelled ? .cancelled : .timedOut)
+                respond(liveness.canContinue && !job.isCancelled ? .timedOut : .cancelled)
                 return
             } catch {
                 respond(.steamCMDUnavailable, tail: "Could not prepare isolated SteamCMD download: \(error)")
@@ -650,6 +651,8 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                                                                isCancelled: { !liveness.canContinue || job.isCancelled })
                 }
                 respond(.downloaded, tail: out, path: published.path, executed: steamCMDPath, exitCode: run.exitCode, signal: run.terminationSignal)
+            } catch is CancellationError {
+                respond(.cancelled, tail: out, executed: steamCMDPath, exitCode: run.exitCode, signal: run.terminationSignal)
             } catch {
                 respond(.unrecognized, tail: "Could not publish downloaded Workshop item: \(error)", executed: steamCMDPath, exitCode: run.exitCode, signal: run.terminationSignal)
             }
@@ -1377,7 +1380,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         let enqueuedAt = Date()
         Self.steamCMDQueue.async {
             guard liveness.isLive(enqueuedAt: enqueuedAt) else {
-                send(.failed(.timedOutInQueue))
+                send(.failed(liveness.canContinue ? .timedOutInQueue : .cancelled))
                 return
             }
             guard let binaryPath = Self.resolvedExecutablePath() else {
@@ -1711,7 +1714,8 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
             let run = Self.runSteamCMD(
                 steamCMDPath: steamCMDPath,
                 arguments: probe.arguments,
-                timeout: SteamCMDDiagnosisProbe.clampedLaunchTimeout(probe.timeout)
+                timeout: SteamCMDDiagnosisProbe.clampedLaunchTimeout(probe.timeout),
+                isCancelled: { !liveness.canContinue }
             )
             send(SteamCMDProbeRun(
                 output: run.output,
@@ -1911,7 +1915,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         let sink = progressSink
         let enqueuedAt = Date()
         Self.steamCMDQueue.async {
-            guard liveness.isLive(enqueuedAt: enqueuedAt) else { respond(.timedOut); return }
+            guard liveness.isLive(enqueuedAt: enqueuedAt) else { respond(liveness.canContinue ? .timedOut : .cancelled); return }
             guard let steamCMDPath = Self.resolvedExecutablePath() else {
                 respond(.steamCMDUnavailable, tail: Self.noExecutableReason)
                 return
@@ -1950,6 +1954,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
             guard out.contains("Success! App '\(SteamLibraryPaths.wallpaperEngineAppID)'") else {
                 respond(.unrecognized, tail: out, executed: steamCMDPath); return
             }
+            guard liveness.canContinue else { respond(.cancelled, tail: out, executed: steamCMDPath); return }
 
             if let data = try? JSONEncoder().encode(
                 SteamOperationProgress(phase: .pruning, fraction: nil, downloadedBytes: nil, totalBytes: nil)
@@ -1973,31 +1978,30 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 // the value above: that was read before a 5400s `app_update`,
                 // and a self-update inside that window can move the
                 // wrapper's target — every spawn resolves for itself.
-                guard let infoPath = Self.resolvedExecutablePath() else {
-                    respond(.steamCMDUnavailable, tail: Self.noExecutableReason, executed: steamCMDPath)
-                    return
+                let infoPath = Self.resolvedExecutablePath()
+                let info = infoPath.map { path in
+                    Self.runSteamCMD(
+                        steamCMDPath: path,
+                        arguments: [
+                            "+@NoPromptForPassword", "1",
+                            "+@sSteamCmdForcePlatformType", "windows",
+                            "+login", "anonymous",
+                            "+app_info_print", SteamLibraryPaths.wallpaperEngineAppID,
+                            "+quit",
+                        ],
+                        timeout: 180,
+                        operationID: operationID,
+                        isCancelled: { !liveness.canContinue }
+                    )
                 }
-                let info = Self.runSteamCMD(
-                    steamCMDPath: infoPath,
-                    arguments: [
-                        "+@NoPromptForPassword", "1",
-                        "+@sSteamCmdForcePlatformType", "windows",
-                        "+login", "anonymous",
-                        "+app_info_print", SteamLibraryPaths.wallpaperEngineAppID,
-                        "+quit"
-                    ],
-                    timeout: 180,
-                    operationID: operationID,
-                    isCancelled: { !liveness.canContinue }
-                )
                 respond(
                     .installed,
                     tail: out,
                     assets: assets.path(percentEncoded: false),
-                    build: SteamConnectorBuildInfo.parsePublicBuildID(from: info.output),
+                    build: info.flatMap { SteamConnectorBuildInfo.parsePublicBuildID(from: $0.output) },
                     // The info run re-resolved; that is the binary that actually
                     // ran last, not the one app_update started with.
-                    executed: infoPath
+                    executed: infoPath ?? steamCMDPath
                 )
             } catch {
                 respond(.pruneRefused, tail: out, executed: steamCMDPath)

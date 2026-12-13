@@ -68,7 +68,7 @@ usage() {
 Usage:
   scripts/app_tests.sh packages <scratch-root> <package>...
   scripts/app_tests.sh packages-corpus <scratch-root> LiveWallpaperProWPE
-  scripts/app_tests.sh lite-smoke   (needs DERIVED_DATA, RESULT_BUNDLE and a real signing certificate)
+  scripts/app_tests.sh lite-smoke [--without-building]   (needs DERIVED_DATA, RESULT_BUNDLE and a real signing certificate)
   scripts/app_tests.sh full [--without-building] [--hosted] [--slowest N] [--dry-run]
   scripts/app_tests.sh suites <Suite>... [--without-building] [--hosted] [--slowest N] [--dry-run]
 
@@ -100,6 +100,16 @@ case "$mode" in
     exit 0
     ;;
   lite-smoke)
+    lite_action=test
+    case "$*" in
+      "") ;;
+      --without-building) lite_action=test-without-building ;;
+      *)
+        echo "ERROR: lite-smoke accepts only --without-building." >&2
+        usage >&2
+        exit 64
+        ;;
+    esac
     # The Lite host is a different binary, so a Pro-scheme pass says nothing about
     # it. Own derived data: sharing one build.db across two schemes deadlocks.
     exec python3 scripts/xcode_test_runner.py \
@@ -115,7 +125,7 @@ case "$mode" in
       -derivedDataPath "${DERIVED_DATA:?lite-smoke needs DERIVED_DATA}" \
       -enableCodeCoverage NO \
       -parallel-testing-enabled NO \
-      test \
+      "$lite_action" \
       SWIFT_EMIT_LOC_STRINGS=NO
     ;;
   full|suites) ;;

@@ -26,7 +26,7 @@ if [[ "${1:-}" == "--appstore" ]]; then
   esac
   [[ ! -e "$MAS_ARCHIVE" ]] || { echo "ERROR: Choose a fresh ARCHIVE_PATH." >&2; exit 64; }
   bash scripts/check_entitlements.sh --sku appstore --source
-  I18N_GUARD_SCOPE=all bash scripts/i18n_guard.sh
+  bash scripts/i18n_guard.sh
   python3 scripts/check_localization_drift.py
   python3 scripts/check_appstore_metadata.py --self-test
   python3 scripts/check_appstore_metadata.py

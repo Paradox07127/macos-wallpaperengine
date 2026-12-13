@@ -69,7 +69,7 @@ struct MonitorSampleDemand: Sendable, Equatable {
 }
 
 struct MonitorRuntimeOptions: Sendable, Equatable {
-    var system = true
+    var system = false
     var agents = false
     var claudeRoot: URL?
     var codexRoot: URL?

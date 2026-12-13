@@ -279,7 +279,6 @@ struct CodexSessionScanner: Sendable {
         component.count == 4 && component.allSatisfy(\.isNumber)
     }
 }
-#endif
 
 /// A bounded sweep complements the fast recent-date scan. Resumed sessions keep
 /// their original date shard, so a date-only discovery can never find them.
@@ -312,14 +311,16 @@ final class CodexHistoryDiscovery {
         }
         // Re-stat cached URLs: URL resource values themselves cache stale mtimes.
         let cutoff = now.addingTimeInterval(-48 * 3600)
-        known = Set(known.filter {
-            guard let attrs = try? FileManager.default.attributesOfItem(atPath: $0.path),
-                  let modified = attrs[.modificationDate] as? Date else { return false }
-            return modified >= cutoff
-        }.sorted { $0.path < $1.path }.prefix(256))
+        let recent = known.compactMap { url -> (url: URL, modified: Date)? in
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+                  let modified = attrs[.modificationDate] as? Date, modified >= cutoff else { return nil }
+            return (url, modified)
+        }.sorted { $0.modified != $1.modified ? $0.modified > $1.modified : $0.url.path < $1.url.path }
+        known = Set(recent.prefix(256).map(\.url))
         return Array(known)
     }
 }
+#endif
 
 enum CodexProcessProbe {
     #if !MAS_BUILD
@@ -361,7 +362,7 @@ enum CodexProcessProbe {
         var pids = [Int32](repeating: 0, count: Int(capacity) + 64)
         let written = proc_listallpids(&pids, Int32(pids.count) * Int32(MemoryLayout<Int32>.stride))
         guard written > 0 else { return [] }
-        return Array(pids.prefix(min(Int(written), pids.count))).filter { $0 > 0 }
+        return pids.prefix(min(Int(written), pids.count)).filter { $0 > 0 }
     }
 
     /// `nil` when the sandbox or ownership refuses the query — indistinguishable

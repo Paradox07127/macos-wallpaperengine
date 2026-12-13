@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 from typing import Any, Iterable, NamedTuple
+import unittest.mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -346,6 +347,8 @@ def parse_rename_origins(name_status: str, excluded_paths: set[str]) -> set[str]
 
 
 def changed_line_violations(base: str | None, paths: set[str], errors: list[str]) -> list[ChangedLineViolation]:
+    if not paths:
+        return []
     comparison = base or "HEAD"
     rename_result = git_output(
         [
@@ -424,6 +427,14 @@ diff --git a/Regular.swift b/Regular.swift
     if rename_origins != {"OldHotspot.swift"}:
         print(
             f"ERROR: negative self-test did not retain hotspot rename origin; got={sorted(rename_origins)}",
+            file=sys.stderr,
+        )
+        return 1
+    with unittest.mock.patch.object(sys.modules[__name__], "git_output") as git:
+        changed_line_violations("HEAD", set(), [])
+    if git.called:
+        print(
+            f"ERROR: an empty exclusion inventory still ran git: {git.call_args_list}",
             file=sys.stderr,
         )
         return 1

@@ -1,3 +1,4 @@
+import plistlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -54,26 +55,43 @@ class CommentRatchetTests(unittest.TestCase):
             ratchet.git("add", "-A")
             self.assertEqual(findings(), ["new name.swift:2: // replacement", "new name.swift:3: // move"])
 
-    def unsafe_findings(self, source):
+    def changed_findings(self, name, data):
         with tempfile.TemporaryDirectory() as tmp, patch.object(ratchet, "ROOT", Path(tmp)):
-            file = Path(tmp) / "a.swift"
-            file.write_text("let a = 1\n")
+            (Path(tmp) / "a.swift").write_text("let a = 1\n")
             ratchet.git("init", "--quiet")
             ratchet.git("add", ".")
             ratchet.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
                         "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "fixture")
             base = ratchet.git("rev-parse", "HEAD").decode().strip()
-            file.write_text(source)
+            (Path(tmp) / name).write_bytes(data)
             return list(ratchet.violations(ratchet.delta(base, change, self.reader)
                                            for change in ratchet.changes(base)))
 
+    def unsafe_findings(self, source):
+        return self.changed_findings("a.swift", source.encode())
+
+    def test_binary_property_list_has_no_comments(self):
+        data = plistlib.dumps({"key": b"\xff\xfe"}, fmt=plistlib.FMT_BINARY)
+        self.assertEqual(self.changed_findings("b.plist", data), [])
+
     def test_comments_on_unsafe_declarations_pass(self):
         source = ("// guarded by lock\n/// shared\nnonisolated(unsafe) var cache = 0\n"
-                  "final class Box: @unchecked Sendable {} // immutable\n")
+                  "final class Box: @unchecked Sendable {} // immutable\n"
+                  "/* lock */ nonisolated(unsafe) var inline = 0\n"
+                  "// immutable\n@available(macOS 14, *)\nfinal class Late: @unchecked Sendable {}\n"
+                  "// immutable\nfinal class Wrapped:\n    @unchecked Sendable {}\n")
         self.assertEqual(self.unsafe_findings(source), [])
 
     def test_comments_on_other_declarations_fail(self):
         self.assertEqual(self.unsafe_findings("// note\nvar cache = 0\n"), ["a.swift:1: // note"])
+        self.assertEqual(self.unsafe_findings("/* note */ var y = 0\nnonisolated(unsafe) var x = 0\n"),
+                         ["a.swift:1: /* note */"])
+        self.assertEqual(self.unsafe_findings('// note\nlet text = "@unchecked Sendable"\n'),
+                         ["a.swift:1: // note"])
+        self.assertEqual(self.unsafe_findings("final class Box: @unchecked Sendable {\n    // note\n    var y = 0\n}\n"),
+                         ["a.swift:2: // note"])
+        self.assertEqual(self.changed_findings("p.py", b'# note\nPATTERN = "@unchecked Sendable"\n'),
+                         ["p.py:1: # note"])
 
     def test_blank_line_breaks_unsafe_declaration_comment(self):
         source = "// guarded by lock\n\nnonisolated(unsafe) var cache = 0\n"

@@ -193,4 +193,23 @@ struct AgentActivityTests {
         let scanner = CodexSessionScanner(rootURL: root, processProbe: { false })
         #expect(try scanner.scan(knownURLs: known).map(\.url) == [url])
     }
+
+    @Test("Past the history cap, the most recently modified rollouts are kept, not the first by name")
+    func historyCapKeepsNewest() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appendingPathComponent("sessions/2020/01/01")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let now = Date()
+        let newest = folder.appendingPathComponent("rollout-256.jsonl")
+        for index in 0 ... 256 {
+            let url = folder.appendingPathComponent(String(format: "rollout-%03d.jsonl", index))
+            try Data("{}\n".utf8).write(to: url)
+            let modified = url == newest ? now : now.addingTimeInterval(-3600)
+            try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+        }
+        let known = CodexHistoryDiscovery(root: root.appendingPathComponent("sessions")).scan(now: now, budget: 1000)
+        #expect(known.count == 256)
+        #expect(known.contains(newest))
+    }
 }

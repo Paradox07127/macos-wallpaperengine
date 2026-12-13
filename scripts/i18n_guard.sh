@@ -5,10 +5,13 @@
 
 set -euo pipefail
 
-ROOT="$(git rev-parse --show-toplevel)"
+if [[ -n "${I18N_GUARD_SCOPE:-}" && "$I18N_GUARD_SCOPE" != all ]]; then
+  echo "[i18n] I18N_GUARD_SCOPE=$I18N_GUARD_SCOPE is not supported; the guard always scans the whole app." >&2
+  exit 64
+fi
 
-APP="$ROOT/LiveWallpaper"
-PACKAGES="$ROOT/Packages/LiveWallpaperCore/Sources $ROOT/Packages/LiveWallpaperProWPE/Sources"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SOURCES=("$ROOT/LiveWallpaper" "$ROOT/Packages/LiveWallpaperCore/Sources" "$ROOT/Packages/LiveWallpaperProWPE/Sources")
 RG="${RG:-rg}"
 fail=0
 
@@ -17,69 +20,61 @@ if ! command -v "$RG" >/dev/null 2>&1; then
   exit 127
 fi
 
+listing="$("$RG" --files "${SOURCES[@]}" -g '*.swift')"
 swift_files=()
-# shellcheck disable=SC2086 — PACKAGES is a space-separated list on purpose
 while IFS= read -r line; do
   [[ -n "$line" ]] && swift_files+=("$line")
-done < <("$RG" --files "$APP" $PACKAGES -g '*.swift')
+done <<<"$listing"
 
 if [[ "${#swift_files[@]}" -eq 0 ]]; then
-  exit 0
+  echo "[i18n] No Swift sources found under ${SOURCES[*]}." >&2
+  exit 1
 fi
 
 report_matches() {
-  local title="$1"
-  local pattern="$2"
-  local matches
+  local flags="$1" title="$2" pattern="$3" matches status=0
 
-  matches="$("$RG" -n --pcre2 "$pattern" "${swift_files[@]}" | "$RG" -v 'i18n:ignore' || true)"
+  matches="$("$RG" "$flags" --pcre2 "$pattern" "${swift_files[@]}")" || status=$?
+  if [[ "$status" -gt 1 ]]; then
+    echo "[i18n] ripgrep failed (exit $status) checking: $title" >&2
+    exit "$status"
+  fi
+  matches="$(grep -v 'i18n:ignore' <<<"$matches" || true)"
   if [[ -n "$matches" ]]; then
     printf '\n[i18n] %s\n%s\n' "$title" "$matches"
     fail=1
   fi
 }
 
-report_multiline_matches() {
-  local title="$1"
-  local pattern="$2"
-  local matches
-
-  matches="$("$RG" -nU --pcre2 "$pattern" "${swift_files[@]}" | "$RG" -v 'i18n:ignore' || true)"
-  if [[ -n "$matches" ]]; then
-    printf '\n[i18n] %s\n%s\n' "$title" "$matches"
-    fail=1
-  fi
-}
-
-report_matches \
+report_matches -n \
   'Use Text("...") instead of literal SwiftUI accessibility/help strings.' \
   '^\s*\.(accessibilityLabel|accessibilityHint|accessibilityValue|help)\(\s*"[^"]+'
 
-report_matches \
+report_matches -n \
   'Wrap ternary accessibility/help branches in Text() so both arms are localizable.' \
   '^\s*\.(accessibilityLabel|accessibilityHint|accessibilityValue|help)\(\s*(?!Text\()[^()]*\?\s*"[^"]+"\s*:\s*"'
 
-report_matches \
+report_matches -n \
   'Do not render enum rawValue/description/label directly; expose a LocalizedStringKey/Text/String(localized:) display API.' \
   '^\s*(Text|Label)\(\s*(?!verbatim:)[^\n]*(\.(rawValue|description|label)\b)'
 
-report_matches \
+report_matches -n \
   'Do not interpolate enum rawValue/description/label into accessibility/help copy.' \
   '^\s*\.(accessibilityLabel|accessibilityHint|accessibilityValue|help)\([^\n]*(\.(rawValue|description|label)\b)'
 
-report_matches \
+report_matches -n \
   'Use L10n.Panel instead of literal NSOpenPanel prompt/message/title strings.' \
   '^\s*panel\.(prompt|message|title)\s*=\s*"[^"]+'
 
-report_matches \
+report_matches -n \
   'Use L10n.Window instead of literal NSWindow title strings.' \
   '^\s*window\.title\s*=\s*"[^"]+'
 
-report_matches \
+report_matches -n \
   'Use String(localized:) for AppKit NSMenuItem/NSAlert titles.' \
   '^\s*(NSMenuItem|NSAlert)\([^)]*title:\s*"[^"]+'
 
-report_multiline_matches \
+report_matches -nU \
   'Use String(localized:defaultValue:comment:) inside LocalizedError.errorDescription / recoverySuggestion.' \
   '(?s)var\s+(errorDescription|recoverySuggestion)\s*:\s*String\??\s*\{(?:(?!\n    \}).)*\breturn\s+"[^"]+'
 

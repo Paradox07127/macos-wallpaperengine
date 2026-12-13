@@ -26,6 +26,8 @@ struct SteamConnectorCallerRequirementTests {
         ("com.loomscreen.pro", "FWJP4B62U7\n"),
         ("com.loomscreen.pró", "FWJP4B62U7"),
         ("com.loomscreen.pro", "FWJP4B62U7)"),
+        ("", "FWJP4B62U7"),
+        ("com.loomscreen.pro", ""),
     ])
     func refusesUnsafeInput(hostIdentifier: String, teamIdentifier: String) {
         #expect(

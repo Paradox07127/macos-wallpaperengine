@@ -69,26 +69,24 @@ struct ClaudeSessionScanner {
             let transcriptPaths: [String]
             if let dirModifiedAt, let cached = cachedListings[dir], cached.modifiedAt == dirModifiedAt {
                 transcriptPaths = cached.transcriptPaths
-            } else {
-                transcriptPaths = ((try? fm.contentsOfDirectory(
-                    at: dir,
-                    includingPropertiesForKeys: nil,
-                    options: [.skipsHiddenFiles]
-                )) ?? [])
+            } else if let listing = try? fm.contentsOfDirectory(
+                at: dir,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            ) {
+                transcriptPaths = listing
                     .filter { $0.pathExtension == "jsonl" }
                     .map { $0.path(percentEncoded: false) }
-                if let dirModifiedAt {
-                    cachedListings[dir] = DirectoryListing(
-                        modifiedAt: dirModifiedAt,
-                        transcriptPaths: transcriptPaths
-                    )
-                } else {
-                    cachedListings[dir] = nil
+                cachedListings[dir] = dirModifiedAt.map {
+                    DirectoryListing(modifiedAt: $0, transcriptPaths: transcriptPaths)
                 }
+            } else {
+                transcriptPaths = []
+                cachedListings[dir] = nil
             }
 
             for path in transcriptPaths {
-                guard let modifiedAt = Self.modifiedAt(ofPath: path), modifiedAt >= cutoff else { continue }
+                guard let modifiedAt = Self.regularFileModifiedAt(ofPath: path), modifiedAt >= cutoff else { continue }
                 let file = URL(fileURLWithPath: path)
                 candidates.append(SessionFileCandidate(
                     url: file,
@@ -109,8 +107,7 @@ struct ClaudeSessionScanner {
                   (try? folder.deletingLastPathComponent().resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == false else { continue }
             let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
             for file in files where file.pathExtension == "jsonl" {
-                guard (try? file.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == false,
-                      let modifiedAt = Self.modifiedAt(ofPath: file.path), modifiedAt >= cutoff else { continue }
+                guard let modifiedAt = Self.regularFileModifiedAt(ofPath: file.path), modifiedAt >= cutoff else { continue }
                 children.append(SessionFileCandidate(url: file, sessionId: file.deletingPathExtension().lastPathComponent,
                                                      modifiedAt: modifiedAt))
             }
@@ -126,6 +123,13 @@ struct ClaudeSessionScanner {
         let seconds = Double(info.st_mtimespec.tv_sec)
             + Double(info.st_mtimespec.tv_nsec) / 1_000_000_000
         return Date(timeIntervalSince1970: seconds)
+    }
+
+    private static func regularFileModifiedAt(ofPath path: String) -> Date? {
+        var info = Darwin.stat()
+        guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
+        return Date(timeIntervalSince1970: Double(info.st_mtimespec.tv_sec)
+            + Double(info.st_mtimespec.tv_nsec) / 1_000_000_000)
     }
 
     // MARK: - PID descriptors

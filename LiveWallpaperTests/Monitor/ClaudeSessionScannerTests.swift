@@ -100,4 +100,38 @@ struct ClaudeSessionScannerTests {
             at: root.appendingPathComponent("projects/-Users-me-proj/doomed.jsonl"))
         #expect(!(try scanner.discoverTranscripts().map(\.sessionId).contains("doomed")))
     }
+
+    @Test("a project folder that could not be listed is listed again once readable, though its mtime never moved")
+    func failedListingIsRetried() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let projectDir = root.appendingPathComponent("projects/-Users-me-proj", isDirectory: true).path(percentEncoded: false)
+        try writeTranscript(root: root, projectDir: "-Users-me-proj", sessionId: "hidden", ageHours: 1)
+        var scanner = ClaudeSessionScanner(rootURL: root)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: projectDir)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: projectDir) }
+        let whileUnreadable = try scanner.discoverTranscripts().map(\.sessionId)
+        #expect(!whileUnreadable.contains("hidden"),
+                "precondition: an unreadable folder must fail its listing, or this test proves nothing")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: projectDir)
+        #expect(try scanner.discoverTranscripts().map(\.sessionId).contains("hidden"))
+    }
+
+    @Test("only regular files count as transcripts: folders and symlinks named .jsonl are skipped")
+    func nonRegularTranscriptsAreSkipped() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let projectDir = root.appendingPathComponent("projects/-Users-me-proj", isDirectory: true)
+        try writeTranscript(root: root, projectDir: "-Users-me-proj", sessionId: "real", ageHours: 1)
+        try FileManager.default.createDirectory(at: projectDir.appendingPathComponent("folder.jsonl"), withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(at: projectDir.appendingPathComponent("link.jsonl"),
+                                                   withDestinationURL: projectDir.appendingPathComponent("real.jsonl"))
+        let subagents = projectDir.appendingPathComponent("real/subagents", isDirectory: true)
+        try FileManager.default.createDirectory(at: subagents.appendingPathComponent("child.jsonl"), withIntermediateDirectories: true)
+
+        var scanner = ClaudeSessionScanner(rootURL: root)
+        #expect(try scanner.discoverTranscripts().map(\.sessionId) == ["real"])
+    }
 }

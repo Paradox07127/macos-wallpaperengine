@@ -62,11 +62,13 @@ SUITES=(
 )
 
 pro_options=(--hosted)
+lite_arguments=(lite-smoke)
 run_lite=1
 case "${1:-}" in
   "") ;;
   --without-building)
     pro_options+=(--without-building)
+    lite_arguments+=(--without-building)
     ;;
   --pro-only)
     run_lite=0
@@ -96,4 +98,4 @@ fi
 
 echo "== Lite host smoke =="
 DERIVED_DATA="${DERIVED_DATA}Lite" RESULT_BUNDLE="${RESULT_BUNDLE%.xcresult}-lite.xcresult" \
-  bash scripts/app_tests.sh lite-smoke
+  bash scripts/app_tests.sh "${lite_arguments[@]}"

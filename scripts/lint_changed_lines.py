@@ -23,8 +23,8 @@ VIOLATION = re.compile(r"^(?P<path>[^:]+):(?P<line>\d+):(?:\d+:)?\s*(?P<rest>.*)
 
 def changed_lines(base):
     """Map each changed Swift file to the set of line numbers it added."""
-    diff_cmd = ["git", "diff", "--find-renames", "-U0", base or "HEAD", "--", "*.swift"]
-    diff = subprocess.run(diff_cmd, cwd=ROOT, capture_output=True, text=True).stdout
+    diff_cmd = ["git", "-c", "core.quotePath=false", "diff", "--find-renames", "-U0", base or "HEAD", "--", "*.swift"]
+    diff = subprocess.run(diff_cmd, cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
     result = defaultdict(set)
     current = None
@@ -38,10 +38,10 @@ def changed_lines(base):
 
     # Untracked files are entirely new, so every line counts.
     untracked = subprocess.run(
-        ["git", "ls-files", "--others", "--exclude-standard", "--", "*.swift"],
-        cwd=ROOT, capture_output=True, text=True,
-    ).stdout.split()
-    for path in untracked:
+        ["git", "ls-files", "-z", "--others", "--exclude-standard", "--", "*.swift"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout.split("\0")
+    for path in filter(None, untracked):
         try:
             total = len((ROOT / path).read_text(encoding="utf-8").splitlines())
         except OSError:

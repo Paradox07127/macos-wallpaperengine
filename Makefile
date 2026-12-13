@@ -57,7 +57,7 @@ fast:
 	@echo "== SwiftUI lifecycle hosts =="
 	python3 scripts/check_swiftui_lifecycle_hosts.py
 	@echo "== Localization guard (whole app) =="
-	I18N_GUARD_SCOPE=all bash scripts/i18n_guard.sh
+	bash scripts/i18n_guard.sh
 	@echo "== Localization drift (translations vs their English) =="
 	python3 scripts/check_localization_drift.py
 
@@ -178,4 +178,4 @@ unregister-build-appex:
 # every bundle under Build/Products is unregistered, not just the top-level app.
 unregister-verify-products:
 	@echo "== Unregister bundles built by verify =="
-	@bash scripts/unregister-build-products.sh "$(DERIVED_DATA)" "$(DERIVED_DATA)Lite" "$(DERIVED_DATA)Metal"
+	@LSREGISTER="$(LSREGISTER)" bash scripts/unregister-build-products.sh "$(DERIVED_DATA)" "$(DERIVED_DATA)Lite" "$(DERIVED_DATA)Metal"
