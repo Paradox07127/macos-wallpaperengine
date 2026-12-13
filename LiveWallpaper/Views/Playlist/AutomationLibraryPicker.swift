@@ -236,13 +236,13 @@ struct AutomationLibraryPicker: View {
                 cancelTitle: "Cancel",
                 cancelAction: cancel,
                 leading: {
-                    Button("Choose Videos") { chooseVideos(order.ids) }
+                    Button("Import Video Files") { chooseVideos(order.ids) }
                 }
             )
         } else {
             // A single pick commits on tap; a video file is the only other way forward.
             SheetFooterBar(
-                primaryTitle: "Choose Video", primaryAction: { chooseVideos([]) },
+                primaryTitle: "Import Video File", primaryAction: { chooseVideos([]) },
                 cancelTitle: "Cancel", cancelAction: cancel
             )
         }

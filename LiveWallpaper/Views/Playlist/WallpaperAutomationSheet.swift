@@ -1060,7 +1060,8 @@ struct WallpaperAutomationSheet: View {
     }
 
     private var addSlotButton: some View {
-        Menu {
+        let isFull = SchedulePolicy.findFreeRange(in: slots, minMinutes: 30) == nil
+        return Menu {
             presetMenu
         } label: {
             Label("Add schedule slot", systemImage: "plus")
@@ -1070,7 +1071,8 @@ struct WallpaperAutomationSheet: View {
         .buttonStyle(.bordered)
         .controlSize(.small)
         .fixedSize()
-        .disabled(SchedulePolicy.findFreeRange(in: slots, minMinutes: 30) == nil)
+        .disabled(isFull)
+        .help(isFull ? Text("All time slots are filled") : Text(verbatim: ""))
     }
 
     private func slotRow(_ slot: ScheduleSlot) -> some View {
