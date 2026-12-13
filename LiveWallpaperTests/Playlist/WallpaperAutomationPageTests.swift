@@ -57,4 +57,27 @@ struct WallpaperAutomationPageTests {
         #expect(WallpaperAutomationSheet.asksBeforeClosing(canSave: false, hasUnwrittenEdits: true))
         #expect(!WallpaperAutomationSheet.asksBeforeClosing(canSave: true, hasUnwrittenEdits: true))
     }
+
+    #if !LITE_BUILD
+    @Test("Picking a library item for a single wallpaper puts it on the display")
+    func singlePickAppliesToDisplay() async throws {
+        let manager = DeferredWallpaperApplying()
+        let entry = manager.entry
+        let item = LiveWallpaper.LibraryItem(
+            id: "workshop:\(entry.origin.workshopID)", title: entry.origin.title, kind: .scene, source: .workshop(entry),
+            isSteam: true, createdAt: entry.importedAt, lastUsedAt: nil, onDisplays: [],
+            thumbnail: .workshop(entry), metadata: nil, isVariant: false, parentID: nil, isSupported: true
+        )
+        let intent = try #require(ModalActions.intent(for: item))
+        let router = ApplyRouter(
+            manager: manager, bookmarks: BookmarkStore(persistence: DeferredBookmarkPersistence()), sceneCapable: true,
+            confirmationTimeout: .seconds(1)
+        )
+
+        let report = await WallpaperAutomationSheet.applySingle(intent, to: manager.first, router: router, undo: nil)
+
+        #expect(report.outcome == .applied)
+        #expect(manager.getConfiguration(for: manager.first)?.wpeOrigin == entry.origin, "the display still shows its old wallpaper")
+    }
+    #endif
 }

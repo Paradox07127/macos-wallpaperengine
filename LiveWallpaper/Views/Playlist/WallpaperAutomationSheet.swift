@@ -119,7 +119,7 @@ struct WallpaperAutomationSheet: View {
     }
 
     private enum PickTarget: Equatable {
-        case queue, slot(UUID), fallback, exclusions
+        case queue, slot(UUID), fallback, exclusions, single
     }
 
     private struct Draft: Equatable {
@@ -418,7 +418,7 @@ struct WallpaperAutomationSheet: View {
     }
 
     private func artArea(
-        title: LocalizedStringKey, caption: Text, hint: LocalizedStringKey, @ViewBuilder content: () -> some View
+        title: LocalizedStringKey, caption: Text, hint: LocalizedStringKey?, @ViewBuilder content: () -> some View
     ) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
@@ -431,10 +431,12 @@ struct WallpaperAutomationSheet: View {
             }
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Text(hint)
-                .font(DesignTokens.Typography.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
+            if let hint {
+                Text(hint)
+                    .font(DesignTokens.Typography.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+            }
         }
         .padding(DesignTokens.Spacing.xl)
     }
@@ -655,8 +657,7 @@ struct WallpaperAutomationSheet: View {
         let current = currentEntry
         let title = current.map { Self.rowTitle(for: $0, in: library) } ?? ""
         return artArea(
-            title: "Single Wallpaper", caption: Text(verbatim: title),
-            hint: "To change it, choose another wallpaper from the library."
+            title: "Single Wallpaper", caption: Text(verbatim: title), hint: nil
         ) {
             if let current {
                 ScaleToFit(maximumScale: Self.singleRecordMaximumScale) {
@@ -666,6 +667,13 @@ struct WallpaperAutomationSheet: View {
                 }
             } else {
                 IllustratedEmptyState(symbol: "photo", title: "No wallpaper configured")
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            floatingBar {
+                Button("Choose from Library") {
+                    picking = .single
+                }
             }
         }
     }
@@ -1388,6 +1396,8 @@ struct WallpaperAutomationSheet: View {
             return .single(title: "Choose Fallback Wallpaper", current: itemID(fallback ?? derivedFallback))
         case .exclusions:
             return .exclude(excluded: excludedIDs)
+        case .single:
+            return .single(title: "Choose Wallpaper", current: itemID(currentEntry))
         }
     }
 
@@ -1395,6 +1405,13 @@ struct WallpaperAutomationSheet: View {
         if target == .exclusions {
             excludedIDs = Set(ids)
             picking = nil
+            return
+        }
+        if target == .single {
+            picking = nil
+            if let id = ids.first {
+                applySingle(library.items.first { $0.id == id }.flatMap(ModalActions.intent))
+            }
             return
         }
         let picked = AutomationPickOrder.entries(for: ids, in: library.items)
@@ -1409,7 +1426,7 @@ struct WallpaperAutomationSheet: View {
             if let entry = picked.entries.first {
                 fallback = entry
             }
-        case .exclusions:
+        case .exclusions, .single:
             break
         }
         error = picked.unavailable > 0
@@ -1470,11 +1487,43 @@ struct WallpaperAutomationSheet: View {
                     if let entry = chosen.entries.first {
                         fallback = entry
                     }
+                case .single:
+                    if let url = panel.urls.first {
+                        applySingle(.droppedFile(url))
+                    }
                 case .exclusions:
                     break
                 }
             }
         }
+    }
+
+    private func applySingle(_ intent: ApplyIntent?) {
+        guard let intent else {
+            error = String(localized: "This wallpaper is unavailable. Reimport it from the library.", bundle: .appLanguage)
+            return
+        }
+        let router = ApplyRouter(manager: manager, bookmarks: .shared, sceneCapable: manager.featureCatalog.isEnabled(.scene))
+        Task { @MainActor in
+            let report = await Self.applySingle(intent, to: screen, router: router, undo: undo)
+            switch report.outcome {
+            case let .failed(failure):
+                error = failure.toastText
+            case let .prepareFailed(reason, nil):
+                error = reason
+            default:
+                error = nil
+            }
+        }
+    }
+
+    static func applySingle(
+        _ intent: ApplyIntent, to screen: Screen, router: ApplyRouter, undo: EditDeskUndoStack?
+    ) async -> ApplyReport {
+        let recording = undo?.begin(.applyWallpaper, displays: [screen])
+        var report = await router.apply(intent, to: screen)
+        report.undoStepID = recording?.settle(screen.id, applied: report.outcome == .applied)
+        return report
     }
 
     private var currentEntry: WallpaperQueueEntry? {
