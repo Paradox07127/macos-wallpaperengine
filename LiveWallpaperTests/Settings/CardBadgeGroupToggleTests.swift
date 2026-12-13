@@ -13,7 +13,7 @@ struct CardBadgeGroupToggleTests {
 
     @Test("A group switch is off unless every badge in it is on, and turning it on enables them all")
     func groupSwitchReadsAndWritesEveryMemberKey() throws {
-        let suiteName = "CardBadgeGroupToggleTests.\(UUID().uuidString)"
+        let suiteName = "CardBadgeGroupToggleTests.\(#function)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
