@@ -60,3 +60,45 @@ private struct EnablementProbe: NSViewRepresentable {
         record(button.isEnabled)
     }
 }
+
+@MainActor
+@Suite("Information overlay window scrim")
+struct InfoOverlayChromeScrimTests {
+    @Test("A presented overlay reports its area through a closed overlay around it", .timeLimit(.minutes(1)))
+    func presentedOverlayReportsItsBounds() async throws {
+        let reported = ReportedHoles()
+        let host = NSHostingView(rootView: fixture(shown: true, reported: reported))
+        host.frame = CGRect(x: 0, y: 0, width: 600, height: 400)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+
+        let deadline = ContinuousClock.now + .seconds(2)
+        while reported.holes.isEmpty, ContinuousClock.now < deadline {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(reported.holes.last == [CGRect(x: 200, y: 0, width: 400, height: 400)])
+    }
+
+    private func fixture(shown: Bool, reported: ReportedHoles) -> some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(width: 200)
+            Color.clear
+                .infoOverlay(isPresented: .constant(shown)) { _ in Color.clear.frame(width: 100, height: 50) }
+        }
+        .infoOverlay(isPresented: .constant(false)) { _ in Color.clear }
+        .overlayPreferenceValue(InfoOverlayScrimKey.self) { entries in
+            GeometryReader { proxy in
+                let holes = entries.map { proxy[$0.bounds] }
+                Color.clear.onChange(of: holes, initial: true) { reported.holes.append(holes) }
+            }
+        }
+    }
+}
+
+@MainActor
+private final class ReportedHoles {
+    var holes: [[CGRect]] = []
+}

@@ -59,6 +59,7 @@ struct EditDeskRoot: View {
 
     var body: some View {
         guidedContent
+            .infoOverlayChromeScrim()
             .modifier(UndoCommands(undo: undo, toasts: toasts))
             .onPreferenceChange(InfoOverlayPresentedKey.self) { undo?.commandsSuppressed = $0 }
             .environment(\.libraryTileSize, LibraryTileSize(rawValue: libraryTileSizeRaw) ?? .defaultSize)

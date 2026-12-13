@@ -61,9 +61,9 @@ The menu bar keeps everyday controls close. Closing the management window keeps 
 - **One overlay canvas** — arrange eleven widget types, a freely resizable Nixie or Split-Flap clock and music per display. Add 12 particle effects and weather response through the effect layer.
 - **Opening & switching animations** — choose how your desktop appears and how wallpapers change, with simpler motion under Reduce Motion and Low Power Mode.
 - **Music layer** — Spotify and Apple Music, plus the system Now Playing source in Pro, Poster/Vinyl/Aurora layouts, cover art, playback controls and optional synchronized lyrics. Pro adds system audio-driven visual effects.
-- **System Wallpaper (macOS 26+)** — publish videos to the macOS wallpaper provider so they can play with Loomscreen closed, subject to provider compatibility.
+- **System Wallpaper (macOS 26+)** — in Settings › System Wallpaper, publish videos and recorded scene or web copies to the macOS wallpaper provider so they can play with Loomscreen closed; Pro also publishes live scenes. Subject to provider compatibility.
 - **Power-aware playback** — configurable full-screen, occlusion, battery and Low Power Mode rules; lock/sleep and resource-pressure handling preserve your play/pause intent.
-- **Global shortcuts** — eight bindable actions, from play/pause-all to reload.
+- **Global shortcuts** — nine bindable actions, from play/pause-all to opening the main window.
 - **Bookmarks, likes and schemes** — mark favorite wallpapers with a yellow bookmark and filter the library by it; Pro likes Workshop items with a pink heart to download later; schemes restore a display's full setup. `.lwconfig` backs up settings and references; media files and machine-specific file grants are not portable with it.
 - **Nine interface languages** — English, 简体中文, 繁體中文, 日本語, Español, Deutsch, Français, 한국어 and Português (Brasil).
 - **Private by design** — no Loomscreen account or usage telemetry. Optional online features contact their respective services.
@@ -84,7 +84,7 @@ The menu bar keeps everyday controls close. Closing the management window keeps 
 
 Both editions are free and open source. Lite keeps the complete workspace and video, web and Aerials experience while excluding the WPE renderer and Workshop stack. Full matrix: [docs/en/lite-vs-pro.md](docs/en/lite-vs-pro.md).
 
-**Mac App Store edition:** a sandboxed version with a smaller Lite feature set, updated through the App Store. Store link: coming soon.
+**Mac App Store edition:** a sandboxed version with a smaller Lite feature set, updated through the App Store: [Loomscreen on the Mac App Store](https://apps.apple.com/app/id6828543542). It is not yet available in every region.
 Its identity, exclusions and release workflow are documented in [App Store release](docs/en/app-store.md).
 
 ## Install

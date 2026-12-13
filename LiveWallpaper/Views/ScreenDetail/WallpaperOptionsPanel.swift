@@ -46,6 +46,7 @@ struct WallpaperOptionsPanel<Content: View>: View {
     var edge: HorizontalEdge = .trailing
     var anchor: CGRect?
     var anchorID: AnyHashable?
+    var largeRegion: (space: String, bounds: CGRect)?
     @ViewBuilder let content: (CGFloat) -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -57,11 +58,18 @@ struct WallpaperOptionsPanel<Content: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let inset = WallpaperOptionsPanelMode.margin
-            let available = CGSize(width: max(0, proxy.size.width - 2 * inset),
-                                   height: max(0, min(bottomLimit ?? proxy.size.height, proxy.size.height) - 2 * inset))
-            let bounds = CGRect(origin: CGPoint(x: inset, y: inset), size: available)
-            let footprint = CGSize(width: mode.width(available: available.width), height: size.height)
-            let placed = mode == .collapsed ? nil : dragged ?? (mode == .large ? nil : anchor.map {
+            let spread = mode == .large ? largeRegion.map {
+                $0.bounds.offsetBy(dx: -proxy.frame(in: .named($0.space)).minX, dy: -proxy.frame(in: .named($0.space)).minY)
+            } : nil
+            let region = spread ?? CGRect(origin: .zero, size: CGSize(
+                width: proxy.size.width, height: min(bottomLimit ?? proxy.size.height, proxy.size.height)
+            ))
+            let bounds = CGRect(x: region.minX + inset, y: region.minY + inset,
+                                width: max(0, region.width - 2 * inset), height: max(0, region.height - 2 * inset))
+            let available = bounds.size
+            let width = spread == nil ? mode.width(available: available.width) : available.width
+            let footprint = CGSize(width: width, height: size.height)
+            let placed = mode == .collapsed ? nil : dragged ?? (mode == .large ? spread.map { _ in bounds.origin } : anchor.map {
                 WallpaperOptionsPanelPlacement.origin(beside: $0, panel: footprint, in: bounds)
             })
             let origin = placed.map { WallpaperOptionsPanelPlacement.clamp($0, panel: footprint, in: bounds) }
@@ -74,7 +82,7 @@ struct WallpaperOptionsPanel<Content: View>: View {
                         .accessibilityLabel(showLabel)
                         .atlasRole("OptionsPanelMode", label: WallpaperOptionsPanelMode.small.rawValue)
                 case .small, .large:
-                    panel(available: available, move: move(from: resting, panel: footprint, in: bounds))
+                    panel(width: width, maxHeight: available.height, move: move(from: resting, panel: footprint, in: bounds))
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
@@ -111,9 +119,8 @@ struct WallpaperOptionsPanel<Content: View>: View {
             }
     }
 
-    private func panel(available: CGSize, move: some Gesture) -> some View {
-        let width = mode.width(available: available.width)
-        return ContentHeightCap(maxHeight: available.height) {
+    private func panel(width: CGFloat, maxHeight: CGFloat, move: some Gesture) -> some View {
+        ContentHeightCap(maxHeight: maxHeight) {
             VStack(spacing: 0) {
                 header
                     .contentShape(Rectangle())

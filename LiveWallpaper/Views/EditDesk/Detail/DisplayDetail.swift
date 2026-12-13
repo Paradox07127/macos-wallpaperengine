@@ -5,6 +5,7 @@ import SwiftUI
 enum DetailPreviewSpace {
     static let name = "display-detail-window"
     static let hero = "display-detail-hero"
+    static let workspace = "display-detail-workspace"
 }
 
 struct DetailPreviewFrameKey: PreferenceKey {
@@ -158,9 +159,10 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
     }
 
     @ViewBuilder
-    private func optionsOverlay(mode: Binding<WallpaperOptionsPanelMode>, bottomLimit: CGFloat?) -> some View {
+    private func optionsOverlay(mode: Binding<WallpaperOptionsPanelMode>, bottomLimit: CGFloat?, workspace: CGSize) -> some View {
         if !isEmpty {
-            WallpaperOptionsPanel(mode: mode, bottomLimit: bottomLimit) { width in
+            WallpaperOptionsPanel(mode: mode, bottomLimit: bottomLimit,
+                                  largeRegion: (DetailPreviewSpace.workspace, CGRect(origin: .zero, size: workspace))) { width in
                 inspector(width)
             }
             .opacity(chromeVisible ? 1 : 0)
@@ -168,13 +170,13 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
     }
 
     private var wallpaperPreview: some View {
-        GeometryReader { _ in
+        GeometryReader { workspace in
             ZStack(alignment: .topLeading) {
                 Group {
                     if preview.showsAttempt {
                         wallpaperStatus()
                             .background(previewMeasurement)
-                            .overlay { optionsOverlay(mode: $attemptOptionsPanel, bottomLimit: nil) }
+                            .overlay { optionsOverlay(mode: $attemptOptionsPanel, bottomLimit: nil, workspace: workspace.size) }
                     } else {
                         VStack(spacing: 0) {
                             wallpaperStatus()
@@ -215,7 +217,7 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                                     .padding(12)
                                             }
                                             .coordinateSpace(name: DetailPreviewSpace.hero)
-                                            .overlay { optionsOverlay(mode: $optionsPanel, bottomLimit: heroHUDTop) }
+                                            .overlay { optionsOverlay(mode: $optionsPanel, bottomLimit: heroHUDTop, workspace: workspace.size) }
                                     }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 }
@@ -229,6 +231,7 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
             }
             .animation(.detailSwitch(reduceMotion: reduceMotion), value: currentDisplayID)
         }
+        .coordinateSpace(name: DetailPreviewSpace.workspace)
         // Outside the per-display identity: rebuilt mid-swipe, it would count the rest of the gesture as a second step.
         .backgroundPreferenceValue(PageGuideAnchorKey.self) { anchors in
             GeometryReader { proxy in

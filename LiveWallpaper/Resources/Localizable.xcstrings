@@ -1101,7 +1101,8 @@
             "value" : "將 Loomscreen 視窗置於最前。"
           }
         }
-      }
+      },
+      "extractionState" : "manual"
     },
     "Browse Workshop" : {
       "localizations" : {
@@ -3641,7 +3642,8 @@
             "value" : "將刪除約 %@ 可由 Loomscreen 依需要重建的快取檔案：場景影片材質、工作坊搜尋結果與預覽圖、轉譯後的著色器、壓縮材質、轉換後的音訊以及網頁快取。桌布、設定、Cookie 和網站資料會保留。"
           }
         }
-      }
+      },
+      "extractionState" : "manual"
     },
     "Deselect" : {
       "comment" : "VoiceOver action on a selected Wallpaper Library card.",
@@ -7294,7 +7296,8 @@
             "value" : "暫停或繼續游標所在顯示器上的桌布。"
           }
         }
-      }
+      },
+      "extractionState" : "manual"
     },
     "Pause when covered by windows" : {
       "localizations" : {

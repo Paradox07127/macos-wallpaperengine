@@ -39,6 +39,10 @@ public extension View {
             overlayContent: content
         ))
     }
+
+    func infoOverlayChromeScrim() -> some View {
+        modifier(InfoOverlayChromeScrim())
+    }
 }
 
 /// True while an in-window presentation covers the workspace, suspending its keyboard and swipe commands.
@@ -47,6 +51,28 @@ public struct InfoOverlayPresentedKey: PreferenceKey {
 
     public static func reduce(value: inout Bool, nextValue: () -> Bool) {
         value = value || nextValue()
+    }
+}
+
+struct InfoOverlayScrimKey: PreferenceKey {
+    struct Entry {
+        let bounds: Anchor<CGRect>
+        let requestDismiss: () -> Void
+    }
+
+    static var defaultValue: [Entry] { [] }
+
+    static func reduce(value: inout [Entry], nextValue: () -> [Entry]) {
+        value += nextValue()
+    }
+}
+
+private enum InfoOverlayScrim {
+    /// Dark needs the heavier value: over a dark window a light scrim barely dims the
+    /// white text behind it, which then competes with the card's own text.
+    static func color(_ colorScheme: ColorScheme) -> Color {
+        // Decorative scrim: literal alpha by design, like the other media scrims.
+        Color.black.opacity(colorScheme == .dark ? 0.45 : 0.28)
     }
 }
 
@@ -71,6 +97,11 @@ private struct InfoOverlayModifier<OverlayContent: View>: ViewModifier {
                         .preference(key: InfoOverlayPresentedKey.self, value: true)
                 }
             }
+            .transformAnchorPreference(key: InfoOverlayScrimKey.self, value: .bounds) { entries, bounds in
+                if isShown {
+                    entries.append(.init(bounds: bounds, requestDismiss: requestDismiss))
+                }
+            }
             // `isShown` is already the new value here, so true picks the entrance curve.
             .animation(
                 DesignTokens.motion(reduceMotion, isShown
@@ -89,23 +120,16 @@ private struct InfoOverlayHost<Content: View>: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Dark needs the heavier value: over a dark window a light scrim barely dims the
-    /// white text behind it, which then competes with the card's own text.
-    private var scrimOpacity: Double {
-        colorScheme == .dark ? 0.45 : 0.28
-    }
-
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: DesignTokens.Corner.sheet, style: .continuous)
     }
 
     var body: some View {
         ZStack {
-            // Decorative scrim: literal alpha by design, like the other media scrims.
             // Deliberately inside the safe area: this window draws its content under a
             // transparent titlebar, so a scrim that ignored it would swallow clicks on the
             // close/minimise/zoom buttons. A real sheet leaves the titlebar alone too.
-            Color.black.opacity(scrimOpacity)
+            InfoOverlayScrim.color(colorScheme)
                 .contentShape(Rectangle())
                 .onTapGesture(perform: requestDismiss)
 
@@ -132,6 +156,42 @@ private struct InfoOverlayHost<Content: View>: View {
                         .frame(width: 0, height: 0)
                         .accessibilityHidden(true)
                 }
+        }
+    }
+}
+
+private struct InfoOverlayChromeScrim: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.overlayPreferenceValue(InfoOverlayScrimKey.self) { entries in
+            GeometryReader { proxy in
+                if let entry = entries.first {
+                    let window = CGRect(origin: .zero, size: proxy.size)
+                    let trafficLightsClickThrough = CGRect(
+                        x: 0, y: 0,
+                        width: DesignTokens.Spacing.lg + DesignTokens.EditDesk.Spacing.trafficLightReserve,
+                        height: DesignTokens.EditDesk.Spacing.topBar
+                    )
+                    let hole = proxy[entry.bounds]
+                    let dimmed = Path { $0.addRect(window); $0.addRect(hole) }
+                    let hit = hole.intersects(trafficLightsClickThrough) ? dimmed : Path { $0.addPath(dimmed); $0.addRect(trafficLightsClickThrough) }
+                    dimmed
+                        .fill(InfoOverlayScrim.color(colorScheme), style: FillStyle(eoFill: true))
+                        .contentShape(hit, eoFill: true)
+                        .onTapGesture(perform: entry.requestDismiss)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                }
+            }
+            .ignoresSafeArea()
+            .animation(
+                DesignTokens.motion(reduceMotion, entries.isEmpty
+                    ? .easeIn(duration: DesignTokens.Motion.exitDuration)
+                    : .easeOut(duration: DesignTokens.Motion.enterDuration)),
+                value: entries.isEmpty
+            )
         }
     }
 }

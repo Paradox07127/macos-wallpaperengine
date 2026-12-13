@@ -189,6 +189,7 @@ public struct FrameRateControl: View {
                     .foregroundStyle(DesignTokens.Colors.Status.danger)
             }
         }
+        .labelsHidden()
     }
 
     private var customEntryField: some View {
