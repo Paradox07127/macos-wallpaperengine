@@ -155,7 +155,7 @@ struct LibrarySelectionTests {
     func batchRemovalIsOneStep() async throws {
         let manager = UndoTestManager()
         let bookmarks = BookmarkStore(persistence: MemoryBookmarks())
-        let suite = "LibrarySelectionTests-\(UUID().uuidString)"
+        let suite = "LibrarySelectionTests.\(#function)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let marks = LibraryBookmarkStore(defaults: defaults)
