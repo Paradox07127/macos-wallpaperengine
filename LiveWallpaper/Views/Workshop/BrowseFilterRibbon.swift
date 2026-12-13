@@ -34,11 +34,8 @@ struct BrowseFilterRibbon: View {
 
     private var topRow: some View {
         LibraryToolbarRow {
-            WorkshopFiltersToggle(
-                isExpanded: $isFilterPanelExpanded,
-                activeFilterCount: viewModel.activeFilterCount,
-                isDisabled: controlsDisabled
-            )
+            FiltersToggle(isExpanded: $isFilterPanelExpanded, activeCount: viewModel.activeFilterCount)
+                .disabled(controlsDisabled)
             // Likes are local: this stays live while the Steam-backed controls are disabled.
             WorkshopLikedToggle(isOn: $showsLikes)
         } search: {
@@ -275,30 +272,20 @@ struct WorkshopFilterChip: View {
     let action: () -> Void
 
     var body: some View {
-        Button {
+        let isHidden = !isSelected && !isOptIn
+        FilterChip(
+            title: isHidden ? title.strikethrough(color: .secondary).foregroundStyle(.secondary) : title,
+            isSelected: isSelected
+        ) {
             if let onIsolate, NSEvent.modifierFlags.contains(.option) {
                 onIsolate()
             } else {
                 action()
             }
-        } label: {
-            HStack(spacing: 5) {
-                title
-                    .lineLimit(1)
-                    .strikethrough(!isSelected && !isOptIn, color: .secondary)
-            }
-            .font(DesignTokens.Typography.caption)
-            .foregroundStyle(DesignTokens.Colors.textPrimary)
-            .opacity(isSelected || isOptIn ? 1 : 0.5)
-            .padding(.horizontal, 10)
-            .frame(minHeight: DesignTokens.LibraryFilterBar.controlHeight)
-            .filterChipBackground(isSelected: isSelected)
         }
-        .buttonStyle(.plain)
         .help(onIsolate != nil
             ? Text("Click to show/hide · Option-click to show only this")
             : Text(verbatim: ""))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityValue(isOptIn ? (isSelected ? Text("On") : Text("Off")) : (isSelected ? Text("Shown") : Text("Hidden")))
     }
 }

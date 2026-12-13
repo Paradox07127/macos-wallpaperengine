@@ -23,7 +23,9 @@ struct LibraryChipsRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             LibraryToolbarRow {
-                LibraryOnlyControl(stage: stage) { filtersToggle }
+                LibraryOnlyControl(stage: stage) {
+                    FiltersToggle(isExpanded: $isFilterPanelExpanded, activeCount: filter.activeCount)
+                }
             } search: {
                 AdaptiveLibrarySearch(text: $searchText, prompt: searchPrompt, shortPrompt: searchShortPrompt, stage: stage)
             } sort: {
@@ -44,30 +46,6 @@ struct LibraryChipsRow: View {
             }
         }
         .animation(DesignTokens.motion(reduceMotion, DesignTokens.Motion.disclosure), value: isFilterPanelExpanded)
-    }
-
-    private var filtersToggle: some View {
-        let activeCount = filter.activeCount
-        return Button {
-            isFilterPanelExpanded.toggle()
-        } label: {
-            HStack(spacing: DesignTokens.Spacing.xs) {
-                Image(systemName: "line.3.horizontal.decrease")
-                Text("Filters")
-                if activeCount > 0 {
-                    Text(verbatim: "\(activeCount)")
-                        .monospacedDigit()
-                }
-                Image(systemName: "chevron.down")
-                    .font(DesignTokens.Typography.badge)
-                    .rotationEffect(.degrees(isFilterPanelExpanded ? 180 : 0))
-            }
-            .font(DesignTokens.EditDesk.Typography.body)
-        }
-        .adaptiveGlassButton(activeCount > 0 ? .prominent : .regular, shape: .capsule, size: .large)
-        .help(Text("Filter options"))
-        .accessibilityLabel(Text("Filters"))
-        .accessibilityValue(activeCount > 0 ? Text("\(activeCount) active") : Text("None active"))
     }
 
     private var filterPanel: some View {
@@ -209,6 +187,34 @@ struct AdaptiveLibrarySearch: View {
             }
         }
         .disabled(stage.snappedIndex == 0)
+    }
+}
+
+struct FiltersToggle: View {
+    @Binding var isExpanded: Bool
+    let activeCount: Int
+
+    var body: some View {
+        Button {
+            isExpanded.toggle()
+        } label: {
+            HStack(spacing: DesignTokens.Spacing.xs) {
+                Image(systemName: "line.3.horizontal.decrease")
+                Text("Filters")
+                if activeCount > 0 {
+                    Text(verbatim: "\(activeCount)")
+                        .monospacedDigit()
+                }
+                Image(systemName: "chevron.down")
+                    .font(DesignTokens.Typography.badge)
+                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
+            }
+            .font(DesignTokens.EditDesk.Typography.body)
+        }
+        .adaptiveGlassButton(activeCount > 0 ? .prominent : .regular, shape: .capsule, size: .large)
+        .help(Text("Filter options"))
+        .accessibilityLabel(Text("Filters"))
+        .accessibilityValue(activeCount > 0 ? Text("\(activeCount) active") : Text("None active"))
     }
 }
 

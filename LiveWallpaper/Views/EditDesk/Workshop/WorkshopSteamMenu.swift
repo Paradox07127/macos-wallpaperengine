@@ -57,7 +57,7 @@ struct WorkshopSteamMenu: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .controlSize(.small)
-        .frame(height: DesignTokens.LibraryFilterBar.controlHeight)
+        .frame(height: GlassToolbarMetrics.height)
         .fixedSize()
         .accessibilityLabel(Text("Steam account"))
     }
@@ -73,10 +73,10 @@ struct WorkshopSteamMenu: View {
                 .accessibilityHidden(true)
             Text(verbatim: "Steam")
         }
-        .font(DesignTokens.EditDesk.Typography.chip)
+        .font(DesignTokens.EditDesk.Typography.navItem)
         .foregroundStyle(DesignTokens.EditDesk.Colors.textPrimary)
         .padding(.horizontal, 10)
-        .frame(height: DesignTokens.LibraryFilterBar.controlHeight)
+        .frame(height: GlassToolbarMetrics.height)
         .adaptiveGlassSurface(.capsule, interactive: true)
         .contentShape(Capsule())
     }

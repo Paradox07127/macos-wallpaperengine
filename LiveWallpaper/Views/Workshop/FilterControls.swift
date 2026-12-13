@@ -7,58 +7,6 @@ enum WorkshopFilterLayout {
     static let labelWidth: CGFloat = 120
 }
 
-struct WorkshopFiltersToggle: View {
-    @Binding var isExpanded: Bool
-    let activeFilterCount: Int
-    var isDisabled: Bool = false
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        // The plate holding the drawer animates this declaratively — an imperative
-        // `withAnimation` here would run a second, competing curve on the same pass.
-        Button {
-            isExpanded.toggle()
-        } label: {
-            HStack(spacing: DesignTokens.Spacing.xs) {
-                Image(systemName: "line.3.horizontal.decrease")
-                Text("Filters")
-                if activeFilterCount > 0 {
-                    ActiveFilterCountBadge(count: activeFilterCount)
-                }
-                Image(systemName: "chevron.down")
-                    .font(DesignTokens.Typography.badge)
-                    .foregroundStyle(.secondary)
-                    // Rotate rather than swap glyphs: swapping pops, and the
-                    // chevron is the only thing that moves when nothing is open.
-                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                    .animation(DesignTokens.motion(reduceMotion, .smooth(duration: 0.24)), value: isExpanded)
-            }
-            .font(DesignTokens.EditDesk.Typography.body)
-        }
-        .adaptiveGlassButton(.regular, shape: .capsule, size: .large)
-        .disabled(isDisabled)
-        .help(Text("Filter options"))
-        .accessibilityLabel(Text("Filters"))
-        .accessibilityValue(activeFilterCount > 0
-            ? Text("\(activeFilterCount) active")
-            : Text("None active"))
-    }
-}
-
-struct ActiveFilterCountBadge: View {
-    let count: Int
-
-    var body: some View {
-        Text(verbatim: "\(count)")
-            .font(DesignTokens.Typography.badge)
-            .foregroundStyle(DesignTokens.Colors.onAccentFill)
-            // No vertical padding: any would stand the badge taller than the 13pt label and the button past `controlHeight`.
-            .padding(.horizontal, 5)
-            .background(Color.accentColor, in: Capsule())
-    }
-}
-
 struct WorkshopLikedToggle: View {
     @Binding var isOn: Bool
 
