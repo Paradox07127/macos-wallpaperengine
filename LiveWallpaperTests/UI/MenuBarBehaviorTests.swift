@@ -53,8 +53,8 @@ struct MenuBarBehaviorTests {
         #expect(!trusted.isLimited)
     }
 
-    @Test("The overlays item turns one display's widget board off and back on, keeping its widgets")
-    func overlaysItemTogglesThatDisplaysBoard() throws {
+    @Test("The overlays item hides all of one display's overlays and brings each back as it was, keeping its widgets")
+    func overlaysItemTogglesThatDisplaysOverlays() throws {
         let screen = try #require(NSScreen.screens.first.map(Screen.init(nsScreen:)))
         let manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
             restoreSavedWallpapers: false,
@@ -69,12 +69,22 @@ struct MenuBarBehaviorTests {
         let board = MonitorBoardConfiguration(widgets: [MonitorWidgetPlacement(kind: .cpu, size: .small)])
         manager.setMonitorOverlayBoard(board, for: screen)
         manager.setMonitorOverlayEnabled(true, for: screen)
+        var clock = manager.monitorOverlay(for: screen).clock
+        clock.enabled = true
+        manager.setClockOverlay(clock, for: screen)
+        var music = manager.monitorOverlay(for: screen).music
+        music.enabled = false
+        manager.setMusicOverlay(music, for: screen)
 
         MenuBarContent.toggleOverlays(on: screen, in: manager)
-        #expect(!manager.monitorOverlay(for: screen).enabled)
-        #expect(manager.monitorOverlay(for: screen).board == board)
+        let hidden = manager.monitorOverlay(for: screen)
+        #expect(!hidden.enabled && !hidden.clock.enabled && !hidden.music.enabled)
+        #expect(hidden.board == board)
 
         MenuBarContent.toggleOverlays(on: screen, in: manager)
-        #expect(manager.monitorOverlay(for: screen).enabled)
+        let shown = manager.monitorOverlay(for: screen)
+        #expect(shown.enabled)
+        #expect(shown.clock.enabled, "the clock was on before hiding")
+        #expect(!shown.music.enabled, "music was off before hiding and came back on")
     }
 }

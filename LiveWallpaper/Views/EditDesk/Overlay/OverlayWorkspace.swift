@@ -24,7 +24,9 @@ struct OverlayWorkspace: View {
     @Environment(ScreenManager.self) private var screenManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var interaction: InteractionModel
-    @State private var addExpanded = true
+    @State private var libraryOpen = false
+    @State private var libraryEscape: Any?
+    @State private var boardFull = false
     @State private var addDrag: OverlayAddDragController
     @AppStorage(MonitorBoardPreviewMode.defaultsKey, store: .appScoped()) private var previewMode: MonitorBoardPreviewMode = .snapshot
 
@@ -51,12 +53,8 @@ struct OverlayWorkspace: View {
         interaction = session.interaction
     }
 
-    private var drawerHeight: CGFloat {
-        addExpanded ? AddOverlayDrawer.expandedHeight : AddOverlayDrawer.collapsedHeight
-    }
-
     private var editorHeight: CGFloat {
-        max(1, size.height - drawerHeight)
+        max(1, size.height - AddOverlayDrawer.height)
     }
 
     var body: some View {
@@ -76,18 +74,29 @@ struct OverlayWorkspace: View {
                 }
             )
             .frame(height: editorHeight)
-            AddOverlayDrawer(session: session, isExpanded: $addExpanded, height: drawerHeight) { phase in
-                addDrag.handle(phase, session: session)
-            }
-            .overlay(alignment: .top) { Divider() }
-            .contentColumnBackground()
+            AddOverlayDrawer(session: session, boardFull: $boardFull) { libraryOpen = true }
+                .overlay(alignment: .top) { Divider() }
+                .contentColumnBackground()
         }
         .pageGuideTarget(.overlayCanvas)
+        .overlay(alignment: .bottom) { library }
         .coordinateSpace(name: Self.dragSpace)
         .overlay(alignment: .topLeading) { ghost }
         .agentActivityOverlay()
         .animation(Self.panelAnimation(reduceMotion: reduceMotion), value: layersVisible)
-        .animation(Self.panelAnimation(reduceMotion: reduceMotion), value: addExpanded)
+        .animation(Self.panelAnimation(reduceMotion: reduceMotion), value: libraryOpen)
+        .onChange(of: libraryOpen) { _, open in
+            if open {
+                let isOpen = $libraryOpen
+                libraryEscape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                    guard event.keyCode == 53 else { return event }
+                    MainActor.assumeIsolated { isOpen.wrappedValue = false }
+                    return nil
+                }
+            } else {
+                stopWatchingLibraryEscape()
+            }
+        }
         .onChange(of: session.selection) { _, selection in
             inspectorVisible = Self.inspectorVisible(inspectorVisible, after: .selectionChanged, selection: selection)
         }
@@ -99,7 +108,40 @@ struct OverlayWorkspace: View {
         }
         .onChange(of: previewMode) { _, _ in session.capturePreview() }
         .onChange(of: sessionKey) { addDrag.cancel() }
-        .onDisappear { addDrag.cancel() }
+        .onDisappear {
+            addDrag.cancel()
+            stopWatchingLibraryEscape()
+        }
+    }
+
+    private func stopWatchingLibraryEscape() {
+        if let libraryEscape {
+            NSEvent.removeMonitor(libraryEscape)
+            self.libraryEscape = nil
+        }
+    }
+
+    @ViewBuilder
+    private var library: some View {
+        if libraryOpen || addDrag.ghost != nil {
+            ZStack(alignment: .bottom) {
+                if libraryOpen {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { libraryOpen = false }
+                }
+                OverlayWidgetLibrary(session: session, boardFull: $boardFull, close: { libraryOpen = false }, onDrag: { phase in
+                    if case .began = phase {
+                        libraryOpen = false
+                    }
+                    addDrag.handle(phase, session: session)
+                })
+                .frame(height: max(0, size.height - OverlayWorkspaceLayout.topBarHeight - OverlayGeometry.canvasInset))
+                .padding([.horizontal, .bottom], OverlayGeometry.canvasInset)
+                .offset(y: libraryOpen ? 0 : size.height)
+            }
+            .transition(reduceMotion ? .opacity : .move(edge: .bottom))
+        }
     }
 
     /// Shared by the strip's panels and the add drawer.
@@ -167,7 +209,7 @@ struct OverlayWorkspace: View {
                 floatingLayers(availableHeight: editorHeight)
                     .frame(minWidth: 0, maxWidth: 220)
                 GlassIconButton(session.boardEnabled ? "eye" : "eye.slash") {
-                    session.setBoardEnabled(!session.boardEnabled)
+                    session.setAllOverlaysVisible(!session.boardEnabled)
                 }
                 .help(Text(session.boardEnabled ? "Hide Overlays" : "Show Overlays"))
                 .accessibilityLabel(Text(session.boardEnabled ? "Hide Overlays" : "Show Overlays"))
@@ -228,12 +270,7 @@ struct OverlayWorkspace: View {
     @ViewBuilder
     private var ghost: some View {
         if let ghost = addDrag.ghost {
-            let shape = RoundedRectangle(cornerRadius: DesignTokens.EditDesk.Corner.gridCard, style: .continuous)
-            AddOverlayTileFace(item: ghost.item, onCanvas: false)
-                .background(shape.fill(DesignTokens.EditDesk.Colors.panel))
-                .overlay(shape.strokeBorder(DesignTokens.EditDesk.Colors.strokeHotShell, lineWidth: 1))
-                .frame(width: AddOverlayDrawer.tileWidth(containerWidth: size.width, count: OverlayLayerList.addItems.count),
-                       height: AddOverlayDrawer.tileHeight)
+            OverlayLibraryPreview(item: ghost.item, size: ghost.size)
                 .shadow(color: DesignTokens.EditDesk.Shadow.hoverCard.color, radius: DesignTokens.EditDesk.Shadow.hoverCard.radius,
                         y: DesignTokens.EditDesk.Shadow.hoverCard.y)
                 .opacity(ghost.overCanvas ? 0 : OverlayGeometry.ghostOpacity)
@@ -297,6 +334,7 @@ struct OverlayWorkspace: View {
 final class OverlayAddDragController {
     struct Ghost: Equatable {
         var item: OverlayAddItem
+        var size: MonitorWidgetSize?
         var point: CGPoint
         var overCanvas: Bool
     }
@@ -311,11 +349,11 @@ final class OverlayAddDragController {
 
     func handle(_ phase: OverlayAddDragPhase, session: OverlayEditorSession) {
         switch phase {
-        case let .began(item, point):
+        case let .began(item, size, point):
             finish()
             self.session = session
             cancelled = false
-            ghost = Ghost(item: item, point: point, overCanvas: false)
+            ghost = Ghost(item: item, size: size, point: point, overCanvas: false)
             watchEscape()
             track(point)
         case let .moved(point):
@@ -327,7 +365,10 @@ final class OverlayAddDragController {
                 return
             }
             track(point)
-            session.endAddDrag(commit: canvasFrame.contains(point))
+            if session.endAddDrag(commit: canvasFrame.contains(point)), let size = ghost?.size,
+               let id = session.interaction.selectedID {
+                session.interaction.setSize(id, to: size)
+            }
             finish()
         }
     }

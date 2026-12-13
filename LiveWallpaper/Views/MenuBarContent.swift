@@ -450,7 +450,11 @@ struct MenuBarContent: View {
     }
 
     static func toggleOverlays(on screen: Screen, in screenManager: ScreenManager) {
-        screenManager.setMonitorOverlayEnabled(!screenManager.monitorOverlay(for: screen).enabled, for: screen)
+        OverlayEditorSession.setAllOverlaysVisible(
+            !screenManager.monitorOverlay(for: screen).enabled,
+            for: OverlayEditorIdentity(displayID: screen.id, fingerprint: screen.displayFingerprint),
+            in: OverlayEditorScreenStore(manager: screenManager)
+        )
     }
 
     private func canStepPlaylist(for screen: Screen) -> Bool {

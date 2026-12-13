@@ -365,6 +365,34 @@ final class OverlayEditorSession {
         store.writeOverlayEnabled(enabled, for: identity)
     }
 
+    private static var layersBeforeHiding: [String: (clock: Bool, music: Bool)] = [:]
+
+    func setAllOverlaysVisible(_ visible: Bool) {
+        endKeyboardMove()
+        guard let identity, let store else { return }
+        Self.setAllOverlaysVisible(visible, for: identity, in: store)
+        guard let latest = store.read(identity)?.overlay else { return }
+        overlay.enabled = latest.enabled
+        overlay.clock = latest.clock
+        overlay.music = latest.music
+    }
+
+    static func setAllOverlaysVisible(_ visible: Bool, for identity: OverlayEditorIdentity, in store: any OverlayEditorStore) {
+        guard var next = store.read(identity)?.overlay else { return }
+        if visible {
+            let before = layersBeforeHiding.removeValue(forKey: identity.fingerprint)
+            next.clock.enabled = next.clock.enabled || before?.clock == true
+            next.music.enabled = next.music.enabled || before?.music == true
+        } else {
+            layersBeforeHiding[identity.fingerprint] = (next.clock.enabled, next.music.enabled)
+            next.clock.enabled = false
+            next.music.enabled = false
+        }
+        store.writeOverlayEnabled(visible, for: identity)
+        store.writeClock(next.clock, for: identity)
+        store.writeMusic(next.music, for: identity)
+    }
+
     func setMusicEnabled(_ enabled: Bool) {
         endKeyboardMove()
         guard let identity, let store, var next = store.read(identity)?.overlay.music, next.enabled != enabled else {

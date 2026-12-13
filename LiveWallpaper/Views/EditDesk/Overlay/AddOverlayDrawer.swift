@@ -3,124 +3,66 @@ import SwiftUI
 
 /// A tile drag as the workspace sees it. Points are in `OverlayWorkspace.dragSpace`.
 enum OverlayAddDragPhase: Equatable {
-    case began(OverlayAddItem, CGPoint)
+    case began(OverlayAddItem, MonitorWidgetSize?, CGPoint)
     case moved(CGPoint)
     case ended(CGPoint)
 }
 
-/// Bottom strip of the overlay workspace. Collapsed it is one centred capsule; expanded it lays every object this
-/// display can carry out seven to a row. A click adds at the board's first free slot, a drag where it is released.
 struct AddOverlayDrawer: View {
     let session: OverlayEditorSession
-    @Binding var isExpanded: Bool
-    let height: CGFloat
-    private let items = OverlayLayerList.addItems
-    let onDrag: (OverlayAddDragPhase) -> Void
+    @Binding var boardFull: Bool
+    let open: () -> Void
 
     @ObservedObject private var interaction: InteractionModel
-    @State private var boardFull = false
-    @State private var draggedItem: OverlayAddItem?
-    @State private var headerHovered = false
+    @State private var hovered = false
 
-    static let tileHeight: CGFloat = 46
-    private static let gap = DesignTokens.EditDesk.Spacing.s8
-    private static let side = DesignTokens.EditDesk.Spacing.s12
-    /// Above the header row and between it and the tiles.
-    private static let rim = DesignTokens.Spacing.xs
-    static let collapsedHeight = rim + OverlayWorkspaceLayout.drawerCollapsedHeight + rim
-    /// The modal preview's threshold, so a click that wobbles a little stays a click.
-    private static let dragThreshold: CGFloat = 6
+    static let gripHeight: CGFloat = 14
+    static let rim = DesignTokens.Spacing.xs
+    static let height = gripHeight + OverlayWorkspaceLayout.drawerCollapsedHeight + rim
 
-    static var expandedHeight: CGFloat {
-        collapsedHeight + gridHeight(rows: rows(for: OverlayLayerList.addItems.count)) + side
-    }
-
-    static func columns(for count: Int) -> Int {
-        max(1, min(7, count))
-    }
-
-    private static func rows(for count: Int) -> Int {
-        let columns = columns(for: count)
-        return (count + columns - 1) / columns
-    }
-
-    private static func gridHeight(rows: Int) -> CGFloat {
-        CGFloat(rows) * tileHeight + CGFloat(rows - 1) * gap
-    }
-
-    /// `containerWidth` is the whole strip, side insets included.
-    static func tileWidth(containerWidth: CGFloat, count: Int) -> CGFloat {
-        let columns = CGFloat(columns(for: count))
-        return max(0, (containerWidth - 2 * side - (columns - 1) * gap) / columns)
-    }
-
-    init(session: OverlayEditorSession, isExpanded: Binding<Bool>, height: CGFloat,
-         onDrag: @escaping (OverlayAddDragPhase) -> Void) {
+    init(session: OverlayEditorSession, boardFull: Binding<Bool>, open: @escaping () -> Void) {
         self.session = session
-        _isExpanded = isExpanded
-        self.height = height
-        self.onDrag = onDrag
+        _boardFull = boardFull
+        self.open = open
         interaction = session.interaction
     }
 
     var body: some View {
-        VStack(spacing: Self.rim) {
-            header
-            if isExpanded {
-                grid
+        VStack(spacing: 0) {
+            OverlayLibraryGrip(height: Self.gripHeight) { pulled in
+                if pulled < -OverlayLibraryGrip.pullDistance {
+                    open()
+                }
+            }
+            HStack(spacing: DesignTokens.EditDesk.Spacing.s12) {
+                Button(action: open) {
+                    Label("Add Overlay", systemImage: "plus")
+                        .font(DesignTokens.EditDesk.Typography.body)
+                        .foregroundStyle(DesignTokens.EditDesk.Colors.textPrimary)
+                        .lineLimit(1)
+                        .padding(.horizontal, DesignTokens.EditDesk.Spacing.s12)
+                        .frame(height: OverlayWorkspaceLayout.drawerCollapsedHeight)
+                        .background(Capsule().fill(hovered ? DesignTokens.EditDesk.Colors.fillSelectedChip : Color.clear))
+                        .adaptiveGlassSurface(.capsule, interactive: true)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .onHover { hovered = $0 }
+                .accessibilityLabel(Text("Add Overlay"))
+                if let warning {
+                    Text(warning)
+                        .font(DesignTokens.EditDesk.Typography.footnote)
+                        .foregroundStyle(DesignTokens.EditDesk.Colors.warning)
+                        .lineLimit(2)
+                }
             }
         }
-        .padding(.top, Self.rim)
-        .padding(.horizontal, Self.side)
-        .frame(height: height, alignment: .top)
-        .clipped()
+        .padding(.bottom, Self.rim)
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.height)
         .onChange(of: interaction.placements) { boardFull = false }
         .pageGuideTarget(.overlayAdd)
         .onChange(of: session.identity) { boardFull = false }
-    }
-
-    private var header: some View {
-        HStack(spacing: DesignTokens.EditDesk.Spacing.s12) {
-            // The workspace's `.animation(value: addExpanded)` animates this toggle.
-            Button { isExpanded.toggle() } label: {
-                HStack(spacing: DesignTokens.Spacing.sm) {
-                    if !isExpanded {
-                        Image(systemName: "plus")
-                    }
-                    Text("Add Widget")
-                    Image(systemName: "chevron.down")
-                        .rotationEffect(.degrees(isExpanded ? 0 : 180))
-                }
-                .font(DesignTokens.EditDesk.Typography.body)
-                .foregroundStyle(DesignTokens.EditDesk.Colors.textPrimary)
-                .lineLimit(1)
-                .padding(.horizontal, isExpanded ? 0 : Self.side)
-                .frame(height: OverlayWorkspaceLayout.drawerCollapsedHeight)
-                .background {
-                    if !isExpanded {
-                        Capsule()
-                            .fill(headerHovered ? DesignTokens.EditDesk.Colors.fillSelectedChip : DesignTokens.EditDesk.Colors.fillNavPill)
-                            .overlay(Capsule().strokeBorder(DesignTokens.EditDesk.Colors.strokeRegular, lineWidth: 1))
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .onHover { headerHovered = $0 }
-            .accessibilityLabel(Text("Add Widget"))
-            if let warning {
-                Text(warning)
-                    .font(DesignTokens.EditDesk.Typography.footnote)
-                    .foregroundStyle(DesignTokens.EditDesk.Colors.warning)
-                    .lineLimit(2)
-            } else if isExpanded {
-                Text("Drag onto the canvas to place it, or click to add it to a free spot.")
-                    .font(DesignTokens.EditDesk.Typography.footnote)
-                    .foregroundStyle(DesignTokens.EditDesk.Colors.textSecondary)
-                    .lineLimit(1)
-            }
-        }
-        .frame(maxWidth: .infinity)
     }
 
     private var warning: LocalizedStringKey? {
@@ -130,71 +72,25 @@ struct AddOverlayDrawer: View {
         }
         return boardFull ? "No room for another widget. Remove a widget or make one smaller, then try again." : nil
     }
+}
 
-    private var grid: some View {
-        let columns = Self.columns(for: items.count)
-        let rows = stride(from: 0, to: items.count, by: columns).map { items[$0 ..< min($0 + columns, items.count)] }
-        return GeometryReader { proxy in
-            let width = Self.tileWidth(containerWidth: proxy.size.width + 2 * Self.side, count: items.count)
-            VStack(spacing: Self.gap) {
-                ForEach(rows, id: \.startIndex) { row in
-                    HStack(spacing: Self.gap) {
-                        ForEach(row) { item in
-                            tile(item).frame(width: width)
-                        }
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .frame(height: Self.gridHeight(rows: rows.count))
-    }
+struct OverlayLibraryGrip: View {
+    let height: CGFloat
+    let pulled: (CGFloat) -> Void
 
-    private func tile(_ item: OverlayAddItem) -> some View {
-        let onCanvas = OverlayLayerList.isOnCanvas(
-            item, musicEnabled: session.overlay.music.enabled, clockEnabled: session.overlay.clock.enabled
-        )
-        return Button { add(item) } label: {
-            AddOverlayTileFace(item: item, onCanvas: onCanvas)
-                .frame(maxWidth: .infinity)
-                .frame(height: Self.tileHeight)
-        }
-        .buttonStyle(.plain)
-        // High priority: a drag that ends back on the tile must not also count as a click.
-        .highPriorityGesture(dragGesture(item))
-        .accessibilityLabel(Text(verbatim: AddOverlayTileFace.name(item)))
-        .accessibilityValue(onCanvas ? Text("On Canvas") : Text(verbatim: ""))
-    }
+    static let pullDistance: CGFloat = 12
 
-    private func dragGesture(_ item: OverlayAddItem) -> some Gesture {
-        DragGesture(minimumDistance: Self.dragThreshold, coordinateSpace: .named(OverlayWorkspace.dragSpace))
-            .onChanged { value in
-                if draggedItem == item {
-                    onDrag(.moved(value.location))
-                } else {
-                    draggedItem = item
-                    onDrag(.began(item, value.location))
-                }
-            }
-            .onEnded { value in
-                draggedItem = nil
-                onDrag(.ended(value.location))
-            }
-    }
-
-    private func add(_ item: OverlayAddItem) {
-        switch item {
-        case let .widget(kind):
-            boardFull = !session.addWidget(kind: kind)
-        case .music:
-            session.addSingleton(.music)
-        case .clock:
-            session.addSingleton(.clock)
-        }
+    var body: some View {
+        Capsule()
+            .fill(DesignTokens.EditDesk.Colors.textSecondary)
+            .frame(width: 36, height: 5)
+            .frame(width: 120, height: height)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 4).onEnded { pulled($0.translation.height) })
+            .accessibilityHidden(true)
     }
 }
 
-/// A tile's face, shared by the strip and the drag ghost.
 struct AddOverlayTileFace: View {
     let item: OverlayAddItem
     let onCanvas: Bool

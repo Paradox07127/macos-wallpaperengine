@@ -152,7 +152,7 @@ struct DetailResizeWindowTests {
             return
         }
         let columnRect = host.frame(of: column)
-        let drawer = CGRect(x: 0, y: columnRect.maxY, width: size.width, height: AddOverlayDrawer.expandedHeight)
+        let drawer = CGRect(x: 0, y: columnRect.maxY, width: size.width, height: AddOverlayDrawer.height)
         #expect(inside(drawer, size), "\(step): the add drawer, its title row first, sits at \(describe(drawer)) in a \(size) window")
         #expect(abs(drawer.maxY - size.height) <= 0.5, "\(step): the page ends \(size.height - drawer.maxY)pt above the window's bottom")
     }

@@ -4,35 +4,58 @@ import LiveWallpaperCore
 import SwiftUI
 import Testing
 
-/// The add strip's tiles driven by real mouse and key events in an ordered-in window parked off screen.
-/// The workspace is 1280×764 with the inspector closed and the strip expanded.
-@Suite("Overlay add strip drag in a window", .serialized)
+@Suite("Overlay library drag in a window", .serialized)
 @MainActor
 struct OverlayAddDragWindowTests {
     private static let size = CGSize(width: 1280, height: 764)
-    /// The CPU tile's centre, top-left origin: column 1 of 7 (172.57 wide, 8 apart, 12 in), row 0 of the strip.
-    private static let cpuTile = CGPoint(x: 12 + (1208.0 / 7 + 8) + 1208.0 / 14, y: 764 - 150 + 4 + 30 + 4 + 23)
-    /// Inside the canvas, which aspect-fits 1728×1117 into the 1280×552 under the 62pt top strip, less 12 a side.
+    private static let addButton = CGPoint(
+        x: size.width / 2, y: size.height - AddOverlayDrawer.rim - OverlayWorkspaceLayout.drawerCollapsedHeight / 2
+    )
+    private static let firstPreviewOrigin = CGPoint(
+        x: OverlayGeometry.canvasInset + OverlayWidgetLibrary.listWidth + OverlayWidgetLibrary.inset,
+        y: OverlayWorkspaceLayout.topBarHeight + OverlayWidgetLibrary.gripRow + OverlayWidgetLibrary.inset
+            + OverlayWidgetLibrary.titleHeight + OverlayWidgetLibrary.titleGap
+    )
+    private static let overviewMedium: CGPoint = {
+        let preview = OverlayLibraryPreview.frameSize(.widget(.systemOverview), .medium)
+        return CGPoint(x: firstPreviewOrigin.x + preview.width / 2, y: firstPreviewOrigin.y + preview.height / 2)
+    }()
+
+    private static let overviewLarge: CGPoint = {
+        let medium = OverlayLibraryPreview.frameSize(.widget(.systemOverview), .medium)
+        let large = OverlayLibraryPreview.frameSize(.widget(.systemOverview), .large)
+        return CGPoint(x: firstPreviewOrigin.x + medium.width + OverlayWidgetLibrary.previewGap + large.width / 2,
+                       y: firstPreviewOrigin.y + large.height / 2)
+    }()
+
     private static let onCanvas = CGPoint(x: 640, y: 300)
 
-    @Test("A tile dragged onto the canvas lands under the release point")
+    private static func openLibrary(_ fixture: DragWindowFixture) async {
+        await fixture.click(addButton)
+        try? await Task.sleep(for: .milliseconds(400))
+    }
+
+    @Test("A preview dragged out of the library lands on the canvas under the release point")
     func dropOnCanvas() async throws {
         let fixture = DragWindowFixture(size: Self.size)
         defer { fixture.close() }
         let before = fixture.session.interaction.placements.count
-        await fixture.press(Self.cpuTile)
+        await Self.openLibrary(fixture)
+        await fixture.press(Self.overviewMedium)
         await fixture.drag(through: [
-            CGPoint(x: Self.cpuTile.x + 20, y: Self.cpuTile.y - 20), CGPoint(x: 500, y: 450), Self.onCanvas,
+            CGPoint(x: Self.overviewMedium.x + 20, y: Self.overviewMedium.y + 20), CGPoint(x: 500, y: 450), Self.onCanvas,
         ])
         #expect(await fixture.settle { fixture.session.addDrop != nil }, "the drag never reached the session")
         await fixture.release(Self.onCanvas)
         #expect(await fixture.settle { fixture.session.interaction.placements.count == before + 1 }, "the drop added nothing")
         let added = try #require(fixture.session.interaction.placements.last)
-        #expect(added.kind == .cpu)
+        #expect(added.kind == .systemOverview)
+        #expect(added.size == .medium)
         let box = OverlayGeometry.aspectFit(
             logicalSize: fixture.session.logicalSize,
             in: CGRect(x: 0, y: OverlayWorkspaceLayout.topBarHeight, width: Self.size.width,
-                       height: Self.size.height - 150 - OverlayWorkspaceLayout.topBarHeight).insetBy(dx: 12, dy: 12)
+                       height: Self.size.height - AddOverlayDrawer.height - OverlayWorkspaceLayout.topBarHeight)
+                .insetBy(dx: OverlayGeometry.canvasInset, dy: OverlayGeometry.canvasInset)
         )
         let scale = box.width / fixture.session.logicalSize.width
         let pointer = CGPoint(x: (Self.onCanvas.x - box.minX) / scale, y: (Self.onCanvas.y - box.minY) / scale)
@@ -43,6 +66,39 @@ struct OverlayAddDragWindowTests {
         #expect(abs(origin.y + footprint.height / 2 - pointer.y) <= reach, "centre y \(origin.y + footprint.height / 2) vs pointer \(pointer.y)")
     }
 
+    @Test("Clicking a preview adds that size and closes the library")
+    func clickAddsAtThatSize() async throws {
+        let fixture = DragWindowFixture(size: Self.size)
+        defer { fixture.close() }
+        let before = fixture.session.interaction.placements.count
+        await Self.openLibrary(fixture)
+        await fixture.click(Self.overviewLarge)
+        #expect(await fixture.settle { fixture.session.interaction.placements.count == before + 1 }, "the click added nothing")
+        let added = try #require(fixture.session.interaction.placements.last)
+        #expect(added.kind == .systemOverview)
+        #expect(added.size == .large)
+        try? await Task.sleep(for: .milliseconds(400))
+        await fixture.click(Self.overviewLarge)
+        await fixture.settle { false }
+        #expect(fixture.session.interaction.placements.count == before + 1, "the library stayed open after the add")
+    }
+
+    @Test("Escape closes the open library without reaching the page's Escape")
+    func escapeClosesLibrary() async {
+        let fixture = DragWindowFixture(size: Self.size)
+        defer { fixture.close() }
+        let before = fixture.session.interaction.placements.count
+        await Self.openLibrary(fixture)
+        fixture.escape()
+        #expect(fixture.closes == 0, "Escape closed the page while the library was open")
+        try? await Task.sleep(for: .milliseconds(400))
+        await fixture.click(Self.overviewMedium)
+        await fixture.settle { false }
+        #expect(fixture.session.interaction.placements.count == before, "the library stayed open after Escape")
+        fixture.escape()
+        #expect(await fixture.settle { fixture.closes == 1 }, "the library's Escape monitor outlived the library")
+    }
+
     @Test("Escape during a drag cancels the drag and does not reach the page's Escape")
     func escapeCancelsDrag() async {
         let fixture = DragWindowFixture(size: Self.size)
@@ -50,8 +106,9 @@ struct OverlayAddDragWindowTests {
         fixture.escape()
         #expect(await fixture.settle { fixture.closes == 1 }, "the page's Escape never fired, so this harness proves nothing")
         let before = fixture.session.interaction.placements.count
-        await fixture.press(Self.cpuTile)
-        await fixture.drag(through: [CGPoint(x: Self.cpuTile.x + 20, y: Self.cpuTile.y - 20), Self.onCanvas])
+        await Self.openLibrary(fixture)
+        await fixture.press(Self.overviewMedium)
+        await fixture.drag(through: [CGPoint(x: Self.overviewMedium.x + 20, y: Self.overviewMedium.y + 20), Self.onCanvas])
         #expect(await fixture.settle { fixture.session.addDrop != nil }, "the drag never reached the session")
         fixture.escape()
         #expect(fixture.closes == 1, "Escape closed the page while a tile was being dragged")
@@ -81,8 +138,9 @@ struct OverlayAddDragWindowTests {
     private static func dragThenEndSession(_ fixture: DragWindowFixture, _ end: () -> Void) async {
         NSCursor.crosshair.push()
         defer { NSCursor.pop() }
-        await fixture.press(cpuTile)
-        await fixture.drag(through: [CGPoint(x: cpuTile.x + 20, y: cpuTile.y - 20), onCanvas])
+        await openLibrary(fixture)
+        await fixture.press(overviewMedium)
+        await fixture.drag(through: [CGPoint(x: overviewMedium.x + 20, y: overviewMedium.y + 20), onCanvas])
         #expect(await fixture.settle { fixture.dragController.ghost != nil }, "the drag never started")
         #expect(NSCursor.current == NSCursor.closedHand, "the drag never took the cursor")
         end()

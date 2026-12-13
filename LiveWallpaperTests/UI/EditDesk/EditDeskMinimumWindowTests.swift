@@ -170,7 +170,7 @@ struct EditDeskMinimumWindowTests {
         let size = host.host.bounds.size
         let column = try #require(host.canvasColumn, "the overlay canvas column is gone")
         let columnRect = host.frame(of: column)
-        let drawer = CGRect(x: 0, y: columnRect.maxY, width: size.width, height: AddOverlayDrawer.expandedHeight)
+        let drawer = CGRect(x: 0, y: columnRect.maxY, width: size.width, height: AddOverlayDrawer.height)
         #expect(Self.inside(drawer, size), "overlay: the add drawer sits at \(Self.describe(drawer)) in a \(size) window")
     }
 }

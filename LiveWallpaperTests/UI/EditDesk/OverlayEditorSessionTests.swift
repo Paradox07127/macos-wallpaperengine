@@ -128,6 +128,28 @@ struct OverlayEditorSessionTests {
         session.detach()
     }
 
+    @Test("Hiding overlays turns the board, clock and music off; showing them puts each back as it was")
+    func hideAllRestoresEachLayer() {
+        let store = FakeOverlayStore()
+        let display = store.displays[2]
+        store.snapshots[display]?.overlay.music.enabled = false
+        let session = OverlayEditorSession()
+        session.transition(to: display, store: store, editing: true)
+
+        session.setAllOverlaysVisible(false)
+        let hidden = store.snapshots[display]?.overlay
+        #expect(hidden?.enabled == false && hidden?.clock.enabled == false && hidden?.music.enabled == false)
+        #expect(!session.boardEnabled && !session.overlay.clock.enabled)
+
+        session.setAllOverlaysVisible(true)
+        let shown = store.snapshots[display]?.overlay
+        #expect(shown?.enabled == true)
+        #expect(shown?.clock.enabled == true, "the clock was on before hiding")
+        #expect(shown?.music.enabled == false, "music was off before hiding and came back on")
+        #expect(session.boardEnabled && session.overlay.clock.enabled && !session.overlay.music.enabled)
+        session.detach()
+    }
+
     private static func same(_ lhs: CGRect, _ rhs: CGRect) -> Bool {
         abs(lhs.minX - rhs.minX) < 0.001 && abs(lhs.minY - rhs.minY) < 0.001
             && abs(lhs.width - rhs.width) < 0.001 && abs(lhs.height - rhs.height) < 0.001
