@@ -166,6 +166,7 @@ final class WPEParityFrameRenderer {
     let videos: WPEParityVideoTextures
     let videoWorkshopID: String
     let queue: MTLCommandQueue
+    let passProfiler: WPEMetalPassGPUProfiler?
     private let screen: WPEParityUniformScreen
     /// The scene camera; a camera path pose replaces it for the frame.
     let rootCamera: WPEParityCamera
@@ -642,7 +643,8 @@ final class WPEParityFrameRenderer {
                                  particleSeed: UInt32 = WPEParityParticleScene.productSeed(), particleArenaBytes: Int? = nil,
                                  workshopID: String? = nil, continuing previous: WPEParityFrameRenderer? = nil,
                                  userPropertiesJSON: String = "{}",
-                                 textureCompression: WPEParityTextureCompression? = .resolve()) async throws {
+                                 textureCompression: WPEParityTextureCompression? = .resolve(),
+                                 passProfiler: WPEMetalPassGPUProfiler? = nil) async throws {
         let factory = WPEParityPipelineFactory(device: device)
         let encoder = WPEParityDrawEncoder(factory: factory)
         var planner = try WPEParityFrameDrawPlanner(device: device, factory: factory, plan: plan,
@@ -786,7 +788,7 @@ final class WPEParityFrameRenderer {
         let snapshotObjects = Set(particleFacts.filter { $0.value.values.contains(true) }.map(\.key))
         let graphs = try Self.makeGraphs(layout: layout, state: plan.state, device: device, encoder: encoder,
                                          arena: arena, targets: &targets, snapshotObjects: snapshotObjects,
-                                         aliasing: Self.aliasesRenderTargets(plan))
+                                         aliasing: Self.aliasesRenderTargets(plan), passProfiler: passProfiler)
         if let atlas = layout.frames.flatMap(\.resources).first(where: { $0.id == WPEParitySceneResource.shadowAtlas }) {
             targets[atlas.id] = try Self.makeTarget(atlas, device: device)
         }
@@ -824,6 +826,7 @@ final class WPEParityFrameRenderer {
         self.videos = videos
         videoWorkshopID = workshopID ?? plan.scene.assets.roots[0].lastPathComponent
         self.queue = queue
+        self.passProfiler = passProfiler
         self.arena = arena
         self.baseArenaBytes = baseArenaBytes
         growsParticleShare = particleArenaBytes == nil

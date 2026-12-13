@@ -26,16 +26,6 @@ final class WPEParityTextureCompressor: Sendable {
         case straight
     }
 
-    /// Why a texture kept its authored RGBA8 upload.
-    enum Reason: String, Sendable {
-        case sourceFormat, device, video, pointSampled, small, hiddenColor, quality, failed
-    }
-
-    enum Outcome: Hashable, Sendable {
-        case encoded, cached
-        case kept(Reason)
-    }
-
     enum Failure: Error {
         case encoderUnavailable
         case encode(level: Int, code: Float)

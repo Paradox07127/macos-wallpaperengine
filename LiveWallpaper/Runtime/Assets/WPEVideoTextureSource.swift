@@ -779,7 +779,6 @@ final class WPEVideoTextureSource {
                 player: player,
                 pixelFormats: [kCVPixelFormatType_32BGRA]
             )
-            lastPlayerLevelPresentationTime = nil
         } else {
             // `forcedBGRAOutput` is latched above, so this recreates every
             // item's output with the BGRA-pinned attributes.

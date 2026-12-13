@@ -30,14 +30,15 @@ enum WPEParityTextureLoader {
         let compressed: Bool
     }
 
-    /// Where a compressing upload's images get their cache keys; `kept` is set when no image of the file qualifies.
+    /// Where a compressing upload's images get their cache keys.
     private struct CompressionSource {
         let compression: WPEParityTextureCompression
         let digest: SHA256.Digest
         let selection: [UInt32: UInt32]?
         /// The authored mip table of each TEXB image, indexed by image ID.
         let levels: [[WPETexMipmap]]
-        let kept: WPEParityTextureCompressor.Reason?
+        /// False when no image of the file qualifies.
+        let eligible: Bool
     }
 
     /// TEXI flag 0x20: the first mip is a video stream.
@@ -182,17 +183,20 @@ enum WPEParityTextureLoader {
             for: format, capabilities: WPEMetalTextureCapabilities(device: device)
         )
         let source = cacheSource.map { cacheSource in
+            // Point sampling reads single texels, which block compression shifts.
             CompressionSource(compression: cacheSource.compression, digest: cacheSource.digest,
                               selection: payload.conditionalSelection?.flagsByVariantID,
                               levels: cacheSource.raw.bitmap.frames,
-                              kept: keptReason(format: format, pixelFormat: pixelFormat, info: payload.info, device: device))
+                              eligible: format == .rgba8888 && pixelFormat == .rgba8Unorm && !payload.info.isVolume
+                                  && payload.info.flags & videoFlag == 0 && !payload.info.noInterpolation
+                                  && device.supportsFamily(.apple2))
         }
         var textures: [Int: MTLTexture] = [:]
         func upload(_ mipmaps: [WPETexTextureMipmap], imageID: Int) throws -> MTLTexture {
             if let texture = textures[imageID] {
                 return texture
             }
-            let texture = try source.flatMap { compressedTexture(mipmaps, imageID: imageID, source: $0, device: device) }
+            let texture = try source.flatMap { compress(mipmaps, imageID: imageID, source: $0, device: device) }
                 ?? makeTexture(mipmaps: mipmaps, format: format, pixelFormat: pixelFormat,
                                isVolume: payload.info.isVolume, device: device)
             textures[imageID] = texture
@@ -251,21 +255,6 @@ enum WPEParityTextureLoader {
         return WPEParityFrameDrawPlanner.Image(texture: texture, info: info)
     }
 
-    private static func keptReason(format: WPETexFormat, pixelFormat: MTLPixelFormat, info: WPETexInfo,
-                                   device: MTLDevice) -> WPEParityTextureCompressor.Reason? {
-        if format != .rgba8888 || pixelFormat != .rgba8Unorm || info.isVolume {
-            return .sourceFormat
-        }
-        if info.flags & videoFlag != 0 {
-            return .video
-        }
-        // Point sampling reads single texels, which block compression shifts.
-        if info.noInterpolation {
-            return .pointSampled
-        }
-        return device.supportsFamily(.apple2) ? nil : .device
-    }
-
     /// The cached ASTC upload of a single-image, non-sprite, unconditional TEX, found without decoding the file;
     /// nil when the file is another kind or the cache holds no blocks for it.
     private static func cachedUpload(raw: WPETexRawMetadata, span: WPEMappedByteSpan, info: WPETexInfo,
@@ -282,57 +271,45 @@ enum WPEParityTextureLoader {
     }
 
     /// nil keeps the authored RGBA8 upload: the image does not qualify, failed the PSNR gate or failed to encode.
-    private static func compressedTexture(_ mipmaps: [WPETexTextureMipmap], imageID: Int, source: CompressionSource,
-                                          device: MTLDevice) -> MTLTexture? {
-        compress(mipmaps, imageID: imageID, source: source, device: device).0
-    }
-
     private static func compress(_ mipmaps: [WPETexTextureMipmap], imageID: Int, source: CompressionSource,
-                                 device: MTLDevice) -> (MTLTexture?, WPEParityTextureCompressor.Outcome) {
-        if let kept = source.kept {
-            return (nil, .kept(kept))
-        }
-        guard let base = mipmaps.first, min(base.width, base.height) >= minimumCompressedSide else {
-            return (nil, .kept(.small))
-        }
-        guard base.width <= WPETexInfo.maximumDimension, base.height <= WPETexInfo.maximumDimension, (try? WPETexMipValidation.decoded(mipmaps, format: .rgba8888)) != nil,
+                                 device: MTLDevice) -> MTLTexture? {
+        guard source.eligible, let base = mipmaps.first, min(base.width, base.height) >= minimumCompressedSide,
+              base.width <= WPETexInfo.maximumDimension, base.height <= WPETexInfo.maximumDimension,
+              (try? WPETexMipValidation.decoded(mipmaps, format: .rgba8888)) != nil,
               mipmaps.allSatisfy({ $0.bytes.count >= $0.width * $0.height * 4 }) else {
-            return (nil, .kept(.failed))
+            return nil
         }
         let shape = WPEParityTextureCompressor.alphaShape(mipmaps)
         if shape.hidesColor {
-            return (nil, .kept(.hiddenColor))
+            return nil
         }
         let alpha: WPEParityTextureCompressor.AlphaMode = shape.opaque ? .opaque : .straight
         let cache = source.compression.cache
         let authored = source.levels[imageID]
         // Blocks are encoded at decoded sizes but uploaded at authored ones; an embedded image may be smaller than its entry.
         guard authored.map({ [$0.index, $0.width, $0.height] }) == mipmaps.map({ [$0.index, $0.width, $0.height] }) else {
-            return (nil, .kept(.failed))
+            return nil
         }
         let key = WPEParityCompressedTextureCache.key(source: source.digest, selection: source.selection,
                                                       imageID: imageID, levels: authored)
         switch cache.read(key, levelByteCounts: blockByteCounts(authored)) {
         case .rejected?:
-            return (nil, .kept(.quality))
+            return nil
         case let .blocks(levels)?:
-            guard let texture = try? makeASTCTexture(levels: authored, blocks: levels, device: device) else {
-                return (nil, .kept(.failed))
-            }
-            return (texture, .cached)
+            return try? makeASTCTexture(levels: authored, blocks: levels, device: device)
         case nil:
             break
         }
         do {
             guard let levels = try source.compression.compressor.compress(mipmaps, alpha: alpha) else {
                 cache.write(.rejected, for: key)
-                return (nil, .kept(.quality))
+                return nil
             }
             let texture = try makeASTCTexture(levels: authored, blocks: levels, device: device)
             cache.write(.blocks(levels), for: key)
-            return (texture, .encoded)
+            return texture
         } catch {
-            return (nil, .kept(.failed))
+            return nil
         }
     }
 

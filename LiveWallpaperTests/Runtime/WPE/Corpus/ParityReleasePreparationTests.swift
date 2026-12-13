@@ -77,7 +77,7 @@ final class ParityReleasePreparationTests: XCTestCase {
 
     private func prepare(id: String, config: Config, device: MTLDevice, compiler: WPEParityHelperShaderCompiler,
                          diskCache: WPEParityShaderDiskCache) async throws -> [String: Any] {
-        let scene = try sceneInputs(id: id, config: config, device: device)
+        let scene = try sceneInputs(id: id, config: config)
         let (document, assets, settings, host) = (scene.document, scene.assets, scene.settings, scene.host)
         let size = CGSize(width: config.resolution[0], height: config.resolution[1])
         let driver = try WPEParitySceneDriver(device: device)
@@ -126,7 +126,7 @@ final class ParityReleasePreparationTests: XCTestCase {
         let packageSHA: String?
     }
 
-    private func sceneInputs(id: String, config: Config, device: MTLDevice) throws -> SceneInput {
+    private func sceneInputs(id: String, config: Config) throws -> SceneInput {
         let folder = URL(fileURLWithPath: config.corpusRoot).appending(path: id, directoryHint: .isDirectory)
         let project = try WallpaperEngineProject.read(from: folder)
         _ = try XCTUnwrap(project.type == .scene ? true : nil, "Requested input must be a scene")
@@ -148,7 +148,7 @@ final class ParityReleasePreparationTests: XCTestCase {
         let assets = WPEParitySceneAssets.make(provider: provider, projectRoot: folder, dependencyMounts: [],
                                                engineAssetsRootURL: URL(fileURLWithPath: config.engineAssetsRoot),
                                                userValues: values)
-        var settings = try WPEParityProductSettings.make(descriptor: descriptor, device: device)
+        var settings = try WPEParityProductSettings.make(descriptor: descriptor)
         settings.shadowQuality = config.shadowQuality
         var host = WPEParitySceneScript.Host(userPropertiesJSON: WPEParitySceneScript.userPropertiesJSON(
             projectRoot: folder, values: values
@@ -216,7 +216,7 @@ final class ParityReleasePreparationTests: XCTestCase {
 
     private func runtime(id: String, config: Config, count: Int, warmup: Int, device: MTLDevice,
                          compiler: WPEParityHelperShaderCompiler, diskCache: WPEParityShaderDiskCache) async throws -> [String: Any] {
-        let scene = try sceneInputs(id: id, config: config, device: device)
+        let scene = try sceneInputs(id: id, config: config)
         let driver = try WPEParitySceneDriver(device: device)
         driver.setAudioMuted(true)
         defer { driver.cleanup() }

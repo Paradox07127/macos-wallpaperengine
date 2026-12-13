@@ -3,7 +3,6 @@ import CoreFoundation
 import Foundation
 import LiveWallpaperCore
 import LiveWallpaperProWPE
-import Metal
 
 /// Resolves product preferences once, when a scene is loaded or reloaded.
 enum WPEParityProductSettings {
@@ -16,7 +15,7 @@ enum WPEParityProductSettings {
 
     /// `displayHDR`: the surface's drawable is the EDR format. `maximumPotentialEDR`: the target screen's potential
     /// EDR value, not its brightness-dependent current headroom.
-    static func make(descriptor: SceneDescriptor, device: MTLDevice,
+    static func make(descriptor: SceneDescriptor,
                      defaults: UserDefaults = .appScoped(), bloomEnabled: Bool = true,
                      displayHDR: Bool = false, maximumPotentialEDR: CGFloat = 1) throws -> WPEParityProgramSettings {
         let correction = try WPEParityColorCorrection(presetSnapshot: descriptor.presetSnapshot)

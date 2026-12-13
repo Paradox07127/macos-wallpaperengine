@@ -202,7 +202,7 @@ final class ParityCorpusCaptureTests: XCTestCase {
         layer.pixelFormat = WPEDisplayHDROutput.drawablePixelFormat(hdrOutputEnabled: false)
         layer.drawableSize = size
         layer.framebufferOnly = false
-        var settings = try WPEParityProductSettings.make(descriptor: descriptor, device: device)
+        var settings = try WPEParityProductSettings.make(descriptor: descriptor)
         if let shadowQuality {
             settings.shadowQuality = shadowQuality
         }

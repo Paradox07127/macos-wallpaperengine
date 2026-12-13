@@ -22,7 +22,7 @@ extension WPEParitySceneDriverTests {
                 let suite = try TestScratch.defaultsSuite(prefix: "WPEParityNativeMipCount")
                 defer { suite.discard() }
                 suite.defaults.set(false, forKey: "loomscreen.wallpapers.parityMipMappedFrameBufferQuality.v1")
-                let settings = try mipProductSettings(device: device, defaults: suite.defaults)
+                let settings = try mipProductSettings(defaults: suite.defaults)
                 let (document, assets) = try mipDocument(baseAssets: baseAssets, explicit: true, sampleLOD: 99)
                 let driver = try WPEParitySceneDriver(device: device)
                 defer { driver.cleanup() }
@@ -106,7 +106,7 @@ extension WPEParitySceneDriverTests {
                         if !quality {
                             suite.defaults.set(false, forKey: "loomscreen.wallpapers.parityMipMappedFrameBufferQuality.v1")
                         }
-                        let settings = try mipProductSettings(device: device, defaults: suite.defaults)
+                        let settings = try mipProductSettings(defaults: suite.defaults)
                         XCTAssertEqual(settings.mipMappedFrameBufferEnabled, quality)
                         suite.defaults.set(!quality, forKey: "loomscreen.wallpapers.parityMipMappedFrameBufferQuality.v1")
                         XCTAssertEqual(settings.mipMappedFrameBufferEnabled, quality, "the load snapshot is immutable")
@@ -165,7 +165,7 @@ extension WPEParitySceneDriverTests {
         try await withMipNativeScale {
             let suite = try TestScratch.defaultsSuite(prefix: "WPEParityMipInactive")
             defer { suite.discard() }
-            let settings = try mipProductSettings(device: device, defaults: suite.defaults)
+            let settings = try mipProductSettings(defaults: suite.defaults)
             XCTAssertTrue(settings.mipMappedFrameBufferEnabled)
             for explicit in [false, true] {
                 let (document, assets) = try mipDocument(baseAssets: baseAssets, explicit: explicit, active: false)
@@ -196,7 +196,7 @@ extension WPEParitySceneDriverTests {
         try await withMipNativeScale {
             let suite = try TestScratch.defaultsSuite(prefix: "WPEParityMipHidden")
             defer { suite.discard() }
-            let settings = try mipProductSettings(device: device, defaults: suite.defaults)
+            let settings = try mipProductSettings(defaults: suite.defaults)
             let (document, assets) = try mipDocument(baseAssets: baseAssets, explicit: false,
                                                      active: false, hiddenEffect: true)
             let driver = try WPEParitySceneDriver(device: device)
@@ -239,7 +239,7 @@ extension WPEParitySceneDriverTests {
         try await withMipNativeScale {
             let suite = try TestScratch.defaultsSuite(prefix: "WPEParityMipResize")
             defer { suite.discard() }
-            let settings = try mipProductSettings(device: device, defaults: suite.defaults)
+            let settings = try mipProductSettings(defaults: suite.defaults)
             let (document, assets) = try mipDocument(baseAssets: baseAssets, explicit: false)
             let driver = try WPEParitySceneDriver(device: device)
             defer { driver.cleanup() }
@@ -303,7 +303,7 @@ extension WPEParitySceneDriverTests {
         try await withMipNativeScale {
             let suite = try TestScratch.defaultsSuite(prefix: "WPEParityMipPrefix")
             defer { suite.discard() }
-            let settings = try mipProductSettings(device: device, defaults: suite.defaults)
+            let settings = try mipProductSettings(defaults: suite.defaults)
             let (document, assets) = try mipDocument(baseAssets: baseAssets, explicit: false, lateFailure: true)
             let driver = try WPEParitySceneDriver(device: device)
             defer { driver.cleanup() }
@@ -369,7 +369,7 @@ extension WPEParitySceneDriverTests {
         try await withMipNativeScale {
             let suite = try TestScratch.defaultsSuite(prefix: "WPEParityMipHDR")
             defer { suite.discard() }
-            let settings = try mipProductSettings(device: device, defaults: suite.defaults, bloomEnabled: true)
+            let settings = try mipProductSettings(defaults: suite.defaults, bloomEnabled: true)
             let (document, assets) = try mipDocument(baseAssets: baseAssets, explicit: false, hdr: true)
             let driver = try WPEParitySceneDriver(device: device)
             defer { driver.cleanup() }
@@ -416,11 +416,11 @@ extension WPEParitySceneDriverTests {
         }
     }
 
-    private func mipProductSettings(device: MTLDevice, defaults: UserDefaults, bloomEnabled: Bool = false) throws -> WPEParityProgramSettings {
+    private func mipProductSettings(defaults: UserDefaults, bloomEnabled: Bool = false) throws -> WPEParityProgramSettings {
         let descriptor = SceneDescriptor(workshopID: "mip-product", cacheRelativePath: "wpe-cache/mip-product",
                                          entryFile: "scene.json", capabilityTier: .imageOnly, presetID: "mip",
                                          presetSnapshot: [:])
-        return try WPEParityProductSettings.make(descriptor: descriptor, device: device, defaults: defaults,
+        return try WPEParityProductSettings.make(descriptor: descriptor, defaults: defaults,
                                                  bloomEnabled: bloomEnabled)
     }
 

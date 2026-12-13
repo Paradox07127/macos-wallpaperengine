@@ -476,6 +476,7 @@ final class WPEParitySceneDriver {
         renderer?.cancelVideoAdmission()
         if let renderer {
             recordResources(renderer, .retiring)
+            executor.gpuPassProfiler?.noteScene(nil)
         }
         renderer = nil
         deliveredScriptLanguage = nil
@@ -522,7 +523,7 @@ final class WPEParitySceneDriver {
             let renderer = try await WPEParityFrameRenderer(
                 plan: plan, device: device, queue: executor.commandQueue, shaders: shaders,
                 particleSeed: particleSeed, workshopID: workshopID, userPropertiesJSON: scriptHost.userPropertiesJSON,
-                textureCompression: textureCompression
+                textureCompression: textureCompression, passProfiler: executor.gpuPassProfiler
             )
             recordResources(renderer, .candidate)
             guard generation == loadGeneration else { throw CancellationError() }
@@ -642,6 +643,7 @@ final class WPEParitySceneDriver {
             }
             self.renderer = renderer
             recordResources(renderer, .live)
+            executor.gpuPassProfiler?.noteScene(renderer.videoWorkshopID)
             cadenceSubmissions?.rendererRevision += 1
             lastTimestamp = nil
         } catch {
@@ -690,7 +692,8 @@ final class WPEParitySceneDriver {
                 let renderer = try await WPEParityFrameRenderer(
                     plan: plan, device: device, queue: executor.commandQueue, shaders: planSource.shaders,
                     workshopID: planSource.workshopID, continuing: previous,
-                    userPropertiesJSON: scriptUserProperties, textureCompression: planSource.textureCompression
+                    userPropertiesJSON: scriptUserProperties, textureCompression: planSource.textureCompression,
+                    passProfiler: executor.gpuPassProfiler
                 )
                 recordResources(renderer, .candidate)
                 guard generation == loadGeneration, revision == planRevision, self.renderer === previous else { return false }
@@ -1326,6 +1329,7 @@ final class WPEParitySceneDriver {
         renderer?.cancelVideoAdmission()
         if let renderer {
             recordResources(renderer, .retiring)
+            executor.gpuPassProfiler?.noteScene(nil)
         }
         renderer = nil
         planSource = nil

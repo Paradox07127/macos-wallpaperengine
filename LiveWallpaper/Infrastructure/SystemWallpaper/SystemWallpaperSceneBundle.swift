@@ -2,13 +2,11 @@
 import Foundation
 import LiveWallpaperCore
 import LiveWallpaperProWPE
-import Metal
 
 enum SystemWallpaperSceneBundle {
     static func freezeParity(source: SystemWallpaperSceneSource) throws -> SystemWallpaperSceneSource {
-        guard let device = MTLCreateSystemDefaultDevice() else { throw CocoaError(.featureUnsupported) }
         let compiler = try WPEParityShaderToolchain.makeCompiler().get()
-        let settings = try WPEParityProductSettings.make(descriptor: source.descriptor, device: device)
+        let settings = try WPEParityProductSettings.make(descriptor: source.descriptor)
         var frozen = source
         frozen.parityConfiguration = .init(
             settings: settings, textureCompression: WPEParityResourceSaverFlags.resolve().textureCompression,

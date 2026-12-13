@@ -38,7 +38,7 @@ extension WPEParitySceneDriverTests {
         let descriptor = SceneDescriptor(workshopID: "child-only-mip", cacheRelativePath: "wpe-cache/child-only-mip",
                                          entryFile: "scene.json", capabilityTier: .degraded,
                                          presetID: "child-only-mip", presetSnapshot: [:])
-        let settings = try WPEParityProductSettings.make(descriptor: descriptor, device: device,
+        let settings = try WPEParityProductSettings.make(descriptor: descriptor,
                                                          defaults: suite.defaults, bloomEnabled: false)
         XCTAssertTrue(settings.mipMappedFrameBufferEnabled)
         let driver = try WPEParitySceneDriver(device: device)

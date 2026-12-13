@@ -343,7 +343,7 @@ final class AmbientWallpaperSessionBuilder {
         let settings: WPEParityProgramSettings
         do {
             settings = try WPEParityProductSettings.make(
-                descriptor: descriptor, device: device,
+                descriptor: descriptor,
                 bloomEnabled: (UserDefaults.appScoped().object(forKey: "WPEMetalSceneBloomEnabled") as? Bool) ?? true,
                 displayHDR: WPEDisplayHDROutput.isHDROutput(drawablePixelFormat: surface.mtkView.colorPixelFormat),
                 maximumPotentialEDR: window.screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1

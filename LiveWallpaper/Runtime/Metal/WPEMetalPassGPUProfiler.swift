@@ -10,8 +10,7 @@ import os
 /// render passes by GPU cost (CSV in Caches/WPEPassGPUProfile/) to pick pass-merge
 /// candidates. Apple GPUs only expose stage-boundary sampling and TBDR overlaps
 /// vertex/fragment stages across passes — durations rank cost but must NOT be summed into a frame time (see the CSV header note).
-/// `@unchecked Sendable`: every `var`, including each `Session`'s, is read and written only under `lock`.
-final class WPEMetalPassGPUProfiler: @unchecked Sendable {
+final class WPEMetalPassGPUProfiler: @unchecked Sendable { // `init`/`selfTest` touch state before `makeIfEnabled` publishes the instance; after that every `var`, each `Session`'s included, only under `lock`
     private struct Stat {
         var count = 0
         var totalSeconds = 0.0
@@ -19,9 +18,15 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable {
     }
 
     private final class Session {
+        /// The `sceneGeneration` the buffer was encoded under.
+        let sceneGeneration: Int
         var buffers: [MTLCounterSampleBuffer] = []
         var entries: [(label: String, buffer: Int, index: Int)] = []
         var cursor = 0
+
+        init(sceneGeneration: Int) {
+            self.sceneGeneration = sceneGeneration
+        }
     }
 
     private let device: MTLDevice
@@ -33,6 +38,8 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable {
     private var cbCount = 0
     private var sessionsSinceReport = 0
     private var currentSceneID: String?
+    /// Bumped on every scene change, so a reload of the same scene still drops the previous load's completions.
+    private var sceneGeneration = 0
     /// Preferred sample-buffer capacity; lowered on first allocation failure so
     /// devices with a small per-buffer cap chain several small buffers instead.
     private var bufferCapacity = 256
@@ -85,6 +92,15 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable {
         }
     }
 
+    /// Measured samples per pass label since the last scene change.
+    var recordedPassCounts: [String: Int] {
+        lock.withLock { stats.mapValues(\.count) }
+    }
+
+    var pendingSessionCount: Int {
+        lock.withLock { sessions.count }
+    }
+
     func noteScene(_ sceneID: String?) {
         lock.lock()
         defer { lock.unlock() }
@@ -97,6 +113,7 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable {
         cbCount = 0
         sessionsSinceReport = 0
         currentSceneID = sceneID
+        sceneGeneration += 1
     }
 
     func attach(_ descriptor: MTLRenderPassDescriptor, to commandBuffer: MTLCommandBuffer, label: String) {
@@ -107,8 +124,9 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable {
         if let existing = sessions[key] {
             session = existing
         } else {
-            session = Session()
+            session = Session(sceneGeneration: sceneGeneration)
             sessions[key] = session
+            // Metal also runs this (status .notEnqueued) when an uncommitted buffer deallocates, before its address is reused.
             commandBuffer.addCompletedHandler { [weak self] completed in
                 self?.finish(key: ObjectIdentifier(completed), commandBuffer: completed)
             }
@@ -147,7 +165,7 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable {
     private func finish(key: ObjectIdentifier, commandBuffer: MTLCommandBuffer) {
         lock.lock()
         defer { lock.unlock() }
-        guard let session = sessions.removeValue(forKey: key) else { return }
+        guard let session = sessions.removeValue(forKey: key), session.sceneGeneration == sceneGeneration else { return }
         let resolved: [[MTLCounterResultTimestamp]] = session.buffers.map { buffer in
             guard let data = (try? buffer.resolveCounterRange(0 ..< buffer.sampleCount)) ?? nil else { return [] }
             return data.withUnsafeBytes { Array($0.bindMemory(to: MTLCounterResultTimestamp.self)) }
@@ -207,10 +225,14 @@ final class WPEMetalPassGPUProfiler: @unchecked Sendable {
                 + ",\(String(format: "%.3f", stat.totalSeconds))"
                 + ",\(String(format: "%.1f", stat.totalSeconds / attributedTotal * 100))\n"
         }
-        try? FileManager.default.createDirectory(at: reportDirectory, withIntermediateDirectories: true)
         let safeScene = scene.replacingOccurrences(of: "/", with: "_")
         let file = reportDirectory.appendingPathComponent("pass-profile-\(safeScene)-\(instance).csv")
-        try? csv.write(to: file, atomically: true, encoding: .utf8)
+        do {
+            try FileManager.default.createDirectory(at: reportDirectory, withIntermediateDirectories: true)
+            try csv.write(to: file, atomically: true, encoding: .utf8)
+        } catch {
+            Logger.warning("[WPE pass-gpu-profile] CSV not written to \(file.path): \(error)", category: .wpeRender)
+        }
         let top = rows.prefix(5)
             .map { "\($0.key)=\(String(format: "%.2f", $0.value.totalSeconds / Double(max($0.value.count, 1)) * 1000))ms" }
             .joined(separator: " ")

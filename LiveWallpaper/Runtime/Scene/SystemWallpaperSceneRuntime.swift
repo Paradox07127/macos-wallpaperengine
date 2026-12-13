@@ -149,7 +149,7 @@ enum SystemWallpaperSceneRuntime {
             #if SYSTEM_WALLPAPER_EXTENSION
             throw Unavailable(reason: "The scene capsule has no parity configuration")
             #else
-            settings = try WPEParityProductSettings.make(descriptor: descriptor, device: device)
+            settings = try WPEParityProductSettings.make(descriptor: descriptor)
             #endif
         }
         var inputs = WPEParitySceneInputs(

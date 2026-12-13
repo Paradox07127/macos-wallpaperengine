@@ -26,6 +26,8 @@ final class WPEParityGraphExecutor {
 
     /// Nil while disabled: labels are constructed once, only for opt-in diagnostics.
     private let traceLabels: TraceLabels?
+    /// Nil unless GPU pass profiling is on; `labels` holds each step's pass names.
+    private let passProfile: (profiler: WPEMetalPassGPUProfiler, labels: [String])?
 
     enum Submission {
         case committed(MTLCommandBuffer)
@@ -58,7 +60,8 @@ final class WPEParityGraphExecutor {
 
     init(graph: WPECompiledRenderGraph, device: MTLDevice, drawEncoder: WPEParityDrawEncoder,
          arena: WPEParityFrameArena, pixelFormats: [String: MTLPixelFormat],
-         resourceBindings: WPEParityResourceBindings = [:], tracePassLabels: Bool? = nil) throws {
+         resourceBindings: WPEParityResourceBindings = [:], tracePassLabels: Bool? = nil,
+         passProfiler: WPEMetalPassGPUProfiler? = nil) throws {
         func descriptor(_ resource: WPELogicalResource, _ storage: MTLStorageMode) throws -> MTLTextureDescriptor {
             guard let format = pixelFormats[resource.format] else {
                 throw WPEParityGraphExecutionError.unsupportedFormat(resource.format)
@@ -128,6 +131,22 @@ final class WPEParityGraphExecutor {
         }
 
         traceLabels = (tracePassLabels ?? WPEMetalPresenter.tracePassLabels) ? Self.makeTraceLabels(graph) : nil
+        passProfile = passProfiler.map { profiler in
+            let labels = graph.steps.enumerated().map { index, step in
+                var seen = Set<String>()
+                let passes = step.operations.map { graph.operations[$0].pass.rawValue }.filter { seen.insert($0).inserted }
+                let name = switch passes.count {
+                case 0: "step \(index)"
+                case 1: passes[0]
+                default: "\(passes[0]) +\(passes.count - 1) passes"
+                }
+                if case .resolve = step.kind {
+                    return "resolve \(name)"
+                }
+                return name
+            }
+            return (profiler, labels)
+        }
         self.graph = graph
         transientTextures = textures
         self.drawEncoder = drawEncoder
@@ -410,6 +429,9 @@ final class WPEParityGraphExecutor {
             }
         }
 
+        if let passProfile {
+            passProfile.profiler.attach(pass, to: commandBuffer, label: passProfile.labels[index])
+        }
         guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else {
             throw WPEParityGraphExecutionError.encoderUnavailable
         }

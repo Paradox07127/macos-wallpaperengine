@@ -198,7 +198,8 @@ extension WPEParityFrameRenderer {
         var candidateTargets = targets
         let made = try Self.makeGraphs(layout: layout, state: instance.state, device: device, encoder: drawEncoder,
                                        arena: arena, targets: &candidateTargets, resourceBindings: resourceBindings,
-                                       snapshotObjects: particleSnapshotObjects, aliasing: Self.aliasesRenderTargets(plan))
+                                       snapshotObjects: particleSnapshotObjects, aliasing: Self.aliasesRenderTargets(plan),
+                                       passProfiler: passProfiler)
         graphCompilations += 1
         let added = candidateTargets.filter { id, texture in
             targets[id].map { ObjectIdentifier($0) != ObjectIdentifier(texture) } ?? true
@@ -539,7 +540,7 @@ extension WPEParityFrameRenderer {
                            encoder: WPEParityDrawEncoder, arena: WPEParityFrameArena,
                            targets: inout [WPEResourceID: MTLTexture],
                            resourceBindings: WPEParityResourceBindings = [:], snapshotObjects: Set<String>,
-                           aliasing: Bool = false) throws -> Graphs {
+                           aliasing: Bool = false, passProfiler: WPEMetalPassGPUProfiler? = nil) throws -> Graphs {
         var particleDraws: [WPEParityParticleDrawKey: Int] = [:]
         var snapshotSkips: [String: WPEParityFrameSkip] = [:]
         for (index, description) in layout.frames[0].draws {
@@ -567,7 +568,7 @@ extension WPEParityFrameRenderer {
             try graphs.map { graph in
                 try WPEParityGraphExecutor(graph: graph, device: device, drawEncoder: encoder, arena: arena,
                                            pixelFormats: WPEParityFrameDrawPlanner.pixelFormats,
-                                           resourceBindings: resourceBindings)
+                                           resourceBindings: resourceBindings, passProfiler: passProfiler)
             }
         }
         let aliased: [WPEParityGraphExecutor]? = if aliasing {
@@ -579,6 +580,7 @@ extension WPEParityFrameRenderer {
         for (frame, executor) in zip(layout.frames, built) {
             // Script functions can use persistent FBOs without any graph draw/read lifetime. They must be
             // allocated before module-global/init execution, while ordinary graph transients remain unchanged.
+            // `.output` is the backbuffer: a scene whose graph never draws or clears it still needs one to present.
             let graph = executor.graph
             let prepared = Set(graph.lifetimes.keys)
                 .union(frame.resources.filter { [.persistent, .output].contains($0.lifetime) }.map(\.id))
