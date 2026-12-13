@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperCore
+import SwiftUI
 import Testing
 
 @MainActor
@@ -226,5 +227,66 @@ struct LibrarySelectionTests {
         #expect(after.playlistAutoAdvance == before.playlistAutoAdvance)
         #expect(after.libraryShuffleExcludedIDs == before.libraryShuffleExcludedIDs)
         #expect(after.scheduleSlots == before.scheduleSlots)
+    }
+
+    @Test("Adding several wallpapers to a display's playlist posts one toast whose Undo puts the queue back", .timeLimit(.minutes(1)))
+    func playlistAppendUndoes() async throws {
+        let manager = UndoTestManager()
+        let screen = manager.left
+        let bookmarks = BookmarkStore(persistence: MemoryBookmarks())
+        let stack = EditDeskUndoStack(
+            manager: manager,
+            router: ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true, confirmationTimeout: .seconds(5)),
+            bookmarks: bookmarks
+        )
+        let toasts = EditDeskToastCenter()
+        manager.editAutomation(on: screen) { $0.wallpaperQueue = [WallpaperQueueEntry(title: "One", content: Self.page("1"))] }
+        let before = try #require(manager.configuration(on: screen)).effectiveWallpaperQueue.map(\.id)
+        let second = try #require(bookmarks.add(label: "Second", content: Self.page("2")))
+        let third = try #require(bookmarks.add(label: "Third", content: Self.page("3")))
+
+        HomePage.addToPlaylist([item(second), item(third)], on: screen, manager: manager, undo: stack, toasts: toasts)
+        #expect(manager.configuration(on: screen)?.effectiveWallpaperQueue.map(\.title) == ["One", "Second", "Third"])
+        let toast = try #require(toasts.toasts.last, "adding to the playlist posted no toast")
+        #expect(toast.undoStepID != nil)
+        #expect(toast.undoStepID == stack.undoSteps.last?.id)
+
+        _ = try #require(await stack.undo(), "the addition left nothing to undo")
+        #expect(manager.configuration(on: screen)?.effectiveWallpaperQueue.map(\.id) == before)
+    }
+
+    @Test("A destructive row in a library or scheme menu is drawn red; other rows keep the system color")
+    func destructiveMenuRowsAreRed() async throws {
+        let sections = [
+            [StageMenuItem(title: "Keep", isEnabled: true) {}],
+            [StageMenuItem(title: "Delete", isEnabled: true, isDestructive: true) {}],
+        ]
+        let host = NSHostingView(rootView: Color.gray.frame(width: 80, height: 80).contextMenu {
+            WallpaperMenuRows(sections: sections)
+        })
+        host.frame = CGRect(x: 0, y: 0, width: 80, height: 80)
+        let window = ParkedTestWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.parkOffScreen()
+        host.layoutSubtreeIfNeeded()
+        defer {
+            window.orderOut(nil)
+            window.contentView = nil
+            window.close()
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        let event = try #require(NSEvent.mouseEvent(
+            with: .rightMouseDown, location: NSPoint(x: 40, y: 40), modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            eventNumber: 0, clickCount: 1, pressure: 1
+        ))
+        let rows = try #require(host.menu(for: event)).items.filter { !$0.isSeparatorItem }
+
+        #expect(rows.map(\.title) == ["Keep", "Delete"])
+        #expect(rows.first?.attributedTitle == nil)
+        let color = rows.last?.attributedTitle?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+        let red = try #require(color?.usingColorSpace(.sRGB), "the destructive row kept the system text color")
+        #expect(red.redComponent > 2 * red.greenComponent)
     }
 }

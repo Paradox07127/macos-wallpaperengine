@@ -367,7 +367,13 @@ private struct WallpaperMenuSections: View {
             }
             ForEach(Array(section.enumerated()), id: \.offset) { _, item in
                 if item.submenu.isEmpty {
-                    Button(item.title, role: item.isDestructive ? .destructive : nil, action: item.action)
+                    Button(role: item.isDestructive ? .destructive : nil, action: item.action) {
+                        if item.isDestructive {
+                            Text(verbatim: item.title).foregroundStyle(DesignTokens.Colors.Status.danger)
+                        } else {
+                            Text(verbatim: item.title)
+                        }
+                    }
                 } else {
                     Menu(item.title) {
                         WallpaperMenuSections(sections: item.submenu)

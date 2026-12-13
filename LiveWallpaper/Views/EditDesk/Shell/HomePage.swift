@@ -1346,7 +1346,7 @@ struct HomePage: View {
                 title: String(localized: "Add to Playlist", bundle: .appLanguage), isEnabled: true,
                 submenu: [screens.map { screen in
                     StageMenuItem(title: screen.name, isEnabled: screenManager.getConfiguration(for: screen) != nil) {
-                        screenManager.appendToWallpaperQueue(items.compactMap { WallpaperQueueEntry.libraryItem($0) }, for: screen)
+                        Self.addToPlaylist(items, on: screen, manager: screenManager, undo: undo, toasts: toasts)
                     }
                 }]
             ) {})
@@ -1355,6 +1355,24 @@ struct HomePage: View {
         return [organize, [StageMenuItem(
             title: String(localized: "Delete", bundle: .appLanguage), isEnabled: !deletion.isEmpty, isDestructive: true
         ) { pendingBatchDeletion = deletion }]]
+    }
+
+    static func addToPlaylist(
+        _ items: [LibraryItem], on screen: Screen, manager: any UndoRestoring, undo: EditDeskUndoStack?, toasts: EditDeskToastCenter
+    ) {
+        guard let before = manager.getConfiguration(for: screen),
+              manager.appendToWallpaperQueue(items.compactMap { WallpaperQueueEntry.libraryItem($0) }, for: screen),
+              let after = manager.getConfiguration(for: screen) else { return }
+        let count = after.effectiveWallpaperQueue.count - before.effectiveWallpaperQueue.count
+        guard count > 0 else { return }
+        undo?.recordAutomationEdit(restoring: before, on: screen)
+        toasts.post(
+            String(
+                localized: "Added \(count) wallpapers to the playlist on \(screen.name)", bundle: .appLanguage,
+                comment: "Toast after wallpapers selected in the library were added to a display's playlist; it offers Undo. Placeholders are the number added and a display name."
+            ),
+            style: .success, undoStepID: undo?.undoSteps.last?.id
+        )
     }
 
     private func performBatchDeletion(_ plan: LibraryDeletionPlan) {
