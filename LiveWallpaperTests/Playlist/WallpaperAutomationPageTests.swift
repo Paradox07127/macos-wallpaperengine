@@ -46,4 +46,15 @@ struct WallpaperAutomationPageTests {
         let count = WallpaperAutomationSheet.sidelinedCount(excludedIDs: [item.id], failedIDs: [item.id], in: [item])
         #expect(count == 1)
     }
+
+    @Test("Leaving without editing a stored schedule that has an empty slot closes without asking")
+    func untouchedUnsavableScheduleClosesDirectly() {
+        #expect(!WallpaperAutomationSheet.asksBeforeClosing(canSave: false, hasUnwrittenEdits: false))
+    }
+
+    @Test("Leaving after an edit that cannot be saved asks first")
+    func unsavableEditAsksFirst() {
+        #expect(WallpaperAutomationSheet.asksBeforeClosing(canSave: false, hasUnwrittenEdits: true))
+        #expect(!WallpaperAutomationSheet.asksBeforeClosing(canSave: true, hasUnwrittenEdits: true))
+    }
 }

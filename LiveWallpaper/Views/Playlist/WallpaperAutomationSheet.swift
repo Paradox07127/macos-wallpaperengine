@@ -488,6 +488,7 @@ struct WallpaperAutomationSheet: View {
                                     .help(Text("Revert"))
                                     .accessibilityLabel(Text("Revert"))
                                     .disabled(!canRevert)
+                                    .atlasRole("AutomationRevert")
                             }
                             .pageGuideTarget(.automationRevert)
                             GlassToolbarGroup {
@@ -594,11 +595,15 @@ struct WallpaperAutomationSheet: View {
         } else if guide.context != nil {
             // Back and the breadcrumb stay live while the guide is open; they belong to the guide then.
             guide.close()
-        } else if !canSave {
+        } else if Self.asksBeforeClosing(canSave: canSave, hasUnwrittenEdits: draft != committedDraft) {
             confirmingDiscard = true
         } else {
             presentation.close()
         }
+    }
+
+    static func asksBeforeClosing(canSave: Bool, hasUnwrittenEdits: Bool) -> Bool {
+        !canSave && hasUnwrittenEdits
     }
 
     private func revert() {
@@ -948,6 +953,7 @@ struct WallpaperAutomationSheet: View {
         .padding(.horizontal, DesignTokens.Spacing.cardInset)
         .padding(.vertical, 6)
         .adaptiveGlassOverMedia(.capsule, scrim: 0.6)
+        .atlasRole("AutomationPlaybackBar")
         .environment(\.colorScheme, .dark)
         .frame(maxWidth: .infinity)
         .padding(.bottom, DesignTokens.Spacing.lg)

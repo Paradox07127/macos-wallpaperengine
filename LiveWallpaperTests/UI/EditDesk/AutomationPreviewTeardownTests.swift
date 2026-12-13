@@ -387,10 +387,14 @@ struct AutomationPreviewTeardownTests {
         try await withPage(displayID: 0xA171_000C, configure: unsavable) { page in
             let language = AppLanguagePreference.current(in: .appScoped()).localizationBundle()
             try await page.settle(for: .seconds(1))
+            try await page.press("List")
+            try await page.settle(for: .milliseconds(300))
+            try await page.press("Schedule")
+            try await page.settle(for: .milliseconds(300))
             try await page.press(String(localized: "Back to \(page.screen.name)", bundle: language))
             try await page.settle(for: .milliseconds(300))
 
-            #expect(page.mount.closes == 0, "Back closed the page and dropped slots that were never saved")
+            #expect(page.mount.closes == 0, "Back closed the page and dropped an edit that was never saved")
         }
     }
 }

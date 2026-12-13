@@ -205,6 +205,7 @@ struct PlaylistCrate: View {
         }
         .help(Text("Add Wallpaper"))
         .accessibilityLabel(Text("Add Wallpaper"))
+        .atlasRole("AutomationAddCard")
         .crateTransform(slot, fit: fit)
     }
 

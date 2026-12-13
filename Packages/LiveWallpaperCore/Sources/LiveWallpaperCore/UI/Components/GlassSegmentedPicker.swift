@@ -84,6 +84,7 @@ public struct GlassSegmentedPicker<Value: Hashable, SegmentLabel: View>: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .modifier(SegmentName(name: segmentName?(value)))
+        .atlasRole("GlassSegment", label: String(describing: value))
     }
 
     /// One capsule handed across the segments slides rather than cross-fading. Position stays with
