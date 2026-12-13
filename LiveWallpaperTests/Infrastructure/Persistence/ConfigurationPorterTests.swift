@@ -238,6 +238,34 @@ struct ConfigurationPorterTests {
         #expect(SchemeStore.shared.schemes.count == 2, "The observable store must see the import")
     }
 
+    @Test("The import summary leaves out every section an unreadable archive refused to save")
+    func applySummaryLeavesOutRefusedSections() async throws {
+        let scratch = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.ImportRefused")
+        defer { scratch.discard() }
+        let root = try makeTempDirectory()
+        let directory = ConfigurationDirectory(root: root)
+        let files: [ConfigurationDirectory.File] = [.screenConfigurations, .globalSettings, .wallpaperBookmarks, .screenSchemes]
+        for file in files {
+            try Data("{ not json".utf8).write(to: directory.url(for: file))
+            try Data("{ not json either".utf8).write(to: directory.url(for: file).appendingPathExtension("bak"))
+        }
+        let manager = SettingsManager(directory: directory, defaults: scratch.defaults)
+        let bundle = ConfigurationBundle(
+            screenConfigurations: [ScreenConfiguration(screenID: 92, wallpaper: .video(bookmarkData: Data([0x92])))],
+            globalSettings: GlobalSettings(),
+            wallpaperBookmarks: [WallpaperBookmark(label: "Refused", content: .video(bookmarkData: Data([0x93])))],
+            screenSchemes: [sampleScheme(name: "Refused")]
+        )
+
+        let summary = ConfigurationPorter.apply(bundle, manager: manager)
+
+        #expect(summary.displayCount == nil, "the summary reports displays the unreadable archive refused")
+        #expect(!summary.didRestoreGlobalSettings, "the summary reports settings the unreadable archive refused")
+        #expect(summary.bookmarkCount == nil, "the summary reports bookmarks the unreadable archive refused")
+        #expect(summary.schemeCount == nil, "the summary reports schemes the unreadable archive refused")
+        await TestScratch.discard(root, flushing: manager)
+    }
+
     @Test("An import keeps this machine's paused displays")
     func importKeepsLocalPausedDisplays() {
         let manager = SettingsManager.shared
@@ -305,7 +333,7 @@ struct ConfigurationPorterBookmarkMergeTests {
     @Test("apply counts library marks only after merging them, and not when the unreadable archive refused them")
     func applySummaryLeavesOutRefusedLibraryMarks() throws {
         let source = try RepositoryRoot.source("LiveWallpaper/Infrastructure/Persistence/ConfigurationPorter+SettingsBridge.swift")
-        let start = try #require(source.range(of: "static func apply(_ bundle: ConfigurationBundle, runsScenes: Bool = ConfigurationPorter.runsScenes) -> ApplySummary {"))
+        let start = try #require(source.range(of: "manager: SettingsManager = .shared, runsScenes: Bool = ConfigurationPorter.runsScenes\n    ) -> ApplySummary {"))
         let end = try #require(source.range(of: "static func mergingWallpaperBookmarks(", range: start.upperBound ..< source.endIndex))
         let body = source[start.upperBound ..< end.lowerBound]
         let merge = try #require(body.range(of: "bundle.mergeLibraryBookmarks(into: .shared"))

@@ -114,9 +114,10 @@ private final class InMemorySchemePersistence: SchemePersisting {
         stored
     }
 
-    func save(_ schemes: [ScreenScheme]) {
+    func save(_ schemes: [ScreenScheme]) -> Bool {
         stored = schemes
         saveCount += 1
+        return true
     }
 }
 
@@ -150,6 +151,36 @@ struct SchemeStoreTests {
             "the scheme still archives the stale grant after the video was refreshed"
         )
         #expect(store.schemes.first { $0.id == other.id }?.configuration == other.configuration)
+    }
+
+    @Test("A change the archive refuses to save leaves the store showing what is saved")
+    func refusedSaveRollsBack() {
+        let saved = ScreenScheme(name: "Saved", configuration: ScreenConfiguration(screenID: 1, videoBookmarkData: Data([0x01])), overlay: .default)
+        let store = SchemeStore(persistence: RefusingSchemePersistence(stored: [saved]))
+
+        store.add(name: "Unsaved", configuration: ScreenConfiguration(screenID: 1, videoBookmarkData: Data([0x02])), overlay: .default)
+        #expect(store.schemes.map(\.name) == ["Saved"], "the store shows an added scheme that was never saved")
+        store.rename(saved.id, to: "Renamed")
+        #expect(store.schemes.map(\.name) == ["Saved"], "the store shows a rename that was never saved")
+        store.remove(saved.id)
+        #expect(store.schemes.map(\.id) == [saved.id], "the store hides a scheme whose removal was never saved")
+    }
+}
+
+@MainActor
+private final class RefusingSchemePersistence: SchemePersisting {
+    let stored: [ScreenScheme]
+
+    init(stored: [ScreenScheme]) {
+        self.stored = stored
+    }
+
+    func load() -> [ScreenScheme] {
+        stored
+    }
+
+    func save(_: [ScreenScheme]) -> Bool {
+        false
     }
 }
 

@@ -145,6 +145,7 @@ final class SettingsManager {
         )
 
         migrateLegacyWeatherOverlaysIfNeeded()
+        migrateRetiredAppWindowPauseIfNeeded()
     }
 
     // MARK: - Screen Configurations
@@ -759,6 +760,15 @@ final class SettingsManager {
         defaults.removeObject(forKey: "monitor.source.claude.bookmark")      // SourceAuthorization
         defaults.removeObject(forKey: "monitor.source.codex.bookmark")       // SourceAuthorization
         defaults.removeObject(forKey: "SUSendProfileInfo") // Sparkle's hardware-profile opt-in; absent = off
+        for retiredKey in [
+            "screenConfigurations", "globalSettings", "WallpaperBookmarks.v1", "ScreenSchemes.v1",
+            "Settings.MigrationVersion", "Settings.BlobSchemaVersion", "loomscreen.workshop.doctor.binaryPath",
+            "WPELibrary.RootBookmark.v1", "loomscreen.sidebar.displayOrder.v1", "loomscreen.savedLibrary.selectedTab.v1",
+            "loomscreen.library.bookmarks.migrated.v1", "loomscreen.wallpapers.parityRenderer.v1",
+            "loomscreen.wallpapers.parityRendererMode.v1",
+        ] {
+            defaults.removeObject(forKey: retiredKey)
+        }
 
         defaults.removeObject(forKey: WorkshopBookmarkStore.preferencesKey)
         defaults.removeObject(forKey: LibraryBookmarkStore.preferencesKey)
@@ -788,6 +798,15 @@ final class SettingsManager {
         settings.weatherOverlays = migrated
         saveGlobalSettings(settings)
         Logger.info("Copied legacy weather layers out of display configurations", category: .settings)
+    }
+
+    func migrateRetiredAppWindowPauseIfNeeded() {
+        var settings = loadGlobalSettings()
+        guard settings.migrationVersion < GlobalSettings.currentMigrationVersion else { return }
+        settings.pauseOnAppWindow = false
+        settings.migrationVersion = GlobalSettings.currentMigrationVersion
+        saveGlobalSettings(settings)
+        Logger.info("Turned off the app-window pause the settings page no longer offers", category: .settings)
     }
 
     // MARK: - User Preferences

@@ -4,7 +4,7 @@ import Observation
 @MainActor
 public protocol SchemePersisting {
     func load() -> [ScreenScheme]
-    func save(_ schemes: [ScreenScheme])
+    func save(_ schemes: [ScreenScheme]) -> Bool
 }
 
 @MainActor
@@ -183,7 +183,9 @@ public final class SchemeStore {
     }
 
     private func persist() {
-        persistence.save(schemes)
+        if !persistence.save(schemes) {
+            schemes = persistence.load()
+        }
     }
 }
 

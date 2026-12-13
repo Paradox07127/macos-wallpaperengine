@@ -333,7 +333,7 @@ private final class UndoTestBookmarks: BookmarkPersisting {
         []
     }
 
-    func save(_: [WallpaperBookmark]) {}
+    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 /// No display number, so the fingerprint comes from the name and the ID from the frame.

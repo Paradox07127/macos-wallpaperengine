@@ -237,7 +237,7 @@ private final class RemoveWindowBookmarks: BookmarkPersisting {
         []
     }
 
-    func save(_: [WallpaperBookmark]) {}
+    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 @MainActor

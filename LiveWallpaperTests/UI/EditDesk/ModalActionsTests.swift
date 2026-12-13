@@ -42,7 +42,7 @@ struct ModalActionsTests {
             []
         }
 
-        func save(_: [WallpaperBookmark]) {}
+        func save(_: [WallpaperBookmark]) -> Bool { true }
     }
 
     private func item(_ bookmark: WallpaperBookmark) -> LiveWallpaper.LibraryItem {

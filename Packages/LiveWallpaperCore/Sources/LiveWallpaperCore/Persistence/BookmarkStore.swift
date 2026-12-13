@@ -4,7 +4,7 @@ import Observation
 @MainActor
 public protocol BookmarkPersisting {
     func load() -> [WallpaperBookmark]
-    func save(_ bookmarks: [WallpaperBookmark])
+    func save(_ bookmarks: [WallpaperBookmark]) -> Bool
 }
 
 @MainActor
@@ -194,7 +194,9 @@ public final class BookmarkStore {
     }
 
     private func persist() {
-        persistence.save(bookmarks)
+        if !persistence.save(bookmarks) {
+            bookmarks = persistence.load()
+        }
     }
 
     private static func matchesWPEBookmark(_ bookmark: WallpaperBookmark, workshopID: String) -> Bool {

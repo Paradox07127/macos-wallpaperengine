@@ -11,7 +11,7 @@ struct SettingsManagerBookmarkPersistence: BookmarkPersisting {
         manager.loadWallpaperBookmarks()
     }
 
-    func save(_ bookmarks: [WallpaperBookmark]) {
+    func save(_ bookmarks: [WallpaperBookmark]) -> Bool {
         manager.saveWallpaperBookmarks(bookmarks)
     }
 }
@@ -28,7 +28,7 @@ struct SettingsManagerSchemePersistence: SchemePersisting {
         manager.loadScreenSchemes()
     }
 
-    func save(_ schemes: [ScreenScheme]) {
+    func save(_ schemes: [ScreenScheme]) -> Bool {
         manager.saveScreenSchemes(schemes)
     }
 }

@@ -11,9 +11,27 @@ private final class RecordingBookmarkPersistence: BookmarkPersisting {
         stored
     }
 
-    func save(_ bookmarks: [WallpaperBookmark]) {
+    func save(_ bookmarks: [WallpaperBookmark]) -> Bool {
         stored = bookmarks
         saveCount += 1
+        return true
+    }
+}
+
+@MainActor
+private final class RefusingBookmarkPersistence: BookmarkPersisting {
+    let stored: [WallpaperBookmark]
+
+    init(stored: [WallpaperBookmark]) {
+        self.stored = stored
+    }
+
+    func load() -> [WallpaperBookmark] {
+        stored
+    }
+
+    func save(_: [WallpaperBookmark]) -> Bool {
+        false
     }
 }
 
@@ -56,5 +74,18 @@ struct BookmarkStoreInsertTests {
         store.insert(returning, at: 0)
         #expect(store.bookmarks.map(\.id) == [kept.id, returning.id])
         #expect(persistence.saveCount == saves)
+    }
+
+    @Test("A change the archive refuses to save leaves the store showing what is saved")
+    func refusedSaveRollsBack() {
+        let saved = WallpaperBookmark(label: "Saved", content: .video(bookmarkData: Data([1])))
+        let store = BookmarkStore(persistence: RefusingBookmarkPersistence(stored: [saved]))
+
+        store.add(label: "Unsaved", content: .video(bookmarkData: Data([2])))
+        #expect(store.bookmarks == [saved], "the store shows an added entry that was never saved")
+        store.rename(saved.id, to: "Renamed")
+        #expect(store.bookmarks == [saved], "the store shows a rename that was never saved")
+        store.remove(saved.id)
+        #expect(store.bookmarks == [saved], "the store hides an entry whose removal was never saved")
     }
 }

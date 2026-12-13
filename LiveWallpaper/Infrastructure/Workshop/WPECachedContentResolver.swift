@@ -96,9 +96,20 @@ struct WPECachedContentResolver {
             let resolver = WPECachedContentResolver()
             guard !Task.isCancelled else { return nil }
             guard let found else { return resolver.cacheContent(for: origin) }
-            let didStart = found.folderURL.startAccessingSecurityScopedResource()
-            defer { if didStart { found.folderURL.stopAccessingSecurityScopedResource() } }
-            guard let bookmark = resolver.createdBookmark(found.kind, of: found.url, origin: origin, entryFile: entryFile) else { return nil }
+            let key = CreatedBookmarkKey(sourceFolderBookmark: origin.sourceFolderBookmark, entryFile: entryFile, kind: found.kind)
+            let bookmark: Data
+            if let cached = createdBookmarks[key] {
+                bookmark = cached
+            } else {
+                let creation = Task.detached(priority: .utility) { () -> Data? in
+                    let didStart = found.folderURL.startAccessingSecurityScopedResource()
+                    defer { if didStart { found.folderURL.stopAccessingSecurityScopedResource() } }
+                    return ResourceUtilities.createBookmark(for: found.url)
+                }
+                guard let created = await creation.value else { return nil }
+                createdBookmarks.insert(created, for: key)
+                bookmark = created
+            }
             return found.kind == .videoEntry
                 ? .video(bookmarkData: bookmark)
                 : .video(bookmarkData: bookmark, packageEntryName: entryFile)

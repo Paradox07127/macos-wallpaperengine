@@ -187,7 +187,8 @@ private final class MovementBookmarks: BookmarkPersisting {
         entries
     }
 
-    func save(_ bookmarks: [WallpaperBookmark]) {
+    func save(_ bookmarks: [WallpaperBookmark]) -> Bool {
         entries = bookmarks
+        return true
     }
 }

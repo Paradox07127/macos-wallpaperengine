@@ -81,7 +81,7 @@ private final class RemoveAllBookmarks: BookmarkPersisting {
         []
     }
 
-    func save(_: [WallpaperBookmark]) {}
+    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 /// The editor's store over `UndoTestManager`, so the session's writes and the undo stack's restores meet in one place.

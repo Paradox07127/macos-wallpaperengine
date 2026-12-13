@@ -11,9 +11,10 @@ private final class MemorySchemePersistence: SchemePersisting {
         stored
     }
 
-    func save(_ schemes: [ScreenScheme]) {
+    func save(_ schemes: [ScreenScheme]) -> Bool {
         stored = schemes
         saveCount += 1
+        return true
     }
 }
 

@@ -18,8 +18,9 @@ struct WorkshopBookmarkTests {
             saved
         }
 
-        func save(_ bookmarks: [WallpaperBookmark]) {
+        func save(_ bookmarks: [WallpaperBookmark]) -> Bool {
             saved = bookmarks
+            return true
         }
     }
 

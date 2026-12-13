@@ -459,7 +459,7 @@ private final class MemoryBookmarks: BookmarkPersisting {
         []
     }
 
-    func save(_: [WallpaperBookmark]) {}
+    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 /// Returns the project in `folder` as SteamCMD's download, or fails without one; `parks` holds it until `release()`.

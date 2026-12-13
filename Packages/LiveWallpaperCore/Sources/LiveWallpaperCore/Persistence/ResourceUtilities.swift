@@ -43,7 +43,7 @@ public final class ResourceUtilities {
 
     // MARK: - Security-Scoped Bookmarks
 
-    public static let bookmarkCreationOptions: URL.BookmarkCreationOptions = [
+    public nonisolated static let bookmarkCreationOptions: URL.BookmarkCreationOptions = [
         .withSecurityScope,
         .securityScopeAllowOnlyReadAccess
     ]
@@ -56,7 +56,7 @@ public final class ResourceUtilities {
     ]
     public static let supportedHTMLContentTypes: [UTType] = [.html]
 
-    public static func createBookmark(for url: URL) -> Data? {
+    public nonisolated static func createBookmark(for url: URL) -> Data? {
         let didStartScope = url.startAccessingSecurityScopedResource()
         defer {
             if didStartScope {
@@ -168,7 +168,7 @@ public final class ResourceUtilities {
         ).get()
     }
 
-    private static func tryBookmark(
+    private nonisolated static func tryBookmark(
         _ url: URL,
         options: URL.BookmarkCreationOptions,
         keys: Set<URLResourceKey>?

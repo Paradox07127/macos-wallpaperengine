@@ -77,6 +77,9 @@ public struct GlobalSettings: Codable, Sendable {
     public var workshopDefaultSort: String = "mostPopular"
     public var workshopDefaultTimeFrame: String = "oneWeek"
 
+    public var migrationVersion: Int = GlobalSettings.currentMigrationVersion
+    public static let currentMigrationVersion = 1
+
     public static let defaultVideoCacheBytes: Int = 150 * 1024 * 1024
     /// Settings slider ceiling (RAM / auto-policy guard).
     public static let maxVideoCacheBytes: Int = 1024 * 1024 * 1024
@@ -186,6 +189,7 @@ public struct GlobalSettings: Codable, Sendable {
         showsWorkshopPresetsInBrowse = (try? c.decodeIfPresent(Bool.self, forKey: .showsWorkshopPresetsInBrowse)) ?? false
         workshopDefaultSort = (try? c.decodeIfPresent(String.self, forKey: .workshopDefaultSort)) ?? "mostPopular"
         workshopDefaultTimeFrame = (try? c.decodeIfPresent(String.self, forKey: .workshopDefaultTimeFrame)) ?? "oneWeek"
+        migrationVersion = (try? c.decodeIfPresent(Int.self, forKey: .migrationVersion)) ?? 0
     }
 
     /// Skip malformed elements; absent/non-array → empty.

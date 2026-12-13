@@ -368,7 +368,7 @@ private final class ApplyBookmarkPersistence: BookmarkPersisting {
         []
     }
 
-    func save(_: [WallpaperBookmark]) {}
+    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 private final class ApplyTestNSScreen: NSScreen {

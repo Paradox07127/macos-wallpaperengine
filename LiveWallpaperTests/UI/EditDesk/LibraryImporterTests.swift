@@ -81,5 +81,5 @@ private final class LibraryImportBookmarkPersistence: BookmarkPersisting {
         []
     }
 
-    func save(_: [WallpaperBookmark]) {}
+    func save(_: [WallpaperBookmark]) -> Bool { true }
 }

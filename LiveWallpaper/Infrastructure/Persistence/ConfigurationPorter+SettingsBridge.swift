@@ -72,9 +72,9 @@ extension ConfigurationPorter {
     }
 
     @discardableResult
-    static func apply(_ bundle: ConfigurationBundle, runsScenes: Bool = ConfigurationPorter.runsScenes) -> ApplySummary {
-        let manager = SettingsManager.shared
-
+    static func apply(
+        _ bundle: ConfigurationBundle, manager: SettingsManager = .shared, runsScenes: Bool = ConfigurationPorter.runsScenes
+    ) -> ApplySummary {
         if let configurations = bundle.screenConfigurations {
             manager.replaceAllConfigurations(configurations)
         }
@@ -88,14 +88,16 @@ extension ConfigurationPorter {
             manager.reconcileScenePresetSnapshots()
         }
         manager.migrateLegacyWeatherOverlaysIfNeeded()
+        manager.migrateRetiredAppWindowPauseIfNeeded()
 
         var renamedLibraryBookmarks: [String: String] = [:]
+        var refusedBookmarks = false
         if let bookmarks = bundle.wallpaperBookmarks {
             let merged = mergingWallpaperBookmarks(
                 existing: manager.loadWallpaperBookmarks(),
                 imported: bookmarks
             )
-            manager.saveWallpaperBookmarks(merged.bookmarks)
+            refusedBookmarks = !manager.saveWallpaperBookmarks(merged.bookmarks)
             BookmarkStore.shared.reload()
             for (dropped, kept) in merged.keptIDs {
                 renamedLibraryBookmarks["bookmark:\(dropped)"] = "bookmark:\(kept)"
@@ -104,12 +106,13 @@ extension ConfigurationPorter {
 
         // Schemes are per-machine archives like bookmarks, so a backup that
         // ignored them would silently drop every saved scheme on restore.
+        var refusedSchemes = false
         if let schemes = bundle.screenSchemes {
             let merged = mergingScreenSchemes(
                 existing: manager.loadScreenSchemes(),
                 imported: schemes
             )
-            manager.saveScreenSchemes(merged)
+            refusedSchemes = !manager.saveScreenSchemes(merged)
             SchemeStore.shared.reload()
         }
 
@@ -131,10 +134,22 @@ extension ConfigurationPorter {
         if LibraryBookmarkStore.shared.isArchiveUnreadable {
             counted.libraryBookmarks = nil
         }
+        if manager.isArchiveUnreadable(.configurations) {
+            counted.screenConfigurations = nil
+        }
+        if manager.isArchiveUnreadable(.globalSettings) {
+            counted.globalSettings = nil
+        }
+        if refusedBookmarks {
+            counted.wallpaperBookmarks = nil
+        }
+        if refusedSchemes {
+            counted.screenSchemes = nil
+        }
         let summary = importSummary(for: counted, runsScenes: runsScenes)
 
         Logger.info(
-            "Configuration import applied (displays=\(summary.displayCount ?? 0), global=\(summary.didRestoreGlobalSettings), bookmarks=\(summary.bookmarkCount ?? 0), schemes=\(bundle.screenSchemes?.count ?? 0))",
+            "Configuration import applied (displays=\(summary.displayCount ?? 0), global=\(summary.didRestoreGlobalSettings), bookmarks=\(summary.bookmarkCount ?? 0), schemes=\(summary.schemeCount ?? 0))",
             category: .settings
         )
 

@@ -204,7 +204,7 @@ final class DeferredBookmarkPersistence: BookmarkPersisting {
         []
     }
 
-    func save(_: [WallpaperBookmark]) {}
+    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 private final class DeferredTestNSScreen: NSScreen {

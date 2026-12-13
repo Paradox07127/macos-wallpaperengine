@@ -11,9 +11,10 @@ private final class InMemoryBookmarkPersistence: BookmarkPersisting {
 
     func load() -> [WallpaperBookmark] { stored }
 
-    func save(_ bookmarks: [WallpaperBookmark]) {
+    func save(_ bookmarks: [WallpaperBookmark]) -> Bool {
         stored = bookmarks
         saveCount += 1
+        return true
     }
 }
 

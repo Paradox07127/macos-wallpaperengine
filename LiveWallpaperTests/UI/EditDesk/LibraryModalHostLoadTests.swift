@@ -12,7 +12,7 @@ private final class NoBookmarks: BookmarkPersisting {
         []
     }
 
-    func save(_: [WallpaperBookmark]) {}
+    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 @MainActor @Observable
