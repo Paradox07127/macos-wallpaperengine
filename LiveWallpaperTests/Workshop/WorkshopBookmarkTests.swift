@@ -10,20 +10,6 @@ import Testing
 @Suite("Workshop bookmarks")
 @MainActor
 struct WorkshopBookmarkTests {
-    @MainActor
-    private final class MemoryBookmarks: BookmarkPersisting {
-        var saved: [WallpaperBookmark] = []
-
-        func load() -> [WallpaperBookmark] {
-            saved
-        }
-
-        func save(_ bookmarks: [WallpaperBookmark]) -> Bool {
-            saved = bookmarks
-            return true
-        }
-    }
-
     private static func origin(_ workshopID: String) -> WPEOrigin {
         WPEOrigin(
             workshopID: workshopID, title: "Rain", originalType: .video,
@@ -53,7 +39,7 @@ struct WorkshopBookmarkTests {
 
     private static func stores(_ name: String) throws -> (BookmarkStore, WorkshopBookmarkStore, TestScratch.DefaultsSuite) {
         let suite = try TestScratch.defaultsSuite("workshop.bookmarks.\(name)")
-        return (BookmarkStore(persistence: MemoryBookmarks()), WorkshopBookmarkStore(defaults: suite.defaults), suite)
+        return (BookmarkStore(persistence: InMemoryBookmarkPersistence()), WorkshopBookmarkStore(defaults: suite.defaults), suite)
     }
 
     @Test("Unliking leaves the wallpaper library's saved entries for that item alone")

@@ -34,7 +34,7 @@ struct WorkshopSessionTests {
                 manager: manager,
                 router: ApplyRouter(
                     manager: manager,
-                    bookmarks: BookmarkStore(persistence: DeferredBookmarkPersistence()),
+                    bookmarks: BookmarkStore(persistence: InMemoryBookmarkPersistence()),
                     sceneCapable: true
                 )
             ),

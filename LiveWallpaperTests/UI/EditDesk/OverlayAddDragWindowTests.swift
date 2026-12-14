@@ -170,10 +170,9 @@ struct OverlayAddDragWindowTests {
     func sessionSwapEndsDrag() async throws {
         let fixture = try DragWindowFixture(size: Self.size)
         defer { fixture.close() }
-        let suite = "OverlayAddDragWindowTests.\(#function).other"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let other = OverlayEditorSession(defaults: defaults)
+        let suite = try TestScratch.defaultsSuite(prefix: "OverlayAddDragWindowTests.other")
+        defer { suite.discard() }
+        let other = OverlayEditorSession(defaults: suite.defaults)
         other.transition(to: fixture.otherStore.identity, store: fixture.otherStore, editing: true)
         // Detach and swap in one step, as `request` then a synchronous `onShow` would: both sessions now carry the same
         // generation, so only the session's identity tells the workspace anything changed.
@@ -244,13 +243,11 @@ private final class DragWindowFixture {
     @ObservationIgnored var closes = 0
     let layersVisible: Bool
     private let size: CGSize
-    private let suite: String
-    private let defaults: UserDefaults
+    private let suite: TestScratch.DefaultsSuite
 
     init(size: CGSize, widgets: [MonitorWidgetPlacement] = DragWindowStore.defaultWidgets, layersVisible: Bool = false,
          function: String = #function) throws {
-        suite = "OverlayAddDragWindowTests.\(function)"
-        defaults = try #require(UserDefaults(suiteName: suite))
+        suite = try TestScratch.defaultsSuite(prefix: "OverlayAddDragWindowTests", function: function)
         self.size = size
         self.layersVisible = layersVisible
         store = DragWindowStore(widgets: widgets)
@@ -260,7 +257,7 @@ private final class DragWindowFixture {
             playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: [screen]),
             featureCatalog: FeatureCatalog(capabilities: .lite), originReconciler: PreservingOriginReconciler()
         ))
-        let session = OverlayEditorSession(defaults: defaults)
+        let session = OverlayEditorSession(defaults: suite.defaults)
         session.transition(to: store.identity, store: store, editing: true)
         self.session = session
         window = ParkedTestWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
@@ -281,7 +278,7 @@ private final class DragWindowFixture {
         window.contentView = nil
         window.close()
         manager.tearDownForTermination()
-        defaults.removePersistentDomain(forName: suite)
+        suite.discard()
     }
 
     /// Polls for up to two seconds; a condition that stays false just waits it out.

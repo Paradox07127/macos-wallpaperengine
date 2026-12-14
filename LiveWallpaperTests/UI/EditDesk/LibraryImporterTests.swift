@@ -6,7 +6,7 @@ import Testing
 @Suite("Wallpaper library import", .serialized)
 @MainActor
 struct LibraryImporterTests {
-    private let bookmarks = BookmarkStore(persistence: LibraryImportBookmarkPersistence())
+    private let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
 
     @Test func addsFilesWithoutTouchingDisplays() throws {
         let folder = try fixtureFolder()
@@ -73,13 +73,4 @@ struct LibraryImporterTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
     }
-}
-
-@MainActor
-private final class LibraryImportBookmarkPersistence: BookmarkPersisting {
-    func load() -> [WallpaperBookmark] {
-        []
-    }
-
-    func save(_: [WallpaperBookmark]) -> Bool { true }
 }

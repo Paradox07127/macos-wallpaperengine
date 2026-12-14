@@ -66,10 +66,9 @@ struct SavedLibraryModelTests {
         let probe = Probe()
         var input = inputs([bookmark("First"), bookmark("Second")])
         input.probeMetadata = { await probe.read($0) }
-        let suite = "SavedLibraryModelTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let model = SavedLibraryModel(inputs: input, defaults: defaults)
+        let suite = try TestScratch.defaultsSuite(prefix: "SavedLibraryModelTests")
+        defer { suite.discard() }
+        let model = SavedLibraryModel(inputs: input, defaults: suite.defaults)
         model.beginBrowsing()
         model.sort = .size
         let firstDeadline = ContinuousClock.now + .seconds(3)
@@ -100,10 +99,10 @@ struct SavedLibraryModelTests {
 
     @Test("The library order survives a new model and follows a write to its key", .timeLimit(.minutes(1)))
     func libraryOrderPersists() async throws {
-        let suite = "SavedLibraryModelTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        let settings = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let suite = try TestScratch.defaultsSuite(prefix: "SavedLibraryModelTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
+        let settings = try TestScratch.defaultsSuite(suite.name).defaults
         let model = SavedLibraryModel(inputs: inputs(), defaults: defaults)
         #expect(model.sort == .recentlyUsed, "control: an empty store starts on Recently Used")
         model.sort = .name
@@ -116,9 +115,9 @@ struct SavedLibraryModelTests {
 
     @Test("Sorting a list by an order matches the library's own rows in that order")
     func sortedMatchesLibraryOrder() throws {
-        let suite = "SavedLibraryModelTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let suite = try TestScratch.defaultsSuite(prefix: "SavedLibraryModelTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         let model = SavedLibraryModel(
             inputs: inputs(
                 [bookmark("Beta", used: 30, created: 10), bookmark("Alpha", created: 20), bookmark("Gamma", used: 40, created: 5)],

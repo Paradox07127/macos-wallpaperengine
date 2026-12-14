@@ -182,9 +182,9 @@ struct OverlayEditorSessionTests {
 
     @Test("Overlays hidden before a relaunch come back layer by layer when shown again, and the record goes")
     func hiddenLayersSurviveARelaunch() throws {
-        let suite = "OverlayEditorSessionTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let suite = try TestScratch.defaultsSuite(prefix: "OverlayEditorSessionTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         let store = FakeOverlayStore()
         let display = store.displays[0]
         store.snapshots[display]?.overlay.music.enabled = false
@@ -208,9 +208,9 @@ struct OverlayEditorSessionTests {
 
     @Test("Remove All drops the saved hidden-layer record")
     func removeAllDropsTheSavedHiddenLayers() throws {
-        let suite = "OverlayEditorSessionTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let suite = try TestScratch.defaultsSuite(prefix: "OverlayEditorSessionTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         let store = FakeOverlayStore()
         let display = store.displays[2]
         let session = OverlayEditorSession(defaults: defaults)
@@ -244,9 +244,9 @@ struct OverlayEditorSessionTests {
 
     @Test("Hiding overlays takes the effect layer off too, and showing them puts the same effect back")
     func hideAllIncludesTheEffect() throws {
-        let suite = "OverlayEditorSessionTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let suite = try TestScratch.defaultsSuite(prefix: "OverlayEditorSessionTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         let store = FakeOverlayStore()
         let display = store.displays[0]
         store.snapshots[display]?.weather.particleEffect = .rain
@@ -261,9 +261,9 @@ struct OverlayEditorSessionTests {
 
     @Test("Turning the effect layer on while it already shows keeps the effect that runs")
     func enablingAShowingEffectKeepsIt() throws {
-        let suite = "OverlayEditorSessionTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let suite = try TestScratch.defaultsSuite(prefix: "OverlayEditorSessionTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         let store = FakeOverlayStore()
         let display = store.displays[0]
         store.snapshots[display]?.weather.particleEffect = .rain

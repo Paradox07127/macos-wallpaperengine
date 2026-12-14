@@ -56,7 +56,7 @@ struct DisplayDetailHostTests {
         configuration.playbackSpeed = 1.5
         harness.manager.configurationStore.save(configuration)
         let before = try #require(harness.manager.getConfiguration(for: harness.screen))
-        let bookmarks = BookmarkStore(persistence: DeferredBookmarkPersistence())
+        let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
         let undo = EditDeskUndoStack(
             manager: harness.manager,
             router: ApplyRouter(manager: harness.manager, bookmarks: bookmarks, sceneCapable: false),

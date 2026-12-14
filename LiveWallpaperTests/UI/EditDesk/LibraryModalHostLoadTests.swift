@@ -6,15 +6,6 @@ import Observation
 import SwiftUI
 import Testing
 
-@MainActor
-private final class NoBookmarks: BookmarkPersisting {
-    func load() -> [WallpaperBookmark] {
-        []
-    }
-
-    func save(_: [WallpaperBookmark]) -> Bool { true }
-}
-
 @MainActor @Observable
 private final class RetainedModalSelection {
     var itemID: String?
@@ -40,7 +31,7 @@ struct LibraryModalHostLoadTests {
         inputs.item = { id in library.items.first { $0.id == id } }
         inputs.localInfo = { _ in reads += 1; return nil }
         let actions = ModalActions(
-            inputs: inputs, bookmarks: BookmarkStore(persistence: NoBookmarks()), thumbnails: ShelfThumbnailCache(),
+            inputs: inputs, bookmarks: BookmarkStore(persistence: InMemoryBookmarkPersistence()), thumbnails: ShelfThumbnailCache(),
             apply: { _, _ in }, applyToAll: { _, _ in }
         )
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("LibraryModalHostLoadTests-\(UUID().uuidString)")

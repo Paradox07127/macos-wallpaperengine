@@ -50,7 +50,7 @@ struct ProtocolizedDependenciesTests {
             return
         }
         let loader = FakePlayableVideoLoader(suspendsValidation: true)
-        let persistence = RecordingConfigurationPersistence()
+        let persistence = InMemoryConfigurationPersistence()
         let store = WallpaperConfigurationStore(persistence: persistence)
         let lifecycleChecks = LockedCounter()
         let lifecycleActive = OSAllocatedUnfairLock(initialState: true)
@@ -87,7 +87,7 @@ struct ProtocolizedDependenciesTests {
         }
 
         #expect(screen.runtimeSession == nil)
-        #expect(persistence.savedConfigurations.isEmpty)
+        #expect(persistence.saves == 0)
         #expect(store.revision(for: screen.id) == 0)
     }
 
@@ -99,7 +99,7 @@ struct ProtocolizedDependenciesTests {
             screenID: screen.id,
             videoBookmarkData: rejectedBookmark
         )
-        let persistence = RecordingConfigurationPersistence()
+        let persistence = InMemoryConfigurationPersistence()
         persistence.replaceAllConfigurations([configuration])
         let store = WallpaperConfigurationStore(persistence: persistence)
         _ = store.loadAll()
@@ -157,7 +157,7 @@ struct ProtocolizedDependenciesTests {
             screenID: screen.id,
             videoBookmarkData: rejectedBookmark
         )
-        let persistence = RecordingConfigurationPersistence()
+        let persistence = InMemoryConfigurationPersistence()
         persistence.replaceAllConfigurations([authoritative])
         let store = WallpaperConfigurationStore(persistence: persistence)
         _ = store.loadAll()
@@ -200,7 +200,7 @@ struct ProtocolizedDependenciesTests {
         #expect(!player.isCleanedUp)
         #expect(releaseCount == 0)
         #expect(notificationCount == 0)
-        #expect(persistence.savedConfigurations.isEmpty)
+        #expect(persistence.saves == 0)
     }
 
     #if !LITE_BUILD
@@ -289,33 +289,6 @@ struct ProtocolizedDependenciesTests {
 
 private enum TestBookmarkResolutionError: Error {
     case rejected
-}
-
-@MainActor
-private final class RecordingConfigurationPersistence: ScreenConfigurationPersisting {
-    private var configurations: [CGDirectDisplayID: ScreenConfiguration] = [:]
-    private(set) var savedConfigurations: [ScreenConfiguration] = []
-
-    func getConfiguration(for screenID: CGDirectDisplayID) -> ScreenConfiguration? {
-        configurations[screenID]
-    }
-
-    func saveConfiguration(_ configuration: ScreenConfiguration) {
-        configurations[configuration.screenID] = configuration
-        savedConfigurations.append(configuration)
-    }
-
-    func cleanSettingsForScreen(_ screenID: CGDirectDisplayID) {
-        configurations[screenID] = nil
-    }
-
-    func loadConfigurations() -> [ScreenConfiguration] {
-        Array(configurations.values)
-    }
-
-    func replaceAllConfigurations(_ configurations: [ScreenConfiguration]) {
-        self.configurations = Dictionary(uniqueKeysWithValues: configurations.map { ($0.screenID, $0) })
-    }
 }
 
 private final class LockedCounter: @unchecked Sendable {

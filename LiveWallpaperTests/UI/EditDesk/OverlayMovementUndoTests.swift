@@ -97,7 +97,7 @@ private final class MovementRig {
         let manager = UndoTestManager()
         let cpu = MonitorWidgetPlacement(kind: .cpu, size: .small, x: 0.1, y: 0.1)
         let defaults = try TestScratch.defaultsSuite(prefix: "LiveWallpaperTests.MovementUndo", function: name)
-        let bookmarks = BookmarkStore(persistence: MovementBookmarks())
+        let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
         let stack = EditDeskUndoStack(manager: manager,
                                       router: ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true), bookmarks: bookmarks)
         let store = MovementStore(manager: manager)
@@ -178,17 +178,4 @@ private final class MovementStore: OverlayEditorStore {
     }
 
     func copy(_: OverlayKind, from _: OverlayEditorIdentity) {}
-}
-
-@MainActor
-private final class MovementBookmarks: BookmarkPersisting {
-    var entries: [WallpaperBookmark] = []
-    func load() -> [WallpaperBookmark] {
-        entries
-    }
-
-    func save(_ bookmarks: [WallpaperBookmark]) -> Bool {
-        entries = bookmarks
-        return true
-    }
 }

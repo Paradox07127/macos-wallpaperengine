@@ -456,14 +456,6 @@ private final class SurveyHold {
     }
 }
 
-@MainActor
-private final class MemoryBookmarks: BookmarkPersisting {
-    func load() -> [WallpaperBookmark] {
-        []
-    }
-
-    func save(_: [WallpaperBookmark]) -> Bool { true }
-}
 
 /// Returns the project in `folder` as SteamCMD's download, or fails without one; `parks` holds it until `release()`.
 @MainActor
@@ -512,7 +504,7 @@ private struct PruneLibrary {
     let doctor: SteamCMDDoctorService
     let manager: SettingsManager
     let importService = WallpaperEngineImportService(validateVideo: { _ in }, makeBookmark: { try? $0.bookmarkData() })
-    let bookmarks = BookmarkStore(persistence: MemoryBookmarks())
+    let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
     let marks: LibraryBookmarkStore
     let repository = WorkshopRepositoryCoordinator()
     let coordinator: WorkshopFolderImportCoordinator

@@ -17,7 +17,7 @@ struct UnmountedVolumeRestoreTests {
 
     private func restoreUnresolvable(volumeUnavailable: Bool) throws -> Outcome {
         let screen = try #require(NSScreen.screens.first.map(Screen.init(nsScreen:)))
-        let store = WallpaperConfigurationStore(persistence: VolumeRestorePersistence())
+        let store = WallpaperConfigurationStore(persistence: InMemoryConfigurationPersistence())
         var configuration = ScreenConfiguration(screenID: screen.id, videoBookmarkData: Self.bookmark)
         configuration.displayFingerprint = screen.displayFingerprint
         store.save(configuration)
@@ -61,30 +61,5 @@ struct UnmountedVolumeRestoreTests {
         #expect(outcome.saved == nil)
         #expect(!outcome.errors.isEmpty)
         #expect(outcome.releases == 1)
-    }
-}
-
-@MainActor
-private final class VolumeRestorePersistence: ScreenConfigurationPersisting {
-    private var configurations: [CGDirectDisplayID: ScreenConfiguration] = [:]
-
-    func getConfiguration(for screenID: CGDirectDisplayID) -> ScreenConfiguration? {
-        configurations[screenID]
-    }
-
-    func saveConfiguration(_ configuration: ScreenConfiguration) {
-        configurations[configuration.screenID] = configuration
-    }
-
-    func cleanSettingsForScreen(_ screenID: CGDirectDisplayID) {
-        configurations[screenID] = nil
-    }
-
-    func loadConfigurations() -> [ScreenConfiguration] {
-        Array(configurations.values)
-    }
-
-    func replaceAllConfigurations(_ configurations: [ScreenConfiguration]) {
-        self.configurations = Dictionary(uniqueKeysWithValues: configurations.map { ($0.screenID, $0) })
     }
 }

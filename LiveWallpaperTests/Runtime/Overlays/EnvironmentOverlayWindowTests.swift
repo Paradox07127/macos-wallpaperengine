@@ -97,28 +97,3 @@ final class EnvironmentOverlayWindowTests: XCTestCase {
         )
     }
 }
-
-@MainActor
-private final class InMemoryConfigurationPersistence: ScreenConfigurationPersisting {
-    private var configurations: [CGDirectDisplayID: ScreenConfiguration] = [:]
-
-    func getConfiguration(for screenID: CGDirectDisplayID) -> ScreenConfiguration? {
-        configurations[screenID]
-    }
-
-    func saveConfiguration(_ configuration: ScreenConfiguration) {
-        configurations[configuration.screenID] = configuration
-    }
-
-    func cleanSettingsForScreen(_ screenID: CGDirectDisplayID) {
-        configurations[screenID] = nil
-    }
-
-    func loadConfigurations() -> [ScreenConfiguration] {
-        Array(configurations.values)
-    }
-
-    func replaceAllConfigurations(_ configurations: [ScreenConfiguration]) {
-        self.configurations = Dictionary(uniqueKeysWithValues: configurations.map { ($0.screenID, $0) })
-    }
-}

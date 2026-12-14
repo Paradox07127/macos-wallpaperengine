@@ -12,7 +12,7 @@ struct ModalActionsTests {
         var displays: [ModalActions.Display] = []
         var applied: [(ApplyIntent, CGDirectDisplayID)] = []
         var appliedToAll: [[CGDirectDisplayID]] = []
-        let bookmarks = BookmarkStore(persistence: MemoryBookmarks())
+        let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
         #if !LITE_BUILD
         var phase = WorkshopDownloadCoordinator.DownloadPhase.idle
         var remoteEpochs: [String: Double] = [:]
@@ -34,15 +34,6 @@ struct ModalActionsTests {
                 apply: { self.applied.append(($0, $1)) }, applyToAll: { self.appliedToAll.append($1) }
             )
         }
-    }
-
-    @MainActor
-    private final class MemoryBookmarks: BookmarkPersisting {
-        func load() -> [WallpaperBookmark] {
-            []
-        }
-
-        func save(_: [WallpaperBookmark]) -> Bool { true }
     }
 
     private func item(_ bookmark: WallpaperBookmark) -> LiveWallpaper.LibraryItem {

@@ -150,7 +150,7 @@ struct AutomationPreviewTeardownTests {
         ))
         manager.wallpapersGloballyEnabled = false
         defer { manager.clearWallpaperForScreen(screen) }
-        let bookmarks = BookmarkStore(persistence: DeferredBookmarkPersistence())
+        let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
         let undo = EditDeskUndoStack(
             manager: manager, router: ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: false), bookmarks: bookmarks
         )

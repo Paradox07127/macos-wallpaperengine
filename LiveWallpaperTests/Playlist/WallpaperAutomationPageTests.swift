@@ -70,7 +70,7 @@ struct WallpaperAutomationPageTests {
         )
         let intent = try #require(ModalActions.intent(for: item))
         let router = ApplyRouter(
-            manager: manager, bookmarks: BookmarkStore(persistence: DeferredBookmarkPersistence()), sceneCapable: true,
+            manager: manager, bookmarks: BookmarkStore(persistence: InMemoryBookmarkPersistence()), sceneCapable: true,
             confirmationTimeout: .seconds(1)
         )
 

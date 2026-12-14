@@ -4,20 +4,6 @@ import Foundation
 import LiveWallpaperCore
 @testable import LiveWallpaper
 
-@MainActor
-private final class InMemoryBookmarkPersistence: BookmarkPersisting {
-    var stored: [WallpaperBookmark] = []
-    private(set) var saveCount = 0
-
-    func load() -> [WallpaperBookmark] { stored }
-
-    func save(_ bookmarks: [WallpaperBookmark]) -> Bool {
-        stored = bookmarks
-        saveCount += 1
-        return true
-    }
-}
-
 @Suite("BookmarkStore behavior")
 @MainActor
 struct BookmarkStoreTests {

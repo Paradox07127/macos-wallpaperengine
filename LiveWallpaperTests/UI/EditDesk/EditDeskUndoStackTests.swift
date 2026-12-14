@@ -8,7 +8,7 @@ import Testing
 @Suite("Edit Desk undo stack", .serialized)
 struct EditDeskUndoStackTests {
     private let manager = UndoTestManager()
-    private let bookmarks = BookmarkStore(persistence: UndoTestBookmarks())
+    private let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
 
     private func stack(timeout: Duration = .seconds(5)) -> EditDeskUndoStack {
         EditDeskUndoStack(
@@ -340,15 +340,6 @@ struct EditDeskUndoStackTests {
         #expect(redone.skipped == [.init(name: manager.left.name, reason: .changedAfterward)])
         #expect(events == ["flush", "update none"], "a scene that is no longer on the display was flushed or committed")
     }
-}
-
-@MainActor
-private final class UndoTestBookmarks: BookmarkPersisting {
-    func load() -> [WallpaperBookmark] {
-        []
-    }
-
-    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 /// No display number, so the fingerprint comes from the name and the ID from the frame.

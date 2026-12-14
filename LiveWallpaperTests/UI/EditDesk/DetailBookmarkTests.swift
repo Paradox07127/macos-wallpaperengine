@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite("Edit Desk detail bookmark", .serialized)
 struct DetailBookmarkTests {
-    private let store = BookmarkStore(persistence: MemoryBookmarks())
+    private let store = BookmarkStore(persistence: InMemoryBookmarkPersistence())
 
     private static func configuration(_ content: WallpaperContent, origin: WPEOrigin? = nil) -> ScreenConfiguration {
         var configuration = ScreenConfiguration(screenID: 1, wallpaper: content)
@@ -71,15 +71,6 @@ struct DetailBookmarkTests {
         #expect(marks.ids.isEmpty, "the bookmark mark points at an entry that was never saved")
         #expect(covered.isEmpty, "a cover was captured for an entry that was never saved")
     }
-}
-
-@MainActor
-private final class MemoryBookmarks: BookmarkPersisting {
-    func load() -> [WallpaperBookmark] {
-        []
-    }
-
-    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 @MainActor

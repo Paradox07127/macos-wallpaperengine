@@ -13,9 +13,9 @@ struct CardBadgeGroupToggleTests {
 
     @Test("A group switch reads on while any of its badges still shows, and one click off hides them all")
     func partlyShownGroupReadsOnAndTurnsOffInOneClick() throws {
-        let suiteName = "CardBadgeGroupToggleTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let suite = try TestScratch.defaultsSuite(prefix: "CardBadgeGroupToggleTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
 
         defaults.set(true, forKey: CardBadgeSettings.showsRating)
         defaults.set(false, forKey: CardBadgeSettings.showsResolution)
@@ -33,9 +33,9 @@ struct CardBadgeGroupToggleTests {
 
     @Test("Turning a group switch on enables every badge in it, and off disables them all")
     func groupSwitchReadsAndWritesEveryMemberKey() throws {
-        let suiteName = "CardBadgeGroupToggleTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let suite = try TestScratch.defaultsSuite(prefix: "CardBadgeGroupToggleTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
 
         defaults.set(false, forKey: CardBadgeSettings.showsInLibrary)
         defaults.set(false, forKey: CardBadgeSettings.showsUpdate)

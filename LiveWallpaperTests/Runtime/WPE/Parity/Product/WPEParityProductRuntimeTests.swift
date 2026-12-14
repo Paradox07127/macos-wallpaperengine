@@ -148,10 +148,9 @@ final class WPEParityProductRuntimeTests: XCTestCase {
             XCTAssertEqual(harness.surface.lastFramesPerSecond, marker)
         }
 
-        let suite = "parity-runtime-\(#function)"
-        let unrelated = try XCTUnwrap(UserDefaults(suiteName: suite))
-        unrelated.set(true, forKey: "unrelatedPreference")
-        defer { unrelated.removePersistentDomain(forName: suite) }
+        let unrelated = try TestScratch.defaultsSuite(prefix: "parity-runtime")
+        unrelated.defaults.set(true, forKey: "unrelatedPreference")
+        defer { unrelated.discard() }
         try await applyQueuedConfig()
         XCTAssertEqual(harness.surface.lastIsPaused, true, "a defaults write that changes no scene input woke the link")
 

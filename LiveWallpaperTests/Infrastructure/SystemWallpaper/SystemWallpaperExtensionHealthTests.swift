@@ -31,9 +31,9 @@ struct SystemWallpaperExtensionHealthTests {
 
     @Test(.timeLimit(.minutes(1))) @MainActor
     func switchedOffExtensionBecomesAProviderIssue() async throws {
-        let name = "SystemWallpaperExtensionHealthTests.switchedOffExtensionBecomesAProviderIssue"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+        let suite = try TestScratch.defaultsSuite(prefix: "SystemWallpaperExtensionHealthTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         let controller = SystemWallpaperMaintenanceController(defaults: defaults, perform: { _ in
             .init(outcome: .inspected, extensionState: .disabled)
         })
@@ -60,9 +60,9 @@ struct SystemWallpaperExtensionHealthTests {
 
     @Test(.timeLimit(.minutes(1))) @MainActor
     func displaySetChangeInspectsWithoutRestarting() async throws {
-        let name = "SystemWallpaperExtensionHealthTests.displaySetChangeInspectsWithoutRestarting"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+        let suite = try TestScratch.defaultsSuite(prefix: "SystemWallpaperExtensionHealthTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         let (operations, continuation) = AsyncStream<String>.makeStream()
         let controller = SystemWallpaperMaintenanceController(defaults: defaults, perform: { operation in
             continuation.yield("\(operation)")
@@ -84,9 +84,9 @@ struct SystemWallpaperExtensionHealthTests {
 
     @Test(.timeLimit(.minutes(1))) @MainActor
     func unopenableSharedRootDoesNotStackDisplaySetObservers() async throws {
-        let name = "SystemWallpaperExtensionHealthTests.unopenableSharedRootDoesNotStackDisplaySetObservers"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+        let suite = try TestScratch.defaultsSuite(prefix: "SystemWallpaperExtensionHealthTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         var inspections = 0
         let controller = SystemWallpaperMaintenanceController(defaults: defaults, perform: { _ in
             inspections += 1

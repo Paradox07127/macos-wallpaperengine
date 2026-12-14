@@ -15,7 +15,7 @@ struct DeferredApplyCoordinatorTests {
         DeferredApplyCoordinator(
             manager: manager,
             router: ApplyRouter(
-                manager: manager, bookmarks: BookmarkStore(persistence: DeferredBookmarkPersistence()),
+                manager: manager, bookmarks: BookmarkStore(persistence: InMemoryBookmarkPersistence()),
                 sceneCapable: true, confirmationTimeout: timeout
             )
         )
@@ -196,15 +196,6 @@ struct DeferredApplyCoordinatorTests {
         }
         #expect(condition())
     }
-}
-
-@MainActor
-final class DeferredBookmarkPersistence: BookmarkPersisting {
-    func load() -> [WallpaperBookmark] {
-        []
-    }
-
-    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 private final class DeferredTestNSScreen: NSScreen {

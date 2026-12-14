@@ -10,7 +10,7 @@ import Testing
 struct DisplayConfigurationControllerTests {
     @Test("Intent invalidates before revision and one deferred notification observes the committed value")
     func commitOrderAndOneNotification() async throws {
-        let persistence = ConfigurationMemory()
+        let persistence = InMemoryConfigurationPersistence()
         let store = WallpaperConfigurationStore(persistence: persistence)
         let center = NotificationCenter()
         let events = Events()
@@ -52,8 +52,7 @@ struct DisplayConfigurationControllerTests {
         }
         let descriptor = SceneDescriptor(workshopID: "span-offline", cacheRelativePath: "wpe-cache/span-offline", entryFile: "scene.json", capabilityTier: .imageOnly)
         let groupID = UUID()
-        let persistence = ConfigurationMemory()
-        persistence.values = displays.map { screen in
+        let persistence = InMemoryConfigurationPersistence(displays.map { screen in
             var configuration = ScreenConfiguration(screenID: screen.id, wallpaper: .scene(descriptor))
             configuration.displayFingerprint = screen.displayFingerprint
             configuration.sceneSpanGroupID = groupID
@@ -61,7 +60,7 @@ struct DisplayConfigurationControllerTests {
             configuration.videoVolume = 0.25
             configuration.fitMode = .aspectFill
             return configuration
-        }
+        })
         let store = WallpaperConfigurationStore(persistence: persistence)
         _ = store.loadAll()
         let playback = makePlayback(store: store, commands: DisplayConfigurationTestSupport.commands(for: store), screens: [displays[0]])
@@ -101,37 +100,6 @@ private final class Events {
     var values: [String] = []
     var notifications = 0
     var notifiedVolumes: [Double?] = []
-}
-
-@MainActor
-private final class ConfigurationMemory: ScreenConfigurationPersisting {
-    var values: [ScreenConfiguration] = []
-    var saves = 0
-    var removes = 0
-    var onSave: ((ScreenConfiguration) -> Void)?
-    func getConfiguration(for screenID: CGDirectDisplayID) -> ScreenConfiguration? {
-        values.first { $0.screenID == screenID }
-    }
-
-    func saveConfiguration(_ configuration: ScreenConfiguration) {
-        values.removeAll { $0.screenID == configuration.screenID }
-        values.append(configuration)
-        saves += 1
-        onSave?(configuration)
-    }
-
-    func cleanSettingsForScreen(_ screenID: CGDirectDisplayID) {
-        values.removeAll { $0.screenID == screenID }
-        removes += 1
-    }
-
-    func loadConfigurations() -> [ScreenConfiguration] {
-        values
-    }
-
-    func replaceAllConfigurations(_ configurations: [ScreenConfiguration]) {
-        values = configurations
-    }
 }
 
 private final class SpanAudioTestScreen: NSScreen {

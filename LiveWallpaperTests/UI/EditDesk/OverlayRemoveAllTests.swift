@@ -12,7 +12,7 @@ struct OverlayRemoveAllTests {
     func removeAllIsOneStep() async throws {
         let manager = UndoTestManager()
         let screen = manager.left
-        let bookmarks = BookmarkStore(persistence: RemoveAllBookmarks())
+        let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
         let stack = EditDeskUndoStack(
             manager: manager,
             router: ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true, confirmationTimeout: .seconds(5)),
@@ -27,10 +27,10 @@ struct OverlayRemoveAllTests {
             board: MonitorBoardConfiguration(widgets: [cpu, gpu])
         ), for: screen)
         manager.updateParticleEffect(.rain, for: screen)
-        let defaults = try #require(UserDefaults(suiteName: "OverlayRemoveAllTests"))
-        defer { defaults.removePersistentDomain(forName: "OverlayRemoveAllTests") }
+        let suite = try TestScratch.defaultsSuite(prefix: "OverlayRemoveAllTests")
+        defer { suite.discard() }
         let store = RemoveAllStore(manager: manager)
-        let session = OverlayEditorSession(defaults: defaults)
+        let session = OverlayEditorSession(defaults: suite.defaults)
         session.transition(to: store.identity, store: store, editing: true)
         defer { session.detach() }
         // Wired as `DisplayDetailHost` wires them, so a per-widget removal would show up as its own step.
@@ -69,10 +69,10 @@ struct OverlayRemoveAllTests {
             board: MonitorBoardConfiguration(widgets: [MonitorWidgetPlacement(kind: .cpu, size: .small, x: 0.1, y: 0.1)])
         ), for: screen)
         manager.updateParticleEffect(.rain, for: screen)
-        let defaults = try #require(UserDefaults(suiteName: "OverlayRemoveAllTests.hidden"))
-        defer { defaults.removePersistentDomain(forName: "OverlayRemoveAllTests.hidden") }
+        let suite = try TestScratch.defaultsSuite(prefix: "OverlayRemoveAllTests")
+        defer { suite.discard() }
         let store = RemoveAllStore(manager: manager)
-        let session = OverlayEditorSession(defaults: defaults)
+        let session = OverlayEditorSession(defaults: suite.defaults)
         session.transition(to: store.identity, store: store, editing: true)
         defer { session.detach() }
 
@@ -101,15 +101,6 @@ struct OverlayRemoveAllTests {
         #expect(stack.undoSteps.last?.action == .removeAllObjects)
         #expect(notices == [String(localized: "Remove All", bundle: .appLanguage)], "Remove All posted \(notices)")
     }
-}
-
-@MainActor
-private final class RemoveAllBookmarks: BookmarkPersisting {
-    func load() -> [WallpaperBookmark] {
-        []
-    }
-
-    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 /// The editor's store over `UndoTestManager`, so the session's writes and the undo stack's restores meet in one place.

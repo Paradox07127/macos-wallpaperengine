@@ -104,7 +104,7 @@ struct WallpaperManualSwitchGroupTests {
         configuration.wallpaperQueue = entries
         configuration.playlistCursorIndex = 2
         configuration.playlistLoops = loops
-        let store = WallpaperConfigurationStore(persistence: ManualSwitchGroupTestPersistence([configuration]))
+        let store = WallpaperConfigurationStore(persistence: InMemoryConfigurationPersistence([configuration]))
         return WallpaperAutomationOrchestrator(
             configurationStore: store, automationCoordinator: WallpaperAutomationCoordinator(), screensProvider: { [screen] },
             saveConfiguration: { store.save($0) },
@@ -143,34 +143,4 @@ struct WallpaperManualSwitchGroupTests {
 @MainActor
 private final class Landed {
     var contents: [WallpaperContent] = []
-}
-
-@MainActor
-private final class ManualSwitchGroupTestPersistence: ScreenConfigurationPersisting {
-    private var configurations: [ScreenConfiguration]
-
-    init(_ configurations: [ScreenConfiguration]) {
-        self.configurations = configurations
-    }
-
-    func getConfiguration(for screenID: CGDirectDisplayID) -> ScreenConfiguration? {
-        configurations.first { $0.screenID == screenID }
-    }
-
-    func saveConfiguration(_ configuration: ScreenConfiguration) {
-        configurations.removeAll { $0.screenID == configuration.screenID }
-        configurations.append(configuration)
-    }
-
-    func cleanSettingsForScreen(_ screenID: CGDirectDisplayID) {
-        configurations.removeAll { $0.screenID == screenID }
-    }
-
-    func loadConfigurations() -> [ScreenConfiguration] {
-        configurations
-    }
-
-    func replaceAllConfigurations(_ configurations: [ScreenConfiguration]) {
-        self.configurations = configurations
-    }
 }

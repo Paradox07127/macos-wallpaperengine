@@ -55,16 +55,14 @@ struct OverlayHiddenWidgetTests {
     private final class LayersFixture {
         let session: OverlayEditorSession
         let store: HiddenWidgetStore
-        private let suite: String
-        private let defaults: UserDefaults
+        private let suite: TestScratch.DefaultsSuite
         private let manager: ScreenManager
         private let window: NSWindow
         private let host: NSView
 
         init(widgets: [MonitorWidgetPlacement], function: String = #function) throws {
-            suite = "OverlayHiddenWidgetTests.\(function)"
-            defaults = try #require(UserDefaults(suiteName: suite))
-            session = OverlayEditorSession(defaults: defaults)
+            suite = try TestScratch.defaultsSuite(prefix: "OverlayHiddenWidgetTests", function: function)
+            session = OverlayEditorSession(defaults: suite.defaults)
             store = HiddenWidgetStore(board: MonitorBoardConfiguration(widgets: widgets), logicalSize: CGSize(width: 1728, height: 1117))
             session.transition(to: store.identity, store: store, editing: true)
             manager = ScreenManager(startupOptions: ScreenManagerStartupOptions(
@@ -94,7 +92,7 @@ struct OverlayHiddenWidgetTests {
             window.contentView = nil
             window.close()
             manager.tearDownForTermination()
-            defaults.removePersistentDomain(forName: suite)
+            suite.discard()
         }
 
         /// Every switch in the panel, top row first.

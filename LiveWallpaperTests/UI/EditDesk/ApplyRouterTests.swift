@@ -8,7 +8,7 @@ import Testing
 @MainActor
 struct ApplyRouterTests {
     private let manager = ConfirmingWallpaperApplying()
-    private let bookmarks = BookmarkStore(persistence: ApplyBookmarkPersistence())
+    private let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
 
     @Test("An installed Application or unknown-type item is refused before activation, whatever location it records")
     func installedExecutableIsNotActivated() async {
@@ -414,15 +414,6 @@ private final class PreparingSceneWallpaperApplying: RecordingWallpaperApplying 
     }
 }
 #endif
-
-@MainActor
-private final class ApplyBookmarkPersistence: BookmarkPersisting {
-    func load() -> [WallpaperBookmark] {
-        []
-    }
-
-    func save(_: [WallpaperBookmark]) -> Bool { true }
-}
 
 private final class ApplyTestNSScreen: NSScreen {
     var displayID: UInt32 = 1

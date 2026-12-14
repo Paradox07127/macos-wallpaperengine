@@ -29,7 +29,7 @@ struct LibraryShuffleLazyResolutionTests {
         let current = WallpaperContent.html(source: .inline("showing"), config: .default)
         var initial = ScreenConfiguration(screenID: screen.id, wallpaper: current)
         initial.wallpaperMode = .libraryShuffle
-        let persistence = LazyShuffleConfigurationPersistence([initial])
+        let persistence = InMemoryConfigurationPersistence([initial])
         let store = WallpaperConfigurationStore(persistence: persistence)
         let items = Self.history(5)
         var resolutions = 0
@@ -96,36 +96,6 @@ struct LibraryShuffleLazyResolutionTests {
         )
 
         #expect(remaining.map(\.id) == ["workshop:\(items[0].id)", "bookmark:kept"])
-    }
-}
-
-@MainActor
-private final class LazyShuffleConfigurationPersistence: ScreenConfigurationPersisting {
-    private var configurations: [ScreenConfiguration]
-
-    init(_ configurations: [ScreenConfiguration]) {
-        self.configurations = configurations
-    }
-
-    func getConfiguration(for screenID: CGDirectDisplayID) -> ScreenConfiguration? {
-        configurations.first { $0.screenID == screenID }
-    }
-
-    func saveConfiguration(_ configuration: ScreenConfiguration) {
-        configurations.removeAll { $0.screenID == configuration.screenID }
-        configurations.append(configuration)
-    }
-
-    func cleanSettingsForScreen(_ screenID: CGDirectDisplayID) {
-        configurations.removeAll { $0.screenID == screenID }
-    }
-
-    func loadConfigurations() -> [ScreenConfiguration] {
-        configurations
-    }
-
-    func replaceAllConfigurations(_ configurations: [ScreenConfiguration]) {
-        self.configurations = configurations
     }
 }
 #endif

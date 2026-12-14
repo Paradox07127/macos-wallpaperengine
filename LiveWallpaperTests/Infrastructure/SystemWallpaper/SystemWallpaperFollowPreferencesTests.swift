@@ -5,9 +5,9 @@ import Testing
 
 struct SystemWallpaperFollowPreferencesTests {
     @Test func invalidPreferencesFallBackAndPortraitSizesStayEven() throws {
-        let name = "SystemWallpaperFollowPreferencesTests-\(UUID())"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+        let suite = try TestScratch.defaultsSuite(prefix: "SystemWallpaperFollowPreferencesTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         defaults.set("unknown", forKey: SystemWallpaperFollowPreferences.sceneMode)
         defaults.set("unknown", forKey: SystemWallpaperFollowPreferences.resolutionCap)
         defaults.set(12, forKey: SystemWallpaperFollowPreferences.frameRate)
@@ -27,9 +27,11 @@ struct SystemWallpaperFollowPreferencesTests {
         (.p4K, CGSize(width: 5120, height: 2880), CGSize(width: 3840, height: 2160)),
     ])
     func copySheetStartsFromPreferences(cap: SystemWallpaperFollowPreferences.ResolutionCap, display: CGSize, expected: CGSize) throws {
-        let name = "SystemWallpaperFollowPreferencesTests-\(UUID())"
-        let defaults = try #require(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+        let suite = try TestScratch.defaultsSuite(
+            prefix: "SystemWallpaperFollowPreferencesTests.\(cap.rawValue).\(Int(display.width))x\(Int(display.height))"
+        )
+        defer { suite.discard() }
+        let defaults = suite.defaults
         defaults.set("videoCopy", forKey: SystemWallpaperFollowPreferences.sceneMode)
         defaults.set(cap.rawValue, forKey: SystemWallpaperFollowPreferences.resolutionCap)
         defaults.set(60, forKey: SystemWallpaperFollowPreferences.frameRate)

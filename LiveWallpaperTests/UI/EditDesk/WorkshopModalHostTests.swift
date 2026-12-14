@@ -54,7 +54,7 @@ struct WorkshopModalHostTests {
             deferredApply: DeferredApplyCoordinator(
                 manager: manager,
                 router: ApplyRouter(
-                    manager: manager, bookmarks: BookmarkStore(persistence: DeferredBookmarkPersistence()),
+                    manager: manager, bookmarks: BookmarkStore(persistence: InMemoryBookmarkPersistence()),
                     sceneCapable: true, confirmationTimeout: .seconds(1)
                 )
             ),

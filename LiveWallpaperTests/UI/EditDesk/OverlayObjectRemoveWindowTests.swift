@@ -20,7 +20,9 @@ struct OverlayObjectRemoveWindowTests {
     @Test("The corner button and the accessible Remove action update the selected object",
           .timeLimit(.minutes(1)), arguments: Object.allCases, Path.allCases)
     func removes(_ object: Object, _ path: Path) async throws {
-        let fixture = RemoveWindowFixture(overlay: object == .widget ? RemoveWindowFixture.widget : RemoveWindowFixture.layers)
+        let fixture = try RemoveWindowFixture(
+            overlay: object == .widget ? RemoveWindowFixture.widget : RemoveWindowFixture.layers, variant: "\(object).\(path)"
+        )
         defer { fixture.close() }
         let selection = try fixture.selection(object)
         fixture.session.select(selection)
@@ -47,7 +49,7 @@ struct OverlayObjectRemoveWindowTests {
           .timeLimit(.minutes(1)), arguments: Object.allCases, Path.allCases)
     func inactiveSessionKeepsObjects(_ object: Object, _ path: Path) async throws {
         let overlay = object == .widget ? RemoveWindowFixture.widget : RemoveWindowFixture.layers
-        let fixture = RemoveWindowFixture(overlay: overlay, editing: path == .voiceOver)
+        let fixture = try RemoveWindowFixture(overlay: overlay, editing: path == .voiceOver, variant: "\(object).\(path)")
         defer { fixture.close() }
         let selection = try fixture.selection(object)
         fixture.session.select(selection)
@@ -76,7 +78,8 @@ private final class RemoveWindowFixture {
     private static let logicalSize = CGSize(width: 1728, height: 1117)
     private static let scale: CGFloat = 0.5
     let store: RemoveWindowStore
-    let session = OverlayEditorSession(defaults: UserDefaults(suiteName: "OverlayObjectRemoveWindowTests") ?? .standard)
+    let session: OverlayEditorSession
+    private let suite: TestScratch.DefaultsSuite
     let stack: EditDeskUndoStack
     private(set) var notices: [String] = []
     let window: NSWindow
@@ -99,10 +102,12 @@ private final class RemoveWindowFixture {
         String(localized: "Widget removed", bundle: .appLanguage)
     }
 
-    init(overlay: MonitorOverlayConfiguration, editing: Bool = true) {
+    init(overlay: MonitorOverlayConfiguration, editing: Bool = true, variant: String, function: String = #function) throws {
+        suite = try TestScratch.defaultsSuite(prefix: "OverlayObjectRemoveWindowTests.\(variant)", function: function)
+        session = OverlayEditorSession(defaults: suite.defaults)
         store = RemoveWindowStore(overlay: overlay, logicalSize: Self.logicalSize)
         let manager = UndoTestManager()
-        let bookmarks = BookmarkStore(persistence: RemoveWindowBookmarks())
+        let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
         stack = EditDeskUndoStack(
             manager: manager, router: ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true), bookmarks: bookmarks
         )
@@ -130,6 +135,7 @@ private final class RemoveWindowFixture {
         window.orderOut(nil)
         window.contentView = nil
         window.close()
+        suite.discard()
     }
 
     /// Polls for up to two seconds; a condition that stays false just waits it out.
@@ -229,15 +235,6 @@ private final class RemoveWindowFixture {
             try? await Task.sleep(for: .milliseconds(20))
         }
     }
-}
-
-@MainActor
-private final class RemoveWindowBookmarks: BookmarkPersisting {
-    func load() -> [WallpaperBookmark] {
-        []
-    }
-
-    func save(_: [WallpaperBookmark]) -> Bool { true }
 }
 
 @MainActor

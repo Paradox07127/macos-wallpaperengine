@@ -157,7 +157,7 @@ struct VideoSelectionGateTests {
     ], [false, true])
     func rejectedDisabledSelectionDoesNotCommit(kind: String, hasPrevious: Bool) async throws {
         let screen = try #require(NSScreen.screens.first.map(Screen.init(nsScreen:)))
-        let persistence = GateSelectionPersistence()
+        let persistence = InMemoryConfigurationPersistence()
         let store = WallpaperConfigurationStore(persistence: persistence)
         var expected: ScreenConfiguration?
         if hasPrevious {
@@ -242,30 +242,5 @@ struct VideoSelectionGateTests {
         #expect(store.get(for: screen.id) == expected)
         #expect(savedValidationChecks == (kind == "saved-validation" ? 1 : 0))
         #expect(errors == (kind == "media-validation" ? 1 : 0))
-    }
-}
-
-@MainActor
-private final class GateSelectionPersistence: ScreenConfigurationPersisting {
-    private var configurations: [CGDirectDisplayID: ScreenConfiguration] = [:]
-
-    func getConfiguration(for screenID: CGDirectDisplayID) -> ScreenConfiguration? {
-        configurations[screenID]
-    }
-
-    func saveConfiguration(_ configuration: ScreenConfiguration) {
-        configurations[configuration.screenID] = configuration
-    }
-
-    func cleanSettingsForScreen(_ screenID: CGDirectDisplayID) {
-        configurations[screenID] = nil
-    }
-
-    func loadConfigurations() -> [ScreenConfiguration] {
-        Array(configurations.values)
-    }
-
-    func replaceAllConfigurations(_ configurations: [ScreenConfiguration]) {
-        self.configurations = Dictionary(uniqueKeysWithValues: configurations.map { ($0.screenID, $0) })
     }
 }

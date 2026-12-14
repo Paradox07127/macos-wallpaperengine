@@ -29,9 +29,11 @@ struct OverlayEffectLayerTests {
     }
 
     @Test("Remove All leaves the effect on with its row at the bottom of the list, and an effect alone leaves nothing to remove")
-    func removeAllKeepsEffectRow() {
+    func removeAllKeepsEffectRow() throws {
         let store = EffectLayerStore(widgets: Self.widgets, effect: .rain)
-        let session = OverlayEditorSession(defaults: UserDefaults(suiteName: #function) ?? .standard)
+        let suite = try TestScratch.defaultsSuite(prefix: "OverlayEffectLayerTests")
+        defer { suite.discard() }
+        let session = OverlayEditorSession(defaults: suite.defaults)
         session.transition(to: store.identity, store: store, editing: true)
         defer { session.detach() }
         session.removeAllObjects()
@@ -45,9 +47,11 @@ struct OverlayEffectLayerTests {
     }
 
     @Test("Selecting the effect layer puts its options in the settings panel at the default spot; selecting a widget switches back")
-    func settingsPanelFollowsEffectSelection() {
+    func settingsPanelFollowsEffectSelection() throws {
         let store = EffectLayerStore(widgets: Self.widgets, effect: .snow)
-        let session = OverlayEditorSession(defaults: UserDefaults(suiteName: #function) ?? .standard)
+        let suite = try TestScratch.defaultsSuite(prefix: "OverlayEffectLayerTests")
+        defer { suite.discard() }
+        let session = OverlayEditorSession(defaults: suite.defaults)
         session.transition(to: store.identity, store: store, editing: true)
         defer { session.detach() }
         let box = CGRect(x: 20, y: 60, width: 864, height: 558)

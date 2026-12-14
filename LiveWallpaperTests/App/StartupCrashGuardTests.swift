@@ -4,9 +4,9 @@ import Testing
 
 struct StartupCrashGuardTests {
     @Test func fourthLaunchAfterThreeUnstableLaunchesSkipsRestoreAndResetsCount() throws {
-        let suiteName = "StartupCrashGuardTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let suite = try TestScratch.defaultsSuite(prefix: "StartupCrashGuardTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         let crashGuard = StartupCrashGuard(defaults: defaults, threshold: 3)
 
         #expect(crashGuard.beginLaunch() == false)
@@ -17,9 +17,9 @@ struct StartupCrashGuardTests {
     }
 
     @Test func stableLaunchClearsCountSoThreeMoreUnstableLaunchesAreNeeded() throws {
-        let suiteName = "StartupCrashGuardTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let suite = try TestScratch.defaultsSuite(prefix: "StartupCrashGuardTests")
+        defer { suite.discard() }
+        let defaults = suite.defaults
         let crashGuard = StartupCrashGuard(defaults: defaults, threshold: 3)
 
         #expect(crashGuard.beginLaunch() == false)

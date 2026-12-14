@@ -10,15 +10,6 @@ import Testing
 struct LibrarySelectionTests {
     private let visible = ["a", "b", "c", "d", "e"]
 
-    @MainActor
-    private final class MemoryBookmarks: BookmarkPersisting {
-        func load() -> [WallpaperBookmark] {
-            []
-        }
-
-        func save(_: [WallpaperBookmark]) -> Bool { true }
-    }
-
     private static func page(_ name: String) -> WallpaperContent {
         .html(source: .inline(name), config: .default)
     }
@@ -155,11 +146,10 @@ struct LibrarySelectionTests {
     @Test("Entries removed together are one undo step with one toast; one undo puts them all back in place", .timeLimit(.minutes(1)))
     func batchRemovalIsOneStep() async throws {
         let manager = UndoTestManager()
-        let bookmarks = BookmarkStore(persistence: MemoryBookmarks())
-        let suite = "LibrarySelectionTests.\(#function)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let marks = LibraryBookmarkStore(defaults: defaults)
+        let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
+        let suite = try TestScratch.defaultsSuite(prefix: "LibrarySelectionTests")
+        defer { suite.discard() }
+        let marks = LibraryBookmarkStore(defaults: suite.defaults)
         let stack = EditDeskUndoStack(
             manager: manager,
             router: ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true, confirmationTimeout: .seconds(5)),
@@ -233,7 +223,7 @@ struct LibrarySelectionTests {
     func playlistAppendUndoes() async throws {
         let manager = UndoTestManager()
         let screen = manager.left
-        let bookmarks = BookmarkStore(persistence: MemoryBookmarks())
+        let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
         let stack = EditDeskUndoStack(
             manager: manager,
             router: ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true, confirmationTimeout: .seconds(5)),
