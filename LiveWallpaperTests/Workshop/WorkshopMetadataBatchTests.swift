@@ -185,7 +185,7 @@ struct WorkshopMetadataBatchTests {
         #expect(model.rows.first?.error == .itemPrivate)
     }
 
-    @Test("A pasted row offers a download only once its metadata is known and it is not an Application", .timeLimit(.minutes(1)))
+    @Test("A pasted row offers a download once its metadata fetch settles, never for an Application", .timeLimit(.minutes(1)))
     @MainActor
     func pastedRowWaitsForMetadataBeforeDownload() async {
         let fetcher = ControlledMetadataFetch()
@@ -202,7 +202,7 @@ struct WorkshopMetadataBatchTests {
             333: .failure(.http(status: 500)),
         ])
         await Self.waitUntilSettled(model)
-        #expect(model.rows.map(\.downloadableItemID) == [111, nil, nil])
+        #expect(model.rows.map(\.downloadableItemID) == [111, nil, 333], "a row whose metadata could not be read was held back")
     }
 
     // MARK: - Fixtures

@@ -21,7 +21,7 @@ struct LibraryImporterTests {
 
         #expect(importer.add([video, page, note]) == LibraryImporter.Outcome(added: 2, failures: [.init(url: note, reason: .unsupportedFormat)]))
         #expect(bookmarks.bookmarks.count == 2)
-        _ = importer.add([video])
+        #expect(importer.add([video]).added == 1, "a video the library already held was reported as not imported")
         #expect(bookmarks.bookmarks.count == 2, "the same video was saved twice")
     }
 

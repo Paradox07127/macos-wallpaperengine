@@ -166,7 +166,7 @@ private struct InfoOverlayChromeScrim: ViewModifier {
     func body(content: Content) -> some View {
         content.overlayPreferenceValue(InfoOverlayScrimKey.self) { entries in
             GeometryReader { proxy in
-                if let entry = entries.first {
+                if let entry = entries.last {
                     let window = CGRect(origin: .zero, size: proxy.size)
                     let trafficLightsClickThrough = CGRect(
                         x: 0, y: 0,

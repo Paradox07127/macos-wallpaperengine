@@ -162,7 +162,7 @@ struct LibraryImporter {
                         continue
                     }
                 }
-                if ApplyRouter.saveIfNew(.html(source: source, config: .default), label: url.lastPathComponent, in: bookmarks) != nil {
+                if isInLibrary(.html(source: source, config: .default), label: url.lastPathComponent) {
                     outcome.added += 1
                 }
             case .sceneProject, .sceneLibrary:
@@ -198,9 +198,14 @@ struct LibraryImporter {
             outcome.fail(url, .noAccess)
             return
         }
-        if ApplyRouter.saveIfNew(.video(bookmarkData: data), label: url.lastPathComponent, in: bookmarks) != nil {
+        if isInLibrary(.video(bookmarkData: data), label: url.lastPathComponent) {
             outcome.added += 1
         }
+    }
+
+    private func isInLibrary(_ content: WallpaperContent, label: String) -> Bool {
+        ApplyRouter.saveIfNew(content, label: label, in: bookmarks) != nil
+            || bookmarks.bookmarks.contains { ApplyRouter.contentMatches($0.content, content) }
     }
 
     /// nil when the entries include a web page; otherwise the videos among them.

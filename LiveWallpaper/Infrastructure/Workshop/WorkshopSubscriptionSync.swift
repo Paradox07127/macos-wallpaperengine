@@ -19,7 +19,7 @@ final class WorkshopSubscriptionSync {
     private(set) var titles: [UInt64: String] = [:]
     /// Missing ids whose metadata carries Steam's Application tag.
     private var applicationIDs: Set<UInt64> = []
-    private var metadataKnownIDs: Set<UInt64> = []
+    private var metadataSettledIDs: Set<UInt64> = []
     /// The failure is "sign in first", which the sheet can offer to fix rather
     /// than only describe.
     private(set) var requiresSignIn = false
@@ -68,7 +68,7 @@ final class WorkshopSubscriptionSync {
         phase = .checking
         titles = [:]
         applicationIDs = []
-        metadataKnownIDs = []
+        metadataSettledIDs = []
         requiresSignIn = false
         requiresLibraryAccess = false
         submitted.removeAll { !isActive($0) }
@@ -142,7 +142,7 @@ final class WorkshopSubscriptionSync {
 
     /// Selected missing items that a press of Download would still send.
     func downloadableSelection() -> [UInt64] {
-        missing.filter { selection.contains($0) && metadataKnownIDs.contains($0) && !isActive($0) }
+        missing.filter { selection.contains($0) && metadataSettledIDs.contains($0) && !isActive($0) }
     }
 
     /// The latest check's missing items, then submitted ones still downloading that it did not list.
@@ -219,9 +219,10 @@ final class WorkshopSubscriptionSync {
             let end = min(start + Self.metadataFetchBatchSize, ids.count)
             let chunk = Array(ids[start ..< end])
             start = end
-            for (id, result) in await fetchMetadata(chunk) {
+            let results = await fetchMetadata(chunk)
+            metadataSettledIDs.formUnion(chunk)
+            for (id, result) in results {
                 guard case let .success(metadata) = result else { continue }
-                metadataKnownIDs.insert(id)
                 if WorkshopQueryItem.isApplication(tags: metadata.tags) {
                     applicationIDs.insert(id)
                 }

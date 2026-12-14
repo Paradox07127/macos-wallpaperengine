@@ -1511,7 +1511,7 @@ struct WallpaperAutomationSheet: View {
             switch report.outcome {
             case let .failed(failure):
                 error = failure.toastText
-            case let .prepareFailed(reason, nil):
+            case let .prepareFailed(reason, _):
                 error = reason
             default:
                 error = nil

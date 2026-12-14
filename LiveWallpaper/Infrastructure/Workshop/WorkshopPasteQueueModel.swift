@@ -22,7 +22,8 @@ final class WorkshopPasteQueueModel {
         }
 
         var downloadableItemID: UInt64? {
-            guard let metadata, !WorkshopQueryItem.isApplication(tags: metadata.tags) else { return nil }
+            guard state == .ready || state == .failed,
+                  !(metadata.map { WorkshopQueryItem.isApplication(tags: $0.tags) } ?? false) else { return nil }
             return publishedFileID
         }
     }

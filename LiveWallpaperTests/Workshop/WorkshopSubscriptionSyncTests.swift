@@ -104,7 +104,7 @@ struct WorkshopSubscriptionSyncTests {
         }
     }
 
-    @Test("A missing subscription offers no download until its metadata is known and it is not an Application")
+    @Test("A missing subscription offers no download until its metadata fetch settles, and never for an Application")
     func noDownloadBeforeMetadataIsKnown() async throws {
         let fixture = try SyncFixture()
         await TestScratch.withCleanup { await fixture.discard() } operation: {
@@ -129,7 +129,7 @@ struct WorkshopSubscriptionSyncTests {
 
             fixture.metadata.tags = nil
             await fixture.sync.refresh(using: fixture.doctor)
-            #expect(fixture.sync.downloadableSelection().isEmpty, "an item Steam gave no metadata for was offered for download")
+            #expect(fixture.sync.downloadableSelection() == [itemID], "an item whose metadata could not be read was held back")
         }
     }
 
