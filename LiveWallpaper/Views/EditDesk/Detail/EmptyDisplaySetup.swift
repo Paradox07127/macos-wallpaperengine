@@ -48,15 +48,17 @@ struct EmptyDisplaySetup<Accessory: View>: View {
     }
 
     private var introduction: some View {
-        ContentUnavailableView {
-            Label("No Wallpaper Yet", systemImage: "photo")
-        } description: {
-            Text("Choose a wallpaper for this display, or drop a file here.")
-        } actions: {
+        IllustratedEmptyState(
+            symbol: "photo",
+            title: "No Wallpaper Yet",
+            message: "Choose a wallpaper for this display, or drop a file here.",
+            accessibilityChildren: .contain
+        ) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: DesignTokens.Spacing.md) { setupButtons }
                 VStack(spacing: DesignTokens.Spacing.sm) { setupButtons }
             }
+            .padding(.top, DesignTokens.Spacing.xs)
         }
         .frame(width: introductionWidth)
     }
