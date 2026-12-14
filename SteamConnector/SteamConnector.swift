@@ -1911,8 +1911,14 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 respond(.steamCMDUnavailable, tail: Self.noExecutableReason)
                 return
             }
-            // `validate` repairs the previous run's pruned tree, so only the
-            // files we removed last time come back down the wire.
+            do {
+                let profile = try SteamCMDProfile.acquire(accountName: accountName)
+                defer { close(profile.fd) }
+                _ = try SteamLibraryWriter.resetPrunedWallpaperEngineStaging(accountName: accountName)
+            } catch {
+                respond(.unrecognized, tail: "Could not reset the pruned Wallpaper Engine staging tree: \(error)", executed: steamCMDPath)
+                return
+            }
             let run = Self.runSteamCMD(
                 steamCMDPath: steamCMDPath,
                 arguments: [

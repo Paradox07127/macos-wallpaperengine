@@ -458,6 +458,65 @@ struct WallpaperEnginePruneBehaviourTests {
     }
 }
 
+@Suite("Wallpaper Engine staging reset before an update")
+struct WallpaperEngineStagingResetTests {
+    private static func makeProfile(
+        stateFlags: Int,
+        installEntries: [String]
+    ) throws -> (home: URL, steamapps: URL, cleanup: () -> Void) {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory
+            .appendingPathComponent("steam-staging-reset-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let steamapps = try SteamCMDProfile.steamRoot(accountName: "alice", realHome: home.path)
+            .appendingPathComponent("steamapps", isDirectory: true)
+        let install = steamapps.appendingPathComponent("common/wallpaper_engine", isDirectory: true)
+        try fm.createDirectory(at: install, withIntermediateDirectories: true)
+        for entry in installEntries {
+            try Data("x".utf8).write(to: install.appendingPathComponent(entry))
+        }
+        try fm.createDirectory(at: steamapps.appendingPathComponent("downloading/431960"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: steamapps.appendingPathComponent("temp/431960"), withIntermediateDirectories: true)
+        try Data("\"AppState\"\n{\n\t\"appid\"\t\t\"431960\"\n\t\"StateFlags\"\t\t\"\(stateFlags)\"\n\t\"buildid\"\t\t\"23967692\"\n}\n".utf8)
+            .write(to: steamapps.appendingPathComponent("appmanifest_431960.acf"))
+        try Data("libs".utf8).write(to: steamapps.appendingPathComponent("libraryfolders.vdf"))
+        return (home, steamapps, { try? fm.removeItem(at: home) })
+    }
+
+    private static func exists(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
+    }
+
+    @Test("A pruned install that still reads as installed loses its manifest and staged delta")
+    func resetsPrunedInstall() throws {
+        let profile = try Self.makeProfile(stateFlags: 1062, installEntries: [])
+        defer { profile.cleanup() }
+        #expect(try SteamLibraryWriter.resetPrunedWallpaperEngineStaging(accountName: "alice", realHome: profile.home.path))
+        #expect(!Self.exists(profile.steamapps.appendingPathComponent("appmanifest_431960.acf")))
+        #expect(!Self.exists(profile.steamapps.appendingPathComponent("downloading")))
+        #expect(!Self.exists(profile.steamapps.appendingPathComponent("temp")))
+        #expect(Self.exists(profile.steamapps.appendingPathComponent("libraryfolders.vdf")))
+    }
+
+    @Test("An interrupted first download keeps its staged bytes")
+    func keepsInterruptedDownload() throws {
+        let profile = try Self.makeProfile(stateFlags: 1026, installEntries: [])
+        defer { profile.cleanup() }
+        #expect(try !SteamLibraryWriter.resetPrunedWallpaperEngineStaging(accountName: "alice", realHome: profile.home.path))
+        #expect(Self.exists(profile.steamapps.appendingPathComponent("appmanifest_431960.acf")))
+        #expect(Self.exists(profile.steamapps.appendingPathComponent("downloading/431960")))
+    }
+
+    @Test("An install that still has its files is left for SteamCMD to patch")
+    func keepsUnprunedInstall() throws {
+        let profile = try Self.makeProfile(stateFlags: 4, installEntries: ["wallpaper64.exe"])
+        defer { profile.cleanup() }
+        #expect(try !SteamLibraryWriter.resetPrunedWallpaperEngineStaging(accountName: "alice", realHome: profile.home.path))
+        #expect(Self.exists(profile.steamapps.appendingPathComponent("appmanifest_431960.acf")))
+        #expect(Self.exists(profile.steamapps.appendingPathComponent("common/wallpaper_engine/wallpaper64.exe")))
+    }
+}
+
 @Suite("SteamCMD isolated profiles")
 struct SteamCMDProfileTests {
     @Test("A profile redirected into the Steam client is refused")

@@ -525,6 +525,43 @@ enum SteamLibraryWriter {
         return assets
     }
 
+    private static let steamStateFullyInstalled = 4
+
+    static func resetPrunedWallpaperEngineStaging(
+        accountName: String,
+        realHome: String = SteamConnectorEnvironmentProbe.posixHomeDirectory()
+    ) throws -> Bool {
+        let home = URL(fileURLWithPath: realHome).resolvingSymlinksInPath()
+        let steamRoot = try SteamCMDProfile.steamRoot(accountName: accountName, realHome: home.path(percentEncoded: false))
+        let relative = Array(steamRoot.pathComponents.dropFirst(home.pathComponents.count)) + ["steamapps"]
+        let steamapps: Int32
+        do {
+            steamapps = try openDirectory(root: home, components: relative)
+        } catch WriteError.unexpectedLayout {
+            return false
+        }
+        defer { close(steamapps) }
+
+        let manifest = "appmanifest_\(SteamLibraryPaths.wallpaperEngineAppID).acf"
+        guard let text = try readManifest(parent: steamapps, name: manifest),
+              let flags = text.firstMatch(of: #/"StateFlags"\s+"(\d+)"/#).flatMap({ Int($0.1) }),
+              flags & steamStateFullyInstalled != 0 else { return false }
+
+        let common = openat(steamapps, "common", O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        if common >= 0 {
+            defer { close(common) }
+            let install = openat(common, "wallpaper_engine", O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+            if install >= 0 {
+                defer { close(install) }
+                guard try listDirectory(fd: install).allSatisfy({ $0 == "assets" }) else { return false }
+            }
+        }
+        for name in [manifest, "downloading", "temp"] {
+            try removeTree(parent: steamapps, name: name)
+        }
+        return true
+    }
+
     // MARK: - Descriptor-based traversal
 
     /// Opens `components` one level at a time from `root`, refusing to
