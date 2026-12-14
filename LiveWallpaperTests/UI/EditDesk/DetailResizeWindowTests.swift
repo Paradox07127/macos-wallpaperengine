@@ -143,7 +143,7 @@ struct DetailResizeWindowTests {
         #expect(host.stage?.model.stageSize == size, "\(step): the stage reports \(String(describing: host.stage?.model.stageSize))")
         for strip in host.dragStrips {
             let bar = host.frame(of: strip)
-            #expect(bar.height >= DetailGeometry.topBarHeight - 0.5, "\(step): a top bar drags the window only from \(describe(bar))")
+            #expect(bar.height >= DesignTokens.EditDesk.Spacing.topBar - 0.5, "\(step): a top bar drags the window only from \(describe(bar))")
             #expect(inside(bar, size), "\(step): the top bar sits at \(describe(bar)) in a \(size) window")
         }
         guard let column = host.canvasColumn else {

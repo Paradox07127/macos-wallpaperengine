@@ -329,7 +329,7 @@ extension PlaybackCoordinator {
     private func beginPreparedVideoSession(
         url: URL,
         screen: Screen,
-        configuration: ScreenConfiguration?,
+        configuration: ScreenConfiguration,
         transitionGeneration: Int,
         expectedConfigurationRevision: UInt64,
         beforeCommit: @MainActor @escaping () -> Bool = { true },
@@ -340,21 +340,19 @@ extension PlaybackCoordinator {
             Logger.warning("Screen with ID \(screen.id) not found in screens array", category: .screenManager)
             return
         }
-        if let configuration, let deferred = deferDuringWorkshopMutation(liveScreen, configuration, beforeCommit) {
+        if let deferred = deferDuringWorkshopMutation(liveScreen, configuration, beforeCommit) {
             completion?(deferred)
             return
         }
 
         let player = makeVideoPlayer(
-            url, liveScreen.frame, configuration?.fitMode ?? .aspectFill,
-            configuration?.activeWallpaper.packageVideoEntryName
+            url, liveScreen.frame, configuration.fitMode,
+            configuration.activeWallpaper.packageVideoEntryName
         )
 
-        if let configuration {
-            player.setVolume(configuration.videoVolume)
-            player.setVideoColorSpace(configuration.videoColorSpace)
-            player.setPlaybackSpeed(configuration.playbackSpeed)
-        }
+        player.setVolume(configuration.videoVolume)
+        player.setVideoColorSpace(configuration.videoColorSpace)
+        player.setPlaybackSpeed(configuration.playbackSpeed)
         // Candidate stays silent; leadership restores mute only after commit.
         player.setMuted(true)
 
@@ -444,9 +442,6 @@ extension PlaybackCoordinator {
                     guard base == .ready,
                           let self,
                           let liveScreen = currentScreen() else { return base }
-                    guard let configuration else {
-                        return .ready
-                    }
                     if configuration.effectConfig.hasActiveEffect {
                         let effectsPrepared = await self.prepareVideoEffects(
                             player,
@@ -489,7 +484,7 @@ extension PlaybackCoordinator {
                 beforeCommit: {
                     guard let liveScreen = currentScreen() else { return false }
                     // A rewrite that began after this candidate opened its file: park instead of installing; the bump keeps the veto from surfacing as a load error.
-                    if let configuration, let deferred = self.deferDuringWorkshopMutation(liveScreen, configuration, beforeCommit) {
+                    if let deferred = self.deferDuringWorkshopMutation(liveScreen, configuration, beforeCommit) {
                         parkedForWorkshopMutation = deferred
                         self.transition.bumpTransition(for: screenID)
                         return false
@@ -511,13 +506,11 @@ extension PlaybackCoordinator {
                         [markSessionStateChanged = self.markSessionStateChanged] in
                         markSessionStateChanged()
                     }
-                    if let configuration {
-                        player.setMuted(configuration.muted || audioMutedByApplicationRule)
-                        self.applyConfigurationWhenAssetReady(
-                            player: player,
-                            screen: liveScreen
-                        )
-                    }
+                    player.setMuted(configuration.muted || audioMutedByApplicationRule)
+                    applyConfigurationWhenAssetReady(
+                        player: player,
+                        screen: liveScreen
+                    )
                     self.reportRuntimeError(screenID, nil)
                     self.resetPlaybackStateMachine(liveScreen)
                     self.applyPolicy(liveScreen)

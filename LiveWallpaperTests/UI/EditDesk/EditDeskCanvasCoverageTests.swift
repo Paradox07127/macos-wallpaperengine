@@ -146,7 +146,7 @@ struct EditDeskCanvasCoverageTests {
                 shellsHidden = stage?.displayLayers[screen.id]?.layer.superlayer?.isHidden
             }
         )
-        let strip = CGRect(x: 0, y: 0, width: Self.size.width, height: DetailGeometry.topBarHeight)
+        let strip = CGRect(x: 0, y: 0, width: Self.size.width, height: DesignTokens.EditDesk.Spacing.topBar)
         let share = coverage.share(strip)
         let dots = coverage.dotCells(strip)
         print("CANVAS-COVERAGE real-detail strip=\(share) dots=\(dots) shellsHidden=\(String(describing: shellsHidden))")

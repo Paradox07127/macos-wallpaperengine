@@ -3,10 +3,6 @@ import Foundation
 import LiveWallpaperCore
 import SwiftUI
 
-enum DetailGeometry {
-    static let topBarHeight = DesignTokens.EditDesk.Spacing.topBar
-}
-
 /// What the detail top bar shows for every display, current one included.
 struct DetailDisplayTag: Identifiable, Equatable {
     let id: CGDirectDisplayID

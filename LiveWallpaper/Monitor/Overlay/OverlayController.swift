@@ -486,13 +486,6 @@ final class OverlayController: NSObject {
         Set(hosts.keys)
     }
 
-    func debugWindow(screenID: CGDirectDisplayID, module: MonitorOverlayModule) -> OverlayWindow? {
-        hosts[MonitorOverlayHostKey(screenID: screenID, module: module)]?.window
-    }
-
-    /// nil = read the real mouse buttons.
-    var debugPointerIsCaptured: Bool?
-
     /// nil = read the system Reduce Motion setting.
     var debugReduceMotionOverride: Bool? {
         get { reduceMotionWatcher.override }
@@ -511,13 +504,6 @@ final class OverlayController: NSObject {
         hosts[MonitorOverlayHostKey(screenID: screenID, module: .music)]?.musicConfig
     }
     #endif
-
-    func boardEditCallback(
-        screenID: CGDirectDisplayID,
-        module: MonitorOverlayModule
-    ) -> ((MonitorBoardConfiguration) -> Void)? {
-        hosts[MonitorOverlayHostKey(screenID: screenID, module: module)]?.board?.onConfigurationEdited
-    }
 
     func waitUntilRuntimeSettled() async {
         let task = runtimeReconciliationTask
@@ -540,20 +526,12 @@ final class OverlayController: NSObject {
             host.window.setInteractive(false)
             return
         }
-        guard !pointerIsCaptured else { return }
+        guard !OverlayPointerGate.pointerIsCaptured else { return }
         let point = screenPoint ?? NSEvent.mouseLocation
         host.window.setInteractive(OverlayPointerGate.windowTakesMouseEvents(
             scope: scope,
             pointerIsOverLiveArea: scope == .widgetsOnly && hostAcceptsPointer(host, atScreenPoint: point)
         ))
-    }
-
-    private var pointerIsCaptured: Bool {
-        #if DEBUG
-        return debugPointerIsCaptured ?? OverlayPointerGate.pointerIsCaptured
-        #else
-        return OverlayPointerGate.pointerIsCaptured
-        #endif
     }
 
     private func hostAcceptsPointer(_ host: Host, atScreenPoint screenPoint: NSPoint) -> Bool {
