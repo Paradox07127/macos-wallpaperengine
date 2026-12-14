@@ -1,6 +1,7 @@
 #if !LITE_BUILD
 import Foundation
 import LiveWallpaperCore
+import os
 
 /// Release uses only the bundled toolchain; Debug can explicitly opt into local binaries through its environment.
 enum WPEParityShaderToolchain {
@@ -14,6 +15,8 @@ enum WPEParityShaderToolchain {
         let dxcompiler: URL
         let metalIRConverter: URL
     }
+
+    private static let loggedIdentity = OSAllocatedUnfairLock<String?>(initialState: nil)
 
     static func makeCompiler() -> Result<WPEParityHelperShaderCompiler, Unavailable> {
         let contents = Bundle.main.bundleURL.appending(path: "Contents", directoryHint: .isDirectory)
@@ -45,10 +48,16 @@ enum WPEParityShaderToolchain {
                     workDirectory: FileManager.default.temporaryDirectory.appending(path: "wpe-shaderc",
                                                                                     directoryHint: .isDirectory)
                 )
-                Logger.notice("WPE parity toolchain appPID=\(ProcessInfo.processInfo.processIdentifier) "
-                    + "origin=\(location.origin) helper=\(location.helper.lastPathComponent) "
-                    + "dxcompiler=\(location.dxcompiler.lastPathComponent) msc=\(location.metalIRConverter.lastPathComponent) "
-                    + "compilerIdentity=\(compiler.compilerIdentity)", category: .wpeRender)
+                let identity = "origin=\(location.origin) compilerIdentity=\(compiler.compilerIdentity)"
+                if loggedIdentity.withLock({ logged in
+                    defer { logged = identity }
+                    return logged != identity
+                }) {
+                    Logger.notice("WPE parity toolchain appPID=\(ProcessInfo.processInfo.processIdentifier) "
+                        + "helper=\(location.helper.lastPathComponent) "
+                        + "dxcompiler=\(location.dxcompiler.lastPathComponent) msc=\(location.metalIRConverter.lastPathComponent) "
+                        + identity, category: .wpeRender)
+                }
                 return .success(compiler)
             } catch {
                 return .failure(Unavailable(description: "wpe-shaderc at \(location.helper.path) unusable: \(error)"))

@@ -641,7 +641,7 @@ final class WorkshopDownloadCoordinator {
             entry,
             clearsDeleteTombstone: true
         )
-        Logger.info("Imported downloaded Workshop item into the library", category: .workshop)
+        Logger.notice("Imported downloaded Workshop item into the library", category: .workshop)
         return entry
     }
 

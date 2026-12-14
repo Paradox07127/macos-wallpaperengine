@@ -73,22 +73,7 @@ public struct AtomicFileStore<Value: Codable> {
             return value
         }
 
-        if fileExists(fileURL) {
-            Logger.warning(
-                "AtomicFileStore primary unreadable at \(fileURL.lastPathComponent); attempting backup",
-                category: category
-            )
-        }
-
-        guard let backup = decode(from: backupURL) else {
-            if fileExists(backupURL) {
-                Logger.error(
-                    "AtomicFileStore backup also unreadable at \(backupURL.lastPathComponent)",
-                    category: category
-                )
-            }
-            return nil
-        }
+        guard let backup = decode(from: backupURL) else { return nil }
 
         Logger.info(
             "AtomicFileStore recovered from backup at \(backupURL.lastPathComponent)",
@@ -175,9 +160,9 @@ public struct AtomicFileStore<Value: Codable> {
             let data = try Data(contentsOf: url)
             return try decoder.decode(Value.self, from: data)
         } catch {
-            Logger.warning(
+            Logger.repeatedWarning(
                 "AtomicFileStore decode failed for \(url.lastPathComponent): \(error.localizedDescription)",
-                category: category
+                source: .fileStoreDecode, category: category
             )
             return nil
         }

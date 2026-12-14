@@ -274,7 +274,11 @@ enum SteamConnectorClient {
     ) -> Result<Value, SteamConnectorFailure> {
         reply.flatMap { data in
             do {
-                return try .success(JSONDecoder().decode(type, from: data))
+                let value = try JSONDecoder().decode(type, from: data)
+                if let outcome = Mirror(reflecting: value).children.first(where: { $0.label == "outcome" })?.value {
+                    Logger.notice("Steam connector call \(caller) ended: \(outcome)", category: .workshop)
+                }
+                return .success(value)
             } catch {
                 return .failure(recordFailure(CallFailure(cause: .undecodable), call: caller))
             }

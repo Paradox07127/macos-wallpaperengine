@@ -408,7 +408,7 @@ final class WorkshopFolderImportCoordinator {
             defaults.set(data, forKey: Self.pruneBaselineKey)
         }
         if removed > 0 {
-            Logger.info("Removed \(removed) library entries whose Steam Workshop items Steam deleted", category: .workshop)
+            Logger.notice("Removed \(removed) library entries whose Steam Workshop items Steam deleted", category: .workshop)
         }
     }
 

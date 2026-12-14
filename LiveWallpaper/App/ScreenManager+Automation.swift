@@ -71,6 +71,7 @@ extension ScreenManager {
                   matchingImportedAt: importedAt,
                   recordingDeleteTombstone: recordingDeleteTombstone
               ) else { return false }
+        Logger.notice("Removed library item (workshop \(workshopID))", category: .screenManager)
         // A local copy keeps its manifest's Workshop id, so the id alone would also match the Steam item it was copied from.
         let matchesRemoved = { (origin: WPEOrigin) in SettingsManager.isSameWPEItem(origin, removed) }
         clearActiveWPEWallpaper(

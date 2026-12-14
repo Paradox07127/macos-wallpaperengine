@@ -187,7 +187,7 @@ public final class Logger {
     }
 
     public enum RepeatedWarningSource: String, Sendable {
-        case bookmarkResolution, sceneSpanPresent, soundEngineStart, sceneScript
+        case bookmarkResolution, sceneSpanPresent, soundEngineStart, sceneScript, fileStoreDecode, steamLibraryGrant
     }
 
     private static let repeatedWarningBudgets = OSAllocatedUnfairLock(initialState: [RepeatedWarningSource: AuthoredErrorBudget]())

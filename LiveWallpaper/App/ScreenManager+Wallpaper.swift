@@ -83,6 +83,7 @@ extension ScreenManager {
     /// Bump latest-intent even for no-op selects (cancel older prepared candidates).
     @discardableResult
     func beginExplicitWallpaperSelection(for screen: Screen) -> Int {
+        Logger.notice("Manual wallpaper selection on screen \(screen.id)", category: .screenManager)
         wallpaperLoads.clear(for: screen)
         setTransientRuntimeError(nil, for: screen.id)
         #if !LITE_BUILD
@@ -335,7 +336,7 @@ extension ScreenManager {
         let controllers = screens.compactMap(\.playbackController)
         let wantsPause = Self.globalToggleWantsPause(controllers)
 
-        Logger.info("Toggling global playback: \(wantsPause ? "pausing" : "playing") all videos", category: .videoPlayer)
+        Logger.notice("Toggling global playback: \(wantsPause ? "pausing" : "playing") all videos", category: .videoPlayer)
 
         for screen in screens {
             guard let playback = screen.playbackController else { continue }
@@ -357,6 +358,7 @@ extension ScreenManager {
     func togglePlayback(for screen: Screen) {
         guard let playback = screen.playbackController else { return }
         // Per-screen buttons draw intent, so a policy-suspended screen shows Pause and must really pause; unlike `shouldPauseOnToggle` on purpose.
+        Logger.notice("User \(playback.userIntendsToPlay ? "paused" : "resumed") screen \(screen.id)", category: .videoPlayer)
         if playback.userIntendsToPlay {
             playback.pause()
             persistUserPause(true, for: screen)
@@ -373,6 +375,7 @@ extension ScreenManager {
         guard !isTerminating, screens.contains(where: { $0 === screen }),
               let playback = screen.playbackController else { return }
         if playback.userIntendsToPlay != playing {
+            Logger.notice("Automation client \(playing ? "resumed" : "paused") screen \(screen.id)", category: .videoPlayer)
             if playing { playback.play() } else { playback.pause() }
         }
         persistUserPause(!playing, for: screen)
@@ -406,7 +409,7 @@ extension ScreenManager {
         guard !isTerminating else { return }
         wallpapersGloballyEnabled = enabled
         UserDefaults.appScoped().set(enabled, forKey: Self.globallyEnabledDefaultsKey)
-        Logger.info("\(enabled ? "Enabling" : "Disabling") all wallpaper rendering (master gate)", category: .screenManager)
+        Logger.notice("\(enabled ? "Enabling" : "Disabling") all wallpaper rendering (master gate)", category: .screenManager)
 
         applyGlobalRenderGate()
         commitWallpaperSessionState()

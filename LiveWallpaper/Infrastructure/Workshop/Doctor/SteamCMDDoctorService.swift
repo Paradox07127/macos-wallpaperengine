@@ -1569,7 +1569,7 @@ final class SteamCMDDoctorService {
             guard WPEEngineAssetsLibrary.isContainerInternal(url) || (resolved.isSecurityScoped && access.isOpen) else {
                 access.end()
                 workdirResolutionFailed = true
-                Logger.warning("Steam library grant resolved without sandbox access; re-authorization needed", category: .workshop)
+                Logger.repeatedWarning("Steam library grant resolved without sandbox access; re-authorization needed", source: .steamLibraryGrant, category: .workshop)
                 throw SteamCMDDoctorError.bookmarkResolution(url.path(percentEncoded: false))
             }
             if resolved.didRefresh {

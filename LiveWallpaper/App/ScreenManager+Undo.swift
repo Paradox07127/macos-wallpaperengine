@@ -29,5 +29,6 @@ extension ScreenManager: UndoRestoring {
     func noteAutomaticSwitch(on screen: Screen, source: AutomaticSwitchMark.Source) {
         let serial = (automaticSwitchMarks[screen.displayFingerprint]?.serial ?? 0) + 1
         automaticSwitchMarks[screen.displayFingerprint] = AutomaticSwitchMark(serial: serial, source: source)
+        Logger.notice("Automatic wallpaper switch on screen \(screen.id): \(source)", category: .screenManager)
     }
 }

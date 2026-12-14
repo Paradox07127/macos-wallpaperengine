@@ -501,7 +501,7 @@ final class ScreenManager {
 
     func reloadWallpaperForScreen(_ screen: Screen) {
         guard !isTerminating else { return }
-        Logger.info("Manually reloading wallpaper for screen \(screen.id)", category: .screenManager)
+        Logger.notice("Manually reloading wallpaper for screen \(screen.id)", category: .screenManager)
 
         guard let configuration = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint) else {
             releaseRuntimeSession(screen)

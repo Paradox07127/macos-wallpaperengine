@@ -151,32 +151,32 @@ extension ScreenManager {
     }
 
     private func handleScreenLocked() {
-        Logger.info("Screen locked — suspending wallpaper sessions", category: .lifecycle)
+        Logger.notice("Screen locked — suspending wallpaper sessions", category: .lifecycle)
         setUserAbsence(.screenLocked, present: true)
     }
 
     private func handleDisplaySleep() {
-        Logger.info("Display asleep — suspending wallpaper sessions", category: .lifecycle)
+        Logger.notice("Display asleep — suspending wallpaper sessions", category: .lifecycle)
         setUserAbsence(.displaySleep, present: true)
     }
 
     private func handleDisplayWake() {
-        Logger.info("Display awake — restoring wallpaper sessions", category: .lifecycle)
+        Logger.notice("Display awake — restoring wallpaper sessions", category: .lifecycle)
         setUserAbsence(.displaySleep, present: false)
     }
 
     private func handleScreenUnlocked() {
-        Logger.info("Screen unlocked — restoring wallpaper sessions", category: .lifecycle)
+        Logger.notice("Screen unlocked — restoring wallpaper sessions", category: .lifecycle)
         setUserAbsence(.screenLocked, present: false)
     }
 
     private func handleSessionResignedActive() {
-        Logger.info("Switched to another user — suspending wallpaper sessions", category: .lifecycle)
+        Logger.notice("Switched to another user — suspending wallpaper sessions", category: .lifecycle)
         setUserAbsence(.sessionInactive, present: true)
     }
 
     private func handleSessionBecameActive() {
-        Logger.info("Session active again — restoring wallpaper sessions", category: .lifecycle)
+        Logger.notice("Session active again — restoring wallpaper sessions", category: .lifecycle)
         setUserAbsence(.sessionInactive, present: false)
     }
 
@@ -632,12 +632,12 @@ extension ScreenManager {
     }
 
     private func handleSystemSleep() {
-        Logger.info("System sleep detected", category: .lifecycle)
+        Logger.notice("System sleep detected", category: .lifecycle)
         setUserAbsence(.systemSleep, present: true)
     }
 
     private func handleSystemWake() {
-        Logger.info("System wake detected", category: .lifecycle)
+        Logger.notice("System wake detected", category: .lifecycle)
         refreshScreens()
         powerMonitor.refreshPowerStatus()
         setUserAbsence(.systemSleep, present: false)
