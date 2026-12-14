@@ -2,7 +2,7 @@ import Foundation
 
 /// Mirrors `Logger` output into a rotated file at `~/Library/Logs/LiveWallpaper/runtime.log`.
 /// Only notice+ is admitted, so `notice` means "shows up in a user's bug report".
-/// `@unchecked Sendable`: `lock` guards `writeHandle`, `cachedSize` and the formatter; everything else is `let`.
+/// `@unchecked Sendable`: `lock` guards `writeHandle` and the formatter; everything else is `let`.
 public final class LogFileSink: @unchecked Sendable {
     public static let shared = LogFileSink()
 
@@ -22,9 +22,7 @@ public final class LogFileSink: @unchecked Sendable {
     private let rotationByteThreshold: UInt64 = 1_048_576  // 1 MiB
     private static let rotationKeepCount = 3
 
-    /// Persistent append handle + in-memory size, both guarded by `lock`. Reset on rotation.
     private var writeHandle: FileHandle?
-    private var cachedSize: UInt64 = 0
 
     private convenience init() {
         self.init(fileURL: Self.prepareLogFileURL())
@@ -36,10 +34,6 @@ public final class LogFileSink: @unchecked Sendable {
         formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         self.fileURL = fileURL
-        if let url = fileURL,
-           let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? UInt64 {
-            cachedSize = size
-        }
     }
 
     deinit {
@@ -91,16 +85,14 @@ public final class LogFileSink: @unchecked Sendable {
     private func appendUnlocked(_ entry: String, to url: URL) {
         guard let data = entry.data(using: .utf8) else { return }
         guard let handle = openWriteHandleUnlocked(url) else {
-            if !FileManager.default.fileExists(atPath: url.path),
-               FileManager.default.createFile(atPath: url.path, contents: data,
-                                              attributes: [.posixPermissions: NSNumber(value: Int16(0o600))]) {
-                cachedSize = UInt64(data.count)
+            if !FileManager.default.fileExists(atPath: url.path) {
+                FileManager.default.createFile(atPath: url.path, contents: data,
+                                               attributes: [.posixPermissions: NSNumber(value: Int16(0o600))])
             }
             return
         }
         do {
             try handle.write(contentsOf: data)
-            cachedSize &+= UInt64(data.count)
         } catch {
             try? handle.close()
             writeHandle = nil
@@ -108,23 +100,35 @@ public final class LogFileSink: @unchecked Sendable {
     }
 
     private func openWriteHandleUnlocked(_ url: URL) -> FileHandle? {
-        if let handle = writeHandle { return handle }
-        guard let handle = try? FileHandle(forWritingTo: url) else { return nil }
-        guard (try? handle.seekToEnd()) != nil else {
+        if let handle = writeHandle {
+            if Self.names(handle.fileDescriptor, theFileAt: url) { return handle }
             try? handle.close()
-            return nil
+            writeHandle = nil
         }
+        let descriptor = open(url.path, O_WRONLY | O_APPEND | O_CLOEXEC)
+        guard descriptor >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         writeHandle = handle
         return handle
     }
 
-    private func rotateIfNeededUnlocked(url: URL) {
-        guard cachedSize >= rotationByteThreshold else { return }
+    private static func names(_ descriptor: Int32, theFileAt url: URL) -> Bool {
+        var held = stat()
+        var current = stat()
+        return fstat(descriptor, &held) == 0 && stat(url.path, &current) == 0
+            && held.st_dev == current.st_dev && held.st_ino == current.st_ino
+    }
 
-        // Release the handle before moving the file out from under it; the next
-        // append reopens against the fresh empty file.
-        try? writeHandle?.close()
-        writeHandle = nil
+    private func rotateIfNeededUnlocked(url: URL) {
+        var info = stat()
+        guard let handle = writeHandle, fstat(handle.fileDescriptor, &info) == 0,
+              UInt64(info.st_size) >= rotationByteThreshold,
+              flock(handle.fileDescriptor, LOCK_EX) == 0 else { return }
+        defer {
+            try? handle.close()
+            writeHandle = nil
+        }
+        guard Self.names(handle.fileDescriptor, theFileAt: url) else { return }
 
         let fm = FileManager.default
         let oldest = url.deletingPathExtension()
@@ -141,7 +145,6 @@ public final class LogFileSink: @unchecked Sendable {
         // log predates the 0600 policy.
         try? fm.setAttributes([.posixPermissions: NSNumber(value: Int16(0o600))], ofItemAtPath: firstRotated.path)
         fm.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: NSNumber(value: Int16(0o600))])
-        cachedSize = 0
     }
 
     public static func levelTag(_ level: Logger.Level) -> String {
@@ -227,12 +230,25 @@ public final class LogFileSink: @unchecked Sendable {
         return String(data: data, encoding: .utf8)
     }
 
+    static func logDirectory(arguments: [String], environment: [String: String], library: URL, temporary: URL) -> URL {
+        let isTestHost = arguments.contains("--ui-testing")
+            || environment["LIVEWALLPAPER_TESTING"] == "1"
+            || environment["LIVEWALLPAPER_UI_TESTING"] == "1"
+            || environment.keys.contains { $0.localizedCaseInsensitiveContains("XCTest") }
+        return isTestHost
+            ? temporary.appendingPathComponent("LiveWallpaperTestLogs", isDirectory: true)
+            : library.appendingPathComponent("Logs/LiveWallpaper", isDirectory: true)
+    }
+
     private static func prepareLogFileURL() -> URL? {
         let fm = FileManager.default
         guard let libraryURL = fm.urls(for: .libraryDirectory, in: .userDomainMask).first else {
             return nil
         }
-        let directory = libraryURL.appendingPathComponent("Logs/LiveWallpaper", isDirectory: true)
+        let directory = logDirectory(
+            arguments: ProcessInfo.processInfo.arguments, environment: ProcessInfo.processInfo.environment,
+            library: libraryURL, temporary: fm.temporaryDirectory
+        )
         do {
             try fm.createDirectory(
                 at: directory, withIntermediateDirectories: true,

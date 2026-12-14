@@ -251,6 +251,10 @@ final class WPEEngineAssetsInstaller {
             return
         }
         doctor.noteExecutionReceipt(result.executedBinaryPath)
+        if result.outcome != .installed {
+            let tail = doctor.redacted(result.diagnosticTail).replacingOccurrences(of: "\n", with: " ⏎ ")
+            Logger.warning("Engine assets install ended \(result.outcome.rawValue): \(tail)", category: .workshop)
+        }
         switch result.outcome {
         case .installed:
             doctor.noteSuccessfulSteamOperation(generation: generation)

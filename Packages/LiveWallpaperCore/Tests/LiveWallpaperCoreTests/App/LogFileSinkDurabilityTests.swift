@@ -62,6 +62,59 @@ struct LogFileSinkDurabilityTests {
         #expect(current.contains("new entry"))
     }
 
+    @Test("Two writers on one log keep each other's lines")
+    func interleavedWritersKeepEveryLine() throws {
+        let directory = try Self.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("runtime.log")
+        FileManager.default.createFile(atPath: file.path, contents: nil)
+        let first = LogFileSink(fileURL: file)
+        let second = LogFileSink(fileURL: file)
+
+        first.record(category: .wpeRender, level: .error, message: "first-one", file: "/s/Test.swift", line: 1)
+        second.record(category: .wpeRender, level: .error, message: "second-one", file: "/s/Test.swift", line: 2)
+        first.record(category: .wpeRender, level: .error, message: "first-two", file: "/s/Test.swift", line: 3)
+
+        let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+        #expect(lines.count == 3)
+        #expect(lines.map { $0.hasSuffix("first-one") || $0.hasSuffix("second-one") || $0.hasSuffix("first-two") } == [true, true, true])
+    }
+
+    @Test("A writer follows a rotation another writer performed")
+    func writerFollowsForeignRotation() throws {
+        let directory = try Self.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("runtime.log")
+        FileManager.default.createFile(atPath: file.path, contents: nil)
+        let first = LogFileSink(fileURL: file)
+        let second = LogFileSink(fileURL: file)
+
+        first.record(category: .wpeRender, level: .error, message: "before", file: "/s/Test.swift", line: 1)
+        second.record(category: .wpeRender, level: .error, message: String(repeating: "x", count: 1_100_000), file: "/s/Test.swift", line: 2)
+        first.record(category: .wpeRender, level: .error, message: "after", file: "/s/Test.swift", line: 3)
+
+        #expect(try String(contentsOf: file, encoding: .utf8).hasSuffix("after\n"))
+        let rotated = try String(contentsOf: directory.appendingPathComponent("runtime.1.log"), encoding: .utf8)
+        #expect(rotated.contains("before") && !rotated.contains("after"))
+        #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("runtime.2.log").path))
+    }
+
+    @Test("A test host logs to the temporary directory, never the user's Logs folder")
+    func hostUnderTestLogsElsewhere() {
+        let library = URL(fileURLWithPath: "/Users/someone/Library", isDirectory: true)
+        let temporary = URL(fileURLWithPath: "/private/tmp/scratch", isDirectory: true)
+        let app = LogFileSink.logDirectory(arguments: ["Loomscreen"], environment: ["HOME": "/Users/someone"], library: library, temporary: temporary)
+        #expect(app.path == "/Users/someone/Library/Logs/LiveWallpaper")
+        for (arguments, environment) in [
+            (["Loomscreen", "--ui-testing"], [:]),
+            (["Loomscreen"], ["XCTestConfigurationFilePath": "/x"]),
+            (["Loomscreen"], ["LIVEWALLPAPER_TESTING": "1"]),
+        ] as [([String], [String: String])] {
+            let host = LogFileSink.logDirectory(arguments: arguments, environment: environment, library: library, temporary: temporary)
+            #expect(host.path.hasPrefix("/private/tmp/scratch/"))
+        }
+    }
+
     @Test("The tail hint single-quotes the whole path")
     func tailHintQuotesShellMetacharacters() {
         let sink = LogFileSink(fileURL: URL(fileURLWithPath: "/Users/o'neil/$HOME (x)/runtime.log"))
