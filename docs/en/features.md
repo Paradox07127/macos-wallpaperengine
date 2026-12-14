@@ -16,7 +16,7 @@ and the app target's build gates.
   includes System Wallpaper (macOS 26+).
 - **Display editor**: Wallpaper and Overlays tabs. Wallpaper shows the preview with
   a control bar and the floating **Wallpaper Properties** panel. Overlays uses one
-  canvas, a **Layers** list and the **Add Overlay** widget library for widgets, clock
+  canvas, a **Layers** list and the **Add Widget** widget library for widgets, clock
   and music; settings of a selected widget open in a panel beside it. Particles and
   weather response belong to **Effect Layer**, the last row in **Layers**. Widget interaction
   receives clicks only over visible widgets; empty desktop areas stay click-through.
@@ -223,11 +223,6 @@ policy. Lock/sleep, critical memory pressure and critical thermal state are
 safety suspends. Full-screen, window occlusion, battery, Low Power Mode and
 per-app rules are configurable policies; **never pause** app rules only veto
 the discretionary policies. Menu-bar and display status explain pause reasons.
-
-The separate **Pause when an app window is visible** option pauses only displays
-with an ordinary visible app window, regardless of its size. Other displays keep
-playing. It resumes when the last window is minimized, closed, or moved away.
-It is off by default and requires no additional privacy permissions.
 
 Moderate thermal pressure reduces scene/web frame rates and can suspend video.
 A manual pause retains a still frame and enters deeper resource hibernation

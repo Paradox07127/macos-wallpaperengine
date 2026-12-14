@@ -57,7 +57,7 @@ See [Quick Start](quick-start.md#4-playlists-and-rotation).
 
 Switch the display editor to **Overlays**. The canvas brings widgets, clock
 and music together. Use the **Layers** list to select objects; the settings of
-the selected object open in a panel beside it. **Add Overlay** at the bottom
+the selected object open in a panel beside it. **Add Widget** at the bottom
 opens the widget library: choose a type on the left, then click a size to add
 it or drag it onto the canvas. The library includes eleven widget types plus
 independent music and clock layers. The red cross on a selected widget removes
