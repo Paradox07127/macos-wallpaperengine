@@ -10,6 +10,7 @@ struct SchemeLibraryView: View {
     @State private var renameDraft: String = ""
     @State private var searchText: String = ""
     @State private var typeFilter: SchemeTypeFilter = .all
+    @State private var isFilterPanelExpanded = false
     @State private var pendingDestructive: PendingDestructive?
     @AppStorage("loomscreen.savedLibrary.sortOrder.v1", store: .appScoped())
     private var sortRaw = "recent"
@@ -56,27 +57,36 @@ struct SchemeLibraryView: View {
     }
 
     private func filterBar(availableTypes: Set<WallpaperType>) -> some View {
-        LibraryToolbarRow {
-            if availableTypes.count > 1 {
-                typeChipRow(availableTypes: availableTypes)
-            }
-        } search: {
-            LibrarySearchField(text: $searchText, prompt: "Search schemes")
-        } sort: {
-            LibrarySortControl(label: Text(Self.sortTitle(sortOrder))) {
-                Picker("Sort", selection: Binding(
-                    get: { sortOrder },
-                    set: { sortOrder = $0 }
-                )) {
-                    ForEach([SavedLibraryModel.Sort.recentlyUsed, .name, .type], id: \.self) { order in
-                        Text(Self.sortTitle(order)).tag(order)
-                    }
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            LibraryToolbarRow {
+                if availableTypes.count > 1 {
+                    FiltersToggle(isExpanded: $isFilterPanelExpanded, activeCount: isTypeFilterActive(availableTypes: availableTypes) ? 1 : 0)
+                        .atlasRole("SchemeFiltersToggle")
                 }
-                .labelsHidden()
-                .pickerStyle(.inline)
+            } search: {
+                LibrarySearchField(text: $searchText, prompt: "Search schemes")
+            } sort: {
+                LibrarySortControl(label: Text(Self.sortTitle(sortOrder))) {
+                    Picker("Sort", selection: Binding(
+                        get: { sortOrder },
+                        set: { sortOrder = $0 }
+                    )) {
+                        ForEach([SavedLibraryModel.Sort.recentlyUsed, .name, .type], id: \.self) { order in
+                            Text(Self.sortTitle(order)).tag(order)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.inline)
+                }
+            } actions: {
+                EmptyView()
             }
-        } actions: {
-            EmptyView()
+            if isFilterPanelExpanded, availableTypes.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    typeChipRow(availableTypes: availableTypes)
+                }
+                .foldTransition()
+            }
         }
         .padding(.horizontal, DesignTokens.LibraryFilterBar.horizontalPadding)
         .padding(.top, DesignTokens.EditDesk.Spacing.filterRowInset)

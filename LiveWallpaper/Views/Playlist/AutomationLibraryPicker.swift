@@ -63,6 +63,7 @@ struct AutomationLibraryPicker: View {
     @State private var search = ""
     /// nil shows every kind.
     @State private var kindName: String?
+    @State private var isFilterPanelExpanded = false
     @State private var sort: SavedLibraryModel.Sort
 
     #if !MAS_BUILD
@@ -127,21 +128,32 @@ struct AutomationLibraryPicker: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            LibraryToolbarRow {
-                FilterChip(title: Text("All"), isSelected: kindName == nil) {
-                    kindName = nil
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                LibraryToolbarRow {
+                    FiltersToggle(isExpanded: $isFilterPanelExpanded, activeCount: kindName == nil ? 0 : 1)
+                        .atlasRole("AutomationPickerFiltersToggle")
+                } search: {
+                    LibrarySearchField(text: $search, prompt: "Search wallpapers")
+                } sort: {
+                    LibrarySortMenu(sort: $sort)
+                } actions: {
+                    EmptyView()
                 }
-                ForEach(presentKinds, id: \.localizedName) { kind in
-                    FilterChip(title: Text(verbatim: kind.localizedName), isSelected: kindName == kind.localizedName) {
-                        kindName = kind.localizedName
+                if isFilterPanelExpanded {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: DesignTokens.Spacing.sm) {
+                            FilterChip(title: Text("All"), isSelected: kindName == nil) {
+                                kindName = nil
+                            }
+                            ForEach(presentKinds, id: \.localizedName) { kind in
+                                FilterChip(title: Text(verbatim: kind.localizedName), isSelected: kindName == kind.localizedName) {
+                                    kindName = kind.localizedName
+                                }
+                            }
+                        }
                     }
+                    .foldTransition()
                 }
-            } search: {
-                LibrarySearchField(text: $search, prompt: "Search wallpapers")
-            } sort: {
-                LibrarySortMenu(sort: $sort)
-            } actions: {
-                EmptyView()
             }
             .padding(.horizontal, DesignTokens.LibraryFilterBar.horizontalPadding)
             .padding(.vertical, DesignTokens.LibraryFilterBar.verticalPadding)
