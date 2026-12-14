@@ -7,41 +7,41 @@
     <description>Updates for Loomscreen Pro</description>
     <language>en</language>
     <item>
-      <title>Version 1.1.0</title>
-      <pubDate>Sun, 13 Dec 2026 09:48:49 +0000</pubDate>
-      <sparkle:version>1.1.0</sparkle:version>
-      <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
+      <title>Version 1.1.1</title>
+      <pubDate>Mon, 14 Dec 2026 00:47:39 +0000</pubDate>
+      <sparkle:version>1.1.1</sparkle:version>
+      <sparkle:shortVersionString>1.1.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <description sparkle:descriptionFormat="html"><![CDATA[
 <p><strong>What's New</strong></p>
 <ul>
-<li>Wallpaper options float over the preview in a glass panel you can collapse, resize and drag.</li>
-<li>Widgets come from a pull-up widget library with live previews, and their settings open beside the widget.</li>
-<li>The effect layer is a row in the Layers list. Hide all overlays from the eye button or the menu bar, and they stay hidden after a relaunch.</li>
-<li>The wallpaper library has combinable filters in a collapsible row.</li>
-<li>Wallpaper automation saves as you edit, with Revert and a single undo step for the visit.</li>
-<li>System Wallpaper moved into Settings.</li>
+<li>Select several wallpapers in the library to bookmark, add to a playlist or delete them together.</li>
+<li>Choose the page that opens at launch.</li>
+<li>Setting rows can show color icons, monochrome icons or none.</li>
+<li>A new shortcut pauses the display under the pointer.</li>
+<li>The menu bar has Previous and Next for library shuffle.</li>
+<li>Finished Workshop downloads can be applied or opened in the library from the downloads list (Pro).</li>
 </ul>
 <p><strong>Improvements</strong></p>
 <ul>
-<li>Settings open from a gear next to the page guide. Storage, Workshop, Performance, Advanced and About have fewer, grouped rows.</li>
-<li>The page guides cover the new interface.</li>
-<li>The Workshop time frame is part of the sort menu and is remembered.</li>
-<li>Displays that share a name are numbered.</li>
-<li>A deleted video file asks you to choose a new file instead of asking for permission again.</li>
-<li>Interface wording in all nine languages follows Apple's terms.</li>
+<li>Library and Workshop filters narrow the results only by the chips you turn on.</li>
+<li>The shelf follows the library order, and Overlays moved under Display Defaults.</li>
+<li>Pick the single wallpaper for automation from the library inside the automation page.</li>
+<li>Storage locations scan in parallel, each with its own progress bar.</li>
+<li>The status capsule shows CPU load.</li>
+<li>Scene anti-aliasing is back, and the covered-window pause uses the coverage you choose (Pro).</li>
+<li>Reset All Settings clears every app preference.</li>
 </ul>
 <p><strong>Bug Fixes</strong></p>
 <ul>
-<li>Settings files that cannot be read are no longer overwritten, and backups and imports report the sections they skipped.</li>
-<li>Swiping between displays no longer captures scrolling in the options panel.</li>
-<li>Saving only playlist settings no longer interrupts the current wallpaper change.</li>
-<li>Wallpaper transitions and the Steam connector handle cancelled and invalid input.</li>
-<li>Scenes with nothing to draw start from opaque black.</li>
+<li>Your desktop picture comes back whenever the lock screen frame stops.</li>
+<li>Applying a wallpaper by hand ends crash recovery.</li>
+<li>Workshop downloads from pasted links and subscription sync skip items that Steam marks as applications (Pro).</li>
+<li>Steam Doctor no longer mixes up the causes of different checks (Pro).</li>
 </ul>
-<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.0">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.0">完整发布说明</a></small></p>
+<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.1">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.1">完整发布说明</a></small></p>
       ]]></description>
-      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.1.0/Loomscreen-Pro-1.1.0.dmg" type="application/octet-stream" sparkle:edSignature="D/3NyZBlEB5N+uzHa6oVHVyuAvrje92zcRzCMD/FCHpXqEfgTJnu3mizjk3fhOyZeU8MqgyBD8cdHKPjWu3sDw==" length="35445383" />
+      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.1.1/Loomscreen-Pro-1.1.1.dmg" type="application/octet-stream" sparkle:edSignature="gJyiWEpFil3lcBT0Cc5mSZ2LYwfn6W7WsonfQuzS2Zp4vcR/Tz/RPJiVMDRROaw6hUNJZNcOSV6Odxq+YlqwDA==" length="35542315" />
     </item>
   </channel>
 </rss>
