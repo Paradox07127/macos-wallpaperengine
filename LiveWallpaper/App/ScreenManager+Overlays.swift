@@ -34,7 +34,10 @@ extension ScreenManager {
 
     func refreshMonitorOverlayVisibility() {
         let occludedScreenIDs = Set(screens.compactMap { screen in
-            fullScreenDetector.isDesktopOccluded(for: screen.id) ? screen.id : nil
+            Self.isWindowOccluding(
+                occlusionFraction: fullScreenDetector.occlusionFraction(for: screen.id),
+                threshold: Self.desktopOcclusionThreshold
+            ) ? screen.id : nil
         })
         OverlayController.shared.updateVisibility(
             isUserAbsent: isUserAbsent,

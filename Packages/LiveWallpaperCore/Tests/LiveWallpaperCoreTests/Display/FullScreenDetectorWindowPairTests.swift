@@ -40,7 +40,7 @@ struct FullScreenDetectorWindowPairTests {
             window(CGRect(x: 0, y: 500, width: 1000, height: 500), pid: 43),
         ], screenFrames: displays)
         #expect(detector.hiddenScreens[1] != true)
-        #expect(detector.occludedScreens[1] == true)
+        #expect(detector.occlusionFraction(for: 1) >= 0.85)
     }
 
     @Test("One process's windows short of the full display are not full screen")
@@ -52,6 +52,6 @@ struct FullScreenDetectorWindowPairTests {
             window(CGRect(x: 0, y: 500, width: 1000, height: 490), pid: 42),
         ], screenFrames: displays)
         #expect(detector.hiddenScreens[1] != true)
-        #expect(detector.occludedScreens[1] == true)
+        #expect(detector.occlusionFraction(for: 1) >= 0.85)
     }
 }

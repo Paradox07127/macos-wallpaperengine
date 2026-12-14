@@ -81,16 +81,17 @@ struct ApplicationMuteRuleTests {
     func htmlRuntimeConfigMutedByRule() {
         let screen = Screen(nsScreen: MuteRuleTestScreen())
         let store = WallpaperConfigurationStore(persistence: MuteRuleConfigurationMemory())
+        var ruleMuted = true
         let coordinator = HTMLWallpaperCoordinator(
             configurationStore: store, screensProvider: { [screen] }, saveConfiguration: { store.save($0) },
             restoreWallpaperSession: { _, _, _, beforeCommit in _ = beforeCommit() },
-            notifyWallpaperSessionChanged: {}, originReconciler: PreservingOriginReconciler()
+            notifyWallpaperSessionChanged: {}, originReconciler: PreservingOriginReconciler(),
+            audioMutedByApplicationRule: { ruleMuted }
         )
         var config = HTMLConfig.default
         config.muteAudio = false
-        coordinator.audioMutedByApplicationRule = true
         #expect(coordinator.runtimeConfig(source: .inline("page"), config: config, for: screen).muteAudio)
-        coordinator.audioMutedByApplicationRule = false
+        ruleMuted = false
         #expect(!coordinator.runtimeConfig(source: .inline("page"), config: config, for: screen).muteAudio)
     }
 }

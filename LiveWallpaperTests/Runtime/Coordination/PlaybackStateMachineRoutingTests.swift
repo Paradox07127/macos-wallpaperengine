@@ -20,7 +20,7 @@ struct PlaybackStateMachineRoutingTests {
             playableVideoLoader: FakePlayableVideoLoader(),
             displayRegistry: FakeDisplayRegistry(),
             userPresenceProbe: probe ?? RoutingPresenceProbe(),
-            configurationStore: WallpaperConfigurationStore(persistence: state), userPauseState: state,
+            configurationStore: WallpaperConfigurationStore(persistence: state), globalSettings: state,
             featureCatalog: FeatureCatalog(capabilities: .pro)
         ))
     }

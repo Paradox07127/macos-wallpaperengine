@@ -84,7 +84,7 @@ private final class GridDragHost {
             displayRegistry: FakeDisplayRegistry(screens: [
                 Screen(nsScreen: GridDragLeftScreen()), Screen(nsScreen: GridDragRightScreen()),
             ]),
-            configurationStore: WallpaperConfigurationStore(persistence: state), userPauseState: state,
+            configurationStore: WallpaperConfigurationStore(persistence: state), globalSettings: state,
             featureCatalog: .unconfigured
         ))
         for screen in manager.screens {

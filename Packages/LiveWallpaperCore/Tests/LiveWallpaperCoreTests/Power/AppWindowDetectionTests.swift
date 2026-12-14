@@ -74,12 +74,10 @@ struct SharedSpaceDetectionTests {
 
         detect(detector, systemFullScreen: false)
         #expect(detector.hiddenScreens == [1: false, 2: false])
-        #expect(detector.occludedScreens == [1: false, 2: false], "A covering window must not occlude without separate Spaces")
-        #expect(detector.occlusionFractions == [1: 0, 2: 0])
+        #expect(detector.occlusionFractions == [1: 0, 2: 0], "A covering window must not occlude without separate Spaces")
 
         detect(detector, systemFullScreen: true)
         #expect(detector.hiddenScreens == [1: true, 2: true])
-        #expect(detector.occludedScreens == [1: true, 2: true])
         #expect(detector.occlusionFractions == [1: 1, 2: 1])
     }
 }

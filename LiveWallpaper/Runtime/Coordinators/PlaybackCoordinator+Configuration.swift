@@ -42,12 +42,18 @@ extension PlaybackCoordinator {
 
     private func applySceneAudioState(configuration: ScreenConfiguration, screen: Screen) {
         #if !LITE_BUILD
-        guard let session = screen.runtimeSession as? any SceneWallpaperRuntime,
-              let audio = session.audioController else { return }
-        audio.setAudioMuted(configuration.muted || audioMutedByApplicationRule)
-        audio.setAudioVolume(configuration.videoVolume)
+        guard let session = screen.runtimeSession as? any SceneWallpaperRuntime else { return }
+        applySceneAudioState(configuration: configuration, session: session)
         #endif
     }
+
+    #if !LITE_BUILD
+    func applySceneAudioState(configuration: ScreenConfiguration, session: any SceneWallpaperRuntime) {
+        guard let audio = session.audioController else { return }
+        audio.setAudioMuted(configuration.muted || audioMutedByApplicationRule)
+        audio.setAudioVolume(configuration.videoVolume)
+    }
+    #endif
 
     func setAudioMutedByApplicationRule(_ muted: Bool) {
         guard audioMutedByApplicationRule != muted else { return }

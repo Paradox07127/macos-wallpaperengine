@@ -61,7 +61,7 @@ extension ScreenManager {
         matchingImportedAt importedAt: Date,
         recordingDeleteTombstone: Bool = true
     ) -> Bool {
-        let removed = SettingsManager.shared.loadGlobalSettings().recentWPEImports.first {
+        let removed = globalSettings.loadGlobalSettings().recentWPEImports.first {
             $0.origin.workshopID == workshopID && $0.importedAt == importedAt
         }?.origin
         guard !isTerminating,

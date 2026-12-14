@@ -8,12 +8,6 @@ public final class FullScreenDetector {
 
     public private(set) var hiddenScreens: [CGDirectDisplayID: Bool] = [:]
 
-    /// Per display: >= 85% covered by ordinary windows, union area (overlaps counted
-    /// once). Distinct from `hiddenScreens`, which needs a single window over the whole display.
-    public private(set) var occludedScreens: [CGDirectDisplayID: Bool] = [:]
-
-    /// Union-coverage fraction (0...1) behind `occludedScreens`, quantized to
-    /// `occlusionFractionStep` so observers only wake on meaningful change.
     public private(set) var occlusionFractions: [CGDirectDisplayID: CGFloat] = [:]
 
     @ObservationIgnored private static let occlusionFractionStep: CGFloat = 0.05
@@ -197,22 +191,21 @@ public final class FullScreenDetector {
         windowList: () -> [[String: Any]]?
     ) {
         var result = Dictionary(uniqueKeysWithValues: screenFrames.map { ($0.id, false) })
-        var occlusion = result
         var fractions = Dictionary(uniqueKeysWithValues: screenFrames.map { ($0.id, CGFloat.zero) })
 
         if !screensHaveSeparateSpaces {
             for key in result.keys {
-                result[key] = systemFullScreen; occlusion[key] = systemFullScreen; fractions[key] = systemFullScreen ? 1 : 0
+                result[key] = systemFullScreen; fractions[key] = systemFullScreen ? 1 : 0
             }
-            updateIfChanged(result, occlusion, fractions)
+            updateIfChanged(result, fractions)
             return
         }
 
         guard let windowList = windowList() else {
             for key in result.keys {
-                result[key] = systemFullScreen; occlusion[key] = systemFullScreen; fractions[key] = systemFullScreen ? 1 : 0
+                result[key] = systemFullScreen; fractions[key] = systemFullScreen ? 1 : 0
             }
-            updateIfChanged(result, occlusion, fractions)
+            updateIfChanged(result, fractions)
             return
         }
 
@@ -227,7 +220,6 @@ public final class FullScreenDetector {
         fullScreen: [CGDirectDisplayID: Bool] = [:]
     ) {
         var result = fullScreen
-        let occlusion = Dictionary(uniqueKeysWithValues: screenFrames.map { ($0.id, false) })
         let fractions = Dictionary(uniqueKeysWithValues: screenFrames.map { ($0.id, CGFloat.zero) })
         // Clipped window rectangles per display, used for the union-area
         // occlusion test after the full-screen pass.
@@ -297,7 +289,6 @@ public final class FullScreenDetector {
         // Must stay synchronous: callers read the published state in the same turn.
         applyOcclusionScan(
             fullScreen: result,
-            seedOcclusion: occlusion,
             seedFractions: fractions,
             coverage: Self.unionCoverage(windowsByScreen: windowsByScreen, screenFrames: screenFrames)
         )
@@ -320,20 +311,17 @@ public final class FullScreenDetector {
 
     private func applyOcclusionScan(
         fullScreen: [CGDirectDisplayID: Bool],
-        seedOcclusion: [CGDirectDisplayID: Bool],
         seedFractions: [CGDirectDisplayID: CGFloat],
         coverage: [CGDirectDisplayID: CGFloat]
     ) {
-        var occlusion = seedOcclusion
         var fractions = seedFractions
         for (screenID, fraction) in coverage {
             // Floor, not round, so a quantized value never exceeds true coverage - rounding
             // would shift the policy's 0.5/0.4 thresholds to ~0.475/0.375.
             let quantized = (fraction / Self.occlusionFractionStep + 1e-9).rounded(.down) * Self.occlusionFractionStep
             fractions[screenID] = min(1, max(0, quantized))
-            occlusion[screenID] = fraction >= 0.85
         }
-        updateIfChanged(fullScreen, occlusion, fractions)
+        updateIfChanged(fullScreen, fractions)
     }
 
     /// Union area, overlaps counted once: sweep the compressed x-edges and merge the
@@ -389,14 +377,10 @@ public final class FullScreenDetector {
 
     private func updateIfChanged(
         _ newFullScreen: [CGDirectDisplayID: Bool],
-        _ newOcclusion: [CGDirectDisplayID: Bool],
         _ newFractions: [CGDirectDisplayID: CGFloat]
     ) {
         if newFullScreen != hiddenScreens {
             hiddenScreens = newFullScreen
-        }
-        if newOcclusion != occludedScreens {
-            occludedScreens = newOcclusion
         }
         if newFractions != occlusionFractions {
             occlusionFractions = newFractions
@@ -407,10 +391,6 @@ public final class FullScreenDetector {
 
     public func isDesktopHidden(for screenID: CGDirectDisplayID) -> Bool {
         hiddenScreens[screenID] ?? false
-    }
-
-    public func isDesktopOccluded(for screenID: CGDirectDisplayID) -> Bool {
-        occludedScreens[screenID] ?? false
     }
 
     public func occlusionFraction(for screenID: CGDirectDisplayID) -> Double {

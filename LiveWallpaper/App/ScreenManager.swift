@@ -30,7 +30,7 @@ final class ScreenManager {
     /// User-assigned display names keyed by `displayFingerprint`; write-through
     /// to global settings, re-applied to every rebuilt `Screen` on refresh.
     var screenNames: [String: String] = SettingsManager.shared.loadScreenNames()
-    @ObservationIgnored var lastSeenPreservePlaybackOnLock = SettingsManager.shared.loadGlobalSettings().preservePlaybackOnLock
+    @ObservationIgnored var lastSeenPreservePlaybackOnLock: Bool
 
     @ObservationIgnored var cleanupTasks: Set<AnyCancellable> = []
     /// One-way application-termination latch.
@@ -40,7 +40,7 @@ final class ScreenManager {
     @ObservationIgnored let featureCatalog: FeatureCatalog
     @ObservationIgnored let originReconciler: any OriginReconciler
     @ObservationIgnored let configurationStore: WallpaperConfigurationStore
-    @ObservationIgnored let userPauseState: any GlobalSettingsPersisting
+    @ObservationIgnored let globalSettings: any GlobalSettingsPersisting
     @ObservationIgnored let ambientSessionBuilder = AmbientWallpaperSessionBuilder()
     #if !LITE_BUILD
     @ObservationIgnored var sceneSpanGroups: [UUID: SceneSpanWallpaperGroup] = [:]
@@ -121,7 +121,7 @@ final class ScreenManager {
     }
 
     func isUserPaused(_ screenID: CGDirectDisplayID, fingerprint: String?) -> Bool {
-        userPauseState.loadGlobalSettings().pausedDisplayKeys
+        globalSettings.loadGlobalSettings().pausedDisplayKeys
             .contains(Self.userPauseKey(screenID: screenID, fingerprint: fingerprint))
     }
 
@@ -303,7 +303,7 @@ final class ScreenManager {
     )
     /// Keyed by `displayFingerprint`; read by the Edit Desk's undo and the playlist sheet's preview to spot a switch they did not make.
     @ObservationIgnored var automaticSwitchMarks: [String: AutomaticSwitchMark] = [:]
-    @ObservationIgnored lazy var htmlCoordinator = HTMLWallpaperCoordinator(
+    @ObservationIgnored lazy var htmlCoordinator: HTMLWallpaperCoordinator = .init(
         configurationStore: configurationStore,
         screensProvider: { [weak self] in
             self?.screens ?? []
@@ -324,6 +324,9 @@ final class ScreenManager {
             self?.notifyWallpaperSessionChanged()
         },
         originReconciler: originReconciler,
+        audioMutedByApplicationRule: { [weak self] in
+            self?.playbackCoordinator.audioMutedByApplicationRule ?? false
+        },
         prepareSource: { [weak self] source, bookmarkID, wpeOrigin in
             guard let self else { return source }
             return ambientSessionBuilder.refreshingHTMLSource(
@@ -405,7 +408,9 @@ final class ScreenManager {
 
     init(startupOptions: ScreenManagerStartupOptions) {
         configurationStore = startupOptions.configurationStore ?? WallpaperConfigurationStore()
-        userPauseState = startupOptions.userPauseState ?? SettingsManager.shared
+        let globalSettings = startupOptions.globalSettings ?? SettingsManager.shared
+        self.globalSettings = globalSettings
+        lastSeenPreservePlaybackOnLock = globalSettings.loadGlobalSettings().preservePlaybackOnLock
         displayRegistry = startupOptions.displayRegistry ?? DisplayRegistry()
         featureCatalog = startupOptions.featureCatalog
         originReconciler = startupOptions.originReconciler

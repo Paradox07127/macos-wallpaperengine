@@ -194,10 +194,7 @@ extension ScreenManager {
             timeout = Self.longPreparationTimeout
             afterCommit = { [weak self] in
                 sceneSession.setClickCaptureEnabled(configuration.sceneClickCaptureEnabled)
-                if let audio = sceneSession.audioController {
-                    audio.setAudioMuted(configuration.muted || self?.playbackCoordinator.audioMutedByApplicationRule == true)
-                    audio.setAudioVolume(configuration.videoVolume)
-                }
+                self?.playbackCoordinator.applySceneAudioState(configuration: configuration, session: sceneSession)
             }
             Logger.notice("Preparing scene wallpaper (workshop \(descriptor.workshopID))\(LogPrivacyRedactor.titleFragment(configuration.wpeOrigin?.title)) for screen \(screen.id)", category: .screenManager)
             #else

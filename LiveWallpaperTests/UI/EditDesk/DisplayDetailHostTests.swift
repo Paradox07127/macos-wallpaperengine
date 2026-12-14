@@ -107,7 +107,7 @@ struct DisplayDetailHostTests {
                 restoreSavedWallpapers: false, startAutomation: false,
                 powerMonitor: FakePowerMonitor(), fullScreenDetector: FakeFullScreenDetector(),
                 playableVideoLoader: FakePlayableVideoLoader(), displayRegistry: FakeDisplayRegistry(screens: [screen]),
-                configurationStore: WallpaperConfigurationStore(persistence: state), userPauseState: state,
+                configurationStore: WallpaperConfigurationStore(persistence: state), globalSettings: state,
                 featureCatalog: FeatureCatalog(capabilities: .lite), originReconciler: PreservingOriginReconciler()
             ))
             var configuration = ScreenConfiguration(

@@ -102,14 +102,14 @@ extension ScreenManager {
         if var configuration = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint) {
             configuration.rememberCurrentSceneCustomization()
             if !configuration.savedSceneCustomizations.isEmpty {
-                var settings = SettingsManager.shared.loadGlobalSettings()
+                var settings = globalSettings.loadGlobalSettings()
                 var archived = settings.clearedSceneCustomizations[screen.displayFingerprint] ?? []
                 for descriptor in configuration.savedSceneCustomizations {
                     archived.removeAll { $0.isSameScene(as: descriptor) }
                     archived.append(descriptor)
                 }
                 settings.clearedSceneCustomizations[screen.displayFingerprint] = archived
-                SettingsManager.shared.saveGlobalSettings(settings)
+                globalSettings.saveGlobalSettings(settings)
                 let generation = beginExplicitWallpaperSelection(for: screen)
                 let revision = configurationStore.revision(for: screen.id)
                 Task { @MainActor [weak self] in

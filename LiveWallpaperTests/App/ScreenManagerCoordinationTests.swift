@@ -570,7 +570,7 @@ struct ScreenManagerCoordinationTests {
                 screens: screens,
                 nsScreensByID: Dictionary(uniqueKeysWithValues: screens.map { ($0.id, display) })
             ),
-            configurationStore: WallpaperConfigurationStore(persistence: state), userPauseState: state,
+            configurationStore: WallpaperConfigurationStore(persistence: state), globalSettings: state,
             featureCatalog: FeatureCatalog(capabilities: .pro)
         ))
         manager.wallpapersGloballyEnabled = true
@@ -733,7 +733,7 @@ struct ScreenManagerCoordinationTests {
             fullScreenDetector: FakeFullScreenDetector(),
             playableVideoLoader: FakePlayableVideoLoader(),
             displayRegistry: FakeDisplayRegistry(screens: [screen]),
-            configurationStore: state.map { WallpaperConfigurationStore(persistence: $0) }, userPauseState: state,
+            configurationStore: state.map { WallpaperConfigurationStore(persistence: $0) }, globalSettings: state,
             featureCatalog: FeatureCatalog(capabilities: .pro)
         ))
 

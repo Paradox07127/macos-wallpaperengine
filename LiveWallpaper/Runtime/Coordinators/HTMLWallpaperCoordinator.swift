@@ -23,7 +23,7 @@ final class HTMLWallpaperCoordinator {
     private let notifyWallpaperSessionChanged: @MainActor () -> Void
     private let originReconciler: any OriginReconciler
     private let prepareSource: SourcePreparer
-    var audioMutedByApplicationRule = false
+    private let audioMutedByApplicationRule: @MainActor () -> Bool
 
     init(
         configurationStore: WallpaperConfigurationStore,
@@ -37,6 +37,7 @@ final class HTMLWallpaperCoordinator {
         ) -> Void,
         notifyWallpaperSessionChanged: @MainActor @escaping () -> Void,
         originReconciler: any OriginReconciler,
+        audioMutedByApplicationRule: @MainActor @escaping () -> Bool,
         prepareSource: @escaping SourcePreparer = { source, _, _ in source }
     ) {
         self.configurationStore = configurationStore
@@ -46,6 +47,7 @@ final class HTMLWallpaperCoordinator {
         self.notifyWallpaperSessionChanged = notifyWallpaperSessionChanged
         self.originReconciler = originReconciler
         self.prepareSource = prepareSource
+        self.audioMutedByApplicationRule = audioMutedByApplicationRule
     }
 
     // MARK: - Multi-instance diagnostics
@@ -111,7 +113,7 @@ final class HTMLWallpaperCoordinator {
             effectiveConfig.muteAudio = true
             Logger.info("Multi-instance HTML wallpaper: muting screen \(screen.id) (another screen running the same source won the audio-leader election)", category: .screenManager)
         }
-        if audioMutedByApplicationRule {
+        if audioMutedByApplicationRule() {
             effectiveConfig.muteAudio = true
         }
 

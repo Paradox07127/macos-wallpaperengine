@@ -75,7 +75,7 @@ extension ScreenManager {
         .receive(on: DispatchQueue.main)
         .sink { [weak self] _ in
             guard let self,
-                  SettingsManager.shared.loadGlobalSettings()
+                  globalSettings.loadGlobalSettings()
                       .applicationPerformanceRules.contains(where: { $0.trigger == .running }) else { return }
             refreshPerformancePolicyForAllScreens()
         }
@@ -341,7 +341,6 @@ extension ScreenManager {
         let generation = fullScreenTrackingGeneration
         withObservationTracking {
             _ = fullScreenDetector.hiddenScreens
-            _ = fullScreenDetector.occludedScreens
             _ = fullScreenDetector.occlusionFractions
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
@@ -365,7 +364,7 @@ extension ScreenManager {
 
     @discardableResult
     func applyPerformancePolicy(to screen: Screen) -> WallpaperPerformanceProfile {
-        let settings = SettingsManager.shared.loadGlobalSettings()
+        let settings = globalSettings.loadGlobalSettings()
         let applicationRules = ApplicationPerformanceRuleEngine.evaluate(for: settings)
         let profile = resolveAndApplyPerformanceState(
             to: screen,
@@ -380,7 +379,6 @@ extension ScreenManager {
     private func setAudioMutedByApplicationRule(_ muted: Bool) {
         guard playbackCoordinator.audioMutedByApplicationRule != muted else { return }
         playbackCoordinator.setAudioMutedByApplicationRule(muted)
-        htmlCoordinator.audioMutedByApplicationRule = muted
         htmlCoordinator.refreshAudioLeadership()
     }
 
@@ -412,7 +410,10 @@ extension ScreenManager {
             && (isUserAbsent
                 || (coverageIsLive
                     && (fullScreenDetector.isDesktopHidden(for: screen.id)
-                        || fullScreenDetector.isDesktopOccluded(for: screen.id))))
+                        || Self.isWindowOccluding(
+                            occlusionFraction: fullScreenDetector.occlusionFraction(for: screen.id),
+                            threshold: Self.desktopOcclusionThreshold
+                        ))))
         // Video and HTML ship in both SKUs, so their dwell wiring stays outside
         // the Pro-only block below.
         (screen.runtimeSession as? VideoWallpaperSession)?
@@ -515,6 +516,8 @@ extension ScreenManager {
         )
     }
 
+    static let desktopOcclusionThreshold = 0.85
+
     static func isWindowOccluding(occlusionFraction: Double, threshold: Double) -> Bool {
         occlusionFraction >= threshold - 1e-6
     }
@@ -528,7 +531,7 @@ extension ScreenManager {
 
     func refreshPerformancePolicyForAllScreens() {
         revalidateUserAbsence()
-        let settings = SettingsManager.shared.loadGlobalSettings()
+        let settings = globalSettings.loadGlobalSettings()
         let applicationRules = ApplicationPerformanceRuleEngine.evaluate(for: settings)
         for screen in screens {
             resolveAndApplyPerformanceState(
@@ -573,13 +576,13 @@ extension ScreenManager {
             fullScreenDetector.setFallbackPollingEnabled(false)
             return
         }
-        let globalSettings = SettingsManager.shared.loadGlobalSettings()
+        let settings = globalSettings.loadGlobalSettings()
         let hasConfiguredSessions = wallpaperSessionSummaries.contains { $0.isConfigured }
         let hasConfiguredSceneSessions = wallpaperSessionSummaries.contains {
             $0.isConfigured && $0.wallpaperType == .scene
         }
         let wallpaperPolicyNeedsPolling = WallpaperPolicyEngine.shouldEnableFullScreenFallbackPolling(
-            globalSettings: globalSettings,
+            globalSettings: settings,
             hasConfiguredWallpaperSessions: hasConfiguredSessions,
             hasConfiguredSceneSessions: hasConfiguredSceneSessions
         )
@@ -603,7 +606,7 @@ extension ScreenManager {
         updateFullScreenFallbackPolling()
         refreshPerformancePolicyForAllScreens()
         applyWallpaperCapturePolicy()
-        let preservePlaybackOnLock = SettingsManager.shared.loadGlobalSettings().preservePlaybackOnLock
+        let preservePlaybackOnLock = globalSettings.loadGlobalSettings().preservePlaybackOnLock
         let preservePlaybackOnLockTurnedOff = lastSeenPreservePlaybackOnLock && !preservePlaybackOnLock
         lastSeenPreservePlaybackOnLock = preservePlaybackOnLock
         if featureCatalog.isEnabled(.lockScreenSnapshots), preservePlaybackOnLockTurnedOff {
@@ -617,7 +620,7 @@ extension ScreenManager {
     /// Windows built later read the policy in their own initializer.
     func applyWallpaperCapturePolicy() {
         WallpaperCapturePolicy.allowsScreenCapture =
-            SettingsManager.shared.loadGlobalSettings().wallpaperVisibleInScreenCapture
+            globalSettings.loadGlobalSettings().wallpaperVisibleInScreenCapture
         let sharing = WallpaperCapturePolicy.windowSharingType
         for screen in screens {
             screen.applyCapturePolicy(sharing)
@@ -641,9 +644,8 @@ extension ScreenManager {
     }
 
     func captureDesktopSnapshotsForLockIfNeeded() {
-        guard featureCatalog.isEnabled(.lockScreenSnapshots), !isTerminating, userPresenceProbe.screenLockState() == .unlocked else { return }
-        let globalSettings = SettingsManager.shared.loadGlobalSettings()
-        guard globalSettings.preservePlaybackOnLock else { return }
+        guard featureCatalog.isEnabled(.lockScreenSnapshots), !isTerminating, userPresenceProbe.screenLockState() == .unlocked,
+              globalSettings.loadGlobalSettings().preservePlaybackOnLock else { return }
 
         let heartbeatURL = SystemWallpaperPaths.heartbeatURL(hostBundleID: Bundle.main.bundleIdentifier ?? "com.loomscreen")
         let native = (try? Data(contentsOf: heartbeatURL)).flatMap {

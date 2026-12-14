@@ -5,7 +5,6 @@ import LiveWallpaperCore
 @MainActor
 final class FakeFullScreenDetector: FullScreenDetecting {
     private var storedHiddenScreens: [CGDirectDisplayID: Bool]
-    private var storedOccludedScreens: [CGDirectDisplayID: Bool]
     private var storedOcclusionFractions: [CGDirectDisplayID: CGFloat]
 
     private(set) var checkNowCallCount = 0
@@ -15,20 +14,14 @@ final class FakeFullScreenDetector: FullScreenDetecting {
 
     init(
         hiddenScreens: [CGDirectDisplayID: Bool] = [:],
-        occludedScreens: [CGDirectDisplayID: Bool] = [:],
         occlusionFractions: [CGDirectDisplayID: CGFloat] = [:]
     ) {
         storedHiddenScreens = hiddenScreens
-        storedOccludedScreens = occludedScreens
         storedOcclusionFractions = occlusionFractions
     }
 
     var hiddenScreens: [CGDirectDisplayID: Bool] {
         storedHiddenScreens
-    }
-
-    var occludedScreens: [CGDirectDisplayID: Bool] {
-        storedOccludedScreens
     }
 
     var occlusionFractions: [CGDirectDisplayID: CGFloat] {
@@ -38,10 +31,6 @@ final class FakeFullScreenDetector: FullScreenDetecting {
     func isDesktopHidden(for screenID: CGDirectDisplayID) -> Bool {
         isDesktopHiddenQueries.append(screenID)
         return storedHiddenScreens[screenID] ?? false
-    }
-
-    func isDesktopOccluded(for screenID: CGDirectDisplayID) -> Bool {
-        storedOccludedScreens[screenID] ?? false
     }
 
     func occlusionFraction(for screenID: CGDirectDisplayID) -> Double {
