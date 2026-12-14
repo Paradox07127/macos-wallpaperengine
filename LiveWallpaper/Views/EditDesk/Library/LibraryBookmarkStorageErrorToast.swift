@@ -2,39 +2,38 @@ import Foundation
 import LiveWallpaperCore
 
 @MainActor
-enum LibraryBookmarkStorageErrorToast {
-    static func sync(
-        _ store: LibraryBookmarkStore, shown: EditDeskToastCenter.Toast.ID?, in center: EditDeskToastCenter
-    ) -> EditDeskToastCenter.Toast.ID? {
-        syncStorageError(
-            hasError: store.hasStorageError,
-            isArchiveUnreadable: store.isArchiveUnreadable,
-            acknowledge: { store.dismissStorageError() },
-            reset: { store.resetUnreadableArchive() },
-            saveFailedText: String(localized: "Couldn't save your bookmarks. Your existing bookmarks have been kept.", bundle: .appLanguage),
-            unreadableText: String(
-                localized: "Couldn't read your bookmarks. Reset discards them so new bookmarks can be saved.",
-                bundle: .appLanguage,
-                comment: "Wallpaper Library bookmarks alert when the saved marks can't be decoded; the Reset button discards them."
-            ),
-            shown: shown,
-            in: center
-        )
+protocol BookmarkStorageErrorSource: AnyObject {
+    var hasStorageError: Bool { get }
+    var isArchiveUnreadable: Bool { get }
+    func dismissStorageError()
+    func resetUnreadableArchive()
+    static var saveFailedText: String { get }
+    static var unreadableText: String { get }
+}
+
+extension LibraryBookmarkStore: BookmarkStorageErrorSource {
+    static var saveFailedText: String {
+        String(localized: "Couldn't save your bookmarks. Your existing bookmarks have been kept.", bundle: .appLanguage)
     }
 
-    static func syncStorageError(
-        hasError: Bool,
-        isArchiveUnreadable: Bool,
-        acknowledge: () -> Void,
-        reset: @escaping @MainActor () -> Void,
-        saveFailedText: String,
-        unreadableText: String,
-        shown: EditDeskToastCenter.Toast.ID?,
-        in center: EditDeskToastCenter
+    static var unreadableText: String {
+        String(
+            localized: "Couldn't read your bookmarks. Reset discards them so new bookmarks can be saved.",
+            bundle: .appLanguage,
+            comment: "Wallpaper Library bookmarks alert when the saved marks can't be decoded; the Reset button discards them."
+        )
+    }
+}
+
+@MainActor
+enum BookmarkStorageErrorToast {
+    static func sync<Store: BookmarkStorageErrorSource>(
+        _ store: Store, shown: EditDeskToastCenter.Toast.ID?, in center: EditDeskToastCenter
     ) -> EditDeskToastCenter.Toast.ID? {
+        let hasError = store.hasStorageError
         let isShowing = center.toasts.contains { $0.id == shown }
         if shown != nil, !isShowing, hasError {
-            acknowledge()
+            store.dismissStorageError()
             return nil
         }
         guard hasError else {
@@ -46,13 +45,15 @@ enum LibraryBookmarkStorageErrorToast {
         if isShowing {
             return shown
         }
-        guard isArchiveUnreadable else {
-            return center.post(saveFailedText, style: .failure)
+        guard store.isArchiveUnreadable else {
+            return center.post(Store.saveFailedText, style: .failure)
         }
         return center.post(
-            unreadableText,
+            Store.unreadableText,
             style: .failure,
-            action: EditDeskToastCenter.Toast.Action(title: String(localized: "Reset", bundle: .appLanguage), perform: reset)
+            action: EditDeskToastCenter.Toast.Action(
+                title: String(localized: "Reset", bundle: .appLanguage), perform: { store.resetUnreadableArchive() }
+            )
         )
     }
 }

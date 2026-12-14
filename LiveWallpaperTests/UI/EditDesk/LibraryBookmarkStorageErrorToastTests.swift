@@ -19,7 +19,7 @@ struct LibraryBookmarkStorageErrorToastTests {
         #expect(store.hasStorageError, "control: the fixture did not make the archive unreadable")
         let center = EditDeskToastCenter()
 
-        let shown = try #require(LibraryBookmarkStorageErrorToast.sync(store, shown: nil, in: center), "no toast for the storage error")
+        let shown = try #require(BookmarkStorageErrorToast.sync(store, shown: nil, in: center), "no toast for the storage error")
         let toast = try #require(center.toasts.first { $0.id == shown })
         #expect(toast.style == .failure)
         #expect(toast.lifetime == nil, "the error toast expires on its own")
@@ -27,7 +27,7 @@ struct LibraryBookmarkStorageErrorToastTests {
             localized: "Couldn't read your bookmarks. Reset discards them so new bookmarks can be saved.", bundle: .appLanguage
         ))
         #expect(toast.action?.title == String(localized: "Reset", bundle: .appLanguage))
-        #expect(LibraryBookmarkStorageErrorToast.sync(store, shown: shown, in: center) == shown, "a second sync posted a second toast")
+        #expect(BookmarkStorageErrorToast.sync(store, shown: shown, in: center) == shown, "a second sync posted a second toast")
         #expect(center.toasts.count == 1)
 
         center.performAction(shown)
@@ -35,7 +35,7 @@ struct LibraryBookmarkStorageErrorToastTests {
         #expect(!store.isArchiveUnreadable)
         #expect(suite.defaults.object(forKey: LibraryBookmarkStore.preferencesKey) == nil, "Reset left the archive in place")
         #expect(center.toasts.isEmpty)
-        #expect(LibraryBookmarkStorageErrorToast.sync(store, shown: shown, in: center) == nil)
+        #expect(BookmarkStorageErrorToast.sync(store, shown: shown, in: center) == nil)
     }
 
     @Test("Closing the toast acknowledges the error instead of raising it again")
@@ -44,9 +44,9 @@ struct LibraryBookmarkStorageErrorToastTests {
         defer { suite.discard() }
         let center = EditDeskToastCenter()
 
-        let shown = try #require(LibraryBookmarkStorageErrorToast.sync(store, shown: nil, in: center))
+        let shown = try #require(BookmarkStorageErrorToast.sync(store, shown: nil, in: center))
         center.dismiss(shown)
-        #expect(LibraryBookmarkStorageErrorToast.sync(store, shown: shown, in: center) == nil, "a closed toast came back")
+        #expect(BookmarkStorageErrorToast.sync(store, shown: shown, in: center) == nil, "a closed toast came back")
         #expect(!store.hasStorageError, "closing the toast left the error unacknowledged")
         #expect(center.toasts.isEmpty)
     }

@@ -275,7 +275,7 @@ struct EditDeskRoot: View {
     }
 
     private func syncLibraryBookmarkErrorToast() {
-        libraryBookmarkErrorToast = LibraryBookmarkStorageErrorToast.sync(.shared, shown: libraryBookmarkErrorToast, in: toasts)
+        libraryBookmarkErrorToast = BookmarkStorageErrorToast.sync(LibraryBookmarkStore.shared, shown: libraryBookmarkErrorToast, in: toasts)
     }
 
     static func consumeOnboardingRequest(router: EditDeskRouter, progress: OnboardingProgress, pageGuide: PageGuideSession) {
@@ -311,7 +311,7 @@ struct EditDeskRoot: View {
     }
 
     private func syncBookmarkErrorToast() {
-        bookmarkErrorToast = BookmarkStorageErrorToast.sync(.shared, shown: bookmarkErrorToast, in: toasts)
+        bookmarkErrorToast = BookmarkStorageErrorToast.sync(WorkshopBookmarkStore.shared, shown: bookmarkErrorToast, in: toasts)
     }
 
     private func makeWorkshopSession(undo: EditDeskUndoStack) -> WorkshopSession {

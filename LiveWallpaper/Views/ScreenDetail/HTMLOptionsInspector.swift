@@ -156,11 +156,9 @@ struct HTMLOptionsInspector: View {
 
     private func scheduleCustomCSSDraftSync(_ customCSS: String?) {
         DispatchQueue.main.async {
-            Task { @MainActor in
-                let nextValue = customCSS ?? ""
-                if draftCustomCSS != nextValue {
-                    draftCustomCSS = nextValue
-                }
+            let nextValue = customCSS ?? ""
+            if draftCustomCSS != nextValue {
+                draftCustomCSS = nextValue
             }
         }
     }
