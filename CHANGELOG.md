@@ -12,6 +12,39 @@ schema, UI layout, or feature gating.
 Entries identify Pro-only features where applicable. Versioned entries describe
 what shipped at that time; current behavior is documented in `docs/`.
 
+## [1.1.1] — 2026-12-13
+
+### Added
+
+- Multiple selection in the wallpaper library to bookmark, add to a playlist
+  or delete wallpapers together.
+- A setting for the page that opens at launch.
+- Color, monochrome or hidden icons on setting rows.
+- A shortcut that pauses the display under the pointer.
+- Previous and Next for library shuffle in the menu bar.
+- Apply to and Show in Library for finished Workshop downloads (Pro).
+
+### Changed
+
+- Library and Workshop filters narrow only by the chips that are lit.
+- The shelf follows the library order; Overlays moved under Display Defaults.
+- The single automation wallpaper is picked from the library inside the
+  automation page.
+- Storage locations scan in parallel with a progress bar each.
+- The status capsule shows CPU load.
+- Scene anti-aliasing is back; the covered-window pause uses a chosen
+  coverage (Pro).
+- Reset All Settings clears every app preference.
+
+### Fixed
+
+- The user's desktop picture is restored on every path that stops lock-frame
+  capture.
+- A manual wallpaper apply ends crash recovery.
+- Workshop downloads from paste and subscription sync skip items whose Steam
+  metadata marks them as applications (Pro).
+- Steam Doctor verdicts stay tied to their own cause (Pro).
+
 ## [1.1.0] — 2026-12-13
 
 ### Added
@@ -1718,6 +1751,7 @@ codebase, distributed via GitHub Releases.
   `CFBundleName` to "LiveWallpaper" for every locale, which used to
   override Loomscreen's hard-coded display name at runtime.
 
+[1.1.1]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.1.0...loomscreen-v1.1.1
 [1.1.0]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.4...loomscreen-v1.1.0
 [1.0.4]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.3...loomscreen-v1.0.4
 [1.0.3]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.2...loomscreen-v1.0.3
