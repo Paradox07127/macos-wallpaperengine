@@ -59,7 +59,6 @@ final class WPEVideoTextureSource {
     /// Fault injection for the BGRA wrap, the allocation clear and the conversion encoder.
     var forceBGRAWrapFailureForTesting = false
     var forceWorkingTextureClearFailureForTesting = false
-    var forceConversionEncoderFailureForTesting = false
     var lastPlayerPresentationTimeForTesting: CMTime? {
         lastPlayerLevelPresentationTime
     }
@@ -661,12 +660,7 @@ final class WPEVideoTextureSource {
             passDescriptor.colorAttachments[0].texture = conversion.target
             passDescriptor.colorAttachments[0].loadAction = .dontCare
             passDescriptor.colorAttachments[0].storeAction = .store
-            #if DEBUG
-            let forceFailure = forceConversionEncoderFailureForTesting
-            #else
-            let forceFailure = false
-            #endif
-            guard !forceFailure, let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: passDescriptor) else {
+            guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: passDescriptor) else {
                 stagedFrameWorkEncodingFailed = true
                 // The renderer already captured the staged texture before encoding.
                 // It must abandon this scene buffer, not sample an unconverted resize target.

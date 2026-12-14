@@ -243,12 +243,6 @@ public final class Logger {
         }
     }
 
-    #if DEBUG
-    static func resetScreenCountGateForTesting() {
-        lastReportedScreenCount.withLock { $0 = nil }
-    }
-    #endif
-
     public static func screensDetected(_ count: Int, file: String = #file, function: String = #function, line: Int = #line) {
         guard shouldReportScreenCount(count) else { return }
         log("Detected \(count) screens", category: .screenManager, level: .notice, file: file, function: function, line: line)

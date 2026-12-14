@@ -4,20 +4,16 @@ import LiveWallpaperCore
 
 struct AppRuntimeOptions: Equatable {
     let isTesting: Bool
-    let opensSettingsForUITesting: Bool
 
     var shouldRestoreSavedWallpapers: Bool { !isTesting }
     var shouldStartAutomation: Bool { !isTesting }
     var shouldShowOnboarding: Bool { !isTesting }
-    var shouldOpenSettingsOnLaunch: Bool { opensSettingsForUITesting }
 
     init(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         environment: [String: String] = ProcessInfo.processInfo.environment,
         isXCTestLoaded: Bool = AppRuntimeOptions.isXCTestLoaded()
     ) {
-        opensSettingsForUITesting = arguments.contains("--open-settings-for-ui-testing")
-            || environment["LIVEWALLPAPER_OPEN_SETTINGS"] == "1"
         isTesting = arguments.contains("--ui-testing")
             || environment["LIVEWALLPAPER_TESTING"] == "1"
             || environment["LIVEWALLPAPER_UI_TESTING"] == "1"
@@ -81,7 +77,7 @@ struct AppStartupPlan: Equatable {
         )
         #endif
         let opensStartupWindow = runtimeOptions.shouldShowOnboarding && startupWindowBuild != currentBuild
-        showSettingsOnLaunch = runtimeOptions.shouldOpenSettingsOnLaunch || opensStartupWindow
+        showSettingsOnLaunch = opensStartupWindow
         startupWindowBuildToRecord = opensStartupWindow ? currentBuild : nil
     }
 }

@@ -11,18 +11,8 @@ enum WPEFolderPicker {
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         panel.prompt = L10n.Panel.importProject
-        panel.directoryURL = defaultImportDirectory()
         guard panel.runModal() == .OK else { return nil }
         return panel.url
-    }
-
-    private static func defaultImportDirectory() -> URL? {
-        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        let liveWallpapers = docs.appendingPathComponent("Live Wallpapers")
-        guard FileManager.default.fileExists(atPath: liveWallpapers.path) else { return nil }
-        return liveWallpapers
     }
 }
 #endif
