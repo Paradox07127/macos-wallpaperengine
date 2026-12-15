@@ -12,7 +12,7 @@ struct CacheInventoryArbitrationTests {
     func staleWalkCannotPublish() throws {
         let source = try RepositoryRoot.source(Self.path)
         let body = try #require(
-            Self.body(after: "private func refreshInventory() async {", in: source),
+            Self.body(after: "func refreshInventory() async {", in: source),
             "refreshInventory has been renamed or restructured — re-derive this guard"
         )
 
@@ -44,7 +44,7 @@ struct CacheInventoryArbitrationTests {
     func supersededRefreshStartsNoScans() throws {
         let source = try RepositoryRoot.source(Self.path)
         let body = try #require(
-            Self.body(after: "private func refreshInventory() async {", in: source),
+            Self.body(after: "func refreshInventory() async {", in: source),
             "refreshInventory has been renamed or restructured — re-derive this guard"
         )
         let resolve = try #require(body.range(of: "await StorageLinkedSources.current"), "linked sources are no longer awaited")
