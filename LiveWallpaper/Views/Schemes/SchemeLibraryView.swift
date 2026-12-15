@@ -61,7 +61,6 @@ struct SchemeLibraryView: View {
             LibraryToolbarRow {
                 if availableTypes.count > 1 {
                     FiltersToggle(isExpanded: $isFilterPanelExpanded, activeCount: isTypeFilterActive(availableTypes: availableTypes) ? 1 : 0)
-                        .atlasRole("SchemeFiltersToggle")
                 }
             } search: {
                 LibrarySearchField(text: $searchText, prompt: "Search schemes")

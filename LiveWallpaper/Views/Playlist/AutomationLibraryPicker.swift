@@ -62,7 +62,7 @@ struct AutomationLibraryPicker: View {
     @State private var order: AutomationPickOrder
     @State private var search = ""
     /// nil shows every kind.
-    @State private var kindName: String?
+    @State private var kind: LibraryItem.Kind?
     @State private var isFilterPanelExpanded = false
     @State private var sort: SavedLibraryModel.Sort
 
@@ -120,18 +120,20 @@ struct AutomationLibraryPicker: View {
 
     private var shownItems: [LibraryItem] {
         library.sorted(library.items.filter { item in
-            (kindName == nil || item.kind.localizedName == kindName)
+            (kind == nil || presentKinds.count <= 1 || item.kind == kind)
                 && (search.isEmpty || item.title.localizedCaseInsensitiveContains(search)
                     || item.title.translatedWallpaperName.localizedCaseInsensitiveContains(search))
         }, by: sort)
     }
 
     var body: some View {
+        let kinds = presentKinds
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
                 LibraryToolbarRow {
-                    FiltersToggle(isExpanded: $isFilterPanelExpanded, activeCount: kindName == nil ? 0 : 1)
-                        .atlasRole("AutomationPickerFiltersToggle")
+                    if kinds.count > 1 {
+                        FiltersToggle(isExpanded: $isFilterPanelExpanded, activeCount: kind == nil ? 0 : 1)
+                    }
                 } search: {
                     LibrarySearchField(text: $search, prompt: "Search wallpapers")
                 } sort: {
@@ -139,15 +141,15 @@ struct AutomationLibraryPicker: View {
                 } actions: {
                     EmptyView()
                 }
-                if isFilterPanelExpanded {
+                if isFilterPanelExpanded, kinds.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: DesignTokens.Spacing.sm) {
-                            FilterChip(title: Text("All"), isSelected: kindName == nil) {
-                                kindName = nil
+                            FilterChip(title: Text("All"), isSelected: kind == nil) {
+                                kind = nil
                             }
-                            ForEach(presentKinds, id: \.localizedName) { kind in
-                                FilterChip(title: Text(verbatim: kind.localizedName), isSelected: kindName == kind.localizedName) {
-                                    kindName = kind.localizedName
+                            ForEach(kinds, id: \.self) { option in
+                                FilterChip(title: Text(verbatim: option.localizedName), isSelected: kind == option) {
+                                    kind = option
                                 }
                             }
                         }
@@ -199,7 +201,7 @@ struct AutomationLibraryPicker: View {
                 title: "No Results",
                 primary: EmptyStateButtonAction("Clear filters") {
                     search = ""
-                    kindName = nil
+                    kind = nil
                 }
             )
         } else {
