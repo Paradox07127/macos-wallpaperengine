@@ -12,6 +12,28 @@ schema, UI layout, or feature gating.
 Entries identify Pro-only features where applicable. Versioned entries describe
 what shipped at that time; current behavior is documented in `docs/`.
 
+## [1.1.2] — 2026-12-15
+
+### Changed
+
+- The scheme and automation pickers keep their type chips behind the Filters
+  button.
+- A display with no wallpaper shows the same empty state as the rest of the
+  app.
+
+### Fixed
+
+- Updating Wallpaper Engine assets after a new Wallpaper Engine release no
+  longer fails with an unrecognized response (Pro).
+- Turning off all wallpapers, or moving a display from video to another kind
+  of wallpaper, puts the original desktop picture back.
+- A failed Workshop update check is retried after an hour instead of a day
+  (Pro).
+- The batch delete confirmation names only the Workshop projects whose files
+  are deleted from this Mac (Pro).
+- Lowering the frame-rate limit with the keyboard steps down from the shown
+  value instead of jumping to Max.
+
 ## [1.1.1] — 2026-12-13
 
 ### Added
@@ -1751,6 +1773,7 @@ codebase, distributed via GitHub Releases.
   `CFBundleName` to "LiveWallpaper" for every locale, which used to
   override Loomscreen's hard-coded display name at runtime.
 
+[1.1.2]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.1.1...loomscreen-v1.1.2
 [1.1.1]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.1.0...loomscreen-v1.1.1
 [1.1.0]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.4...loomscreen-v1.1.0
 [1.0.4]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.3...loomscreen-v1.0.4
