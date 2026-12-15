@@ -323,7 +323,6 @@ struct SteamCMDManagedInstallResult: Codable, Equatable, Sendable, Error {
     let outcome: Outcome
     /// Canonical Mach-O path on success.
     let canonicalPath: String?
-    let sha256: String?
     /// English fallback. Kept so an older app build still has something to show.
     let failureReason: String?
     /// Optional so a payload written by an older helper still decodes.
@@ -337,7 +336,6 @@ struct SteamCMDManagedInstallResult: Codable, Equatable, Sendable, Error {
     init(
         outcome: Outcome,
         canonicalPath: String?,
-        sha256: String?,
         failureReason: String?,
         failureCode: SteamCMDFailureCode? = nil,
         failureArguments: [String]? = nil,
@@ -346,7 +344,6 @@ struct SteamCMDManagedInstallResult: Codable, Equatable, Sendable, Error {
     ) {
         self.outcome = outcome
         self.canonicalPath = canonicalPath
-        self.sha256 = sha256
         self.failureReason = failureReason
         self.failureCode = failureCode
         self.failureArguments = failureArguments
@@ -361,7 +358,7 @@ struct SteamCMDManagedInstallResult: Codable, Equatable, Sendable, Error {
         arguments: [String]? = nil
     ) -> SteamCMDManagedInstallResult {
         SteamCMDManagedInstallResult(
-            outcome: outcome, canonicalPath: nil, sha256: nil, failureReason: reason,
+            outcome: outcome, canonicalPath: nil, failureReason: reason,
             failureCode: code, failureArguments: arguments
         )
     }
@@ -370,7 +367,6 @@ struct SteamCMDManagedInstallResult: Codable, Equatable, Sendable, Error {
         SteamCMDManagedInstallResult(
             outcome: outcome,
             canonicalPath: canonicalPath,
-            sha256: sha256,
             failureReason: "\(failureReason ?? "install rejected"); the previous install could not be restored and is at \(retiredPath): \(reason)",
             failureCode: failureCode,
             failureArguments: failureArguments,

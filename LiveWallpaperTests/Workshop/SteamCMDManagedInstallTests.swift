@@ -24,8 +24,7 @@ private func storeRecord(
 @Suite("Managed install record")
 struct SteamCMDManagedInstallRecordTests {
     private let record = SteamCMDManagedInstallCoordinator.ManagedInstallRecord(
-        canonicalPath: "/Users/probe/Library/Application Support/Loomscreen/SteamCMD/MacOS/steamcmd",
-        bootstrapSHA256: String(repeating: "ab", count: 32)
+        canonicalPath: "/Users/probe/Library/Application Support/Loomscreen/SteamCMD/MacOS/steamcmd"
     )
 
     private func refusingRemoval() -> Result<SteamCMDManagedRemovalResult, SteamConnectorFailure> {
@@ -660,15 +659,11 @@ struct SteamCMDManagedInstallFallbackTests {
         let defaults = scratchDefaults()
         let coordinator = coordinator(defaults: defaults) {
             .success(SteamCMDManagedInstallResult(
-                outcome: .installed, canonicalPath: "/probe/steamcmd",
-                sha256: "abc", failureReason: nil
+                outcome: .installed, canonicalPath: "/probe/steamcmd", failureReason: nil
             ))
         }
         _ = await coordinator.install()
         #expect(coordinator.managedInstall?.canonicalPath == "/probe/steamcmd")
-        // The record's digest is the installed binary's, handed back by the
-        // connector — there is no app-side download left to hash.
-        #expect(coordinator.managedInstall?.bootstrapSHA256 == "abc")
     }
 
     @Test("An unreachable connector records nothing and says so")
@@ -696,8 +691,7 @@ struct SteamCMDManagedInstallFallbackTests {
         let defaults = scratchDefaults()
         let coordinator = coordinator(defaults: defaults) {
             .success(SteamCMDManagedInstallResult(
-                outcome: outcome, canonicalPath: "/probe/steamcmd",
-                sha256: nil, failureReason: nil
+                outcome: outcome, canonicalPath: "/probe/steamcmd", failureReason: nil
             ))
         }
 
@@ -718,8 +712,7 @@ struct SteamCMDManagedInstallFallbackTests {
             return .success(attempts == 1
                 ? SteamCMDManagedInstallResult.failed(.extractionFailed, "first attempt")
                 : SteamCMDManagedInstallResult(
-                    outcome: .installed, canonicalPath: "/probe/steamcmd",
-                    sha256: "abc", failureReason: nil
+                    outcome: .installed, canonicalPath: "/probe/steamcmd", failureReason: nil
                 ))
         }
 
@@ -735,8 +728,7 @@ struct SteamCMDManagedInstallFallbackTests {
 struct SteamCMDManagedInstallInterleavingTests {
 
     private let record = SteamCMDManagedInstallCoordinator.ManagedInstallRecord(
-        canonicalPath: "/probe/old/steamcmd",
-        bootstrapSHA256: String(repeating: "ab", count: 32)
+        canonicalPath: "/probe/old/steamcmd"
     )
 
     @Test("An install is refused while a removal is still in flight")
@@ -756,8 +748,7 @@ struct SteamCMDManagedInstallInterleavingTests {
             performInstall: {
                 installAttempts += 1
                 return .success(SteamCMDManagedInstallResult(
-                    outcome: .installed, canonicalPath: "/probe/new/steamcmd",
-                    sha256: "abc", failureReason: nil
+                    outcome: .installed, canonicalPath: "/probe/new/steamcmd", failureReason: nil
                 ))
             }
         )

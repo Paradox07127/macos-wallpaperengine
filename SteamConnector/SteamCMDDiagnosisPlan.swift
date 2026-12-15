@@ -155,7 +155,6 @@ enum SteamCMDFailureCode: String, Codable, Sendable {
     case firstRunTimedOut
     /// Argument 0: the exit code.
     case firstRunExitedNonZero
-    case couldNotHashBinary
     case installRootMismatch
     /// Argument 0: the offending path component.
     case installPathSymlink

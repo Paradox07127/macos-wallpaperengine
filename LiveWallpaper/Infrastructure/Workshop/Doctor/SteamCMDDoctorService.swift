@@ -300,7 +300,6 @@ final class SteamCMDDoctorService {
         // replaced; showing it would undo the rebind on screen.
         lastExecutedBinaryPath = nil
         lastBinarySHA256 = try? inspection.get().sha256
-        verifiedBinarySHA256 = nil
         greenFingerprint = nil
         for kind in DoctorProbeKind.allCases where kind != .workingDirectory {
             setProbe(kind, status: .notRun)
@@ -337,7 +336,6 @@ final class SteamCMDDoctorService {
         binaryPath = nil
         lastExecutedBinaryPath = nil
         lastBinarySHA256 = nil
-        verifiedBinarySHA256 = nil
         greenFingerprint = nil
         for kind in DoctorProbeKind.allCases where kind != .workingDirectory {
             setProbe(kind, status: .notRun)
@@ -599,7 +597,6 @@ final class SteamCMDDoctorService {
             status: .green(detail: Self.gatekeeperClearDetail()),
             lastRun: fingerprint.recordedAt
         )
-        verifiedBinarySHA256 = fingerprint.sha256
         // Nothing was probed, so nothing may re-date the record.
         lastInspection = nil
     }
@@ -1360,10 +1357,6 @@ final class SteamCMDDoctorService {
         lastExecutedBinaryPath = path
     }
 
-    /// Last SHA-256 verified as an intact Valve build. Transient — re-verified
-    /// each launch and whenever the SHA changes.
-    @ObservationIgnored private var verifiedBinarySHA256: String?
-
     /// The most recent inspection that reached a verdict. Cleared by a restore, which judged nothing.
     @ObservationIgnored private var lastInspection: SteamCMDBinaryInspection?
 
@@ -1423,7 +1416,6 @@ final class SteamCMDDoctorService {
 
     struct SteamCMDBinaryExecutionAuthorization: Equatable, Sendable {
         let canonicalPath: String
-        let sha256: String
     }
 
     /// 120, not 30: a fresh SteamCMD bootstrap self-updates with up to two exit-42 restarts inside one probe, and slow networks need the headroom.
@@ -1473,58 +1465,27 @@ final class SteamCMDDoctorService {
             }
         }
         let path = binary.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
-        let inspection = await inspect(path: path)
-        let trust = Self.executionTrust(path: path, inspection: inspection, cachedSHA256: verifiedBinarySHA256)
-        verifiedBinarySHA256 = trust.verifiedSHA256
-        return trust.result
+        return await Self.executionTrust(path: path, inspection: inspect(path: path))
     }
 
-    /// Busy and unreachable are no verdict, so both keep the cached SHA. A busy reply also reads `exists == false`, so nothing may judge existence ahead of `evaluateTrust`.
     nonisolated static func executionTrust(
         path: String,
-        inspection reply: Result<SteamCMDBinaryInspection, SteamConnectorFailure>,
-        cachedSHA256: String?
-    ) -> (result: Result<SteamCMDBinaryExecutionAuthorization, SteamCMDDoctorError>, verifiedSHA256: String?) {
+        inspection reply: Result<SteamCMDBinaryInspection, SteamConnectorFailure>
+    ) -> Result<SteamCMDBinaryExecutionAuthorization, SteamCMDDoctorError> {
         let inspection: SteamCMDBinaryInspection
         switch reply {
         case let .success(answer): inspection = answer
-        case let .failure(failure): return (.failure(.connectorUnavailable(failure)), cachedSHA256)
+        case let .failure(failure): return .failure(.connectorUnavailable(failure))
         }
-        let decision = evaluateTrust(inspection: inspection, cachedSHA256: cachedSHA256)
         guard inspection.unavailableReason == nil else {
-            return (.failure(.connectorBusy), decision.verifiedSHA256)
+            return .failure(.connectorBusy)
         }
-        guard decision.isTrusted, let currentSHA = inspection.sha256 else {
-            return (.failure(.untrustedBinary), decision.verifiedSHA256)
-        }
-        return (.success(SteamCMDBinaryExecutionAuthorization(canonicalPath: path, sha256: currentSHA)), decision.verifiedSHA256)
-    }
-
-    /// An unchanged SHA must skip re-verification; a changed SHA must be re-verified against Valve's team identifier before it is trusted again.
-    struct TrustDecision: Equatable {
-        let isTrusted: Bool
-        let verifiedSHA256: String?
-    }
-
-    nonisolated static func evaluateTrust(
-        inspection: SteamCMDBinaryInspection,
-        cachedSHA256: String?
-    ) -> TrustDecision {
-        // No verdict is not a negative verdict. Dropping the cached digest here would make the next run re-spawn codesign for a binary nothing has said is bad.
-        guard inspection.unavailableReason == nil else {
-            return TrustDecision(isTrusted: false, verifiedSHA256: cachedSHA256)
-        }
-        guard inspection.exists, let currentSHA = inspection.sha256 else {
-            return TrustDecision(isTrusted: false, verifiedSHA256: nil)
-        }
-        guard currentSHA != cachedSHA256 else {
-            return TrustDecision(isTrusted: true, verifiedSHA256: cachedSHA256)
-        }
-        guard inspection.signatureValid,
+        guard inspection.exists,
+              inspection.signatureValid,
               inspection.teamIdentifier == valveTeamIdentifier else {
-            return TrustDecision(isTrusted: false, verifiedSHA256: nil)
+            return .failure(.untrustedBinary)
         }
-        return TrustDecision(isTrusted: true, verifiedSHA256: currentSHA)
+        return .success(SteamCMDBinaryExecutionAuthorization(canonicalPath: path))
     }
 
 

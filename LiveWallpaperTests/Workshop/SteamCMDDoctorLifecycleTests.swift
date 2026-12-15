@@ -88,38 +88,28 @@ struct SteamCMDDoctorLifecycleTests {
         )
     }
 
-    /// A changed SHA is normal — SteamCMD self-updates.
-    @Test("A changed SHA is re-verified, and a foreign team identifier is refused")
-    func changedBinaryIsReverifiedAgainstValve() {
-        let valve = SteamCMDDoctorService.evaluateTrust(
-            inspection: Self.inspection(sha: "identity-2"),
-            cachedSHA256: "identity-1"
+    @Test("Every inspection is checked against Valve's signature, and a foreign team identifier is refused")
+    func everyInspectionIsVerifiedAgainstValve() {
+        let valve = SteamCMDDoctorService.executionTrust(
+            path: "/x/steamcmd", inspection: .success(Self.inspection(sha: "identity-2"))
         )
-        #expect(valve.isTrusted)
-        #expect(valve.verifiedSHA256 == "identity-2")
+        #expect(valve == .success(.init(canonicalPath: "/x/steamcmd")))
 
-        let attacker = SteamCMDDoctorService.evaluateTrust(
-            inspection: Self.inspection(sha: "identity-2", team: "ATTACKER"),
-            cachedSHA256: "identity-1"
+        let attacker = SteamCMDDoctorService.executionTrust(
+            path: "/x/steamcmd", inspection: .success(Self.inspection(sha: "identity-2", team: "ATTACKER"))
         )
-        #expect(!attacker.isTrusted)
-        #expect(attacker.verifiedSHA256 == nil, "a refused binary must not stay cached as verified")
+        #expect(attacker == .failure(.untrustedBinary))
 
-        let unsigned = SteamCMDDoctorService.evaluateTrust(
-            inspection: Self.inspection(sha: "identity-2", valid: false),
-            cachedSHA256: "identity-1"
+        let unsigned = SteamCMDDoctorService.executionTrust(
+            path: "/x/steamcmd", inspection: .success(Self.inspection(sha: "identity-2", valid: false))
         )
-        #expect(!unsigned.isTrusted)
+        #expect(unsigned == .failure(.untrustedBinary))
     }
 
     @Test("A binary the connector could not read is never trusted")
     func unreadableBinaryIsRefused() {
-        let decision = SteamCMDDoctorService.evaluateTrust(
-            inspection: .missing,
-            cachedSHA256: "identity-1"
-        )
-        #expect(!decision.isTrusted)
-        #expect(decision.verifiedSHA256 == nil, "a binary that is gone must not stay cached as verified")
+        let decision = SteamCMDDoctorService.executionTrust(path: "/x/steamcmd", inspection: .success(.missing))
+        #expect(decision == .failure(.untrustedBinary))
     }
 
     @Test("Injection-shaped probe argv is refused")

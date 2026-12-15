@@ -25,8 +25,6 @@ final class SteamCMDManagedInstallCoordinator {
     @ObservationIgnored private let remove: () async -> Result<SteamCMDManagedRemovalResult, SteamConnectorFailure>
     @ObservationIgnored private let performInstall: () async -> Result<SteamCMDManagedInstallResult, SteamConnectorFailure>
 
-    /// Path + the bootstrap digest that produced it, so a later run can tell a
-    /// managed install apart from a directory the user happened to create.
     static let managedInstallDefaultsKey = "steamcmd.managedInstall.v1"
 
     init(
@@ -46,8 +44,6 @@ final class SteamCMDManagedInstallCoordinator {
 
     struct ManagedInstallRecord: Codable, Equatable, Sendable {
         let canonicalPath: String
-        /// Digest of the installed Mach-O (key name kept so earlier records keep decoding).
-        let bootstrapSHA256: String
     }
 
     private(set) var managedInstall: ManagedInstallRecord?
@@ -85,10 +81,7 @@ final class SteamCMDManagedInstallCoordinator {
             return finish(.failed(Self.message(for: result.outcome) + detail))
         }
 
-        record(ManagedInstallRecord(
-            canonicalPath: path,
-            bootstrapSHA256: result.sha256 ?? ""
-        ))
+        record(ManagedInstallRecord(canonicalPath: path))
         return finish(.installed(path: path))
     }
 

@@ -71,11 +71,6 @@ extension SteamCMDFailureCode {
                 localized: "The first SteamCMD run timed out.",
                 bundle: .appLanguage, comment: "Managed SteamCMD install error when the initial bootstrap run does not finish."
             )
-        case .couldNotHashBinary:
-            return String(
-                localized: "Could not hash the installed binary.",
-                bundle: .appLanguage, comment: "Managed SteamCMD install error when the digest of the installed Mach-O cannot be computed."
-            )
         case .installRootMismatch:
             return String(
                 localized: "The install root is not the managed SteamCMD directory.",

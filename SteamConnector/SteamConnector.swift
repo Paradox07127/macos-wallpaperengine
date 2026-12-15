@@ -1337,17 +1337,10 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 return reject(failure)
             }
 
-            guard let digest = SteamCMDBinaryDigest.sha256(ofFileAt: finalPath) else {
-                return reject(.failed(
-                    .selfUpdateFailed, "Could not hash the installed binary",
-                    code: .couldNotHashBinary
-                ))
-            }
             SteamCMDManagedInstaller.commit(installed)
             send(SteamCMDManagedInstallResult(
                 outcome: .installed,
                 canonicalPath: finalPath,
-                sha256: digest,
                 failureReason: nil
             ))
         }
