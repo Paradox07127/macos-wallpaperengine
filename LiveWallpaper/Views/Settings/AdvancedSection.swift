@@ -21,9 +21,12 @@ extension GeneralSettingsView {
                 title: "Export Diagnostics",
                 info: "Save a sanitized diagnostic report as a text file."
             ) {
-                Button("Export") { beginDiagnosticsExport() }
-                    .fixedSize()
-                    .accessibilityLabel(Text("Export diagnostics"))
+                Button("Export") {
+                    diagnosticsDocument = DiagnosticDocument(text: makeDiagnosticsReport().diagnosticMarkdown)
+                    isPresentingDiagnosticsExporter = true
+                }
+                .fixedSize()
+                .accessibilityLabel(Text("Export diagnostics"))
             }
 
             SettingRow(
@@ -98,14 +101,11 @@ extension GeneralSettingsView {
         pendingDestructive = PendingDestructive(
             action,
             alternative: { beginExportFromAlert() },
-            perform: { performResetAllSettings() }
+            perform: {
+                SettingsManager.shared.cleanAllSettings()
+                adopt(reloadAfterSettingsReplacement())
+            }
         )
-    }
-
-    private func performResetAllSettings() {
-        SettingsManager.shared.cleanAllSettings()
-
-        adopt(reloadAfterSettingsReplacement())
     }
 
     func presentBugReport() {
@@ -116,11 +116,6 @@ extension GeneralSettingsView {
         let report = makeDiagnosticsReport()
         NSPasteboard.general.clearContents()
         return NSPasteboard.general.setString(report.diagnosticMarkdown, forType: .string)
-    }
-
-    private func beginDiagnosticsExport() {
-        diagnosticsDocument = DiagnosticDocument(text: makeDiagnosticsReport().diagnosticMarkdown)
-        isPresentingDiagnosticsExporter = true
     }
 
     private func makeDiagnosticsReport() -> BugReport {

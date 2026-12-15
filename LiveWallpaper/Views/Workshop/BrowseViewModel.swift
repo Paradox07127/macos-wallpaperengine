@@ -859,7 +859,7 @@ final class BrowseViewModel {
             // Genre is the only multi-valued facet — a wallpaper can be Anime
             // AND Landscape — so a genre selection matches ANY of them.
             matchAllTags: false,
-            excludedTags: excludedFilterTags() + (keyless ? deselectedGenreTags() : []),
+            excludedTags: excludedFilterTags() + (keyless ? deselected(in: selectedGenres, all: WorkshopGenre.allTags) : []),
             miscellaneousTags: selectedMiscellaneousTags()
         )
     }
@@ -887,10 +887,6 @@ final class BrowseViewModel {
     private func selectedGenreTags() -> [String] {
         guard WorkshopFilterMath.isNarrowing(selectedGenres, total: WorkshopGenre.allTags.count) else { return [] }
         return WorkshopGenre.allTags.filter { selectedGenres.contains($0) }
-    }
-
-    private func deselectedGenreTags() -> [String] {
-        deselected(in: selectedGenres, all: WorkshopGenre.allTags)
     }
 }
 #endif

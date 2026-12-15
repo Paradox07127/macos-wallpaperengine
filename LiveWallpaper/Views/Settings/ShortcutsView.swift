@@ -26,7 +26,7 @@ struct ShortcutsView: View {
                 ForEach(GlobalShortcutAction.allCases) { action in
                     ShortcutRow(
                         action: action,
-                        binding: bindingFor(action),
+                        binding: ShortcutBindingTable(overrides: bindings).binding(for: action),
                         layoutRevision: layoutRevision,
                         isEnabled: globalShortcutsEnabled,
                         registrationFailed: globalShortcutsEnabled && registrationFailed(action),
@@ -100,10 +100,6 @@ struct ShortcutsView: View {
                 persistSettings()
             }
         )
-    }
-
-    private func bindingFor(_ action: GlobalShortcutAction) -> GlobalShortcutBinding? {
-        ShortcutBindingTable(overrides: bindings).binding(for: action)
     }
 
     private func registrationFailed(_ action: GlobalShortcutAction) -> Bool {

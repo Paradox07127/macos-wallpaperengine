@@ -93,7 +93,7 @@ struct BoardSettingsView: View {
         ) {
             Toggle("", isOn: Binding(
                 get: { draft.mouseInteractionEnabled },
-                set: { setMouseInteraction($0) }
+                set: { enabled in editBoard { $0.mouseInteractionEnabled = enabled } }
             ))
             .labelsHidden()
             .toggleStyle(.switch)
@@ -110,7 +110,7 @@ struct BoardSettingsView: View {
         ) {
             Picker("", selection: Binding(
                 get: { ReduceMotionChoice(draft.reduceMotionOverride) },
-                set: { setReduceMotion($0) }
+                set: { choice in editBoard { $0.reduceMotionOverride = choice.override } }
             )) {
                 Text("System").tag(ReduceMotionChoice.system)
                 Text("On").tag(ReduceMotionChoice.on)
@@ -166,14 +166,6 @@ struct BoardSettingsView: View {
     }
 
     // MARK: - Draft mutations (persist through ScreenManager)
-
-    private func setMouseInteraction(_ enabled: Bool) {
-        editBoard { $0.mouseInteractionEnabled = enabled }
-    }
-
-    private func setReduceMotion(_ choice: ReduceMotionChoice) {
-        editBoard { $0.reduceMotionOverride = choice.override }
-    }
 
     // MARK: - Layout reset / import / export
 

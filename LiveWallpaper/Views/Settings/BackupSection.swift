@@ -24,7 +24,7 @@ extension GeneralSettingsView {
                 subtitle: "Replaces current settings and merges bookmarks.",
                 info: "Existing bookmarks with the same source are kept."
             ) {
-                Button("Import") { beginImport() }
+                Button("Import") { isPresentingImporter = true }
                     .fixedSize()
                     .accessibilityHint(Text("Restore settings, display defaults, bookmarks, and per-display setup from a backup file"))
             }
@@ -50,10 +50,6 @@ extension GeneralSettingsView {
         DispatchQueue.main.async { beginExport() }
     }
 
-    private func beginImport() {
-        isPresentingImporter = true
-    }
-
     func handleImportResult(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
@@ -68,8 +64,6 @@ extension GeneralSettingsView {
             do {
                 let bundle = try ConfigurationPorter.decode(from: source)
                 pendingImportBundle = bundle
-            } catch let error as ConfigurationPorter.ImportError {
-                importErrorMessage = error.errorDescription
             } catch {
                 importErrorMessage = error.localizedDescription
             }

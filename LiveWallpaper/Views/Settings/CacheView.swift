@@ -52,10 +52,10 @@ struct WPECacheManagementView: View {
         .settingsSearchAnchorScroller(page: .storage, pendingSearchAnchor: $pendingSearchAnchor)
         .onAppear {
             exportService.refresh()
-            Task { await refreshStats() }
+            Task { await refreshInventory() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .wpeHistoryDidChange)) { _ in
-            Task { await refreshStats() }
+            Task { await refreshInventory() }
         }
         .onDisappear {
             scanModel.inventoryGeneration &+= 1

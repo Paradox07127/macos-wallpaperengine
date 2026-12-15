@@ -164,7 +164,7 @@ extension WPECacheManagementView {
                 Spacer()
                 Button {
                     exportService.refresh()
-                    Task { await refreshStats() }
+                    Task { await refreshInventory() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }

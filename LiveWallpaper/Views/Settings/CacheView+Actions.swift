@@ -30,15 +30,11 @@ final class StorageScanModel {
 }
 
 extension WPECacheManagementView {
-    func refreshStats() async {
-        await refreshInventory()
-    }
-
     private var storageLocations: [AppStorageLocation] {
         AppStorageLocation.current(systemWallpaperRoot: exportService.videosDirectory.deletingLastPathComponent())
     }
 
-    private func refreshInventory() async {
+    func refreshInventory() async {
         let model = scanModel
         model.inventoryScan?.cancel()
         model.storageScan?.cancel()
@@ -109,7 +105,7 @@ extension WPECacheManagementView {
         do { try await performClear(kind) } catch { errorMessage = error.localizedDescription }
         let after = await measureCaches([kind])
         lastStorageFreedBytes = Self.freedBytes(of: [kind], before: before, after: after)
-        await refreshStats()
+        await refreshInventory()
     }
 
     private func performClear(_ kind: AppStorageLocation.Kind) async throws {
@@ -139,7 +135,7 @@ extension WPECacheManagementView {
         }
         let after = await measureCaches(kinds)
         lastStorageFreedBytes = Self.freedBytes(of: kinds, before: before, after: after)
-        await refreshStats()
+        await refreshInventory()
     }
 
     /// Sums each target location's shrink only, so caches that grow during the clear do not offset it.

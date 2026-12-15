@@ -189,9 +189,9 @@ struct HTMLRenderingDiagnostics {
             ? String(localized: "Live view", bundle: .appLanguage, comment: "Web rendering diagnostics: what was measured.")
             : String(localized: "Screen frame", bundle: .appLanguage, comment: "Web rendering diagnostics: what was measured.")
         pointSizeText = Self.pointSizeText(geometry.pointSize)
-        backingPixelSizeText = Self.pixelSizeText(geometry.backingPixelSize)
+        backingPixelSizeText = "\(Int(geometry.backingPixelSize.width.rounded()))×\(Int(geometry.backingPixelSize.height.rounded())) px"
         scaleText = Self.scalePairText(x: scaleX, y: scaleY, suffix: true)
-        viewportText = Self.cssViewportText(viewportSize)
+        viewportText = "\(Int(viewportSize.width.rounded()))×\(Int(viewportSize.height.rounded())) CSS px"
         devicePixelRatioText = String(
             format: String(localized: "%@ (native)", bundle: .appLanguage, comment: "Web rendering diagnostics: a device pixel ratio that matches the display's own."),
             Self.scalePairText(x: scaleX, y: scaleY, suffix: false)
@@ -237,14 +237,6 @@ struct HTMLRenderingDiagnostics {
 
     private static func pointSizeText(_ size: CGSize) -> String {
         "\(pointLengthText(size.width))×\(pointLengthText(size.height)) pt"
-    }
-
-    private static func pixelSizeText(_ size: CGSize) -> String {
-        "\(Int(size.width.rounded()))×\(Int(size.height.rounded())) px"
-    }
-
-    private static func cssViewportText(_ size: CGSize) -> String {
-        "\(Int(size.width.rounded()))×\(Int(size.height.rounded())) CSS px"
     }
 
     private static func scalePairText(x: CGFloat, y: CGFloat, suffix: Bool) -> String {
