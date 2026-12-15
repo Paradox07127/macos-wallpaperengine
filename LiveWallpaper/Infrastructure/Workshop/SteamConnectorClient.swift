@@ -488,12 +488,17 @@ enum SteamConnectorClient {
         // The reply, the error handler, the timeout and cancellation can all
         // fire; whichever takes the continuation out of the box owns it.
         let pending = OSAllocatedUnfairLock<CheckedContinuation<Result<Data, SteamConnectorFailure>, Never>?>(initialState: nil)
+        let timeoutTimer = OSAllocatedUnfairLock<(any DispatchSourceTimer)?>(uncheckedState: nil)
         let finish: @Sendable (Result<Data, CallFailure>) -> Void = { outcome in
             let continuation = pending.withLock { box -> CheckedContinuation<Result<Data, SteamConnectorFailure>, Never>? in
                 defer { box = nil }
                 return box
             }
             guard let continuation else { return }
+            timeoutTimer.withLock { timer in
+                timer?.cancel()
+                timer = nil
+            }
             progressReceiver?.close()
             continuation.resume(returning: outcome.mapError { recordFailure($0, call: caller) })
         }
@@ -514,8 +519,14 @@ enum SteamConnectorClient {
                     finish(.failure(CallFailure(cause: .transport)))
                     return
                 }
-                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout) {
-                    finish(.failure(CallFailure(cause: .timedOut(Int(timeout)))))
+                timeoutTimer.withLock { slot in
+                    let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+                    timer.setEventHandler { @Sendable in
+                        finish(.failure(CallFailure(cause: .timedOut(Int(timeout)))))
+                    }
+                    timer.schedule(deadline: .now() + timeout)
+                    timer.resume()
+                    slot = timer
                 }
                 body(connector) { finish(.success($0)) }
             }

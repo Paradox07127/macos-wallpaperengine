@@ -332,6 +332,35 @@ struct SteamConnectorClientCancellationTests {
         )
     }
 
+    private final class Sentinel: Sendable {}
+
+    @Test("a finished call releases its progress handler instead of holding it until the timeout", .timeLimit(.minutes(1)))
+    @MainActor
+    func finishedCallReleasesProgressHandler() async throws {
+        let delegate = Delegate()
+        let listener = listen(delegate)
+        defer { SteamConnectorClient.connectionFactoryForTesting = nil; listener.invalidate() }
+
+        weak var weakSentinel: Sentinel?
+        let call: Task<Void, Never>
+        do {
+            let sentinel = Sentinel()
+            weakSentinel = sentinel
+            call = Task {
+                _ = await SteamConnectorClient.downloadWorkshopItem(workshopID: "1", accountName: "someone", libraryPath: "/tmp") { _ in
+                    _ = sentinel
+                }
+            }
+        }
+        try await waitForRequests(1, on: delegate)
+        delegate.connector.reply(Data("{}".utf8))
+        await call.value
+        for _ in 0 ..< 50 where weakSentinel != nil {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(weakSentinel == nil, "the timeout block kept the finished call's progress handler alive")
+    }
+
     @Test("quitting signals the connector even when the call in flight has no progress channel", .timeLimit(.minutes(1)))
     @MainActor
     func hostExitReachesAChildStartedWithoutProgress() async throws {

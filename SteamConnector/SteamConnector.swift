@@ -1124,22 +1124,49 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
     }
 
     private static func fetchString(from url: URL, maximumBytes: Int) -> String? {
-        let semaphore = DispatchSemaphore(value: 0)
-        // Written before `semaphore.signal()` and read only after a successful wait, which orders the two.
-        nonisolated(unsafe) var result: String?
-        let task = URLSession.shared.dataTask(with: url) { data, response, _ in
-            defer { semaphore.signal() }
-            guard let data,
-                  data.count <= maximumBytes,
-                  (response as? HTTPURLResponse)?.statusCode == 200 else { return }
-            result = String(data: data, encoding: .utf8)
+        // `@unchecked Sendable`: delegate callbacks run serially on the session's queue, and `finished.signal()` orders them before the caller's read.
+        final class Collector: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+            let maximumBytes: Int
+            let finished = DispatchSemaphore(value: 0)
+            var data = Data()
+            var isOK = false
+
+            init(maximumBytes: Int) {
+                self.maximumBytes = maximumBytes
+            }
+
+            func urlSession(_: URLSession, dataTask _: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+                guard (response as? HTTPURLResponse)?.statusCode == 200, response.expectedContentLength <= Int64(maximumBytes) else {
+                    completionHandler(.cancel)
+                    return
+                }
+                isOK = true
+                completionHandler(.allow)
+            }
+
+            func urlSession(_: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
+                data.append(chunk)
+                if data.count > maximumBytes {
+                    isOK = false
+                    dataTask.cancel()
+                }
+            }
+
+            func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError error: Error?) {
+                if error != nil { isOK = false }
+                finished.signal()
+            }
         }
+        let collector = Collector(maximumBytes: maximumBytes)
+        let session = URLSession(configuration: .ephemeral, delegate: collector, delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let task = session.dataTask(with: url)
         task.resume()
-        guard semaphore.wait(timeout: .now() + 60) == .success else {
+        guard collector.finished.wait(timeout: .now() + 60) == .success else {
             task.cancel()
             return nil
         }
-        return result
+        return collector.isOK ? String(data: collector.data, encoding: .utf8) : nil
     }
 
     func installManagedSteamCMD(with reply: @escaping @Sendable (Data) -> Void) {
