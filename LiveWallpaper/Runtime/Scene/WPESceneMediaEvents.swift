@@ -159,6 +159,12 @@ struct WPESceneParityMediaInput: Sendable {
     let systemProperties: [String: String]
     let events: [WPESceneMediaEvent]
     let diagnostics: [String]
+
+    static func recordDiagnostic(_ message: @autoclosure () -> String, into diagnostics: inout [String]) {
+        #if DEBUG
+        diagnostics.append(message())
+        #endif
+    }
 }
 
 /// `@unchecked Sendable`: every queue and loaded-consumer identity is accessed inside `lock`.
@@ -367,7 +373,8 @@ final class WPESceneMediaEventDispatcher {
         if hasRawArtwork, !thumbnail.hasThumbnail {
             // Native hasThumbnail tests the byte range, not whether colour analysis found opaque samples.
             thumbnail.hasThumbnail = true
-            diagnostics.append("media.artwork-palette-unavailable-native-colors-unverified")
+            WPESceneParityMediaInput.recordDiagnostic("media.artwork-palette-unavailable-native-colors-unverified",
+                                                      into: &diagnostics)
         }
         let snapshot = WPESceneMediaSnapshot(
             state, thumbnail: thumbnail, timeline: WPESceneMediaTimeline.interpolated(from: state, now: now())
@@ -427,10 +434,10 @@ final class WPESceneMediaEventDispatcher {
         parity.previousSystemName = parity.currentSystemName
         parity.currentSystemName = "mediaThumbnail_\(parityArtworkRevision).system"
         parity.previousArtwork = parity.currentArtwork
+        parity.artworkDiagnostics = []
         if let artwork, !artwork.data.isEmpty,
            thumbnail.hasThumbnail || WPEMediaTextureStore.hasDecodableParityArtwork(artwork.data) {
             parity.currentArtwork = artwork
-            parity.artworkDiagnostics = []
         } else {
             // This observation still has a raw name. Only its Mac upload qualification fails; the previous
             // observation keeps its own qualified bytes/name, without claiming Windows' factory result.
@@ -440,7 +447,8 @@ final class WPESceneMediaEventDispatcher {
             case .empty: "empty"
             case .bytes: "undecodable"
             }
-            parity.artworkDiagnostics = ["media.artwork-\(reason)-native-behavior-unverified"]
+            WPESceneParityMediaInput.recordDiagnostic("media.artwork-\(reason)-native-behavior-unverified",
+                                                      into: &parity.artworkDiagnostics)
         }
         return true
     }

@@ -118,8 +118,10 @@ final class WPEParityFrameRenderer {
     /// `targets` with the planner's layer images over them, as the frame encodes; nil once either changed.
     private var frameTextures: [WPEResourceID: MTLTexture]?
     var instance: WPEParitySceneInstance
+    #if DEBUG
     /// Material constant re-packs after a pass's constants changed, over the renderer's life.
     private(set) var constantPacks = 0
+    #endif
     var packedConstants: [Int: (generation: Int, constants: [WPEHLSLStage: [String: WPECBufferValue]])] = [:]
     var seenTransforms = 0
     /// Set once a layer transform left its loaded value: draws then place themselves from `layers` every frame.
@@ -235,7 +237,9 @@ final class WPEParityFrameRenderer {
     private let particleFullFrameBuffer: [String: [[WPEParityParticlePathElement]: Bool]]
     private let particleBaseFailures: [String: [[WPEParityParticlePathElement]: WPEParityFrameSkip]]
     let particleSnapshotObjects: Set<String>
+    #if DEBUG
     private(set) var particleMaterialSkips: [String: WPEParityFrameSkip]
+    #endif
     let arena: WPEParityFrameArena
     /// Arena bytes outside the particle share, for the other draws' cbuffers and tables.
     var baseArenaBytes: Int
@@ -251,11 +255,11 @@ final class WPEParityFrameRenderer {
     #if DEBUG
     /// The draws the last frame encoded, by draw operation, in encode order.
     private(set) var lastFrameDraws: [(operation: Int, draw: WPEParityDraw)] = []
-    #endif
     /// Actual decoder owners, including live user-video replacements; controlled tests reject video workloads.
     var videoSourceCount: Int {
         videos.sourceCount
     }
+    #endif
 
     /// The draw operations the last frame encoded, in encode order.
     private var lastFrameOperations: [Int] = []
@@ -348,6 +352,7 @@ final class WPEParityFrameRenderer {
         }
     }
 
+    #if DEBUG
     /// Pipeline states built over the renderer's life; an effect toggle builds none.
     var pipelineCreations: Int {
         planner.pipelineCreations
@@ -355,14 +360,17 @@ final class WPEParityFrameRenderer {
 
     /// Render graph sets compiled after init; the graphs built during init are not counted.
     var graphCompilations = 0
+    #endif
 
     private var draws: [Int: WPEParityFrameDrawPlan] {
         graphs.layout.draws
     }
 
+    #if DEBUG
     var executedDrawCount: Int {
         draws.count
     }
+    #endif
 
     /// Particle batches dropped because a frame's particle draws outgrew their arena share or the arena.
     var droppedParticleBatches: Int {
@@ -370,6 +378,7 @@ final class WPEParityFrameRenderer {
         return previousGraphs?.executors.reduce(current) { $0 + $1.droppedDraws } ?? current
     }
 
+    #if DEBUG
     /// Arena bytes a frame's particle draws may take now.
     var particleShare: Int {
         instance.particles.budget
@@ -389,17 +398,20 @@ final class WPEParityFrameRenderer {
         guard case let .particles(particle)? = draws[operation]?.geometry else { return nil }
         return particle.renderer
     }
+    #endif
 
     /// Per encoded draw and stage, the binding description's constants.
     var constants: [Int: [WPEHLSLStage: [String: WPECBufferValue]]] {
         draws.mapValues(\.constants)
     }
 
+    #if DEBUG
     /// The engine matrices draw `operation` packs for the current frame.
     func uniforms(_ operation: Int) throws -> WPEParityUniformDraw? {
         try draws[operation]?.frameUniforms(parallax: instance.parallax.smoothed, camera: pathCamera,
                                             layers: layersMoved ? layers : nil)
     }
+    #endif
 
     /// The published camera pose with the layer renderer's current parallax controls.
     var pathCamera: WPEParityCamera {
@@ -808,7 +820,9 @@ final class WPEParityFrameRenderer {
         particleFullFrameBuffer = particleFacts
         particleBaseFailures = baseFailures
         particleSnapshotObjects = snapshotObjects
+        #if DEBUG
         particleMaterialSkips = particleFailures
+        #endif
         self.device = device
         drawEncoder = encoder
         var constantComponents: [WPEParityMaterialPassKey: [String: Int]] = [:]
@@ -894,7 +908,7 @@ final class WPEParityFrameRenderer {
             textureSlots: [:], renderVars: WPEParityRenderVarState(), puppets: puppets, pushedAnimationLayerFields: [:],
             textureAnimations: [:], particles: particles, sceneRNG: sceneRNG, cameraQueues: cameraQueues, frameIndex: 0,
             state: plan.state, animations: animations, camera: rootCamera, script: nil, media: nil, mediaGeneration: 0,
-            mediaTextures: nil, userShortcutIcons: nil, mediaDiagnostics: [], seenScriptSound: 0,
+            mediaTextures: nil, userShortcutIcons: nil, seenScriptSound: 0,
             seenSoundBoundsFields: -1, seenScriptLighting: -1, seenScriptBloom: 0, bloom: plan.post.bloomSettings
         )
     }
@@ -1315,7 +1329,9 @@ final class WPEParityFrameRenderer {
             }
         }
         packedConstants[operation] = (generation, constants)
+        #if DEBUG
         constantPacks += 1
+        #endif
         return constants
     }
 }
@@ -1357,7 +1373,9 @@ final class WPEParitySceneInstance {
     var mediaGeneration: Int
     var mediaTextures: WPEMediaTextureStore.ParitySnapshot?
     var userShortcutIcons: WPEUserShortcutIconStore?
-    var mediaDiagnostics: [String]
+    #if DEBUG
+    var mediaDiagnostics: [String] = []
+    #endif
     var seenScriptSound: Int
     var seenSoundBoundsFields: Int
     var seenScriptLighting: Int
@@ -1374,7 +1392,7 @@ final class WPEParitySceneInstance {
          state: WPEParitySceneState, animations: WPEParitySceneAnimations, camera: WPEParityCamera,
          script: WPEParitySceneScript?, media: WPESceneMediaEventMailbox?, mediaGeneration: Int,
          mediaTextures: WPEMediaTextureStore.ParitySnapshot?, userShortcutIcons: WPEUserShortcutIconStore?,
-         mediaDiagnostics: [String], seenScriptSound: Int, seenSoundBoundsFields: Int, seenScriptLighting: Int,
+         seenScriptSound: Int, seenSoundBoundsFields: Int, seenScriptLighting: Int,
          seenScriptBloom: Int, bloom: WPEParityBloomSettings) {
         self.clock = clock
         self.pointer = pointer
@@ -1400,7 +1418,6 @@ final class WPEParitySceneInstance {
         self.mediaGeneration = mediaGeneration
         self.mediaTextures = mediaTextures
         self.userShortcutIcons = userShortcutIcons
-        self.mediaDiagnostics = mediaDiagnostics
         self.seenScriptSound = seenScriptSound
         self.seenSoundBoundsFields = seenSoundBoundsFields
         self.seenScriptLighting = seenScriptLighting
@@ -1416,10 +1433,13 @@ final class WPEParitySceneInstance {
             textureAnimations: textureAnimations, particles: particles, sceneRNG: sceneRNG, cameraQueues: cameraQueues,
             frameIndex: frameIndex, state: state, animations: animations, camera: camera, script: script, media: media,
             mediaGeneration: mediaGeneration, mediaTextures: mediaTextures, userShortcutIcons: userShortcutIcons,
-            mediaDiagnostics: mediaDiagnostics, seenScriptSound: seenScriptSound,
+            seenScriptSound: seenScriptSound,
             seenSoundBoundsFields: seenSoundBoundsFields, seenScriptLighting: seenScriptLighting,
             seenScriptBloom: seenScriptBloom, bloom: bloom
         )
+        #if DEBUG
+        copy.mediaDiagnostics = mediaDiagnostics
+        #endif
         copy.spriteClocks.cursors = spriteClocks.cursors
         return copy
     }

@@ -751,7 +751,9 @@ extension WPEParityScriptEngine {
         addHostLayer(index, layers[index], state: state.pointee)
         compileLayerBindings(index, source: config)
         invokeHost("init", withArguments: [firstBinding])
+        #if DEBUG
         createdLayers.append(created)
+        #endif
         return Double(index)
     }
 

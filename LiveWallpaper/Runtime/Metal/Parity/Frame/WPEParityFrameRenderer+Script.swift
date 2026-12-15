@@ -182,7 +182,9 @@ extension WPEParityFrameRenderer {
                 instance.mediaTextures = textures
                 mediaCrops.removeAll()
             }
+            #if DEBUG
             instance.mediaDiagnostics = input.diagnostics
+            #endif
             instance.script?.applyMedia(properties: input.systemProperties, events: input.events, state: &instance.state)
         }
     }

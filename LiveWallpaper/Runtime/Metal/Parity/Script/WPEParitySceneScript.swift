@@ -99,8 +99,10 @@ final class WPEParitySceneScript {
     private var cursorCandidates: [String: CursorCandidate]
     /// Objects with a binding that exports a left-button handler.
     private let buttonIDs: Set<String>
+    #if DEBUG
     /// Objects of the camera class, whose fov and zoom the next frame's camera reads.
     let cameraIDs: [String]
+    #endif
     let soundIDs: [String]
     private let userShortcuts: WPEUserShortcutScriptBridge?
     private let hasMediaSource: Bool
@@ -158,16 +160,14 @@ final class WPEParitySceneScript {
         hasMediaSource = host.media != nil
         userProperties = properties
         var candidates: [CursorCandidate] = []
-        var cameras: [String] = []
         for object in document.paritySeeds.objects {
             guard let id = object.id else { continue }
-            if object.isCamera {
-                cameras.append(id)
-            }
             candidates.append(CursorCandidate(id: id, solid: object.solid, disablePropagation: object.disablePropagation))
         }
         cursorCandidates = Dictionary(candidates.map { ($0.id, $0) }) { first, _ in first }
-        cameraIDs = cameras
+        #if DEBUG
+        cameraIDs = document.paritySeeds.objects.filter(\.isCamera).compactMap(\.id)
+        #endif
         soundIDs = document.soundObjects.map(\.id)
         targets.reserveCapacity(candidates.count)
     }

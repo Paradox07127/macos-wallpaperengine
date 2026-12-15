@@ -302,7 +302,9 @@ public final class WPEParityScriptEngine {
     public internal(set) var exceptionCount = 0
     /// The first 32 exception messages.
     public internal(set) var exceptions: [String] = []
+    #if DEBUG
     public internal(set) var createdLayers: [CreatedLayer] = []
+    #endif
     public private(set) var started = false
     public internal(set) var audioResolutions: Set<Int> = []
     /// Rebound when a renderer takes over this engine; accepted calls belong to that consumer's queue.
@@ -372,7 +374,9 @@ public final class WPEParityScriptEngine {
     var clickShortcutAvailable = false
     /// While set, the context's exception handler stores exceptions in `context.exception` instead of recording them.
     var capturesExceptionsAsValues = false
+    #if DEBUG
     var dispatchCounts = [Int](repeating: 0, count: WPEParityScriptEvent.allCases.count)
+    #endif
     let materialConstantsByPass: [WPEParityMaterialPassKey: [ConstantKey: MaterialConstant]]
     /// Material passes with constants, by owner: pass index 0, effectID nil = the layer's own material.
     let materialPassesByOwner: [WPEParityMaterialPassKey: Set<WPEParityMaterialPassKey>]
@@ -552,9 +556,11 @@ public final class WPEParityScriptEngine {
         audio.deallocate()
     }
 
+    #if DEBUG
     public func dispatchCount(_ event: WPEParityScriptEvent) -> Int {
         dispatchCounts[event.rawValue]
     }
+    #endif
 
     /// The `left`, `right` and `average` bins registerAudioBuffers(resolution) hands out, contiguous; nil for any
     /// resolution but 16, 32 and 64.

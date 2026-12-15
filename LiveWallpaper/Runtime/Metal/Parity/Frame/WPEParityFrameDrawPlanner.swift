@@ -72,8 +72,10 @@ struct WPEParityFrameDrawPlanner {
     }
 
     private var pipelines: [PipelineKey: WPEParityPipeline] = [:]
+    #if DEBUG
     /// Pipeline states built, over the planner's life; draws with the same program and state share one.
     private(set) var pipelineCreations = 0
+    #endif
     /// The text layers' atlas textures, uploaded at load and after each re-layout.
     private(set) var textAtlases: WPEParityTextAtlasTextures
     /// Scene light terms; WPE writes them for every draw that declares them.
@@ -312,7 +314,9 @@ struct WPEParityFrameDrawPlanner {
             let pipeline = try factory.makePipeline(artifact: artifact, blend: blend, colorPixelFormat: colorFormat,
                                                     depthStencilPixelFormat: depthFormat,
                                                     sampleCount: attachment.sampleCount)
+            #if DEBUG
             pipelineCreations += 1
+            #endif
             if let key {
                 pipelines[key] = pipeline
             }

@@ -350,9 +350,11 @@ final class WPEParitySceneDriver {
         presentState.gpuErrors
     }
 
+    #if DEBUG
     /// CPU time in `encodeFrame` since the load, for the QA mean.
     private var encodeSeconds = 0.0
     private var encodeCount = 0
+    #endif
 
     /// The loaded scene changes its frame on its own, or plays
     /// sound, whose random intervals count down by frame time.
@@ -362,15 +364,23 @@ final class WPEParitySceneDriver {
 
     var diagnostics: WPEParityRuntimeDiagnostics? {
         guard let renderer else { return nil }
+        let skippedDraws = renderer.skipped.values.reduce(into: [:]) { $0[$1.category, default: 0] += 1 }
+        #if DEBUG
         return WPEParityRuntimeDiagnostics(
             loadGeneration: loadGeneration, drawCount: renderer.drawCount,
-            encodedDrawCount: renderer.lastFrameDrawCount,
-            skippedDraws: renderer.skipped.values.reduce(into: [:]) { $0[$1.category, default: 0] += 1 },
+            encodedDrawCount: renderer.lastFrameDrawCount, skippedDraws: skippedDraws,
             encodeFrameCPUMeanMilliseconds: encodeCount == 0 ? nil : encodeSeconds / Double(encodeCount) * 1000,
             arenaBytes: renderer.arenaBytes, heapBytes: renderer.heapBytes,
             dedicatedTextureBytes: renderer.dedicatedTextureBytes, isStatic: renderer.isStatic,
             shaderCache: planSource?.shaders.store.statistics
         )
+        #else
+        return WPEParityRuntimeDiagnostics(
+            loadGeneration: loadGeneration, drawCount: renderer.drawCount,
+            encodedDrawCount: renderer.lastFrameDrawCount, skippedDraws: skippedDraws,
+            shaderCache: planSource?.shaders.store.statistics
+        )
+        #endif
     }
 
     var completedPresentGeneration: Int? {
@@ -493,7 +503,9 @@ final class WPEParitySceneDriver {
         runtimeFailure = nil
         submittedSceneBuffer = nil
         shaderErrorSummary = (0, [])
+        #if DEBUG
         (encodeSeconds, encodeCount) = (0, 0)
+        #endif
         soundRuntime?.stop()
         soundRuntime = nil
         self.audioPreset = audioPreset
@@ -1035,7 +1047,9 @@ final class WPEParitySceneDriver {
                                         cursorOverPicture: !mouseInteractionEnabled || pointerOverPicture, buttonDown: buttonDown,
                                         audio: audio.map { ($0.left, $0.right) }, date: date)
         do {
+            #if DEBUG
             let start = CACurrentMediaTime()
+            #endif
             let state = presentState
             let generation = loadGeneration
             let countsCadence = cadenceSubmissions != nil
@@ -1055,8 +1069,10 @@ final class WPEParitySceneDriver {
                                              input: input, completion: completion)
                 }
             }
+            #if DEBUG
             encodeSeconds += CACurrentMediaTime() - start
             encodeCount += 1
+            #endif
             if let soundRuntime {
                 renderer.takeScriptSoundVolumes { id, volume in
                     soundRuntime.setVolume(Double(volume), forSoundID: id)
@@ -1392,14 +1408,17 @@ struct WPEParityRuntimeDiagnostics: Sendable, Equatable {
     let encodedDrawCount: Int
     /// Skipped draw operations by `WPEParityFrameSkip.category`.
     let skippedDraws: [String: Int]
+    #if DEBUG
     let encodeFrameCPUMeanMilliseconds: Double?
     let arenaBytes: Int
     let heapBytes: Int
     let dedicatedTextureBytes: Int
     let isStatic: Bool
+    #endif
     /// Counts of the loaded scene's shader store, which a resize re-plan keeps.
     let shaderCache: WPEParityShaderStore.Statistics?
 
+    #if DEBUG
     var qaFields: [String: Any] {
         let cache = shaderCache.map { cache in
             ["requests": cache.requests, "memoryHits": cache.memoryHits, "joinedRequests": cache.joinedRequests,
@@ -1413,6 +1432,7 @@ struct WPEParityRuntimeDiagnostics: Sendable, Equatable {
             "static": isStatic, "shaderCache": cache ?? NSNull(),
         ]
     }
+    #endif
 }
 
 /// Everything the render actor needs to build, load and drive a parity scene on a session's surface.

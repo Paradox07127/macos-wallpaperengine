@@ -133,11 +133,6 @@ final class WPERenderThread: @unchecked Sendable {
     private var adaptiveQoS: WPEAdaptiveRenderQoS
 
     private let qosMode: WPERenderQoSMode
-    private let qosDiagnosticsEnabled = ProcessInfo.processInfo.environment["WPE_RENDER_QOS_DIAGNOSTICS"] == "1"
-    private var diagnosticFrames = 0
-    private var diagnosticHighFrames = 0
-    private var diagnosticWallSeconds = 0.0
-    private var diagnosticDrawableSeconds = 0.0
 
     init(
         label: String = "com.livewallpaper.render",
@@ -270,29 +265,6 @@ final class WPERenderThread: @unchecked Sendable {
         ) {
             applyQoS(level)
         }
-        if qosDiagnosticsEnabled {
-            recordDiagnostics(wall: seconds, drawable: drawableWait)
-        }
-    }
-
-    private func recordDiagnostics(wall: Double, drawable: Double) {
-        diagnosticFrames += 1
-        diagnosticWallSeconds += wall
-        diagnosticDrawableSeconds += drawable
-        if qosMode == .userInteractive || (qosMode.isAdaptive && adaptiveQoS.level == .high) {
-            diagnosticHighFrames += 1
-        }
-        guard diagnosticFrames == 120 else { return }
-        Logger.notice(
-            "[render-qos] mode=\(qosMode.rawValue) frames=\(diagnosticFrames) high=\(diagnosticHighFrames) "
-                + "wallMs=\(diagnosticWallSeconds * 1000 / Double(diagnosticFrames)) "
-                + "drawableMs=\(diagnosticDrawableSeconds * 1000 / Double(diagnosticFrames))",
-            category: .wpeRender
-        )
-        diagnosticFrames = 0
-        diagnosticHighFrames = 0
-        diagnosticWallSeconds = 0
-        diagnosticDrawableSeconds = 0
     }
 
     /// Request `.high` during load/reload warm-up in adaptive modes.
@@ -377,6 +349,7 @@ final class WPERenderThread: @unchecked Sendable {
         return true
     }
 
+    #if DEBUG
     /// Synchronous join for callers on a thread they own (tests). Never call it from the main thread
     /// or an executor thread; production teardown uses `waitUntilStopped`. Returns false from the
     /// render thread itself (it cannot join itself; the loop exits after the current job) or on timeout.
@@ -401,6 +374,7 @@ final class WPERenderThread: @unchecked Sendable {
         }
         return exited
     }
+    #endif
 
     /// Exit publishes under this condition before returning from the native thread. Keep that
     /// thread alive until the override attempt completes; a valid token then owns its own port.

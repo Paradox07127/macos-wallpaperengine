@@ -78,6 +78,7 @@ struct WPESoundPathScheduler: Equatable, Sendable {
     }
 }
 
+#if DEBUG
 struct WPESoundRuntimeDebugTrackSnapshot: Equatable, Sendable {
     let id: String
     let availablePathCount: Int
@@ -93,6 +94,7 @@ struct WPESoundRuntimeDebugTrackSnapshot: Equatable, Sendable {
     /// Seconds left before a WPE random-mode track plays again; nil when it is not waiting.
     let pendingDelay: Double?
 }
+#endif
 
 final class WPESoundRuntime: Sendable {
     private struct Track {
@@ -139,7 +141,9 @@ final class WPESoundRuntime: Sendable {
         var isMuted = false
         var isSuspended = false
         var nextToken: UInt64 = 1
+        #if DEBUG
         var renderedCompletionCount = 0
+        #endif
     }
 
     private struct ResolvedSound {
@@ -558,8 +562,10 @@ final class WPESoundRuntime: Sendable {
 
     private func handleScheduledFileCompletion(token: UInt64, epoch: UInt64) {
         state.withLock { state in
+            #if DEBUG
             // Counted before token/epoch guards so tests can tell a deaf host stack from ignored deliveries.
             state.renderedCompletionCount += 1
+            #endif
             guard let index = state.tracks.firstIndex(where: { $0.token == token }),
                   state.tracks[index].epoch == epoch else { return }
 

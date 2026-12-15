@@ -69,11 +69,14 @@ final class WPEMediaTextureStore: @unchecked Sendable {
             do {
                 cached[key] = try Self.uploadTexture(from: bytes.data, device: device)
             } catch {
-                diagnostics.append("media.artwork-\(error.rawValue)-native-behavior-unverified")
+                WPESceneParityMediaInput.recordDiagnostic("media.artwork-\(error.rawValue)-native-behavior-unverified",
+                                                          into: &diagnostics)
             }
         }
         if currentArtwork != nil || previousArtwork != nil {
-            diagnostics.append("media.artwork-native-sizing-unverified:mac-maximum-edge=\(Self.maximumEdge)")
+            WPESceneParityMediaInput.recordDiagnostic(
+                "media.artwork-native-sizing-unverified:mac-maximum-edge=\(Self.maximumEdge)", into: &diagnostics
+            )
         }
         lock.lock()
         defer { lock.unlock() }

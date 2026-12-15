@@ -161,8 +161,10 @@ public struct WPEParityParticleSystem {
     var sequenceStates: [WPEParityParticleSequenceState]
     /// Frame counter boids splits its slot blocks by (ctx+0x144).
     var boidsFrame = 0
+    #if DEBUG
     /// Event-child systems this system has constructed, for tests.
     var eventChildConstructions = 0
+    #endif
     /// inst+0x3f0, advanced by normal system updates, excluding construction prewarm (1402308a0:60).
     var simulationTime: Float = 0
     /// Owner +0x770: the root advances it; children receive that same owner time, including during prewarm.
@@ -760,7 +762,9 @@ public struct WPEParityParticleSystem {
             )
             eventChildren[group].append(finishedEventChildren[group].removeLast())
         } else {
+            #if DEBUG
             eventChildConstructions += 1
+            #endif
             eventChildren[group].append(WPEParityParticleSystem(
                 config: child.config, instance: hasScriptInstanceChanges ? instance : instance.childConstruction,
                 rng: rng, crt: crt, instanceTransform: placement, context: frameContext,

@@ -167,11 +167,13 @@ final class WPEParityVideoTextures {
         owners[id] != nil
     }
 
+    #if DEBUG
     /// Observes the existing source; this is not a SceneScript query API or a second playback state.
     func playbackSnapshot(ownerID: String) -> WPEVideoPlaybackSnapshot? {
         guard let index = owners[ownerID] else { return nil }
         return videos[index].source.scriptPlaybackSnapshot
     }
+    #endif
 
     /// Seeds script descriptors from the player, including a duration that can become ready after scene loading.
     var scriptFieldDefaults: [WPEParitySceneState.ScriptFieldKey: WPEParitySceneState.ScriptValue] {

@@ -200,7 +200,9 @@ extension WPEParityFrameRenderer {
                                        arena: arena, targets: &candidateTargets, resourceBindings: resourceBindings,
                                        snapshotObjects: particleSnapshotObjects, aliasing: Self.aliasesRenderTargets(plan),
                                        passProfiler: passProfiler)
+        #if DEBUG
         graphCompilations += 1
+        #endif
         let added = candidateTargets.filter { id, texture in
             targets[id].map { ObjectIdentifier($0) != ObjectIdentifier(texture) } ?? true
         }

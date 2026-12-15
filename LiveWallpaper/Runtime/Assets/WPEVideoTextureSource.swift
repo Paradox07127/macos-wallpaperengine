@@ -905,7 +905,9 @@ final class WPEVideoTextureSource {
 
     // MARK: - Playback state
 
+    #if DEBUG
     var currentPlayheadSeconds: TimeInterval { playheadSeconds }
+    #endif
 
     var loopDurationSeconds: TimeInterval {
         let duration = player?.currentItem?.duration ?? .invalid
@@ -914,7 +916,9 @@ final class WPEVideoTextureSource {
         return seconds.isFinite ? seconds : 0
     }
 
+    #if DEBUG
     var isActivelyPlaying: Bool { !isInvalidated && (player?.rate ?? 0) > 0 }
+    #endif
 
     /// nil while the player is still opening the file; false once it can't play it.
     var openState: Bool? {

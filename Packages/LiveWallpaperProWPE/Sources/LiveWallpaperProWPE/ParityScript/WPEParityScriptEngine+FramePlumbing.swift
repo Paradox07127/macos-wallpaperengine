@@ -5,7 +5,9 @@ extension WPEParityScriptEngine {
     // MARK: Frame plumbing
 
     func count(_ event: WPEParityScriptEvent) {
+        #if DEBUG
         dispatchCounts[event.rawValue] += 1
+        #endif
     }
 
     func recordException(_ exception: JSValue?) {
