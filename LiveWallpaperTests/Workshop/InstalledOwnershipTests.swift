@@ -348,7 +348,7 @@ struct InstalledOwnershipCharacterizationTests {
             + [Array(ids[100...])])
         #expect(store.remoteEpochs == expected)
         #expect(store.remoteSaveCount == 1)
-        #expect(store.lastCheckSaveCount == 0, "a check with a failed batch was recorded as done")
+        #expect(store.lastUpdateCheckEpoch == now.timeIntervalSince1970 - 86400 + 3600, "a check with a failed batch was recorded as done")
         model.onDisappear()
     }
 
@@ -369,10 +369,15 @@ struct InstalledOwnershipCharacterizationTests {
 
         model.onAppear()
         await store.updateWait.waitUntilRequested(count: 1)
-        #expect(store.lastUpdateCheckEpoch == lastCheck, "an offline check was recorded as done")
-        #expect(store.lastCheckSaveCount == 0)
+        #expect(store.lastUpdateCheckEpoch == now.timeIntervalSince1970 - 86400 + 3600, "an offline check was recorded as done")
         #expect(store.remoteEpochs == ["100": 200])
         #expect(store.updateWait.delays == [3600])
+        #expect(store.remoteSaveCount == 1)
+
+        model.onDisappear()
+        model.onAppear()
+        await store.updateWait.waitUntilRequested(count: 2)
+        #expect(store.remoteSaveCount == 1, "reappearing within the retry interval ran the failed check again")
         model.onDisappear()
     }
 
@@ -423,8 +428,7 @@ struct InstalledOwnershipCharacterizationTests {
         }
         #expect(store.remoteEpochs == expected)
         #expect(store.remoteSaveCount == 1)
-        #expect(store.lastUpdateCheckEpoch == now.timeIntervalSince1970 - 86401, "a rate-limited check was recorded as done")
-        #expect(store.lastCheckSaveCount == 0)
+        #expect(store.lastUpdateCheckEpoch == now.timeIntervalSince1970 - 86400 + 3600, "a rate-limited check was recorded as done")
         #expect(model.updatedWorkshopIDs == Set(ids))
         model.onDisappear()
     }

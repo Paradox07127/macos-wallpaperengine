@@ -305,9 +305,9 @@ final class InstalledLibraryModel {
             cachedRemoteUpdateEpochs = result.remoteEpochs
             dependencies.saveRemoteUpdateEpochs(result.remoteEpochs)
             reconcileUpdateFlags()
-            if result.complete {
-                dependencies.saveLastUpdateCheckEpoch(now)
-            }
+            dependencies.saveLastUpdateCheckEpoch(
+                result.complete ? now : now - Self.updateInterval + Self.failedCheckRetryInterval
+            )
         }
     }
 
