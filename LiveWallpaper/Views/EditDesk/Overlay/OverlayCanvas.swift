@@ -126,7 +126,7 @@ struct OverlayCanvas: View {
 
     private var grid: some View {
         Path { path in
-            let spacing = OverlayGeometry.gridSpacing(forRenderScale: session.renderScale)
+            let spacing = OverlayGeometry.gridScreenSpacing / session.renderScale
             for x in stride(from: spacing, to: session.logicalSize.width, by: spacing) {
                 path.move(to: CGPoint(x: x, y: 0))
                 path.addLine(to: CGPoint(x: x, y: session.logicalSize.height))
@@ -189,7 +189,7 @@ struct OverlayCanvas: View {
             let shape = RoundedRectangle(cornerRadius: geometry.cornerRadius, style: .continuous)
             shape.fill(DesignTokens.EditDesk.Colors.danger.opacity(DesignTokens.Opacity.dragFill))
                 .overlay(shape.strokeBorder(DesignTokens.EditDesk.Colors.danger,
-                                            lineWidth: OverlayGeometry.refusedStrokeWidth(forRenderScale: session.renderScale)))
+                                            lineWidth: OverlayGeometry.refusedStrokeScreenWidth / session.renderScale))
                 .frame(width: rect.width, height: rect.height)
                 .position(x: rect.midX, y: rect.midY)
         case let .singleton(selection, rect, _, _)?:

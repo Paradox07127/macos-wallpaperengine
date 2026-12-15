@@ -336,7 +336,7 @@ final class OverlayEditorSession {
 
     /// `translation` is press to release in board points; under 3pt on screen the gesture was a click, not a drag.
     func isClick(_ translation: CGSize) -> Bool {
-        hypot(translation.width, translation.height) * OverlayGeometry.validScale(renderScale) < 3
+        hypot(translation.width, translation.height) * renderScale < 3
     }
 
     func deleteSelection() {

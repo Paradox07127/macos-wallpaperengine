@@ -280,11 +280,10 @@ struct RootView: View {
 
     private func hiddenPlaceholder(cornerRadius: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        let scale = OverlayGeometry.validScale(renderScale)
         // Dash and gap are 5pt and 4pt on screen, grown back through the board shrink.
         return shape
             .strokeBorder(DesignTokens.EditDesk.Colors.strokeDashedCard,
-                          style: StrokeStyle(lineWidth: decorationWidth, dash: [5 / scale, 4 / scale]))
+                          style: StrokeStyle(lineWidth: decorationWidth, dash: [5 / renderScale, 4 / renderScale]))
             // A stroke alone hit-tests only on its line; the whole face must stay grabbable.
             .contentShape(shape)
     }

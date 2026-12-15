@@ -42,10 +42,6 @@ enum OverlayGeometry {
         )
     }
 
-    static func refusedStrokeWidth(forRenderScale scale: CGFloat) -> CGFloat {
-        refusedStrokeScreenWidth / validScale(scale)
-    }
-
     static func aspectFit(logicalSize: CGSize, in container: CGRect) -> CGRect {
         guard logicalSize.width > 0, logicalSize.height > 0,
               container.width > 0, container.height > 0 else { return .zero }
@@ -55,16 +51,8 @@ enum OverlayGeometry {
                       width: size.width, height: size.height)
     }
 
-    static func validScale(_ renderScale: CGFloat) -> CGFloat {
-        renderScale.isFinite && renderScale > 0 ? renderScale : 1
-    }
-
     static func decorationLineWidth(forRenderScale scale: CGFloat) -> CGFloat {
-        1 / validScale(scale)
-    }
-
-    static func gridSpacing(forRenderScale scale: CGFloat) -> CGFloat {
-        gridScreenSpacing / validScale(scale)
+        1 / scale
     }
 
     static func musicRect(_ configuration: MusicOverlayConfiguration, logicalSize: CGSize,
@@ -86,8 +74,8 @@ enum OverlayGeometry {
         return LayoutEngine.snap(
             freeOrigin: freeRect.origin, footprint: freeRect.size, geometry: geometry,
             items: [], ignoring: nil,
-            threshold: LayoutEngine.snapThreshold / validScale(renderScale),
-            neighborhood: LayoutEngine.snapNeighborhood / validScale(renderScale),
+            threshold: LayoutEngine.snapThreshold / renderScale,
+            neighborhood: LayoutEngine.snapNeighborhood / renderScale,
             externalCandidates: candidates
         )
     }

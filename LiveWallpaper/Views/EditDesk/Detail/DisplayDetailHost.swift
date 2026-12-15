@@ -327,8 +327,9 @@ struct DisplayDetailHost: View {
     }
 
     private func closeShownFailure() {
-        guard let shown = screenManager.screens.first(where: { $0.id == coordinator?.shownDisplayID }) else { return }
-        Self.closeFailure(on: shown, manager: screenManager)
+        guard let shown = screenManager.screens.first(where: { $0.id == coordinator?.shownDisplayID }),
+              screenManager.wallpaperLoads.attempt(for: shown)?.phase == .failed else { return }
+        screenManager.inspectWallpaperAttempt(false, for: shown)
     }
 
     private func openPendingFailure() {
@@ -552,12 +553,6 @@ struct DisplayDetailHost: View {
         guard manager.wallpaperLoads.attempt(for: screen)?.id == failureID else { return false }
         manager.inspectWallpaperAttempt(true, for: screen)
         return true
-    }
-
-    /// Only a failed attempt steps back; one still preparing keeps its page and its Cancel.
-    static func closeFailure(on screen: Screen, manager: ScreenManager) {
-        guard manager.wallpaperLoads.attempt(for: screen)?.phase == .failed else { return }
-        manager.inspectWallpaperAttempt(false, for: screen)
     }
 
     // MARK: Inspector

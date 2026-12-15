@@ -566,7 +566,7 @@ final class EditDeskStageModel {
     /// Hands a finished decode to its card unless the card has left the kept band meanwhile; the image stays in the cache for the next refresh.
     func landThumbnail(_ image: CGImage, for id: StageCard.ID, at index: Int) {
         guard cards.indices.contains(index), cards[index].id == id,
-              keepsThumbnail(at: index), cards[index].thumbnail !== image else { return }
+              visibleGridRange.contains(index) || thumbnailRange.contains(index), cards[index].thumbnail !== image else { return }
         retainedThumbnails.insert(index)
         thumbnailRevision &+= 1
         cards[index].thumbnail = image
@@ -575,9 +575,5 @@ final class EditDeskStageModel {
     private var thumbnailRange: Range<Int> {
         guard !visibleShelfRange.isEmpty else { return 0 ..< 0 }
         return (visibleShelfRange.lowerBound - Self.thumbnailLead) ..< (visibleShelfRange.upperBound + Self.thumbnailLead)
-    }
-
-    private func keepsThumbnail(at index: Int) -> Bool {
-        visibleGridRange.contains(index) || thumbnailRange.contains(index)
     }
 }

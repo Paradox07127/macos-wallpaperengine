@@ -66,10 +66,6 @@ enum FloatLayerGeometry {
         })
         return (panel, grid)
     }
-
-    static func thumbnailAccessibilityLabel(displayName: String) -> String {
-        String(localized: "Drop target: \(displayName)", bundle: .appLanguage)
-    }
 }
 
 struct DisplayFloatLayer: View {
@@ -151,7 +147,7 @@ private struct FloatDisplayThumbnail: View {
                 onTargetFrame(FloatTargetFrame(id: target.id, rect: $0))
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: FloatLayerGeometry.thumbnailAccessibilityLabel(displayName: target.name)))
+            .accessibilityLabel(Text(verbatim: String(localized: "Drop target: \(target.name)", bundle: .appLanguage)))
     }
 
     @ViewBuilder

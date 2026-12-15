@@ -1990,7 +1990,7 @@ final class EditDeskStageView: NSView {
         if let id = displayID(at: point) {
             return displays.first(where: { $0.id == id })?.state == .switchedOff ? nil : .display(id)
         }
-        guard progress.target <= 1, point.y >= StageGeometry.shelfDropTop(windowSize: bounds.size) else { return nil }
+        guard progress.target <= 1, point.y >= StageGeometry.chipRowTop(progress: 1, windowSize: bounds.size) else { return nil }
         return .shelf
     }
 

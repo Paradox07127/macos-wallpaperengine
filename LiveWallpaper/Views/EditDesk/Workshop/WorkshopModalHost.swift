@@ -56,7 +56,8 @@ struct WorkshopModalWiring {
         switch WorkshopModalPress.action(isInstalled: isInstalled, ticketState: ticket(for: itemID)?.state) {
         case .applyNow:
             if let entry {
-                prepareDirectApply(itemID: itemID)
+                dropQueuedApply(itemID: itemID)
+                deferredApply.discardIfSettled(itemID: itemID)
                 applyInstalled(entry, screenID)
             }
         case .retarget:
@@ -116,13 +117,6 @@ struct WorkshopModalWiring {
     func cancelDownload(itemID: UInt64) {
         dropQueuedApply(itemID: itemID)
         downloads.cancel(itemID)
-    }
-
-    /// Before the installed item goes straight to a display: an apply queued for any display is dropped,
-    /// the download itself keeps running.
-    func prepareDirectApply(itemID: UInt64) {
-        dropQueuedApply(itemID: itemID)
-        deferredApply.discardIfSettled(itemID: itemID)
     }
 
     private func dropQueuedApply(itemID: UInt64) {

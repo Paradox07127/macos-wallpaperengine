@@ -236,7 +236,7 @@ struct OverlayWorkspace: View {
             rect = session.rect(for: selection)
         }
         guard !rect.isEmpty else { return nil }
-        let scale = OverlayGeometry.validScale(MonitorBoardRootContainer.previewScale(available: box.size, logical: session.logicalSize))
+        let scale = MonitorBoardRootContainer.previewScale(available: box.size, logical: session.logicalSize)
         return CGRect(x: box.minX + rect.minX * scale, y: box.minY + rect.minY * scale,
                       width: rect.width * scale, height: rect.height * scale)
     }
@@ -364,7 +364,7 @@ final class OverlayAddDragController {
         ghost.point = point
         ghost.overCanvas = canvasFrame.contains(point)
         self.ghost = ghost
-        let scale = OverlayGeometry.validScale(session.renderScale)
+        let scale = session.renderScale
         let boardPoint = ghost.overCanvas
             ? CGPoint(x: (point.x - canvasFrame.minX) / scale, y: (point.y - canvasFrame.minY) / scale)
             : nil

@@ -735,14 +735,9 @@ final class SavedLibraryModel {
         await probe(items.filter { item($0, madeBy: intent) })
     }
 
-    /// Probes again the rows marked missing: `probeSources()` never returns to a row it has answered.
-    func recheckMissingSources() async {
-        await probe(items.filter(\.isSourceMissing))
-    }
-
     /// A row being probed is still unanswered, not available: until its own round answers, it keeps
     /// its last result, and a probe that a newer one overtook records nothing.
-    private func probe(_ pending: [LibraryItem]) async {
+    func probe(_ pending: [LibraryItem]) async {
         probeRound += 1
         let round = probeRound
         for item in pending {

@@ -310,11 +310,6 @@ enum StageGeometry {
         return lerp(riding, chipRowTopFull, CGFloat(crossing))
     }
 
-    /// Top of the band a Finder file joins the library through. Fixed at the half-open filter row's
-    static func shelfDropTop(windowSize: CGSize) -> CGFloat {
-        chipRowTop(progress: 1, windowSize: windowSize)
-    }
-
     // MARK: Arrangement
 
     /// `topInset` reserves space for the wallpaper-off banner; the arrangement gets
@@ -333,7 +328,10 @@ enum StageGeometry {
             starts: frames.map(\.minX),
             spans: frames.map { ($0.minY, $0.maxY) },
             gap: displayColumnGap,
-            alsoSeparate: { touchAtACorner(frames[$0], frames[$1]) }
+            alsoSeparate: {
+                (frames[$0].maxX == frames[$1].minX || frames[$1].maxX == frames[$0].minX)
+                    && (frames[$0].maxY == frames[$1].minY || frames[$1].maxY == frames[$0].minY)
+            }
         )
         // Rows run top-first, and `NSScreen.frame` is y-up, so the key is the negated top edge.
         let rowOffsets = separations(
@@ -382,12 +380,6 @@ enum StageGeometry {
                 width: shell.width, height: shell.height + badgeOverhang + drop
             ))
         }
-    }
-
-    /// Two displays that meet only at a corner straddle no boundary on either axis, so neither pass
-    /// opens a gap for them and their shells, badges and name rows run into each other.
-    private static func touchAtACorner(_ a: CGRect, _ b: CGRect) -> Bool {
-        (a.maxX == b.minX || b.maxX == a.minX) && (a.maxY == b.minY || b.maxY == a.minY)
     }
 
     /// Per-display offset along one axis. A gap opens at a boundary only when some pair straddling

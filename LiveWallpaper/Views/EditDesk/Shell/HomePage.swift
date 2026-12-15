@@ -552,7 +552,9 @@ struct HomePage: View {
                 modalActions = makeModalActions(library: library)
             }
             // Not `.task`: leaving the page cancels that, and a cancelled probe reads as found.
-            Task { await library?.recheckMissingSources() }
+            if let library {
+                Task { await library.probe(library.items.filter(\.isSourceMissing)) }
+            }
             stage.gridTileSize = tileSize
             stage.reduceMotion = reduceMotion
             stage.shelfStyle = shelfStyle
