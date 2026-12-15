@@ -268,8 +268,9 @@ final class InstalledLibraryModel {
         let initialEpochs = cachedRemoteUpdateEpochs.filter { currentIDs.contains($0.key) }
         let generation = appearanceGeneration
 
-        guard let replacement = await lifecycleOwner.replaceUpdate(operation: { ticket -> [String: Double]? in
+        guard let replacement = await lifecycleOwner.replaceUpdate(operation: { ticket -> (remoteEpochs: [String: Double], complete: Bool)? in
             var remoteEpochs = initialEpochs
+            var complete = true
             let candidates = snapshot.compactMap { entry in
                 UInt64(entry.origin.workshopID).map { (workshopID: entry.origin.workshopID, id: $0) }
             }
@@ -287,21 +288,26 @@ final class InstalledLibraryModel {
                             remoteEpochs.removeValue(forKey: candidate.workshopID)
                         }
                     case .failure(.rateLimited)?:
+                        complete = false
                         break fetchLoop
-                    default:
+                    case .failure(.itemNotFound)?, .failure(.itemPrivate)?, .failure(.itemBanned)?, .failure(.schemaMismatch)?:
                         break
+                    default:
+                        complete = false
                     }
                 }
             }
-            return remoteEpochs
+            return (remoteEpochs, complete)
         }) else { return }
 
-        lifecycleOwner.commitUpdate(replacement) { remoteEpochs in
+        lifecycleOwner.commitUpdate(replacement) { result in
             guard isActive, generation == appearanceGeneration else { return }
-            cachedRemoteUpdateEpochs = remoteEpochs
-            dependencies.saveRemoteUpdateEpochs(remoteEpochs)
+            cachedRemoteUpdateEpochs = result.remoteEpochs
+            dependencies.saveRemoteUpdateEpochs(result.remoteEpochs)
             reconcileUpdateFlags()
-            dependencies.saveLastUpdateCheckEpoch(now)
+            if result.complete {
+                dependencies.saveLastUpdateCheckEpoch(now)
+            }
         }
     }
 

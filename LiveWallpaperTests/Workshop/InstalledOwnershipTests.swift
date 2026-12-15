@@ -348,7 +348,31 @@ struct InstalledOwnershipCharacterizationTests {
             + [Array(ids[100...])])
         #expect(store.remoteEpochs == expected)
         #expect(store.remoteSaveCount == 1)
-        #expect(store.lastCheckSaveCount == 1)
+        #expect(store.lastCheckSaveCount == 0, "a check with a failed batch was recorded as done")
+        model.onDisappear()
+    }
+
+    @Test("an offline update check is not recorded as done and retries within the hour", .timeLimit(.minutes(1)))
+    @MainActor
+    func productionUpdateModelOfflineCheckRetriesSooner() async {
+        let now = Date(timeIntervalSince1970: 6_000_000)
+        let lastCheck = now.timeIntervalSince1970 - 86401
+        let service = metadataService { _ in .error(URLError(.notConnectedToInternet)) }
+        let store = WorkshopInstalledLibraryStoreProbe(
+            entries: [entry(id: "100", importedAt: 100)],
+            remoteEpochs: ["100": 200],
+            now: now,
+            lastUpdateCheckEpoch: lastCheck,
+            makeMetadataService: { service }
+        )
+        let model = InstalledLibraryModel(dependencies: store.dependencies)
+
+        model.onAppear()
+        await store.updateWait.waitUntilRequested(count: 1)
+        #expect(store.lastUpdateCheckEpoch == lastCheck, "an offline check was recorded as done")
+        #expect(store.lastCheckSaveCount == 0)
+        #expect(store.remoteEpochs == ["100": 200])
+        #expect(store.updateWait.delays == [3600])
         model.onDisappear()
     }
 
@@ -399,7 +423,8 @@ struct InstalledOwnershipCharacterizationTests {
         }
         #expect(store.remoteEpochs == expected)
         #expect(store.remoteSaveCount == 1)
-        #expect(store.lastCheckSaveCount == 1)
+        #expect(store.lastUpdateCheckEpoch == now.timeIntervalSince1970 - 86401, "a rate-limited check was recorded as done")
+        #expect(store.lastCheckSaveCount == 0)
         #expect(model.updatedWorkshopIDs == Set(ids))
         model.onDisappear()
     }
