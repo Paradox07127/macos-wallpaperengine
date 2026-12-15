@@ -347,7 +347,12 @@ extension ScreenManager {
 
     func saveConfiguration(_ configuration: ScreenConfiguration) {
         guard !isTerminating else { return }
+        let leavesVideo = configurationStore.get(for: configuration.screenID)?.wallpaperType == .video
+            && configuration.wallpaperType != .video
         configurationController.save(configuration)
+        if leavesVideo, let screen = screens.first(where: { $0.id == configuration.screenID }) {
+            restoreOriginalDesktopPicture(for: screen)
+        }
     }
 
     func updatePlaybackSpeed(_ speed: Double, for screen: Screen) {

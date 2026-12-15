@@ -176,6 +176,42 @@ struct DesktopPictureRestoreTests {
         }
     }
 
+    @Test("Turning all wallpapers off puts every display's own desktop picture back")
+    func wallpapersOffRestores() throws {
+        let defaults = UserDefaults.appScoped()
+        let original = defaults.object(forKey: ScreenManager.globallyEnabledDefaultsKey)
+        defer {
+            if let original {
+                defaults.set(original, forKey: ScreenManager.globallyEnabledDefaultsKey)
+            } else {
+                defaults.removeObject(forKey: ScreenManager.globallyEnabledDefaultsKey)
+            }
+        }
+        try expectManagerRestores(displayID: 0xD5C0_0005) { manager, _ in
+            manager.wallpapersGloballyEnabled = true
+            manager.setWallpapersEnabled(false)
+        }
+    }
+
+    @Test("Switching a display from video to its saved web page puts its own desktop picture back")
+    func switchFromVideoToHTMLRestores() throws {
+        try expectManagerRestores(displayID: 0xD5C0_0006) { manager, screen in
+            guard var configuration = manager.getConfiguration(for: screen) else { return }
+            configuration.savedHTMLSource = .inline("<p>saved</p>")
+            manager.configurationStore.save(configuration)
+            manager.switchToHTMLWallpaper(for: screen)
+            #expect(manager.getConfiguration(for: screen)?.wallpaperType == .html, "the switch to the web page never committed")
+        }
+    }
+
+    @Test("Applying a new web page over a video puts the display's own desktop picture back")
+    func setWebPageOverVideoRestores() throws {
+        try expectManagerRestores(displayID: 0xD5C0_0007) { manager, screen in
+            manager.setHTMLWallpaper(source: .inline("<p>new</p>"), for: screen)
+            #expect(manager.getConfiguration(for: screen)?.wallpaperType == .html, "the web page never committed")
+        }
+    }
+
     private func expectManagerRestores(
         displayID: UInt32, restores: Bool = true, _ action: (ScreenManager, Screen) -> Void
     ) throws {

@@ -412,6 +412,11 @@ extension ScreenManager {
         Logger.notice("\(enabled ? "Enabling" : "Disabling") all wallpaper rendering (master gate)", category: .screenManager)
 
         applyGlobalRenderGate()
+        if !enabled {
+            for screen in screens {
+                restoreOriginalDesktopPicture(for: screen)
+            }
+        }
         commitWallpaperSessionState()
     }
 
