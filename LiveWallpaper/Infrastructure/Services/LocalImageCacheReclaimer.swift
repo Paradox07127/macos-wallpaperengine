@@ -28,7 +28,6 @@ final class LocalImageCacheReclaimer {
 
     static let shared = LocalImageCacheReclaimer()
 
-    /// Long enough to ride out a close followed straight away by a reopen, and still inside the 15s cadence of `WPEImageCacheMeter`'s report.
     static let defaultDelay = Duration.seconds(10)
 
     private let delay: Duration
@@ -83,6 +82,7 @@ final class LocalImageCacheReclaimer {
 
     // MARK: - Lifecycle probes for LocalImageCacheReclaimerTests
 
+    #if DEBUG
     var hasOpenWindowsForTesting: Bool { !openWindows.isEmpty }
 
     var hasPendingPurgeForTesting: Bool { pendingPurge != nil }
@@ -91,4 +91,5 @@ final class LocalImageCacheReclaimer {
         cancelPendingPurge()
         openWindows.removeAll()
     }
+    #endif
 }

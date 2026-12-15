@@ -50,7 +50,6 @@ final class WorkshopPreviewImageLoader {
     ) {
         assetCache.countLimit = Self.cacheCountLimit
         assetCache.totalCostLimit = Self.cacheCostLimit
-        WPEImageCacheMeter.attach(assetCache, as: .workshopPreview)
         // Reclaimed with the local caches once the last window closes — safe only because these bytes now survive on disk. The budget stays: the decode tail is why the tier must keep its size while a window is open.
         LocalImageCacheRegistry.shared.register(assetCache)
         self.diskCache = diskCache
@@ -111,7 +110,6 @@ final class WorkshopPreviewImageLoader {
     ) async -> CachedWorkshopPreviewAsset? {
         let cacheKey = Self.cacheKey(url, size: size)
         if let cached = assetCache.object(forKey: cacheKey as NSString) {
-            PreviewSignpost.event("workshop.cacheHit")
             return cached
         }
 
@@ -142,9 +140,6 @@ final class WorkshopPreviewImageLoader {
             guard let self,
                   let asset = await self.performAssetLoad(url, size: size) else { return nil }
             let cached = CachedWorkshopPreviewAsset(asset: asset)
-            WPEImageCacheMeter.recordInsert(
-                cached, cost: cached.estimatedCacheCost, in: .workshopPreview
-            )
             self.assetCache.setObject(cached, forKey: cacheKey as NSString, cost: cached.estimatedCacheCost)
             return cached
         }
@@ -240,22 +235,17 @@ final class WorkshopPreviewImageLoader {
             let data: Data
             let servedFromDisk: Bool
             if let cached = await diskCache.data(for: canonicalURL, size: size) {
-                PreviewSignpost.event("workshop.diskHit")
                 data = cached
                 servedFromDisk = true
             } else {
                 servedFromDisk = false
-                let fetching = PreviewSignpost.begin("workshop.fetch")
-                let result = await fetch(canonicalURL)
-                PreviewSignpost.end("workshop.fetch", fetching)
-                switch result {
+                switch await fetch(canonicalURL) {
                 case let .ok(bytes): data = bytes
                 case let .retryable(reason): return .retryable(reason)
                 case let .permanent(reason): return .permanent(reason)
                 }
             }
             // No cancellation check here: bailing would drop bytes already paid for. A cancelled tile reaches decode and comes back .abandoned, which still stores.
-            let decoding = PreviewSignpost.begin("workshop.decode")
             // Task.detached does not inherit cancellation, so an abandoned tile would hold its gate slot until the decode finished anyway.
             let decode = Task.detached(priority: .userInitiated) { () -> PreviewDecodeOutcome in
                 guard !Task.isCancelled else { return .abandoned }
@@ -269,7 +259,6 @@ final class WorkshopPreviewImageLoader {
             } onCancel: {
                 decode.cancel()
             }
-            PreviewSignpost.end("workshop.decode", decoding)
             // Write the disk entry after the verdict, not before decode. A non-image body that passed network checks would persist and blank the card until TTL/cap. .abandoned still stores — those bytes are already paid for.
             if !servedFromDisk, outcome.keepsBytes {
                 await diskCache.store(data, for: canonicalURL, size: size)

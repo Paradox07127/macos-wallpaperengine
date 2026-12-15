@@ -394,12 +394,14 @@ final class WallpaperExportService {
         stalenessTimer = timer
     }
 
+    #if DEBUG
     func stopObservingSharedRoot() {
         sharedRootWatch?.cancel()
         sharedRootWatch = nil
         stalenessTimer?.cancel()
         stalenessTimer = nil
     }
+    #endif
 
     // MARK: - Publish / remove
 

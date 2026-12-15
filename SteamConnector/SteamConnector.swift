@@ -399,6 +399,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         )
     }
 
+    #if DEBUG
     func probeEnvironment(with reply: @escaping @Sendable (Data) -> Void) {
         let realHome = SteamConnectorEnvironmentProbe.posixHomeDirectory()
         let config = SteamConnectorEnvironmentProbe.steamConfigURL(realHome: realHome)
@@ -426,6 +427,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
         )
         reply((try? JSONEncoder().encode(probe)) ?? Data())
     }
+    #endif
 
     func discoverAccounts(with reply: @escaping @Sendable (Data) -> Void) {
         let accounts = SteamCMDProfile.accounts()

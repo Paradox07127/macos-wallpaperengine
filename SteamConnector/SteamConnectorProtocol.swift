@@ -8,10 +8,12 @@ import Foundation
 /// `SteamConnectorEnvironmentTests` is the standing proof.
 @objc(LWSteamConnectorProtocol)
 protocol SteamConnectorProtocol {
+    #if DEBUG
     /// Reports the connector's own execution context so the boundary can be
     /// asserted rather than assumed. Replies with a JSON-encoded
     /// `SteamConnectorEnvironmentProbe`.
     func probeEnvironment(with reply: @escaping @Sendable (Data) -> Void)
+    #endif
 
     /// Lists the Steam accounts cached in the shared profile. Replies with a
     /// JSON-encoded `[SteamAccountSummary]` — account name and SteamID only.

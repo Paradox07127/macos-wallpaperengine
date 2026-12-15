@@ -534,6 +534,7 @@ final class BrowseViewModel {
         await reload()
     }
 
+    #if DEBUG
     func applyPageForTesting(sourceItemCount: Int, totalPages: Int?, pageIndex: Int = 1) {
         items = []
         lastFetchedRawItemCount = sourceItemCount
@@ -547,6 +548,7 @@ final class BrowseViewModel {
         self.pinnedTag = pinnedTag
         creatorFilter = creator
     }
+    #endif
 
     func clearPinnedTag() async {
         guard pinnedTag != nil else { return }

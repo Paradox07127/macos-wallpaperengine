@@ -14,7 +14,6 @@ final class WallpaperThumbnailService {
         c.countLimit = 256
         // ~64 MB byte ceiling (count cap alone could pin ~125 MB of RGBA thumbs).
         c.totalCostLimit = 64 * 1024 * 1024
-        WPEImageCacheMeter.attach(c, as: .wallpaperThumbnail)
         LocalImageCacheRegistry.shared.register(c)
         return c
     }()
@@ -108,7 +107,6 @@ final class WallpaperThumbnailService {
     private func cacheGeneratedPreview(_ image: NSImage?, forKey key: String, generation: UUID) -> NSImage? {
         guard !Task.isCancelled, cacheGenerations[key] == generation, let image else { return nil }
         let cost = Self.estimatedCost(of: image)
-        WPEImageCacheMeter.recordInsert(image, cost: cost, in: .wallpaperThumbnail)
         cache.setObject(image, forKey: key as NSString, cost: cost)
         return image
     }

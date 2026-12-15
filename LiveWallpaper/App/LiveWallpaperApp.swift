@@ -16,7 +16,6 @@ struct AppRuntimeOptions: Equatable {
     ) {
         isTesting = arguments.contains("--ui-testing")
             || environment["LIVEWALLPAPER_TESTING"] == "1"
-            || environment["LIVEWALLPAPER_UI_TESTING"] == "1"
             || environment["XCTestConfigurationFilePath"] != nil
             || environment.keys.contains { $0.localizedCaseInsensitiveContains("XCTest") }
             || isXCTestLoaded
@@ -179,7 +178,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @ObservationIgnored private let runtimeOptions = AppRuntimeOptions()
     @ObservationIgnored private var settingsWindowController: NSWindowController?
+    #if DEBUG
     var settingsWindowControllerForTesting: NSWindowController? { settingsWindowController }
+    #endif
     @ObservationIgnored private var settingsOwnsSystemMonitorLease = false
     @ObservationIgnored private var hasPendingReopen = false
     /// Both observers are written only on the main actor; `deinit` reads them after the last reference is gone.

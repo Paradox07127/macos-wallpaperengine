@@ -71,7 +71,7 @@ public final class WallpaperConfigurationStore {
     public func migrateFingerprint(
         from legacy: String,
         to current: String,
-        preferring screenID: CGDirectDisplayID? = nil
+        preferring screenID: CGDirectDisplayID?
     ) -> Bool {
         guard legacy != current,
               !legacy.isUnknownDisplayFingerprint,

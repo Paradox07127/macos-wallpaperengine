@@ -360,7 +360,6 @@ enum SystemWallpaperThumbnails {
         let cache = NSCache<NSString, CGImageBox>()
         cache.countLimit = 128
         cache.totalCostLimit = 32 * 1024 * 1024
-        WPEImageCacheMeter.attach(cache, as: .systemWallpaperLibrary)
         LocalImageCacheRegistry.shared.register(cache)
         return cache
     }()
@@ -401,10 +400,8 @@ enum SystemWallpaperThumbnails {
             }
             // A completed decode remains reusable even if its tile just left the viewport.
             // Cancellation still withdraws queued work and prevents publishing to that tile.
-            let box = CGImageBox(decoded)
             let cost = decoded.bytesPerRow * decoded.height
-            WPEImageCacheMeter.recordInsert(box, cost: cost, in: .systemWallpaperLibrary)
-            cache.setObject(box, forKey: key, cost: cost)
+            cache.setObject(CGImageBox(decoded), forKey: key, cost: cost)
             return decoded
         }
     }

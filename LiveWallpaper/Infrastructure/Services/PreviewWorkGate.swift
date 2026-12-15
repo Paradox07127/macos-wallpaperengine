@@ -20,6 +20,7 @@ actor PreviewWorkGate {
         self.limit = max(1, limit)
     }
 
+    #if DEBUG
     var activeCount: Int {
         active
     }
@@ -31,13 +32,12 @@ actor PreviewWorkGate {
     var retainedCancellationIDs: Int {
         cancelledBeforeRegistration.count + pending.count
     }
+    #endif
 
     func run<T: Sendable>(_ work: @Sendable () async -> T) async -> T {
-        let queued = PreviewSignpost.begin("gate.queued")
         // A caller cancelled while queued is resumed without a slot, so it must
         // not release one on the way out.
         let holdsSlot = await acquire()
-        PreviewSignpost.end("gate.queued", queued)
         let result = await work()
         if holdsSlot {
             release()
@@ -130,13 +130,11 @@ final class KeyedPreviewRequestPool<Key: Hashable & Sendable, Value: Sendable> {
         self.gate = gate
     }
 
+    #if DEBUG
     var requestCount: Int {
         requests.count
     }
-
-    var waiterCount: Int {
-        requests.values.reduce(0) { $0 + $1.waiters.count }
-    }
+    #endif
 
     func value(
         for key: Key,

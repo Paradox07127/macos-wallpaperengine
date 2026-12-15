@@ -118,13 +118,16 @@ final class VideoEffectsManager {
     // MARK: - Time-of-Day Warmth
 
     private nonisolated static let warmthCacheLock = NSLock()
+    #if DEBUG
     /// Test-only clock seams, read and written only under `warmthCacheLock`; production resolves the real time and `Calendar.current`.
     private nonisolated(unsafe) static var currentDateProvider: @Sendable () -> Date = Date.init
     private nonisolated(unsafe) static var calendarProvider: @Sendable () -> Calendar = { Calendar.current }
+    #endif
     private nonisolated(unsafe) static var cachedWarmth: Double = 6500
     private nonisolated(unsafe) static var cacheValidFrom: Date = .distantFuture
     private nonisolated(unsafe) static var cacheExpiresAt: Date = .distantPast
 
+    #if DEBUG
     nonisolated static func resetWarmthCacheForTesting(
         date: @escaping @Sendable () -> Date = Date.init,
         calendar: @escaping @Sendable () -> Calendar = { Calendar.current }
@@ -135,6 +138,7 @@ final class VideoEffectsManager {
         calendarProvider = calendar
         invalidateWarmthCacheLocked()
     }
+    #endif
 
     private nonisolated static func invalidateWarmthCacheLocked() {
         cacheValidFrom = .distantFuture
@@ -154,14 +158,22 @@ final class VideoEffectsManager {
 
         warmthCacheLock.lock()
         defer { warmthCacheLock.unlock() }
+        #if DEBUG
         let now = currentDateProvider()
+        #else
+        let now = Date()
+        #endif
 
         // Lower bound as well as upper: an NTP correction moves `now` backwards, and an upper-bound-only check would serve the stale hour until real time caught up.
         if now >= cacheValidFrom, now < cacheExpiresAt {
             return cachedWarmth
         }
 
+        #if DEBUG
         let calendar = calendarProvider()
+        #else
+        let calendar = Calendar.current
+        #endif
         let hour = calendar.component(.hour, from: now)
         cachedWarmth = Self.warmth(forHour: hour)
         cacheValidFrom = calendar.dateInterval(of: .hour, for: now)?.start ?? now

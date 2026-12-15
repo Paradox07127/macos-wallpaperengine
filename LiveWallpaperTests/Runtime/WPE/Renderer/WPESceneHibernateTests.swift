@@ -314,7 +314,7 @@ struct WPESceneHibernateTests {
         try await Self.poll("watcher-driven immediate hibernate") {
             harness.session.isHibernated
         }
-        #expect(manager.isUnderMemoryPressure)
+        #expect(manager.memoryPressureLevel != .normal)
         let snapshot = await harness.actor.rendererStateSnapshot()
         #expect(snapshot?.isLoaded == false)
     }
@@ -349,7 +349,7 @@ struct WPESceneHibernateTests {
         // The watcher hop is a MainActor Task: without this barrier the install races ahead
         // and the test degenerates into the already-covered "pressure after install" ordering.
         try await Self.poll("pressure applied before install") {
-            manager.isUnderMemoryPressure
+            manager.memoryPressureLevel != .normal
         }
         let liveScreen = try #require(manager.screens.first(where: { $0.id == screen.id }))
         liveScreen.installRuntimeSession(harness.session)

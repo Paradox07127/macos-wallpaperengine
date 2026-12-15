@@ -1449,6 +1449,7 @@ enum HTMLWallpaperRuntimeScript {
 
     // MARK: - Page diagnostics (DEBUG)
 
+    #if DEBUG
     /// Wallpaper pages have no devtools here, so a silent `console.error` or an uncaught throw is
     /// invisible — and an uncaught throw at top level kills every later script in the file.
     /// `budget` stops a page that errors inside its own rAF loop from flooding the log.
@@ -1511,6 +1512,7 @@ enum HTMLWallpaperRuntimeScript {
         })();
         """
     }
+    #endif
 
     // MARK: - WPE general property notification
 

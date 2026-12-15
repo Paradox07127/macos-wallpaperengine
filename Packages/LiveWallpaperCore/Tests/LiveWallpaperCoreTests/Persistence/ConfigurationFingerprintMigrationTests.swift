@@ -128,7 +128,7 @@ struct ConfigurationFingerprintMigrationTests {
         store.save(makeVideoConfig(screenID: 5, fingerprint: "13929:15830:0"))
         store.save(makeVideoConfig(screenID: 2, fingerprint: "2513:32829:21573"))
 
-        #expect(store.migrateFingerprint(from: "13929:15830:0", to: "uuid:487D9D08"))
+        #expect(store.migrateFingerprint(from: "13929:15830:0", to: "uuid:487D9D08", preferring: nil))
 
         let all = store.loadAll()
         #expect(all.first { $0.screenID == 5 }?.displayFingerprint == "uuid:487D9D08")
@@ -142,7 +142,7 @@ struct ConfigurationFingerprintMigrationTests {
         store.save(makeVideoConfig(screenID: 5, fingerprint: "13929:15830:0"))
         store.save(makeVideoConfig(screenID: 6, fingerprint: "uuid:SECOND-PANEL"))
 
-        #expect(store.migrateFingerprint(from: "13929:15830:0", to: "uuid:SECOND-PANEL") == false)
+        #expect(store.migrateFingerprint(from: "13929:15830:0", to: "uuid:SECOND-PANEL", preferring: nil) == false)
         #expect(store.loadAll().first { $0.screenID == 5 }?.displayFingerprint == "13929:15830:0")
     }
 
@@ -195,7 +195,7 @@ struct ConfigurationFingerprintMigrationTests {
     @Test("Migration is a no-op when the display has nothing stored")
     func migrationWithoutStoredConfigIsANoOp() {
         let store = WallpaperConfigurationStore(persistence: InMemoryConfigPersistence())
-        #expect(store.migrateFingerprint(from: "13929:15830:0", to: "uuid:NEW") == false)
+        #expect(store.migrateFingerprint(from: "13929:15830:0", to: "uuid:NEW", preferring: nil) == false)
         #expect(store.loadAll().isEmpty)
     }
 
@@ -204,7 +204,7 @@ struct ConfigurationFingerprintMigrationTests {
         let store = WallpaperConfigurationStore(persistence: InMemoryConfigPersistence())
         store.save(makeVideoConfig(screenID: 7, fingerprint: "unknown:0:0:0:Some Panel"))
 
-        #expect(store.migrateFingerprint(from: "unknown:0:0:0:Some Panel", to: "uuid:NEW") == false)
+        #expect(store.migrateFingerprint(from: "unknown:0:0:0:Some Panel", to: "uuid:NEW", preferring: nil) == false)
         #expect(store.loadAll().first?.displayFingerprint == "unknown:0:0:0:Some Panel")
     }
 

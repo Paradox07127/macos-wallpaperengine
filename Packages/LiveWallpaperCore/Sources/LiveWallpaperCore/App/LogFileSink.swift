@@ -233,7 +233,6 @@ public final class LogFileSink: @unchecked Sendable {
     static func logDirectory(arguments: [String], environment: [String: String], library: URL, temporary: URL) -> URL {
         let isTestHost = arguments.contains("--ui-testing")
             || environment["LIVEWALLPAPER_TESTING"] == "1"
-            || environment["LIVEWALLPAPER_UI_TESTING"] == "1"
             || environment.keys.contains { $0.localizedCaseInsensitiveContains("XCTest") }
         return isTestHost
             ? temporary.appendingPathComponent("LiveWallpaperTestLogs", isDirectory: true)

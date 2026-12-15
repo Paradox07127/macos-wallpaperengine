@@ -125,7 +125,6 @@ final class ScreenManager {
             .contains(Self.userPauseKey(screenID: screenID, fingerprint: fingerprint))
     }
 
-    var isUnderMemoryPressure: Bool { memoryPressureLevel != .normal }
     @ObservationIgnored lazy var playbackCoordinator = PlaybackCoordinator(
         configurationStore: configurationStore,
         configurationCommands: configurationController,

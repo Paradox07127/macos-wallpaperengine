@@ -1,6 +1,5 @@
 import AppKit
 import LiveWallpaperCore
-import os
 import SwiftUI
 
 extension WallpaperType {
@@ -14,11 +13,6 @@ extension WallpaperType {
 }
 
 struct MenuBarContent: View {
-    private static let signposter = OSSignposter(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.loomscreen.pro",
-        category: "MenuBar"
-    )
-
     let openSettings: () -> Void
     let openSettingsForScreen: (CGDirectDisplayID) -> Void
     /// The panorama with nothing selected — `openSettings` lands on General instead.
@@ -49,13 +43,6 @@ struct MenuBarContent: View {
     }
 
     var body: some View {
-        let id = Self.signposter.makeSignpostID()
-        let interval = Self.signposter.beginInterval("MenuBarBody", id: id)
-        defer { Self.signposter.endInterval("MenuBarBody", interval) }
-        return content
-    }
-
-    private var content: some View {
         AdaptiveGlassContainer(spacing: MenuBarMetrics.componentSpacing) {
             VStack(alignment: .leading, spacing: MenuBarMetrics.componentSpacing) {
                 header

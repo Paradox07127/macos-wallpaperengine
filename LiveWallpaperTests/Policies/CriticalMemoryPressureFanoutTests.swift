@@ -236,7 +236,7 @@ struct CriticalMemoryPressureFanoutTests {
         try await Harness.poll("watcher-driven video hibernate") {
             harness.player.isHibernated
         }
-        #expect(manager.isUnderMemoryPressure)
+        #expect(manager.memoryPressureLevel != .normal)
         #expect(harness.player.player == nil)
         #expect(!harness.player.hasInMemoryAssetLoaderForTesting)
     }
@@ -271,7 +271,7 @@ struct CriticalMemoryPressureFanoutTests {
         // The watcher hop is a MainActor Task — drain it, or this degenerates into the
         // ordering the test above already covers.
         try await Harness.poll("pressure applied before install") {
-            manager.isUnderMemoryPressure
+            manager.memoryPressureLevel != .normal
         }
         let liveScreen = try #require(manager.screens.first(where: { $0.id == screen.id }))
         liveScreen.installRuntimeSession(harness.session)

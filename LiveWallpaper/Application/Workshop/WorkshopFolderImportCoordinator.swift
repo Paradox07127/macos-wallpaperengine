@@ -40,10 +40,12 @@ final class WorkshopFolderImportCoordinator {
 
     /// Which entry is writing history, presets and tombstones; nil when idle. One slot for both entries.
     private var importer: Importer?
+    #if DEBUG
     /// True from a folder request until the last queued batch ends, including while it waits for the download scan.
     var isImporting: Bool {
         importer == .folders || !pendingFolders.isEmpty
     }
+    #endif
 
     /// The batch being imported, once its projects are counted; nil otherwise.
     private(set) var progress: Progress?

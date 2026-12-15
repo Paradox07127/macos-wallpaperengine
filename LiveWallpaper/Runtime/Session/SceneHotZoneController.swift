@@ -37,9 +37,11 @@ final class SceneHotZoneController {
         pressedPanel != nil
     }
 
+    #if DEBUG
     var panelsForTesting: [NSPanel] {
         panels
     }
+    #endif
 
     init(onEvent: @escaping @MainActor (SceneHotZoneEvent) -> Void) {
         self.onEvent = onEvent
