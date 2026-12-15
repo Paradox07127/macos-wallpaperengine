@@ -294,7 +294,7 @@ final class WPEImportCoordinator {
         type: WPEType,
         workshopID: String
     ) {
-        guard isLifecycleActive() else { return }
+        guard isLifecycleActive(), !tracker.isTerminated else { return }
         notifyImportCompleted(screenID, type, workshopID)
     }
 

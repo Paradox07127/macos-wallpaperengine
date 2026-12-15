@@ -166,6 +166,46 @@ struct WPEImportTrackerTests {
         #expect(commits.value == (superseded ? 0 : 1))
     }
 
+    @Test("Import completion is not announced once the commit hook terminates the tracker")
+    func commitHookTerminationSuppressesCompletion() async throws {
+        let screen = try Screen(nsScreen: #require(NSScreen.screens.first))
+        let tracker = WPEImportTracker()
+        let notifications = ChangeCounter()
+        let coordinator = WPEImportCoordinator(
+            tracker: tracker,
+            configurationStore: WallpaperConfigurationStore(),
+            saveConfiguration: { _ in },
+            restoreWallpaperSession: { _, _, _, commit in _ = commit() },
+            importOperation: { _ in
+                .ready(
+                    .html(source: .inline("<p>x</p>"), config: .default),
+                    origin: WPEOrigin(
+                        workshopID: "commit-termination-fixture",
+                        title: "Commit Termination Fixture",
+                        originalType: .scene,
+                        sourceFolderBookmark: Data([0x04]),
+                        cacheRelativePath: nil,
+                        previewFileName: nil
+                    )
+                )
+            },
+            notifyImportCompleted: { _, _, _ in notifications.increment() }
+        )
+
+        let outcome = await coordinator.importProject(
+            at: FileManager.default.temporaryDirectory,
+            for: screen,
+            onCommit: { tracker.invalidateForTermination() }
+        )
+
+        guard case .applied = outcome else {
+            Issue.record("Expected an applied import, got \(outcome)")
+            return
+        }
+        #expect(tracker.isTerminated)
+        #expect(notifications.value == 0)
+    }
+
     @Test("Import-and-apply refuses a folder whose Workshop id the library holds from another folder", .timeLimit(.minutes(1)))
     func importAndApplyRefusesConflictingFolder() async throws {
         let screen = try Screen(nsScreen: #require(NSScreen.screens.first))

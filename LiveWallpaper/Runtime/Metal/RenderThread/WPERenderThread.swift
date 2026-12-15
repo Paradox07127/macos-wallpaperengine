@@ -89,6 +89,7 @@ final class WPERenderThread: @unchecked Sendable {
             condition.unlock()
         }
 
+        #if DEBUG
         /// Blocks the caller until the thread has exited or `deadline` passes.
         func waitForExit(until deadline: Date) -> Bool {
             condition.lock()
@@ -98,6 +99,7 @@ final class WPERenderThread: @unchecked Sendable {
             }
             return hasExited
         }
+        #endif
     }
 
     /// One-shot handoff of the loop objects from the render thread back to `init`, consumed

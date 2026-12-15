@@ -56,7 +56,6 @@ final class WPEVideoTextureSource {
     private(set) var workingTextureClearsForTesting = 0
     var didForceBGRAOutputForTesting: Bool { forcedBGRAOutput }
     private(set) var publishedFrameCountForTesting = 0
-    /// Fault injection for the BGRA wrap, the allocation clear and the conversion encoder.
     var forceBGRAWrapFailureForTesting = false
     var forceWorkingTextureClearFailureForTesting = false
     var lastPlayerPresentationTimeForTesting: CMTime? {
