@@ -7,41 +7,33 @@
     <description>Updates for Loomscreen</description>
     <language>en</language>
     <item>
-      <title>Version 1.1.1</title>
-      <pubDate>Mon, 14 Dec 2026 00:43:04 +0000</pubDate>
-      <sparkle:version>1.1.1</sparkle:version>
-      <sparkle:shortVersionString>1.1.1</sparkle:shortVersionString>
+      <title>Version 1.1.2</title>
+      <pubDate>Tue, 15 Dec 2026 06:51:16 +0000</pubDate>
+      <sparkle:version>1.1.2</sparkle:version>
+      <sparkle:shortVersionString>1.1.2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <description sparkle:descriptionFormat="html"><![CDATA[
-<p><strong>What's New</strong></p>
-<ul>
-<li>Select several wallpapers in the library to bookmark, add to a playlist or delete them together.</li>
-<li>Choose the page that opens at launch.</li>
-<li>Setting rows can show color icons, monochrome icons or none.</li>
-<li>A new shortcut pauses the display under the pointer.</li>
-<li>The menu bar has Previous and Next for library shuffle.</li>
-<li>Finished Workshop downloads can be applied or opened in the library from the downloads list (Pro).</li>
-</ul>
 <p><strong>Improvements</strong></p>
 <ul>
-<li>Library and Workshop filters narrow the results only by the chips you turn on.</li>
-<li>The shelf follows the library order, and Overlays moved under Display Defaults.</li>
-<li>Pick the single wallpaper for automation from the library inside the automation page.</li>
-<li>Storage locations scan in parallel, each with its own progress bar.</li>
-<li>The status capsule shows CPU load.</li>
-<li>Scene anti-aliasing is back, and the covered-window pause uses the coverage you choose (Pro).</li>
-<li>Reset All Settings clears every app preference.</li>
+<li>The scheme and automation pickers keep their type chips behind the Filters button.</li>
+<li>A display with no wallpaper shows the same empty state as the rest of the app.</li>
+<li>The automation picker hides its type filter when the library holds one kind of wallpaper.</li>
+<li>A batch that only takes Workshop projects out of the library is labeled Remove (Pro).</li>
 </ul>
 <p><strong>Bug Fixes</strong></p>
 <ul>
-<li>Your desktop picture comes back whenever the lock screen frame stops.</li>
-<li>Applying a wallpaper by hand ends crash recovery.</li>
-<li>Workshop downloads from pasted links and subscription sync skip items that Steam marks as applications (Pro).</li>
-<li>Steam Doctor no longer mixes up the causes of different checks (Pro).</li>
+<li>Updating Wallpaper Engine assets after a new Wallpaper Engine release no longer fails with an unrecognized response (Pro).</li>
+<li>Turning off all wallpapers, or switching a display from video to another kind of wallpaper, brings back your desktop picture.</li>
+<li>A failed Workshop update check is retried after an hour instead of a day (Pro).</li>
+<li>The batch delete confirmation names only the Workshop projects whose files are deleted from this Mac (Pro).</li>
+<li>Lowering the frame-rate limit with the keyboard steps down from the shown value instead of jumping to Max.</li>
+<li>Adding a video to or removing it from System Wallpaper in the library shows an error when it fails.</li>
+<li>A failed delete in a batch stays visible when later items succeed (Pro).</li>
+<li>Workshop projects that Steam no longer serves stop showing an update badge (Pro).</li>
 </ul>
-<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.1">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.1">完整发布说明</a></small></p>
+<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.2">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.2">完整发布说明</a></small></p>
       ]]></description>
-      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.1.1/Loomscreen-1.1.1.dmg" type="application/octet-stream" sparkle:edSignature="pedGQT0bDeHh/RjFx+NyCiYAceVNbZ6MwAnjvtvqzkJxZmFToCfvs0BlcAbWakKVF5lG2RRUiaCCWtDi1HXnBg==" length="17464574" />
+      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.1.2/Loomscreen-1.1.2.dmg" type="application/octet-stream" sparkle:edSignature="KqlL8TmwqICaAE8mLibLNUZltGynNb72N+q5Aa9XOvZng51kSt5PMXd927unPb40/3iG+9ONrP6ky++MkGhVDw==" length="17495814" />
     </item>
   </channel>
 </rss>
