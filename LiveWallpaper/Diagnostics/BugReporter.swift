@@ -40,10 +40,6 @@ enum BugReporter {
             : .english
     }
 
-    private static func issueTemplateURL(named template: String) -> URL {
-        URL(string: "\(newIssueURLString)?template=\(template)")!
-    }
-
     private static let recentLogLineCount = 5
     private static let maxLogLineLength = 500
     /// Hard cap on the markdown body before URL encoding.
@@ -52,7 +48,8 @@ enum BugReporter {
     @MainActor
     static func makeReport(activeWallpapers: [String], failureContext: WallpaperFailureSnapshot? = nil) -> BugReport {
         let snapshot = SystemSnapshot.capture(activeWallpapers: activeWallpapers)
-        let recentLog = sanitizedRecentLogLines()
+        let recentLog = LogFileSink.shared
+            .recentDiagnosticLines(maxLines: recentLogLineCount, maxLineLength: maxLogLineLength)
         let form = issueForm()
         #if MAS_BUILD
         // The App Store sandbox cannot enumerate other processes, and this edition ships no wallpaper extension.
@@ -242,13 +239,12 @@ enum BugReporter {
     // MARK: - GitHub URL
 
     private static func makeIssueURL(prefilledBody: String, template: String) -> URL {
-        let templateURL = issueTemplateURL(named: template)
-        var components = URLComponents(url: templateURL, resolvingAgainstBaseURL: false)
-            ?? URLComponents()
-        var items = components.queryItems ?? []
-        items.append(URLQueryItem(name: "body", value: prefilledBody))
-        components.queryItems = items
-        return components.url ?? templateURL
+        var components = URLComponents(string: newIssueURLString)!
+        components.queryItems = [
+            URLQueryItem(name: "template", value: template),
+            URLQueryItem(name: "body", value: prefilledBody),
+        ]
+        return components.url!
     }
 
     // MARK: - Runtime log scan
@@ -269,9 +265,4 @@ enum BugReporter {
         }
     }
     #endif
-
-    private static func sanitizedRecentLogLines() -> [String] {
-        LogFileSink.shared
-            .recentDiagnosticLines(maxLines: recentLogLineCount, maxLineLength: maxLogLineLength)
-    }
 }

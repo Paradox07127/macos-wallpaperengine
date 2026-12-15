@@ -60,7 +60,7 @@ final class HostView: NSView {
         historyStore: MonitorHistoryStore? = nil,
         weatherService: WeatherReactiveService? = nil
     ) {
-        let reduceMotion = Self.effectiveReduceMotion(configuration)
+        let reduceMotion = configuration.reduceMotionOverride ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         self.pointerScope = Self.pointerScope(for: configuration, isEditing: false)
         self.preview = preview
         self.weatherService = weatherService
@@ -280,13 +280,6 @@ final class HostView: NSView {
         guard let config = pendingPersistConfig else { return }
         pendingPersistConfig = nil
         onConfigurationEdited?(config)
-    }
-
-    // MARK: - Helpers
-
-    private static func effectiveReduceMotion(_ configuration: MonitorBoardConfiguration) -> Bool {
-        if let override = configuration.reduceMotionOverride { return override }
-        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 }
 

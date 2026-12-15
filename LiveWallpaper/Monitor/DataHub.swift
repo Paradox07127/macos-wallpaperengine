@@ -118,7 +118,7 @@ actor DataHub: MonitorSnapshotSink {
             timestamp: date.timeIntervalSince1970,
             system: system,
             agents: composedAgents(),
-            health: composedHealth(),
+            health: healthBySource.isEmpty ? nil : healthBySource.values.sorted { $0.sourceID < $1.sourceID },
             nowPlaying: nowPlaying
         )
     }
@@ -134,10 +134,5 @@ actor DataHub: MonitorSnapshotSink {
             }
             return lhs.lastEventAt > rhs.lastEventAt
         }
-    }
-
-    private func composedHealth() -> [MonitorSourceHealth]? {
-        guard !healthBySource.isEmpty else { return nil }
-        return healthBySource.values.sorted { $0.sourceID < $1.sourceID }
     }
 }

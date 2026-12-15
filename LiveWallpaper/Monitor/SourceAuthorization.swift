@@ -57,7 +57,8 @@ final class SourceAuthorization {
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
         panel.showsHiddenFiles = true
-        panel.directoryURL = Self.defaultDirectory(for: provider)
+        panel.directoryURL = SystemWallpaperPaths.realHomeDirectory
+            .appendingPathComponent(provider.defaultDirectoryName, isDirectory: true)
         panel.prompt = String(
             localized: "Grant Access",
             defaultValue: "Grant Access",
@@ -191,12 +192,5 @@ final class SourceAuthorization {
         } else {
             alert.runModal()
         }
-    }
-
-    // MARK: - Defaults
-
-    private static func defaultDirectory(for provider: Provider) -> URL {
-        SystemWallpaperPaths.realHomeDirectory
-            .appendingPathComponent(provider.defaultDirectoryName, isDirectory: true)
     }
 }

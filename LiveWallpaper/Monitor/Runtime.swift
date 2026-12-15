@@ -30,11 +30,6 @@ struct MonitorSampleDemand: Sendable, Equatable {
         widget.size == .large
     }
 
-    /// `.small` never draws `socTempC`; `.medium` and `.large` do.
-    private static func drawsSensorsAtMediumOrLarge(_ widget: MonitorWidgetPlacement) -> Bool {
-        widget.size != .small
-    }
-
     static func of(_ widgets: [MonitorWidgetPlacement]) -> Self {
         var demand = Self()
         for widget in widgets {
@@ -51,7 +46,7 @@ struct MonitorSampleDemand: Sendable, Equatable {
             case .power:
                 // No options popover, so its sensor row is always live at the
                 // sizes that draw it.
-                demand.sensors = demand.sensors || drawsSensorsAtMediumOrLarge(widget)
+                demand.sensors = demand.sensors || widget.size != .small
             case .processes:
                 demand.topProcesses = true
             case .memory:
