@@ -337,9 +337,9 @@ struct InstalledOwnershipCharacterizationTests {
 
         var expected: [String: Double] = [:]
         for id in ids {
-            if failingBatch.contains(id) || absent.contains(id) {
+            if failingBatch.contains(id) {
                 expected[id] = 1
-            } else if let updated = updatedByID[id] {
+            } else if !absent.contains(id), let updated = updatedByID[id] {
                 expected[id] = Double(updated)
             }
         }
@@ -378,6 +378,54 @@ struct InstalledOwnershipCharacterizationTests {
         model.onAppear()
         await store.updateWait.waitUntilRequested(count: 2)
         #expect(store.remoteSaveCount == 1, "reappearing within the retry interval ran the failed check again")
+        model.onDisappear()
+    }
+
+    @Test("an item Steam no longer serves loses its saved update time and its update badge", .timeLimit(.minutes(1)))
+    @MainActor
+    func productionUpdateModelDropsEpochOfVanishedItem() async {
+        let now = Date(timeIntervalSince1970: 7_000_000)
+        let service = metadataService { _ in
+            .http(status: 200, headers: [:], body: Self.metadataBatchPayload([]))
+        }
+        let store = WorkshopInstalledLibraryStoreProbe(
+            entries: [entry(id: "100", importedAt: 100)],
+            remoteEpochs: ["100": 200],
+            now: now,
+            lastUpdateCheckEpoch: now.timeIntervalSince1970 - 86401,
+            makeMetadataService: { service }
+        )
+        let model = InstalledLibraryModel(dependencies: store.dependencies)
+
+        model.onAppear()
+        await store.updateWait.waitUntilRequested(count: 1)
+        #expect(store.lastUpdateCheckEpoch == now.timeIntervalSince1970)
+        #expect(store.remoteEpochs.isEmpty, "an item Steam no longer serves kept its old update time")
+        #expect(model.updatedWorkshopIDs.isEmpty, "an item Steam no longer serves kept its update badge")
+        model.onDisappear()
+    }
+
+    @Test("an empty library runs no update loop until an item arrives", .timeLimit(.minutes(1)))
+    @MainActor
+    func emptyLibraryDoesNotScheduleUpdateChecks() async {
+        let now = Date(timeIntervalSince1970: 8_000_000)
+        let store = WorkshopInstalledLibraryStoreProbe(
+            entries: [],
+            now: now,
+            lastUpdateCheckEpoch: now.timeIntervalSince1970 - 3600
+        )
+        let model = InstalledLibraryModel(dependencies: store.dependencies)
+
+        model.onAppear()
+        for _ in 0 ..< 100 {
+            await Task.yield()
+        }
+        #expect(store.updateWait.delays.isEmpty, "an empty library kept waking the update check")
+
+        store.entries = [entry(id: "100", importedAt: 100)]
+        model.historyDidChange()
+        await store.updateWait.waitUntilRequested(count: 1)
+        #expect(store.updateWait.delays == [86400 - 3600])
         model.onDisappear()
     }
 
@@ -609,6 +657,24 @@ struct InstalledOwnershipCharacterizationTests {
         #expect(store.entries.isEmpty)
         #expect(shortcuts.bindings(forWallpaper: deleted).isEmpty, "a deleted wallpaper kept its user shortcut bindings")
         #expect(shortcuts.bindings(forWallpaper: kept).count == 1, "deleting one wallpaper cleared another's bindings")
+    }
+
+    @Test("A later delete in a batch keeps an earlier delete's failure")
+    @MainActor
+    func laterDeleteKeepsEarlierFailure() {
+        let busy = entry(id: "100", location: .sourceFolder)
+        let local = entry(id: "200", location: .sourceFolder)
+        let store = WorkshopInstalledLibraryStoreProbe(entries: [busy, local])
+        let probe = WorkshopInstalledDeleteProbe(store: store)
+        let model = InstalledLibraryModel(dependencies: store.dependencies)
+
+        probe.isMutating = true
+        model.performDelete(busy, services: probe.services)
+        probe.isMutating = false
+        model.performDelete(local, services: probe.services)
+
+        #expect(store.entries == [busy])
+        #expect(model.errorMessage != nil, "a later delete in the batch erased an earlier one's failure")
     }
 
     @Test("The live deletion closure validates the source library before opening the mutation gate")

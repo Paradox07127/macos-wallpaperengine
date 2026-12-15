@@ -1302,7 +1302,10 @@ struct HomePage: View {
         }
         let deletion = LibraryDeletionPlan(items) { modalActions?.deletesFiles($0) == true }
         return [organize, [StageMenuItem(
-            title: String(localized: "Delete", bundle: .appLanguage), isEnabled: !deletion.isEmpty, isDestructive: true
+            title: deletion.deletions.isEmpty
+                ? String(localized: "Remove", bundle: .appLanguage)
+                : String(localized: "Delete", bundle: .appLanguage),
+            isEnabled: !deletion.isEmpty, isDestructive: true
         ) { pendingBatchDeletion = deletion }]]
     }
 

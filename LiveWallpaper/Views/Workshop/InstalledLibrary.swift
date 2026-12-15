@@ -133,7 +133,6 @@ final class InstalledLibraryModel {
     }
 
     func performDelete(_ entry: WPEHistoryEntry, services: DeleteServices) {
-        errorMessage = nil
         let identity = WorkshopInstalledEntryIdentity(entry)
         let workshopID = entry.origin.workshopID
 
@@ -291,7 +290,7 @@ final class InstalledLibraryModel {
                         complete = false
                         break fetchLoop
                     case .failure(.itemNotFound)?, .failure(.itemPrivate)?, .failure(.itemBanned)?, .failure(.schemaMismatch)?:
-                        break
+                        remoteEpochs.removeValue(forKey: candidate.workshopID)
                     default:
                         complete = false
                     }
@@ -313,7 +312,7 @@ final class InstalledLibraryModel {
 
     private func scheduleUpdateCheck() {
         updateLaunchTask?.cancel()
-        guard isActive else { return }
+        guard isActive, !entries.isEmpty else { return }
         updateLaunchTask = Task { @MainActor [weak self, dependencies] in
             while !Task.isCancelled {
                 await self?.checkForUpdatesIfNeeded()
