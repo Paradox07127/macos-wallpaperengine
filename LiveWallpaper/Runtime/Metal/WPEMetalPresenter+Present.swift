@@ -57,15 +57,7 @@ extension WPEMetalPresenter {
         into commandBuffer: MTLCommandBuffer
     ) throws -> Bool {
         // Pull the drawable straight from the layer. The MTKView host is paused (a CADisplayLink on the render thread paces frames), so nothing else acquires `currentDrawable` — no double-acquire.
-        #if DEBUG
-        let forceDrawableMiss = remainingForcedDrawableMissesForTesting > 0
-        if forceDrawableMiss {
-            remainingForcedDrawableMissesForTesting -= 1
-        }
-        #else
-        let forceDrawableMiss = false
-        #endif
-        guard !forceDrawableMiss, let drawable = acquireDrawable(from: layer) else {
+        guard let drawable = layer.nextDrawable() else {
             // A dropped frame, not an error — but a sustained run means drawable starvation, so keep it visible in Release: first 5 misses, then every 300th.
             let missCount = presentDrawableMissCount.withLock { count -> Int in
                 count += 1
@@ -201,12 +193,6 @@ extension WPEMetalPresenter {
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         encoder.endEncoding()
         return destination
-    }
-
-    private func acquireDrawable(from layer: CAMetalLayer) -> CAMetalDrawable? {
-        let start = CACurrentMediaTime()
-        defer { drawableAcquisitionSeconds += CACurrentMediaTime() - start }
-        return layer.nextDrawable()
     }
 
     func encodePresentPass(

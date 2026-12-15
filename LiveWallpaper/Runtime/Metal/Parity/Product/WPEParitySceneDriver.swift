@@ -29,14 +29,6 @@ enum WPEParityFrameTrace {
 
 /// Present readiness, written by command-buffer completion handlers on Metal's callback threads.
 final class WPEParityPresentState: Sendable {
-    struct CadenceCounts: Sendable {
-        var sceneCompleted = 0
-        var sceneFailed = 0
-        var presentCompleted = 0
-        var presentFailed = 0
-        var staleCompletions = 0
-    }
-
     private struct Readiness {
         var generation = 0
         var completed: Int?
@@ -45,7 +37,6 @@ final class WPEParityPresentState: Sendable {
         var sceneFailed = false
         var gpuErrorCount = 0
         var gpuErrorLast: String?
-        var cadence: CadenceCounts?
     }
 
     private let readiness = OSAllocatedUnfairLock(initialState: Readiness())
@@ -81,31 +72,7 @@ final class WPEParityPresentState: Sendable {
 
     func reset(generation: Int) {
         readiness.withLock { state in
-            state = Readiness(generation: generation, inFlight: state.inFlight, cadence: state.cadence)
-        }
-    }
-
-    func enableCadenceDiagnostics() {
-        readiness.withLock { $0.cadence = .init() }
-    }
-
-    var cadenceCounts: CadenceCounts? {
-        readiness.withLock(\.cadence)
-    }
-
-    /// Reuses the existing scene completion callback; contains no command buffer or renderer ownership.
-    func recordCadenceScene(generation: Int, succeeded: Bool) {
-        readiness.withLock { state in
-            guard state.cadence != nil else { return }
-            guard state.generation == generation else {
-                state.cadence?.staleCompletions += 1
-                return
-            }
-            if succeeded {
-                state.cadence?.sceneCompleted += 1
-            } else {
-                state.cadence?.sceneFailed += 1
-            }
+            state = Readiness(generation: generation, inFlight: state.inFlight)
         }
     }
 
@@ -118,21 +85,9 @@ final class WPEParityPresentState: Sendable {
     }
 
     /// A completion from an earlier load is dropped; a later failure never revokes a ready generation.
-    func record(generation: Int, succeeded: Bool, cadencePresent: Bool = false) {
+    func record(generation: Int, succeeded: Bool) {
         readiness.withLock { state in
-            guard state.generation == generation else {
-                if cadencePresent {
-                    state.cadence?.staleCompletions += 1
-                }
-                return
-            }
-            if cadencePresent {
-                if succeeded, !state.sceneFailed {
-                    state.cadence?.presentCompleted += 1
-                } else {
-                    state.cadence?.presentFailed += 1
-                }
-            }
+            guard state.generation == generation else { return }
             if succeeded, !state.sceneFailed {
                 state.completed = generation
                 state.failed = nil
@@ -301,38 +256,6 @@ final class WPEParitySceneDriver {
     private let device: MTLDevice
     private let presentState = WPEParityPresentState()
 
-    struct CadenceSubmissions: Sendable {
-        var rendererRevision = 0
-        var attempts = 0
-        var sceneCommitted = 0
-        var sceneSkipped = 0
-        var sceneErrors = 0
-        var presentCommitted = 0
-        var presentScheduled = 0
-        var drawableMisses = 0
-        var presentErrors = 0
-    }
-
-    static let cadenceDiagnosticsEnvironmentKey = "LOOMSCREEN_PARITY_CADENCE_DIAGNOSTICS"
-
-    static func resolveCadenceDiagnostics(environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
-        switch environment[cadenceDiagnosticsEnvironmentKey]?.lowercased() {
-        case "1", "true": true
-        default: false
-        }
-    }
-
-    private(set) var cadenceSubmissions: CadenceSubmissions?
-
-    func enableCadenceDiagnostics() {
-        cadenceSubmissions = .init()
-        presentState.enableCadenceDiagnostics()
-    }
-
-    var cadenceCompletions: WPEParityPresentState.CadenceCounts? {
-        cadenceSubmissions == nil ? nil : presentState.cadenceCounts
-    }
-
     private var paused = false
     /// The left button as the edges handed to the renderer left it; also the frame's button state.
     private var edgeButtonDown = false
@@ -407,10 +330,6 @@ final class WPEParitySceneDriver {
     /// Present command buffers committed and not yet completed.
     var inFlightCount: Int {
         presentState.inFlight
-    }
-
-    var drawableAcquisitionSeconds: TimeInterval {
-        executor.drawableAcquisitionSeconds
     }
 
     var isPaused: Bool {
@@ -656,7 +575,6 @@ final class WPEParitySceneDriver {
             self.renderer = renderer
             recordResources(renderer, .live)
             executor.gpuPassProfiler?.noteScene(renderer.videoWorkshopID)
-            cadenceSubmissions?.rendererRevision += 1
             lastTimestamp = nil
         } catch {
             if let preparedSound {
@@ -719,7 +637,6 @@ final class WPEParitySceneDriver {
                 recordResources(previous, .retiring)
                 self.renderer = renderer
                 recordResources(renderer, .live)
-                cadenceSubmissions?.rendererRevision += 1
                 self.planSource?.preparedScene = plan.scene
                 plannedTarget = target
                 failedReplanTarget = nil
@@ -865,7 +782,6 @@ final class WPEParitySceneDriver {
         let interval = WPEParityFrameTrace.begin("frame", scene: planSource?.workshopID, renderer: self)
         var submitted = false
         defer { WPEParityFrameTrace.end("frame", interval, submitted: submitted) }
-        cadenceSubmissions?.attempts += 1
         guard let renderer, let plannedTarget,
               encodeFrame(renderer, timestamp: timestamp, pointer: pointer, buttonDown: buttonDown, audio: audio,
                           date: date) else { return nil }
@@ -880,7 +796,6 @@ final class WPEParitySceneDriver {
             // Registered after the present's own handler, so readiness is recorded before the count drops.
             commandBuffer.addCompletedHandler { _ in state.end() }
             commandBuffer.commit()
-            cadenceSubmissions?.presentCommitted += 1
             if executor.takePresentSideDemotion() {
                 executor.releaseRenderScaleDependentResources()
             }
@@ -894,22 +809,17 @@ final class WPEParitySceneDriver {
                     if present.status == .error {
                         state.recordGPUFailure(generation: generation, reason: present.error?.localizedDescription ?? "Present command buffer failed")
                     }
-                    state.record(generation: generation, succeeded: present.status == .completed && sceneBuffer.succeeded,
-                                 cadencePresent: true)
+                    state.record(generation: generation, succeeded: present.status == .completed && sceneBuffer.succeeded)
                 },
                 into: commandBuffer
             )
             didLogFrameFailure = false
             if presented {
-                cadenceSubmissions?.presentScheduled += 1
                 updateSurfaceGeometry(drawableSize: executor.lastPresentedDrawableSize)
-            } else {
-                cadenceSubmissions?.drawableMisses += 1
             }
             submitted = presented
             return presented ? commandBuffer : nil
         } catch {
-            cadenceSubmissions?.presentErrors += 1
             logFrameFailure(error)
             return nil
         }
@@ -1052,11 +962,7 @@ final class WPEParitySceneDriver {
             #endif
             let state = presentState
             let generation = loadGeneration
-            let countsCadence = cadenceSubmissions != nil
             let completion: @Sendable (MTLCommandBuffer) -> Void = { buffer in
-                if countsCadence {
-                    state.recordCadenceScene(generation: generation, succeeded: buffer.status == .completed)
-                }
                 if buffer.status == .error {
                     state.recordGPUFailure(generation: generation, reason: buffer.error?.localizedDescription ?? "Scene command buffer failed")
                 }
@@ -1082,17 +988,12 @@ final class WPEParitySceneDriver {
                 }
                 renderer.takeSoundVisibility { id, visible in soundRuntime.setVisible(visible, forSoundID: id) }
             }
-            guard case let .committed(commandBuffer) = submission else {
-                cadenceSubmissions?.sceneSkipped += 1
-                return false
-            }
-            cadenceSubmissions?.sceneCommitted += 1
+            guard case let .committed(commandBuffer) = submission else { return false }
             submittedSceneBuffer = commandBuffer
             recordResources(renderer, .live)
             submitted = true
             return true
         } catch {
-            cadenceSubmissions?.sceneErrors += 1
             if error is WPEParityScriptEngine.Failure {
                 recordScriptFailure(error)
             }

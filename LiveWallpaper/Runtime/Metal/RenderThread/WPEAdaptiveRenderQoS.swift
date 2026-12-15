@@ -55,10 +55,9 @@ struct WPEAdaptiveRenderQoS {
         boostFramesRemaining = max(boostFramesRemaining, max(0, frames))
     }
 
-    mutating func record(frameDuration seconds: Double, drawableWait: Double = 0) -> Level? {
-        guard isEnabled, seconds.isFinite, drawableWait.isFinite else { return nil }
-        // Keep runnable delay and other work in the budget; only exclude measured drawable acquisition.
-        samples[writeIndex] = max(0, seconds - max(0, drawableWait))
+    mutating func record(frameDuration seconds: Double) -> Level? {
+        guard isEnabled, seconds.isFinite else { return nil }
+        samples[writeIndex] = max(0, seconds)
         writeIndex = (writeIndex + 1) % windowSize
         sampleCount = min(sampleCount + 1, windowSize)
 
@@ -94,23 +93,4 @@ struct WPEAdaptiveRenderQoS {
         return sorted[min(max(rank, 0), sorted.count - 1)]
     }
 
-}
-
-/// Process-only comparison modes; no persistent playback preferences are changed.
-enum WPERenderQoSMode: String, Sendable {
-    case adaptive
-    case adaptiveWall = "adaptive-wall"
-    case utility
-    case userInitiated = "user-initiated"
-    case userInteractive = "user-interactive"
-
-    var isAdaptive: Bool {
-        self == .adaptive || self == .adaptiveWall
-    }
-
-    /// Keep the current policy until the acquisition-adjusted experiment passes performance gates.
-    static func resolve(environment: [String: String], adaptiveEnabled: Bool) -> Self {
-        environment["WPE_RENDER_QOS_MODE"].flatMap(Self.init(rawValue:))
-            ?? (adaptiveEnabled ? .adaptiveWall : .userInteractive)
-    }
 }

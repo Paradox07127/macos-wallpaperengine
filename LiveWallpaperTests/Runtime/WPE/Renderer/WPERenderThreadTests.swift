@@ -274,25 +274,6 @@ private final class QoSBox: @unchecked Sendable {
     }
 }
 
-struct WPEAdaptiveRenderQoSTests {
-    @Test("Drawable backpressure does not masquerade as CPU pressure")
-    func drawableWaitDoesNotPromote() {
-        var corrected = WPEAdaptiveRenderQoS(isEnabled: true)
-        var wallOnly = WPEAdaptiveRenderQoS(isEnabled: true)
-        for _ in 0 ..< 180 {
-            _ = corrected.record(frameDuration: 0.013, drawableWait: 0.012)
-            _ = wallOnly.record(frameDuration: 0.013)
-        }
-        #expect(corrected.level == .economy)
-        #expect(wallOnly.level == .high)
-        #expect(corrected.record(frameDuration: 0.025, drawableWait: 0.001) == nil)
-        for _ in 0 ..< 10 {
-            _ = corrected.record(frameDuration: 0.025, drawableWait: 0.001)
-        }
-        #expect(corrected.level == .high)
-    }
-}
-
 struct WPEDisplayRenderActorTests {
     @Test("actor work after shutdown is still consumed, not dropped")
     func jobConsumedAfterShutdown() async {

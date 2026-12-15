@@ -45,9 +45,6 @@ final class WPEMetalPresenter {
     var recentOutputTextureIDs: [ObjectIdentifier] = []
     let presentTracker = PresentInFlightTracker()
     static let maxFramesInFlight = 2
-    #if DEBUG
-    var remainingForcedDrawableMissesForTesting = 0
-    #endif
 
     /// Present completion handlers run on Metal's callback threads while the
     /// pool is consulted from the render thread, so the in-flight refcounts
@@ -103,7 +100,6 @@ final class WPEMetalPresenter {
     var upscalePlan: WPEMetalUpscalePlan = .inactive
     var lastPresentedDrawableSize: CGSize = .zero
     var lastPresentPass: WPEPresentPassRecord?
-    var drawableAcquisitionSeconds: TimeInterval = 0
     private var presentSideDemotionPending = false
 
     func takePresentSideDemotion() -> Bool {

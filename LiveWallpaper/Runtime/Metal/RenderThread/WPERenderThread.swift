@@ -132,21 +132,13 @@ final class WPERenderThread: @unchecked Sendable {
     /// serial — so no lock, matching this class's `@unchecked Sendable` contract.
     private var adaptiveQoS: WPEAdaptiveRenderQoS
 
-    private let qosMode: WPERenderQoSMode
-
     init(
         label: String = "com.livewallpaper.render",
         adaptiveQoSEnabled: Bool? = nil,
-        qosMode: WPERenderQoSMode? = nil,
         shutdownQoS: WPERenderThreadShutdownQoS = .native
     ) {
         self.shutdownQoS = shutdownQoS
-        let adaptiveEnabled = adaptiveQoSEnabled ?? Self.adaptiveQoSEnabledFromDefaults
-        self.qosMode = qosMode ?? WPERenderQoSMode.resolve(
-            environment: adaptiveQoSEnabled == nil ? ProcessInfo.processInfo.environment : [:],
-            adaptiveEnabled: adaptiveEnabled
-        )
-        adaptiveQoS = WPEAdaptiveRenderQoS(isEnabled: self.qosMode.isAdaptive)
+        adaptiveQoS = WPEAdaptiveRenderQoS(isEnabled: adaptiveQoSEnabled ?? Self.adaptiveQoSEnabledFromDefaults)
         let loopState = lifecycle
         let handoff = LoopHandoff()
         let ready = DispatchSemaphore(value: 0)
@@ -253,16 +245,13 @@ final class WPERenderThread: @unchecked Sendable {
     /// Deferred to the first frame so the thread's `.userInteractive` base holds until frames actually flow.
     private var didSyncInitialQoS = false
 
-    func noteFrameDuration(_ seconds: Double, drawableWait: Double = 0) {
+    func noteFrameDuration(_ seconds: Double) {
         assert(isCurrent, "noteFrameDuration must run on the render thread")
         if !didSyncInitialQoS {
             didSyncInitialQoS = true
             applyQoS(adaptiveQoS.level)
         }
-        if let level = adaptiveQoS.record(
-            frameDuration: seconds,
-            drawableWait: qosMode == .adaptiveWall ? 0 : drawableWait
-        ) {
+        if let level = adaptiveQoS.record(frameDuration: seconds) {
             applyQoS(level)
         }
     }
@@ -279,13 +268,7 @@ final class WPERenderThread: @unchecked Sendable {
     }
 
     private func applyQoS(_ level: WPEAdaptiveRenderQoS.Level) {
-        let qos: qos_class_t = switch qosMode {
-        case .utility: QOS_CLASS_UTILITY
-        case .userInitiated: QOS_CLASS_USER_INITIATED
-        case .userInteractive: QOS_CLASS_USER_INTERACTIVE
-        case .adaptive, .adaptiveWall:
-            level == .economy ? QOS_CLASS_UTILITY : QOS_CLASS_USER_INTERACTIVE
-        }
+        let qos: qos_class_t = level == .economy ? QOS_CLASS_UTILITY : QOS_CLASS_USER_INTERACTIVE
         pthread_set_qos_class_self_np(qos, 0)
     }
 
