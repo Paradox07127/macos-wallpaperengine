@@ -59,7 +59,7 @@ actor WPEParityShaderDiskCache {
             var files: [String: Data] = [:]
             for name in names {
                 let data = try Data(contentsOf: directory.appendingPathComponent(name))
-                guard manifest.files[name] == WPEParityShaderCacheManifest.FileRecord(data: data) else {
+                guard manifest.files[name]?.byteCount == data.count else {
                     if canMutate {
                         remove(key)
                     }

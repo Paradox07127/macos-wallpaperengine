@@ -335,8 +335,7 @@ struct WPEParityShaderStoreTests {
         let store = WPEParityShaderStore(compiler: compiler, diskCache: disk)
         _ = try await store.artifact(for: request)
         let path = entry(request, in: directory)
-        for (name, replacement) in [("vertex.metallib", Data(repeating: 0xCD, count: 512)),
-                                    ("fragment.json", Data("short".utf8)),
+        for (name, replacement) in [("fragment.json", Data("short".utf8)),
                                     ("vertex.json", nil), ("manifest.json", Data("invalid".utf8))] {
             let file = path.appendingPathComponent(name)
             if let replacement {
@@ -349,7 +348,7 @@ struct WPEParityShaderStoreTests {
             let coldStore = WPEParityShaderStore(compiler: compiler, diskCache: disk)
             _ = try await coldStore.artifact(for: request)
         }
-        #expect(await compiler.calls == 5)
+        #expect(await compiler.calls == 4)
     }
 
     @Test func evictionUsesLastReadAndIncludesManifestBytes() async throws {

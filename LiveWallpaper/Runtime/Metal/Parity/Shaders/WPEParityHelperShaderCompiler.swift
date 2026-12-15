@@ -160,10 +160,8 @@ struct WPEParityHelperShaderCompiler: WPEParityShaderCompiling {
             )
             Logger.debug("WPE parity shader output appPID=\(ProcessInfo.processInfo.processIdentifier) "
                 + "childPID=\(result.pid) stage=\(stage.rawValue) minMacOS=\(options.minimumMacOS) "
-                + "boundsCheck=\(options.boundsCheck) inputSHA256=\(Self.digest(source)) "
-                + "metallibBytes=\(output.metallib.count) metallibSHA256=\(Self.digest(output.metallib)) "
-                + "reflectionBytes=\(output.reflectionJSON.count) reflectionSHA256=\(Self.digest(output.reflectionJSON)) "
-                + "stageInBytes=\(output.stageIn?.count ?? 0) stageInSHA256=\(output.stageIn.map(Self.digest) ?? "none")",
+                + "boundsCheck=\(options.boundsCheck) metallibBytes=\(output.metallib.count) "
+                + "reflectionBytes=\(output.reflectionJSON.count) stageInBytes=\(output.stageIn?.count ?? 0)",
                 category: .wpeRender)
             return output
         } catch {

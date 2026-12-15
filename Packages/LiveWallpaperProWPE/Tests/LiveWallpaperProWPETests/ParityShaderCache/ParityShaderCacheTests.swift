@@ -70,7 +70,6 @@ final class ParityShaderCacheTests: XCTestCase {
     func testManifestRoundTrip() throws {
         let record = WPEParityShaderCacheManifest.FileRecord(data: Data("abc".utf8))
         XCTAssertEqual(record.byteCount, 3)
-        XCTAssertEqual(record.sha256, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
         let manifest = WPEParityShaderCacheManifest(
             key: key(), stages: [.vertex, .fragment, .geometry],
             files: ["vertex.metallib": record, "vertex.json": .init(data: Data())],

@@ -1,14 +1,11 @@
-import CryptoKit
 import Foundation
 
 public struct WPEParityShaderCacheManifest: Codable, Sendable, Equatable {
     public struct FileRecord: Codable, Sendable, Equatable {
         public let byteCount: Int
-        public let sha256: String
 
         public init(data: Data) {
             byteCount = data.count
-            sha256 = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         }
     }
 
