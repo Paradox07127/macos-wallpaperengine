@@ -24,7 +24,6 @@ export DEVELOPER_DIR
 
 # Revision the changed-lines ratchets diff against. CI passes the PR/push base.
 BASE ?= HEAD
-export QUALITY_GATE_BASE = $(BASE)
 
 TEMP_ROOT := $(shell getconf DARWIN_USER_TEMP_DIR)
 DERIVED_DATA ?= $(TEMP_ROOT)LiveWallpaperVerify
@@ -53,7 +52,7 @@ fast:
 	@echo "== Module import boundaries =="
 	python3 scripts/check_module_import_boundaries.py
 	@echo "== Quality exclusion ratchet =="
-	python3 scripts/check_quality_exclusions.py
+	python3 scripts/check_quality_exclusions.py --base "$(BASE)"
 	@echo "== SwiftUI lifecycle hosts =="
 	python3 scripts/check_swiftui_lifecycle_hosts.py
 	@echo "== Localization guard (whole app) =="

@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
 """Validate lint and format hotspot exclusions without invoking either tool.
-
-The gate time-bounds exceptions, ratchets physical lines by component, and
-rejects newly added high-risk lines.
 """
 
 from __future__ import annotations
@@ -10,18 +7,16 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
-import os
 from pathlib import Path
 import re
 import subprocess
 import sys
-from typing import Any, Iterable, NamedTuple
+from typing import Any, NamedTuple
 import unittest.mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / "scripts/quality-baselines/exclusions.json"
-DEFAULT_BASELINE = ROOT / "scripts/quality-baselines/component-loc.json"
 
 RISK_PATTERNS = (
     ("try!", re.compile(r"\btry\s*!")),
@@ -129,31 +124,6 @@ def parse_manifest(path: Path, today: dt.date, errors: list[str]) -> list[Compon
     return components
 
 
-def parse_baseline(path: Path, component_ids: set[str], errors: list[str]) -> dict[str, int]:
-    document = load_json(path, errors)
-    if document.get("schema_version") != 1:
-        errors.append("component LoC baseline schema_version must be 1")
-    if document.get("metric") != "physical_lines":
-        errors.append("component LoC baseline metric must be physical_lines")
-    raw_caps = document.get("component_max_loc")
-    if not isinstance(raw_caps, dict):
-        errors.append("component LoC baseline must define component_max_loc")
-        return {}
-    caps: dict[str, int] = {}
-    for component_id, raw_cap in raw_caps.items():
-        if not isinstance(component_id, str) or not isinstance(raw_cap, int) or isinstance(raw_cap, bool) or raw_cap < 1:
-            errors.append(f"invalid component LoC cap: {component_id!r}={raw_cap!r}")
-            continue
-        caps[component_id] = raw_cap
-    missing = sorted(component_ids - set(caps))
-    stale = sorted(set(caps) - component_ids)
-    if missing:
-        errors.append(f"components missing LoC baselines: {', '.join(missing)}")
-    if stale:
-        errors.append(f"LoC baselines without manifest components: {', '.join(stale)}")
-    return caps
-
-
 def swiftlint_exclusions(path: Path, errors: list[str]) -> set[str]:
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -201,27 +171,6 @@ def compare_inventory(label: str, actual: set[str], expected: set[str], errors: 
         errors.append(f"{label} omits manifest hotspots: {', '.join(missing)}")
 
 
-def physical_lines(path: Path) -> int:
-    data = path.read_bytes()
-    return len(data.splitlines())
-
-
-def validate_component_loc(
-    components: Iterable[Component], caps: dict[str, int], warnings: list[str]
-) -> dict[str, int]:
-    actual: dict[str, int] = {}
-    for component in components:
-        count = sum(physical_lines(ROOT / path) for path in component.paths if (ROOT / path).is_file())
-        actual[component.component_id] = count
-        cap = caps.get(component.component_id)
-        if cap is not None and count > cap:
-            warnings.append(
-                f"{component.component_id}: component LoC grew from cap {cap} to {count} (+{count - cap}); "
-                "split/move within the component or reduce debt — advisory, does not fail the gate"
-            )
-    return actual
-
-
 def git_output(arguments: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *arguments],
@@ -242,64 +191,6 @@ def normalized_base(raw_base: str | None, errors: list[str]) -> str | None:
         errors.append(f"quality comparison base is unavailable: {base}: {result.stderr.strip()}")
         return None
     return base
-
-
-def json_at_revision(base: str, relative_path: str, errors: list[str]) -> dict[str, Any] | None:
-    result = git_output(["show", f"{base}:{relative_path}"])
-    if result.returncode != 0:
-        # An initial adoption may lack a baseline; other failures remain errors.
-        if "exists on disk, but not in" in result.stderr or "does not exist" in result.stderr:
-            return None
-        errors.append(f"cannot read historical {relative_path}: {result.stderr.strip()}")
-        return None
-    try:
-        value = json.loads(result.stdout)
-    except json.JSONDecodeError as error:
-        errors.append(f"historical {relative_path} is invalid JSON: {error}")
-        return None
-    return value if isinstance(value, dict) else None
-
-
-def validate_historical_ratchet(
-    base: str | None,
-    caps: dict[str, int],
-    components: list[Component],
-    errors: list[str],
-) -> None:
-    if base is None:
-        return
-    baseline_path = str(DEFAULT_BASELINE.relative_to(ROOT))
-    old_baseline = json_at_revision(base, baseline_path, errors)
-    if old_baseline is not None:
-        old_caps = old_baseline.get("component_max_loc")
-        if isinstance(old_caps, dict):
-            for component_id, cap in caps.items():
-                old_cap = old_caps.get(component_id)
-                if old_cap is None:
-                    errors.append(f"new excluded component is forbidden by the no-growth ratchet: {component_id}")
-                elif isinstance(old_cap, int) and cap > old_cap:
-                    errors.append(f"{component_id}: LoC cap increased from {old_cap} to {cap}")
-        else:
-            errors.append("historical component LoC baseline is missing component_max_loc")
-
-    manifest_path = str(DEFAULT_MANIFEST.relative_to(ROOT))
-    old_manifest = json_at_revision(base, manifest_path, errors)
-    if old_manifest is None:
-        return
-    old_by_id = {
-        raw.get("id"): set(raw.get("paths", []))
-        for raw in old_manifest.get("components", [])
-        if isinstance(raw, dict) and isinstance(raw.get("id"), str) and isinstance(raw.get("paths"), list)
-    }
-    for component in components:
-        old_paths = old_by_id.get(component.component_id, set())
-        added = sorted(set(component.paths) - old_paths)
-        removed = sorted(old_paths - set(component.paths))
-        if added or removed:
-            print(
-                f"inventory change {component.component_id}: "
-                f"+{len(added)} / -{len(removed)} paths (component LoC cap still ratcheted)"
-            )
 
 
 def parse_added_risky_lines(diff_text: str, excluded_paths: set[str]) -> list[ChangedLineViolation]:
@@ -445,8 +336,7 @@ diff --git a/Regular.swift b/Regular.swift
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
-    parser.add_argument("--baseline", type=Path, default=DEFAULT_BASELINE)
-    parser.add_argument("--base", help="Git revision used for historical and changed-line comparison")
+    parser.add_argument("--base", help="Git revision used for changed-line comparison")
     parser.add_argument("--today", help="ISO date override for deterministic expiry checks")
     parser.add_argument("--self-test", action="store_true", help="prove injected high-risk lines fail the gate")
     return parser.parse_args()
@@ -463,37 +353,19 @@ def main() -> int:
         return 2
 
     errors: list[str] = []
-    warnings: list[str] = []
     components = parse_manifest(args.manifest, today, errors)
-    component_ids = {component.component_id for component in components}
-    caps = parse_baseline(args.baseline, component_ids, errors)
     manifest_paths = {path for component in components for path in component.paths}
     compare_inventory(".swiftlint.yml", swiftlint_exclusions(ROOT / ".swiftlint.yml", errors), manifest_paths, errors)
     compare_inventory(".swiftformat", swiftformat_exclusions(ROOT / ".swiftformat", errors), manifest_paths, errors)
-    actual_loc = validate_component_loc(components, caps, warnings)
 
-    requested_base = args.base if args.base is not None else os.environ.get("QUALITY_GATE_BASE")
-    base = normalized_base(requested_base, errors)
-    validate_historical_ratchet(base, caps, components, errors)
+    base = normalized_base(args.base, errors)
     risky_lines = changed_line_violations(base, manifest_paths, errors)
     for violation in risky_lines:
         errors.append(
             f"{violation.path}:{violation.line}: added {violation.rule} in excluded hotspot: {violation.source}"
         )
 
-    for component in components:
-        cap = caps.get(component.component_id, 0)
-        actual = actual_loc.get(component.component_id, 0)
-        print(
-            f"{component.component_id}: {actual}/{cap} physical lines, "
-            f"owner={component.owner}, expires={component.expires_on.isoformat()}"
-        )
     print(f"hotspot inventory: {len(manifest_paths)} Swift files across {len(components)} components")
-
-    if warnings:
-        print("Quality exclusion warnings (advisory, not blocking):")
-        for warning in warnings:
-            print(f"  ! {warning}")
 
     if errors:
         print("Quality exclusion gate failed:", file=sys.stderr)

@@ -149,8 +149,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # The quality ratchet compares component baselines and changed lines
-          # against the PR/push base without depending on external tooling.
+          # The quality ratchet diffs changed lines against the PR/push base.
           fetch-depth: 0
 
       # Must precede every gate below, not just the lint one: scripts/i18n_guard.sh

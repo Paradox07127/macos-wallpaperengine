@@ -34,7 +34,7 @@ scripts/format-changed.sh
 ```
 
 格式化辅助脚本作用于改动文件，运行后应检查 diff，剔除无关格式变化。
-`scripts/check_quality_exclusions.py` 按 owner 和预算跟踪排除项；规模 advisory 即使不阻断退出码，也仍是技术债。
+`scripts/check_quality_exclusions.py` 按 owner 和预算跟踪排除项。
 
 用户文本写入 String Catalog，覆盖英语、简体中文、繁体中文、日语、西班牙语、德语、法语、韩语和巴西葡萄牙语九种语言。
 UI 复用 [Core 设计系统](../../Packages/LiveWallpaperCore/DESIGN.md)。英文与简体中文文档同步更新。

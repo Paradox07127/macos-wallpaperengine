@@ -41,8 +41,7 @@ scripts/format-changed.sh
 
 The formatter helper operates on changed files, so review its diff and keep
 unrelated formatting out of the PR. Quality exclusions are tracked by owner
-and budget in `scripts/check_quality_exclusions.py`; advisory size warnings
-are still debt even when the command exits successfully.
+and budget in `scripts/check_quality_exclusions.py`.
 
 User-facing strings belong in the String Catalog for all nine languages:
 English, Simplified Chinese, Traditional Chinese, Japanese, Spanish, German,
