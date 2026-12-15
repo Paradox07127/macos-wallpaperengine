@@ -19,13 +19,13 @@ struct LogNoiseControlTests {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         sink.record(
-            category: .wpeRender, level: .error, message: "Scene 999 failed: fileMissing",
+            category: .wpeRender, level: .error, message: Logger.SanitizedMessage("Scene 999 failed: fileMissing"),
             file: "/s/WPEParitySceneDriver.swift", line: 124
         )
         for index in 0..<10 {
             sink.record(
                 category: .screenManager, level: .notice,
-                message: "Preparing scene wallpaper (workshop \(index)) for screen 1",
+                message: Logger.SanitizedMessage("Preparing scene wallpaper (workshop \(index)) for screen 1"),
                 file: "/s/ScreenManager+AmbientActivation.swift", line: 360
             )
         }

@@ -12,7 +12,7 @@ struct LogFileSinkDurabilityTests {
     }
 
     private static func recordError(_ sink: LogFileSink) {
-        sink.record(category: .wpeRender, level: .error, message: "new entry", file: "/s/Test.swift", line: 1)
+        sink.record(category: .wpeRender, level: .error, message: Logger.SanitizedMessage("new entry"), file: "/s/Test.swift", line: 1)
     }
 
     @Test("A log that cannot be opened for appending keeps its history")
@@ -71,9 +71,9 @@ struct LogFileSinkDurabilityTests {
         let first = LogFileSink(fileURL: file)
         let second = LogFileSink(fileURL: file)
 
-        first.record(category: .wpeRender, level: .error, message: "first-one", file: "/s/Test.swift", line: 1)
-        second.record(category: .wpeRender, level: .error, message: "second-one", file: "/s/Test.swift", line: 2)
-        first.record(category: .wpeRender, level: .error, message: "first-two", file: "/s/Test.swift", line: 3)
+        first.record(category: .wpeRender, level: .error, message: Logger.SanitizedMessage("first-one"), file: "/s/Test.swift", line: 1)
+        second.record(category: .wpeRender, level: .error, message: Logger.SanitizedMessage("second-one"), file: "/s/Test.swift", line: 2)
+        first.record(category: .wpeRender, level: .error, message: Logger.SanitizedMessage("first-two"), file: "/s/Test.swift", line: 3)
 
         let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
         #expect(lines.count == 3)
@@ -89,9 +89,9 @@ struct LogFileSinkDurabilityTests {
         let first = LogFileSink(fileURL: file)
         let second = LogFileSink(fileURL: file)
 
-        first.record(category: .wpeRender, level: .error, message: "before", file: "/s/Test.swift", line: 1)
-        second.record(category: .wpeRender, level: .error, message: String(repeating: "x", count: 1_100_000), file: "/s/Test.swift", line: 2)
-        first.record(category: .wpeRender, level: .error, message: "after", file: "/s/Test.swift", line: 3)
+        first.record(category: .wpeRender, level: .error, message: Logger.SanitizedMessage("before"), file: "/s/Test.swift", line: 1)
+        second.record(category: .wpeRender, level: .error, message: Logger.SanitizedMessage(String(repeating: "x", count: 1_100_000)), file: "/s/Test.swift", line: 2)
+        first.record(category: .wpeRender, level: .error, message: Logger.SanitizedMessage("after"), file: "/s/Test.swift", line: 3)
 
         #expect(try String(contentsOf: file, encoding: .utf8).hasSuffix("after\n"))
         let rotated = try String(contentsOf: directory.appendingPathComponent("runtime.1.log"), encoding: .utf8)

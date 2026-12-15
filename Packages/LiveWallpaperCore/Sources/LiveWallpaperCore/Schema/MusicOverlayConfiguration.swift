@@ -48,8 +48,8 @@ public struct MusicOverlayConfiguration: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
-        let level = ((try? c.decodeIfPresent(MonitorOverlayLevel.self, forKey: .level)) ?? nil) ?? .desktop
-        let size = ((try? c.decodeIfPresent(MusicOverlaySize.self, forKey: .size)) ?? nil) ?? .medium
+        let level = (try? c.decodeIfPresent(MonitorOverlayLevel.self, forKey: .level)) ?? .desktop
+        let size = (try? c.decodeIfPresent(MusicOverlaySize.self, forKey: .size)) ?? .medium
         self.init(
             enabled: enabled,
             level: level,

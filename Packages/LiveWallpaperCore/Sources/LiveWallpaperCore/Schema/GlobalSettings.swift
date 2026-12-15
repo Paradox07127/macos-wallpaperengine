@@ -153,10 +153,10 @@ public struct GlobalSettings: Codable, Sendable {
         windowOcclusionPauseFraction = min(1, max(0.5, storedOcclusionFraction))
         // Absent → true. When the retired `pauseInGameMode` key is present, inherit it: switching
         // that off was opting out of this too. Read but never re-encoded.
-        if let stored = (try? c.decodeIfPresent(Bool.self, forKey: .pauseInLowPowerMode)) ?? nil {
+        if let stored = try? c.decodeIfPresent(Bool.self, forKey: .pauseInLowPowerMode) {
             pauseInLowPowerMode = stored
         } else if let legacy = try? decoder.container(keyedBy: RetiredKeys.self),
-                  let inherited = (try? legacy.decodeIfPresent(Bool.self, forKey: .pauseInGameMode)) ?? nil {
+                  let inherited = try? legacy.decodeIfPresent(Bool.self, forKey: .pauseInGameMode) {
             pauseInLowPowerMode = inherited
         } else {
             pauseInLowPowerMode = true

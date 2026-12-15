@@ -46,7 +46,7 @@ public struct MonitorOverlayConfiguration: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
         level = (try? c.decodeIfPresent(MonitorOverlayLevel.self, forKey: .level)) ?? .desktop
-        music = ((try? c.decodeIfPresent(MusicOverlayConfiguration.self, forKey: .music)) ?? nil) ?? .default
+        music = (try? c.decodeIfPresent(MusicOverlayConfiguration.self, forKey: .music)) ?? .default
         // Strict on purpose: substituting a default for an unreadable board would resurrect the
         // display wearing a layout the user never chose. Absent or null → default board.
         board = try c.decodeIfPresent(MonitorBoardConfiguration.self, forKey: .board) ?? .default
@@ -58,7 +58,7 @@ public struct MonitorOverlayConfiguration: Codable, Equatable, Sendable {
         }
         // Lenient unlike `board`: a clock nobody can read is one missing decoration, while
         // throwing here would drop the display's whole entry.
-        clock = ((try? c.decodeIfPresent(ClockOverlayConfiguration.self, forKey: .clock)) ?? nil) ?? migrated
+        clock = (try? c.decodeIfPresent(ClockOverlayConfiguration.self, forKey: .clock)) ?? migrated
         board.widgets.removeAll { $0.kind == .nixieClock }
     }
 

@@ -276,7 +276,7 @@ public struct ScreenConfiguration: Codable, Equatable, Sendable {
         savedHTMLConfig = try c.decodeIfPresent(HTMLConfig.self, forKey: .savedHTMLConfig)
         savedSceneDescriptor = try c.decodeIfPresent(SceneDescriptor.self, forKey: .savedSceneDescriptor)
         savedSceneCustomizations = try c.decodeIfPresent([SceneDescriptor].self, forKey: .savedSceneCustomizations) ?? []
-        wpeOrigin = (try? c.decodeIfPresent(WPEOrigin.self, forKey: .wpeOrigin)) ?? nil
+        wpeOrigin = try? c.decodeIfPresent(WPEOrigin.self, forKey: .wpeOrigin)
         displayFingerprint = try c.decodeIfPresent(String.self, forKey: .displayFingerprint)
         // Loose video → nil; refined below when active is packaged.
         savedVideoPackageEntryName = try c.decodeIfPresent(String.self, forKey: .savedVideoPackageEntryName)

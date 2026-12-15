@@ -92,11 +92,8 @@ public final class PowerMonitor {
 
         // Battery percentage changes also land here; only a source switch is notice-worthy.
         guard newSource.isOnBattery != oldSource.isOnBattery else { return }
-        if case .battery(let level) = newSource {
-            Logger.powerSourceChanged(isOnBattery: true, level: level)
-        } else {
-            Logger.powerSourceChanged(isOnBattery: false, level: nil)
-        }
+        let level: Double? = if case let .battery(batteryLevel) = newSource { batteryLevel } else { nil }
+        Logger.powerSourceChanged(isOnBattery: newSource.isOnBattery, level: level)
     }
 
     private func postPowerChangeNotification(oldSource: PowerSource, newSource: PowerSource) {

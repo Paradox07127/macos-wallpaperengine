@@ -53,17 +53,6 @@ public final class LogFileSink: @unchecked Sendable {
     func record(
         category: Logger.Category,
         level: Logger.Level,
-        message: String,
-        file: String,
-        line: Int
-    ) {
-        guard Self.admitsToFile(level) else { return }
-        record(category: category, level: level, message: Logger.SanitizedMessage(message), file: file, line: line)
-    }
-
-    func record(
-        category: Logger.Category,
-        level: Logger.Level,
         message: Logger.SanitizedMessage,
         file: String,
         line: Int

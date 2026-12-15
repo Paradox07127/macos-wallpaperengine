@@ -23,7 +23,7 @@ struct LogPrivacyBoundaryTests {
         sink.record(
             category: .fileAccess,
             level: .error,
-            message: sensitive,
+            message: Logger.SanitizedMessage(sensitive),
             file: "/source/ResourceUtilities.swift",
             line: 42
         )
