@@ -12,12 +12,12 @@ public struct WPEParityProgram: Sendable, Equatable {
 
     /// `.dxs` file name stem: lowercase hex SHA-1 over the feature-level key `k` (3 for 11_x, 1 for 10_1), the shader
     /// name, the non-zero combos sorted by name (name bytes + LE32 value), then `#define <combo> 1\n` per texture combo.
-    public func dxsKey(featureLevelKey: UInt32 = 3) -> String {
+    public func dxsKey() -> String {
         var hash = Insecure.SHA1()
         func update(_ value: Int32) {
             withUnsafeBytes(of: UInt32(bitPattern: value).littleEndian) { hash.update(bufferPointer: $0) }
         }
-        update(Int32(bitPattern: featureLevelKey))
+        update(3)
         hash.update(data: Data(shader.utf8))
         let sorted = combos.sorted { Array($0.name.utf8).lexicographicallyPrecedes(Array($1.name.utf8)) }
         for define in sorted {

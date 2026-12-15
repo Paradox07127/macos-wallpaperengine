@@ -2,14 +2,6 @@ import Foundation
 import LiveWallpaperCore
 
 extension WPEOrigin {
-    public var sourcePreviewURL: URL? {
-        guard previewFileName != nil,
-              let sourceFolder = try? SecurityScopedBookmarkResolver.shared.resolve(sourceFolderBookmark, target: .transient).get().url else {
-            return nil
-        }
-        return sourcePreviewURL(in: sourceFolder)
-    }
-
     /// Best-effort check.
     public static func matchesBookmark(_ bookmarkData: Data, origin: WPEOrigin) -> Bool {
         switch origin.resourceLocation {

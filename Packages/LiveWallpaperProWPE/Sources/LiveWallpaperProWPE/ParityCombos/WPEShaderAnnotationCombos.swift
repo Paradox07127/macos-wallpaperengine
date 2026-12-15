@@ -49,10 +49,10 @@ public struct WPEShaderAnnotationCombos: Sendable {
         self.samplers = samplers.copyAssigned().copyAssigned()
     }
 
+    private static let samplerSlotRegex = try? NSRegularExpression(pattern: #"^uniform\s+sampler\w*\s+g_Texture([0-9]+)"#)
+
     private static func samplerSlot(_ line: String) -> Int32? {
-        let pattern = #"^uniform\s+sampler\w*\s+g_Texture([0-9]+)"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-              let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+        guard let match = samplerSlotRegex?.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
               let range = Range(match.range(at: 1), in: line) else { return nil }
         return Int32(line[range])
     }

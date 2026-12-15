@@ -26,14 +26,13 @@ struct WPEParityMaterialUniform: Equatable, Sendable {
 enum WPEParityProgramConstants {
     /// One stage's annotations; each stage maps its HLSL names on its own (1400d5070.c:536,556,575).
     static func uniforms(_ source: String) -> [String: WPEParityMaterialUniform] {
-        let pattern = try? NSRegularExpression(pattern: #"^uniform\s+(float|vec2|vec3|vec4)\s+(\w+)\s*;"#)
         var uniforms: [String: WPEParityMaterialUniform] = [:]
         // Lines end only at CR/LF (140162100.c:113); `.newlines` would also cut at U+0085/U+2028.
         for line in source.split(omittingEmptySubsequences: false,
                                  whereSeparator: { $0 == "\n" || $0 == "\r" || $0 == "\r\n" }) {
             let text = String(line.drop(while: { $0 == " " || $0 == "\t" }))
-            guard text.hasPrefix("uniform"), let pattern,
-                  let match = pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+            guard text.hasPrefix("uniform"),
+                  let match = uniformRegex?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
                   let typeRange = Range(match.range(at: 1), in: text),
                   let nameRange = Range(match.range(at: 2), in: text),
                   let comment = text.range(of: "//"),
@@ -50,6 +49,8 @@ enum WPEParityProgramConstants {
         }
         return uniforms
     }
+
+    private static let uniformRegex = try? NSRegularExpression(pattern: #"^uniform\s+(float|vec2|vec3|vec4)\s+(\w+)\s*;"#)
 
     static func resolve(_ uniforms: [String: WPEParityMaterialUniform],
                         values: [String: [Double]]) -> [String: WPECBufferValue] {

@@ -225,7 +225,7 @@ enum WPEHLSLStageRewriter {
     private static func accessCount(_ decl: WPEHLSLDecl) -> Int {
         let isVec2 = decl.type == WPEHLSLTables.float2Type
         let n = isVec2 ? decl.arraySize * 2 : decl.arraySize
-        let n4 = floorDiv(n, 4) * 4 + (floorMod(n, 4) != 0 ? 4 : 0)
+        let n4 = floorDiv(n, 4) * 4 + (n != floorDiv(n, 4) * 4 ? 4 : 0)
         return floorDiv(n4, isVec2 ? 2 : 1)
     }
 
@@ -592,9 +592,5 @@ enum WPEHLSLStageRewriter {
     private static func floorDiv(_ a: Int, _ b: Int) -> Int {
         let q = a / b
         return (a % b != 0 && (a < 0) != (b < 0)) ? q - 1 : q
-    }
-
-    private static func floorMod(_ a: Int, _ b: Int) -> Int {
-        a - floorDiv(a, b) * b
     }
 }

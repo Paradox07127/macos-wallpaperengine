@@ -59,7 +59,7 @@ struct WPEReconciliationTests {
             previewFileName: "../secret.gif"
         )
 
-        #expect(origin.sourcePreviewURL == nil)
+        #expect(origin.sourcePreviewURL(in: folder) == nil)
     }
 
     @Test("matchesBookmark rejects source-folder video entry paths that escape")

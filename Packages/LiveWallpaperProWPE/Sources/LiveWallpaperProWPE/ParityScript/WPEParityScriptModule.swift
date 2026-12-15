@@ -70,7 +70,8 @@ private struct Lowering {
                 copyString(quote: unit)
                 note(.value)
             } else if unit == 0x60 {
-                copyTemplate()
+                copy(1)
+                copyTemplateBody()
                 note(.value)
             } else if unit == 0x2F {
                 if previous == .value {
@@ -350,11 +351,6 @@ private struct Lowering {
             copy(text[position] == 0x5C ? 2 : 1)
         }
         copy(1)
-    }
-
-    private mutating func copyTemplate() {
-        copy(1)
-        copyTemplateBody()
     }
 
     /// From inside a template to its closing backtick, or into a `${` whose `}` resumes it.
