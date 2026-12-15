@@ -123,4 +123,54 @@ final class ParityParticleNestedTests: XCTestCase {
         XCTAssertLessThanOrEqual(nodes(config), WPEParityProgramScene.particleNodeLimit)
         XCTAssertFalse(config.omittedChildPaths.isEmpty)
     }
+
+    private func ropeTrailTree(children: String, maxCount: Int, segments: Int) throws -> WPEParityParticleConfig {
+        let files = [
+            "particles/p.json": Data(#"{"maxcount":1,"children":[\#(children)]}"#.utf8),
+            "particles/c.json": Data(#"{"maxcount":\#(maxCount),"renderer":[{"name":"ropetrail","segments":\#(segments)}]}"#.utf8),
+        ]
+        let assets = WPEParityProgramAssets(sources: [.lookup(URL(fileURLWithPath: "/")) { files[$0] }])
+        return try XCTUnwrap(WPEParityParticleConfig(path: "particles/p.json", assets: assets, is3D: false))
+    }
+
+    func testEventGroupRopeTrailIsChargedForEveryInstanceTheGroupCanHold() throws {
+        executionTimeAllowance = 60
+        let bomb = try ropeTrailTree(children: #"{"name":"particles/c.json","type":"eventspawn","maxcount":1024}"#,
+                                     maxCount: 1000, segments: 1000)
+        XCTAssertTrue(bomb.children.isEmpty)
+        XCTAssertEqual(bomb.unsupportedChildren.map(\.field), ["renderer ropetrail"])
+        let legit = try ropeTrailTree(children: #"{"name":"particles/c.json","type":"eventspawn","maxcount":50}"#,
+                                      maxCount: 200, segments: 50)
+        XCTAssertEqual(legit.children.map { $0.config.renderers.map(\.kind) }, [[.ropeTrail]])
+        XCTAssertTrue(legit.unsupportedChildren.isEmpty)
+    }
+
+    func testSiblingRopeTrailsShareOneTreeByteBudget() throws {
+        executionTimeAllowance = 60
+        let child = #"{"name":"particles/c.json"}"#
+        let tree = try ropeTrailTree(children: [child, child].joined(separator: ","), maxCount: 1000, segments: 2000)
+        XCTAssertEqual(tree.children.count, 1)
+        XCTAssertEqual(tree.unsupportedChildren.map(\.field), ["renderer ropetrail"])
+    }
+
+    func testTrailCarryingDeathGroupsStayWithinTheChargedInstanceCount() {
+        let child = ParityParticleTestSupport.json("""
+        {"maxcount": 1, "starttime": 0.05,
+         "emitter": [{"name": "boxrandom", "rate": 0, "instantaneous": 1,
+                      "distancemin": "1 1 1", "distancemax": "1 1 1", "directions": "1 1 1"}],
+         "initializer": [{"name": "lifetimerandom", "min": 10, "max": 10}],
+         "renderer": [{"name": "ropetrail", "segments": 4}]}
+        """)
+        var particles = WPEParityParticleSystem(json: ParityParticleTestSupport.json("""
+        {"maxcount": 2,
+         "emitter": [{"name": "boxrandom", "rate": 0, "instantaneous": 2,
+                      "distancemin": "1 1 1", "distancemax": "1 1 1", "directions": "1 1 1"}],
+         "initializer": [{"name": "lifetimerandom", "min": 0.05, "max": 0.05}],
+         "children": [{"name": "a", "type": "eventdeath", "maxcount": 1, "probability": 1},
+                      {"name": "b", "type": "eventdeath", "maxcount": 1, "probability": 1}]}
+        """), rng: WPEParityMT19937(seed: 7), resolveChild: { _ in child })
+        particles.advance(dt: 0.1)
+        particles.advance(dt: 0.1)
+        XCTAssertEqual(particles.eventChildren.map(\.count), [1, 1])
+    }
 }

@@ -715,7 +715,8 @@ public struct WPEParityParticleSystem {
             }
             guard !skipParent else { continue }
             let child = config.children[childIndex]
-            if rng.unit() <= child.probability {
+            if rng.unit() <= child.probability,
+               eventChildren[childGroup[childIndex]].count < child.maxCount || !child.config.holdsRopeTrail {
                 // The old slot still holds its final values; each child's prewarm consumes RNG before emit.
                 spawnEvent(event)
                 remaining &-= 1

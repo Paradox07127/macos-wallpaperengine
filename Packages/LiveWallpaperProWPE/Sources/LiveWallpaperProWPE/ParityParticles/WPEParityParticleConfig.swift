@@ -164,6 +164,7 @@ private struct WPEParityParticleParseContext {
     var ancestors: [String]
     var path: [WPEParityParticlePathElement] = []
     var underEventAncestor = false
+    var instances = 1
     var issues: [WPEParityParticleChildRejection] = []
     var sceneVersion = 0
 }
@@ -205,8 +206,9 @@ struct WPEParityParticleConfig: Equatable, Sendable {
     init?(path: String, assets: WPEParityProgramAssets, is3D: Bool, sceneVersion: Int = 0) {
         guard let json = assets.json(path) else { return nil }
         var nodeBudget = WPEParityProgramScene.particleNodeLimit
+        var trailBudget = WPEParityProgramScene.maxParticleShare
         self.init(json: json, context: .init(ancestors: [path], sceneVersion: sceneVersion), nodeBudget: &nodeBudget,
-                  is3D: is3D, resolveChild: assets.json,
+                  trailBudget: &trailBudget, is3D: is3D, resolveChild: assets.json,
                   resolveMaterial: { materialPath in
                       WPEParityProgramMaterial(path: materialPath, assets: assets).map {
                           WPEParityParticleMaterial(texture0: $0.textures[0].flatMap(assets.textureHeader(named:)))
@@ -257,6 +259,10 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         }
     }
 
+    var holdsRopeTrail: Bool {
+        renderers.contains { $0.kind == .ropeTrail } || children.contains { $0.config.holdsRopeTrail }
+    }
+
     func descendant(at path: ArraySlice<WPEParityParticlePathElement>) -> WPEParityParticleConfig? {
         guard let first = path.first else { return self }
         let candidates: [WPEParityParticleChildConfig]
@@ -276,12 +282,14 @@ struct WPEParityParticleConfig: Equatable, Sendable {
     /// `is3D` picks the 3D defaults (velocityrandom ±1, distancemax 1, oscillateposition scale 0.5, …).
     init(json: WPESceneJSONValue, is3D: Bool, resolveChild: (String) -> WPESceneJSONValue?) {
         var nodeBudget = WPEParityProgramScene.particleNodeLimit
-        self.init(json: json, context: .init(ancestors: [""]), nodeBudget: &nodeBudget, is3D: is3D,
-                  resolveChild: resolveChild, resolveMaterial: { _ in nil })
+        var trailBudget = WPEParityProgramScene.maxParticleShare
+        self.init(json: json, context: .init(ancestors: [""]), nodeBudget: &nodeBudget, trailBudget: &trailBudget,
+                  is3D: is3D, resolveChild: resolveChild, resolveMaterial: { _ in nil })
     }
 
     /// Parse context is copied per branch: a rejected new nested edge cannot change a healthy sibling.
-    private init(json: WPESceneJSONValue, context: WPEParityParticleParseContext, nodeBudget: inout Int, is3D: Bool,
+    private init(json: WPESceneJSONValue, context: WPEParityParticleParseContext, nodeBudget: inout Int,
+                 trailBudget: inout Int, is3D: Bool,
                  resolveChild: (String) -> WPESceneJSONValue?, resolveMaterial: (String) -> WPEParityParticleMaterial?) {
         typealias JSON = WPEParityParticleJSON
         nodeBudget -= 1
@@ -329,9 +337,9 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         for entry in rendererEntries {
             let name = JSON.string(entry["name"])?.lowercased() ?? ""
             if let renderer = WPEParityParticleRenderer(name: name, json: entry),
-               case let trailBytes = maxCount.multipliedReportingOverflow(by: renderer.segments * 76),
-               renderer.kind != .ropeTrail
-               || !trailBytes.overflow && trailBytes.partialValue <= WPEParityProgramScene.maxParticleShare {
+               case let trailBytes = context.instances.multipliedReportingOverflow(by: maxCount * renderer.segments * 76),
+               renderer.kind != .ropeTrail || !trailBytes.overflow && trailBytes.partialValue <= trailBudget {
+                trailBudget -= renderer.kind == .ropeTrail ? trailBytes.partialValue : 0
                 renderers.append(renderer)
             } else if WPEParityParticleRenderer.Kind(name: name) != nil {
                 rejectedFields.append("renderer \(name)")
@@ -344,8 +352,8 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         var descendants = context
         descendants.issues = nestedEligibilityIssues
         for entry in JSON.array(json["children"]) {
-            appendChild(entry, context: descendants, nodeBudget: &nodeBudget, is3D: is3D, resolveChild: resolveChild,
-                        resolveMaterial: resolveMaterial)
+            appendChild(entry, context: descendants, nodeBudget: &nodeBudget, trailBudget: &trailBudget, is3D: is3D,
+                        resolveChild: resolveChild, resolveMaterial: resolveMaterial)
         }
         multipliesColorn = context.sceneVersion < 5 || !hasColor
     }
@@ -651,8 +659,8 @@ struct WPEParityParticleConfig: Equatable, Sendable {
     }
 
     private mutating func appendChild(
-        _ entry: WPESceneJSONValue, context: WPEParityParticleParseContext, nodeBudget: inout Int, is3D: Bool,
-        resolveChild: (String) -> WPESceneJSONValue?, resolveMaterial: (String) -> WPEParityParticleMaterial?
+        _ entry: WPESceneJSONValue, context: WPEParityParticleParseContext, nodeBudget: inout Int,
+        trailBudget: inout Int, is3D: Bool, resolveChild: (String) -> WPESceneJSONValue?, resolveMaterial: (String) -> WPEParityParticleMaterial?
     ) {
         typealias JSON = WPEParityParticleJSON
         let path = JSON.string(entry["name"]) ?? JSON.string(entry["particle"]) ?? ""
@@ -708,6 +716,12 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         next.ancestors.append(path)
         next.path = childPath
         next.underEventAncestor = context.underEventAncestor || trigger != .always
+        let instanceLimit = min(max(0, WPEParityParticleEntry(entry).integer("maxcount", 10)),
+                                WPEParityParticleChildConfig.maxCountLimit)
+        if trigger != .always {
+            let instances = context.instances.multipliedReportingOverflow(by: instanceLimit)
+            next.instances = instances.overflow ? .max : instances.partialValue
+        }
         func edgeIssue(_ field: String, _ reason: String) -> WPEParityParticleChildRejection {
             .init(path: childPath, asset: path, field: field, reason: reason)
         }
@@ -734,8 +748,8 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         if flags & ~3 != 0 {
             next.issues.append(edgeIssue("child.flags", "unknown child flag bits remain unsupported"))
         }
-        let child = WPEParityParticleConfig(json: json, context: next, nodeBudget: &nodeBudget, is3D: is3D,
-                                            resolveChild: resolveChild, resolveMaterial: resolveMaterial)
+        let child = WPEParityParticleConfig(json: json, context: next, nodeBudget: &nodeBudget, trailBudget: &trailBudget,
+                                            is3D: is3D, resolveChild: resolveChild, resolveMaterial: resolveMaterial)
         if !child.rejectedFields.isEmpty {
             unsupportedChildren += child.rejectedFields.map { edgeIssue($0, "integer outside its native range") }
             return
@@ -752,7 +766,7 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             trigger: trigger, origin: origin, anglesRadians: angles, scale: scale, flags: flags,
             controlPointStartIndex: Int(UInt8(truncatingIfNeeded: WPEParityParticleEntry(entry).integer("controlpointstartindex", 0))),
             probability: JSON.number(entry["probability"]) ?? 1,
-            maxCount: min(max(0, WPEParityParticleEntry(entry).integer("maxcount", 10)), WPEParityParticleChildConfig.maxCountLimit),
+            maxCount: instanceLimit,
             config: child
         ))
     }
