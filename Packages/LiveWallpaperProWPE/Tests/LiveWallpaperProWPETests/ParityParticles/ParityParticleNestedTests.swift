@@ -110,4 +110,17 @@ final class ParityParticleNestedTests: XCTestCase {
             XCTAssertNil(WPEParityParticleScene.prototype(for: beyond, document: document, assets: assets))
         }
     }
+
+    func testSelfListingFanOutStopsAtTheSharedNodeBudget() throws {
+        executionTimeAllowance = 60
+        let children = Array(repeating: #"{"name":"particles/p.json"}"#, count: 6).joined(separator: ",")
+        let files = ["particles/p.json": Data(#"{"maxcount":1,"children":[\#(children)]}"#.utf8)]
+        let assets = WPEParityProgramAssets(sources: [.lookup(URL(fileURLWithPath: "/")) { files[$0] }])
+        let config = try XCTUnwrap(WPEParityParticleConfig(path: "particles/p.json", assets: assets, is3D: false))
+        func nodes(_ config: WPEParityParticleConfig) -> Int {
+            1 + config.children.map { nodes($0.config) }.reduce(0, +)
+        }
+        XCTAssertLessThanOrEqual(nodes(config), WPEParityProgramScene.particleNodeLimit)
+        XCTAssertFalse(config.omittedChildPaths.isEmpty)
+    }
 }

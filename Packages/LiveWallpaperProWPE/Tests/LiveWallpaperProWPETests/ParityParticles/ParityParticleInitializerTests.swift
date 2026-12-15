@@ -222,6 +222,15 @@ final class ParityParticleInitializerTests: XCTestCase {
         XCTAssertNotNil(try admittedConfig(ropeTrail(WPEParityProgramScene.maxParticleShare / 76)))
     }
 
+    func testRopeTrailWhoseWholeSystemExceedsTheParticleShareRejectsTheSystem() throws {
+        executionTimeAllowance = 60
+        func ropeTrail(segments: Int, maxCount: Int) -> String {
+            #"{"maxcount": \#(maxCount), "renderer": [{"name": "ropetrail", "segments": \#(segments)}]}"#
+        }
+        XCTAssertNil(try admittedConfig(ropeTrail(segments: 300, maxCount: 1_000_000)))
+        XCTAssertNotNil(try admittedConfig(ropeTrail(segments: 100, maxCount: 1000)))
+    }
+
     func testNonFiniteStartTimeRejectsTheSystem() throws {
         XCTAssertNil(try admittedConfig(#"{"maxcount": 1, "starttime": 1e100}"#))
     }

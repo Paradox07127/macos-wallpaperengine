@@ -1,6 +1,7 @@
 extension WPEParityProgramScene {
     /// Root depth is 0; a depth-10 system exists but cannot instantiate further children (22ebe0/22f890).
     static let particleChildDepthLimit = 10
+    static let particleNodeLimit = 1024
     /// Ceiling in bytes of a frame's particle vertex arena; one larger batch can never be uploaded.
     public static let maxParticleShare = 256 << 20
 
