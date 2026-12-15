@@ -86,6 +86,7 @@ struct LibrarySelection: Equatable {
 struct LibraryDeletionPlan: Equatable {
     private(set) var removals: [LibraryItem] = []
     private(set) var deletions: [LibraryItem] = []
+    private(set) var workshopRemovals: [LibraryItem] = []
     private(set) var freedBytes: Int64?
 
     init(_ items: [LibraryItem], deletesFiles: (LibraryItem) -> Bool) {
@@ -97,12 +98,16 @@ struct LibraryDeletionPlan: Equatable {
                 continue
             #if !LITE_BUILD
             case .workshop:
-                deletions.append(item)
+                if deletesFiles(item) {
+                    deletions.append(item)
+                } else {
+                    workshopRemovals.append(item)
+                }
             #endif
             }
         }
         #if !LITE_BUILD
-        let sizes = deletions.filter(deletesFiles).map { item -> Int64? in
+        let sizes = deletions.map { item -> Int64? in
             guard case let .workshop(entry) = item.source else { return nil }
             return entry.sizeBytes.flatMap { $0 >= 0 ? $0 : nil }
         }
@@ -112,6 +117,6 @@ struct LibraryDeletionPlan: Equatable {
     }
 
     var isEmpty: Bool {
-        removals.isEmpty && deletions.isEmpty
+        removals.isEmpty && deletions.isEmpty && workshopRemovals.isEmpty
     }
 }

@@ -324,7 +324,7 @@ struct HomePage: View {
 
         func body(content: Content) -> some View {
             let plan = page.pendingBatchDeletion
-            let count = (plan?.removals.count ?? 0) + (plan?.deletions.count ?? 0)
+            let count = (plan?.removals.count ?? 0) + (plan?.deletions.count ?? 0) + (plan?.workshopRemovals.count ?? 0)
             #if LITE_BUILD
             let freed: String? = nil
             #else
@@ -367,15 +367,16 @@ struct HomePage: View {
                     }
                     Button("Cancel", role: .cancel) {}
                 } message: { plan in
-                    let removal = Text(
-                        "Remove \(plan.removals.count) wallpapers from the Wallpaper Library. Original files are kept, and this can be undone."
-                    )
+                    let removalCount = plan.removals.count + plan.workshopRemovals.count
+                    let removal = plan.workshopRemovals.isEmpty
+                        ? Text("Remove \(removalCount) wallpapers from the Wallpaper Library. Original files are kept, and this can be undone.")
+                        : Text("Remove \(removalCount) wallpapers from the Wallpaper Library. Original files are kept.")
                     let deletion = freed.map {
                         Text("Delete \(plan.deletions.count) Workshop projects from this Mac to free up about \($0). This cannot be undone.")
                     } ?? Text("Delete \(plan.deletions.count) Workshop projects from this Mac. This cannot be undone.")
                     if plan.deletions.isEmpty {
                         removal
-                    } else if plan.removals.isEmpty {
+                    } else if removalCount == 0 {
                         deletion
                     } else {
                         removal + Text(verbatim: "\n") + deletion
@@ -1323,7 +1324,7 @@ struct HomePage: View {
 
     private func performBatchDeletion(_ plan: LibraryDeletionPlan) {
         modalActions?.removeFromSaved(plan.removals)
-        for item in plan.deletions {
+        for item in plan.deletions + plan.workshopRemovals {
             modalActions?.actions(for: item).deleteInstalled?()
         }
     }

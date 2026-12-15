@@ -91314,6 +91314,131 @@
         }
       }
     },
+    "Remove %lld wallpapers from the Wallpaper Library. Original files are kept." : {
+      "comment" : "Batch delete confirmation: the part about entries leaving the Wallpaper Library when some of them are Workshop projects whose files stay on disk, so the removal cannot be undone.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Hintergrundbild wird aus der Hintergrundmediathek entfernt. Die Originaldateien bleiben erhalten."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Hintergrundbilder werden aus der Hintergrundmediathek entfernt. Die Originaldateien bleiben erhalten."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld wallpaper from the Wallpaper Library. Original files are kept."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld wallpapers from the Wallpaper Library. Original files are kept."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se quitará %lld fondo de pantalla de la biblioteca de fondos. Se conservan los archivos originales."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se quitarán %lld fondos de pantalla de la biblioteca de fondos. Se conservan los archivos originales."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fonds d’écran seront supprimés de la bibliothèque de fonds d’écran. Les fichiers d’origine sont conservés."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fond d’écran sera supprimé de la bibliothèque de fonds d’écran. Les fichiers d’origine sont conservés."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fonds d’écran seront supprimés de la bibliothèque de fonds d’écran. Les fichiers d’origine sont conservés."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "壁紙ライブラリから %lld 件の壁紙を削除します。元のファイルは保持されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배경화면 라이브러리에서 배경화면 %lld개를 제거합니다. 원본 파일은 유지됩니다."
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld papel de parede será removido da biblioteca de papéis de parede. Os arquivos originais são mantidos."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld papéis de parede serão removidos da biblioteca de papéis de parede. Os arquivos originais são mantidos."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从壁纸库移除 %lld 张壁纸，保留原文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從桌布庫移除 %lld 張桌布，保留原始檔案。"
+          }
+        }
+      }
+    },
     "Remove %lld wallpapers from the Wallpaper Library?" : {
       "comment" : "Title of the confirmation for removing the selected local and web entries from the Wallpaper Library.",
       "localizations" : {

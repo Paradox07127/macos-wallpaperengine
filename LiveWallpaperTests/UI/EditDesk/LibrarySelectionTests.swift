@@ -123,7 +123,7 @@ struct LibrarySelectionTests {
         #expect(selection == LibrarySelection())
     }
 
-    @Test("Deleting sorts saved entries into removals and Workshop projects into deletions, skips aerials, and sums the space freed")
+    @Test("Deleting sorts saved entries into removals and Workshop projects into deletions only when their files go, skips aerials, and sums the space freed")
     func deletionPlanSorts() {
         let saved = item(WallpaperBookmark(label: "Saved", content: Self.page("1")))
         #if !LITE_BUILD
@@ -132,7 +132,8 @@ struct LibrarySelectionTests {
         let local = workshop("local", size: nil)
         let plan = LibraryDeletionPlan([saved, aerial(), large, small, local]) { $0.id != local.id }
         #expect(plan.removals == [saved])
-        #expect(plan.deletions == [large, small, local])
+        #expect(plan.deletions == [large, small], "a project that keeps its files was counted as deleted from this Mac")
+        #expect(plan.workshopRemovals == [local], "a project that keeps its files was not removed from the library")
         #expect(plan.freedBytes == 3500, "a project that keeps its files counted toward the space freed")
         #expect(LibraryDeletionPlan([large, workshop("3", size: nil)]) { _ in true }.freedBytes == nil)
         #endif
