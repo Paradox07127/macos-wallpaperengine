@@ -800,20 +800,22 @@ struct HomePage: View {
         ModalActions(
             library: library, screenManager: screenManager, thumbnails: thumbnails, undo: undo,
             exportService: exportService, confirm: { pendingDestructive = $0 },
-            apply: applyFromModal, applyToAll: applyAllFromModal
+            reportFailure: { [toasts] in toasts.post($0, style: .failure) }, apply: applyFromModal, applyToAll: applyAllFromModal
         )
         #else
         if let doctor {
             return ModalActions(
                 library: library, screenManager: screenManager, thumbnails: thumbnails, doctor: doctor,
                 installedLibrary: installedLibrary, undo: undo, exportService: exportService,
-                confirm: { pendingDestructive = $0 }, apply: applyFromModal, applyToAll: applyAllFromModal
+                confirm: { pendingDestructive = $0 }, reportFailure: { [toasts] in toasts.post($0, style: .failure) },
+                apply: applyFromModal, applyToAll: applyAllFromModal
             )
         }
         return ModalActions(
             inputs: .live(library: library, screenManager: screenManager), bookmarks: .shared,
             thumbnails: thumbnails, undo: undo, exportService: exportService,
-            confirm: { pendingDestructive = $0 }, apply: applyFromModal, applyToAll: applyAllFromModal
+            confirm: { pendingDestructive = $0 }, reportFailure: { [toasts] in toasts.post($0, style: .failure) },
+            apply: applyFromModal, applyToAll: applyAllFromModal
         )
         #endif
     }

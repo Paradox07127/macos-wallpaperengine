@@ -61,11 +61,13 @@ final class ModalActions {
     private let exportService: WallpaperExportService?
     /// Shows the presenter's confirmation; the action runs only from its confirm button.
     private var confirm: @MainActor (PendingDestructive) -> Void
+    private let reportFailure: @MainActor (String) -> Void
 
     init(
         inputs: Inputs, bookmarks: BookmarkStore, thumbnails: ShelfThumbnailCache, undo: EditDeskUndoStack? = nil,
         libraryBookmarks: LibraryBookmarkStore = .shared, exportService: WallpaperExportService? = nil,
         confirm: @escaping @MainActor (PendingDestructive) -> Void = { $0.perform() },
+        reportFailure: @escaping @MainActor (String) -> Void = { _ in },
         apply: @escaping @MainActor (ApplyIntent, CGDirectDisplayID) -> Void,
         applyToAll: @escaping @MainActor (ApplyIntent, [CGDirectDisplayID]) -> Void
     ) {
@@ -76,6 +78,7 @@ final class ModalActions {
         self.libraryBookmarks = libraryBookmarks
         self.exportService = exportService
         self.confirm = confirm
+        self.reportFailure = reportFailure
         self.apply = apply
         self.applyToAll = applyToAll
     }
@@ -85,12 +88,14 @@ final class ModalActions {
         library: SavedLibraryModel, screenManager: ScreenManager, thumbnails: ShelfThumbnailCache,
         undo: EditDeskUndoStack?, exportService: WallpaperExportService?,
         confirm: @escaping @MainActor (PendingDestructive) -> Void,
+        reportFailure: @escaping @MainActor (String) -> Void,
         apply: @escaping @MainActor (ApplyIntent, CGDirectDisplayID) -> Void,
         applyToAll: @escaping @MainActor (ApplyIntent, [CGDirectDisplayID]) -> Void
     ) {
         self.init(
             inputs: .live(library: library, screenManager: screenManager), bookmarks: .shared, thumbnails: thumbnails,
-            undo: undo, exportService: exportService, confirm: confirm, apply: apply, applyToAll: applyToAll
+            undo: undo, exportService: exportService, confirm: confirm, reportFailure: reportFailure,
+            apply: apply, applyToAll: applyToAll
         )
     }
     #else
@@ -99,6 +104,7 @@ final class ModalActions {
         doctor: SteamCMDDoctorService, installedLibrary: InstalledLibraryModel, undo: EditDeskUndoStack?,
         exportService: WallpaperExportService?,
         confirm: @escaping @MainActor (PendingDestructive) -> Void,
+        reportFailure: @escaping @MainActor (String) -> Void,
         apply: @escaping @MainActor (ApplyIntent, CGDirectDisplayID) -> Void,
         applyToAll: @escaping @MainActor (ApplyIntent, [CGDirectDisplayID]) -> Void
     ) {
@@ -148,7 +154,7 @@ final class ModalActions {
         }
         self.init(
             inputs: inputs, bookmarks: store, thumbnails: thumbnails, undo: undo, libraryBookmarks: libraryBookmarks,
-            exportService: exportService, confirm: confirm, apply: apply, applyToAll: applyToAll
+            exportService: exportService, confirm: confirm, reportFailure: reportFailure, apply: apply, applyToAll: applyToAll
         )
     }
     #endif
@@ -372,9 +378,13 @@ final class ModalActions {
                     let itemID = bookmark.id.uuidString
                     confirm(PendingDestructive(
                         .removeSystemWallpaper(title: item.title, isInUse: exportService.isItemInUse(itemID))
-                    ) { try? exportService.remove(itemID: itemID) })
+                    ) {
+                        do { try exportService.remove(itemID: itemID) } catch { self.reportFailure(error.localizedDescription) }
+                    })
                 } else {
-                    Task { try? await exportService.publish(bookmark: bookmark) }
+                    Task {
+                        do { try await exportService.publish(bookmark: bookmark) } catch { self.reportFailure(error.localizedDescription) }
+                    }
                 }
             }
         }

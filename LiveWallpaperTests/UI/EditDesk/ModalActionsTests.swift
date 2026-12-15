@@ -95,6 +95,40 @@ struct ModalActionsTests {
         #expect(!service.isPublished(bookmarkID: published.id), "confirming left the video in System Wallpaper")
     }
 
+    @Test("A failed System Wallpaper removal reaches the failure report")
+    func failedSystemWallpaperRemovalIsReported() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ModalActionsTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let published = video()
+        let manifest = SystemWallpaperManifest(version: SystemWallpaperManifest.currentVersion, items: [
+            .init(id: published.id.uuidString, title: "Video", fileName: "video.mov", thumbnailFileName: nil, addedAt: .distantPast),
+        ])
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try SystemWallpaperCoding.encoder.encode(manifest).write(to: root.appendingPathComponent("manifest.json"))
+        var dependencies = WallpaperExportService.Dependencies(
+            sharedRoot: root, resolver: .live, now: Date.init, makeThumbnailJPEG: { _ in nil }
+        )
+        dependencies.writeManifestData = { _, _ in throw CocoaError(.fileWriteNoPermission) }
+        let service = WallpaperExportService(dependencies: dependencies)
+        var reported: [String] = []
+        let fixture = Fixture()
+        let modal = ModalActions(
+            inputs: fixture.inputs(), bookmarks: fixture.bookmarks, thumbnails: ShelfThumbnailCache(),
+            exportService: service, confirm: { $0.perform() }, reportFailure: { reported.append($0) },
+            apply: { _, _ in }, applyToAll: { _, _ in }
+        )
+        let remove = String(localized: "Remove from System Wallpaper", bundle: .appLanguage)
+        let row = try #require(
+            modal.menuItems(for: item(published), requestRename: {}, requestDelete: {}).flatMap(\.self)
+                .first { $0.title == remove }
+        )
+
+        row.action()
+        #expect(service.isPublished(bookmarkID: published.id))
+        #expect(reported.count == 1, "a failed removal told the user nothing")
+    }
+
     @Test func bookmarkActionsUseCurrentIdentityAndDisappearWithTheItem() throws {
         let fixture = Fixture()
         let saved = try #require(fixture.bookmarks.add(label: "Saved", content: .video(bookmarkData: Data([1]))))
