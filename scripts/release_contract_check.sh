@@ -37,6 +37,7 @@ if grep -E 'codesign .*(LiveWallpaper/LiveWallpaper\.entitlements|LiveWallpaper/
 fi
 
 grep -q 'scripts/check_entitlements.sh --sku "$SKU" --app' scripts/release-app.sh
+grep -q 'scripts/check_release_probes.sh "$APP_PATH"' scripts/release-app.sh
 
 project_file="LiveWallpaper.xcodeproj/project.xcproj"
 # Each app target must sign its Debug and Release with its own plist, whether the

@@ -361,6 +361,9 @@ echo "== [$SKU] Entitlement baseline (shipped app) =="
 # Validate the archive's effective entitlements, not only the source plist.
 scripts/check_entitlements.sh --sku "$SKU" --app "$APP_PATH"
 
+echo "== [$SKU] No DEBUG-only tooling =="
+scripts/check_release_probes.sh "$APP_PATH"
+
 echo "== [$SKU] Bundle identity check =="
 ACTUAL_BUNDLE_ID="$(plutil -extract CFBundleIdentifier raw "$APP_PATH/Contents/Info.plist")"
 ACTUAL_VERSION="$(plutil -extract CFBundleShortVersionString raw "$APP_PATH/Contents/Info.plist")"
