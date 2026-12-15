@@ -5,7 +5,7 @@ import Foundation
 /// Font files and faces for parity text, cached so the bytes outlive their faces and each face loads once.
 /// Holds FreeType objects: not thread-safe, one owner at a time.
 public final class WPEParityFontLibrary {
-    private let loader: WPEParityFontLoader
+    let loader: WPEParityFontLoader
     struct ChainKey: Hashable {
         let fontPath: String
         let pointSizeBits: UInt32
@@ -48,6 +48,7 @@ public final class WPEParityFontLibrary {
 
     func removeChains(keeping used: Set<ChainKey>) {
         chains = chains.filter { used.contains($0.key) }
+        loader.removeFaces(keeping: Set(chains.values.flatMap(\.faces).map(ObjectIdentifier.init)))
     }
 }
 
@@ -150,8 +151,12 @@ final class WPEParityFontLoader {
     private let assets: WPEParityProgramAssets
     /// Scene and assets font bytes; system fonts are read by FreeType from their files.
     private var files: [String: WPEParityFontBytes] = [:]
-    private var faces: [String: WPEParityFontFace] = [:]
+    private(set) var faces: [String: WPEParityFontFace] = [:]
     private let systemFontForTesting: ((String, Float) -> CTFont?)?
+
+    func removeFaces(keeping used: Set<ObjectIdentifier>) {
+        faces = faces.filter { used.contains(ObjectIdentifier($0.value)) }
+    }
 
     init(assets: WPEParityProgramAssets, systemFontForTesting: ((String, Float) -> CTFont?)? = nil) {
         self.assets = assets

@@ -59,6 +59,7 @@ final class ParityTextPlannerTests: XCTestCase {
         }
         XCTAssertLessThanOrEqual(planner.atlases.count, 2)
         XCTAssertLessThanOrEqual(planner.fonts.chains.count, 2)
+        XCTAssertLessThanOrEqual(planner.fonts.loader.faces.count, planner.fonts.chains.values.map(\.faces.count).reduce(0, +))
     }
 
     func testPointSizeCycleDropsUnheldAtlasesAndKeepsSharedReader() throws {
