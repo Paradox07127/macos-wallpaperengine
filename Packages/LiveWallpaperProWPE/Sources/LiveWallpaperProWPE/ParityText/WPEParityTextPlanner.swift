@@ -1,9 +1,10 @@
 /// Lays out text and packs glyphs through one atlas/ref owner: bitmap keys include point size, prepared distance
 /// keys share the font (1401b0410.c:274-349). FreeType faces retain actual sizes and one serial owner.
 public final class WPEParityTextPlanner {
-    private let fonts: WPEParityFontLibrary
+    let fonts: WPEParityFontLibrary
     fileprivate struct HeldGlyphs {
         let atlas: String
+        let chain: WPEParityFontLibrary.ChainKey?
         let mono: [UInt32]
         let color: [UInt32]
         let monoReset: UInt64
@@ -56,7 +57,7 @@ public final class WPEParityTextPlanner {
 
     /// Takes over `layout`, planned for `objectID` against `atlases`, whose glyph references it already holds.
     public func adopt(objectID: String, layout: WPEParityTextLayout, atlasKey: String) {
-        Self.hold(objectID: objectID, mesh: layout.mesh, atlasKey: atlasKey, state: &state)
+        Self.hold(objectID: objectID, mesh: layout.mesh, atlasKey: atlasKey, chain: nil, state: &state)
     }
 
     /// The layout of `object` with every quad's UVs taken from its atlas instance, and that instance's key. Glyphs
@@ -65,6 +66,7 @@ public final class WPEParityTextPlanner {
         var next = state
         let result = try pack(object, layout: layout(object, effectCount: effectCount), glyphMode: .bitmap, state: &next)
         state = next
+        fonts.removeChains(keeping: Set(state.held.values.compactMap(\.chain)))
         return result
     }
 
@@ -119,6 +121,7 @@ public final class WPEParityTextPlanner {
     @discardableResult
     public func accept(_ prepared: PreparedPlan) -> (layout: WPEParityTextLayout, atlasKey: String) {
         state = prepared.state
+        fonts.removeChains(keeping: Set(state.held.values.compactMap(\.chain)))
         return (prepared.layout, prepared.atlasKey)
     }
 
@@ -130,7 +133,13 @@ public final class WPEParityTextPlanner {
         let key = WPEParityGlyphAtlasInstance.key(fontPath: object.font, pointSize: pointSize, glyphMode: glyphMode)
         // Release against the stored instance before copying it. Releasing the dictionary after the copy would
         // be lost when the same-key instance is written back. Empty text must release its previous mesh too.
-        Self.release(objectID: object.id, state: &state)
+        let released = Self.release(objectID: object.id, state: &state)
+        defer {
+            if let released, state.atlases[released]?.glyphMode == .bitmap,
+               !state.held.values.contains(where: { $0.atlas == released }) {
+                state.atlases[released] = nil
+            }
+        }
         guard var mesh = layout.mesh else { return (layout, key) }
         let chain = fonts.chain(fontPath: object.font, pointSize: pointSize)
         if glyphMode == .distanceField {
@@ -147,7 +156,9 @@ public final class WPEParityTextPlanner {
         mesh.mono.atlasResetGeneration = instance.mono.resetGeneration
         mesh.color.atlasResetGeneration = instance.colorGroups[color.colorScale ?? 1]?.resetGeneration
         state.atlases[key] = instance
-        Self.hold(objectID: object.id, mesh: mesh, atlasKey: key, state: &state)
+        Self.hold(objectID: object.id, mesh: mesh, atlasKey: key,
+                  chain: WPEParityFontLibrary.ChainKey(fontPath: object.font, pointSizeBits: chain.pointSize.bitPattern),
+                  state: &state)
 
         Self.fillUVs(&mesh.mono, from: instance.mono)
         Self.fillUVs(&mesh.color, from: instance.colorGroups[color.colorScale ?? 1])
@@ -155,8 +166,9 @@ public final class WPEParityTextPlanner {
         return (layout, key)
     }
 
-    private static func hold(objectID: String, mesh: WPEParityTextMesh?, atlasKey: String, state: inout State) {
-        state.held[objectID] = HeldGlyphs(atlas: atlasKey, mono: mesh?.mono.glyphKeys ?? [],
+    private static func hold(objectID: String, mesh: WPEParityTextMesh?, atlasKey: String,
+                             chain: WPEParityFontLibrary.ChainKey?, state: inout State) {
+        state.held[objectID] = HeldGlyphs(atlas: atlasKey, chain: chain, mono: mesh?.mono.glyphKeys ?? [],
                                           color: mesh?.color.glyphKeys ?? [],
                                           monoReset: mesh?.mono.atlasResetGeneration
                                               ?? state.atlases[atlasKey]?.mono.resetGeneration ?? 0,
@@ -165,14 +177,15 @@ public final class WPEParityTextPlanner {
                                           colorScale: mesh?.colorAtlasScale ?? 1)
     }
 
-    private static func release(objectID: String, state: inout State) {
-        guard let previous = state.held.removeValue(forKey: objectID) else { return }
+    private static func release(objectID: String, state: inout State) -> String? {
+        guard let previous = state.held.removeValue(forKey: objectID) else { return nil }
         if state.atlases[previous.atlas]?.mono.resetGeneration == previous.monoReset {
             state.atlases[previous.atlas]?.mono.release(previous.mono)
         }
         if state.atlases[previous.atlas]?.colorGroups[previous.colorScale]?.resetGeneration == previous.colorReset {
             state.atlases[previous.atlas]?.colorGroups[previous.colorScale]?.release(previous.color)
         }
+        return previous.atlas
     }
 
     /// Re-reads UVs from active state, or from one prepared value snapshot for a staged shared-reader update.

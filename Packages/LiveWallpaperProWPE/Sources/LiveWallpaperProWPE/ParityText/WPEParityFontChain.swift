@@ -6,12 +6,12 @@ import Foundation
 /// Holds FreeType objects: not thread-safe, one owner at a time.
 public final class WPEParityFontLibrary {
     private let loader: WPEParityFontLoader
-    private struct ChainKey: Hashable {
+    struct ChainKey: Hashable {
         let fontPath: String
         let pointSizeBits: UInt32
     }
 
-    private var chains: [ChainKey: WPEParityFontChain] = [:]
+    private(set) var chains: [ChainKey: WPEParityFontChain] = [:]
 
     public init(assets: WPEParityProgramAssets) {
         loader = WPEParityFontLoader(assets: assets)
@@ -44,6 +44,10 @@ public final class WPEParityFontLibrary {
         let chain = WPEParityFontChain(loader: loader, fontPath: fontPath, pointSize: clamped)
         chains[key] = chain
         return chain
+    }
+
+    func removeChains(keeping used: Set<ChainKey>) {
+        chains = chains.filter { used.contains($0.key) }
     }
 }
 

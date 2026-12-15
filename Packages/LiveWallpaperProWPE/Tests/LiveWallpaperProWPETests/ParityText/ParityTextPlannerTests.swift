@@ -50,27 +50,31 @@ final class ParityTextPlannerTests: XCTestCase {
         XCTAssertEqual(planner.atlases[first.atlasKey]?.mono.isDirty, false)
     }
 
-    /// CPU glyph caches deliberately survive a font-size switch. GPU eviction must not discard this cache
-    /// or change another reader's UVs; these logical pixel bytes are not a process-memory measurement.
-    func testPointSizeCycleKeepsColdCPUAtlasCacheAndSharedReader() throws {
+    func testAnimatedPointSizeKeepsOnlyTheCurrentAtlasAndFontChain() throws {
+        let planner = try Self.makePlanner()
+        var object = Self.textObject()
+        for step in 0 ..< 500 {
+            object.pointSize = 20 + Float(step) * 0.1
+            try planner.accept(planner.prepare(object, effectCount: 0))
+        }
+        XCTAssertLessThanOrEqual(planner.atlases.count, 2)
+        XCTAssertLessThanOrEqual(planner.fonts.chains.count, 2)
+    }
+
+    func testPointSizeCycleDropsUnheldAtlasesAndKeepsSharedReader() throws {
         let planner = try Self.makePlanner()
         let original = Self.textObject(text: "H")
         let first = try planner.plan(original, effectCount: 0)
         let shared = try planner.plan(Self.textObject("U", text: "H"), effectCount: 0)
         let glyph = try XCTUnwrap(first.layout.mesh?.mono.glyphKeys.first)
         let initialPixels = try XCTUnwrap(planner.atlases[first.atlasKey]).mono.pixels
-        var keys: Set<String> = [first.atlasKey]
         for size: Float in [40, 48, 56, 64, 72, 80, 88, 96] {
             var changed = original
             changed.pointSize = size
             let planned = try planner.plan(changed, effectCount: 0)
-            keys.insert(planned.atlasKey)
-            XCTAssertEqual(Set(planner.atlases.keys), keys)
+            XCTAssertEqual(Set(planner.atlases.keys), [first.atlasKey, planned.atlasKey])
             XCTAssertEqual(planner.atlases[first.atlasKey]?.mono.entry(forKey: glyph)?.references, 1)
             XCTAssertEqual(planner.atlases[first.atlasKey]?.mono.pixels, initialPixels)
-            for key in keys.subtracting([first.atlasKey, planned.atlasKey]) {
-                XCTAssertEqual(planner.atlases[key]?.mono.entry(forKey: glyph)?.references, 0)
-            }
         }
         let restored = try planner.plan(original, effectCount: 0)
         XCTAssertEqual(restored.layout, first.layout)
@@ -87,6 +91,7 @@ final class ParityTextPlannerTests: XCTestCase {
 
     func testReplanningSameAtlasReleasesOldGlyphsIncludingEmptyText() throws {
         let planner = try Self.makePlanner()
+        _ = try planner.plan(Self.textObject("U", text: "x"), effectCount: 0)
         var known: Set<UInt32> = []
         for text in ["HH", "ii", "H", ""] {
             let planned = try planner.plan(Self.textObject(text: text), effectCount: 0)
@@ -134,6 +139,7 @@ final class ParityTextPlannerTests: XCTestCase {
         planner.atlases[planned.atlasKey] = instance
         // Taking over a scene must preserve the stale mesh's ownership epoch, as well as its old UVs.
         planner.adopt(objectID: "T", layout: planned.layout, atlasKey: planned.atlasKey)
+        _ = try planner.plan(Self.textObject("U", text: "x"), effectCount: 0)
 
         _ = try planner.plan(Self.textObject(text: ""), effectCount: 0)
 
