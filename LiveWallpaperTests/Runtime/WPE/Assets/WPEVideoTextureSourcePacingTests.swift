@@ -257,7 +257,7 @@ struct WPEVideoTextureSourcePacingTests {
         _ = source.driveStagedFrameWorkForTesting()
         try #require(source.scriptPlaybackSnapshot?.hasPresentedFrame == true)
         source.scriptPause()
-        let before = try #require(source.scriptPlaybackSnapshot)
+        try #require(source.scriptPlaybackSnapshot != nil)
         source.scriptStop()
         let immediate = try #require(source.scriptPlaybackSnapshot)
         #expect(immediate.acknowledgedPausedSeekTime == nil)
@@ -265,18 +265,6 @@ struct WPEVideoTextureSourcePacingTests {
         try await pump(source, for: .milliseconds(200))
         let settled = try #require(source.scriptPlaybackSnapshot)
         #expect(abs(settled.currentTime) < 0.05)
-        if let output = TestScratch.externalFixtureURL(pathKey: "WPE_PAUSED_SEEK_OUTPUT") {
-            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-            let record: [String: Any] = [
-                "beforeSourceTime": before.currentTime,
-                "immediateSourceTime": immediate.currentTime,
-                "immediateDecoderTime": immediate.decoderCurrentTime ?? -1,
-                "settledSourceTime": settled.currentTime,
-                "observationScope": "native player source timing after scriptStop",
-            ]
-            try JSONSerialization.data(withJSONObject: record, options: [.prettyPrinted, .sortedKeys])
-                .write(to: output.appendingPathComponent("mac-stop-without-seek.json"), options: .atomic)
-        }
     }
     #endif
 

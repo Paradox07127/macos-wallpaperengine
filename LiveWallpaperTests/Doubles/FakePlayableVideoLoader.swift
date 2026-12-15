@@ -7,7 +7,6 @@ enum FakePlayableVideoLoaderError: Error, Equatable, Sendable {
 }
 
 actor FakePlayableVideoLoader: PlayableVideoLoading {
-    private(set) var validatedURLs: [URL] = []
     private(set) var completedValidationCount = 0
     private let validationError: FakePlayableVideoLoaderError?
     private let suspendsValidation: Bool
@@ -21,8 +20,7 @@ actor FakePlayableVideoLoader: PlayableVideoLoading {
         self.suspendsValidation = suspendsValidation
     }
 
-    func validatePlayableVideo(at url: URL) async throws {
-        validatedURLs.append(url)
+    func validatePlayableVideo(at _: URL) async throws {
         if suspendsValidation {
             await withCheckedContinuation { continuation in
                 validationContinuations.append(continuation)

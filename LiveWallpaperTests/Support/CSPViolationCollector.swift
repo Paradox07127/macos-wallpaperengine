@@ -3,7 +3,6 @@ import WebKit
 
 @MainActor
 final class CSPViolationCollector: NSObject, WKScriptMessageHandler {
-
     struct Observation: Sendable {
         enum Kind: String, Sendable {
             case cspViolation
@@ -24,7 +23,7 @@ final class CSPViolationCollector: NSObject, WKScriptMessageHandler {
 
     private(set) var observations: [Observation] = []
 
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+    func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let dict = message.body as? [String: Any],
               let kindRaw = dict["kind"] as? String,
               let kind = Observation.Kind(rawValue: kindRaw) else {

@@ -436,20 +436,6 @@ final class WPEParityHDRBloomProductTests: XCTestCase {
             XCTFail("\(label): invalid readback length")
             return false
         }
-        // Diagnostic observations stay outside the independent expected-value path.
-        // Root may retain these tightly packed, little-endian RGBA16F rows for offline analysis.
-        if let directory = ProcessInfo.processInfo.environment["WPE_HDR_BLOOM_DIAGNOSTICS_DIR"], !directory.isEmpty {
-            let root = URL(fileURLWithPath: directory, isDirectory: true)
-            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            let file = root.appendingPathComponent("\(diagnosticCase)-\(label.replacingOccurrences(of: " ", with: "-"))")
-            try Data(bytes).write(to: file.appendingPathExtension("rgba16f"), options: .atomic)
-            let metadata: [String: Any] = ["case": diagnosticCase, "label": label,
-                                           "width": texture.width, "height": texture.height,
-                                           "rowBytes": texture.width * 8, "format": "rgba16Float",
-                                           "byteOrder": "little", "sampleCount": texture.sampleCount]
-            try JSONSerialization.data(withJSONObject: metadata, options: [.sortedKeys])
-                .write(to: file.appendingPathExtension("json"), options: .atomic)
-        }
         var worst = 0.0, worstPixel = 0, worstChannel = 0, opaque = true
         for (pixel, rgb) in expected.pixels.enumerated() {
             for channel in 0 ..< 4 {

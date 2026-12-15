@@ -31,10 +31,6 @@ final class WPEParityGeometryEmulationTests: XCTestCase {
         let renderer = try await makeRenderer()
         let pixels = try renderer.render(vertexCount: Self.particles.count)
 
-        let url = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "wpe-parity-gs-sprites.png")
-        try writePNG(pixels, to: url)
-        print("geometry emulation: wrote \(url.path)")
-
         var counted = 0
         for particle in Self.particles {
             let clip = particle.position * 0.5
@@ -214,18 +210,6 @@ final class WPEParityGeometryEmulationTests: XCTestCase {
         box.1.reduce(0) { count, y in
             count + box.0.count { x in pixel(pixels, x, y)[3] != 0 }
         }
-    }
-
-    private func writePNG(_ pixels: [UInt8], to url: URL) throws {
-        let provider = try XCTUnwrap(CGDataProvider(data: Data(pixels) as CFData))
-        let image = try XCTUnwrap(CGImage(
-            width: Self.side, height: Self.side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: Self.side * 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
-            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
-        ))
-        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
-        CGImageDestinationAddImage(destination, image, nil)
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
     }
 }
 #endif

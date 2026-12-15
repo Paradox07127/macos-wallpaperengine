@@ -215,11 +215,6 @@ else
   while IFS= read -r suite; do
     [[ -n "$suite" ]] && required_suites+=("--require-suite" "$suite")
   done <<< "$suite_manifest"
-  # The camera evidence capture uses a local Workshop corpus and oracle config.
-  # Run it explicitly in suites mode when collecting a new reference.
-  selectors+=(
-    "-skip-testing:LiveWallpaperTests/WPECameraEvidenceCaptureTests/emitCameraEvidenceManifest()"
-  )
 fi
 
 command=(

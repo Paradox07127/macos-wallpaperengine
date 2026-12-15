@@ -35,10 +35,7 @@ struct AgentActivityRenderingTests {
             sessions.append(session)
         }
         let snapshot = MonitorSnapshot(timestamp: now, agents: sessions)
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("AgentActivityVisualQA", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for (size, factor, suffix) in [(MonitorWidgetSize.medium, 1.0, "m"), (.large, 1.0, "l"),
-                                       (.large, 0.85, "l-small"), (.large, 1.5, "l-scaled")] {
+        for (size, factor) in [(MonitorWidgetSize.medium, 1.0), (.large, 1.0), (.large, 0.85), (.large, 1.5)] {
             let geometry = MonitorBoardGeometry(boardSize: CGSize(width: 1440, height: 900), referenceWidth: 1440 / factor)
             let tile = geometry.renderRect(forRawRect: CGRect(origin: .zero, size: geometry.pixelSize(for: .fleet, size: size))).size
             let context = MonitorWidgetContext(snapshot: snapshot, history: MonitorHistorySnapshot(),
@@ -52,7 +49,6 @@ struct AgentActivityRenderingTests {
             let image = try #require(renderer.cgImage)
             #expect(abs(Double(image.width) - (tile.width + 32) * 2) <= 1)
             #expect(abs(Double(image.height) - (tile.height + 32) * 2) <= 1)
-            try write(image, to: folder.appendingPathComponent("widget-\(suffix).png"))
         }
         let host = NSHostingView(rootView: AgentActivityPanel(snapshot: snapshot, observesLiveSources: false).environment(\.locale, Locale(identifier: "zh-Hans")))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 620),
@@ -64,14 +60,5 @@ struct AgentActivityRenderingTests {
         host.layoutSubtreeIfNeeded()
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
-        let data = try #require(bitmap.representation(using: .png, properties: [:]))
-        try data.write(to: folder.appendingPathComponent("activity-panel.png"))
-        print("Agent activity visual QA: \(folder.path)")
-    }
-
-    private func write(_ image: CGImage, to url: URL) throws {
-        let bitmap = NSBitmapImageRep(cgImage: image)
-        let data = try #require(bitmap.representation(using: .png, properties: [:]))
-        try data.write(to: url)
     }
 }

@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import Foundation
-import ImageIO
 @testable import LiveWallpaper
 import LiveWallpaperProWPE
 import Metal
@@ -71,13 +70,6 @@ final class WPEParityPuppetSceneTests: XCTestCase {
         print("scene \(Self.sceneID): \(changed) of \(bounds.0.count * bounds.1.count) pixels in the puppet bounds "
             + "and \(wholeFrame) of \(Self.width * Self.height) in the frame changed over 1 s of scene time")
         XCTAssertGreaterThan(changed, 0, "the puppet layers did not move")
-
-        let directory = URL(fileURLWithPath: NSTemporaryDirectory())
-        for (pixels, suffix) in [(first, "f0"), (later, "f1s")] {
-            let url = directory.appending(path: "wpe-parity-puppet-\(Self.sceneID)-\(suffix).png")
-            try writePNG(pixels, to: url)
-            print("scene \(Self.sceneID): wrote \(url.path)")
-        }
     }
 
     /// Workshop 3808922316: its bit4 puppets have clip groups, so they draw segments, masks and clipped parts.
@@ -329,18 +321,6 @@ final class WPEParityPuppetSceneTests: XCTestCase {
         commandBuffer.waitUntilCompleted()
         XCTAssertNil(commandBuffer.error)
         return Array(UnsafeRawBufferPointer(start: buffer.contents(), count: length))
-    }
-
-    private func writePNG(_ pixels: [UInt8], to url: URL) throws {
-        let provider = try XCTUnwrap(CGDataProvider(data: Data(pixels) as CFData))
-        let image = try XCTUnwrap(CGImage(
-            width: Self.width, height: Self.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: Self.width * 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
-            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
-        ))
-        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
-        CGImageDestinationAddImage(destination, image, nil)
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
     }
 }
 

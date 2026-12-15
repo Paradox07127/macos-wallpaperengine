@@ -7,10 +7,8 @@ final class FakeFullScreenDetector: FullScreenDetecting {
     private var storedHiddenScreens: [CGDirectDisplayID: Bool]
     private var storedOcclusionFractions: [CGDirectDisplayID: CGFloat]
 
-    private(set) var checkNowCallCount = 0
     private(set) var stopCallCount = 0
     private(set) var setFallbackPollingEnabledValues: [Bool] = []
-    private(set) var isDesktopHiddenQueries: [CGDirectDisplayID] = []
 
     init(
         hiddenScreens: [CGDirectDisplayID: Bool] = [:],
@@ -29,17 +27,14 @@ final class FakeFullScreenDetector: FullScreenDetecting {
     }
 
     func isDesktopHidden(for screenID: CGDirectDisplayID) -> Bool {
-        isDesktopHiddenQueries.append(screenID)
-        return storedHiddenScreens[screenID] ?? false
+        storedHiddenScreens[screenID] ?? false
     }
 
     func occlusionFraction(for screenID: CGDirectDisplayID) -> Double {
         Double(storedOcclusionFractions[screenID] ?? 0)
     }
 
-    func checkNow() {
-        checkNowCallCount += 1
-    }
+    func checkNow() {}
 
     /// Mirrors the real detector: the last value pushed, defaulting to live so
     /// existing tests keep exercising the coverage-driven paths.

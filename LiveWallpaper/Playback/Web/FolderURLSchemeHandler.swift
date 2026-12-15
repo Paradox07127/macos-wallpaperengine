@@ -35,8 +35,6 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
         "form-action 'none';",
     ].joined(separator: " ")
 
-    var cspOverride: ContentSecurityPolicyOverride?
-
     var cspEnforcementEnabled = false
 
     /// Provenance-driven, not user-driven: set for Workshop imports and it
@@ -46,10 +44,6 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
     /// URLs already answered with the raw Ogg bytes (transcoder busy or timed out). Later Range
     /// requests must get the same container, or the player splices Ogg and AAC bytes together.
     private var oggServedRaw: Set<URL> = []
-
-    struct ContentSecurityPolicyOverride: Sendable, Equatable {
-        let directives: String
-    }
 
     private var activeFolderURL: URL?
     private var sessionNonce: String?
@@ -137,9 +131,6 @@ final class FolderURLSchemeHandler: NSObject, WKURLSchemeHandler, @unchecked Sen
         let taskID = ObjectIdentifier(urlSchemeTask as AnyObject)
         // Snapshot CSP on main; detached worker must not read mutable CSP flags.
         let cspHeader: (name: String, value: String)? = {
-            if let override = cspOverride {
-                return ("Content-Security-Policy-Report-Only", override.directives)
-            }
             if networkIsolationEnabled {
                 return ("Content-Security-Policy", Self.networkIsolatedContentSecurityPolicy)
             }

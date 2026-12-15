@@ -7,7 +7,6 @@ final class FakeDisplayRegistry: DisplayRegistering {
     var nsScreensByID: [CGDirectDisplayID: NSScreen]
 
     private(set) var currentScreensCallCount = 0
-    private(set) var findNSScreenQueries: [CGDirectDisplayID] = []
 
     init(
         screens: [Screen] = [],
@@ -23,7 +22,6 @@ final class FakeDisplayRegistry: DisplayRegistering {
     }
 
     func findNSScreen(for screenID: CGDirectDisplayID) -> NSScreen? {
-        findNSScreenQueries.append(screenID)
         if let nsScreen = nsScreensByID[screenID] {
             return nsScreen
         }
