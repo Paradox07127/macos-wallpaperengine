@@ -20,6 +20,10 @@ what shipped at that time; current behavior is documented in `docs/`.
   button.
 - A display with no wallpaper shows the same empty state as the rest of the
   app.
+- The automation picker hides its type filter when the library holds one kind
+  of wallpaper.
+- A batch that only takes Workshop projects out of the library is labeled
+  Remove (Pro).
 
 ### Fixed
 
@@ -33,6 +37,13 @@ what shipped at that time; current behavior is documented in `docs/`.
   are deleted from this Mac (Pro).
 - Lowering the frame-rate limit with the keyboard steps down from the shown
   value instead of jumping to Max.
+- Adding a video to or removing it from System Wallpaper in the library shows
+  an error when it fails.
+- A failed delete in a batch stays visible when later items succeed (Pro).
+- Workshop projects that Steam no longer serves stop showing an update badge
+  (Pro).
+- Cleanup before an engine assets update stops instead of deleting when the
+  Steam folder cannot be read (Pro).
 
 ## [1.1.1] — 2026-12-13
 
