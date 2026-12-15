@@ -262,6 +262,7 @@ final class AmbientWallpaperSessionBuilder {
         ) {
             supportRoot = resolved.appendingPathComponent("LiveWallpaper", isDirectory: true)
         } else {
+            Logger.warning("Application Support directory unavailable for scene cache", category: .screenManager)
             return nil
         }
 

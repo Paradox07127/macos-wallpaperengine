@@ -149,88 +149,85 @@ extension PlaybackCoordinator {
     ) {
         guard isRuntimeInstallationAllowed() else { return }
         let expectedConfigurationRevision = configurationStore.revision(for: screen.id)
-        do {
-            guard let bookmarkData = configuration.videoBookmarkData else {
-                throw NSError(domain: "ScreenManager", code: 400, userInfo: [
-                    NSLocalizedDescriptionKey: "No saved video bookmark is available for this screen."
-                ])
-            }
-
-            let resolved: SecurityScopedBookmarkResolver.Resolved
-            switch bookmarkResolver.resolve(bookmarkData, target: .transient) {
-            case .success(let value):
-                resolved = value
-            case let .failure(failure):
-                Logger.error(
-                    "Failed to apply configuration: \(failure.localizedDescription)",
-                    category: .screenManager
-                )
-                if intent == .persistedConfiguration {
-                    if bookmarkVolumeIsUnavailable(bookmarkData) {
-                        // The volume-mount reload can only restore a row that still exists.
-                        Logger.warning(
-                            "Keeping persisted bookmark for screen \(screen.id): its volume is not mounted",
-                            category: .screenManager
-                        )
-                    } else {
-                        Logger.warning(
-                            "Clearing unresolvable persisted bookmark for screen \(screen.id); user must re-pick the source.",
-                            category: .screenManager
-                        )
-                        removeConfiguration(for: screen.id)
-                    }
-                    releaseRuntimeSession(screen)
-                    // After the release, not before: releaseRuntimeSession calls setTransientRuntimeError(nil), so a report made above it is wiped before anything can render it.
-                    switch failure {
-                    case .missing:
-                        reportRuntimeError(screen.id, .wallpaperPreparationFailed(
-                            type: configuration.wallpaperType, timedOut: false
-                        ))
-                    case .resolutionFailed:
-                        reportRuntimeError(screen.id, .sandboxRevoked)
-                    }
-                    notifyWallpaperSessionChanged()
-                }
-                return
-            }
-
-            let url = resolved.url
-            let effectiveConfiguration: ScreenConfiguration
-            if resolved.didRefresh {
-                effectiveConfiguration = configuration.withUpdatedActiveBookmark(resolved.bookmarkData)
-                SchemeStore.shared.replaceVideoBookmark(matching: bookmarkData, with: resolved.bookmarkData)
-            } else {
-                effectiveConfiguration = configuration
-            }
-
-            let didStartAccess = url.startAccessingSecurityScopedResource()
-            defer { if didStartAccess { url.stopAccessingSecurityScopedResource() } }
-            guard didStartAccess || FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
-                throw NSError(domain: "ScreenManager", code: 403, userInfo: [
-                    NSLocalizedDescriptionKey: "Cannot access the video file. Permission denied.",
-                ])
-            }
-            applyConfigurationForAccessibleURL(
-                url,
-                configuration: effectiveConfiguration,
-                screen: screen,
-                preservingState: preservingState,
-                forceReplacement: forceReplacement,
-                expectedConfigurationRevision: expectedConfigurationRevision,
-                beforeCommit: {
-                    guard beforeCommit() else { return false }
-                    if resolved.didRefresh {
-                        self.save(effectiveConfiguration)
-                    }
-                    return true
-                }
-            )
-        } catch let error as NSError {
-            Logger.error("Failed to apply configuration: \(error.localizedDescription) [domain=\(error.domain) code=\(error.code)]", category: .screenManager)
+        guard let bookmarkData = configuration.videoBookmarkData else {
+            Logger.error("Failed to apply configuration: No saved video bookmark is available for this screen. [domain=ScreenManager code=400]", category: .screenManager)
             reportPreparationFailure(screen.id, .wallpaperPreparationFailed(
                 type: configuration.wallpaperType, timedOut: false
             ), configuration)
+            return
         }
+
+        let resolved: SecurityScopedBookmarkResolver.Resolved
+        switch bookmarkResolver.resolve(bookmarkData, target: .transient) {
+        case let .success(value):
+            resolved = value
+        case let .failure(failure):
+            Logger.error(
+                "Failed to apply configuration: \(failure.localizedDescription)",
+                category: .screenManager
+            )
+            if intent == .persistedConfiguration {
+                if bookmarkVolumeIsUnavailable(bookmarkData) {
+                    // The volume-mount reload can only restore a row that still exists.
+                    Logger.warning(
+                        "Keeping persisted bookmark for screen \(screen.id): its volume is not mounted",
+                        category: .screenManager
+                    )
+                } else {
+                    Logger.warning(
+                        "Clearing unresolvable persisted bookmark for screen \(screen.id); user must re-pick the source.",
+                        category: .screenManager
+                    )
+                    removeConfiguration(for: screen.id)
+                }
+                releaseRuntimeSession(screen)
+                // After the release, not before: releaseRuntimeSession calls setTransientRuntimeError(nil), so a report made above it is wiped before anything can render it.
+                switch failure {
+                case .missing:
+                    reportRuntimeError(screen.id, .wallpaperPreparationFailed(
+                        type: configuration.wallpaperType, timedOut: false
+                    ))
+                case .resolutionFailed:
+                    reportRuntimeError(screen.id, .sandboxRevoked)
+                }
+                notifyWallpaperSessionChanged()
+            }
+            return
+        }
+
+        let url = resolved.url
+        let effectiveConfiguration: ScreenConfiguration
+        if resolved.didRefresh {
+            effectiveConfiguration = configuration.withUpdatedActiveBookmark(resolved.bookmarkData)
+            SchemeStore.shared.replaceVideoBookmark(matching: bookmarkData, with: resolved.bookmarkData)
+        } else {
+            effectiveConfiguration = configuration
+        }
+
+        let didStartAccess = url.startAccessingSecurityScopedResource()
+        defer { if didStartAccess { url.stopAccessingSecurityScopedResource() } }
+        guard didStartAccess || FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
+            Logger.error("Failed to apply configuration: Cannot access the video file. Permission denied. [domain=ScreenManager code=403]", category: .screenManager)
+            reportPreparationFailure(screen.id, .wallpaperPreparationFailed(
+                type: configuration.wallpaperType, timedOut: false
+            ), configuration)
+            return
+        }
+        applyConfigurationForAccessibleURL(
+            url,
+            configuration: effectiveConfiguration,
+            screen: screen,
+            preservingState: preservingState,
+            forceReplacement: forceReplacement,
+            expectedConfigurationRevision: expectedConfigurationRevision,
+            beforeCommit: {
+                guard beforeCommit() else { return false }
+                if resolved.didRefresh {
+                    self.save(effectiveConfiguration)
+                }
+                return true
+            }
+        )
     }
 
     private func applyConfigurationForAccessibleURL(

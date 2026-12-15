@@ -294,7 +294,7 @@ final class WPEImportCoordinator {
         type: WPEType,
         workshopID: String
     ) {
-        guard isLifecycleActive(), !tracker.isTerminated else { return }
+        guard isLifecycleActive() else { return }
         notifyImportCompleted(screenID, type, workshopID)
     }
 
@@ -307,10 +307,6 @@ final class WPEImportCoordinator {
         for screen: Screen,
         onCommit: @MainActor @escaping () -> Void
     ) {
-        guard isLifecycleActive(),
-              tracker.isCurrentGeneration(expectedGeneration, for: screen.id) else {
-            return
-        }
         recordImport(WPEHistoryEntry(origin: origin, importedAt: importedAt, lastUsedAt: lastUsedAt))
 
         var config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint) ?? ScreenConfiguration(

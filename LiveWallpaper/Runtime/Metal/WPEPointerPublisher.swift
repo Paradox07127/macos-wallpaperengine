@@ -121,7 +121,7 @@ final class WPEPointerPublisher {
             lastMousePublishAt = time
             mailbox.publishMouseLocation(
                 screenLocation,
-                timestampNanos: Self.nanos(from: time)
+                timestampNanos: time > 0 ? UInt64(time * 1_000_000_000) : 0
             )
             mailbox.publishPointerPosition(screenLocation: screenLocation)
         }
@@ -169,10 +169,6 @@ final class WPEPointerPublisher {
         return WPEPointerMailbox.Geometry(
             viewFrameInScreen: window.convertToScreen(windowRect)
         )
-    }
-
-    private static func nanos(from seconds: TimeInterval) -> UInt64 {
-        seconds > 0 ? UInt64(seconds * 1_000_000_000) : 0
     }
 }
 #endif

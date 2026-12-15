@@ -76,13 +76,6 @@ final class WallpaperTransitionRenderer: WallpaperTransitionRendering {
         self.library = library
     }
 
-    func functionName(for pass: Pass, shaders: WallpaperMaskShaders) -> String? {
-        switch pass {
-        case .mask: shaders.mask
-        case .light: shaders.light
-        }
-    }
-
     /// Resolve every required PSO before attaching any mask. A failed immutable
     /// library/PSO stays a known fallback, rather than retrying on every tick.
     func prepare(_ shaders: WallpaperMaskShaders) -> Bool {
@@ -102,7 +95,11 @@ final class WallpaperTransitionRenderer: WallpaperTransitionRendering {
         to texture: MTLTexture,
         beforeCommit: (MTLCommandBuffer) -> Void = { _ in }
     ) -> MTLCommandBuffer? {
-        guard let name = functionName(for: pass, shaders: shaders),
+        let name: String? = switch pass {
+        case .mask: shaders.mask
+        case .light: shaders.light
+        }
+        guard let name,
               let pipeline = pipeline(named: name),
               let commandBuffer = queue.makeCommandBuffer() else {
             return nil

@@ -90,20 +90,12 @@ final class SystemAudioCaptureManager {
 
     // MARK: - Reconciliation
 
-    static func shouldRun(isEnabled: Bool, consumerCount: Int) -> Bool {
-        isEnabled && consumerCount > 0
-    }
-
-    private var shouldRun: Bool {
-        Self.shouldRun(isEnabled: isEnabled, consumerCount: consumerCount)
-    }
-
     #if DEBUG
     var consumerCountForTesting: Int { consumerCount }
     #endif
 
     private func reconcile() {
-        if shouldRun {
+        if isEnabled, consumerCount > 0 {
             startIfNeeded()
         } else {
             stopIfNeeded()

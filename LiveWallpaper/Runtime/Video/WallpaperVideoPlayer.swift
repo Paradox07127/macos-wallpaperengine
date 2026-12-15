@@ -1431,7 +1431,7 @@ final class WallpaperVideoPlayer {
         guard loadingTask == nil, frameRateLimitTask == nil else { return false }
 
         let generation = lifecycleGeneration
-        let stillFrame = await captureStillFrame()
+        let stillFrame = await captureCurrentFrame(maximumDimension: Self.maxStillFrameWidth)
         // Re-validated at publication, not at entry: the capture awaited.
         guard !isCleanedUp,
               !isHibernated,
@@ -1494,10 +1494,6 @@ final class WallpaperVideoPlayer {
     /// Generous enough to cover a cold 4K rebuild off a slow volume; past it a
     /// frozen fake frame is worse than whatever the player is actually showing.
     private static let stillFrameWakeDeadlineSeconds: TimeInterval = 10
-
-    private func captureStillFrame() async -> (image: CGImage, time: CMTime)? {
-        await captureCurrentFrame(maximumDimension: Self.maxStillFrameWidth)
-    }
 
     private func retirePlaybackState(preservingEffects: Bool = false) {
         let keepsEffects = preservingEffects && videoCompositionOwner == .effects

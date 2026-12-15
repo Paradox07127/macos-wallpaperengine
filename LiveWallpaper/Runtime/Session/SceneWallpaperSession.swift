@@ -355,10 +355,9 @@ final class SceneWallpaperSession: WallpaperRuntimeSession, WallpaperPlaybackCon
         _ prepared: PreparedScenePropertyPatch,
         updatedDescriptor: SceneDescriptor
     ) async -> Bool {
-        let didCommit = await renderActor.commitScenePropertyPatch(
+        await renderActor.commitScenePropertyPatch(
             prepared, updatedDescriptor: updatedDescriptor
         )
-        return didCommit
     }
 
     /// Nil-when-no-renderer semantics preserved: consumers guard on this, and a
