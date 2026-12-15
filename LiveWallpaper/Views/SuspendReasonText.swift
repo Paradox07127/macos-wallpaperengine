@@ -5,7 +5,7 @@ enum SuspendReasonText {
     static func primary(from reasons: Set<WallpaperSuspendReason>) -> WallpaperSuspendReason? {
         let order: [WallpaperSuspendReason] = [
             .thermal, .memoryPressure, .userAbsent,
-            .applicationRule, .lowPowerMode, .battery, .fullScreen, .windowOcclusion,
+            .applicationRule, .lowPowerMode, .systemResourceSaving, .battery, .fullScreen, .windowOcclusion,
         ]
         return order.first(where: reasons.contains)
     }
@@ -29,6 +29,8 @@ enum SuspendReasonText {
             String(localized: "Paused on battery", bundle: .appLanguage)
         case .lowPowerMode:
             String(localized: "Paused in Low Power Mode", bundle: .appLanguage)
+        case .systemResourceSaving:
+            String(localized: "Paused to reduce resource usage", bundle: .appLanguage)
         case .fullScreen:
             String(localized: "Paused for a full-screen app", bundle: .appLanguage)
         case .windowOcclusion:

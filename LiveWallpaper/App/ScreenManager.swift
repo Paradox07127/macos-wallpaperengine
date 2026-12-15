@@ -81,6 +81,17 @@ final class ScreenManager {
     var isUserAbsent: Bool { !userAbsenceReasons.isEmpty }
     /// Feeds memory pressure into the performance policy without changing user playback intent.
     @ObservationIgnored var memoryPressureLevel = SystemMemoryPressureLevel.normal
+    @ObservationIgnored var systemPrefersReducedResourceUsage = false {
+        didSet {
+            guard systemPrefersReducedResourceUsage != oldValue else { return }
+            Logger.info(
+                "System reduced-resource preference changed to \(systemPrefersReducedResourceUsage); refreshing wallpaper performance policy",
+                category: .powerMonitor
+            )
+            refreshPerformancePolicyForAllScreens()
+        }
+    }
+
     /// Why each screen is suspended, for the UI to explain itself.
     var suspendReasonsByScreen: [CGDirectDisplayID: Set<WallpaperSuspendReason>] = [:]
     @ObservationIgnored private var playbackStateMachines: [CGDirectDisplayID: WallpaperPlaybackStateMachine] = [:]

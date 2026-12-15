@@ -83190,6 +83190,66 @@
         }
       }
     },
+    "Paused to reduce resource usage" : {
+      "comment" : "Suspension caused by the system asking apps to reduce resource usage, under the pause-in-low-power-mode setting",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiert, um Systemressourcen zu schonen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused to reduce resource usage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pausa para reducir el uso de recursos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pause pour réduire l’utilisation des ressources"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リソース使用量を抑えるため一時停止"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리소스 사용량을 줄이기 위해 일시 정지됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausado para reduzir o uso de recursos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为降低资源占用已暂停"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為降低資源佔用已暫停"
+          }
+        }
+      }
+    },
     "Paused while covered" : {
       "comment" : "Suspension caused by the window-occlusion setting",
       "extractionState" : "manual",

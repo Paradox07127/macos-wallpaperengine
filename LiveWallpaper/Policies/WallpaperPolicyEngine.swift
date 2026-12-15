@@ -11,6 +11,7 @@ struct WallpaperPolicyInputs {
     /// Graded, not boolean: `warning` throttles while `critical` suspends.
     var memoryPressureLevel: SystemMemoryPressureLevel
     var isLowPowerMode: Bool = false
+    var systemPrefersReducedResourceUsage: Bool = false
     /// Video has no throttle knob; a thermal throttle is escalated to the suspend that shipped before the throttle tier existed.
     var respondsToThermalThrottle: Bool = true
 }
@@ -31,6 +32,9 @@ enum WallpaperPolicyEngine {
         var discretionary: Set<WallpaperSuspendReason> = []
         if inputs.isApplicationRuleActive { discretionary.insert(.applicationRule) }
         if settings.pauseInLowPowerMode, inputs.isLowPowerMode { discretionary.insert(.lowPowerMode) }
+        if settings.pauseInLowPowerMode, inputs.systemPrefersReducedResourceUsage {
+            discretionary.insert(.systemResourceSaving)
+        }
         if shouldPauseForPower(globalSettings: settings, powerSource: inputs.powerSource) {
             discretionary.insert(.battery)
         }

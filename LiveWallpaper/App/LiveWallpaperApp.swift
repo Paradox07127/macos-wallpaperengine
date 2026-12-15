@@ -175,6 +175,9 @@ struct SettingsWindowHost {
 @Observable
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var screenManager: ScreenManager?
+    @ObservationIgnored var systemPrefersReducedResourceUsage = false {
+        didSet { screenManager?.systemPrefersReducedResourceUsage = systemPrefersReducedResourceUsage }
+    }
 
     @ObservationIgnored private let runtimeOptions = AppRuntimeOptions()
     @ObservationIgnored private var settingsWindowController: NSWindowController?
@@ -252,6 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WallpaperCapturePolicy.allowsScreenCapture =
             SettingsManager.shared.loadGlobalSettings().wallpaperVisibleInScreenCapture
         let manager = ScreenManager(startupOptions: startupPlan.screenManagerOptions)
+        manager.systemPrefersReducedResourceUsage = systemPrefersReducedResourceUsage
         screenManager = manager
         #if !MAS_BUILD
         // A crash or force quit leaves the displays this app switched off dark; the system does not bring them back.
@@ -750,11 +754,22 @@ extension AppDelegate: NSWindowDelegate {
     }
 }
 
+private extension EnvironmentValues {
+    var systemPrefersReducedResourceUsageWhereAvailable: Bool {
+        if #available(macOS 27.0, *) {
+            return systemPrefersReducedResourceUsage
+        }
+        return false
+    }
+}
+
 @main
 struct LiveWallpaperApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @AppStorage(AppLanguagePreference.storageKey, store: .appScoped())
     private var appLanguageRawValue = AppLanguagePreference.system.rawValue
+    @Environment(\.systemPrefersReducedResourceUsageWhereAvailable)
+    private var systemPrefersReducedResourceUsage
 
     var body: some Scene {
         MenuBarExtra {
@@ -777,6 +792,9 @@ struct LiveWallpaperApp: App {
                 Button(quitMenuTitle) { appDelegate.quit() }
                     .keyboardShortcut("q", modifiers: .command)
             }
+        }
+        .onChange(of: systemPrefersReducedResourceUsage, initial: true) { _, prefers in
+            appDelegate.systemPrefersReducedResourceUsage = prefers
         }
     }
 

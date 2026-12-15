@@ -9,6 +9,7 @@ public enum WallpaperSuspendReason: String, Equatable, Hashable, Sendable, CaseI
 
     case applicationRule
     case lowPowerMode
+    case systemResourceSaving
     case battery
     case fullScreen
     case windowOcclusion

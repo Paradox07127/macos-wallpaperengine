@@ -391,7 +391,7 @@ final class SceneWallpaperSession: WallpaperRuntimeSession, WallpaperPlaybackCon
 
     /// Rule, battery and low-power pauses ease scene time to a hold; any other reason stops it at once.
     nonisolated static func pauseRampsDown(_ reasons: Set<WallpaperSuspendReason>) -> Bool {
-        !reasons.isEmpty && reasons.isSubset(of: [.applicationRule, .battery, .lowPowerMode])
+        !reasons.isEmpty && reasons.isSubset(of: [.applicationRule, .battery, .lowPowerMode, .systemResourceSaving])
     }
 
     private func applyEffectivePerformanceProfile() {

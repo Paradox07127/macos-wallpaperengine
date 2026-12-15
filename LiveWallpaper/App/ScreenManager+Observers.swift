@@ -482,6 +482,7 @@ extension ScreenManager {
             isUserAbsent: isUserAbsent,
             memoryPressureLevel: memoryPressureLevel,
             isLowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
+            systemPrefersReducedResourceUsage: systemPrefersReducedResourceUsage,
             respondsToThermalThrottle: Self.respondsToThermalThrottle(screen.runtimeSession)
         )
     }
