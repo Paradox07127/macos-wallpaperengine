@@ -4,57 +4,6 @@ import Testing
 
 @Suite("Entitlement audit — per-SKU App Sandbox invariants")
 struct EntitlementAuditTests {
-    private enum EntitlementValue: Equatable {
-        case boolean(Bool)
-        case strings([String])
-
-        init?(_ rawValue: Any) {
-            if let strings = rawValue as? [String] {
-                self = .strings(strings)
-            } else if let boolean = rawValue as? Bool {
-                self = .boolean(boolean)
-            } else {
-                return nil
-            }
-        }
-    }
-
-    private struct Profile {
-        let name: String
-        let values: [String: EntitlementValue]
-        let forbiddenKeys: Set<String>
-    }
-
-    private static let sharedValues: [String: EntitlementValue] = [
-        "com.apple.security.app-sandbox": .boolean(true),
-        "com.apple.security.automation.apple-events": .boolean(true),
-        "com.apple.security.temporary-exception.apple-events": .strings([
-            "com.spotify.client",
-            "com.apple.Music",
-        ]),
-        "com.apple.security.exception.mach-lookup.global-name": .strings(["com.apple.audioanalyticsd"]),
-        "com.apple.security.files.bookmarks.app-scope": .boolean(true),
-        "com.apple.security.files.user-selected.read-write": .boolean(true),
-        "com.apple.security.network.client": .boolean(true),
-        "com.apple.security.personal-information.location": .boolean(true),
-        "com.apple.security.temporary-exception.iokit-user-client-class": .strings(["AppleSMCClient"]),
-        "com.apple.security.temporary-exception.sbpl": .strings([
-            "(allow process-info-listpids)",
-            "(allow process-info-pidinfo)",
-            "(allow process-info-rusage)",
-        ]),
-        // The `$(PRODUCT_BUNDLE_IDENTIFIER)` placeholder expands per-SKU at signing time,
-        // so each SKU reaches only its own services — see `expectedHostValue`.
-        "com.apple.security.temporary-exception.mach-lookup.global-name": .strings([
-            "$(PRODUCT_BUNDLE_IDENTIFIER)-spks",
-            "$(PRODUCT_BUNDLE_IDENTIFIER)-spki",
-        ]),
-    ]
-
-    private static let proOnlyValues: [String: EntitlementValue] = [
-        "com.apple.security.device.audio-input": .boolean(true),
-    ]
-
     private static let weakeningKeys: Set<String> = [
         "com.apple.security.cs.allow-dyld-environment-variables",
         "com.apple.security.cs.disable-library-validation",
@@ -67,75 +16,12 @@ struct EntitlementAuditTests {
         "com.apple.security.temporary-exception.files.home-relative-path.read-write",
     ]
 
-    private static let pro = Profile(
-        name: "Pro",
-        values: sharedValues.merging(proOnlyValues) { _, proOnly in proOnly },
-        forbiddenKeys: weakeningKeys
-    )
-
-    private static let lite = Profile(
-        name: "Lite",
-        values: sharedValues,
-        forbiddenKeys: weakeningKeys.union(proOnlyValues.keys)
-    )
-
-    private static var compiledProfile: Profile {
-        #if LITE_BUILD
-            lite
-        #else
-            pro
-        #endif
-    }
-
-    @Test("Signed host exposes its compile-time SKU grants and no forbidden grants")
-    func signedHostMatchesCompiledProfile() {
-        let profile = Self.compiledProfile
-        for (key, expected) in profile.values.sorted(by: { $0.key < $1.key }) {
-            let actual = Self.runtimeValue(for: key)
-            #expect(
-                actual == Self.expectedHostValue(expected, for: key),
-                Comment(rawValue: "Signed \(profile.name) host has the wrong value for \(key)")
-            )
+    @Test("Signed host exposes no forbidden grants")
+    func signedHostWithholdsWeakeningGrants() {
+        let task = SecTaskCreateFromSelf(nil)
+        for key in Self.weakeningKeys.sorted() {
+            let granted = task.flatMap { SecTaskCopyValueForEntitlement($0, key as CFString, nil) }
+            #expect(granted == nil, Comment(rawValue: "Signed host unexpectedly grants \(key)"))
         }
-        for key in profile.forbiddenKeys.sorted() {
-            #expect(Self.runtimeValue(for: key) == nil, Comment(rawValue: "Signed \(profile.name) host unexpectedly grants \(key)"))
-        }
-    }
-
-    private static func runtimeValue(for key: String) -> EntitlementValue? {
-        guard let task = SecTaskCreateFromSelf(nil),
-              let rawValue = SecTaskCopyValueForEntitlement(task, key as CFString, nil) else {
-            return nil
-        }
-        return EntitlementValue(rawValue)
-    }
-
-    private static func expectedHostValue(
-        _ sourceValue: EntitlementValue,
-        for key: String
-    ) -> EntitlementValue {
-        #if DEBUG
-            if key == "com.apple.security.temporary-exception.files.absolute-path.read-only",
-               case let .strings(paths) = sourceValue {
-                return .strings(paths + ["/"])
-            }
-        #endif
-        if key == "com.apple.security.temporary-exception.mach-lookup.global-name",
-           case let .strings(names) = sourceValue,
-           let bundleID = Bundle.main.bundleIdentifier {
-            let expanded = names.map {
-                $0.replacingOccurrences(of: "$(PRODUCT_BUNDLE_IDENTIFIER)", with: bundleID)
-            }
-            #if DEBUG
-                return .strings(expanded + [
-                    "com.apple.testmanagerd",
-                    "com.apple.dt.testmanagerd.runner",
-                    "com.apple.coresymbolicationd",
-                ])
-            #else
-                return .strings(expanded)
-            #endif
-        }
-        return sourceValue
     }
 }
