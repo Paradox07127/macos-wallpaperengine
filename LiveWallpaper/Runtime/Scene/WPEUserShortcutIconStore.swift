@@ -1,5 +1,4 @@
 #if !LITE_BUILD
-import CryptoKit
 import Foundation
 import Metal
 
@@ -62,7 +61,6 @@ struct WPEUserImageSlot: Hashable, Sendable {
 /// Written on the main actor by `UserShortcutRendererLink`, read by the render thread mid-encode.
 final class WPEUserShortcutIconStore: @unchecked Sendable { // NSLock guards all mutable state; an MTLTexture is read-only once built.
     private struct Icon {
-        let digest: String
         let image: WPEUserShortcutIconImage
         let texture: MTLTexture
         var fitted: [Fit: MTLTexture] = [:]
@@ -95,14 +93,13 @@ final class WPEUserShortcutIconStore: @unchecked Sendable { // NSLock guards all
     func setIcon(_ image: WPEUserShortcutIconImage?, forKey propertyKey: String) -> Bool {
         let changed: Bool
         if let image {
-            let digest = Self.digest(of: image)
-            if lock.withLock({ icons[propertyKey]?.digest == digest }) {
+            if lock.withLock({ icons[propertyKey]?.image == image }) {
                 return false
             }
             guard let texture = Self.makeTexture(from: image, device: device) else {
                 return setIcon(nil, forKey: propertyKey)
             }
-            lock.withLock { icons[propertyKey] = Icon(digest: digest, image: image, texture: texture) }
+            lock.withLock { icons[propertyKey] = Icon(image: image, texture: texture) }
             changed = true
         } else {
             changed = lock.withLock { icons.removeValue(forKey: propertyKey) != nil }
@@ -143,19 +140,11 @@ final class WPEUserShortcutIconStore: @unchecked Sendable { // NSLock guards all
         guard let image = icon.image.fitted(toAspect: aspect, pads: slot.pads) else { return icon.texture }
         guard let texture = Self.makeTexture(from: image, device: device) else { return nil }
         lock.withLock {
-            if icons[slot.key]?.digest == icon.digest {
+            if icons[slot.key]?.texture === icon.texture {
                 icons[slot.key]?.fitted[fit] = texture
             }
         }
         return texture
-    }
-
-    private static func digest(of image: WPEUserShortcutIconImage) -> String {
-        var hasher = SHA256()
-        withUnsafeBytes(of: Int64(image.width)) { hasher.update(bufferPointer: $0) }
-        withUnsafeBytes(of: Int64(image.height)) { hasher.update(bufferPointer: $0) }
-        image.rgba.withUnsafeBytes { hasher.update(bufferPointer: $0) }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     /// Raw UNORM like authored textures: shaders get the sRGB-encoded bytes and present decodes once.

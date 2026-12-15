@@ -350,7 +350,6 @@ struct MonitorSourceHealth: Codable, Sendable, Equatable {
 
 /// Renderers' view of the world. `nil` module == disabled; `agents == nil` → unauthorized/empty.
 struct MonitorSnapshot: Codable, Sendable, Equatable {
-    var schemaVersion: Int = 2
     var timestamp: Double = 0
     var system: MonitorSystemSnapshot?
     var agents: [MonitorAgentSessionState]?

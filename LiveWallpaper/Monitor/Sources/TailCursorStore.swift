@@ -221,7 +221,7 @@ final class TailCursorStore: Sendable {
 
         init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+            schemaVersion = try container.decode(Int.self, forKey: .schemaVersion)
             cursors = try container.decodeIfPresent([String: TailCursorState].self, forKey: .cursors) ?? [:]
             aggregates = try container.decodeIfPresent([String: SessionAggregateState].self, forKey: .aggregates) ?? [:]
             lastAccessedAt = try container.decodeIfPresent(
@@ -234,20 +234,6 @@ final class TailCursorStore: Sendable {
     private struct LoadedPayload: Sendable {
         var payload: FilePayload
         var requiresRewrite: Bool
-        var permitsWrites: Bool
-    }
-
-    private struct SchemaHeader: Decodable {
-        var schemaVersion: Int
-
-        private enum CodingKeys: String, CodingKey {
-            case schemaVersion
-        }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
-        }
     }
 
     private struct State: Sendable {
@@ -255,7 +241,6 @@ final class TailCursorStore: Sendable {
         var recentAccessedAt: [String: Double]
         var liveKeys: Set<String>
         var nextRetentionSweepAt: Double
-        var permitsWrites: Bool
         var dirty = false
         var revision: UInt64 = 0
         var nextScheduledSaveID: UInt64 = 0
@@ -265,14 +250,12 @@ final class TailCursorStore: Sendable {
         init(
             payload: FilePayload,
             now: Double,
-            retentionSweepInterval: TimeInterval,
-            permitsWrites: Bool
+            retentionSweepInterval: TimeInterval
         ) {
             self.payload = payload
             recentAccessedAt = payload.lastAccessedAt
             liveKeys = Set(payload.cursors.keys).union(payload.aggregates.keys)
             nextRetentionSweepAt = now + retentionSweepInterval
-            self.permitsWrites = permitsWrites
         }
     }
 
@@ -329,12 +312,11 @@ final class TailCursorStore: Sendable {
             initialState: State(
                 payload: loaded.payload,
                 now: loadTime,
-                retentionSweepInterval: retentionSweepInterval,
-                permitsWrites: loaded.permitsWrites
+                retentionSweepInterval: retentionSweepInterval
             )
         )
 
-        if loaded.requiresRewrite, loaded.permitsWrites {
+        if loaded.requiresRewrite {
             let scheduledSaveID = lock.withLock { state in
                 markDirtyLocked(&state)
             }
@@ -415,8 +397,6 @@ final class TailCursorStore: Sendable {
     ) {
         let timestamp = now()
         let result = lock.withLock { state -> (scheduledSaveID: UInt64?, ranSweep: Bool) in
-            guard state.permitsWrites else { return (nil, false) }
-
             let payloadChanged = update(&state.payload)
             let isLive = state.payload.cursors[key] != nil || state.payload.aggregates[key] != nil
             if isLive {
@@ -478,7 +458,6 @@ final class TailCursorStore: Sendable {
     }
 
     private func markDirtyLocked(_ state: inout State) -> UInt64? {
-        guard state.permitsWrites else { return nil }
         state.dirty = true
         state.revision &+= 1
         guard state.scheduledSaveID == nil else { return nil }
@@ -489,7 +468,6 @@ final class TailCursorStore: Sendable {
 
     func flush() {
         let pending = lock.withLock { state -> (Task<Void, Never>?, FilePayload?, UInt64) in
-            guard state.permitsWrites else { return (nil, nil, state.revision) }
             let task = state.saveTask
             state.scheduledSaveID = nil
             state.saveTask = nil
@@ -583,20 +561,9 @@ final class TailCursorStore: Sendable {
         retentionAge: TimeInterval,
         now: TimeInterval
     ) -> LoadedPayload {
-        guard let data = try? Data(contentsOf: fileURL) else {
-            return LoadedPayload(payload: FilePayload(), requiresRewrite: false, permitsWrites: true)
-        }
-
-        let decoder = JSONDecoder()
-        if let header = try? decoder.decode(SchemaHeader.self, from: data),
-           header.schemaVersion != 1,
-           header.schemaVersion != currentSchemaVersion {
-            return LoadedPayload(payload: FilePayload(), requiresRewrite: false, permitsWrites: false)
-        }
-
-        guard var payload = try? decoder.decode(FilePayload.self, from: data),
-              payload.schemaVersion == 1 || payload.schemaVersion == currentSchemaVersion else {
-            return LoadedPayload(payload: FilePayload(), requiresRewrite: false, permitsWrites: true)
+        guard let data = try? Data(contentsOf: fileURL),
+              var payload = try? JSONDecoder().decode(FilePayload.self, from: data) else {
+            return LoadedPayload(payload: FilePayload(), requiresRewrite: false)
         }
 
         let requiresMetadataRewrite = payload.aggregates.values.contains {
@@ -608,7 +575,6 @@ final class TailCursorStore: Sendable {
             }
         }
         let original = payload
-        payload.schemaVersion = currentSchemaVersion
         let fallbackAccess = (try? fileURL.resourceValues(forKeys: [.contentModificationDateKey]))?
             .contentModificationDate?
             .timeIntervalSince1970 ?? now
@@ -629,8 +595,7 @@ final class TailCursorStore: Sendable {
         )
         return LoadedPayload(
             payload: payload,
-            requiresRewrite: payload != original || requiresMetadataRewrite,
-            permitsWrites: true
+            requiresRewrite: payload != original || requiresMetadataRewrite
         )
     }
 

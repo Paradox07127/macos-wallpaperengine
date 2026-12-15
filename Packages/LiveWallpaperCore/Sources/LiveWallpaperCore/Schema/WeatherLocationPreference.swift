@@ -26,7 +26,6 @@ public struct WeatherLocationPreference: Codable, Equatable, Sendable {
             case "off":           self = .off
             case "coreLocation":  self = .coreLocation
             case "manual":        self = .manual
-            case "ipGeolocation": self = .coreLocation
             default:              self = .coreLocation
             }
         }
