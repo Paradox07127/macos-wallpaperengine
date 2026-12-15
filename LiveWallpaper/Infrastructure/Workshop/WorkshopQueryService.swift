@@ -557,14 +557,8 @@ actor WorkshopQueryService {
             return try await self.fetchFromCacheOrNetwork(request, cacheKey: cacheKey, apiKey: apiKey)
         }
         inflight[cacheKey] = task
-        do {
-            let page = try await task.value
-            inflight[cacheKey] = nil
-            return (page, cacheKey)
-        } catch {
-            inflight[cacheKey] = nil
-            throw error
-        }
+        defer { inflight[cacheKey] = nil }
+        return try await (task.value, cacheKey)
     }
 
     func validateAPIKey(_ key: String) async throws {
@@ -600,11 +594,9 @@ actor WorkshopQueryService {
             throw error
         } catch WorkshopKeychainStore.WorkshopKeychainError.accessDenied {
             throw WorkshopQueryError.keychainAccessDenied
-        } catch WorkshopKeychainStore.WorkshopKeychainError.malformedData {
-            throw WorkshopQueryError.keychainUnreadable
-        } catch WorkshopKeychainStore.WorkshopKeychainError.ioFailure {
-            throw WorkshopQueryError.keychainUnreadable
-        } catch WorkshopKeychainStore.WorkshopKeychainError.osStatus {
+        } catch WorkshopKeychainStore.WorkshopKeychainError.malformedData,
+            WorkshopKeychainStore.WorkshopKeychainError.ioFailure,
+            WorkshopKeychainStore.WorkshopKeychainError.osStatus {
             throw WorkshopQueryError.keychainUnreadable
         } catch {
             throw WorkshopQueryError.missingAPIKey

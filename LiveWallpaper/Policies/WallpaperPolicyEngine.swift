@@ -22,7 +22,7 @@ enum WallpaperPolicyEngine {
     ) -> WallpaperPolicyDecision {
         var safety: Set<WallpaperSuspendReason> = []
         if inputs.isUserAbsent { safety.insert(.userAbsent) }
-        if shouldSuspendForMemory(inputs.memoryPressureLevel) { safety.insert(.memoryPressure) }
+        if inputs.memoryPressureLevel == .critical { safety.insert(.memoryPressure) }
         if shouldSuspendForThermal(inputs.thermalState)
             || (!inputs.respondsToThermalThrottle && shouldThrottleForThermal(inputs.thermalState)) {
             safety.insert(.thermal)
@@ -43,7 +43,7 @@ enum WallpaperPolicyEngine {
 
         var throttle: Set<WallpaperSuspendReason> = []
         if shouldThrottleForThermal(inputs.thermalState) { throttle.insert(.thermal) }
-        if shouldThrottleForMemory(inputs.memoryPressureLevel) { throttle.insert(.memoryPressure) }
+        if inputs.memoryPressureLevel == .warning { throttle.insert(.memoryPressure) }
 
         let suspendReasons = safety.union(discretionary)
         guard suspendReasons.isEmpty else {
@@ -66,16 +66,6 @@ enum WallpaperPolicyEngine {
 
     private static func shouldThrottleForThermal(_ thermalState: ProcessInfo.ThermalState) -> Bool {
         thermalState == .serious
-    }
-
-    /// Only `critical` suspends. `warning` is routine on a loaded Mac, and the
-    /// byte caches already shrink themselves under it.
-    private static func shouldSuspendForMemory(_ level: SystemMemoryPressureLevel) -> Bool {
-        level == .critical
-    }
-
-    private static func shouldThrottleForMemory(_ level: SystemMemoryPressureLevel) -> Bool {
-        level == .warning
     }
 
     static func shouldPauseForPower(

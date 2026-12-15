@@ -7,12 +7,10 @@ import SwiftUI
 final class ScreenManager {
     var screens: [Screen] = []
     /// Master render gate: whether ALL wallpaper pipelines may display.
-    var wallpapersGloballyEnabled: Bool = ScreenManager.loadGloballyEnabled()
+    var wallpapersGloballyEnabled: Bool =
+        UserDefaults.appScoped().object(forKey: ScreenManager.globallyEnabledDefaultsKey) as? Bool ?? true
 
     static let globallyEnabledDefaultsKey = "loomscreen.wallpapers.globallyEnabled.v1"
-    private static func loadGloballyEnabled() -> Bool {
-        UserDefaults.appScoped().object(forKey: globallyEnabledDefaultsKey) as? Bool ?? true
-    }
 
     var wallpaperSessionState = WallpaperSessionState()
     var wallpaperSessionStateVersion: UInt64 { wallpaperSessionState.version }

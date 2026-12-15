@@ -261,6 +261,7 @@ struct WPECachedContentResolver {
                 preflightTier = preflight.tier
                 preflightFeatureFlags = sortedPreflightFeatureFlags(preflight.featureFlags)
             } catch {
+                Logger.warning("Cached Workshop scene \(origin.workshopID) unreadable, marked unsupported: \(error)", category: .workshop)
             }
             return .scene(SceneDescriptor(
                 workshopID: origin.workshopID,

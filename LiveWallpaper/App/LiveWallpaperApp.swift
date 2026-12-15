@@ -237,7 +237,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Reclaim package staging dirs before ScreenManager can restore
                 // a scene and create a live provider with the same prefix.
                 await WPEPackageSceneAssetProvider.sweepStaleStagingDirectoriesAtLaunch()
-                guard lifecycle.allowsWork else { return }
                 completeApplicationStartup(startupPlan)
             }
             return
@@ -423,8 +422,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.lifecycle.allowsWork else { return }
-                self.applyDockVisibility()
+                self?.applyDockVisibility()
             }
         }
     }
@@ -437,8 +435,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.lifecycle.allowsWork else { return }
-                self.showSettings(restartsOnboarding: true)
+                self?.showSettings(restartsOnboarding: true)
             }
         }
     }
