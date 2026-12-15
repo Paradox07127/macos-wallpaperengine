@@ -219,10 +219,13 @@ public final class LogFileSink: @unchecked Sendable {
         return String(data: data, encoding: .utf8)
     }
 
-    static func logDirectory(arguments: [String], environment: [String: String], library: URL, temporary: URL) -> URL {
+    static func logDirectory(
+        arguments: [String], environment: [String: String], isXCTestLoaded: Bool, library: URL, temporary: URL
+    ) -> URL {
         let isTestHost = arguments.contains("--ui-testing")
             || environment["LIVEWALLPAPER_TESTING"] == "1"
             || environment.keys.contains { $0.localizedCaseInsensitiveContains("XCTest") }
+            || isXCTestLoaded
         return isTestHost
             ? temporary.appendingPathComponent("LiveWallpaperTestLogs", isDirectory: true)
             : library.appendingPathComponent("Logs/LiveWallpaper", isDirectory: true)
@@ -235,6 +238,7 @@ public final class LogFileSink: @unchecked Sendable {
         }
         let directory = logDirectory(
             arguments: ProcessInfo.processInfo.arguments, environment: ProcessInfo.processInfo.environment,
+            isXCTestLoaded: NSClassFromString("XCTestCase") != nil || NSClassFromString("XCTest.XCTestCase") != nil,
             library: libraryURL, temporary: fm.temporaryDirectory
         )
         do {

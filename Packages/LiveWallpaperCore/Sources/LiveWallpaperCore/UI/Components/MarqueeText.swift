@@ -79,6 +79,7 @@ public struct MarqueeText: View {
         } catch {
             return
         }
+        guard !Task.isCancelled else { return }
         withAnimation(
             .linear(duration: Double(plan.distance / speed))
                 .repeatForever(autoreverses: true)

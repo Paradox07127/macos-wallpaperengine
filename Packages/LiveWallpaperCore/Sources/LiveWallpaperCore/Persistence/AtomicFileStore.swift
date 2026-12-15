@@ -73,7 +73,15 @@ public struct AtomicFileStore<Value: Codable> {
             return value
         }
 
-        guard let backup = decode(from: backupURL) else { return nil }
+        guard let backup = decode(from: backupURL) else {
+            if fileExists(backupURL) {
+                Logger.error(
+                    "AtomicFileStore backup also unreadable at \(backupURL.lastPathComponent)",
+                    category: category
+                )
+            }
+            return nil
+        }
 
         Logger.info(
             "AtomicFileStore recovered from backup at \(backupURL.lastPathComponent)",

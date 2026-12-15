@@ -125,6 +125,7 @@ private struct MarqueeOnHover: ViewModifier {
         } catch {
             return
         }
+        guard !Task.isCancelled else { return }
         withAnimation(
             .linear(duration: MarqueeMetrics.duration(overflow: plan.distance))
                 .repeatForever(autoreverses: true)

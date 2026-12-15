@@ -18,8 +18,6 @@ public protocol FullScreenDetecting: AnyObject {
     func isDesktopHidden(for screenID: CGDirectDisplayID) -> Bool
     func occlusionFraction(for screenID: CGDirectDisplayID) -> Double
     func checkNow()
-    /// With this off, `hiddenScreens`/`occludedScreens` stay frozen at the last scan -
-    /// a consumer that needs fresh coverage must not read them.
     var isFallbackPollingEnabled: Bool { get }
     func setFallbackPollingEnabled(_ enabled: Bool)
     /// Permanent teardown, not the adaptive polling toggle.

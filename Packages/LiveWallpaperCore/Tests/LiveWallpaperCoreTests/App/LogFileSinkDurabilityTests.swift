@@ -103,14 +103,21 @@ struct LogFileSinkDurabilityTests {
     func hostUnderTestLogsElsewhere() {
         let library = URL(fileURLWithPath: "/Users/someone/Library", isDirectory: true)
         let temporary = URL(fileURLWithPath: "/private/tmp/scratch", isDirectory: true)
-        let app = LogFileSink.logDirectory(arguments: ["Loomscreen"], environment: ["HOME": "/Users/someone"], library: library, temporary: temporary)
+        let app = LogFileSink.logDirectory(
+            arguments: ["Loomscreen"], environment: ["HOME": "/Users/someone"], isXCTestLoaded: false,
+            library: library, temporary: temporary
+        )
         #expect(app.path == "/Users/someone/Library/Logs/LiveWallpaper")
-        for (arguments, environment) in [
-            (["Loomscreen", "--ui-testing"], [:]),
-            (["Loomscreen"], ["XCTestConfigurationFilePath": "/x"]),
-            (["Loomscreen"], ["LIVEWALLPAPER_TESTING": "1"]),
-        ] as [([String], [String: String])] {
-            let host = LogFileSink.logDirectory(arguments: arguments, environment: environment, library: library, temporary: temporary)
+        for (arguments, environment, isXCTestLoaded) in [
+            (["Loomscreen", "--ui-testing"], [:], false),
+            (["Loomscreen"], ["XCTestConfigurationFilePath": "/x"], false),
+            (["Loomscreen"], ["LIVEWALLPAPER_TESTING": "1"], false),
+            (["Loomscreen"], ["HOME": "/Users/someone"], true),
+        ] as [([String], [String: String], Bool)] {
+            let host = LogFileSink.logDirectory(
+                arguments: arguments, environment: environment, isXCTestLoaded: isXCTestLoaded,
+                library: library, temporary: temporary
+            )
             #expect(host.path.hasPrefix("/private/tmp/scratch/"))
         }
     }
