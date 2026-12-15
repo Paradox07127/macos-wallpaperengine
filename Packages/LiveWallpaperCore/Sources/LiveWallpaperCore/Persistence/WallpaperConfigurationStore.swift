@@ -64,36 +64,6 @@ public final class WallpaperConfigurationStore {
         return migrateByFingerprint(to: screenID, fingerprint: fingerprint)
     }
 
-    /// Re-keys one display's stored configuration when the fingerprint format changes
-    /// (EDID → per-display UUID). Refuses when the new key already has a config; with two
-    /// rows under one legacy key the row whose `screenID` matches wins, and a tie is refused.
-    @discardableResult
-    public func migrateFingerprint(
-        from legacy: String,
-        to current: String,
-        preferring screenID: CGDirectDisplayID?
-    ) -> Bool {
-        guard legacy != current,
-              !legacy.isUnknownDisplayFingerprint,
-              !current.isUnknownDisplayFingerprint else { return false }
-
-        var all = persistence.loadConfigurations()
-        guard !all.contains(where: { $0.displayFingerprint == current }) else { return false }
-
-        let candidates = all.indices.filter { all[$0].displayFingerprint == legacy }
-        let screenMatches = candidates.filter { all[$0].screenID == screenID }
-        guard let index = screenMatches.isEmpty && candidates.count == 1 ? candidates.first
-            : screenMatches.count == 1 ? screenMatches.first : nil
-        else { return false }
-
-        all[index].displayFingerprint = current
-        let migrated = all[index]
-        persistence.replaceAllConfigurations(all)
-        bumpRevision(for: migrated.screenID)
-        acknowledgePersistenceRevision(for: migrated.screenID)
-        return true
-    }
-
     /// Parked configs use `kCGNullDirectDisplay` so they cannot shadow a live ID.
     public static let parkedScreenID: CGDirectDisplayID = 0
 

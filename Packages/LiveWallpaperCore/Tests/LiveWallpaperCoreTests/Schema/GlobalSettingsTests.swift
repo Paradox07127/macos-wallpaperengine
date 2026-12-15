@@ -90,24 +90,6 @@ struct GlobalSettingsTests {
         #expect(decoded.windowOcclusionPauseFraction == expected)
     }
 
-    @Test("An explicit opt-out on the retired game/Low-Power toggle carries forward")
-    func retiredOptOutCarriesForward() throws {
-        let legacy = Data("""
-        {"pauseInGameMode": false, "pauseOnFullScreen": true}
-        """.utf8)
-        let decoded = try JSONDecoder().decode(GlobalSettings.self, from: legacy)
-        #expect(!decoded.pauseInLowPowerMode, "the stored opt-out must survive the rename")
-    }
-
-    @Test("The retired key does not override an explicit new value")
-    func explicitNewValueWinsOverRetired() throws {
-        let both = Data("""
-        {"pauseInGameMode": false, "pauseInLowPowerMode": true}
-        """.utf8)
-        let decoded = try JSONDecoder().decode(GlobalSettings.self, from: both)
-        #expect(decoded.pauseInLowPowerMode)
-    }
-
     private static let shortcutOverrides: [GlobalShortcutAction.RawAction: GlobalShortcutBinding?] = [
         GlobalShortcutAction.togglePlayback.rawAction: GlobalShortcutBinding(keyCode: 49, modifiers: [.command, .shift]),
         GlobalShortcutAction.toggleMute.rawAction: .none,

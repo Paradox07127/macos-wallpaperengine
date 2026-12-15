@@ -1,11 +1,5 @@
 import Foundation
 
-/// Keys we only ever read, to carry a retired preference's intent forward.
-/// Never used for encoding — the properties they fed no longer exist.
-private enum RetiredKeys: String, CodingKey {
-    case pauseInGameMode
-}
-
 public struct GlobalSettings: Codable, Sendable {
     public var globalPauseOnBattery: Bool
     public var preservePlaybackOnLock: Bool
@@ -151,16 +145,7 @@ public struct GlobalSettings: Codable, Sendable {
         pauseOnWindowOcclusion = (try? c.decodeIfPresent(Bool.self, forKey: .pauseOnWindowOcclusion)) ?? true
         let storedOcclusionFraction = (try? c.decodeIfPresent(Double.self, forKey: .windowOcclusionPauseFraction)) ?? 0.85
         windowOcclusionPauseFraction = min(1, max(0.5, storedOcclusionFraction))
-        // Absent → true. When the retired `pauseInGameMode` key is present, inherit it: switching
-        // that off was opting out of this too. Read but never re-encoded.
-        if let stored = try? c.decodeIfPresent(Bool.self, forKey: .pauseInLowPowerMode) {
-            pauseInLowPowerMode = stored
-        } else if let legacy = try? decoder.container(keyedBy: RetiredKeys.self),
-                  let inherited = try? legacy.decodeIfPresent(Bool.self, forKey: .pauseInGameMode) {
-            pauseInLowPowerMode = inherited
-        } else {
-            pauseInLowPowerMode = true
-        }
+        pauseInLowPowerMode = (try? c.decodeIfPresent(Bool.self, forKey: .pauseInLowPowerMode)) ?? true
         // Existing installs keep their menu-bar-only behavior when the key predates this setting.
         showInDock = try c.decodeIfPresent(Bool.self, forKey: .showInDock) ?? false
         weatherLocation = (try? c.decodeIfPresent(WeatherLocationPreference.self, forKey: .weatherLocation)) ?? .default
