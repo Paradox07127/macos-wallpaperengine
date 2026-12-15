@@ -31,4 +31,17 @@ struct CustomFrameRateTests {
         #expect(FrameRateTextEntry.commitDecision(text: "0", value: .fps30, upperBound: 60) == .invalid)
         #expect(FrameRateTextEntry.commitDecision(text: "", value: .fps30, upperBound: 60) == .invalid)
     }
+
+    @Test("Keyboard decrement steps down from the display-clamped rate instead of jumping to Max")
+    func decrementStepsFromClampedRate() throws {
+        let scale = FrameRateSliderScale(displayFramesPerSecond: 60)
+        let fps59 = try #require(FrameRateLimit(rawValue: 59))
+        let fps61 = try #require(FrameRateLimit(rawValue: 61))
+        #expect(FrameRateControl.steppedValue(from: .fps120, increasing: false, scale: scale) == fps59)
+        #expect(FrameRateControl.steppedValue(from: fps61, increasing: false, scale: scale) == fps59)
+        #expect(FrameRateControl.steppedValue(from: .fps120, increasing: true, scale: scale) == .matchDisplay)
+        #expect(FrameRateControl.steppedValue(from: .fps60, increasing: true, scale: scale) == .matchDisplay)
+        #expect(FrameRateControl.steppedValue(from: .matchDisplay, increasing: false, scale: scale) == .fps60)
+        #expect(FrameRateControl.steppedValue(from: .matchDisplay, increasing: true, scale: scale) == nil)
+    }
 }

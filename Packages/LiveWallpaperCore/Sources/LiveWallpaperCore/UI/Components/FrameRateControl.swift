@@ -281,18 +281,20 @@ public struct FrameRateControl: View {
     }
 
     private func adjustFrameRate(increasing: Bool) {
+        if let next = Self.steppedValue(from: value, increasing: increasing, scale: scale) {
+            commit(next)
+        }
+    }
+
+    nonisolated static func steppedValue(from value: FrameRateLimit, increasing: Bool, scale: FrameRateSliderScale) -> FrameRateLimit? {
         if value == .matchDisplay {
-            if !increasing {
-                commit(FrameRateLimit(rawValue: scale.anchors.last ?? 120) ?? .fps120)
-            }
-            return
+            return increasing ? nil : (FrameRateLimit(rawValue: scale.anchors.last ?? 120) ?? .fps120)
         }
-        let next = value.rawValue + (increasing ? 1 : -1)
+        let next = min(value.rawValue, scale.upperBound) + (increasing ? 1 : -1)
         if next > scale.upperBound {
-            commit(.matchDisplay)
-        } else {
-            commit(FrameRateLimit(rawValue: max(1, next)) ?? value)
+            return .matchDisplay
         }
+        return FrameRateLimit(rawValue: max(1, next)) ?? value
     }
 
     private func resetInput() {
