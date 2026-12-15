@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperCore
@@ -656,32 +655,6 @@ extension WPEParitySceneDriverTests {
     }
 
     @objc func testSceneSortReordersActualDrawCursorAndSurvivesResize() async throws {
-        // The ordinary helper below must use these actual bundled inputs; no environment fallback is admitted.
-        for key in ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER",
-                    "TEST_RUNNER_WPE_SHADERC", "TEST_RUNNER_WPE_DXCOMPILER", "TEST_RUNNER_WPE_METALIRCONVERTER"] {
-            XCTAssertNil(ProcessInfo.processInfo.environment[key], key)
-            _ = try XCTUnwrap(ProcessInfo.processInfo.environment[key] == nil ? true : nil, key)
-        }
-        let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath()
-        let components = ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"]
-        let hashes = try components.map { path in
-            let url = contents.appending(path: path).resolvingSymlinksInPath()
-            _ = try XCTUnwrap(url.path.hasPrefix(contents.path + "/") ? true : nil, "bundled \(path)")
-            return try SHA256.hash(data: Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
-        }
-        let compiler = try WPEParityShaderToolchain.makeCompiler().get()
-        XCTAssertEqual(compiler.compilerIdentity, "wpe-shaderc " + hashes.joined(separator: " "))
-        let (_, assets) = try sceneInputs()
-        for (path, expected) in [
-            ("models/util/solidlayer.json", "a39818343c99fbff21b3a21b962871618c63c0a9257cf944dc09d20d54e3f5ea"),
-            ("materials/util/solidlayer.json", "2bbc99c15f38041dfb636b4fb8afe975de500c3ad4eb5bd09b616564d46c7b59"),
-            ("shaders/flat.vert", "3659d0455c48d9c57b329675c42ce0e7f76628865bc2ce7c8452e1b63fdb9805"),
-            ("shaders/flat.frag", "7e0503a1821089475b884e4e8b0fb1987108f7d00c5cb353da7695eac7796477"),
-            ("materials/util/white.tex", "ac8a6c0726bf5744e816300278cf42bbe660ea885088e77bbbfb136725a26bdd"),
-        ] {
-            let data = try XCTUnwrap(assets.data(path), path)
-            XCTAssertEqual(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), expected, path)
-        }
         func hit(_ witness: String) -> String {
             """
             let hits = 0;

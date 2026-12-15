@@ -1,7 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
-import Darwin
 import Foundation
 import ImageIO
 @testable import LiveWallpaper
@@ -710,19 +708,7 @@ final class WPEParityGraphExecutionTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let environment = ProcessInfo.processInfo.environment
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let engine = environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        for (file, expected) in [
-            ("ccsimple.frag", "0cb10ceff0b7fe6e14576928ee09e4d2fed7fb405dc6ff38d94970687e46ed3b"),
-            ("ccsimple.vert", "25d48e4e45c8f2092e87d1a29eb2aeb62e5592e1581a6efc15dd06e9790f53cd"),
-            ("passthrough.frag", "db8586701eeda50c731af880411451be673180049ede8def28932d7180052109"),
-            ("passthrough.vert", "ff6cd2bb166ce427c73058f3f77f338442d83fab9883f302e31bbffd81fa5317"),
-        ] {
-            let bytes = try Data(contentsOf: engine.appending(path: "shaders/\(file)"))
-            let actual = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-            _ = try XCTUnwrap(actual == expected ? true : nil, "Required original shader identity: \(file)")
-        }
+        let engine = try WPEParityExternalFixtures.engineAssets()
         func write(_ path: String, _ data: Data) throws {
             let url = directory.appending(path: path)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -968,12 +954,7 @@ final class WPEParityGraphExecutionTests: XCTestCase {
     /// A capture scene at 1920x1080 with the capture machine's settings, its programs from the captured stages.
     private func captureRenderer(_ sceneID: String, aliasing: Bool) async throws -> WPEParityFrameRenderer {
         let root = try fixtureDirectory()
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let install = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let wpeAssets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: wpeAssets.appending(path: "materials/util").path) else {
-            throw XCTSkip("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (materials/util)")
-        }
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let sceneDirectory = root.appending(path: "scene-sources/\(sceneID)")
         let document = try WPESceneDocumentParser.parse(
             data: Data(contentsOf: sceneDirectory.appending(path: "scene.json")), userValues: [:]

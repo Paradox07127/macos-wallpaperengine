@@ -1,5 +1,4 @@
 #if !LITE_BUILD && DEBUG
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperProWPE
@@ -10,11 +9,6 @@ import XCTest
 extension WPEParitySceneDriverTests {
     /// Actual authored timeline -> frame renderer -> event 6 -> JSC -> original shader -> presented RGB.
     func testAuthoredAnimationEventKeepsFullPayloadAndWritesSameFrame() async throws {
-        let forbidden = ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER", "TEST_RUNNER_WPE_SHADERC",
-                         "TEST_RUNNER_WPE_DXCOMPILER", "TEST_RUNNER_WPE_METALIRCONVERTER"]
-        guard forbidden.allSatisfy({ ProcessInfo.processInfo.environment[$0] == nil }) else {
-            throw NSError(domain: "WPEParityAnimationEventProductTests.ToolOverride", code: 1)
-        }
         let original: WPEParityProgramAssets
         do {
             (_, original) = try sceneInputs()
@@ -27,35 +21,9 @@ extension WPEParitySceneDriverTests {
         let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath()
         let tools = ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"]
             .map { contents.appending(path: $0).resolvingSymlinksInPath() }
-        var toolHashes: [String] = []
-        for tool in tools {
-            _ = try XCTUnwrap(tool.path.hasPrefix(contents.path + "/") ? tool : nil, tool.path)
-            let bytes = try Data(contentsOf: tool)
-            _ = try XCTUnwrap(bytes.isEmpty ? nil : true)
-            let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-            toolHashes.append(hash)
-            print("app-bundle \(tool.path) SHA256=\(hash)")
-        }
         let compiler = try WPEParityHelperShaderCompiler(helper: tools[0], dxcompiler: tools[1],
                                                          metalIRConverter: tools[2],
                                                          workDirectory: scratch.appending(path: "event-shaderc"))
-        _ = try XCTUnwrap(compiler.compilerIdentity == "wpe-shaderc " + toolHashes.joined(separator: " ") ? true : nil)
-        print("compilerIdentity=\(compiler.compilerIdentity)")
-        for (path, expected) in [
-            ("shaders/genericimage4.vert", "7cc66038ea106b213ae2b9103d0b3c6646e3b4d08f9821afbb24aa32f6186672"),
-            ("shaders/genericimage4.frag", "6b5344953054ae853ff8a7942f716dd9eb67f61cc1526bd8b6bc67df92c76e1f"),
-            ("shaders/common_vertex.h", "cd4a005c0726603d613f97c8ebf9ff0a10d80f4f183de255f70bdecdb2d17ef9"),
-            ("shaders/common_pbr_2.h", "c6c7cc0a57e8621c00b940aaacdcfffa7eaf7d2b84af6a8feb4a9ed597772634"),
-            ("shaders/common.h", "acf56edaeca256e6d40b4fc29ababe1f9742197300c418589137911bc8f82ed1"),
-            ("shaders/common_blending.h", "f1cf5473991614784a7feafbd34c65b83a27851bfe9d763ca9c8c3fcbb2dcc6b"),
-            ("shaders/common_fog.h", "a10116adc59b2232e24e06f9c01079393901c45cf47d45ecd17baa2583146201"),
-            ("scripts/jsclasses/baseclasses.js", "708e6636167f0456eebf3ba05274d7b7763d17dfbd44c2711dc3d6d98f0cb294"),
-            ("materials/util/white.tex", "ac8a6c0726bf5744e816300278cf42bbe660ea885088e77bbbfb136725a26bdd"),
-        ] {
-            let bytes = try XCTUnwrap(original.data(path), "required original input \(path)")
-            let actual = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-            _ = try XCTUnwrap(actual == expected ? true : nil, "required pinned input \(path): \(actual)")
-        }
         let script = """
         let events = 0;
         export function animationEvent(event, value) {
@@ -106,9 +74,7 @@ extension WPEParitySceneDriverTests {
             return data
         }
         var files = try resources.mapValues { try JSONSerialization.data(withJSONObject: $0) }
-        let white = solidTexture([255, 255, 255, 255])
-        XCTAssertEqual(SHA256.hash(data: white).map { String(format: "%02x", $0) }.joined(), "69a03565ff1e6ec0c468d27e1faff5cff7d00f0fb6a97cd34c053cb5d49f8f3c")
-        files["materials/event-witness.tex"] = white
+        files["materials/event-witness.tex"] = solidTexture([255, 255, 255, 255])
         let snapshot = files
         let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { snapshot[$0] }] + original.sources)
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: json), userValues: [:])

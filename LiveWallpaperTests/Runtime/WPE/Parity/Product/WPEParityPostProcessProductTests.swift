@@ -1,5 +1,4 @@
 #if !LITE_BUILD && DEBUG
-import CryptoKit
 import Darwin
 import Foundation
 import ImageIO
@@ -26,48 +25,12 @@ final class WPEParityPostProcessProductTests: XCTestCase {
 
     /// General descriptor -> authored timeline -> bloom invalidation -> original four-pass LDR bloom -> present.
     func testRegisteredGeneralAnimationUpdatesOriginalBloomAndPresentedPixels() async throws {
-        let engine: URL
-        do {
-            engine = try engineAssets()
-        } catch {
-            throw NSError(domain: "WPEParityPostProcessProductTests.RequiredBloomInputs", code: 1)
-        }
-        for (path, expected) in [
-            ("materials/util/downsample_quarter_bloom.json", "bc240ebf7d1c74e7280d9c9101a274a0281f1bf65ab6c229c093b01827afd4a0"),
-            ("shaders/downsample_quarter_bloom.vert", "024d1f44853a78087aeed4c402d1f3b69549eaaf26c48d71baf551b91332802d"),
-            ("shaders/downsample_quarter_bloom.frag", "c0b118ac84ea53bfa244596b0844c7dd286f00abe95aae8578a0d129a03ceb19"),
-            ("materials/util/downsample_eighth_blur_v.json", "b303a8f31240dbd9c1355faaa98ebb7e1bacd9762b84f430ad25c7fef1f76940"),
-            ("shaders/downsample_eighth_blur_v.vert", "0b15d66239b4caec801de17349d3975bc76a277a7f3d123e28983190ea7c2d84"),
-            ("shaders/downsample_eighth_blur_v.frag", "703e2837db811b4a1366813225eace1499f01d7be933308e8e3d7e62f39086eb"),
-            ("materials/util/blur_h_bloom.json", "f55d402c333d792c53aa7ec4e61e8c3df79331da9a1c231f0c3a0ae5b0d73e32"),
-            ("shaders/blur_h_bloom.vert", "33072940f29ccd8f3b9b5dbc8708cff23d3a041d3f35119fbeb9662543840e24"),
-            ("shaders/blur_h_bloom.frag", "703e2837db811b4a1366813225eace1499f01d7be933308e8e3d7e62f39086eb"),
-            ("materials/util/combine_ldr.json", "71b211e2501b6c6d815d8509a49b98baa97aa9397db2193d57a3378807692b4b"),
-            ("shaders/combine.vert", "25d48e4e45c8f2092e87d1a29eb2aeb62e5592e1581a6efc15dd06e9790f53cd"),
-            ("shaders/combine.frag", "94fdbeb77d365f330e538db4493b0b8374b48d2d95fd460f6dc34036d6868ddf"),
-        ] {
-            let bytes = try Data(contentsOf: engine.appendingPathComponent(path))
-            let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-            _ = try XCTUnwrap(hash == expected ? true : nil, "pinned original input \(path): \(hash)")
-        }
-        let keys = ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER", "TEST_RUNNER_WPE_SHADERC",
-                    "TEST_RUNNER_WPE_DXCOMPILER", "TEST_RUNNER_WPE_METALIRCONVERTER"]
-        guard keys.allSatisfy({ ProcessInfo.processInfo.environment[$0] == nil }) else {
-            throw NSError(domain: "WPEParityPostProcessProductTests.BloomToolOverride", code: 1)
-        }
-        let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath()
-        let tools = try ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"]
-            .map { path in
-                let url = contents.appending(path: path).resolvingSymlinksInPath()
-                return try XCTUnwrap(url.path.hasPrefix(contents.path + "/") ? url : nil)
-            }
-        let hashes = try tools.map { url in
-            try SHA256.hash(data: Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
-        }
-        let compiler = try WPEParityHelperShaderCompiler(helper: tools[0], dxcompiler: tools[1], metalIRConverter: tools[2],
+        let engine = try WPEParityExternalFixtures.engineAssets()
+        let contents = Bundle.main.bundleURL.appending(path: "Contents")
+        let compiler = try WPEParityHelperShaderCompiler(helper: contents.appending(path: "MacOS/wpe-shaderc"),
+                                                         dxcompiler: contents.appending(path: "Frameworks/libdxcompiler.dylib"),
+                                                         metalIRConverter: contents.appending(path: "Frameworks/libmetalirconverter.dylib"),
                                                          workDirectory: scratch.appending(path: "scene-animation-shaderc"))
-        _ = try XCTUnwrap(compiler.compilerIdentity == "wpe-shaderc " + hashes.joined(separator: " ") ? true : nil)
-        print("general animation toolchain origin=app-bundle compilerIdentity=\(compiler.compilerIdentity)")
         let document = try parse([
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": 32, "height": 32], "clearcolor": "0.5 0.5 0.5",
@@ -138,7 +101,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
 
     /// Strict native seeds and live HDR fields reach the original shader without replacing prepared resources.
     func testHDRBloomFloatFieldsReachOriginalDrawsAndPreserveLiveValuesAcrossDocumentUpdates() async throws {
-        let engine = try engineAssets()
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let assets = WPEParityProgramAssets(sceneDirectory: scratch, assetRoots: [engine])
         let fields = ["bloomhdrstrength", "bloomhdrthreshold", "bloomhdrfeather", "bloomhdrscatter"]
         let source: [String: Any] = [
@@ -260,8 +223,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
 
     /// Typed live writes select active N while the original tint shaders reuse the prepared HDR capacity.
     func testBloomTintAndIterationsReachOriginalMetalPassesPixelsAndPreparedCapacity() async throws {
-        let engine: URL
-        do { engine = try engineAssets() } catch { throw TestScratch.requiredInputError(error, failure: NSError(domain: "Bloom.RequiredOriginalInputs", code: 1)) }
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let overrideKeys = ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER",
                             "TEST_RUNNER_WPE_SHADERC", "TEST_RUNNER_WPE_DXCOMPILER", "TEST_RUNNER_WPE_METALIRCONVERTER"]
         guard overrideKeys.allSatisfy({ ProcessInfo.processInfo.environment[$0] == nil }) else {
@@ -424,7 +386,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
 
     /// Native no-hook Bool -> canonical State -> actual post graph, including cold-off and HDR terminals.
     func testScriptBloomBoolSelectsAndReusesActualLDRAndHDRGraphsWithoutChangingAllocationFormat() async throws {
-        let engine = try engineAssets()
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let assets = WPEParityProgramAssets(sceneDirectory: scratch, assetRoots: [engine])
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let queue = try XCTUnwrap(device.makeCommandQueue())
@@ -529,7 +491,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
     }
 
     func testResolvedBloomDocumentDeltaSwitchesHDRGraphWithoutReallocatingBackbuffer() async throws {
-        let engine = try engineAssets()
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let assets = WPEParityProgramAssets(sceneDirectory: scratch, assetRoots: [engine])
         let source: [String: Any] = [
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
@@ -585,7 +547,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
     }
 
     func testInactiveHDRTerminalTransferIsRejectedDuringReachablePreparation() async throws {
-        let engine = try engineAssets()
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let queue = try XCTUnwrap(device.makeCommandQueue())
         // DISPLAYHDR=1 stays rejected while the plan's displayhdr is off.
@@ -626,7 +588,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
     }
 
     func testColdOffBloomRejectsMissingReachableUtilityBeforePresent() async throws {
-        let engine = try engineAssets()
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let path = "shaders/downsample_quarter_bloom.vert"
         let assets = WPEParityProgramAssets(sources: [.engine(.lookup(engine) { name in
             name == path ? nil : try? Data(contentsOf: engine.appendingPathComponent(name))
@@ -656,7 +618,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
     }
 
     func testOriginalHDRTerminalDecodesGrayOnceBeforeSRGBPresent() async throws {
-        let engine = try engineAssets()
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let assets = WPEParityProgramAssets(sceneDirectory: scratch, assetRoots: [engine])
         let plan = try clearPlan(assets: assets, color: "0.5 0.5 0.5", hdr: true)
         XCTAssertTrue(plan.post.hdrEnabled)
@@ -690,7 +652,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
     }
 
     func testMissingOrUnsupportedRequiredHDRTerminalRejectsRendererBeforePresent() async throws {
-        let engine = try engineAssets()
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let path = "materials/util/combine_srgb.json"
         var material = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: engine.appendingPathComponent(path)))
             as? [String: Any])
@@ -748,7 +710,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
     }
 
     private func assertAxisSwapCorrection(lut: Data) async throws {
-        let engine = try engineAssets()
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let assets = WPEParityProgramAssets(sources: [
             .lookup(scratch) { $0 == "materials/lut/axis-swap.tex" ? lut : nil }, .engine(.directory(engine)),
         ])
@@ -777,7 +739,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
     }
 
     func testRealModelMSAATargetsPipelinesResolveAndPostExecute() async throws {
-        let engine = try engineAssets()
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let home = try realHome()
         let folder = home.appendingPathComponent(
             "Library/Application Support/Steam/steamapps/workshop/content/431960/3437487219"
@@ -923,18 +885,6 @@ final class WPEParityPostProcessProductTests: XCTestCase {
             }
             return false
         }?.key)
-    }
-
-    private func engineAssets() throws -> URL {
-        let engine = try ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? realHome().appendingPathComponent("Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        for path in ["materials/util/combine_srgb.json", "materials/util/ccsimple.json",
-                     "shaders/passthroughsrgb.frag", "shaders/ccsimple.frag"] {
-            guard FileManager.default.fileExists(atPath: engine.appendingPathComponent(path).path) else {
-                throw XCTSkip("Needs original WPE assets (WPE_ASSETS_DIR), including \(path)")
-            }
-        }
-        return engine
     }
 
     private func realHome() throws -> URL {

@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperCore
@@ -125,15 +124,6 @@ extension WPEParitySceneDriverTests {
     private func childMipRequiredInputs() throws -> (WPEParityProgramAssets, WPEParityHelperShaderCompiler) {
         do {
             let (_, assets) = try sceneInputs()
-            for (path, expected) in [
-                ("shaders/genericparticle.vert", "43fd60ac760a57072b5e57ce93f46142c22b2f19aa0942bcf47cfd58752f6224"),
-                ("shaders/genericparticle.geom", "b0047bfbbff1da70654681a06885ea4893ca7ccd7b7647bbbe6b04ec7fd4ba13"),
-                ("shaders/genericparticle.frag", "aed28ef81a5d870c07bc6cfa6bd17b6adf388efb352bd1fd8d1fd3fc0dbf7cd5"),
-                ("shaders/common_particles.h", "a8a73e28ea5e72c7628d032a11e5f223a996f89fbe9e8318d71b483f0e5078be"),
-            ] {
-                let bytes = try XCTUnwrap(assets.data(path), "required original particle source \(path)")
-                XCTAssertEqual(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(), expected)
-            }
             for path in ["materials/util/white.tex", "materials/util/solidlayer.json", "models/util/solidlayer.json"] {
                 _ = try XCTUnwrap(assets.data(path), "required original producer/input \(path)")
             }

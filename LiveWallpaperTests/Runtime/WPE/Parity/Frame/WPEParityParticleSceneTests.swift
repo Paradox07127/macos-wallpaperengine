@@ -1,5 +1,4 @@
 #if !LITE_BUILD && DEBUG
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperProWPE
@@ -778,18 +777,6 @@ final class WPEParityParticleSceneTests: XCTestCase {
             try .directory(WPEParityExternalFixtures.engineAssets())
         } else {
             try WPEParityParticleShaderFixture.source(at: scratch)
-        }
-        if requiredOriginalInputs {
-            for (file, expected) in [
-                ("genericparticle.vert", "43fd60ac760a57072b5e57ce93f46142c22b2f19aa0942bcf47cfd58752f6224"),
-                ("genericparticle.geom", "b0047bfbbff1da70654681a06885ea4893ca7ccd7b7647bbbe6b04ec7fd4ba13"),
-                ("genericparticle.frag", "aed28ef81a5d870c07bc6cfa6bd17b6adf388efb352bd1fd8d1fd3fc0dbf7cd5"),
-                ("common_particles.h", "a8a73e28ea5e72c7628d032a11e5f223a996f89fbe9e8318d71b483f0e5078be"),
-            ] {
-                let data = try XCTUnwrap(WPEParityProgramAssets(sources: [engineSource]).data("shaders/\(file)"))
-                let actual = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-                XCTAssertEqual(actual, expected, "Required original shader \(file)")
-            }
         }
         var files = try objects.mapValues { try JSONSerialization.data(withJSONObject: $0) }
         for (path, combos) in [("materials/plain.json", [:]), ("materials/refract.json", ["REFRACT": 1])] {

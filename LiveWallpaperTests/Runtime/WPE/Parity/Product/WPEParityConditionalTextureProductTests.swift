@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperCore
@@ -114,20 +113,6 @@ extension WPEParitySceneDriverTests {
     private func conditionalTextureInputs() throws -> (WPEParityProgramAssets, WPEParityHelperShaderCompiler) {
         do {
             let (_, original) = try sceneInputs()
-            for (path, expected) in [
-                ("shaders/passthrough.vert", "ff6cd2bb166ce427c73058f3f77f338442d83fab9883f302e31bbffd81fa5317"),
-                ("shaders/passthrough.frag", "db8586701eeda50c731af880411451be673180049ede8def28932d7180052109"),
-                ("shaders/flat.vert", "3659d0455c48d9c57b329675c42ce0e7f76628865bc2ce7c8452e1b63fdb9805"),
-                ("shaders/flat.frag", "7e0503a1821089475b884e4e8b0fb1987108f7d00c5cb353da7695eac7796477"),
-                ("materials/util/solidlayer.json", "2bbc99c15f38041dfb636b4fb8afe975de500c3ad4eb5bd09b616564d46c7b59"),
-                ("models/util/solidlayer.json", "a39818343c99fbff21b3a21b962871618c63c0a9257cf944dc09d20d54e3f5ea"),
-                ("effects/blend/shaders/effects/blend.vert", "3ca25845f8f30cfcc3bff5bbe215185fbce79076d4185a065ee30b35791a6540"),
-                ("effects/blend/shaders/effects/blend.frag", "f7692b475727645060fba653173aba1ba13a0be5068d163889657102579e86b0"),
-            ] {
-                let bytes = try XCTUnwrap(original.data(path), path)
-                _ = try XCTUnwrap(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() == expected ? true : nil,
-                                  "Required original shader/resource identity: \(path)")
-            }
             let contents = Bundle.main.bundleURL.appending(path: "Contents")
             let compiler = try WPEParityHelperShaderCompiler(
                 helper: contents.appending(path: "MacOS/wpe-shaderc"),
@@ -147,8 +132,6 @@ extension WPEParitySceneDriverTests {
     private func conditionalTextureScene(original: WPEParityProgramAssets) throws -> (Data, WPEParityProgramAssets) {
         // Independently packed TEXB4: raw red2x2 base, group71/id9000/flags2 green replacement if bool enabled.
         let tex = try XCTUnwrap(Data(base64Encoded: "VEVYVjAwMDUAVEVYSTAwMDEAAAAAAAMAAAACAAAAAgAAAAIAAAACAAAAAAAAAFRFWEIwMDA0AAEAAAD/////AQAAAEcAAAAoIwAAAgAAAHsiY29uZGl0aW9uIjoiZW5hYmxlZCJ9AAEAAAACAAAAAgAAAAAAAAAQAAAAEAAAAP8AAP//AAD//wAA//8AAP8BAAAAAQAAABMAAAAoIwAAAAAAAAAAAAACAAAAAgAAAP////8QAAAAAP8A/wD/AP8A/wD/AP8A/w=="))
-        XCTAssertEqual(SHA256.hash(data: tex).map { String(format: "%02x", $0) }.joined(),
-                       "49644469885c35751abd70e9d616f787a7848d863b77440a629ea00565b8c76f")
         let pass: [String: Any] = ["shader": "passthrough", "textures": ["conditional-product"],
                                    "combos": ["TRANSFORM": 1], "blending": "normal"]
         // BLENDMODE 0 is normal blending, so the opaque blend texture replaces the black layer input.

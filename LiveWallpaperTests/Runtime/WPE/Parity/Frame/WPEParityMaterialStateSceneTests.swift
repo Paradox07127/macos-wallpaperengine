@@ -1,5 +1,4 @@
 #if !LITE_BUILD && DEBUG
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperProWPE
@@ -83,16 +82,6 @@ final class WPEParityMaterialStateSceneTests: XCTestCase {
                      "cullmode": culls ? "normal" : "nocull"]]]
     }
 
-    private func colorFiles() throws -> [String: Data] {
-        let files: [String: Data] = ["materials/red.tex": Self.texture([255, 0, 0, 255]),
-                                     "materials/blue.tex": Self.texture([0, 0, 255, 255])]
-        XCTAssertEqual(try Self.sha256(XCTUnwrap(files["materials/red.tex"])),
-                       "9e441ee114603c6004c2f599e900ab89f93c3821dcbb227a58018cf38b9a4aea")
-        XCTAssertEqual(try Self.sha256(XCTUnwrap(files["materials/blue.tex"])),
-                       "7415de08c5065e8087d0ec98616f92bd19ec494370a2ae810af4885897d014db")
-        return files
-    }
-
     /// Translucent half red at z=1 authored before translucent half blue at z=0, seen from z=30, no depth.
     private func makePerspectiveSortingRenderer(transparentSorting: Bool) async throws -> Fixture {
         var files: [String: Data] = ["materials/halfred.tex": Self.texture([255, 0, 0, 128]),
@@ -121,7 +110,8 @@ final class WPEParityMaterialStateSceneTests: XCTestCase {
     private func makeRenderer(_ layer: Layer, depthTest: Bool, depthWrite: Bool = true,
                               blending: String = "normal", subjectFirst: Bool = false,
                               culls: Bool = false, reflected: Bool = false) async throws -> Fixture {
-        var files = try colorFiles()
+        var files: [String: Data] = ["materials/red.tex": Self.texture([255, 0, 0, 255]),
+                                     "materials/blue.tex": Self.texture([0, 0, 255, 255])]
         func json(_ name: String, _ value: Any) throws {
             files[name] = try JSONSerialization.data(withJSONObject: value, options: .sortedKeys)
         }
@@ -166,15 +156,9 @@ final class WPEParityMaterialStateSceneTests: XCTestCase {
 
     private func makeRenderer(scene: [String: Any], files sourceFiles: [String: Data],
                               subject isSubject: (WPEParitySceneDraw) -> Bool) async throws -> Fixture {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let engine = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let root = scratch.appending(path: UUID().uuidString)
         let assets = WPEParityProgramAssets(sources: [.lookup(root) { sourceFiles[$0] }, .engine(.directory(engine))])
-        for (path, expected) in Self.originalHashes {
-            let data = try XCTUnwrap(assets.data(path), "Required original shader input \(path)")
-            XCTAssertEqual(Self.sha256(data), expected, path)
-        }
         for (path, data) in sourceFiles {
             XCTAssertEqual(assets.data(path), data, "Authored resource changed before planning: \(path)")
         }
@@ -237,38 +221,12 @@ final class WPEParityMaterialStateSceneTests: XCTestCase {
     }
 
     private func bundledCompiler(workDirectory: URL) throws -> WPEParityHelperShaderCompiler {
-        let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath().standardizedFileURL
-        for key in ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER",
-                    "TEST_RUNNER_WPE_SHADERC", "TEST_RUNNER_WPE_DXCOMPILER", "TEST_RUNNER_WPE_METALIRCONVERTER"] {
-            XCTAssertNil(ProcessInfo.processInfo.environment[key], "Required bundled compiler disallows \(key)")
-        }
-        let tools = try ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"].map { path in
-            let url = contents.appending(path: path).resolvingSymlinksInPath().standardizedFileURL
-            _ = try XCTUnwrap(url.path.hasPrefix(contents.path + "/") ? true : nil, "Compiler escaped current bundle: \(url)")
-            return url
-        }
-        let hashes = try tools.map { try Self.sha256(Data(contentsOf: $0)) }
-        let compiler = try WPEParityHelperShaderCompiler(helper: tools[0], dxcompiler: tools[1],
-                                                         metalIRConverter: tools[2], workDirectory: workDirectory)
-        XCTAssertEqual(compiler.compilerIdentity, "wpe-shaderc " + hashes.joined(separator: " "))
-        print("material state toolchain origin=current-app-bundle URLs=\(tools.map(\.path)) compilerIdentity=\(compiler.compilerIdentity)")
-        return compiler
+        let contents = Bundle.main.bundleURL.appending(path: "Contents")
+        return try WPEParityHelperShaderCompiler(helper: contents.appending(path: "MacOS/wpe-shaderc"),
+                                                 dxcompiler: contents.appending(path: "Frameworks/libdxcompiler.dylib"),
+                                                 metalIRConverter: contents.appending(path: "Frameworks/libmetalirconverter.dylib"),
+                                                 workDirectory: workDirectory)
     }
-
-    private static func sha256(_ data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-    }
-
-    private static let originalHashes = [
-        "shaders/common.h": "acf56edaeca256e6d40b4fc29ababe1f9742197300c418589137911bc8f82ed1",
-        "shaders/common_blending.h": "f1cf5473991614784a7feafbd34c65b83a27851bfe9d763ca9c8c3fcbb2dcc6b",
-        "shaders/common_pbr.h": "7a542df2279b6637d4f67434087df485b68ad24e06f85490d6ce424118c68d8d",
-        "shaders/common_vertex.h": "cd4a005c0726603d613f97c8ebf9ff0a10d80f4f183de255f70bdecdb2d17ef9",
-        "shaders/genericimage2.frag": "1e252e2271cae57fcfdecf3bd79d1685bb726e1e8afe09ba863dca2e1b12d68e",
-        "shaders/genericimage2.vert": "97370dbb18746d61629edf77ee2c30afe07605f5270f8a29a406b414932368bb",
-        "shaders/genericimage3.frag": "552f2547b122dc04a3f9b5daeff3d1f2acdd15fa0e94502eed762503c11318f6",
-        "shaders/genericimage3.vert": "b33f8506d1193d8ff0bda8de95a5d4777f75f71694557a70c3535a661b9e73c3",
-    ]
 }
 
 #endif

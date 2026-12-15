@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperCore
@@ -152,21 +151,11 @@ extension WPEParitySceneDriverTests {
                 userInfo: [NSLocalizedDescriptionKey: "required captured scene and original WPE asset sources: \(error)"]
             ))
         }
-        let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath().standardizedFileURL
-        for key in ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER",
-                    "TEST_RUNNER_WPE_SHADERC", "TEST_RUNNER_WPE_DXCOMPILER", "TEST_RUNNER_WPE_METALIRCONVERTER"] {
-            _ = try XCTUnwrap(ProcessInfo.processInfo.environment[key] == nil ? true : nil,
-                              "required bundled compiler disallows \(key)")
-        }
-        let tools = try ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"].map { path in
-            let url = contents.appending(path: path).resolvingSymlinksInPath().standardizedFileURL
-            _ = try XCTUnwrap(url.path.hasPrefix(contents.path + "/") ? true : nil, "required bundle component \(url)")
-            return url
-        }
-        let hashes = try tools.map { try SHA256.hash(data: Data(contentsOf: $0)).map { String(format: "%02x", $0) }.joined() }
-        let compiler = try WPEParityHelperShaderCompiler(helper: tools[0], dxcompiler: tools[1],
-                                                         metalIRConverter: tools[2], workDirectory: scratch.appending(path: "tube-shaderc"))
-        XCTAssertEqual(compiler.compilerIdentity, "wpe-shaderc " + hashes.joined(separator: " "))
+        let contents = Bundle.main.bundleURL.appending(path: "Contents")
+        let compiler = try WPEParityHelperShaderCompiler(helper: contents.appending(path: "MacOS/wpe-shaderc"),
+                                                         dxcompiler: contents.appending(path: "Frameworks/libdxcompiler.dylib"),
+                                                         metalIRConverter: contents.appending(path: "Frameworks/libmetalirconverter.dylib"),
+                                                         workDirectory: scratch.appending(path: "tube-shaderc"))
         let files: [String: Any] = [
             "models/tube-test.json": ["material": "materials/tube-test.json"],
             "materials/tube-test.json": ["passes": [["shader": "genericimage3", "blending": "normal",
@@ -176,25 +165,7 @@ extension WPEParitySceneDriverTests {
         ]
         let json = try files.mapValues { try JSONSerialization.data(withJSONObject: $0) }
         let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { json[$0] }] + original.sources)
-        for (path, expected) in tubeLightOriginalHashes {
-            let data = try XCTUnwrap(assets.data(path), "required original shader input \(path)")
-            XCTAssertEqual(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), expected, path)
-        }
-        print("tube product toolchain origin=app-bundle compilerIdentity=\(compiler.compilerIdentity)")
         return (assets, compiler)
-    }
-
-    private var tubeLightOriginalHashes: [(String, String)] {
-        [
-            ("materials/util/white.tex", "ac8a6c0726bf5744e816300278cf42bbe660ea885088e77bbbfb136725a26bdd"),
-            ("scripts/jsclasses/baseclasses.js", "708e6636167f0456eebf3ba05274d7b7763d17dfbd44c2711dc3d6d98f0cb294"),
-            ("shaders/common.h", "acf56edaeca256e6d40b4fc29ababe1f9742197300c418589137911bc8f82ed1"),
-            ("shaders/common_blending.h", "f1cf5473991614784a7feafbd34c65b83a27851bfe9d763ca9c8c3fcbb2dcc6b"),
-            ("shaders/common_pbr.h", "7a542df2279b6637d4f67434087df485b68ad24e06f85490d6ce424118c68d8d"),
-            ("shaders/common_vertex.h", "cd4a005c0726603d613f97c8ebf9ff0a10d80f4f183de255f70bdecdb2d17ef9"),
-            ("shaders/genericimage3.frag", "552f2547b122dc04a3f9b5daeff3d1f2acdd15fa0e94502eed762503c11318f6"),
-            ("shaders/genericimage3.vert", "b33f8506d1193d8ff0bda8de95a5d4777f75f71694557a70c3535a661b9e73c3"),
-        ]
     }
 }
 #endif

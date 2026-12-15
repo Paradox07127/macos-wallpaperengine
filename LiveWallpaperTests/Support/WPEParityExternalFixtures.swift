@@ -1,4 +1,5 @@
 #if !LITE_BUILD && DEBUG
+import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperProWPE
@@ -32,8 +33,15 @@ enum WPEParityExternalFixtures {
 
     static func engineAssets() throws -> URL {
         let engine = try directory("WPE_ASSETS_DIR")
-        guard FileManager.default.isReadableFile(atPath: engine.appending(path: "materials/util").path) else {
-            throw CocoaError(.fileReadNoSuchFile, userInfo: [NSURLErrorKey: engine])
+        for (path, expected) in [
+            ("shaders/genericimage2.vert", "97370dbb18746d61629edf77ee2c30afe07605f5270f8a29a406b414932368bb"),
+            ("shaders/genericparticle.geom", "b0047bfbbff1da70654681a06885ea4893ca7ccd7b7647bbbe6b04ec7fd4ba13"),
+            ("materials/util/white.tex", "ac8a6c0726bf5744e816300278cf42bbe660ea885088e77bbbfb136725a26bdd"),
+        ] where try SHA256.hash(data: Data(contentsOf: engine.appending(path: path)))
+            .map({ String(format: "%02x", $0) }).joined() != expected {
+            throw NSError(domain: "WPEParityExternalFixtures.EngineAssets", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "WPE_ASSETS_DIR is not a Wallpaper Engine 2.8.42 assets root: \(path) differs",
+            ])
         }
         return engine
     }

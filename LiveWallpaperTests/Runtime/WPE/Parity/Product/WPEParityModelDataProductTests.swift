@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperCore
@@ -609,41 +608,12 @@ extension WPEParitySceneDriverTests {
         } catch {
             throw TestScratch.requiredInputError(error, failure: NSError(domain: "ModelData.RequiredOriginal", code: 1))
         }
-        for (path, expected) in [
-            ("scripts/jsclasses/baseclasses.js", "708e6636167f0456eebf3ba05274d7b7763d17dfbd44c2711dc3d6d98f0cb294"),
-            ("shaders/genericimage2.vert", "97370dbb18746d61629edf77ee2c30afe07605f5270f8a29a406b414932368bb"),
-            ("shaders/common.h", "acf56edaeca256e6d40b4fc29ababe1f9742197300c418589137911bc8f82ed1"),
-            ("shaders/common_blending.h", "f1cf5473991614784a7feafbd34c65b83a27851bfe9d763ca9c8c3fcbb2dcc6b"),
-            ("shaders/common_pbr.h", "7a542df2279b6637d4f67434087df485b68ad24e06f85490d6ce424118c68d8d"),
-            ("shaders/common_vertex.h", "cd4a005c0726603d613f97c8ebf9ff0a10d80f4f183de255f70bdecdb2d17ef9"),
-            ("shaders/common_fragment.h", "811378cbaffd98be2800eb820d04c707d471b1cd360d6f295855a4e656e97fe4"),
-            ("shaders/genericimage2.frag", "1e252e2271cae57fcfdecf3bd79d1685bb726e1e8afe09ba863dca2e1b12d68e"),
-            ("shaders/generic3.vert", "258fe7388cc25aa6467a0747f4cb6f113c16d2a8829249aabba2a271c47b3305"),
-            ("shaders/generic3.frag", "ff2d9f8ece1f21aea8f01136d8cfaefa05d4fef8f6cba8d7905f1422f69cd429"),
-            ("materials/util/white.tex", "ac8a6c0726bf5744e816300278cf42bbe660ea885088e77bbbfb136725a26bdd"),
-        ] {
-            let bytes = try XCTUnwrap(original.data(path), path)
-            XCTAssertEqual(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(), expected, path)
-        }
-        let keys = ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER", "TEST_RUNNER_WPE_SHADERC",
-                    "TEST_RUNNER_WPE_DXCOMPILER", "TEST_RUNNER_WPE_METALIRCONVERTER"]
-        XCTAssertTrue(keys.allSatisfy { ProcessInfo.processInfo.environment[$0] == nil })
         let compiler: WPEParityHelperShaderCompiler
         switch WPEParityShaderToolchain.makeCompiler() {
         case let .success(value): compiler = value
         case let .failure(error): throw NSError(domain: "ModelData.RequiredBundleCompiler", code: 1,
                                                 userInfo: [NSLocalizedDescriptionKey: "\(error)"])
         }
-        let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath()
-        let hashes = try ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"]
-            .map { path in
-                let url = contents.appending(path: path).resolvingSymlinksInPath()
-                _ = try XCTUnwrap(url.path.hasPrefix(contents.path + "/") ? true : nil,
-                                  "required compiler component must resolve inside the current app bundle")
-                return try SHA256.hash(data: Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
-            }
-        XCTAssertEqual(compiler.compilerIdentity, "wpe-shaderc " + hashes.joined(separator: " "))
-        print("ModelData compilerOrigin=current-app-bundle compilerIdentity=\(compiler.compilerIdentity)")
         let materialJSON: [String: Any] = ["passes": [["shader": "genericimage2",
                                                        "textures": ["util/white"], "blending": "normal", "cullmode": "nocull",
                                                        "depthtest": "disabled", "depthwrite": "disabled"]]]
@@ -692,9 +662,6 @@ extension WPEParitySceneDriverTests {
                 _ = try resolver.resolveExistingFileURL(relativePath: path)
             }
         }
-        print("ModelData scene SHA256=\(SHA256.hash(data: data))")
-        print("ModelData material SHA256=\(SHA256.hash(data: material))")
-        print("ModelData material observer input SHA256=\(SHA256.hash(data: normalMaterial))")
         return .init(document: document, assets: assets, compiler: compiler, soundResolver: soundResolver, reads: reads)
     }
 

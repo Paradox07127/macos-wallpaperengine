@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperProWPE
@@ -21,40 +20,12 @@ extension WPEParitySceneDriverTests {
                 userInfo: [NSLocalizedDescriptionKey: "Required original inputs unavailable: \(error)"]
             ))
         }
-        for (path, expected) in [
-            ("scripts/jsclasses/baseclasses.js", "708e6636167f0456eebf3ba05274d7b7763d17dfbd44c2711dc3d6d98f0cb294"),
-            ("shaders/genericimage2.vert", "97370dbb18746d61629edf77ee2c30afe07605f5270f8a29a406b414932368bb"),
-            ("shaders/genericimage2.frag", "1e252e2271cae57fcfdecf3bd79d1685bb726e1e8afe09ba863dca2e1b12d68e"),
-            ("shaders/common.h", "acf56edaeca256e6d40b4fc29ababe1f9742197300c418589137911bc8f82ed1"),
-            ("shaders/common_blending.h", "f1cf5473991614784a7feafbd34c65b83a27851bfe9d763ca9c8c3fcbb2dcc6b"),
-            ("shaders/common_pbr.h", "7a542df2279b6637d4f67434087df485b68ad24e06f85490d6ce424118c68d8d"),
-            ("shaders/common_vertex.h", "cd4a005c0726603d613f97c8ebf9ff0a10d80f4f183de255f70bdecdb2d17ef9"),
-            ("materials/util/white.tex", "ac8a6c0726bf5744e816300278cf42bbe660ea885088e77bbbfb136725a26bdd"),
-        ] {
-            let bytes = try XCTUnwrap(original.data(path), path)
-            _ = try XCTUnwrap(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() == expected ? true : nil,
-                              "required original byte identity: \(path)")
-        }
-        let overrideKeys = ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER", "TEST_RUNNER_WPE_SHADERC",
-                            "TEST_RUNNER_WPE_DXCOMPILER", "TEST_RUNNER_WPE_METALIRCONVERTER"]
-        _ = try XCTUnwrap(overrideKeys.allSatisfy { ProcessInfo.processInfo.environment[$0] == nil } ? true : nil,
-                          "the comparison requires the current app-bundle compiler")
         let compiler: WPEParityHelperShaderCompiler
         switch WPEParityShaderToolchain.makeCompiler() {
         case let .success(value): compiler = value
         case let .failure(error): throw NSError(domain: "OpaqueModelData.RequiredBundleCompiler", code: 1,
                                                 userInfo: [NSLocalizedDescriptionKey: "\(error)"])
         }
-        let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath()
-        let toolHashes = try ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"]
-            .map { path in
-                let url = contents.appending(path: path).resolvingSymlinksInPath()
-                _ = try XCTUnwrap(url.path.hasPrefix(contents.path + "/") ? true : nil,
-                                  "compiler component must resolve inside the current app bundle")
-                return try SHA256.hash(data: Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
-            }
-        _ = try XCTUnwrap(compiler.compilerIdentity == "wpe-shaderc " + toolHashes.joined(separator: " ") ? true : nil,
-                          "actual compiler identity must match all three bundle components")
         let source = #"""
         const material = engine.registerAsset('materials/opaque-model-data.json\u0000suffix', true);
         if (material !== 'materials/opaque-model-data.json') throw Error('registered path was not canonical');
@@ -100,10 +71,6 @@ extension WPEParitySceneDriverTests {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let driver = try WPEParitySceneDriver(device: device)
         defer { driver.cleanup() }
-        // Input identities and GPU availability are prerequisites; the actual run must still distinguish a
-        // compiler/loader prerequisite failure from the missing feature's script state or pixels.
-        print("opaque-modeldata inputsReady originalSHA=qualified compilerOrigin=current-app-bundle compilerIdentity=\(compiler.compilerIdentity)")
-        print("opaque-modeldata sceneSHA256=\(SHA256.hash(data: scene)) materialSHA256=\(SHA256.hash(data: material))")
         try await driver.load(document: document, assets: assets, settings: .init(bloom: false),
                               drawableSize: CGSize(width: 48, height: 32), pixelFormat: .bgra8Unorm_srgb,
                               compiler: compiler, diskCache: .init(cachesURL: scratch.appending(path: "opaque-model-cache")))

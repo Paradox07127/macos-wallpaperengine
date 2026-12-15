@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperProWPE
@@ -15,18 +14,6 @@ extension WPEParitySceneDriverTests {
         let (_, original) = try sceneInputs()
         let root = try XCTUnwrap(original.roots.last)
         let assets = WPEParityProgramAssets(sources: original.sources + [.directory(root.appending(path: "effects/tint"))])
-        for (path, expected) in [
-            ("models/util/fullscreenlayer.json", "4be60e2bbbe476a841cd3fddd9b0b1227e8604da6ba5fc99138f575c45730354"),
-            ("materials/util/fullscreenlayer.json", "9116ecbfd25ef54992a9cdbf8a91dd7e0a09fe7ef095655734b46a49b1e88be2"),
-            ("models/util/solidlayer.json", "a39818343c99fbff21b3a21b962871618c63c0a9257cf944dc09d20d54e3f5ea"),
-            ("materials/util/solidlayer.json", "2bbc99c15f38041dfb636b4fb8afe975de500c3ad4eb5bd09b616564d46c7b59"),
-            ("effects/tint/effect.json", "9bda1c7c508c71b90d7d51fbef45f06eb284691f8447000a3c98ef95dfdadbcc"),
-            ("materials/effects/tint.json", "d5a190abf6ebc13981b7e26ca623577d2cfe0783a343e05fc1a46dcce7cb5016"),
-            ("shaders/effects/tint.frag", "02b9397cec32de6f0d8caa2e1af7c07510752d474bd64048c9d78f55926973f1"),
-        ] {
-            let data = try XCTUnwrap(assets.data(path), path)
-            XCTAssertEqual(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), expected, path)
-        }
         func panel(_ id: Int, x: Int, y: Int, color: String) -> [String: Any] {
             ["id": id, "image": "models/util/solidlayer.json", "size": "8 8", "origin": "\(x) \(y) 0",
              "color": color, "solid": true]

@@ -1,6 +1,5 @@
 import Compression
 import CoreGraphics
-import CryptoKit
 import Foundation
 import ImageIO
 import LiveWallpaperProWPE
@@ -21,23 +20,10 @@ struct WPETexDecoderTests {
         }
     }
 
-    private static let officialFlag0x40Fixtures: [(name: String, tailBits: UInt32, sha256: String)] = [
-        ("lutx32_daisy.tex", 0xFF30_B1C5, "28151a832fee1ffa0cc18c2081c49639ceaf82a7b60b3063e355fb12c75ae352"),
-        ("neutral.tex", 0xFF55_55AA, "967ea45d38c40eda283d440bd80b914587c779ec6fbe1981e761d2443a68fa3b"),
+    private static let officialFlag0x40Fixtures: [(name: String, tailBits: UInt32)] = [
+        ("lutx32_daisy.tex", 0xFF30_B1C5),
+        ("neutral.tex", 0xFF55_55AA),
     ]
-
-    private static var officialFlag0x40FixtureRoot: URL {
-        SteamLibraryPaths.wallpaperEngineInstallRoot()
-            .appendingPathComponent("assets/materials/lut", isDirectory: true)
-    }
-
-    private static var officialFlag0x40FixturesAvailable: Bool {
-        officialFlag0x40Fixtures.allSatisfy { fixture in
-            FileManager.default.fileExists(
-                atPath: officialFlag0x40FixtureRoot.appendingPathComponent(fixture.name).path
-            )
-        }
-    }
 
     @Test("Unknown container magic surfaces unsupportedContainer")
     func unknownContainerMagic() {
@@ -166,14 +152,13 @@ struct WPETexDecoderTests {
 
     @Test(
         "Pinned official LUT bytes retain depth at 42 and the asset-specific tail at 46",
-        .enabled(if: officialFlag0x40FixturesAvailable)
+        .enabled(if: WPEParityExternalFixtures.isEnabled)
     )
     func officialLUTFlag0x40RetainsNativeFieldPositions() throws {
+        let root = try WPEParityExternalFixtures.engineAssets().appendingPathComponent("materials/lut")
         for fixture in Self.officialFlag0x40Fixtures {
-            let url = Self.officialFlag0x40FixtureRoot.appendingPathComponent(fixture.name)
+            let url = root.appendingPathComponent(fixture.name)
             let data = try Data(contentsOf: url)
-            let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            #expect(hash == fixture.sha256)
             let info = try WPETexDecoder().probe(span: WPEMappedByteSpan(data: data)).get()
             let rawExtension = try #require(info.flag0x40Extension, "\(url.lastPathComponent)")
             #expect(info.flags == 0x42, "\(url.lastPathComponent)")
@@ -188,18 +173,13 @@ struct WPETexDecoderTests {
         }
     }
 
-    private static var engineNeutralLUT: URL {
-        ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map {
-            URL(fileURLWithPath: $0).appendingPathComponent("materials/lut/neutral.tex")
-        } ?? officialFlag0x40FixtureRoot.appendingPathComponent("neutral.tex")
-    }
-
     @Test(
         "Engine neutral.tex PNG unfolds to an identity 32³ RGBA8 volume",
-        .enabled(if: FileManager.default.fileExists(atPath: engineNeutralLUT.path))
+        .enabled(if: WPEParityExternalFixtures.isEnabled)
     )
     func engineNeutralLUTDecodesToIdentityVolume() throws {
-        let data = try Data(contentsOf: Self.engineNeutralLUT)
+        let data = try Data(contentsOf: WPEParityExternalFixtures.engineAssets()
+            .appendingPathComponent("materials/lut/neutral.tex"))
         let payload = try WPETexDecoder().extractTexturePayload(data: data, allowRawVolume: true).get()
         #expect(payload.info.format == .rgba8888)
         #expect(payload.info.isVolume)

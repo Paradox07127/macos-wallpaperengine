@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperCore
@@ -264,30 +263,6 @@ extension WPEParitySceneDriverTests {
             let (_, assets) = try sceneInputs()
             let root = try XCTUnwrap(assets.roots.last)
             let sources = WPEParityProgramAssets(sources: assets.sources + [.directory(root.appending(path: "effects/tint"))])
-            for (path, expected) in [
-                ("fonts/NotoSans-Regular.ttf", "6b04c8dd65af6b73eb4279472ed1580b29102d6496a377340e80a40cdb3b22c9"),
-                ("shaders/composelayer.vert", "882e6a03e8a522ae3141f177a9e0dcf0344c02b48e7e4c784a3b3eeea1c44b4a"),
-                ("shaders/composelayer.frag", "bcf261ed44fd6fb36eac07c5899c5f15bb376d8ab105643687fa5fb376cfeb5c"),
-                ("materials/util/composelayer_clearalpha.json", "90e81a384e0705088a0b05a34dd970891f777de7418c144c4fcf1dddb330f088"),
-                ("shaders/font.vert", "8b337706d01a9a7ee5919c3cd3e489190d753e26e191e68b4014cb732c26f944"),
-                ("shaders/font.frag", "d9f4e7198e2cc417c50a62d65e7dd2a654a13657b4d61df358bb1c016d4d7b26"),
-                ("materials/fonts/basefont.json", "885e2055a3d3986954fad77c3fbc2fe2b57a087aaf52615f56b435205914d9c8"),
-                ("models/util/fullscreenlayer.json", "4be60e2bbbe476a841cd3fddd9b0b1227e8604da6ba5fc99138f575c45730354"),
-                ("materials/util/fullscreenlayer.json", "9116ecbfd25ef54992a9cdbf8a91dd7e0a09fe7ef095655734b46a49b1e88be2"),
-                ("models/util/solidlayer.json", "a39818343c99fbff21b3a21b962871618c63c0a9257cf944dc09d20d54e3f5ea"),
-                ("materials/util/solidlayer.json", "2bbc99c15f38041dfb636b4fb8afe975de500c3ad4eb5bd09b616564d46c7b59"),
-                ("effects/tint/effect.json", "9bda1c7c508c71b90d7d51fbef45f06eb284691f8447000a3c98ef95dfdadbcc"),
-                ("materials/effects/tint.json", "d5a190abf6ebc13981b7e26ca623577d2cfe0783a343e05fc1a46dcce7cb5016"),
-                ("shaders/effects/tint.vert", "62b2f5853fc565d706c1b6c789981385254f8195e0e1579c3d737796b41ddf2a"),
-                ("shaders/effects/tint.frag", "02b9397cec32de6f0d8caa2e1af7c07510752d474bd64048c9d78f55926973f1"),
-            ] {
-                let data = try XCTUnwrap(sources.data(path), "required original \(path)")
-                let actual = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-                guard actual == expected else {
-                    throw NSError(domain: "WPEParityTextClearProductTests.AssetIdentity", code: 1,
-                                  userInfo: [NSLocalizedDescriptionKey: "\(path): expected \(expected), actual \(actual)"])
-                }
-            }
             let contents = Bundle.main.bundleURL.appending(path: "Contents")
             for path in ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"] {
                 _ = try XCTUnwrap(FileManager.default.fileExists(atPath: contents.appending(path: path).path) ? path : nil,

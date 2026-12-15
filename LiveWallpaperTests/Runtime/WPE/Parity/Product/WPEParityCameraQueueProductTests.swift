@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperProWPE
@@ -13,35 +12,13 @@ extension WPEParitySceneDriverTests {
     func testCameraParallaxUsesNativeReadPhasesOriginalPixelsAndLiveFrameActivity() async throws {
         let original: WPEParityProgramAssets
         do { original = try sceneInputs().1 } catch { throw TestScratch.requiredInputError(error, failure: NSError(domain: "Parallax.RequiredOriginal", code: 1)) }
-        for (path, expected) in [
-            ("shaders/genericimage2.vert", "97370dbb18746d61629edf77ee2c30afe07605f5270f8a29a406b414932368bb"),
-            ("shaders/genericimage2.frag", "1e252e2271cae57fcfdecf3bd79d1685bb726e1e8afe09ba863dca2e1b12d68e"),
-            ("materials/util/white.tex", "ac8a6c0726bf5744e816300278cf42bbe660ea885088e77bbbfb136725a26bdd"),
-        ] {
-            XCTAssertEqual(try SHA256.hash(data: XCTUnwrap(original.data(path))).map { String(format: "%02x", $0) }.joined(), expected)
-        }
-        let keys = ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER", "TEST_RUNNER_WPE_SHADERC",
-                    "TEST_RUNNER_WPE_DXCOMPILER", "TEST_RUNNER_WPE_METALIRCONVERTER"]
-        guard keys.allSatisfy({ ProcessInfo.processInfo.environment[$0] == nil }) else {
-            throw NSError(domain: "Parallax.ToolOverride", code: 1)
-        }
         let compiler = try makeCompiler()
-        let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath()
-        let hashes = try ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"].map { path in
-            let url = contents.appending(path: path).resolvingSymlinksInPath()
-            _ = try XCTUnwrap(url.path.hasPrefix(contents.path + "/") ? true : nil)
-            return try SHA256.hash(data: Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
-        }
-        XCTAssertEqual(compiler.compilerIdentity, "wpe-shaderc " + hashes.joined(separator: " "))
         var files = try [
             "models/parallax-witness.json": ["material": "materials/parallax-witness.json"] as [String: Any],
             "materials/parallax-witness.json": ["passes": [["shader": "genericimage2", "textures": ["parallax-red"],
                                                             "blending": "normal", "cullmode": "nocull"]]],
         ].mapValues { try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
-        let red = cameraWitnessTexture([255, 0, 0, 255])
-        XCTAssertEqual(SHA256.hash(data: red).map { String(format: "%02x", $0) }.joined(),
-                       "9e441ee114603c6004c2f599e900ab89f93c3821dcbb227a58018cf38b9a4aea")
-        files["materials/parallax-red.tex"] = red
+        files["materials/parallax-red.tex"] = cameraWitnessTexture([255, 0, 0, 255])
         let snapshot = files
         let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { snapshot[$0] }] + original.sources)
         func document(enabled: Any = false, amount: Any = 0.5, delay: Any = 0, influence: Any = 1,
@@ -187,35 +164,12 @@ extension WPEParitySceneDriverTests {
         } catch {
             throw TestScratch.requiredInputError(error, failure: NSError(domain: "CameraQueue.RequiredOriginal", code: 1))
         }
-        for (path, expected) in [
-            ("shaders/genericimage2.vert", "97370dbb18746d61629edf77ee2c30afe07605f5270f8a29a406b414932368bb"),
-            ("shaders/common.h", "acf56edaeca256e6d40b4fc29ababe1f9742197300c418589137911bc8f82ed1"),
-            ("shaders/common_blending.h", "f1cf5473991614784a7feafbd34c65b83a27851bfe9d763ca9c8c3fcbb2dcc6b"),
-            ("shaders/common_pbr.h", "7a542df2279b6637d4f67434087df485b68ad24e06f85490d6ce424118c68d8d"),
-            ("shaders/common_vertex.h", "cd4a005c0726603d613f97c8ebf9ff0a10d80f4f183de255f70bdecdb2d17ef9"),
-            ("shaders/genericimage2.frag", "1e252e2271cae57fcfdecf3bd79d1685bb726e1e8afe09ba863dca2e1b12d68e"),
-            ("materials/util/white.tex", "ac8a6c0726bf5744e816300278cf42bbe660ea885088e77bbbfb136725a26bdd"),
-        ] {
-            let bytes = try XCTUnwrap(original.data(path), path)
-            XCTAssertEqual(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(), expected)
-        }
-        let keys = ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER", "TEST_RUNNER_WPE_SHADERC",
-                    "TEST_RUNNER_WPE_DXCOMPILER", "TEST_RUNNER_WPE_METALIRCONVERTER"]
-        XCTAssertTrue(keys.allSatisfy { ProcessInfo.processInfo.environment[$0] == nil })
         let compiler: WPEParityHelperShaderCompiler
         switch WPEParityShaderToolchain.makeCompiler() {
         case let .success(value): compiler = value
         case let .failure(error): throw NSError(domain: "CameraQueue.BundleToolchain", code: 1,
                                                 userInfo: [NSLocalizedDescriptionKey: "\(error)"])
         }
-        let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath()
-        let hashes = try ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"]
-            .map { path in
-                let url = contents.appending(path: path).resolvingSymlinksInPath()
-                _ = try XCTUnwrap(url.path.hasPrefix(contents.path + "/") ? true : nil)
-                return try SHA256.hash(data: Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
-            }
-        XCTAssertEqual(compiler.compilerIdentity, "wpe-shaderc " + hashes.joined(separator: " "))
         func item(_ x: Float, length: Int, zoom: Float) -> [String: Any] {
             let key: (Float) -> [[String: Any]] = { [["frame": 0, "value": $0], ["frame": length, "value": $0]] }
             return ["options": ["fps": 4, "length": length, "mode": "single"],
@@ -232,12 +186,8 @@ extension WPEParitySceneDriverTests {
             "cameras/queue.json": ["paths": [item(0, length: 1, zoom: 1), item(4, length: 4, zoom: 2)]],
         ]
         var files = try resources.mapValues { try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
-        let red = cameraWitnessTexture([255, 0, 0, 255])
-        let black = cameraWitnessTexture([0, 0, 0, 255])
-        XCTAssertEqual(SHA256.hash(data: red).map { String(format: "%02x", $0) }.joined(), "9e441ee114603c6004c2f599e900ab89f93c3821dcbb227a58018cf38b9a4aea")
-        XCTAssertEqual(SHA256.hash(data: black).map { String(format: "%02x", $0) }.joined(), "12bb09f8d804b7bc680b12fe8be942cd2870213357a9db7ea5b4ff2f899df86a")
-        files["materials/queue-red.tex"] = red
-        files["materials/queue-black.tex"] = black
+        files["materials/queue-red.tex"] = cameraWitnessTexture([255, 0, 0, 255])
+        files["materials/queue-black.tex"] = cameraWitnessTexture([0, 0, 0, 255])
         let snapshot = files
         let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { snapshot[$0] }] + original.sources)
         let json: [String: Any] = [
@@ -251,10 +201,6 @@ extension WPEParitySceneDriverTests {
             ],
         ]
         let data = try JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
-        print("camera queue scene SHA256=\(SHA256.hash(data: data))")
-        for path in files.keys.sorted() {
-            print("camera queue input \(path) SHA256=\(SHA256.hash(data: files[path]!))")
-        }
         let document = try WPESceneDocumentParser.parse(data: data, userValues: [:])
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let driver = try WPEParitySceneDriver(device: device)

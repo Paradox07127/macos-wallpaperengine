@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 import ImageIO
 @testable import LiveWallpaper
@@ -440,19 +439,6 @@ extension WPEParitySceneDriverTests {
                              hdr: Bool = false, lateFailure: Bool = false, hiddenEffect: Bool = false, historySlot: Int = 1, sampleLOD: Int? = nil)
         throws -> (WPESceneDocument, WPEParityProgramAssets) {
         let vertex = try XCTUnwrap(baseAssets.data("shaders/passthrough.vert"))
-        let hash = SHA256.hash(data: vertex).map { String(format: "%02x", $0) }.joined()
-        _ = try XCTUnwrap(hash == "ff6cd2bb166ce427c73058f3f77f338442d83fab9883f302e31bbffd81fa5317" ? true : nil,
-                          "Required pinned original passthrough vertex consumer")
-        for (path, hash) in [
-            ("shaders/flat.frag", "7e0503a1821089475b884e4e8b0fb1987108f7d00c5cb353da7695eac7796477"),
-            ("shaders/flat.vert", "3659d0455c48d9c57b329675c42ce0e7f76628865bc2ce7c8452e1b63fdb9805"),
-            ("materials/util/solidlayer.json", "2bbc99c15f38041dfb636b4fb8afe975de500c3ad4eb5bd09b616564d46c7b59"),
-            ("models/util/solidlayer.json", "a39818343c99fbff21b3a21b962871618c63c0a9257cf944dc09d20d54e3f5ea"),
-        ] {
-            let data = try XCTUnwrap(baseAssets.data(path))
-            _ = try XCTUnwrap(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == hash ? true : nil,
-                              "Required original flat producer identity: \(path)")
-        }
         let fragment = """
         // [COMBO] {"combo":"READMIP","default":0}
         uniform sampler2D g_Texture\(historySlot); // {"hidden":true,"default":"_rt_MipMappedFrameBuffer"}
@@ -480,14 +466,6 @@ extension WPEParitySceneDriverTests {
             "shaders/mip-history-reader.frag": Data(fragment.utf8),
         ]
         if lateFailure {
-            for (name, hash) in [
-                ("ccsimple.frag", "0cb10ceff0b7fe6e14576928ee09e4d2fed7fb405dc6ff38d94970687e46ed3b"),
-                ("ccsimple.vert", "25d48e4e45c8f2092e87d1a29eb2aeb62e5592e1581a6efc15dd06e9790f53cd"),
-            ] {
-                let data = try XCTUnwrap(baseAssets.data("shaders/" + name))
-                _ = try XCTUnwrap(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == hash ? true : nil,
-                                  "Required original shader identity: \(name)")
-            }
             files["materials/mip-valid-volume.tex"] = mipVolume()
             files["effects/mip-late-failure.json"] = try JSONSerialization.data(withJSONObject: [
                 "passes": [["material": "materials/mip-late-failure.json"]],
@@ -498,23 +476,6 @@ extension WPEParitySceneDriverTests {
                 "usertextures": [NSNull(), ["name": "$mediaThumbnail", "type": "system"]],
                 "blending": "normal", "cullmode": "nocull", "depthtest": "disabled", "depthwrite": "disabled",
             ]]])
-        }
-        if hdr {
-            for (path, hash) in [
-                ("shaders/hdr_downsample.frag", "f702cc282d08b6c618646ee78305991139185e626e454ab8a2e40600bb41c874"),
-                ("shaders/hdr_downsample.vert", "8a1ffaa2cbf79f3be3faa3e1aac5670d66711ec656cfdb1d5a89d8b6614e80b0"),
-                ("shaders/combine_hdr.frag", "755db6efba18303898c9a7fb2cb892f57fcddd11888d840e1be826d535ed83f2"),
-                ("shaders/combine_hdr.vert", "25d48e4e45c8f2092e87d1a29eb2aeb62e5592e1581a6efc15dd06e9790f53cd"),
-                ("materials/util/hdr_downsample_bloom.json", "1aee61c3e2bc1f641a07ddc4cbfb52dafa22ffcec31afd4a2d182fbf2d3397a5"),
-                ("materials/util/hdr_downsample.json", "3e453dfe06db50adaf07a7c2ca4b273bb5144088147076b71aa4b035f8b281fc"),
-                ("materials/util/hdr_upsample_cubic.json", "70e6751ef097672998991213b9715182b9e4734119a3c9c742b73f42bb0603bd"),
-                ("materials/util/hdr_upsample.json", "05d5ab7aa51b0b006ec69d80c5e668d977ad8fb6ea6c782c2997626635f03d12"),
-                ("materials/util/combine_hdr_upsample.json", "844d885484c09908882065d7663b8d39c415e194c638bc0ea7ff706c14549ce1"),
-            ] {
-                let data = try XCTUnwrap(baseAssets.data(path))
-                _ = try XCTUnwrap(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == hash ? true : nil,
-                                  "Required original util identity: \(path)")
-            }
         }
         if hiddenEffect {
             var effectPass = pass

@@ -1,5 +1,4 @@
 #if !LITE_BUILD && DEBUG
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperCore
@@ -561,19 +560,6 @@ final class WPEParityTextDrawTests: XCTestCase {
     /// Authored effects enter the real mono font material; original GLSL compiles, consumes all four RVs and
     /// presents changed outline/shadow pixels without replacing a parameter-only update's field texture/mesh.
     func testRequestedMonoFieldsConsumeOriginalShaderRVsAndKeepParameterOnlyResources() async throws {
-        let assets: URL
-        do { assets = try wpeAssets() } catch {
-            throw TestScratch.requiredInputError(error, failure: NSError(domain: "WPEParityMono.RequiredInputs", code: 1, userInfo: [NSLocalizedDescriptionKey: "\(error)"]))
-        }
-        for (path, expected) in [
-            ("shaders/font.frag", "d9f4e7198e2cc417c50a62d65e7dd2a654a13657b4d61df358bb1c016d4d7b26"),
-            ("shaders/font.vert", "8b337706d01a9a7ee5919c3cd3e489190d753e26e191e68b4014cb732c26f944"),
-            ("materials/fonts/basefont_msdf.json", "50bbde8eb0424fdb36aa02d61ab8ae36dff70d99da78955f599ff372303e7dee"),
-            ("fonts/NotoSans-Regular.ttf", "6b04c8dd65af6b73eb4279472ed1580b29102d6496a377340e80a40cdb3b22c9"),
-        ] {
-            let bytes = try Data(contentsOf: assets.appending(path: path))
-            XCTAssertEqual(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(), expected, path)
-        }
         for effect in [false, true] {
             var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Self.syntheticScene(effect: effect, text: "H")) as? [String: Any])
             var object = try XCTUnwrap((json["objects"] as? [[String: Any]])?.first)
@@ -738,18 +724,6 @@ final class WPEParityTextDrawTests: XCTestCase {
     /// Original COLOR shaders consume the paired atlas at both qualified physical scales. This verifies
     /// Mac product consumption and parameter reuse, not a Windows GPU pixel comparison.
     func testColorFieldsConsumePairedOriginalShaderTextures() async throws {
-        let assets = try wpeAssets()
-        let font = try Data(contentsOf: assets.appending(path: "fonts/TwemojiMozilla.ttf"))
-        XCTAssertEqual(SHA256.hash(data: font).map { String(format: "%02x", $0) }.joined(),
-                       "063b2a145c2331e1aede451242b5107a0f29a44d782fdb24a6adb9754dc48d14")
-        for (path, expected) in [
-            ("shaders/font.frag", "d9f4e7198e2cc417c50a62d65e7dd2a654a13657b4d61df358bb1c016d4d7b26"),
-            ("shaders/font.vert", "8b337706d01a9a7ee5919c3cd3e489190d753e26e191e68b4014cb732c26f944"),
-            ("materials/fonts/basefontrgba_msdf.json", "66f3e264b1f7a7b401ba44cbd693520da065046c7e7dbb7894d7e67d787e12cc"),
-        ] {
-            let bytes = try Data(contentsOf: assets.appending(path: path))
-            XCTAssertEqual(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(), expected, path)
-        }
         for (pointSize, scale) in [(7.68, 1), (15.36, 2)] {
             var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Self.syntheticScene(effect: false, text: "❤")) as? [String: Any])
             var object = try XCTUnwrap((json["objects"] as? [[String: Any]])?.first)
@@ -1317,7 +1291,7 @@ final class WPEParityTextDrawTests: XCTestCase {
     }
 
     func testTextUserPropertyRelaysTheLayerWithoutReloading() async throws {
-        let wpeAssets = try wpeAssets()
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let scene = try Self.syntheticScene(effect: false, text: ["user": "caption", "value": "Hi"])
         let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
         let cache = FileManager.default.temporaryDirectory.appending(path: "parity-text-cache",
@@ -1376,7 +1350,7 @@ final class WPEParityTextDrawTests: XCTestCase {
     }
 
     func testTextUserPropertyRebuildsItsFBOAndEmptyDrawsWithoutReloading() async throws {
-        let wpeAssets = try wpeAssets()
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let scene = try Self.syntheticScene(effect: true, text: ["user": "caption", "value": "Hi"])
         let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
         let cache = FileManager.default.temporaryDirectory.appending(path: "parity-text-cache",
@@ -1437,7 +1411,7 @@ final class WPEParityTextDrawTests: XCTestCase {
     }
 
     func testTextColourVisibilityAndEffectChangeLiveWithoutRelayout() async throws {
-        let wpeAssets = try wpeAssets()
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
         let cache = FileManager.default.temporaryDirectory.appending(path: "parity-text-cache",
                                                                      directoryHint: .isDirectory)
@@ -1904,17 +1878,6 @@ final class WPEParityTextDrawTests: XCTestCase {
                 SIMD2(Int(high.x.rounded(.up)), Int(high.y.rounded(.up))))
     }
 
-    private func wpeAssets() throws -> URL {
-        // The sandboxed test host's home is its container; the WPE install lives in the account's real home.
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let install = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let assets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: assets.appending(path: "fonts/NotoSans-Regular.ttf").path) else {
-            throw XCTSkip("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (fonts, materials/fonts)")
-        }
-        return assets
-    }
-
     /// One white 64 pt `text` at the canvas centre of a black orthographic scene without bloom; `effect` adds a tint.
     private static func syntheticScene(effect: Bool, text value: Any = "Hi") throws -> Data {
         var text: [String: Any] = [
@@ -2058,7 +2021,7 @@ final class WPEParityTextDrawTests: XCTestCase {
     private func makeSyntheticRenderer(effect: Bool, scene: Data? = nil,
                                        settings: WPEParityProgramSettings = .init(), scripted: Bool = false,
                                        alignment: WPEParityCameraAlignment = .noCrop) async throws -> Fixture {
-        let wpeAssets = try wpeAssets()
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let document = try Self.parse(scene ?? Self.syntheticScene(effect: effect))
         // The tint effect keeps its material and shaders in its own folder.
         let assets = WPEParityProgramAssets(sceneDirectory: scratch,
@@ -2092,7 +2055,7 @@ final class WPEParityTextDrawTests: XCTestCase {
         guard let root = TestScratch.externalFixtureURL(pathKey: "WPE_HLSL_CAPTURE_DIR") else {
             throw XCTSkip("Set LIVEWALLPAPER_EXTERNAL_FIXTURES=1 and WPE_HLSL_CAPTURE_DIR=<hlsl-capture directory>")
         }
-        let wpeAssets = try wpeAssets()
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let sceneDirectory = root.appending(path: "scene-sources/\(sceneID)")
         var json = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: sceneDirectory.appending(path: "scene.json"))

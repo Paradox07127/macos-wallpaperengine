@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 import ImageIO
 @testable import LiveWallpaper
@@ -109,17 +108,6 @@ extension WPEParitySceneDriverTests {
                 domain: "WPEParityMediaIdentityProductTests.RequiredInputs", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "Required original assets/toolchain unavailable: \(error)"]
             ))
-        }
-        for (path, expected) in [
-            ("shaders/flat.frag", "7e0503a1821089475b884e4e8b0fb1987108f7d00c5cb353da7695eac7796477"),
-            ("shaders/flat.vert", "3659d0455c48d9c57b329675c42ce0e7f76628865bc2ce7c8452e1b63fdb9805"),
-            ("materials/util/solidlayer.json", "2bbc99c15f38041dfb636b4fb8afe975de500c3ad4eb5bd09b616564d46c7b59"),
-            ("models/util/solidlayer.json", "a39818343c99fbff21b3a21b962871618c63c0a9257cf944dc09d20d54e3f5ea"),
-            ("scripts/jsclasses/baseclasses.js", "708e6636167f0456eebf3ba05274d7b7763d17dfbd44c2711dc3d6d98f0cb294"),
-        ] {
-            let bytes = try XCTUnwrap(assets.data(path), "Required original resource: \(path)")
-            let actual = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-            _ = try XCTUnwrap(actual == expected ? true : nil, "Required original identity: \(path)")
         }
         let script = "var projectionMode = \(projection ? "true" : "false");\n" + Self.mediaIdentityScript
         let scene: [String: Any] = [

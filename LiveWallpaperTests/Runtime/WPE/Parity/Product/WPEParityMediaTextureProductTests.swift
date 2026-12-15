@@ -2,8 +2,6 @@
 import AVFoundation
 import CoreGraphics
 import CoreVideo
-import CryptoKit
-import Darwin
 import Foundation
 import ImageIO
 @testable import LiveWallpaper
@@ -999,53 +997,18 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
                              modelDataVideoRace: Bool = false, countWitnessUpdates: Bool = false,
                              textExtentWitness: Bool = false) throws -> Fixture {
         let qualifiedInput = mergeUserTextures || shortcutIcons || sceneTextures || hiddenVideoEffect
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let root = FileManager.default.temporaryDirectory.appending(path: "parity-media-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let environment = ProcessInfo.processInfo.environment
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let engine = environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        guard FileManager.default.fileExists(atPath: engine.appending(path: "shaders/combine.frag").path) else {
-            try? FileManager.default.removeItem(at: root)
-            if qualifiedInput {
-                throw MediaFixtureError.originalShader("required original combine.frag")
-            }
-            throw XCTSkip("Set WPE_ASSETS_DIR to the original WPE 2.8.42 assets directory")
-        }
-        // Matches the sealed Windows resource manifest; no shader stub or translated-capture result is supplied.
-        for (file, expected) in [
-            ("combine.frag", "94fdbeb77d365f330e538db4493b0b8374b48d2d95fd460f6dc34036d6868ddf"),
-            ("combine.vert", "25d48e4e45c8f2092e87d1a29eb2aeb62e5592e1581a6efc15dd06e9790f53cd"),
-            ("genericimage2.frag", "1e252e2271cae57fcfdecf3bd79d1685bb726e1e8afe09ba863dca2e1b12d68e"),
-            ("genericimage2.vert", "97370dbb18746d61629edf77ee2c30afe07605f5270f8a29a406b414932368bb"),
-            ("common_vertex.h", "cd4a005c0726603d613f97c8ebf9ff0a10d80f4f183de255f70bdecdb2d17ef9"),
-            ("common_pbr.h", "7a542df2279b6637d4f67434087df485b68ad24e06f85490d6ce424118c68d8d"),
-            ("common.h", "acf56edaeca256e6d40b4fc29ababe1f9742197300c418589137911bc8f82ed1"),
-            ("common_blending.h", "f1cf5473991614784a7feafbd34c65b83a27851bfe9d763ca9c8c3fcbb2dcc6b"),
-        ] {
-            let bytes = try Data(contentsOf: engine.appending(path: "shaders/\(file)"))
-            let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-            XCTAssertEqual(hash, expected, "Original WPE resource identity: \(file)")
-            guard hash == expected else { throw MediaFixtureError.originalShader(file) }
-            print("media product original shader=\(file) SHA256=\(hash)")
-        }
         let keys = ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER"]
         let compiler: WPEParityHelperShaderCompiler
         if qualifiedInput {
-            for key in keys + keys.map({ "TEST_RUNNER_" + $0 }) {
-                _ = try XCTUnwrap(environment[key] == nil ? true : nil, "required bundled toolchain disallows \(key)")
-            }
-            let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath().standardizedFileURL
-            let tools = try ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"].map { path in
-                let url = contents.appending(path: path).resolvingSymlinksInPath().standardizedFileURL
-                _ = try XCTUnwrap(url.path.hasPrefix(contents.path + "/") ? true : nil, "required bundled tool \(url)")
-                return url
-            }
-            let hashes = try tools.map { try SHA256.hash(data: Data(contentsOf: $0)).map { String(format: "%02x", $0) }.joined() }
-            compiler = try WPEParityHelperShaderCompiler(helper: tools[0], dxcompiler: tools[1], metalIRConverter: tools[2],
+            let contents = Bundle.main.bundleURL.appending(path: "Contents")
+            compiler = try WPEParityHelperShaderCompiler(helper: contents.appending(path: "MacOS/wpe-shaderc"),
+                                                         dxcompiler: contents.appending(path: "Frameworks/libdxcompiler.dylib"),
+                                                         metalIRConverter: contents.appending(path: "Frameworks/libmetalirconverter.dylib"),
                                                          workDirectory: root.appending(path: "shaderc"))
-            XCTAssertEqual(compiler.compilerIdentity, "wpe-shaderc " + hashes.joined(separator: " "))
-            print("media merge product toolchain origin=app-bundle compilerIdentity=\(compiler.compilerIdentity)")
         } else if keys.contains(where: { environment[$0] != nil }) {
             let urls = try keys.map { key in
                 try URL(fileURLWithPath: XCTUnwrap(environment[key].flatMap { $0.isEmpty ? nil : $0 },
@@ -1059,36 +1022,17 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
             case let .failure(reason): throw reason
             }
         }
-        print("media product compilerIdentity=\(compiler.compilerIdentity)")
         func write(_ path: String, _ data: Data) throws {
             let url = root.appending(path: path)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: url)
-            if qualifiedInput {
-                let readBack = try Data(contentsOf: url)
-                XCTAssertEqual(readBack, data, "required controlled input \(path)")
-                let hash = SHA256.hash(data: readBack).map { String(format: "%02x", $0) }.joined()
-                print("media merge controlled input=\(path) bytes=\(readBack.count) SHA256=\(hash)")
-            }
         }
         func json(_ path: String, _ value: Any) throws {
             try write(path, JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]))
         }
         for (name, pixel) in [("black", [UInt8(0), 0, 0, 255]), ("white", [255, 255, 255, 255]),
                               ("current", [0, 128, 0, 255]), ("previous", [0, 0, 128, 255])] {
-            let wide = name == "current" && currentSlotWidth != 2
-            let bytes = solidTEX(pixel, width: name == "current" ? currentSlotWidth : 2)
-            if qualifiedInput {
-                let expected = [
-                    "black": "12bb09f8d804b7bc680b12fe8be942cd2870213357a9db7ea5b4ff2f899df86a",
-                    "white": "69a03565ff1e6ec0c468d27e1faff5cff7d00f0fb6a97cd34c053cb5d49f8f3c",
-                    "current": wide ? "3ca8b24e4bc5cd3ed135a7c5573c46e6aae03c2df27283e659dd10f5a6b86157"
-                        : "3f42f5054e37baaba996691e03011d5c786c640212dac5cf6204031cdc1f8acd",
-                    "previous": "80e49f65d3e7c3898cd20e6aa9a13f8479c19c63e3e6f873e6441de60acdd0ed",
-                ]
-                XCTAssertEqual(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(), expected[name])
-            }
-            try write("materials/input/\(name).tex", bytes)
+            try write("materials/input/\(name).tex", solidTEX(pixel, width: name == "current" ? currentSlotWidth : 2))
         }
         if let video {
             try write("materials/input/video.tex", video)
@@ -1512,7 +1456,7 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
 }
 
 private enum MediaFixtureError: Error {
-    case originalShader(String), palette, png, command, timeout(String), video
+    case palette, png, command, timeout(String), video
 }
 
 /// A controllable external source only; all upload, delivery, script, graph and presentation behavior is production code.

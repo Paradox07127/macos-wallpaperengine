@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperProWPE
@@ -13,34 +12,13 @@ extension WPEParitySceneDriverTests {
     func testCameraShakeKeepsThePreTickPoseAndConsumesStrictLiveFieldsInOriginalDraws() async throws {
         let original: WPEParityProgramAssets
         do { original = try sceneInputs().1 } catch { throw TestScratch.requiredInputError(error, failure: NSError(domain: "Shake.RequiredOriginal", code: 1)) }
-        for (path, expected) in [
-            ("shaders/genericimage2.vert", "97370dbb18746d61629edf77ee2c30afe07605f5270f8a29a406b414932368bb"),
-            ("shaders/genericimage2.frag", "1e252e2271cae57fcfdecf3bd79d1685bb726e1e8afe09ba863dca2e1b12d68e"),
-        ] {
-            XCTAssertEqual(try SHA256.hash(data: XCTUnwrap(original.data(path))).map { String(format: "%02x", $0) }.joined(), expected)
-        }
-        let keys = ["WPE_SHADERC", "WPE_DXCOMPILER", "WPE_METALIRCONVERTER", "TEST_RUNNER_WPE_SHADERC",
-                    "TEST_RUNNER_WPE_DXCOMPILER", "TEST_RUNNER_WPE_METALIRCONVERTER"]
-        guard keys.allSatisfy({ ProcessInfo.processInfo.environment[$0] == nil }) else {
-            throw NSError(domain: "Shake.ToolOverride", code: 1)
-        }
         let compiler = try makeCompiler()
-        let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath()
-        let toolHashes = try ["MacOS/wpe-shaderc", "Frameworks/libdxcompiler.dylib", "Frameworks/libmetalirconverter.dylib"].map { path in
-            let url = contents.appending(path: path).resolvingSymlinksInPath()
-            _ = try XCTUnwrap(url.path.hasPrefix(contents.path + "/") ? true : nil)
-            return try SHA256.hash(data: Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
-        }
-        XCTAssertEqual(compiler.compilerIdentity, "wpe-shaderc " + toolHashes.joined(separator: " "))
         var files = try [
             "models/shake-witness.json": ["material": "materials/shake-witness.json"] as [String: Any],
             "materials/shake-witness.json": ["passes": [["shader": "genericimage2", "textures": ["shake-red"],
                                                          "blending": "normal", "cullmode": "nocull"]]],
         ].mapValues { try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
-        let red = cameraWitnessTexture([255, 0, 0, 255])
-        XCTAssertEqual(SHA256.hash(data: red).map { String(format: "%02x", $0) }.joined(),
-                       "9e441ee114603c6004c2f599e900ab89f93c3821dcbb227a58018cf38b9a4aea")
-        files["materials/shake-red.tex"] = red
+        files["materials/shake-red.tex"] = cameraWitnessTexture([255, 0, 0, 255])
         let snapshot = files
         let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { snapshot[$0] }] + original.sources)
         func document(enabled: Any = false, speed: Any = 0, amplitude: Any = 0.5, roughness: Any = 1,

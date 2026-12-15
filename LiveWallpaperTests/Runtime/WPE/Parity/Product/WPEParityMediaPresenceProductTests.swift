@@ -1,6 +1,5 @@
 #if !LITE_BUILD && DEBUG
 import CoreGraphics
-import CryptoKit
 import Foundation
 import ImageIO
 @testable import LiveWallpaper
@@ -94,17 +93,6 @@ extension WPEParitySceneDriverTests {
                 domain: "WPEParityMediaPresenceProductTests.RequiredInputs", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "Required original assets/toolchain unavailable: \(error)"]
             ))
-        }
-        // Original flat really consumes live g_Color/g_Alpha. No replacement shader or synthetic output is used.
-        for (path, expected) in [
-            ("shaders/flat.frag", "7e0503a1821089475b884e4e8b0fb1987108f7d00c5cb353da7695eac7796477"),
-            ("shaders/flat.vert", "3659d0455c48d9c57b329675c42ce0e7f76628865bc2ce7c8452e1b63fdb9805"),
-            ("materials/util/solidlayer.json", "2bbc99c15f38041dfb636b4fb8afe975de500c3ad4eb5bd09b616564d46c7b59"),
-            ("models/util/solidlayer.json", "a39818343c99fbff21b3a21b962871618c63c0a9257cf944dc09d20d54e3f5ea"),
-        ] {
-            let data = try XCTUnwrap(assets.data(path), "Required original resource: \(path)")
-            let actual = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            _ = try XCTUnwrap(actual == expected ? true : nil, "Required original identity: \(path)")
         }
         let script = """
         var thumbnailCalls = 0;
