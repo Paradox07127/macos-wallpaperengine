@@ -1918,7 +1918,7 @@ final class SteamConnector: NSObject, SteamConnectorProtocol {
                 defer { close(profile.fd) }
                 _ = try SteamLibraryWriter.resetPrunedWallpaperEngineStaging(accountName: accountName)
             } catch {
-                respond(.unrecognized, tail: "Could not reset the pruned Wallpaper Engine staging tree: \(error)", executed: steamCMDPath)
+                respond(.unrecognized, tail: "Could not reset the pruned Wallpaper Engine staging tree: \(error)")
                 return
             }
             let run = Self.runSteamCMD(

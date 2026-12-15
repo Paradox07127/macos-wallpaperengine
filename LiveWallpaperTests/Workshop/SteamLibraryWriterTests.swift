@@ -515,6 +515,35 @@ struct WallpaperEngineStagingResetTests {
         #expect(Self.exists(profile.steamapps.appendingPathComponent("appmanifest_431960.acf")))
         #expect(Self.exists(profile.steamapps.appendingPathComponent("common/wallpaper_engine/wallpaper64.exe")))
     }
+
+    @Test("A staged delta that cannot be removed keeps the manifest so the reset can run again")
+    func keepsManifestWhenStagingRemovalFails() throws {
+        let profile = try Self.makeProfile(stateFlags: 1062, installEntries: [])
+        defer { profile.cleanup() }
+        let locked = profile.steamapps.appendingPathComponent("downloading/431960")
+        try Data("x".utf8).write(to: locked.appendingPathComponent("chunk"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: locked.path) }
+        #expect(throws: SteamLibraryWriter.WriteError.self) {
+            try SteamLibraryWriter.resetPrunedWallpaperEngineStaging(accountName: "alice", realHome: profile.home.path)
+        }
+        #expect(Self.exists(profile.steamapps.appendingPathComponent("appmanifest_431960.acf")))
+    }
+
+    @Test("An install path that is a link is refused, not read as absent", arguments: ["common", "common/wallpaper_engine"])
+    func refusesLinkedInstallPath(_ linked: String) throws {
+        let profile = try Self.makeProfile(stateFlags: 1062, installEntries: ["wallpaper64.exe"])
+        defer { profile.cleanup() }
+        let link = profile.steamapps.appendingPathComponent(linked, isDirectory: true)
+        let moved = profile.home.appendingPathComponent("moved", isDirectory: true)
+        try FileManager.default.moveItem(at: link, to: moved)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: moved)
+        #expect(throws: SteamLibraryWriter.WriteError.self) {
+            try SteamLibraryWriter.resetPrunedWallpaperEngineStaging(accountName: "alice", realHome: profile.home.path)
+        }
+        #expect(Self.exists(profile.steamapps.appendingPathComponent("appmanifest_431960.acf")))
+        #expect(Self.exists(profile.steamapps.appendingPathComponent("downloading/431960")))
+    }
 }
 
 @Suite("SteamCMD isolated profiles")

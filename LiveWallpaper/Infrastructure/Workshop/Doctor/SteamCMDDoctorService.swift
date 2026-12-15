@@ -1079,7 +1079,7 @@ final class SteamCMDDoctorService {
         case .unrecognized:
             // Never green on output nobody has seen before — that is how the old
             // Doctor produced confident-but-wrong results.
-            let tail = redacted(result.diagnosticTail).replacingOccurrences(of: "\n", with: " ⏎ ")
+            let tail = redacted(result.diagnosticTail).replacing(#/\r\n|\r|\n/#, with: " ⏎ ")
             setProbe(.cachedLogin, status: .red(
                 message: String(
                     localized: "Steam returned an unrecognized response. Raw tail: \(tail)",

@@ -38,6 +38,7 @@ if [[ "${1:-}" == "--appstore" ]]; then
       tail -60 "$DERIVED_DATA/appstore-archive.log" >&2; exit 1;
     }
   python3 scripts/check_appstore_bundle.py "$MAS_ARCHIVE/Products/Applications/Loomscreen.app"
+  scripts/check_release_probes.sh "$MAS_ARCHIVE/Products/Applications/Loomscreen.app"
   echo "Archive: $MAS_ARCHIVE (local checks only; export and Apple validation still required)"
   exit 0
 fi

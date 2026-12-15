@@ -252,8 +252,13 @@ final class WPEEngineAssetsInstaller {
         }
         doctor.noteExecutionReceipt(result.executedBinaryPath)
         if result.outcome != .installed {
-            let tail = doctor.redacted(result.diagnosticTail).replacingOccurrences(of: "\n", with: " ⏎ ")
-            Logger.warning("Engine assets install ended \(result.outcome.rawValue): \(tail)", category: .workshop)
+            let tail = doctor.redacted(result.diagnosticTail).replacing(#/\r\n|\r|\n/#, with: " ⏎ ")
+            let line = "Engine assets install ended \(result.outcome.rawValue): \(tail)"
+            if result.outcome == .cancelled {
+                Logger.notice(line, category: .workshop)
+            } else {
+                Logger.warning(line, category: .workshop)
+            }
         }
         switch result.outcome {
         case .installed:

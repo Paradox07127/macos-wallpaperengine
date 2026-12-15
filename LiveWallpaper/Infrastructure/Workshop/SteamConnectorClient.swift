@@ -78,7 +78,7 @@ enum SteamConnectorClient {
         let reply = await call { connector, reply in
             connector.probeCachedLogin(accountName: accountName, with: reply)
         }
-        return decode(SteamCachedLoginResult.self, reply)
+        return decode(SteamCachedLoginResult.self, reply, outcome: \.outcome)
     }
 
     static func inspectSteamCMDBinary(path: String) async -> Result<SteamCMDBinaryInspection, SteamConnectorFailure> {
@@ -92,14 +92,14 @@ enum SteamConnectorClient {
         let reply = await call { connector, reply in
             connector.bindManualSteamCMDBinary(path: path, with: reply)
         }
-        return decode(SteamCMDManualBindResult.self, reply)
+        return decode(SteamCMDManualBindResult.self, reply, outcome: \.outcome)
     }
 
     static func clearManualSteamCMDBinary() async -> Result<SteamCMDManualBindResult, SteamConnectorFailure> {
         let reply = await call { connector, reply in
             connector.clearManualSteamCMDBinary(with: reply)
         }
-        return decode(SteamCMDManualBindResult.self, reply)
+        return decode(SteamCMDManualBindResult.self, reply, outcome: \.outcome)
     }
 
     /// The Mach-O the connector would execute, resolved from its own candidate
@@ -115,7 +115,7 @@ enum SteamConnectorClient {
         let reply = await call { connector, reply in
             connector.installManagedSteamCMD(with: reply)
         }
-        return decode(SteamCMDManagedInstallResult.self, reply)
+        return decode(SteamCMDManagedInstallResult.self, reply, outcome: \.outcome)
     }
 
     static func signInSteamAccount(
@@ -135,21 +135,21 @@ enum SteamConnectorClient {
         let reply = await call { connector, reply in
             connector.signInSteamAccount(payload, with: reply)
         }
-        return decode(SteamCMDLoginResult.self, reply)
+        return decode(SteamCMDLoginResult.self, reply, outcome: \.outcome)
     }
 
     static func removeManagedSteamCMD() async -> Result<SteamCMDManagedRemovalResult, SteamConnectorFailure> {
         let reply = await call { connector, reply in
             connector.removeManagedSteamCMD(with: reply)
         }
-        return decode(SteamCMDManagedRemovalResult.self, reply)
+        return decode(SteamCMDManagedRemovalResult.self, reply, outcome: \.outcome)
     }
 
     static func removeAccountSession(accountName: String) async -> Result<SteamAccountSessionRemovalResult, SteamConnectorFailure> {
         let reply = await call { connector, reply in
             connector.removeAccountSession(accountName: accountName, with: reply)
         }
-        return decode(SteamAccountSessionRemovalResult.self, reply)
+        return decode(SteamAccountSessionRemovalResult.self, reply, outcome: \.outcome)
     }
 
     static func diagnoseSteamCMD(
@@ -201,7 +201,7 @@ enum SteamConnectorClient {
                 with: reply
             )
         }
-        return decode(SteamEngineAssetsResult.self, reply)
+        return decode(SteamEngineAssetsResult.self, reply, outcome: \.outcome)
     }
 
     /// Cancel identity comes from SteamCMDOperationScope, not a parameter. Outside a scope the run still registers under an id nobody holds — uncancellable.
@@ -221,21 +221,21 @@ enum SteamConnectorClient {
                 with: reply
             )
         }
-        return decode(SteamWorkshopDownloadResult.self, reply)
+        return decode(SteamWorkshopDownloadResult.self, reply, outcome: \.outcome)
     }
 
     static func listSubscribedWorkshopItems(accountName: String) async -> Result<SteamSubscribedItemsResult, SteamConnectorFailure> {
         let reply = await call { connector, reply in
             connector.listSubscribedWorkshopItems(accountName: accountName, with: reply)
         }
-        return decode(SteamSubscribedItemsResult.self, reply)
+        return decode(SteamSubscribedItemsResult.self, reply, outcome: \.outcome)
     }
 
     static func deleteWorkshopItem(workshopID: String, libraryPath: String) async throws(SteamConnectorFailure) -> SteamDeleteResult {
         let reply = await call { connector, reply in
             connector.deleteWorkshopItem(workshopID: workshopID, libraryPath: libraryPath, with: reply)
         }
-        return try decode(SteamDeleteResult.self, reply).get()
+        return try decode(SteamDeleteResult.self, reply, outcome: \.outcome).get()
     }
 
     static func cancelActiveSteamCMD(operationID: String) async -> Result<Bool, SteamConnectorFailure> {
@@ -270,13 +270,14 @@ enum SteamConnectorClient {
     private static func decode<Value: Decodable>(
         _ type: Value.Type,
         _ reply: Result<Data, SteamConnectorFailure>,
+        outcome: PartialKeyPath<Value>? = nil,
         caller: String = #function
     ) -> Result<Value, SteamConnectorFailure> {
         reply.flatMap { data in
             do {
                 let value = try JSONDecoder().decode(type, from: data)
-                if let outcome = Mirror(reflecting: value).children.first(where: { $0.label == "outcome" })?.value {
-                    Logger.notice("Steam connector call \(caller) ended: \(outcome)", category: .workshop)
+                if let outcome {
+                    Logger.notice("Steam connector call \(caller) ended: \(value[keyPath: outcome])", category: .workshop)
                 }
                 return .success(value)
             } catch {

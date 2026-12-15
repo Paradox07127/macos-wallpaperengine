@@ -548,15 +548,21 @@ enum SteamLibraryWriter {
               flags & steamStateFullyInstalled != 0 else { return false }
 
         let common = openat(steamapps, "common", O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        guard common >= 0 || errno == ENOENT else {
+            throw errno == ELOOP ? WriteError.symbolicLinkRejected : WriteError.unexpectedLayout
+        }
         if common >= 0 {
             defer { close(common) }
             let install = openat(common, "wallpaper_engine", O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+            guard install >= 0 || errno == ENOENT else {
+                throw errno == ELOOP ? WriteError.symbolicLinkRejected : WriteError.unexpectedLayout
+            }
             if install >= 0 {
                 defer { close(install) }
                 guard try listDirectory(fd: install).allSatisfy({ $0 == "assets" }) else { return false }
             }
         }
-        for name in [manifest, "downloading", "temp"] {
+        for name in ["downloading", "temp", manifest] {
             try removeTree(parent: steamapps, name: name)
         }
         return true
@@ -601,7 +607,12 @@ enum SteamLibraryWriter {
         }
         defer { closedir(dir) }
         var names: [String] = []
-        while let entry = readdir(dir) {
+        while true {
+            errno = 0
+            guard let entry = readdir(dir) else {
+                guard errno == 0 else { throw WriteError.unexpectedLayout }
+                break
+            }
             let name = withUnsafeBytes(of: entry.pointee.d_name) { raw in
                 String(cString: raw.baseAddress!.assumingMemoryBound(to: CChar.self))
             }
