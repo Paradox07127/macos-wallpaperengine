@@ -3,7 +3,6 @@ import CoreGraphics
 import LiveWallpaperCore
 import SwiftUI
 
-/// Pure float-layer geometry and wording — kept static so tests drive it without a window.
 enum FloatLayerGeometry {
     static let panelWidthShare: CGFloat = 0.85
     static let panelHeightShare: CGFloat = 0.65

@@ -165,8 +165,6 @@ struct BoardSettingsView: View {
         return Set(current.map(key)) == Set(defaults.map(key))
     }
 
-    // MARK: - Draft mutations (persist through ScreenManager)
-
     // MARK: - Layout reset / import / export
 
     private func resetLayout() {

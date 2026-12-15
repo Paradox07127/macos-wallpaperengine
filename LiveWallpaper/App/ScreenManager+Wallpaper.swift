@@ -83,7 +83,7 @@ extension ScreenManager {
     /// Bump latest-intent even for no-op selects (cancel older prepared candidates).
     @discardableResult
     func beginExplicitWallpaperSelection(for screen: Screen) -> Int {
-        Logger.notice("Manual wallpaper selection on screen \(screen.id)", category: .screenManager)
+        Logger.notice("Explicit wallpaper intent on screen \(screen.id)", category: .screenManager)
         wallpaperLoads.clear(for: screen)
         setTransientRuntimeError(nil, for: screen.id)
         #if !LITE_BUILD
