@@ -464,13 +464,12 @@ final class WallpaperExportService {
                     isFresh($0) && $0.playbackFailures?[item.id] == "scene.load.failed"
                 } ?? false
                 guard try loadFailed || configurationResult.get().needsRepreparation else { continue }
-                let fingerprint = try await Task.detached { try Self.sceneContentFingerprint(at: bundle) }.value
-                guard generation == clearGeneration, cancellationGeneration == preparationCancellationGeneration,
-                      !Task.isCancelled, items.contains(where: { $0 == item }) else { return }
+                guard items.contains(where: { $0 == item }) else { return }
                 guard preparationTask == nil else { hasPendingLegacyRepreparation = true; return }
                 var receipts = try loadSceneRecoveryReceipts()
-                guard receipts[item.id]?.contains(fingerprint) != true else { continue }
-                receipts[item.id, default: []].insert(fingerprint)
+                let version = SystemWallpaperSceneConfiguration.recoveryVersion
+                guard receipts[item.id]?.contains(version) != true else { continue }
+                receipts[item.id] = [version]
                 try writeSceneRecoveryReceipts(receipts)
                 let configuration = try configurationResult.get()
                 var options = item.preparationOptions ?? SystemWallpaperPreparationOptions()
@@ -483,11 +482,8 @@ final class WallpaperExportService {
                     try await prepareAndPublish(content: .scene(configuration.descriptor), title: item.title,
                                                 id: item.id, options: options, origin: nil,
                                                 repreparation: PublishedSceneRepreparation(bundle: bundle, item: item))
-                    let replacement = try await Task.detached { try Self.sceneContentFingerprint(at: bundle) }.value
-                    receipts[item.id, default: []].insert(replacement)
-                    try writeSceneRecoveryReceipts(receipts)
                 } catch is CancellationError {
-                    receipts[item.id]?.remove(fingerprint)
+                    receipts[item.id] = nil
                     try writeSceneRecoveryReceipts(receipts)
                     return
                 }
@@ -511,35 +507,8 @@ final class WallpaperExportService {
     }
 
     private func writeSceneRecoveryReceipts(_ receipts: [String: Set<String>]) throws {
-        try JSONEncoder().encode(receipts).write(to: sceneRecoveryReceiptsURL, options: .atomic)
-    }
-
-    private nonisolated static func sceneContentFingerprint(at bundle: URL) throws -> String {
-        var hash = SHA256()
-        hash.update(data: Data(SystemWallpaperSceneConfiguration.recoveryVersion.utf8))
-        var enumerationError: Error?
-        guard let enumerator = FileManager.default.enumerator(at: bundle, includingPropertiesForKeys: [.isRegularFileKey],
-                                                              errorHandler: { _, error in enumerationError = error; return false }) else {
-            throw CocoaError(.fileReadUnknown)
-        }
-        let files = enumerator.compactMap { $0 as? URL }.sorted { $0.path < $1.path }
-        if let enumerationError {
-            throw enumerationError
-        }
-        for file in files {
-            try Task.checkCancellation()
-            guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
-            let name = String(file.path.dropFirst(bundle.path.count))
-            hash.update(data: Data(name.utf8))
-            let reader = try FileHandle(forReadingFrom: file)
-            defer { try? reader.close() }
-            var fileHash = SHA256()
-            while let chunk = try reader.read(upToCount: 1 << 20), !chunk.isEmpty {
-                fileHash.update(data: chunk)
-            }
-            hash.update(data: Data(fileHash.finalize()))
-        }
-        return hash.finalize().map { String(format: "%02x", $0) }.joined()
+        try JSONEncoder().encode(receipts.filter { entry in items.contains { $0.id == entry.key } })
+            .write(to: sceneRecoveryReceiptsURL, options: .atomic)
     }
     #endif
 

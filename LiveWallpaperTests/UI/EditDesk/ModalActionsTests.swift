@@ -63,7 +63,7 @@ struct ModalActionsTests {
             .appendingPathComponent("ModalActionsTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let published = video()
-        let manifest = SystemWallpaperManifest(version: SystemWallpaperManifest.currentVersion, items: [
+        let manifest = SystemWallpaperManifest(items: [
             .init(id: published.id.uuidString, title: "Video", fileName: "video.mov", thumbnailFileName: nil, addedAt: .distantPast),
         ])
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -101,7 +101,7 @@ struct ModalActionsTests {
             .appendingPathComponent("ModalActionsTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let published = video()
-        let manifest = SystemWallpaperManifest(version: SystemWallpaperManifest.currentVersion, items: [
+        let manifest = SystemWallpaperManifest(items: [
             .init(id: published.id.uuidString, title: "Video", fileName: "video.mov", thumbnailFileName: nil, addedAt: .distantPast),
         ])
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

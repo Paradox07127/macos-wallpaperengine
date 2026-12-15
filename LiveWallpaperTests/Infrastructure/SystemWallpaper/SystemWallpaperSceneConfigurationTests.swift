@@ -53,7 +53,7 @@ struct SystemWallpaperSceneConfigurationTests {
     }
 
     @Test(.timeLimit(.minutes(1))) @MainActor
-    func heartbeatAutomaticallyRepairsCurrentCapsuleOnlyOncePerContent() async throws {
+    func heartbeatAutomaticallyRepairsCurrentCapsuleOnlyOncePerRecoveryVersion() async throws {
         guard #available(macOS 26.0, *) else { return }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -67,7 +67,7 @@ struct SystemWallpaperSceneConfigurationTests {
         #expect(!configuration.needsRepreparation)
         try JSONEncoder().encode(configuration).write(to: bundle.appendingPathComponent("configuration.json"))
         let item = SystemWallpaperManifest.Item(id: "current", title: "Current", fileName: "current.scene", addedAt: Date())
-        try JSONEncoder().encode(SystemWallpaperManifest(version: 1, items: [item])).write(to: root.appendingPathComponent("manifest.json"))
+        try JSONEncoder().encode(SystemWallpaperManifest(items: [item])).write(to: root.appendingPathComponent("manifest.json"))
         let dependencies = WallpaperExportService.Dependencies(sharedRoot: root, resolver: .live, now: Date.init,
                                                                makeThumbnailJPEG: { _ in nil })
         let service = WallpaperExportService(dependencies: dependencies)
@@ -87,10 +87,10 @@ struct SystemWallpaperSceneConfigurationTests {
         let relaunched = WallpaperExportService(dependencies: dependencies)
         await relaunched.reprepareLegacySceneCapsules()
         #expect(relaunched.lastError == nil)
-        try Data("new content".utf8).write(to: bundle.appendingPathComponent("change.txt"))
+        try JSONEncoder().encode(["removed": ["stale"], item.id: ["legacy-content-digest"]]).write(to: receiptURL)
         await service.reprepareLegacySceneCapsules()
         #expect(service.lastError != nil)
-        #expect(try Data(contentsOf: receiptURL) != receipt)
+        #expect(try Data(contentsOf: receiptURL) == receipt)
     }
 
     @Test func incompatibleParityABICannotBeRestored() throws {

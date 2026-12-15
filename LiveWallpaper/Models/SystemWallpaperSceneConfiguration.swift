@@ -56,7 +56,7 @@ struct SystemWallpaperSceneConfiguration: Codable, Sendable {
 
         func settings(for descriptor: SceneDescriptor) throws -> WPEParityProgramSettings {
             let version = minimumMacOS.split(separator: ".", omittingEmptySubsequences: false)
-            guard schemaVersion == 1, !compilerIdentity.isEmpty,
+            guard !compilerIdentity.isEmpty,
                   bindingABIVersion == WPEParityShaderCompileRequest.currentBindingABIVersion,
                   (2 ... 3).contains(version.count), version.allSatisfy({ Int($0).map { $0 >= 0 } == true }),
                   [1, 2, 4, 8].contains(msaaSampleCount), (0 ... 4).contains(shadowQuality),
@@ -87,8 +87,7 @@ struct SystemWallpaperSceneConfiguration: Codable, Sendable {
     var keyFormatVersion: Int? = currentKeyFormatVersion
 
     var needsRepreparation: Bool {
-        parity == nil || parity?.schemaVersion != 1
-            || parity?.bindingABIVersion != WPEParityShaderCompileRequest.currentBindingABIVersion
+        parity == nil || parity?.bindingABIVersion != WPEParityShaderCompileRequest.currentBindingABIVersion
             || (translatorVersion ?? 0) < Self.currentTranslatorVersion
             || (keyFormatVersion ?? 0) < Self.currentKeyFormatVersion
     }

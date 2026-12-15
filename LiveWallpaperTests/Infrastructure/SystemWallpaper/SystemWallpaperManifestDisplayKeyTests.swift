@@ -19,7 +19,7 @@ struct SystemWallpaperManifestDisplayKeyTests {
     }
 
     private func manifest(selections: [String: String] = [:], cleared: [String: Int] = [:]) -> SystemWallpaperManifest {
-        SystemWallpaperManifest(version: SystemWallpaperManifest.currentVersion, items: [Self.uuidItem, Self.legacyItem],
+        SystemWallpaperManifest(items: [Self.uuidItem, Self.legacyItem],
                                 displaySelections: selections, clearedDisplays: cleared)
     }
 

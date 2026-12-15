@@ -25,7 +25,7 @@ enum ProviderStaleness {
             try Data([0]).write(to: store.videoURL(for: item))
             try Data([0]).write(to: store.videosDirectory().appendingPathComponent(item.thumbnailFileName!))
         }
-        var manifest = SystemWallpaperManifest(version: 1, items: [a, b], selectedItemID: a.id, displaySelections: ["42": a.id, "43": b.id])
+        var manifest = SystemWallpaperManifest(items: [a, b], selectedItemID: a.id, displaySelections: ["42": a.id, "43": b.id])
         try store.writeManifest(manifest)
         let before = settings.makeViewModels().desktop!.groups[0].items
         precondition(before.count == 1 && before[0].id.id == empty[0].id.id)

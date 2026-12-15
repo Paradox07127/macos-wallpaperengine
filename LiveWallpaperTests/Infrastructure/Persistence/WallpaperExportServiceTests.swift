@@ -55,7 +55,7 @@ struct WallpaperExportServiceTests {
         let key = try WallpaperExportService.sourceKey(for: content)
         let item = SystemWallpaperManifest.Item(id: "prepared-web", title: "Web", fileName: "web.mov", addedAt: Date(), sourceKey: key)
         try FileManager.default.createDirectory(at: rig.root, withIntermediateDirectories: true)
-        try SystemWallpaperCoding.encoder.encode(SystemWallpaperManifest(version: 1, items: [item])).write(to: rig.manifestURL)
+        try SystemWallpaperCoding.encoder.encode(SystemWallpaperManifest(items: [item])).write(to: rig.manifestURL)
         rig.service.refresh()
         rig.service.onItemPublished?(key)
         for _ in 0 ..< 100 {
@@ -149,7 +149,7 @@ struct WallpaperExportServiceTests {
         for item in [old, unused, target] {
             try Data("video".utf8).write(to: rig.videosDirectory.appendingPathComponent(item.fileName))
         }
-        var initial = SystemWallpaperManifest(version: 1, items: [old, unused, target], selectedItemID: clearsSelection ? nil : old.id)
+        var initial = SystemWallpaperManifest(items: [old, unused, target], selectedItemID: clearsSelection ? nil : old.id)
         initial.displaySelections["42"] = old.id
         try SystemWallpaperCoding.encoder.encode(initial).write(to: rig.manifestURL, options: .atomic)
         rig.service.refresh()
@@ -207,7 +207,7 @@ struct WallpaperExportServiceTests {
         try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
         try Data(count: 4096).write(to: bundle.appendingPathComponent("scene.pkg"))
         let item = SystemWallpaperManifest.Item(id: "live", title: "Live", fileName: "live.scene", addedAt: Self.referenceNow)
-        try SystemWallpaperCoding.encoder.encode(SystemWallpaperManifest(version: 1, items: [item])).write(to: rig.manifestURL)
+        try SystemWallpaperCoding.encoder.encode(SystemWallpaperManifest(items: [item])).write(to: rig.manifestURL)
         rig.service.refresh()
         #expect(rig.service.diskUsageBytes >= 4096)
     }
@@ -418,7 +418,7 @@ struct WallpaperExportServiceTests {
             .init(id: "small", title: "Small", fileName: "small.mov", addedAt: Date(), preparationOptions: small, sourceKey: key),
         ]
         try rig.showSelectedTile(on: [42, 43])
-        try JSONEncoder().encode(SystemWallpaperManifest(version: 1, items: items)).write(to: rig.manifestURL)
+        try JSONEncoder().encode(SystemWallpaperManifest(items: items)).write(to: rig.manifestURL)
         rig.service.refresh()
         let coordinator = SystemWallpaperSelectionCoordinator(service: rig.service, defaults: defaults, displaySize: {
             $0 == 42 ? CGSize(width: 3840, height: 2160) : CGSize(width: 1280, height: 720)
@@ -556,7 +556,7 @@ struct WallpaperExportServiceTests {
             .init(id: "new", title: "New", fileName: "new.mov", addedAt: Date(), sourceKey: key),
         ]
         try FileManager.default.createDirectory(at: rig.root, withIntermediateDirectories: true)
-        try SystemWallpaperCoding.encoder.encode(SystemWallpaperManifest(version: 1, items: items)).write(to: rig.manifestURL)
+        try SystemWallpaperCoding.encoder.encode(SystemWallpaperManifest(items: items)).write(to: rig.manifestURL)
         rig.service.refresh()
         try rig.showSelectedTile(on: [42])
         let coordinator = SystemWallpaperSelectionCoordinator(service: rig.service, notificationCenter: NotificationCenter())
@@ -931,7 +931,6 @@ struct WallpaperExportServiceTests {
         try Data("t".utf8).write(to: thumbnail)
 
         let manifest = SystemWallpaperManifest(
-            version: SystemWallpaperManifest.currentVersion,
             items: [
                 .init(id: "keep", title: "Keep", fileName: "other.mp4", thumbnailFileName: nil, addedAt: Self.referenceNow),
                 .init(id: "drop", title: "Drop", fileName: "clip.mp4", thumbnailFileName: "clip.jpg", addedAt: Self.referenceNow)
@@ -960,7 +959,6 @@ struct WallpaperExportServiceTests {
         let video = videos.appendingPathComponent("clip.mp4")
         try Data("v".utf8).write(to: video)
         let manifest = SystemWallpaperManifest(
-            version: SystemWallpaperManifest.currentVersion,
             items: [.init(id: "drop", title: "Drop", fileName: "clip.mp4", thumbnailFileName: nil, addedAt: Self.referenceNow)]
         )
 
@@ -978,7 +976,6 @@ struct WallpaperExportServiceTests {
     @Test("Removing an id that is not in the manifest is a no-op, not an empty rewrite")
     func sharedRemovalIgnoresUnknownID() throws {
         let manifest = SystemWallpaperManifest(
-            version: SystemWallpaperManifest.currentVersion,
             items: [.init(id: "keep", title: "Keep", fileName: "a.mp4", thumbnailFileName: nil, addedAt: Self.referenceNow)]
         )
         var persistCalls = 0
@@ -1007,7 +1004,6 @@ struct WallpaperExportServiceTests {
             try FileManager.default.setAttributes([.modificationDate: past], ofItemAtPath: url.path)
         }
         let manifest = SystemWallpaperManifest(
-            version: SystemWallpaperManifest.currentVersion,
             items: [.init(id: "keep", title: "Keep", fileName: "keep.mp4", thumbnailFileName: nil, addedAt: past)]
         )
 
@@ -1389,7 +1385,8 @@ struct WallpaperExportServiceTests {
         #expect(FileManager.default.fileExists(atPath: thumbnail.path))
 
         let manifest = try rig.manifestOnDisk()
-        #expect(manifest.version == SystemWallpaperManifest.currentVersion)
+        let manifestJSON = try JSONSerialization.jsonObject(with: Data(contentsOf: rig.manifestURL)) as? [String: Any]
+        #expect(manifestJSON?["version"] as? Int == 1)
         let item = try #require(manifest.items.first)
         #expect(item.id == bookmark.id.uuidString)
         #expect(item.title == "Sunset")

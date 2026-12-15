@@ -19,7 +19,7 @@ struct SystemWallpaperManifest: Codable, Equatable {
         var sourceKey: String?
     }
 
-    var version: Int
+    let version = 1
     var items: [Item]
     var playbackMode: SystemWallpaperPlaybackMode
     var selectedItemID: String?
@@ -59,17 +59,11 @@ struct SystemWallpaperManifest: Codable, Equatable {
         [Self.displayKey(for: displayID), String(displayID)].first { displaySelections[$0] != nil || clearedDisplays[$0] != nil }
     }
 
-    static let currentVersion = 1
-    static let empty = SystemWallpaperManifest(
-        version: currentVersion,
-        items: [],
-        playbackMode: .always
-    )
+    static let empty = SystemWallpaperManifest(items: [], playbackMode: .always)
 
-    init(version: Int, items: [Item], playbackMode: SystemWallpaperPlaybackMode = .always,
+    init(items: [Item], playbackMode: SystemWallpaperPlaybackMode = .always,
          selectedItemID: String? = nil, displaySelections: [String: String] = [:],
          clearedDisplays: [String: Int] = [:], hideClockCalendarOnLockScreen: Bool = true) {
-        self.version = version
         self.items = items
         self.playbackMode = playbackMode
         self.selectedItemID = selectedItemID
@@ -84,7 +78,6 @@ struct SystemWallpaperManifest: Codable, Equatable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        version = try c.decode(Int.self, forKey: .version)
         // File names are used verbatim under Videos/; drop an item whose name would escape the directory rather than fail the whole manifest.
         items = try c.decode([Item].self, forKey: .items).filter { item in
             Self.isSafeFileName(item.fileName)

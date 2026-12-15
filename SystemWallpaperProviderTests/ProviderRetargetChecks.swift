@@ -188,9 +188,9 @@ private struct Fixture {
             let fixture = try Fixture()
             let a = try fixture.item("a", file: "a.mov", addedAt: old)
             let b = try fixture.item("b", file: "b.mov", addedAt: new)
-            try fixture.store.writeManifest(.init(version: 1, items: [a, b], selectedItemID: "a"))
+            try fixture.store.writeManifest(.init(items: [a, b], selectedItemID: "a"))
             guard let surface = await fixture.servingSurface(a, isPreview: false) else { return check(false, "no surface") }
-            try fixture.store.writeManifest(.init(version: 1, items: [a, b], selectedItemID: "b"))
+            try fixture.store.writeManifest(.init(items: [a, b], selectedItemID: "b"))
             let bridge = WallpaperXPCBridge(store: fixture.store, registry: fixture.registry)
             bridge.libraryDidChange()
             await drainLifecycle()
@@ -204,9 +204,9 @@ private struct Fixture {
             let fixture = try Fixture()
             let a = try fixture.item("a", file: "a.mov", addedAt: old)
             let b = try fixture.item("b", file: "b.scene", addedAt: new)
-            try fixture.store.writeManifest(.init(version: 1, items: [a, b], selectedItemID: "a"))
+            try fixture.store.writeManifest(.init(items: [a, b], selectedItemID: "a"))
             guard let surface = await fixture.servingSurface(a, isPreview: true) else { return check(false, "no surface") }
-            try fixture.store.writeManifest(.init(version: 1, items: [a, b], selectedItemID: "b"))
+            try fixture.store.writeManifest(.init(items: [a, b], selectedItemID: "b"))
             WallpaperXPCBridge(store: fixture.store, registry: fixture.registry).libraryDidChange()
             await drainLifecycle()
             let resolved = await fixture.resolvedItemID(of: surface)
@@ -219,7 +219,7 @@ private struct Fixture {
         for (isPreview, failure) in [(false, nil), (false, "scene.load.failed"), (true, nil)] as [(Bool, String?)] {
             let fixture = try Fixture()
             let item = try fixture.item("same", file: "same.scene", addedAt: old)
-            let manifest = SystemWallpaperManifest(version: 1, items: [item], selectedItemID: item.id)
+            let manifest = SystemWallpaperManifest(items: [item], selectedItemID: item.id)
             try fixture.store.writeManifest(manifest)
             guard let surface = await fixture.servingSurface(item, isPreview: isPreview) else { return check(false, "no surface") }
             let before = await fixture.playbackGeneration(of: surface, failure: failure)
@@ -244,7 +244,7 @@ private struct Fixture {
         do {
             let fixture = try Fixture()
             let a = try fixture.item("a", file: "a.mov", addedAt: old)
-            try fixture.store.writeManifest(.init(version: 1, items: [a], selectedItemID: "a"))
+            try fixture.store.writeManifest(.init(items: [a], selectedItemID: "a"))
             guard let surface = await fixture.servingSurface(a, isPreview: false) else { return check(false, "no surface") }
             let before = await fixture.playbackGeneration(of: surface, failure: "scene.busy")
             let rate = await fixture.rate(of: surface)
@@ -257,7 +257,7 @@ private struct Fixture {
         do {
             let fixture = try Fixture()
             let a = try fixture.item("a", file: "a.mov", addedAt: old)
-            try fixture.store.writeManifest(.init(version: 1, items: [a], selectedItemID: "a"))
+            try fixture.store.writeManifest(.init(items: [a], selectedItemID: "a"))
             guard let surface = await fixture.servingSurface(a, isPreview: false) else { return check(false, "no surface") }
             _ = await fixture.playbackGeneration(of: surface, failure: "scene.busy")
             let beat = await fixture.heartbeat()
@@ -270,7 +270,7 @@ private struct Fixture {
             let fixture = try Fixture()
             let a = try fixture.item("a", file: "a.mov", addedAt: old)
             let b = SystemWallpaperManifest.Item(id: "b", title: "b", fileName: "b.mov", addedAt: new)
-            try fixture.store.writeManifest(.init(version: 1, items: [a, b], selectedItemID: "b"))
+            try fixture.store.writeManifest(.init(items: [a, b], selectedItemID: "b"))
             guard let surface = await fixture.servingSurface(a, isPreview: false) else { return check(false, "no surface") }
             _ = await fixture.playbackGeneration(of: surface, failure: "scene.load.failed")
             let beat = await fixture.heartbeat()
@@ -285,7 +285,7 @@ private struct Fixture {
         do {
             let fixture = try Fixture()
             let a = try fixture.item("a", file: "a.mov", addedAt: old)
-            var manifest = SystemWallpaperManifest(version: 1, items: [a], selectedItemID: "a")
+            var manifest = SystemWallpaperManifest(items: [a], selectedItemID: "a")
             try fixture.store.writeManifest(manifest)
             guard let surface = await fixture.servingSurface(a, isPreview: false, displayID: 7) else { return check(false, "no surface") }
             let window = hostOnScreen(surface.renderer.layer)

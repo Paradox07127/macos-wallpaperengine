@@ -129,7 +129,7 @@ struct SystemWallpaperPreparationTests {
         let item = SystemWallpaperManifest.Item(id: "legacy", title: "Saved scene", fileName: "legacy.scene",
                                                 thumbnailFileName: "legacy.jpg", addedAt: Date(timeIntervalSince1970: 100),
                                                 preparationOptions: options, sourceKey: "original-source-key")
-        let original = SystemWallpaperManifest(version: SystemWallpaperManifest.currentVersion, items: [item],
+        let original = SystemWallpaperManifest(items: [item],
                                                playbackMode: .stillOnDesktop, selectedItemID: item.id,
                                                displaySelections: ["42": item.id, "43": item.id])
         let manifestURL = directory.appendingPathComponent("manifest.json")
@@ -176,10 +176,10 @@ struct SystemWallpaperPreparationTests {
         #expect(relaunched.lastError == nil)
         #expect(try Data(contentsOf: receiptsURL) == receipts)
         if failShader {
-            try Data("changed content".utf8).write(to: bundle.appendingPathComponent("Assets/change.txt"))
+            try JSONEncoder().encode([item.id: ["legacy-content-digest"]]).write(to: receiptsURL)
             await service.reprepareLegacySceneCapsules()
             #expect(service.lastError != nil)
-            #expect(try Data(contentsOf: receiptsURL) != receipts)
+            #expect(try Data(contentsOf: receiptsURL) == receipts)
         }
     }
 
