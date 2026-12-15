@@ -18,9 +18,8 @@ final class TouchObserver: NSGestureRecognizer, NSGestureRecognizerDelegate {
     }
 
     /// Adds an observer to `window`'s content view, which keeps it alive; `onTouch` gets window coordinates.
-    /// nil before macOS 27 or without a content view.
     static func install(in window: NSWindow, onTouch: @escaping @MainActor (NSPoint) -> Void) -> TouchObserver? {
-        guard #available(macOS 27, *), let content = window.contentView else { return nil }
+        guard #available(macOS 27, *), window.screenTakesTouch, let content = window.contentView else { return nil }
         let observer = TouchObserver(onTouch: onTouch)
         content.addGestureRecognizer(observer)
         return observer
@@ -41,5 +40,12 @@ final class TouchObserver: NSGestureRecognizer, NSGestureRecognizerDelegate {
             onTouch(view.convert(touch.location(in: view), to: nil))
         }
         return false
+    }
+}
+
+@available(macOS 27, *)
+extension NSWindow {
+    var screenTakesTouch: Bool {
+        screen?.touchCapabilities.contains(.multiTouch) == true
     }
 }

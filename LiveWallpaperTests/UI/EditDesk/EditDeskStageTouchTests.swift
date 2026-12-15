@@ -111,4 +111,43 @@ struct EditDeskStageTouchTests {
         #expect(model.dropTarget == nil)
         #expect(await drain(model) == [.dropped(card: "card-5", onto: 1)])
     }
+
+    @Test("On a screen without touch, neither the touch observer nor the stage's press recognizer is installed")
+    func noTouchRecognizersOnScreenWithoutTouch() throws {
+        guard #available(macOS 27, *) else { return }
+        let screen = try #require(NSScreen.main)
+        try #require(screen.touchCapabilities.isEmpty, "this host's main screen takes touch")
+        let (_, view) = makeView()
+        defer { view.detach() }
+        let window = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        try #require(window.screen === screen)
+        window.contentView = view
+
+        #expect(TouchObserver.install(in: window) { _ in } == nil)
+        #expect(view.gestureRecognizers.isEmpty)
+    }
+
+    @Test("A finger's press on the stage turns off the system's touch gestures until it ends")
+    func pressDisablesSystemTouchGestures() {
+        guard #available(macOS 27.3, *) else { return }
+        let (model, view) = makeView()
+        defer { view.detach() }
+        let window = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        model.setProgress(1, animated: false)
+        let point = cardPoint(5, in: view, model: model)
+
+        view.touchPress(.began, at: point)
+        #expect(window.disablesDirectTouchSystemGestures)
+        view.touchPress(.changed, at: CGPoint(x: point.x + 40, y: point.y))
+        #expect(window.disablesDirectTouchSystemGestures)
+        view.touchPress(.ended, at: point)
+        #expect(!window.disablesDirectTouchSystemGestures)
+
+        view.touchPress(.began, at: point)
+        view.touchPress(.cancelled, at: point)
+        #expect(!window.disablesDirectTouchSystemGestures)
+    }
 }

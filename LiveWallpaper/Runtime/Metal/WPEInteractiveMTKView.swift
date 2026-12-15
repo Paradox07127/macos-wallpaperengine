@@ -52,14 +52,21 @@ final class WPEInteractiveMTKView: MTKView {
     /// Screen location of each touch-drag sample. Touches never reach the pointer publisher's NSEvent monitors, so it listens here instead.
     var onTouchDragLocation: (@MainActor (CGPoint) -> Void)?
 
+    private var panRecognizer: NSPanGestureRecognizer?
+
     override init(frame frameRect: CGRect, device: MTLDevice?) {
         super.init(frame: frameRect, device: device)
-        if #available(macOS 27, *) {
-            let pan = NSPanGestureRecognizer(target: self, action: #selector(handleTouchPan(_:)))
-            pan.maximumNumberOfTouches = 1
-            pan.delegate = self
-            addGestureRecognizer(pan)
-        }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard #available(macOS 27, *), panRecognizer == nil,
+              window?.screen?.touchCapabilities.contains(.multiTouch) == true else { return }
+        let pan = NSPanGestureRecognizer(target: self, action: #selector(handleTouchPan(_:)))
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = self
+        addGestureRecognizer(pan)
+        panRecognizer = pan
     }
 
     required init(coder: NSCoder) {

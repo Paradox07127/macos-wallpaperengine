@@ -80,6 +80,7 @@ final class SceneHotZoneController {
         for (panel, rect) in zip(free, rects) {
             panel.setFrame(TestHostWindowParking.parkedFrame(rect), display: false)
             panel.orderFrontRegardless()
+            (panel.contentView as? SceneHotZoneView)?.installTouchPanIfScreenTakesTouch()
         }
         // Pressed panel first, so the re-layout after release hands it a zone instead of closing it.
         panels = (pressedPanel.map { [$0] } ?? []) + free
@@ -212,6 +213,7 @@ private final class SceneHotZoneView: NSView {
     var onMouse: ((SceneHotZoneEvent.Kind, NSEvent) -> Void)?
     /// The location is in window coordinates.
     var onTouchPan: ((NSGestureRecognizer.State, CGPoint) -> Void)?
+    private var panRecognizer: NSPanGestureRecognizer?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -220,12 +222,15 @@ private final class SceneHotZoneView: NSView {
             options: [.activeAlways, .mouseMoved, .mouseEnteredAndExited, .inVisibleRect],
             owner: self
         ))
-        if #available(macOS 27, *) {
-            let pan = NSPanGestureRecognizer(target: self, action: #selector(handleTouchPan(_:)))
-            pan.maximumNumberOfTouches = 1
-            pan.delegate = self
-            addGestureRecognizer(pan)
-        }
+    }
+
+    func installTouchPanIfScreenTakesTouch() {
+        guard #available(macOS 27, *), panRecognizer == nil, window?.screenTakesTouch == true else { return }
+        let pan = NSPanGestureRecognizer(target: self, action: #selector(handleTouchPan(_:)))
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = self
+        addGestureRecognizer(pan)
+        panRecognizer = pan
     }
 
     @objc private func handleTouchPan(_ recognizer: NSPanGestureRecognizer) {

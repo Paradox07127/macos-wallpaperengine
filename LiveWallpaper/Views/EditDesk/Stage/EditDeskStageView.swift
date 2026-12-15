@@ -86,6 +86,7 @@ final class EditDeskStageView: NSView {
     private var pressedDisplay: StageDisplay.ID?
     private var mousePressCancelled = false
     private var touchObserver: TouchObserver?
+    private var pressRecognizer: NSPressGestureRecognizer?
     /// Written only by the touch observer, so with a mouse it stays nil and every click is a plain click.
     private var lastTouch: StageTouch?
     private var touchReveal = StageTouchReveal()
@@ -190,11 +191,6 @@ final class EditDeskStageView: NSView {
         progress.jump(to: model.progress)
         model.engine = self
         setAccessibilityElement(false)
-        if #available(macOS 27, *) {
-            let press = NSPressGestureRecognizer(target: self, action: #selector(handleTouchPress(_:)))
-            press.delegate = self
-            addGestureRecognizer(press)
-        }
         observeInputs()
     }
 
@@ -1204,17 +1200,11 @@ final class EditDeskStageView: NSView {
         screenObserver.map(NotificationCenter.default.removeObserver)
         screenObserver = nil
         removeGridScrollMonitor()
-        touchObserver?.remove()
-        touchObserver = nil
+        installTouchRecognizers()
         if let window {
             gridScrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
                 guard let self, let window = self.window, event.window === window else { return event }
                 return forwardGridScroll(event)
-            }
-            if #available(macOS 27, *) {
-                touchObserver = TouchObserver.install(in: window) { [weak self] location in
-                    self?.touchLanded(atWindowLocation: location)
-                }
             }
             // The link is bound to one screen's refresh rate; dragged from a 60Hz panel onto
             // ProMotion it would keep stepping the springs at 60Hz.
@@ -1225,6 +1215,7 @@ final class EditDeskStageView: NSView {
                     guard let self, self.attached else { return }
                     self.stopDisplayLink()
                     self.startDisplayLinkIfNeeded()
+                    self.installTouchRecognizers()
                 }
             }
             startDisplayLinkIfNeeded()
@@ -1239,6 +1230,24 @@ final class EditDeskStageView: NSView {
                 render()
             }
         }
+    }
+
+    private func installTouchRecognizers() {
+        touchObserver?.remove()
+        touchObserver = nil
+        pressRecognizer.map(removeGestureRecognizer)
+        pressRecognizer = nil
+        if #available(macOS 27.3, *) {
+            window?.disablesDirectTouchSystemGestures = false
+        }
+        guard #available(macOS 27, *), let window, window.screenTakesTouch else { return }
+        touchObserver = TouchObserver.install(in: window) { [weak self] location in
+            self?.touchLanded(atWindowLocation: location)
+        }
+        let press = NSPressGestureRecognizer(target: self, action: #selector(handleTouchPress(_:)))
+        press.delegate = self
+        addGestureRecognizer(press)
+        pressRecognizer = press
     }
 
     func detach() {
@@ -1754,6 +1763,9 @@ final class EditDeskStageView: NSView {
             releasePress()
         default:
             break
+        }
+        if #available(macOS 27.3, *) {
+            window?.disablesDirectTouchSystemGestures = state == .began || state == .changed
         }
     }
 
