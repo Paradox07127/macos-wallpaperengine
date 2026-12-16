@@ -250,6 +250,7 @@ public struct WPEPuppetBone: Equatable, Sendable {
     public let name: String
     public let simulationType: Int32
     public let simulationJSON: String
+    public let physics: WPEPuppetBonePhysics?
 
     public init(
         index: Int,
@@ -259,7 +260,8 @@ public struct WPEPuppetBone: Equatable, Sendable {
         restMatrix: [Float]? = nil,
         name: String = "",
         simulationType: Int32 = 0,
-        simulationJSON: String = ""
+        simulationJSON: String = "",
+        physics: WPEPuppetBonePhysics? = nil
     ) {
         self.index = index
         self.parentIndex = parentIndex
@@ -269,6 +271,105 @@ public struct WPEPuppetBone: Equatable, Sendable {
         self.name = name
         self.simulationType = simulationType
         self.simulationJSON = simulationJSON
+        self.physics = physics
+    }
+}
+
+public struct WPEPuppetBonePhysics: Equatable, Sendable {
+    public var flags: UInt32
+    public var rotationSpring: Float = 0
+    public var translationSpring: Float = 0
+    public var rotationFriction: Float = 0
+    public var translationFriction: Float = 0
+    public var rotationLag: Float = 1
+    public var translationLag: Float = 1
+    public var gravityDirection: SIMD3<Float> = .zero
+    public var mass: Float = 1000
+    public var tip: SIMD3<Float> = .zero
+    public var translationLimit: Float = 0
+    public var angleMin: SIMD3<Float> = .zero
+    public var angleMax: SIMD3<Float> = .zero
+    public var coneLimit: Float = 0
+
+    public var simulates: Bool {
+        flags & 0x3000 != 0 && flags & 3 != 0
+    }
+
+    public init?(json: String, mdlvVersion: Int) {
+        guard let root = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return nil }
+        func boolean(_ key: String) -> Bool? {
+            guard let value = root[key] as? NSNumber, CFGetTypeID(value) == CFBooleanGetTypeID() else { return nil }
+            return value.boolValue
+        }
+        func number(_ key: String) -> Float? {
+            guard let value = root[key] as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID() else { return nil }
+            return value.floatValue
+        }
+        func vector(_ key: String) -> SIMD3<Float>? {
+            guard let text = root[key] as? String else { return nil }
+            var result = SIMD3<Float>.zero
+            var rest = Substring(text)
+            for lane in 0 ..< 3 where !rest.isEmpty {
+                result[lane] = Float(String(rest).withCString { strtod($0, nil) })
+                guard let space = rest.firstIndex(of: " ") else { break }
+                rest = rest[space...].drop { $0 == " " }
+            }
+            return result
+        }
+        func follow(_ key: String) -> Float? {
+            number(key).map { min(max(1 - $0 / 100, 0), 1) }
+        }
+        flags = [("ik", 0x4000), ("ikce", 0x8000), ("r", 0x1000), ("t", 0x2000), ("se", 1), ("re", 2)]
+            .reduce(0) { boolean($1.0) == true ? $0 | UInt32($1.1) : $0 }
+        guard simulates || flags & 0xC000 != 0 else { return nil }
+        if simulates || flags & 0x4000 != 0 {
+            if boolean("ge") == true {
+                flags |= 4
+            }
+            gravityDirection = vector("gd") ?? gravityDirection
+            mass = number("m") ?? mass
+            translationFriction = number("tf") ?? translationFriction
+        }
+        if simulates {
+            rotationSpring = number("rs") ?? rotationSpring
+            translationSpring = number("ts") ?? translationSpring
+            rotationFriction = number("rf") ?? rotationFriction
+            tip = vector("tp") ?? tip
+            translationLimit = number("tm") ?? translationLimit
+            rotationLag = follow("ri") ?? rotationLag
+            translationLag = follow("ti") ?? translationLag
+            if boolean("la") == true {
+                flags |= 8
+                angleMin = vector("lamin") ?? angleMin
+                angleMax = vector("lamax") ?? angleMax
+            }
+            if boolean("lt") == true {
+                flags |= 0x10
+                coneLimit = number("ltmax") ?? coneLimit
+            }
+            for (keys, bit) in [(["rax", "ray", "raz"], UInt32(0x100000)), (["tax", "tay", "taz"], 0x800000)] {
+                let values = keys.compactMap(boolean)
+                guard values.count == 3 else { continue }
+                for (lane, value) in values.enumerated() where !value {
+                    flags |= bit << lane
+                }
+            }
+        }
+        guard mdlvVersion < 26, flags & 0x1000 != 0 else { return }
+        if flags & 2 == 0 {
+            if flags & 1 != 0 {
+                rotationLag *= 0.7
+                rotationSpring *= 0.75
+            }
+        } else {
+            if flags & 4 != 0 {
+                if flags & 0x2000 == 0 {
+                    mass = rotationLag * 6 * mass
+                }
+                rotationFriction *= 2 / 3
+            }
+            rotationLag *= 0.5
+        }
     }
 }
 
@@ -604,7 +705,7 @@ public enum WPEMdlParser {
         let bones: [WPEPuppetBone]
         let skeletonAuditCheckpoint = auditRecorder?.checkpoint()
         do {
-            bones = try parseSkeletonIfPresent(reader: &metadataReader, auditRecorder: auditRecorder)
+            bones = try parseSkeletonIfPresent(reader: &metadataReader, mdlvVersion: version, auditRecorder: auditRecorder)
         } catch {
             if let skeletonAuditCheckpoint {
                 auditRecorder?.rollback(to: skeletonAuditCheckpoint)
@@ -1227,6 +1328,7 @@ public enum WPEMdlParser {
 
     private static func parseSkeletonIfPresent(
         reader: inout WPEMdlBinaryReader,
+        mdlvVersion: Int,
         auditRecorder: WPEMdlParseAuditRecorder?
     ) throws -> [WPEPuppetBone] {
         guard let skeletonOffset = reader.findTag("MDLS", from: reader.currentOffset) else {
@@ -1287,7 +1389,8 @@ public enum WPEMdlParser {
                 rawMatrix: matrix,
                 name: name,
                 simulationType: simulationType,
-                simulationJSON: simulationJSON
+                simulationJSON: simulationJSON,
+                physics: WPEPuppetBonePhysics(json: simulationJSON, mdlvVersion: mdlvVersion)
             ))
         }
         if features.worldBindsInSection, reader.currentOffset + 3 <= skeletonSectionEnd {
@@ -1317,7 +1420,8 @@ public enum WPEMdlParser {
                         restMatrix: worldBind,
                         name: bone.name,
                         simulationType: bone.simulationType,
-                        simulationJSON: bone.simulationJSON
+                        simulationJSON: bone.simulationJSON,
+                        physics: bone.physics
                     )
                 }
             }
@@ -1398,7 +1502,8 @@ public enum WPEMdlParser {
                 restMatrix: bone.restMatrix,
                 name: bone.name,
                 simulationType: bone.simulationType,
-                simulationJSON: bone.simulationJSON
+                simulationJSON: bone.simulationJSON,
+                physics: bone.physics
             )
         }
     }

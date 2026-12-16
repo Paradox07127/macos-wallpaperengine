@@ -581,6 +581,31 @@ extension WPEParityScriptEngine {
             let numbers = (values as? [NSNumber])?.map(\.floatValue) ?? []
             return puppetCommand(layers[index], command, key: key, values: numbers)?.map { NSNumber(value: $0) } as NSArray?
         }
+        let bonePhysics: @convention(block) (Double, JSValue, NSArray) -> Void = { [weak self] index, key, values in
+            guard let self, let index = Self.checkedLayerIndex(index, count: layers.count), layers[index].kind == .image else { return }
+            guard let handler = puppetHandler else {
+                configuration.log(1, "bone physics methods are unsupported without a product puppet consumer")
+                return
+            }
+            let numbers = (values as? [NSNumber])?.map(\.floatValue) ?? []
+            _ = handler(layers[index].id) { puppet in
+                let count = puppet.bonePhysicsCount
+                let bones: [Int]
+                if key.isString {
+                    let name: String = key.toString()
+                    bones = name.isEmpty ? Array(0 ..< count) : puppet.boneIndex(named: name).map { $0 < count ? [$0] : [] } ?? []
+                } else {
+                    bones = Int(exactly: key.toDouble()).map { (0 ..< count).contains($0) ? [$0] : [] } ?? []
+                }
+                for bone in bones {
+                    if numbers.count == 6 {
+                        puppet.applyBonePhysicsImpulse(linear: SIMD3(numbers[0 ..< 3]), angles: SIMD3(numbers[3 ..< 6]), at: bone)
+                    } else {
+                        puppet.resetBonePhysics(at: bone)
+                    }
+                }
+            }
+        }
         // 14018da30.c:7-13: root eye, center, up and zoom as ten numbers.
         let cameraTransforms: @convention(block) () -> NSArray? = { [weak self] in
             guard let self else { return nil }
@@ -672,6 +697,7 @@ extension WPEParityScriptEngine {
         set("perspectiveCanvas", perspectiveCanvas)
         set("transformMatrix", transformMatrix)
         set("puppetCommand", puppetCommand)
+        set("bonePhysics", bonePhysics)
         set("cameraTransforms", cameraTransforms)
         set("setCameraTransforms", setCameraTransforms)
         set("cameraKind", WPEParityScriptLayerKind.camera.rawValue)

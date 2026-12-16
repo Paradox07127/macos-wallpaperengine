@@ -508,9 +508,15 @@ enum WPEParityScriptLayers {
         const a = argument(weight, 4);
         if (a) puppetCommand(this, 13, shape, boneKey, [a.value]);
       },
-      // 140210990.c and 140210e10 feed the bone physics state, which nothing here simulates: accepted and dropped.
-      applyBonePhysicsImpulse() { host.log(1, 'applyBonePhysicsImpulse is ignored without a bone physics simulation'); },
-      resetBonePhysicsSimulation() { host.log(1, 'resetBonePhysicsSimulation is ignored without a bone physics simulation'); }
+      applyBonePhysicsImpulse(bone, linear, angular) {
+        const b = argument(bone, boneKey), l = argument(linear, 0x20), a = argument(angular, 0x20);
+        if (!liveLayer(this) || !b || !l || !a) return;
+        host.bonePhysics(this.__index, b.value, [l.value.x, l.value.y, l.value.z, a.value.x, a.value.y, a.value.z]);
+      },
+      resetBonePhysicsSimulation(bone) {
+        const b = argument(bone, boneKey);
+        if (liveLayer(this) && b) host.bonePhysics(this.__index, b.value, []);
+      }
     };
     const protos = host.kinds.map((fields, kind) => {
       const proto = Object.create(LayerProto), instance = {}, video = Object.create(VideoProto);

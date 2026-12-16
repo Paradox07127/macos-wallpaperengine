@@ -1,0 +1,108 @@
+import Foundation
+@testable import LiveWallpaperProWPE
+import Testing
+
+@Suite("WPEMdlParser bone simulation JSON")
+struct WPEMdlParserBonePhysicsTests {
+    @Test("Every physics key lands in its field, follow factors clamp and the three-axis locks need all keys")
+    func physicsKeysParse() throws {
+        let json = """
+        {"r":true,"t":true,"se":true,"ge":true,"gd":"0 -1 0.5","m":2,"tf":3,"rs":4,"ts":5,"rf":6,"ri":25,"ti":150,
+         "tp":"10  2","tm":7,"la":true,"lamin":"-0.1 -0.2 -0.3","lamax":"0.1 0.2 0.3","lt":true,"ltmax":45,
+         "rax":true,"ray":false,"raz":false,"tax":false,"tay":false}
+        """
+        let physics = try #require(WPEPuppetBonePhysics(json: json, mdlvVersion: 26))
+        #expect(physics.flags == 0x1000 | 0x2000 | 1 | 4 | 8 | 0x10 | 0x200000 | 0x400000)
+        #expect(physics.simulates)
+        #expect(physics.gravityDirection == SIMD3(0, -1, 0.5))
+        #expect(physics.mass == 2)
+        #expect(physics.translationFriction == 3)
+        #expect(physics.rotationSpring == 4)
+        #expect(physics.translationSpring == 5)
+        #expect(physics.rotationFriction == 6)
+        #expect(physics.rotationLag == 0.75)
+        #expect(physics.translationLag == 0)
+        #expect(physics.tip == SIMD3(10, 2, 0))
+        #expect(physics.translationLimit == 7)
+        #expect(physics.angleMin == SIMD3(-0.1, -0.2, -0.3))
+        #expect(physics.angleMax == SIMD3(0.1, 0.2, 0.3))
+        #expect(physics.coneLimit == 45)
+    }
+
+    @Test("Absent keys keep the record defaults and non-boolean flags do not count")
+    func defaultsAndTypes() throws {
+        let physics = try #require(WPEPuppetBonePhysics(json: #"{"r":true,"re":true,"ge":1,"ri":"50"}"#, mdlvVersion: 26))
+        #expect(physics.flags == 0x1000 | 2)
+        #expect(physics.rotationLag == 1)
+        #expect(physics.translationLag == 1)
+        #expect(physics.mass == 1000)
+    }
+
+    @Test("Without both a motion kind and a spring kind the bone has no simulation record")
+    func gateDropsIncompleteBones() {
+        #expect(WPEPuppetBonePhysics(json: #"{"r":true,"t":true}"#, mdlvVersion: 26) == nil)
+        #expect(WPEPuppetBonePhysics(json: #"{"se":true,"re":true}"#, mdlvVersion: 26) == nil)
+        #expect(WPEPuppetBonePhysics(json: "", mdlvVersion: 26) == nil)
+        #expect(WPEPuppetBonePhysics(json: "[1]", mdlvVersion: 26) == nil)
+    }
+
+    @Test("Before MDLV0026 rotation bones rescale their follow, spring, friction and mass")
+    func legacyRescale() throws {
+        let spring = try #require(WPEPuppetBonePhysics(json: #"{"r":true,"se":true,"ri":50,"rs":8}"#, mdlvVersion: 25))
+        #expect(spring.rotationLag == Float(0.5) * 0.7)
+        #expect(spring.rotationSpring == 6)
+        let gravity = #"{"r":true,"re":true,"ge":true,"ri":50,"rf":3,"m":2}"#
+        let rescaled = try #require(WPEPuppetBonePhysics(json: gravity, mdlvVersion: 25))
+        #expect(rescaled.mass == 6)
+        #expect(rescaled.rotationFriction == 3 * (Float(2) / 3))
+        #expect(rescaled.rotationLag == 0.25)
+        let current = try #require(WPEPuppetBonePhysics(json: gravity, mdlvVersion: 26))
+        #expect(current.mass == 2)
+        #expect(current.rotationFriction == 3)
+        #expect(current.rotationLag == 0.5)
+    }
+
+    @Test("The MDLS bone string reaches the bone with the MDLV version's rescale")
+    func skeletonCarriesPhysics() throws {
+        let model = try WPEMdlParser.parse(data: mdl(json: #"{"r":true,"se":true,"rs":4}"#))
+        #expect(model.bones.count == 1)
+        #expect(model.bones.first?.physics?.flags == 0x1001)
+        #expect(model.bones.first?.physics?.rotationSpring == 3)
+        #expect(model.bones.first?.physics?.rotationLag == 0.7)
+    }
+
+    private func mdl(json: String) -> Data {
+        var data = Data("MDLV0020".utf8)
+        data.append(0)
+        data.le([0, 1, 1] as [UInt32])
+        data.append(contentsOf: Array("materials/a.json".utf8) + [0])
+        data.le([0] as [UInt32])
+        data.le([0, 0, 0, 1, 1, 0] as [Float])
+        data.le([0x10001, 3 * 28] as [UInt32])
+        for _ in 0 ..< 3 {
+            data.le([1, 2, 3, 1, 2, 3, 1] as [Float])
+        }
+        data.le([6] as [UInt32])
+        data.le([0, 1, 2] as [UInt16])
+        data.append(contentsOf: Array("MDLS0001".utf8) + [0])
+        data.le([0] as [UInt32])
+        data.le([1, 0] as [UInt16])
+        data.append(contentsOf: Array("bone".utf8) + [0])
+        data.le([0, UInt32.max, 64] as [UInt32])
+        data.le([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as [Float])
+        data.append(contentsOf: Array(json.utf8) + [0])
+        return data
+    }
+}
+
+private extension Data {
+    mutating func le(_ values: [some FixedWidthInteger]) {
+        for value in values {
+            Swift.withUnsafeBytes(of: value.littleEndian) { append(contentsOf: $0) }
+        }
+    }
+
+    mutating func le(_ values: [Float]) {
+        le(values.map(\.bitPattern))
+    }
+}

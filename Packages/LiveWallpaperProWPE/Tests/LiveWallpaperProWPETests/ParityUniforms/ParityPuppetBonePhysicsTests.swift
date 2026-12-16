@@ -1,0 +1,135 @@
+import Foundation
+@testable import LiveWallpaperProWPE
+import simd
+import Testing
+
+@Suite("WPEParityPuppetAnimator bone physics")
+struct ParityPuppetBonePhysicsTests {
+    private static let swing = #"{"r":true,"se":true,"ge":true,"gd":"0 -1 0","m":1,"tp":"10 0 0","rs":100,"rf":30}"#
+    private static let dt = 1.0 / 30
+
+    @Test("The first update only records the scene pose; the second one moves the simulated bone")
+    func firstUpdateOnlyRecords() throws {
+        var animator = try Self.animator(armJSON: Self.swing)
+        let rest = animator.boneWorld
+        animator.advance(dt: Self.dt)
+        #expect(animator.boneWorld == rest)
+        animator.advance(dt: Self.dt)
+        #expect(Self.hand(animator).y < Self.hand(rest).y)
+    }
+
+    @Test("Gravity pulls the tip down until the rest spring and friction hold it still")
+    func gravitySettles() throws {
+        var animator = try Self.animator(armJSON: Self.swing)
+        var heights: [Float] = []
+        for _ in 0 ..< 600 {
+            animator.advance(dt: Self.dt)
+            heights.append(Self.hand(animator).y)
+        }
+        #expect(try #require(heights.min()) < -0.5)
+        #expect(abs(heights[599] - heights[598]) < 1e-4)
+        #expect(abs(Self.armAngles(animator).z) > 0.05)
+    }
+
+    @Test("Angle limits clamp the simulated offset rotation")
+    func angleLimitsClamp() throws {
+        let limited = #"{"r":true,"se":true,"ge":true,"gd":"0 -1 0","m":1,"tp":"10 0 0","rs":100,"rf":30,"la":true,"#
+            + #""lamin":"-0.05 -0.05 -0.05","lamax":"0.05 0.05 0.05"}"#
+        var animator = try Self.animator(armJSON: limited)
+        for _ in 0 ..< 600 {
+            animator.advance(dt: Self.dt)
+            let angles = Self.armAngles(animator)
+            #expect(simd_reduce_max(simd_abs(angles)) <= 0.05 + 1e-5)
+        }
+        #expect(abs(Self.armAngles(animator).z + 0.05) < 1e-5)
+    }
+
+    @Test("A child without physics follows its simulated parent and an unsimulated root stays put")
+    func childInheritsAndRootStays() throws {
+        var animator = try Self.animator(armJSON: Self.swing)
+        for _ in 0 ..< 30 {
+            animator.advance(dt: Self.dt)
+        }
+        #expect(animator.boneWorld[0] == matrix_identity_float4x4)
+        #expect(simd_almost_equal_elements(animator.boneWorld[2], animator.boneWorld[1] * Self.translation(10, 0, 0), 1e-5))
+        #expect(animator.boneWorld[1] != Self.translation(1, 0, 0))
+    }
+
+    @Test("A linear impulse moves the next pose by dt times the velocity and a reset clears it")
+    func linearImpulseAndReset() throws {
+        var animator = try Self.animator(armJSON: #"{"t":true,"se":true,"ti":100}"#)
+        animator.advance(dt: Self.dt)
+        animator.applyBonePhysicsImpulse(linear: SIMD3(6, 0, 0), angles: .zero, at: 1)
+        animator.advance(dt: Self.dt)
+        let moved = animator.boneWorld[1].columns.3
+        #expect(abs(moved.x - (1 + Float(6.0 / 30))) < 1e-5)
+        #expect(abs(moved.y) < 1e-6)
+        animator.resetBonePhysics(at: 1)
+        animator.advance(dt: Self.dt)
+        #expect(animator.boneWorld[1] == Self.translation(1, 0, 0))
+    }
+
+    @Test("An angular impulse in degrees turns the next pose and a reset restores the rest pose")
+    func angularImpulseAndReset() throws {
+        var animator = try Self.animator(armJSON: #"{"r":true,"re":true,"tp":"10 0 0","ri":100}"#)
+        animator.advance(dt: Self.dt)
+        animator.advance(dt: Self.dt)
+        #expect(simd_almost_equal_elements(animator.boneWorld[1], Self.translation(1, 0, 0), 1e-5))
+        animator.applyBonePhysicsImpulse(linear: .zero, angles: SIMD3(0, 0, 10), at: 1)
+        animator.advance(dt: Self.dt)
+        #expect(abs(Self.armAngles(animator).z - 20 * .pi / 180) < 1e-4)
+        animator.resetBonePhysics(at: 1)
+        animator.advance(dt: Self.dt)
+        #expect(simd_almost_equal_elements(animator.boneWorld[1], Self.translation(1, 0, 0), 1e-5))
+    }
+
+    @Test("With the default translation lag the bone keeps its scene position after a reset")
+    func defaultLagHoldsTheScenePosition() throws {
+        var animator = try Self.animator(armJSON: #"{"t":true,"se":true}"#)
+        animator.advance(dt: Self.dt)
+        animator.applyBonePhysicsImpulse(linear: SIMD3(6, 0, 0), angles: .zero, at: 1)
+        animator.advance(dt: Self.dt)
+        let moved = animator.boneWorld[1]
+        animator.resetBonePhysics(at: 1)
+        animator.advance(dt: Self.dt)
+        #expect(simd_almost_equal_elements(animator.boneWorld[1], moved, 1e-5))
+    }
+
+    @Test("Without a simulated bone there is no state to address")
+    func noPhysicsAllocatesNoState() throws {
+        let animator = try Self.animator(armJSON: "")
+        #expect(animator.bonePhysicsCount == 0)
+        #expect(try Self.animator(armJSON: Self.swing).bonePhysicsCount == 3)
+    }
+
+    private static func translation(_ x: Float, _ y: Float, _ z: Float) -> simd_float4x4 {
+        var matrix = matrix_identity_float4x4
+        matrix.columns.3 = SIMD4(x, y, z, 1)
+        return matrix
+    }
+
+    private static func hand(_ worlds: [simd_float4x4]) -> SIMD4<Float> {
+        worlds[2].columns.3
+    }
+
+    private static func hand(_ animator: WPEParityPuppetAnimator) -> SIMD4<Float> {
+        hand(animator.boneWorld)
+    }
+
+    private static func armAngles(_ animator: WPEParityPuppetAnimator) -> SIMD3<Float> {
+        WPEParityPuppetAnimator.angles(of: translation(1, 0, 0).inverse * animator.boneWorld[1])
+    }
+
+    private static func animator(armJSON: String) throws -> WPEParityPuppetAnimator {
+        func floats(_ matrix: simd_float4x4) -> [Float] {
+            [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
+        }
+        let bones = [
+            WPEPuppetBone(index: 0, parentIndex: nil, rawMatrix: floats(matrix_identity_float4x4), name: "root"),
+            WPEPuppetBone(index: 1, parentIndex: 0, rawMatrix: floats(translation(1, 0, 0)), name: "arm",
+                          simulationJSON: armJSON, physics: WPEPuppetBonePhysics(json: armJSON, mdlvVersion: 26)),
+            WPEPuppetBone(index: 2, parentIndex: 1, rawMatrix: floats(translation(10, 0, 0)), name: "hand"),
+        ]
+        return WPEParityPuppetAnimator(model: WPEPuppetModel(version: 26, meshes: [], bones: bones), layers: [])
+    }
+}

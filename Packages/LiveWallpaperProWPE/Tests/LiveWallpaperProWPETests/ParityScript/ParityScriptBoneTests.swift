@@ -175,6 +175,45 @@ final class ParityScriptBoneTests: XCTestCase {
         XCTAssertEqual(scene.animator.value.bones, before)
     }
 
+    func testPhysicsImpulseReachesTheNamedBoneAndSkipsAnOutOfRangeIndex() throws {
+        let script = """
+        export function init(value) {
+          thisLayer.applyBonePhysicsImpulse('tip', new Vec3(6, 0, 0), new Vec3(0, 0, 0));
+          thisLayer.applyBonePhysicsImpulse(2, new Vec3(100, 0, 0), new Vec3(0, 0, 0));
+          thisLayer.applyBonePhysicsImpulse(1, new Vec3(0, 50, 0));
+          return value;
+        }
+        """
+        var scene = try Self.scene(puppetScript: script, tipPhysics: #"{"t":true,"se":true,"ti":100}"#)
+        try scene.start()
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+        let rest = scene.animator.value.boneWorld[1].columns.3
+        scene.animator.value.advance(dt: 1 / 30)
+        scene.animator.value.advance(dt: 1 / 30)
+        let moved = scene.animator.value.boneWorld[1].columns.3
+        XCTAssertEqual(moved.x - rest.x, 0.2, accuracy: 1e-4)
+        XCTAssertEqual(moved.y - rest.y, 0, accuracy: 1e-4)
+    }
+
+    func testPhysicsResetByEmptyNameOrIndexClearsTheImpulse() throws {
+        for reset in ["thisLayer.resetBonePhysicsSimulation('');", "thisLayer.resetBonePhysicsSimulation(1);"] {
+            let script = """
+            export function init(value) {
+              thisLayer.applyBonePhysicsImpulse(1, new Vec3(6, 0, 0), new Vec3(0, 0, 0));
+              \(reset)
+              return value;
+            }
+            """
+            var scene = try Self.scene(puppetScript: script, tipPhysics: #"{"t":true,"se":true,"ti":100}"#)
+            try scene.start()
+            XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+            let rest = scene.animator.value.boneWorld[1]
+            scene.animator.value.advance(dt: 1 / 30)
+            scene.animator.value.advance(dt: 1 / 30)
+            Self.assertEqual(scene.animator.value.boneWorld[1], rest)
+        }
+    }
+
     /// The methods are registered on every image layer; without a puppet getters answer undefined and setters do nothing.
     func testImageWithoutAPuppetAnswersUndefinedWithoutThrowing() throws {
         let script = """
@@ -257,7 +296,8 @@ final class ParityScriptBoneTests: XCTestCase {
 
     /// Bone 0 "root" rests at (10, 0, 0) and bone 1 "tip" at (0, 5, 0) under it. Clip 7 holds bone 0 at 0.5 rad
     /// about Z and blend shape 1 "blink" at 0.25; blend shape 0 is "smile".
-    private static func scene(puppetScript: String? = nil, plainScript: String? = nil) throws -> Scene {
+    private static func scene(puppetScript: String? = nil, plainScript: String? = nil,
+                              tipPhysics: String = "") throws -> Scene {
         var first: [String: Any] = ["id": 1, "image": "models/a.json", "size": "64 64", "alpha": 1,
                                     "animationlayers": [["id": 10, "animation": 7, "visible": true]]]
         if let puppetScript {
@@ -284,7 +324,8 @@ final class ParityScriptBoneTests: XCTestCase {
             assets: assets, canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64),
             log: { _, message in log.messages.append(message) }
         ))
-        let animator = Animator(WPEParityPuppetAnimator(model: model(), layers: document.imageObjects[0].animationLayers))
+        let animator = Animator(WPEParityPuppetAnimator(model: model(tipPhysics: tipPhysics),
+                                                        layers: document.imageObjects[0].animationLayers))
         engine.puppetHandler = { id, body in
             guard id == "1" else { return false }
             body(&animator.value)
@@ -294,13 +335,14 @@ final class ParityScriptBoneTests: XCTestCase {
         return Scene(engine: engine, animator: animator, logs: { log.messages }, state: state)
     }
 
-    private static func model() -> WPEPuppetModel {
+    private static func model(tipPhysics: String) -> WPEPuppetModel {
         func floats(_ matrix: simd_float4x4) -> [Float] {
             [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
         }
         let bones = [
             WPEPuppetBone(index: 0, parentIndex: nil, rawMatrix: floats(translation(10, 0, 0)), name: "root"),
-            WPEPuppetBone(index: 1, parentIndex: 0, rawMatrix: floats(translation(0, 5, 0)), name: "tip"),
+            WPEPuppetBone(index: 1, parentIndex: 0, rawMatrix: floats(translation(0, 5, 0)), name: "tip",
+                          simulationJSON: tipPhysics, physics: WPEPuppetBonePhysics(json: tipPhysics, mdlvVersion: 23)),
         ]
         let keys = (0 ... 1).map {
             WPEPuppetAnimKey(frame: $0, translation: SIMD3(10, 0, 0), euler: SIMD3(0, 0, 0.5), scale: SIMD3(1, 1, 1))

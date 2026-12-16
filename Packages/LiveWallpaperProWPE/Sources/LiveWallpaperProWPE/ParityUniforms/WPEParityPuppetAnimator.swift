@@ -227,6 +227,9 @@ public struct WPEParityPuppetAnimator: Sendable {
     private let morph: WPEPuppetMorph?
     private let morphModifiers: Bool
     private var morphWeights: [Float] = []
+    private let bonePhysics: [WPEPuppetBonePhysics?]
+    private var physicsStates: [BonePhysicsState] = []
+    private var previousScene: [simd_float4x4] = []
 
     /// Disabled layers remain addressable; FUN_1401fdf90 skips their update/evaluation, not their identity.
     /// A layer naming an animation absent from the model still has no evaluable animation.
@@ -264,6 +267,10 @@ public struct WPEParityPuppetAnimator: Sendable {
         morph = model.meshes.first?.morph.flatMap { $0.targets.isEmpty ? nil : $0 }
         morphModifiers = model.meshes.first.map { $0.flags & 0x2000 != 0 } ?? false
         morphWeights = [Float](repeating: 0, count: morph?.targets.count ?? 0)
+        bonePhysics = model.bones.map(\.physics)
+        if bonePhysics.contains(where: { ($0?.flags ?? 0) & 3 != 0 }) {
+            physicsStates = [BonePhysicsState](repeating: BonePhysicsState(), count: restLocal.count)
+        }
         layers = sceneLayers.enumerated().compactMap { index, scene in
             layer(scene, sceneIndex: index, once: false)
         }
@@ -308,7 +315,7 @@ public struct WPEParityPuppetAnimator: Sendable {
         return layer
     }
 
-    public mutating func advance(dt: Double) {
+    public mutating func advance(dt: Double, model: simd_float4x4 = matrix_identity_float4x4) {
         endedLayers.removeAll(keepingCapacity: true)
         events.removeAll(keepingCapacity: true)
         rootMotion = .zero
@@ -353,7 +360,7 @@ public struct WPEParityPuppetAnimator: Sendable {
             rootMotion += delta * mask * layer.weight
         }
         layers.removeAll { $0.playsOnce && $0.finished }
-        evaluate()
+        evaluate(step: (min(Float(dt), 1 / 15), model))
     }
 
     @discardableResult
@@ -513,6 +520,22 @@ public struct WPEParityPuppetAnimator: Sendable {
     /// nil = a root bone.
     public func parentIndex(of bone: Int) -> Int? {
         parents[bone]
+    }
+
+    public var bonePhysicsCount: Int {
+        physicsStates.count
+    }
+
+    public mutating func applyBonePhysicsImpulse(linear: SIMD3<Float>, angles: SIMD3<Float>, at bone: Int) {
+        physicsStates[bone].velocity += linear
+        physicsStates[bone].spin *= Self.rotation(euler: angles * (.pi / 180))
+    }
+
+    public mutating func resetBonePhysics(at bone: Int) {
+        physicsStates[bone].spin = BonePhysicsState.identity
+        physicsStates[bone].angles = .zero
+        physicsStates[bone].offset = .zero
+        physicsStates[bone].velocity = .zero
     }
 
     /// A script write into this frame's pose: descendants recompose now, the next update overwrites it.
@@ -686,7 +709,7 @@ public struct WPEParityPuppetAnimator: Sendable {
         return world
     }
 
-    private mutating func evaluate() {
+    private mutating func evaluate(step: (dt: Float, model: simd_float4x4)? = nil) {
         // nil = untouched by every layer, drawn at its MDLS rest matrix.
         for bone in poses.indices {
             poses[bone] = nil
@@ -734,14 +757,32 @@ public struct WPEParityPuppetAnimator: Sendable {
         for bone in poses.indices {
             boneLocal[bone] = poses[bone]?.matrix ?? restLocal[bone]
         }
-        compose(from: 0)
+        compose(from: 0, step: physicsStates.isEmpty ? nil : step)
     }
 
     /// Parents precede their children, so recomposing from `first` covers every descendant of it.
-    private mutating func compose(from first: Int) {
+    private mutating func compose(from first: Int, step: (dt: Float, model: simd_float4x4)? = nil) {
+        var scene: [simd_float4x4] = []
+        let modelScale = step.map { step in
+            (simd_length(step.model.columns.0) + simd_length(step.model.columns.1) + simd_length(step.model.columns.2)) / 3
+        }
         for bone in first ..< boneLocal.count {
-            boneWorld[bone] = parents[bone].map { boneWorld[$0] * boneLocal[bone] } ?? boneLocal[bone]
-            palette[bone] = boneWorld[bone] * inverseBindWorld[bone]
+            var world = parents[bone].map { boneWorld[$0] * boneLocal[bone] } ?? boneLocal[bone]
+            if let step, let modelScale {
+                if !previousScene.isEmpty, let physics = bonePhysics[bone], physics.simulates {
+                    physicsStates[bone].step(physics, scene: step.model * world, previous: previousScene[bone],
+                                             dt: step.dt, modelScale: modelScale)
+                }
+                world *= physicsStates[bone].matrix
+                scene.append(step.model * world)
+            } else if !physicsStates.isEmpty {
+                world *= physicsStates[bone].matrix
+            }
+            boneWorld[bone] = world
+            palette[bone] = world * inverseBindWorld[bone]
+        }
+        if step != nil {
+            previousScene = scene
         }
     }
 
@@ -856,5 +897,213 @@ public struct WPEParityPuppetAnimator: Sendable {
         let basis = (0 ..< 3).map { scale[$0] == 0 ? axes[$0] : axes[$0] / scale[$0] }
         return Pose(translation: SIMD3(matrix.columns.3.x, matrix.columns.3.y, matrix.columns.3.z),
                     rotation: simd_quatf(simd_float3x3(basis)), scale: scale)
+    }
+
+    struct BonePhysicsState {
+        static let identity = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+        private static let tiny = Float(bitPattern: 0x2880_0000)
+        private static let nearlyOne = Float(bitPattern: 0x3F7F_FFFE)
+
+        var spin = identity
+        var angles = SIMD3<Float>.zero
+        var offset = SIMD3<Float>.zero
+        var velocity = SIMD3<Float>.zero
+        var matrix = matrix_identity_float4x4
+
+        mutating func step(_ physics: WPEPuppetBonePhysics, scene: simd_float4x4, previous: simd_float4x4, dt: Float,
+                           modelScale: Float) {
+            func xyz(_ vector: SIMD4<Float>) -> SIMD3<Float> {
+                SIMD3(vector.x, vector.y, vector.z)
+            }
+            let flags = physics.flags
+            let rows = [xyz(scene.columns.0), xyz(scene.columns.1), xyz(scene.columns.2)]
+            let toLocal = simd_float3x3(rows[0], rows[1], rows[2]).inverse
+            let move = xyz(scene.columns.3) - xyz(previous.columns.3)
+            let free = SIMD3<Float>(flags & 0x100000 == 0 ? 1 : 0, flags & 0x200000 == 0 ? 1 : 0,
+                                    flags & 0x400000 == 0 ? 1 : 0)
+            let twist = simd_length_squared(free) == 1 && flags & 8 != 0
+            let springs = flags & 2 == 0
+            let gravity = flags & 0x1004 == 0x1004 ? toLocal * physics.gravityDirection * physics.mass : .zero
+
+            if flags & 0x2000 != 0 {
+                if flags & 4 != 0 {
+                    velocity += dt * physics.mass * 1000 * physics.gravityDirection
+                }
+                offset -= (move + offset) * physics.translationLag
+                let damping = min(dt * physics.translationFriction, 1)
+                var drive = velocity
+                if springs, physics.translationSpring > 0 {
+                    let stiffness = physics.translationSpring * dt * 0.5
+                    let scale = 1 / (stiffness * dt * 0.5 + 1)
+                    drive = scale * velocity - stiffness * scale * offset
+                    velocity = (drive - velocity) + drive
+                }
+                offset += dt * drive
+                let locked = [flags & 0x800000 != 0, flags & 0x1000000 != 0, flags & 0x2000000 != 0]
+                switch locked.filter(\.self).count {
+                case 1:
+                    let normal = simd_cross(rows[locked[2] ? 1 : 2], rows[locked[0] ? 1 : 0])
+                    let lengthSquared = simd_length_squared(normal)
+                    offset -= normal * (simd_dot(normal, offset) / lengthSquared)
+                    velocity -= normal * (simd_dot(normal, velocity) / lengthSquared)
+                case 2:
+                    let axis = simd_normalize(rows[locked[0] ? (locked[1] ? 2 : 1) : 0])
+                    offset = axis * simd_dot(axis, offset)
+                    velocity = axis * simd_dot(axis, velocity)
+                case 3:
+                    offset = .zero
+                    velocity = .zero
+                default:
+                    break
+                }
+                let limit = modelScale * physics.translationLimit
+                let lengthSquared = simd_length_squared(offset)
+                if limit > 0, lengthSquared > 0, limit * limit <= lengthSquared {
+                    let direction = offset / lengthSquared.squareRoot()
+                    offset = limit * direction
+                    velocity -= max(simd_dot(direction, velocity), 0) * direction
+                }
+                velocity -= damping * velocity
+            }
+            let localOffset = toLocal * offset
+
+            if flags & 0x1000 != 0 {
+                let tick: Float = 1 / 60
+                let frames = dt / tick
+                let friction = min(physics.rotationFriction * tick, 1)
+                var damping = friction * frames
+                var steps = frames
+                if frames != 1, friction > .ulpOfOne {
+                    damping = Float(1 - pow(1 - Double(friction), Double(frames)))
+                    steps = damping / friction
+                }
+                let previousAxes = simd_float3x3(xyz(previous.columns.0), xyz(previous.columns.1), xyz(previous.columns.2))
+                let target = toLocal * (previousAxes * physics.tip - move) - localOffset
+                let current = WPEParityPuppetAnimator.rotation(euler: angles).act(physics.tip)
+                if simd_length_squared(free) == 1 {
+                    let locked = 1 - free
+                    let swing = current * locked, goal = target * locked
+                    if simd_length_squared(swing) > max(simd_length_squared(current) * Self.tiny, .leastNormalMagnitude),
+                       simd_length_squared(goal) > max(simd_length_squared(target) * Self.tiny, .leastNormalMagnitude) {
+                        let sine = simd_dot(free, simd_cross(swing, goal)), cosine = simd_dot(swing, goal)
+                        angles += free * ((sine == 0 && cosine < 0 ? .pi : atan2(sine, cosine)) * physics.rotationLag)
+                    }
+                } else if simd_length_squared(current) > .leastNormalMagnitude,
+                          simd_length_squared(target) > .leastNormalMagnitude {
+                    angles = Self.integrate(Self.arc(simd_normalize(current), simd_normalize(target)),
+                                            by: physics.rotationLag, onto: angles, twist: nil)
+                }
+                let constrained = flags & 0x700008 != 0 || springs
+                if constrained {
+                    _ = constrain(physics, free: free, wrapping: springs && !twist)
+                }
+                if flags & 4 != 0, simd_length_squared(physics.tip) > .leastNormalMagnitude {
+                    let reach = WPEParityPuppetAnimator.rotation(euler: angles).act(physics.tip)
+                    let normal = simd_normalize(reach)
+                    let pulled = reach - (gravity - simd_dot(gravity, normal) * normal)
+                    if simd_length_squared(pulled) > .leastNormalMagnitude, simd_length_squared(reach) > .leastNormalMagnitude {
+                        spin = Self.slerp(Self.identity, Self.arc(simd_normalize(pulled), normal), dt) * spin
+                    }
+                }
+                if twist {
+                    let projected = simd_quatf(real: spin.real, imag: spin.imag * free)
+                    spin = simd_dot(projected, projected) > Self.tiny ? simd_normalize(projected) : Self.identity
+                }
+                if springs {
+                    let rest = WPEParityPuppetAnimator.rotation(euler: angles).conjugate
+                    spin = Self.slerp(Self.identity, rest, min(physics.rotationSpring * (.pi / 180) * dt, 1)) * spin
+                }
+                if flags & 0x10 != 0 {
+                    if physics.coneLimit < 180 {
+                        spin.real = Float(signOf: spin.real, magnitudeOf: max(abs(spin.real), .ulpOfOne))
+                        let bound = abs(spin.real) * tan(max(0, physics.coneLimit) * (.pi / 180) * 0.5)
+                        spin.imag = simd_clamp(spin.imag, SIMD3(repeating: -bound), SIMD3(repeating: bound))
+                    }
+                    let length = simd_length(spin.vector)
+                    spin = length > 0 ? simd_quatf(vector: spin.vector / length) : Self.identity
+                }
+                let before = angles
+                angles = Self.integrate(spin, by: steps, onto: angles, twist: twist ? free : nil)
+                if constrained {
+                    var hit = constrain(physics, free: free, wrapping: springs && !twist)
+                    if flags & 8 != 0 {
+                        for axis in 0 ..< 3 where angles[axis] != before[axis]
+                            && (angles[axis] == physics.angleMin[axis] || angles[axis] == physics.angleMax[axis]) {
+                            hit[axis] = true
+                        }
+                    }
+                    if hit.contains(true), steps > 0 {
+                        let settled = SIMD3((0 ..< 3).map { hit[$0] ? angles[$0] : before[$0] })
+                        let motion = WPEParityPuppetAnimator.rotation(euler: angles)
+                            * WPEParityPuppetAnimator.rotation(euler: settled).conjugate
+                        spin = Self.slerp(Self.identity, motion, 1 / steps)
+                    }
+                }
+                spin = Self.slerp(spin, Self.identity, damping)
+            }
+            matrix = simd_float4x4(WPEParityPuppetAnimator.rotation(euler: angles))
+            matrix.columns.3 = SIMD4(localOffset, 1)
+        }
+
+        private mutating func constrain(_ physics: WPEPuppetBonePhysics, free: SIMD3<Float>, wrapping: Bool) -> [Bool] {
+            func wrap(_ value: Float) -> Float {
+                value < 0 ? (value - .pi).truncatingRemainder(dividingBy: 2 * .pi) + .pi
+                    : (value + .pi).truncatingRemainder(dividingBy: 2 * .pi) - .pi
+            }
+            if physics.flags & 0x700000 == 0x500000, abs(angles.x) > .pi / 2, abs(angles.z) > .pi / 2 {
+                angles = SIMD3(wrap(angles.x + .pi), wrap(.pi - angles.y), wrap(angles.z + .pi))
+            }
+            if wrapping {
+                for axis in 0 ..< 3 where free[axis] != 0 {
+                    angles[axis] = wrap(angles[axis])
+                }
+            }
+            let unclamped = angles
+            if physics.flags & 8 != 0 {
+                angles = simd_min(simd_max(angles, physics.angleMin), physics.angleMax)
+            }
+            for axis in 0 ..< 3 where free[axis] == 0 {
+                angles[axis] = 0
+            }
+            return (0 ..< 3).map { unclamped[$0] != angles[$0] }
+        }
+
+        private static func integrate(_ spin: simd_quatf, by amount: Float, onto angles: SIMD3<Float>,
+                                      twist axis: SIMD3<Float>?) -> SIMD3<Float> {
+            guard let axis else {
+                return WPEParityPuppetAnimator.angles(of: simd_float4x4(slerp(identity, spin, amount)
+                        * WPEParityPuppetAnimator.rotation(euler: angles)))
+            }
+            let along = simd_dot(axis, spin.imag)
+            return angles + axis * (2 * atan2(spin.real < 0 ? -along : along, abs(spin.real)) * amount)
+        }
+
+        private static func slerp(_ from: simd_quatf, _ to: simd_quatf, _ amount: Float) -> simd_quatf {
+            var to = to.vector
+            var cosine = simd_dot(from.vector, to)
+            if cosine < 0 {
+                to = -to
+                cosine = -cosine
+            }
+            guard cosine <= nearlyOne else {
+                return simd_quatf(vector: from.vector * (1 - amount) + to * amount)
+            }
+            let angle = acos(cosine)
+            return simd_quatf(vector: (from.vector * sin((1 - amount) * angle) + to * sin(amount * angle)) / sin(angle))
+        }
+
+        private static func arc(_ from: SIMD3<Float>, _ to: SIMD3<Float>) -> simd_quatf {
+            let cosine = simd_dot(from, to)
+            guard cosine < nearlyOne else { return identity }
+            guard cosine >= -nearlyOne else {
+                var axis = SIMD3(-from.y, from.x, 0)
+                if simd_length_squared(axis) < .ulpOfOne {
+                    axis = SIMD3(0, -from.z, from.y)
+                }
+                return simd_quatf(real: cos(Float.pi / 2), imag: simd_normalize(axis) * sin(Float.pi / 2))
+            }
+            let root = (cosine + 1 + cosine + 1).squareRoot()
+            return simd_quatf(real: root * 0.5, imag: simd_cross(from, to) * (1 / root))
+        }
     }
 }
