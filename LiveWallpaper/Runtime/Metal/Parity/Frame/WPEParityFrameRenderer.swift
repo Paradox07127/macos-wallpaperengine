@@ -1005,7 +1005,7 @@ final class WPEParityFrameRenderer {
         applyAnimationLayerFields()
         // Scene time, so a paused clock holds the pose.
         for id in instance.puppets.keys {
-            instance.puppets[id]?.advance(dt: Double(instance.clock.frametime))
+            instance.puppets[id]?.advance(dt: Double(instance.clock.frametime), model: layers.model(id))
         }
         for (id, puppet) in instance.puppets where puppet.rootMotion != .zero {
             let enabled = if case let .vector(value)? = instance.state.scriptField("rootmotion", of: id) {

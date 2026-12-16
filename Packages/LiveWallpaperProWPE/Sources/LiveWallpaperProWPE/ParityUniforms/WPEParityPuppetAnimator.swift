@@ -916,8 +916,9 @@ public struct WPEParityPuppetAnimator: Sendable {
                 SIMD3(vector.x, vector.y, vector.z)
             }
             let flags = physics.flags
-            let rows = [xyz(scene.columns.0), xyz(scene.columns.1), xyz(scene.columns.2)]
-            let toLocal = simd_float3x3(rows[0], rows[1], rows[2]).inverse
+            let axes = Self.regularized(simd_float3x3(xyz(scene.columns.0), xyz(scene.columns.1), xyz(scene.columns.2)))
+            let rows = [axes.columns.0, axes.columns.1, axes.columns.2]
+            let toLocal = axes.inverse
             let move = xyz(scene.columns.3) - xyz(previous.columns.3)
             let free = SIMD3<Float>(flags & 0x100000 == 0 ? 1 : 0, flags & 0x200000 == 0 ? 1 : 0,
                                     flags & 0x400000 == 0 ? 1 : 0)
@@ -977,7 +978,8 @@ public struct WPEParityPuppetAnimator: Sendable {
                     damping = Float(1 - pow(1 - Double(friction), Double(frames)))
                     steps = damping / friction
                 }
-                let previousAxes = simd_float3x3(xyz(previous.columns.0), xyz(previous.columns.1), xyz(previous.columns.2))
+                let previousAxes = Self.regularized(simd_float3x3(xyz(previous.columns.0), xyz(previous.columns.1),
+                                                                  xyz(previous.columns.2)))
                 let target = toLocal * (previousAxes * physics.tip - move) - localOffset
                 let current = WPEParityPuppetAnimator.rotation(euler: angles).act(physics.tip)
                 if simd_length_squared(free) == 1 {
@@ -1066,6 +1068,24 @@ public struct WPEParityPuppetAnimator: Sendable {
                 angles[axis] = 0
             }
             return (0 ..< 3).map { unclamped[$0] != angles[$0] }
+        }
+
+        private static func regularized(_ axes: simd_float3x3) -> simd_float3x3 {
+            func lengths(_ matrix: simd_float3x3) -> SIMD3<Float> {
+                SIMD3(simd_length_squared(matrix.columns.0), simd_length_squared(matrix.columns.1),
+                      simd_length_squared(matrix.columns.2))
+            }
+            func degenerate(_ matrix: simd_float3x3) -> Bool {
+                let determinant = simd_determinant(matrix)
+                let squares = lengths(matrix)
+                let product = squares.x * squares.y * squares.z
+                return !determinant.isFinite || !product.isFinite || determinant * determinant <= product * 1e-8
+            }
+            guard degenerate(axes) else { return axes }
+            let largest = simd_reduce_max(lengths(axes))
+            let epsilon = largest.isFinite ? max(largest.squareRoot() * 1e-4, 1e-4) : 1e-4
+            let nudged = axes + simd_float3x3(diagonal: SIMD3(repeating: epsilon))
+            return degenerate(nudged) ? simd_float3x3(diagonal: SIMD3(repeating: epsilon)) : nudged
         }
 
         private static func integrate(_ spin: simd_quatf, by amount: Float, onto angles: SIMD3<Float>,

@@ -290,6 +290,10 @@ public struct WPEPuppetBonePhysics: Equatable, Sendable {
     public var angleMin: SIMD3<Float> = .zero
     public var angleMax: SIMD3<Float> = .zero
     public var coneLimit: Float = 0
+    public var ikDepth = 2
+    public var ikRangeDistance: Float = 50
+    public var ikRotationMinimum: Float = 0
+    public var ikRotationMaximum: Float = 0
 
     public var simulates: Bool {
         flags & 0x3000 != 0 && flags & 3 != 0
@@ -354,6 +358,18 @@ public struct WPEPuppetBonePhysics: Equatable, Sendable {
                     flags |= bit << lane
                 }
             }
+        } else if flags & 0x4000 != 0 {
+            translationFriction = min(max(translationFriction / 100 * (translationFriction / 100), 0), 1)
+            ikDepth = number("ikd").map { $0 < 2 ? 1 : Int($0) } ?? ikDepth
+            flags |= [("ikg", 0x20), ("ikse", 0x80), ("ikfe", 0x100)]
+                .reduce(0) { boolean($1.0) == true ? $0 | UInt32($1.1) : $0 }
+            if boolean("ikr") == true {
+                flags |= 0x40
+                ikRangeDistance = number("ikrd").map { max($0, 1) } ?? ikRangeDistance
+            }
+        } else {
+            ikRotationMinimum = number("ikrminl") ?? ikRotationMinimum
+            ikRotationMaximum = number("ikrmaxl") ?? ikRotationMaximum
         }
         guard mdlvVersion < 26, flags & 0x1000 != 0 else { return }
         if flags & 2 == 0 {

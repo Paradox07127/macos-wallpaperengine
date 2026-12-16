@@ -212,6 +212,35 @@ final class WPEParityPuppetSceneTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(puppet.layers.first { $0.sceneIndex == 7 }).isPlaying)
     }
 
+    func testMovingAPhysicsPuppetLayerDisplacesItsSimulatedBones() async throws {
+        let compiler = try makeCompiler()
+        let plan = try makePlan("3647999330")
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let cache = scratch.appending(path: "shader-cache", directoryHint: .isDirectory)
+        let still = try await makeRenderer(plan, compiler: compiler, cache: cache, device: device, queue: queue)
+        let moved = try await makeRenderer(plan, compiler: compiler, cache: cache, device: device, queue: queue)
+        let (id, bones) = try XCTUnwrap(still.instance.puppets.keys.sorted().lazy.compactMap { id in
+            plan.scene.puppetModels[id].map { model in
+                (id, model.bones.indices.filter { model.bones[$0].physics?.simulates == true })
+            }
+        }.first { !$0.1.isEmpty })
+        for frame in 1 ... 3 {
+            try await renderFrame(still, elapsed: 1.0 / 60, label: "still \(frame)")
+            try await renderFrame(moved, elapsed: 1.0 / 60, label: "moved \(frame)")
+        }
+        let origin = try XCTUnwrap(moved.instance.state.value(.origin, of: id))
+        moved.instance.state.set(.origin, of: id, to: origin + SIMD4(300, 200, 0, 0))
+        for frame in 4 ... 6 {
+            try await renderFrame(still, elapsed: 1.0 / 60, label: "still \(frame)")
+            try await renderFrame(moved, elapsed: 1.0 / 60, label: "moved \(frame)")
+        }
+        let reference = try XCTUnwrap(still.instance.puppets[id]).boneWorld
+        let displaced = try XCTUnwrap(moved.instance.puppets[id]).boneWorld
+        XCTAssertTrue(bones.contains { !simd_almost_equal_elements(reference[$0], displaced[$0], 1e-3) },
+                      "the simulated bones ignored the layer moving through the scene")
+    }
+
     private static func edit(_ json: inout [String: Any], object id: Int, _ body: (inout [String: Any]) -> Void) {
         var objects = json["objects"] as? [[String: Any]] ?? []
         for index in objects.indices where objects[index]["id"] as? Int == id {

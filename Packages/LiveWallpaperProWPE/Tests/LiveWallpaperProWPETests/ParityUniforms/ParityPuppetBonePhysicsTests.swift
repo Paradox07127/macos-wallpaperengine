@@ -95,6 +95,38 @@ struct ParityPuppetBonePhysicsTests {
         #expect(simd_almost_equal_elements(animator.boneWorld[1], moved, 1e-5))
     }
 
+    @Test("Moving the layer leaves a translating bone and its child behind in the scene")
+    func layerMoveLeavesTranslatingBoneBehind() throws {
+        var animator = try Self.animator(armJSON: #"{"t":true,"se":true}"#)
+        animator.advance(dt: Self.dt)
+        animator.advance(dt: Self.dt, model: Self.translation(5, 0, 0))
+        #expect(simd_almost_equal_elements(animator.boneWorld[1], Self.translation(-4, 0, 0), 1e-5))
+        #expect(simd_almost_equal_elements(animator.boneWorld[2], Self.translation(6, 0, 0), 1e-5))
+    }
+
+    @Test("Gravity keeps pointing down the scene when the layer is turned upside down")
+    func gravityFollowsTheScene() throws {
+        var animator = try Self.animator(armJSON: Self.swing)
+        let flipped = simd_float4x4(simd_quatf(angle: .pi, axis: SIMD3(0, 0, 1)))
+        for _ in 0 ..< 600 {
+            animator.advance(dt: Self.dt, model: flipped)
+        }
+        #expect(Self.hand(animator).y > 0.5)
+    }
+
+    @Test("A layer squashed flat still yields finite bone matrices")
+    func degenerateLayerStaysFinite() throws {
+        var animator = try Self.animator(armJSON: #"{"r":true,"t":true,"se":true,"tp":"10 0 0","ti":50}"#)
+        let squashed = simd_float4x4(diagonal: SIMD4(0, 1, 1, 1))
+        animator.advance(dt: Self.dt, model: squashed)
+        animator.advance(dt: Self.dt, model: Self.translation(0, 3, 0) * squashed)
+        for world in animator.boneWorld {
+            #expect([world.columns.0, world.columns.1, world.columns.2, world.columns.3].allSatisfy {
+                $0.x.isFinite && $0.y.isFinite && $0.z.isFinite && $0.w.isFinite
+            })
+        }
+    }
+
     @Test("Without a simulated bone there is no state to address")
     func noPhysicsAllocatesNoState() throws {
         let animator = try Self.animator(armJSON: "")

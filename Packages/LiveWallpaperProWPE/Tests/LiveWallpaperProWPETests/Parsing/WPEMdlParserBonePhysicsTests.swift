@@ -46,6 +46,43 @@ struct WPEMdlParserBonePhysicsTests {
         #expect(WPEPuppetBonePhysics(json: "[1]", mdlvVersion: 26) == nil)
     }
 
+    @Test("An IK bone squares its friction into 0...1 and reads depth, range and its flag keys")
+    func ikKeysParse() throws {
+        let json = #"{"ik":true,"ge":true,"m":3,"tf":50,"ikd":4,"ikg":true,"ikr":true,"ikrd":0.5,"ikse":true,"ikfe":true,"#
+            + #""rs":9,"ikrminl":1}"#
+        let ik = try #require(WPEPuppetBonePhysics(json: json, mdlvVersion: 26))
+        #expect(ik.flags == 0x4000 | 4 | 0x20 | 0x40 | 0x80 | 0x100)
+        #expect(!ik.simulates)
+        #expect(ik.mass == 3)
+        #expect(ik.translationFriction == 0.25)
+        #expect(ik.ikDepth == 4)
+        #expect(ik.ikRangeDistance == 1)
+        #expect(ik.rotationSpring == 0)
+        #expect(ik.ikRotationMinimum == 0)
+        let shallow = try #require(WPEPuppetBonePhysics(json: #"{"ik":true,"tf":300,"ikd":1,"ikrd":7}"#, mdlvVersion: 26))
+        #expect(shallow.translationFriction == 1)
+        #expect(shallow.ikDepth == 1)
+        #expect(shallow.ikRangeDistance == 50)
+        let defaults = try #require(WPEPuppetBonePhysics(json: #"{"ik":true}"#, mdlvVersion: 26))
+        #expect(defaults.ikDepth == 2)
+        #expect(defaults.translationFriction == 0)
+    }
+
+    @Test("A constraint-only IK bone reads its rotation limits; a simulated bone ignores the IK keys")
+    func ikConstraintAndPhysicsPrecedence() throws {
+        let constraint = try #require(WPEPuppetBonePhysics(json: #"{"ikce":true,"ikrminl":-30,"ikrmaxl":45,"tf":50}"#,
+                                                           mdlvVersion: 26))
+        #expect(constraint.flags == 0x8000)
+        #expect(constraint.ikRotationMinimum == -30)
+        #expect(constraint.ikRotationMaximum == 45)
+        #expect(constraint.translationFriction == 0)
+        let both = try #require(WPEPuppetBonePhysics(json: #"{"r":true,"se":true,"ik":true,"tf":50,"ikd":5,"ikg":true}"#,
+                                                     mdlvVersion: 26))
+        #expect(both.flags == 0x1000 | 1 | 0x4000)
+        #expect(both.translationFriction == 50)
+        #expect(both.ikDepth == 2)
+    }
+
     @Test("Before MDLV0026 rotation bones rescale their follow, spring, friction and mass")
     func legacyRescale() throws {
         let spring = try #require(WPEPuppetBonePhysics(json: #"{"r":true,"se":true,"ri":50,"rs":8}"#, mdlvVersion: 25))
