@@ -38,7 +38,7 @@ extension WorkshopStepState {
         installer: WPEEngineAssetsInstaller
     ) -> WorkshopStepState {
         if installer.isBusy { return .working }
-        if installer.updateAvailable { return .attention }
+        if installer.updateAvailable || library.hasOutdatedAssets { return .attention }
         if installer.hasManagedInstall || library.isAuthorized { return .ready }
         return .notStarted
     }

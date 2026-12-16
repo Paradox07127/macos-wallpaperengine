@@ -72,7 +72,7 @@ extension SteamCMDDoctorService {
             ))
             return
         }
-        guard let root = WPEEngineAssetsLibrary.managedInstallRoot() ?? library.resolveAuthorizedRoot() else {
+        guard let root = library.resolveAuthorizedRoot() else {
             setProbe(.sceneResources, status: .red(
                 message: String(
                     localized: "The linked Wallpaper Engine folder can no longer be opened. Link it again.",
@@ -90,6 +90,16 @@ extension SteamCMDDoctorService {
                     localized: "The linked Wallpaper Engine folder is missing.",
                     bundle: .appLanguage, comment: "Scene resources diagnostic when the linked folder no longer exists."
                 )),
+                command: nil
+            ))
+            return
+        }
+        if library.hasOutdatedAssets {
+            setProbe(.sceneResources, status: .yellow(
+                message: String(
+                    localized: "The linked Wallpaper Engine assets predate version 2.9. Update Wallpaper Engine so scenes render as intended.",
+                    bundle: .appLanguage, comment: "Scene resources diagnostic when the linked assets are older than Wallpaper Engine 2.9."
+                ),
                 command: nil
             ))
             return

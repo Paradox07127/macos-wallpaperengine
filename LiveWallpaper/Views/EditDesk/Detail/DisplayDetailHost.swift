@@ -149,12 +149,14 @@ struct DisplayDetailHost: View {
         let scene = preview.showsAttempt ? nil : DetailSceneStatus(screen: screen, configuration: screenManager.getConfiguration(for: screen))
         let bannersShown: [Bool] = scene.map { scene in
             let renderFailed = if case .error = scene.state { true } else { false }
-            return [renderFailed, EngineAssetsBanner.shouldShow(
+            return [renderFailed, EngineAssetsBanner.notice(
                 isFeatureEnabled: featureCatalog.isEnabled(.wpeImport),
                 hasEngineAssets: WorkshopStepState.hasEngineAssets(
                     library: WPEEngineAssetsLibrary.shared, installer: WPEEngineAssetsInstaller.shared
-                )
-            )]
+                ),
+                hasOutdatedAssets: WPEEngineAssetsLibrary.shared.hasOutdatedAssets,
+                hasManagedInstall: WPEEngineAssetsInstaller.shared.hasManagedInstall
+            ) != nil]
         } ?? []
         #endif
         return DisplayDetail(

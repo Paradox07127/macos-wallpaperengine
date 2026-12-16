@@ -10,45 +10,90 @@ struct EngineAssetsBanner: View {
     @Environment(\.featureCatalog) private var featureCatalog
     @State private var engineAssets = WPEEngineAssetsLibrary.shared
     @State private var engineInstaller = WPEEngineAssetsInstaller.shared
+    @Environment(WorkshopSetupController.self) private var setupController
 
     static func shouldShow(isFeatureEnabled: Bool, hasEngineAssets: Bool) -> Bool {
         isFeatureEnabled && !hasEngineAssets
     }
 
-    private var shouldShow: Bool {
-        Self.shouldShow(
+    enum Notice: Equatable {
+        case missing
+        case outdatedDownload
+        case outdatedLinked
+    }
+
+    static func notice(isFeatureEnabled: Bool, hasEngineAssets: Bool, hasOutdatedAssets: Bool, hasManagedInstall: Bool) -> Notice? {
+        if shouldShow(isFeatureEnabled: isFeatureEnabled, hasEngineAssets: hasEngineAssets) { return .missing }
+        guard isFeatureEnabled, hasOutdatedAssets else { return nil }
+        return hasManagedInstall ? .outdatedDownload : .outdatedLinked
+    }
+
+    private var notice: Notice? {
+        Self.notice(
             isFeatureEnabled: featureCatalog.isEnabled(.wpeImport),
             hasEngineAssets: WorkshopStepState.hasEngineAssets(
                 library: engineAssets,
                 installer: engineInstaller
-            )
+            ),
+            hasOutdatedAssets: engineAssets.hasOutdatedAssets,
+            hasManagedInstall: engineInstaller.hasManagedInstall
         )
     }
 
     var body: some View {
-        if shouldShow {
-            InlineNoticeBanner(
-                tint: DesignTokens.Colors.Status.warning,
-                symbol: "shippingbox.and.arrow.backward",
-                title: Text("Wallpaper Engine assets aren't set up"),
-                message: Text("Missing shared assets may leave parts of a scene invisible."),
-                surface: .content
-            ) {
-                Button {
-                    NotificationCenter.default.post(
-                        name: .openSettingsSection,
-                        object: nil,
-                        userInfo: [
-                            "destination": SettingsNavigation.workshopSetup.rawValue,
-                            "anchor": SettingsSearchAnchor.workshopAssets.rawValue
-                        ]
-                    )
-                } label: {
-                    Label("Get Assets", systemImage: "arrow.right")
+        if let notice {
+            Group {
+                switch notice {
+                case .missing:
+                    InlineNoticeBanner(
+                        tint: DesignTokens.Colors.Status.warning,
+                        symbol: "shippingbox.and.arrow.backward",
+                        title: Text("Wallpaper Engine assets aren't set up"),
+                        message: Text("Missing shared assets may leave parts of a scene invisible."),
+                        surface: .content
+                    ) {
+                        Button(action: openAssetsSettings) {
+                            Label("Get Assets", systemImage: "arrow.right")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .accessibilityHint(Text("Opens the Workshop settings page to download or link Wallpaper Engine assets"))
+                    }
+                case .outdatedDownload:
+                    InlineNoticeBanner(
+                        tint: DesignTokens.Colors.Status.warning,
+                        symbol: "exclamationmark.arrow.triangle.2.circlepath",
+                        title: Text("Wallpaper Engine assets are out of date"),
+                        message: setupController.engineAssetsError.map { Text(verbatim: $0) }
+                            ?? Text("Scenes follow Wallpaper Engine 2.9. Update the downloaded assets so scenes render as intended."),
+                        surface: .content
+                    ) {
+                        Button {
+                            setupController.downloadEngineAssets()
+                        } label: {
+                            Label("Update Assets", systemImage: "arrow.down.circle")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .disabled(engineInstaller.isBusy || setupController.isPreflightingDownload)
+                        .accessibilityHint(Text("Downloads the current Wallpaper Engine assets"))
+                    }
+                case .outdatedLinked:
+                    InlineNoticeBanner(
+                        tint: DesignTokens.Colors.Status.warning,
+                        symbol: "exclamationmark.arrow.triangle.2.circlepath",
+                        title: Text("Wallpaper Engine assets are out of date"),
+                        message: Text("Scenes follow Wallpaper Engine 2.9. Update Wallpaper Engine in Steam to refresh the linked assets."),
+                        surface: .content
+                    ) {
+                        Button(action: openAssetsSettings) {
+                            Label("View Assets", systemImage: "arrow.right")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .accessibilityHint(Text("Opens the Workshop settings page for Wallpaper Engine assets"))
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .accessibilityHint(Text("Opens the Workshop settings page to download or link Wallpaper Engine assets"))
             }
             .transition(.opacity)
             .padding(margins)
@@ -56,6 +101,17 @@ struct EngineAssetsBanner: View {
                 engineInstaller.refreshManagedInstallState()
             }
         }
+    }
+
+    private func openAssetsSettings() {
+        NotificationCenter.default.post(
+            name: .openSettingsSection,
+            object: nil,
+            userInfo: [
+                "destination": SettingsNavigation.workshopSetup.rawValue,
+                "anchor": SettingsSearchAnchor.workshopAssets.rawValue,
+            ]
+        )
     }
 }
 #endif

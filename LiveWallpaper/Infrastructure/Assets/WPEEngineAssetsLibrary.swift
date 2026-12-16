@@ -12,6 +12,7 @@ final class WPEEngineAssetsLibrary {
     private(set) var isAuthorized: Bool
     private(set) var lastError: String?
     private(set) var engineRootDisplayName: String?
+    private(set) var hasOutdatedAssets = false
 
     init() {
         self.isAuthorized = false
@@ -59,6 +60,7 @@ final class WPEEngineAssetsLibrary {
             SettingsManager.shared.saveWPEEngineAssetsBookmark(bookmarkData)
             isAuthorized = true
             engineRootDisplayName = engineRoot.lastPathComponent
+            hasOutdatedAssets = !Self.isCurrentEngineRelease(engineRoot)
             lastError = nil
             return true
         } catch {
@@ -76,6 +78,7 @@ final class WPEEngineAssetsLibrary {
         if let managed = Self.managedInstallRoot() {
             isAuthorized = true
             engineRootDisplayName = Self.managedDisplayName
+            hasOutdatedAssets = !SecurityScopedBookmarkResolver.withScopedAccess(managed) { _ in Self.isCurrentEngineRelease(managed) }
             lastError = nil
             return managed
         }
@@ -107,6 +110,7 @@ final class WPEEngineAssetsLibrary {
         if let managed = Self.managedInstallRoot() {
             isAuthorized = true
             engineRootDisplayName = Self.managedDisplayName
+            hasOutdatedAssets = !SecurityScopedBookmarkResolver.withScopedAccess(managed) { _ in Self.isCurrentEngineRelease(managed) }
             lastError = nil
             return RootAccess(root: managed, scopedURL: managed)
         }
@@ -128,6 +132,7 @@ final class WPEEngineAssetsLibrary {
         SettingsManager.shared.clearWPEEngineAssetsBookmark()
         isAuthorized = false
         engineRootDisplayName = nil
+        hasOutdatedAssets = false
         lastError = nil
     }
 }
@@ -233,9 +238,10 @@ extension WPEEngineAssetsLibrary {
                 // The fileExists probes need the scope open — outside the container a
                 // valid grant otherwise reads as "no assets" (managed path already
                 // holds it in managedInstallRoot).
-                let validatedRoot = SecurityScopedBookmarkResolver.withScopedAccess(resolution.url) { _ in
-                    Self.validatedEngineRoot(from: resolution.url)
-                }
+            let (validatedRoot, isCurrentRelease) = SecurityScopedBookmarkResolver.withScopedAccess(resolution.url) { _ in
+                let root = Self.validatedEngineRoot(from: resolution.url)
+                return (root, root.map { Self.isCurrentEngineRelease($0) } ?? false)
+            }
             // No assets/ → unauthorized for resolution; keep bookmark (may be transient).
                 guard let rootURL = validatedRoot else {
                 Logger.warning(
@@ -262,6 +268,7 @@ extension WPEEngineAssetsLibrary {
 
             isAuthorized = true
             engineRootDisplayName = rootURL.lastPathComponent
+            hasOutdatedAssets = !isCurrentRelease
             lastError = nil
             return (rootURL, resolution.url)
         } catch {
@@ -327,6 +334,12 @@ extension WPEEngineAssetsLibrary {
             return root.deletingLastPathComponent()
         }
         return nil
+    }
+
+    nonisolated static func isCurrentEngineRelease(_ rootURL: URL, fileManager: FileManager = .default) -> Bool {
+        let assets = rootURL.appendingPathComponent("assets", isDirectory: true)
+        return DirectoryBookmarks.directoryExists(assets.appendingPathComponent("datasets", isDirectory: true), fileManager: fileManager)
+            && DirectoryBookmarks.directoryExists(assets.appendingPathComponent("quickeffects", isDirectory: true), fileManager: fileManager)
     }
 
     nonisolated static func hasAssetsSubdirectory(_ rootURL: URL, fileManager: FileManager = .default) -> Bool {

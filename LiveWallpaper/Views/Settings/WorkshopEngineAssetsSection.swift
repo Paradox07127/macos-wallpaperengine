@@ -26,6 +26,7 @@ struct WorkshopEngineAssetsSection: View {
             }
             .task {
                 engineInstaller.refreshManagedInstallState()
+                engineAssets.refresh()
             }
 
             if let fraction = downloadFraction {
@@ -146,7 +147,7 @@ struct WorkshopEngineAssetsSection: View {
     @ViewBuilder
     private var engineAssetsManagedControl: some View {
         HStack(spacing: DesignTokens.Spacing.xs) {
-            if engineInstaller.updateAvailable {
+            if engineInstaller.updateAvailable || engineAssets.hasOutdatedAssets {
                 Button("Update") { controller.downloadEngineAssets() }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
@@ -256,9 +257,21 @@ struct WorkshopEngineAssetsSection: View {
             return EngineAssetsStatusLine(message: error, tint: DesignTokens.Colors.Status.danger)
         }
         if engineInstaller.hasManagedInstall {
+            if engineAssets.hasOutdatedAssets {
+                return EngineAssetsStatusLine(
+                    message: String(localized: "These Wallpaper Engine assets predate version 2.9. Choose Update to download the current version.", bundle: .appLanguage, comment: "Engine-assets settings status when the downloaded assets are older than Wallpaper Engine 2.9."),
+                    tint: DesignTokens.Colors.Status.warning
+                )
+            }
             return managedEngineAssetsStatusLine
         }
         if engineAssets.isAuthorized {
+            if engineAssets.hasOutdatedAssets {
+                return EngineAssetsStatusLine(
+                    message: String(localized: "These Wallpaper Engine assets predate version 2.9. Update Wallpaper Engine in Steam to refresh them.", bundle: .appLanguage, comment: "Engine-assets settings status when the linked Steam folder holds assets older than Wallpaper Engine 2.9."),
+                    tint: DesignTokens.Colors.Status.warning
+                )
+            }
             let name = engineAssets.engineRootDisplayName ?? String(
                 localized: "selected folder",
                 bundle: .appLanguage, comment: "Fallback display name for a manually linked engine-assets folder."

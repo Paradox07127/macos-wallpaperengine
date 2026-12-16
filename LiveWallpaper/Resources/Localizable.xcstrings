@@ -44134,6 +44134,65 @@
         }
       }
     },
+    "Downloads the current Wallpaper Engine assets" : {
+      "comment" : "Accessibility hint for the banner button that updates outdated Wallpaper Engine assets.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lädt die aktuellen Wallpaper Engine-Ressourcen herunter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloads the current Wallpaper Engine assets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga los recursos actuales de Wallpaper Engine"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharge les ressources actuelles de Wallpaper Engine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の Wallpaper Engine アセットをダウンロードします"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최신 Wallpaper Engine 리소스를 다운로드합니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baixa os recursos atuais do Wallpaper Engine"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载最新的 Wallpaper Engine 共享资源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下載最新的 Wallpaper Engine 共用資源"
+          }
+        }
+      }
+    },
     "Downloads use your Steam account. Loomscreen does not store the password." : {
       "comment" : "Steam account setup help; password statement retains existing privacy boundary.",
       "extractionState" : "manual",
@@ -79647,6 +79706,65 @@
         }
       }
     },
+    "Opens the Workshop settings page for Wallpaper Engine assets" : {
+      "comment" : "Accessibility hint for the banner button that opens the Wallpaper Engine assets settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Workshop-Einstellungen für Wallpaper Engine-Ressourcen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the Workshop settings page for Wallpaper Engine assets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre los ajustes de Workshop para los recursos de Wallpaper Engine"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre les réglages Workshop des ressources de Wallpaper Engine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークショップ設定ページを開き、Wallpaper Engine のアセットを表示します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 리소스에 대한 창작마당 설정을 엽니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre os ajustes do Workshop para os recursos do Wallpaper Engine"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开创意工坊设置中的 Wallpaper Engine 共享资源部分"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟工作坊設定中的 Wallpaper Engine 共用資源部分"
+          }
+        }
+      }
+    },
     "Opens the Workshop settings page to download or link Wallpaper Engine assets" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -99532,6 +99650,124 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "執行記錄"
+          }
+        }
+      }
+    },
+    "Scenes follow Wallpaper Engine 2.9. Update the downloaded assets so scenes render as intended." : {
+      "comment" : "Banner message when the in-app downloaded Wallpaper Engine assets are older than version 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szenen folgen Wallpaper Engine 2.9. Aktualisieren Sie die heruntergeladenen Ressourcen, damit Szenen wie vorgesehen dargestellt werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scenes follow Wallpaper Engine 2.9. Update the downloaded assets so scenes render as intended."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las escenas siguen Wallpaper Engine 2.9. Actualice los recursos descargados para que las escenas se muestren como está previsto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les scènes suivent Wallpaper Engine 2.9. Mettez à jour les ressources téléchargées pour que les scènes s'affichent comme prévu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーンは Wallpaper Engine 2.9 に準拠しています。シーンを正しく表示するには、ダウンロード済みのアセットをアップデートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장면은 Wallpaper Engine 2.9 기준으로 렌더링됩니다. 장면이 의도대로 표시되도록 다운로드한 리소스를 업데이트하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As cenas seguem o Wallpaper Engine 2.9. Atualize os recursos baixados para que as cenas sejam exibidas como previsto."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "场景按 Wallpaper Engine 2.9 渲染。请更新已下载的共享资源，以确保场景正确显示。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "場景依 Wallpaper Engine 2.9 算繪。請更新已下載的共用資源，以確保場景正確顯示。"
+          }
+        }
+      }
+    },
+    "Scenes follow Wallpaper Engine 2.9. Update Wallpaper Engine in Steam to refresh the linked assets." : {
+      "comment" : "Banner message when the linked Steam Wallpaper Engine folder holds assets older than version 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szenen folgen Wallpaper Engine 2.9. Aktualisieren Sie Wallpaper Engine in Steam, um die verknüpften Ressourcen zu erneuern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scenes follow Wallpaper Engine 2.9. Update Wallpaper Engine in Steam to refresh the linked assets."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las escenas siguen Wallpaper Engine 2.9. Actualice Wallpaper Engine en Steam para renovar los recursos vinculados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les scènes suivent Wallpaper Engine 2.9. Mettez à jour Wallpaper Engine dans Steam pour actualiser les ressources liées."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シーンは Wallpaper Engine 2.9 に準拠しています。リンク済みのアセットを更新するには、Steam で Wallpaper Engine をアップデートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장면은 Wallpaper Engine 2.9 기준으로 렌더링됩니다. 연결된 리소스를 갱신하려면 Steam에서 Wallpaper Engine을 업데이트하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As cenas seguem o Wallpaper Engine 2.9. Atualize o Wallpaper Engine no Steam para renovar os recursos vinculados."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "场景按 Wallpaper Engine 2.9 渲染。请在 Steam 中更新 Wallpaper Engine，以更新已关联的共享资源。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "場景依 Wallpaper Engine 2.9 算繪。請在 Steam 中更新 Wallpaper Engine，以更新已連結的共用資源。"
           }
         }
       }
@@ -119623,6 +119859,183 @@
         }
       }
     },
+    "The linked Wallpaper Engine assets predate version 2.9. Update Wallpaper Engine so scenes render as intended." : {
+      "comment" : "Scene resources diagnostic when the linked assets are older than Wallpaper Engine 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die verknüpften Wallpaper Engine-Ressourcen sind älter als Version 2.9. Aktualisieren Sie Wallpaper Engine, damit Szenen wie vorgesehen dargestellt werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The linked Wallpaper Engine assets predate version 2.9. Update Wallpaper Engine so scenes render as intended."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los recursos vinculados de Wallpaper Engine son anteriores a la versión 2.9. Actualice Wallpaper Engine para que las escenas se muestren como está previsto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les ressources liées de Wallpaper Engine sont antérieures à la version 2.9. Mettez à jour Wallpaper Engine pour que les scènes s'affichent comme prévu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンク済みの Wallpaper Engine アセットはバージョン 2.9 より前のものです。シーンを正しく表示するには、Wallpaper Engine をアップデートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연결된 Wallpaper Engine 리소스는 버전 2.9 이전의 것입니다. 장면이 의도대로 표시되도록 Wallpaper Engine을 업데이트하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os recursos vinculados do Wallpaper Engine são anteriores à versão 2.9. Atualize o Wallpaper Engine para que as cenas sejam exibidas como previsto."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已关联的 Wallpaper Engine 共享资源早于 2.9 版本。请更新 Wallpaper Engine，以确保场景正确显示。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已連結的 Wallpaper Engine 共用資源早於 2.9 版。請更新 Wallpaper Engine，以確保場景正確顯示。"
+          }
+        }
+      }
+    },
+    "These Wallpaper Engine assets predate version 2.9. Choose Update to download the current version." : {
+      "comment" : "Engine-assets settings status when the downloaded assets are older than Wallpaper Engine 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Wallpaper Engine-Ressourcen sind älter als Version 2.9. Wählen Sie „Aktualisieren“, um die aktuelle Version zu laden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These Wallpaper Engine assets predate version 2.9. Choose Update to download the current version."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos recursos de Wallpaper Engine son anteriores a la versión 2.9. Elija Actualizar para descargar la versión actual."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces ressources de Wallpaper Engine sont antérieures à la version 2.9. Choisissez Mettre à jour pour télécharger la version actuelle."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Wallpaper Engine アセットはバージョン 2.9 より前のものです。「更新」を選択して最新バージョンをダウンロードしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Wallpaper Engine 리소스는 버전 2.9 이전의 것입니다. 업데이트를 선택하여 최신 버전을 다운로드하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estes recursos do Wallpaper Engine são anteriores à versão 2.9. Escolha Atualizar para baixar a versão atual."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些 Wallpaper Engine 共享资源早于 2.9 版本。请选择“更新”以下载最新版本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些 Wallpaper Engine 共用資源早於 2.9 版。請選擇「更新」以下載最新版本。"
+          }
+        }
+      }
+    },
+    "These Wallpaper Engine assets predate version 2.9. Update Wallpaper Engine in Steam to refresh them." : {
+      "comment" : "Engine-assets settings status when the linked Steam folder holds assets older than Wallpaper Engine 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Wallpaper Engine-Ressourcen sind älter als Version 2.9. Aktualisieren Sie Wallpaper Engine in Steam, um sie zu erneuern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These Wallpaper Engine assets predate version 2.9. Update Wallpaper Engine in Steam to refresh them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos recursos de Wallpaper Engine son anteriores a la versión 2.9. Actualice Wallpaper Engine en Steam para renovarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces ressources de Wallpaper Engine sont antérieures à la version 2.9. Mettez à jour Wallpaper Engine dans Steam pour les actualiser."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Wallpaper Engine アセットはバージョン 2.9 より前のものです。Steam で Wallpaper Engine をアップデートして更新してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Wallpaper Engine 리소스는 버전 2.9 이전의 것입니다. Steam에서 Wallpaper Engine을 업데이트하여 갱신하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estes recursos do Wallpaper Engine são anteriores à versão 2.9. Atualize o Wallpaper Engine no Steam para renová-los."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些 Wallpaper Engine 共享资源早于 2.9 版本。请在 Steam 中更新 Wallpaper Engine 以更新这些资源。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些 Wallpaper Engine 共用資源早於 2.9 版。請在 Steam 中更新 Wallpaper Engine 以更新這些資源。"
+          }
+        }
+      }
+    },
     "TOP BY MEMORY" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -133156,6 +133569,65 @@
         }
       }
     },
+    "Update Assets" : {
+      "comment" : "Banner button that downloads the current Wallpaper Engine assets to replace an install older than version 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ressourcen aktualisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Assets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar recursos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour les ressources"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アセットをアップデート"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리소스 업데이트"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar Recursos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新共享资源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新共用資源"
+          }
+        }
+      }
+    },
     "URL" : {
       "localizations" : {
         "de" : {
@@ -137730,6 +138202,65 @@
         }
       }
     },
+    "View Assets" : {
+      "comment" : "Banner button that opens the Workshop settings section for outdated linked Wallpaper Engine assets.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ressourcen anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Assets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver recursos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les ressources"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アセットを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "리소스 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver Recursos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看共享资源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檢視共用資源"
+          }
+        }
+      }
+    },
     "View Current Wallpaper" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -139533,6 +140064,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wallpaper Engine 共用資源已連結。%@"
+          }
+        }
+      }
+    },
+    "Wallpaper Engine assets are out of date" : {
+      "comment" : "Banner title on the display page when the Wallpaper Engine assets are older than version 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine-Ressourcen sind veraltet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine assets are out of date"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los recursos de Wallpaper Engine están desactualizados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les ressources de Wallpaper Engine sont obsolètes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine のアセットが古くなっています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 리소스가 오래되었습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os recursos do Wallpaper Engine estão desatualizados"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 共享资源版本过旧"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 共用資源版本過舊"
           }
         }
       }

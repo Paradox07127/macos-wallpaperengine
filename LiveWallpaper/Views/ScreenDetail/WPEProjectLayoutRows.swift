@@ -86,7 +86,7 @@ private struct WPEProjectLayoutImage: View {
     @State private var isHovered = false
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             if let decoded {
                 if let link = image.link {
                     Button { openURL(link) } label: { picture(decoded) }
