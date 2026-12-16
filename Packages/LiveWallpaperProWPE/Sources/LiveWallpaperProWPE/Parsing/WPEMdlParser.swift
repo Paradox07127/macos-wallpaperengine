@@ -14,6 +14,7 @@ public struct WPEPuppetModel: Equatable, Sendable {
     public let stateMachines: [WPEPuppetStateMachine]
     public let blendParameters: [WPEPuppetBlendParameter]
     public let blendAnimations: [WPEPuppetBlendAnimation]
+    public let ik: WPEPuppetIK
 
     public init(
         version: Int,
@@ -25,7 +26,8 @@ public struct WPEPuppetModel: Equatable, Sendable {
         meshGroups: [WPEPuppetMeshGroup] = [],
         stateMachines: [WPEPuppetStateMachine] = [],
         blendParameters: [WPEPuppetBlendParameter] = [],
-        blendAnimations: [WPEPuppetBlendAnimation] = []
+        blendAnimations: [WPEPuppetBlendAnimation] = [],
+        ik: WPEPuppetIK = WPEPuppetIK()
     ) {
         self.version = version
         self.meshes = meshes
@@ -37,6 +39,7 @@ public struct WPEPuppetModel: Equatable, Sendable {
         self.stateMachines = stateMachines
         self.blendParameters = blendParameters
         self.blendAnimations = blendAnimations
+        self.ik = ik
     }
 }
 
@@ -407,6 +410,47 @@ public struct WPEPuppetAttachment: Equatable, Sendable {
     }
 }
 
+public struct WPEPuppetIK: Equatable, Sendable {
+    public struct Target: Equatable, Sendable {
+        public let name: String
+        public let boneIndex: Int
+        public let kind: UInt32
+        public let matrix: simd_float4x4
+    }
+
+    public struct Link: Equatable, Sendable {
+        public let boneIndex: Int
+        public let flags: UInt32
+        public let reach: Float
+        public let minimum: Float
+        public let bones: [Int]
+    }
+
+    public struct Segment: Equatable, Sendable {
+        public let boneIndex: Int
+        public let links: [Link]
+    }
+
+    public struct Chain: Equatable, Sendable {
+        public let boneIndex: Int
+        public let targets: [Int]
+        public let segments: [Segment]
+    }
+
+    public var targets: [Target]
+    public var lengths: [Float]
+    public var restDirections: [[Int: SIMD3<Float>]]
+    public var chains: [Chain]
+
+    public init(targets: [Target] = [], lengths: [Float] = [], restDirections: [[Int: SIMD3<Float>]] = [],
+                chains: [Chain] = []) {
+        self.targets = targets
+        self.lengths = lengths
+        self.restDirections = restDirections
+        self.chains = chains
+    }
+}
+
 public struct WPEPuppetMeshPart: Hashable, Sendable {
     public let id: UInt32
     public let start: Int
@@ -719,9 +763,11 @@ public enum WPEMdlParser {
         // Optional skeleton or animation metadata must not invalidate already parsed static mesh geometry.
         var metadataReader = reader
         let bones: [WPEPuppetBone]
+        let ik: WPEPuppetIK
         let skeletonAuditCheckpoint = auditRecorder?.checkpoint()
         do {
-            bones = try parseSkeletonIfPresent(reader: &metadataReader, mdlvVersion: version, auditRecorder: auditRecorder)
+            (bones, ik) = try parseSkeletonIfPresent(reader: &metadataReader, mdlvVersion: version,
+                                                     auditRecorder: auditRecorder)
         } catch {
             if let skeletonAuditCheckpoint {
                 auditRecorder?.rollback(to: skeletonAuditCheckpoint)
@@ -731,6 +777,7 @@ public enum WPEMdlParser {
                 category: .wpeRender
             )
             bones = []
+            ik = WPEPuppetIK()
             metadataReader = reader
         }
 
@@ -799,7 +846,8 @@ public enum WPEMdlParser {
             meshGroups: meshGroups,
             stateMachines: animations.stateMachines,
             blendParameters: animations.blendParameters,
-            blendAnimations: animations.blendAnimations
+            blendAnimations: animations.blendAnimations,
+            ik: ik
         )
     }
 
@@ -1346,14 +1394,14 @@ public enum WPEMdlParser {
         reader: inout WPEMdlBinaryReader,
         mdlvVersion: Int,
         auditRecorder: WPEMdlParseAuditRecorder?
-    ) throws -> [WPEPuppetBone] {
+    ) throws -> (bones: [WPEPuppetBone], ik: WPEPuppetIK) {
         guard let skeletonOffset = reader.findTag("MDLS", from: reader.currentOffset) else {
-            return []
+            return ([], WPEPuppetIK())
         }
         try reader.seek(to: skeletonOffset)
 
         let skeletonTag = try reader.readFixedString(byteCount: 8)
-        guard skeletonTag.hasPrefix("MDLS") else { return [] }
+        guard skeletonTag.hasPrefix("MDLS") else { return ([], WPEPuppetIK()) }
         let skeletonVersion = Int(skeletonTag.suffix(4)) ?? 0
         let features = WPEMdlsFeatures(version: skeletonVersion)
         warnIfUnsampled(tag: skeletonTag, version: skeletonVersion, sampled: WPEMdlsFeatures.sampled)
@@ -1409,12 +1457,28 @@ public enum WPEMdlParser {
                 physics: WPEPuppetBonePhysics(json: simulationJSON, mdlvVersion: mdlvVersion)
             ))
         }
-        if features.worldBindsInSection, reader.currentOffset + 3 <= skeletonSectionEnd {
-            try readIgnoredUInt16(
-                reader: &reader,
-                auditRecorder: auditRecorder,
-                label: "MDLS0002 extras flag"
-            )
+        var ik = WPEPuppetIK()
+        if skeletonVersion >= 2, reader.currentOffset < skeletonSectionEnd {
+            func index(_ section: String, below limit: Int) throws -> Int {
+                let value = try reader.readUInt32()
+                guard value < limit else {
+                    throw WPEMdlParserError.implausibleCount(section: section, count: value, limit: UInt32(limit))
+                }
+                return Int(value)
+            }
+            func matrix() throws -> simd_float4x4 {
+                var floats: [Float] = []
+                for _ in 0 ..< 16 {
+                    try floats.append(reader.readFloat())
+                }
+                return Self.matrix(fromColumnMajorFloats: floats) ?? matrix_identity_float4x4
+            }
+            for _ in try 0 ..< Int(reader.readUInt16()) {
+                let name = try reader.readCString(sectionEnd: skeletonSectionEnd)
+                let bone = try index("MDLS IK target bone", below: bones.count)
+                let kind = try reader.readUInt32()
+                try ik.targets.append(WPEPuppetIK.Target(name: name, boneIndex: bone, kind: kind, matrix: matrix()))
+            }
             let hasWorldBinds = try reader.readUInt8() != 0
             if hasWorldBinds {
                 var worldBinds = [[Float]]()
@@ -1440,11 +1504,73 @@ public enum WPEMdlParser {
                         physics: bone.physics
                     )
                 }
+                for _ in ik.targets {
+                    _ = try matrix()
+                }
             }
-            let paddingStart = reader.currentOffset
-            let paddingEnd = min(paddingStart + 8, skeletonSectionEnd)
-            try reader.seek(to: paddingEnd)
-            auditRecorder?.recordKnownSkip(label: "MDLS0002 world-bind padding", range: paddingStart..<paddingEnd)
+            var constrainedTargets = Set<Int>()
+            let constraintCount = try Int(reader.readUInt32())
+            for _ in 0 ..< constraintCount {
+                let bone = try index("MDLS constraint bone", below: bones.count)
+                _ = try index("MDLS constraint slot", below: constraintCount)
+                _ = try index("MDLS constraint source bone", below: bones.count)
+                let flags = skeletonVersion > 3 ? try reader.readUInt32() : 0
+                if flags & 2 != 0 {
+                    _ = try reader.readUInt32()
+                    _ = try reader.readFloat()
+                }
+                if bones[bone].simulationType & 2 != 0,
+                   let target = ik.targets.firstIndex(where: { $0.boneIndex == bone && $0.kind == 0 }) {
+                    constrainedTargets.insert(target)
+                }
+            }
+            let lengthCount = try Int(reader.readUInt16())
+            for _ in 0 ..< lengthCount {
+                try ik.lengths.append(reader.readFloat())
+            }
+            for _ in 0 ..< lengthCount {
+                var directions: [Int: SIMD3<Float>] = [:]
+                for _ in try 0 ..< Int(reader.readUInt16()) {
+                    let key = try Int(reader.readUInt32())
+                    directions[key] = try SIMD3(reader.readFloat(), reader.readFloat(), reader.readFloat())
+                }
+                ik.restDirections.append(directions)
+            }
+            let jointLimit = min(bones.count, lengthCount)
+            for _ in try 0 ..< Int(reader.readUInt16()) {
+                let chainBone = try index("MDLS IK chain bone", below: bones.count)
+                var targets: [Int] = []
+                for _ in try 0 ..< Int(reader.readUInt32()) {
+                    let target = try index("MDLS IK chain target", below: ik.targets.count)
+                    if constrainedTargets.contains(target) {
+                        targets.append(target)
+                    }
+                }
+                var segments: [WPEPuppetIK.Segment] = []
+                for _ in try 0 ..< Int(reader.readUInt16()) {
+                    let segmentBone = try index("MDLS IK segment bone", below: jointLimit)
+                    var links: [WPEPuppetIK.Link] = []
+                    for _ in try 0 ..< Int(reader.readUInt16()) {
+                        let linkBone = try index("MDLS IK link bone", below: bones.count)
+                        let flags = try reader.readUInt32()
+                        let reach = try reader.readFloat()
+                        let minimum = try reader.readFloat()
+                        let jointCount = try reader.readUInt16()
+                        guard jointCount >= 2 else {
+                            throw WPEMdlParserError.implausibleCount(section: "MDLS IK link joints",
+                                                                     count: UInt32(jointCount), limit: 2)
+                        }
+                        var joints: [Int] = []
+                        for _ in 0 ..< jointCount {
+                            try joints.append(index("MDLS IK link joint", below: jointLimit))
+                        }
+                        links.append(WPEPuppetIK.Link(boneIndex: linkBone, flags: flags, reach: reach,
+                                                      minimum: minimum, bones: joints))
+                    }
+                    segments.append(WPEPuppetIK.Segment(boneIndex: segmentBone, links: links))
+                }
+                ik.chains.append(WPEPuppetIK.Chain(boneIndex: chainBone, targets: targets, segments: segments))
+            }
         }
         if skeletonSectionEnd <= reader.dataCount {
             let remainderStart = reader.currentOffset
@@ -1457,7 +1583,7 @@ public enum WPEMdlParser {
             )
         }
         auditRecorder?.endSection(at: reader.currentOffset)
-        return bones
+        return (bones, ik)
     }
 
     private static func parseElementWorldBindsIfPresent(

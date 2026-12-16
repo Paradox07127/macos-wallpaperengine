@@ -38,9 +38,6 @@ public struct WPEMdlvFeatures: Equatable, Sendable {
 }
 
 public struct WPEMdlsFeatures: Equatable, Sendable {
-    /// World-bind matrices sit inside the MDLS body. Closed because 0003+ moved them out: no
-    /// sampled MDLS0002 file carries an MDLE block, while 0003/0004 files routinely do.
-    public let worldBindsInSection: Bool
     /// Trailing block after the bone list. Nothing downstream reads it yet, so the parser consumes
     /// it by size; `nil` means the version has no such block.
     public let boneTable: WPEMdlsBoneTableLayout?
@@ -48,11 +45,10 @@ public struct WPEMdlsFeatures: Equatable, Sendable {
     public static let sampled: ClosedRange<Int> = 1 ... 4
 
     public init(version: Int) {
-        worldBindsInSection = (2 ... 2).contains(version)
         switch version {
         case ..<2: boneTable = nil
         case 2: boneTable = WPEMdlsBoneTableLayout(headerBytes: 1, indexArrayCount: 1)
-        default: boneTable = WPEMdlsBoneTableLayout(headerBytes: 12, indexArrayCount: 2)
+        default: boneTable = WPEMdlsBoneTableLayout(headerBytes: 1, indexArrayCount: 2)
         }
     }
 }
