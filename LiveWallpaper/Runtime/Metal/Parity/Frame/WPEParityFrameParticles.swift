@@ -2,6 +2,7 @@
 import Foundation
 import LiveWallpaperProWPE
 import Metal
+import simd
 
 /// The scene's particle systems and each frame's share of the arena for their draws.
 struct WPEParityParticleFrame {
