@@ -1090,7 +1090,10 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
         if countWitnessUpdates {
             witness["visible"] = ["value": true, "script": "let calls = 0; export function update(value) { thisLayer.color = new Vec3(++calls / 8, 0, 0); return value; }"]
         } else if scripted {
-            witness["visible"] = ["value": true, "script": Self.orderingScript]
+            witness["visible"] = ["value": true, "script": Self.orderingScript, "scriptproperties": [
+                "currentName": ["user": "$mediaThumbnail", "value": "unseeded-current"],
+                "previousName": ["user": "$mediaPreviousThumbnail", "value": "unseeded-previous"],
+            ]]
         }
         func effect(_ id: Int, _ name: String) -> [String: Any] {
             var effect: [String: Any] = ["id": id, "file": "effects/\(name).json"]
@@ -1142,6 +1145,11 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
     }
 
     private static let orderingScript = """
+    export var scriptProperties = createScriptProperties()
+        .addText({name: 'currentName', label: 'Current', value: 'unseeded-current'})
+        .addText({name: 'previousName', label: 'Previous', value: 'unseeded-previous'})
+        .finish();
+    function seen(name, seed) { return typeof name === 'string' && name !== seed ? name : undefined; }
     var stage = 0;
     var deliveries = 0;
     var currentName;
@@ -1152,9 +1160,10 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
             stage = -1;
             return;
         }
-        if (typeof engine.userProperties['$mediaThumbnail'] === 'string') {
-            currentName = engine.userProperties['$mediaThumbnail'];
-            previousName = engine.userProperties['$mediaPreviousThumbnail'];
+        var current = seen(scriptProperties.currentName, 'unseeded-current');
+        if (current !== undefined) {
+            currentName = current;
+            previousName = seen(scriptProperties.previousName, 'unseeded-previous');
             deliveries += 1;
             stage = 1;
         }
@@ -1170,8 +1179,8 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
     export function update() {
         var currentRevision = revision(currentName);
         var previousRevision = revision(previousName);
-        var same = currentRevision > 0 && previousRevision >= 0 && stage === 2 && engine.userProperties['$mediaThumbnail'] === currentName;
-        if (previousName !== undefined) same = same && engine.userProperties['$mediaPreviousThumbnail'] === previousName;
+        var same = currentRevision > 0 && previousRevision >= 0 && stage === 2 && seen(scriptProperties.currentName, 'unseeded-current') === currentName;
+        if (previousName !== undefined) same = same && seen(scriptProperties.previousName, 'unseeded-previous') === previousName;
         thisLayer.color = same ? new Vec3(deliveries / 8, currentRevision / 8, previousRevision / 8) : new Vec3(1, 0, 1);
         return true;
     }
