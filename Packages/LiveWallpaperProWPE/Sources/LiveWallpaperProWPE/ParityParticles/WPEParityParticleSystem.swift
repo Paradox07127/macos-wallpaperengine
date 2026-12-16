@@ -1048,11 +1048,26 @@ public struct WPEParityParticleSystem {
             1 + (factor - 1) * weight
         }
         switch kind {
-        case let .movement(gravity, drag):
-            Math.move(
-                position: &position[slot], velocity: &velocity[slot],
-                acceleration: gravity * weight, drag: drag * weight, dt: dt, dragDt: dragDt
-            )
+        case let .movement(gravity, drag, speedLimit, flags):
+            var acceleration = gravity
+            if flags & 1 != 0, !frameContext.worldSpace {
+                let m = frameContext.objectMatrix
+                func turned(_ column: SIMD4<Float>) -> Float {
+                    gravity.y * column.y + gravity.x * column.x + gravity.z * column.z
+                }
+                acceleration = SIMD3(turned(m.columns.0), turned(m.columns.1), turned(m.columns.2))
+            }
+            if speedLimit > 0 || flags & 2 != 0 {
+                Math.moveLimited(
+                    position: &position[slot], velocity: &velocity[slot], gravity: acceleration * weight,
+                    speedLimit: speedLimit, holdsAtRest: flags & 2 != 0, drag: drag * weight, dt: dt, dragDt: dragDt
+                )
+            } else {
+                Math.move(
+                    position: &position[slot], velocity: &velocity[slot],
+                    acceleration: acceleration * weight, drag: drag * weight, dt: dt, dragDt: dragDt
+                )
+            }
         case let .angularMovement(force, drag):
             Math.move(
                 position: &rotation[slot], velocity: &angularVelocity[slot],
@@ -1072,7 +1087,10 @@ public struct WPEParityParticleSystem {
         case let .colorChange(startTime, endTime, start, end):
             let factor = Math.ramp(t: t, startTime: startTime, endTime: endTime, start: start, end: end)
             color[slot] *= 1 + (factor - 1) * weight
-        case let .oscillatePosition(wave, mask):
+        case let .oscillatePosition(wave, mask, onlyWhenMoving):
+            if onlyWhenMoving, velocity[slot] == .zero {
+                break
+            }
             position[slot] += weight * Math.oscillationOffset(
                 age: age[slot], dt: dt, u: birthU[slot], wave: wave, mask: mask
             )

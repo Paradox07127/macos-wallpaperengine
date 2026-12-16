@@ -1,4 +1,5 @@
 @testable import LiveWallpaperProWPE
+import simd
 import XCTest
 
 final class ParityParticleOperatorTests: XCTestCase {
@@ -128,6 +129,67 @@ final class ParityParticleOperatorTests: XCTestCase {
         XCTAssertEqual(delta.x, 10 * (sin(2) - sin(1.8)), accuracy: 1e-5)
         XCTAssertEqual(delta.y, delta.x, accuracy: 1e-6)
         XCTAssertEqual(delta.z, 0)
+    }
+
+    private func stepped(_ operatorJSON: String, flags: Int = 0, velocity: SIMD3<Float>, dt: Float = 0.5,
+                         frame: WPEParityParticleFrameContext = .init()) -> WPEParityParticleSystem {
+        var particles = WPEParityParticleSystem(json: ParityParticleTestSupport.json("""
+        {"maxcount":1,"flags":\(flags),"emitter":[{"name":"sphererandom","rate":0,"instantaneous":1,"distancemax":0}],
+         "initializer":[{"name":"lifetimerandom","min":100,"max":100}],
+         "operator":[\(operatorJSON)]}
+        """), rng: WPEParityMT19937(seed: 7), is3D: true)
+        particles.advance(dt: 0.001, frame: frame)
+        XCTAssertEqual(particles.liveCount, 1)
+        particles.position[0] = .zero
+        particles.velocity[0] = velocity
+        particles.advance(dt: dt, frame: frame)
+        return particles
+    }
+
+    func testGravitySpeedLimitCapsTheGainAlongGravity() {
+        let movement = #"{"name":"movement","gravity":"0 -10 0","gravityspeedlimit":5}"#
+        let capped = stepped(movement, velocity: SIMD3(1, -4, 0))
+        XCTAssertEqual(capped.velocity[0], SIMD3(1, -5, 0))
+        XCTAssertEqual(capped.position[0], SIMD3(0.5, -2.5, 0))
+        let atLimit = stepped(movement, velocity: SIMD3(0, -6, 0))
+        XCTAssertEqual(atLimit.velocity[0], SIMD3(0, -6, 0))
+        let unlimited = stepped(#"{"name":"movement","gravity":"0 -10 0"}"#, velocity: SIMD3(1, -4, 0))
+        XCTAssertEqual(unlimited.velocity[0], SIMD3(1, -9, 0))
+    }
+
+    func testMovementFlagTwoHoldsParticlesAtRest() {
+        let movement = #"{"name":"movement","gravity":"0 -10 0","flags":2}"#
+        let resting = stepped(movement, velocity: .zero)
+        XCTAssertEqual(resting.velocity[0], .zero)
+        XCTAssertEqual(resting.position[0], .zero)
+        let moving = stepped(movement, velocity: SIMD3(0, -1, 0))
+        XCTAssertEqual(moving.velocity[0], SIMD3(0, -6, 0))
+    }
+
+    func testMovementFlagOneTurnsGravityByTheObjectBasisOnlyForLocalSystems() {
+        let quarterTurn = simd_float4x4(columns: (
+            SIMD4(0, 1, 0, 0), SIMD4(-1, 0, 0, 0), SIMD4(0, 0, 1, 0), SIMD4(5, 6, 7, 1)
+        ))
+        let frame = WPEParityParticleFrameContext(objectMatrix: quarterTurn)
+        let movement = #"{"name":"movement","gravity":"0 -10 0","flags":1}"#
+        let local = stepped(movement, velocity: .zero, frame: frame)
+        XCTAssertEqual(local.velocity[0], SIMD3(-5, 0, 0))
+        let limited = stepped(#"{"name":"movement","gravity":"0 -10 0","flags":1,"gravityspeedlimit":2}"#,
+                              velocity: .zero, frame: frame)
+        XCTAssertEqual(limited.velocity[0], SIMD3(-2, 0, 0))
+        let world = stepped(movement, flags: 1, velocity: .zero, frame: frame)
+        XCTAssertEqual(world.velocity[0], SIMD3(0, -5, 0))
+    }
+
+    func testOscillatePositionOnlyWhenMovingLeavesRestingParticlesInPlace() {
+        let wave = #""name":"oscillateposition","frequencymin":2,"frequencymax":2,"scalemin":10,"scalemax":10"#
+        let resting = stepped("{\(wave),\"onlywhenmoving\":true}", velocity: .zero)
+        XCTAssertEqual(resting.position[0], .zero)
+        let always = stepped("{\(wave)}", velocity: .zero)
+        XCTAssertNotEqual(always.position[0], .zero)
+        let moving = stepped("{\(wave),\"onlywhenmoving\":true}", velocity: SIMD3(0, 0, 1))
+        XCTAssertEqual(moving.position[0], stepped("{\(wave)}", velocity: SIMD3(0, 0, 1)).position[0])
+        XCTAssertNotEqual(moving.position[0], .zero)
     }
 
     func testBlendWeightMultipliesInAndOutRamps() {

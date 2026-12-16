@@ -253,6 +253,150 @@ final class ParityParticleFieldOperatorTests: XCTestCase {
         XCTAssertLessThan(far.age[0], far.lifetime[0])
     }
 
+    private func orthoCursorParticles(cursor: SIMD2<Float>? = SIMD2(0.75, 0.25)) -> System {
+        var system = particles()
+        system.frameContext.cursor = cursor
+        system.frameContext.viewProjection = WPEParityCamera.ortho(
+            left: 0, right: 100, bottom: 0, top: 100, near: -2000, far: 2000
+        )
+        return system
+    }
+
+    func testRayAttractPullsTowardTheCursorRayAndLiftsWithoutTouchingDepthVelocity() {
+        let field = WPEParityParticleAttract(
+            entry(#"{"scale": 10, "threshold": 4, "flags": 4, "lift": 20}"#), is3D: true
+        )
+        XCTAssertEqual(field.lift, 20)
+        XCTAssertEqual(field.maxDownwardSpeed, 0)
+        var system = orthoCursorParticles()
+        place(&system, 0, at: SIMD3(77, 75, 0), velocity: SIMD3(0, 0, 3))
+        system.applyAttract(field, slot: 0, weight: 1, dt: 0.1)
+        assertEqual(system.velocity[0], SIMD3(-0.5, 1, 3))
+
+        place(&system, 0, at: SIMD3(77, 75, -500), velocity: SIMD3(0, 0, 3))
+        system.applyAttract(field, slot: 0, weight: 0.5, dt: 0.1)
+        assertEqual(system.velocity[0], SIMD3(-0.25, 0.5, 3))
+    }
+
+    func testRayAttractIgnoresParticlesBehindTheRayOriginOrOutsideTheThreshold() {
+        let field = WPEParityParticleAttract(
+            entry(#"{"scale": 10, "threshold": 4, "flags": 4, "lift": 20}"#), is3D: true
+        )
+        var system = orthoCursorParticles()
+        place(&system, 0, at: SIMD3(77, 75, 2500), velocity: SIMD3(0, 0, 3))
+        system.applyAttract(field, slot: 0, weight: 1, dt: 0.1)
+        XCTAssertEqual(system.velocity[0], SIMD3(0, 0, 3))
+        place(&system, 0, at: SIMD3(80, 75, 0), velocity: SIMD3(0, 0, 3))
+        system.applyAttract(field, slot: 0, weight: 1, dt: 0.1)
+        XCTAssertEqual(system.velocity[0], SIMD3(0, 0, 3))
+        var noCursor = orthoCursorParticles(cursor: nil)
+        place(&noCursor, 0, at: SIMD3(77, 75, 0))
+        noCursor.applyAttract(field, slot: 0, weight: 1, dt: 0.1)
+        XCTAssertEqual(noCursor.velocity[0], .zero)
+    }
+
+    func testRayAttractMaxDownwardSpeedGatesFastFallingParticles() {
+        let field = WPEParityParticleAttract(
+            entry(#"{"scale": 10, "threshold": 4, "flags": 4, "maxdownwardspeed": 40}"#), is3D: true
+        )
+        XCTAssertEqual(field.maxDownwardSpeed, 40)
+        var system = orthoCursorParticles()
+        place(&system, 0, at: SIMD3(77, 75, 0), velocity: SIMD3(0, -50, 0))
+        system.applyAttract(field, slot: 0, weight: 1, dt: 0.1)
+        XCTAssertEqual(system.velocity[0], SIMD3(0, -50, 0))
+        place(&system, 0, at: SIMD3(77, 75, 0), velocity: SIMD3(0, -30, 0))
+        system.applyAttract(field, slot: 0, weight: 1, dt: 0.1)
+        assertEqual(system.velocity[0], SIMD3(-0.5, -30, 0))
+        let negative = WPEParityParticleAttract(entry(#"{"flags": 4, "maxdownwardspeed": -3}"#), is3D: true)
+        XCTAssertEqual(negative.maxDownwardSpeed, 0)
+    }
+
+    func testRayAttractStartsAtThePerspectiveEye() {
+        let field = WPEParityParticleAttract(entry(#"{"scale": 10, "threshold": 4, "flags": 4}"#), is3D: true)
+        var system = particles()
+        system.frameContext.cursor = SIMD2(0.5, 0.5)
+        system.frameContext.viewProjection = WPEParityCamera.perspective(fovY: 1, aspect: 1, near: 0.1, far: 100)
+            * System.translation(SIMD3(0, 0, -2))
+        place(&system, 0, at: SIMD3(1, 0, -10))
+        system.applyAttract(field, slot: 0, weight: 1, dt: 0.1)
+        assertEqual(system.velocity[0], SIMD3(-0.75, 0, 0))
+        place(&system, 0, at: SIMD3(1, 0, 3))
+        system.applyAttract(field, slot: 0, weight: 1, dt: 0.1)
+        XCTAssertEqual(system.velocity[0], .zero)
+    }
+
+    func testRayAttractDeleteFlagEndsParticlesWhosePathCrossesTheRay() {
+        let field = WPEParityParticleAttract(
+            entry(#"{"threshold": 0.0001, "deletethreshold": 0.5, "flags": 5}"#), is3D: true
+        )
+        var system = orthoCursorParticles()
+        system.previousPosition[0] = SIMD3(72, 75.3, 0)
+        place(&system, 0, at: SIMD3(78, 75.3, 0))
+        system.applyAttract(field, slot: 0, weight: 1, dt: 0.1)
+        XCTAssertEqual(system.age[0], system.lifetime[0])
+
+        var far = orthoCursorParticles()
+        far.previousPosition[0] = SIMD3(72, 75.6, 0)
+        place(&far, 0, at: SIMD3(78, 75.6, 0))
+        far.applyAttract(field, slot: 0, weight: 1, dt: 0.1)
+        XCTAssertLessThan(far.age[0], far.lifetime[0])
+
+        var behind = orthoCursorParticles()
+        behind.previousPosition[0] = SIMD3(72, 75.3, 2500)
+        place(&behind, 0, at: SIMD3(78, 75.3, 2500))
+        behind.applyAttract(field, slot: 0, weight: 1, dt: 0.1)
+        XCTAssertLessThan(behind.age[0], behind.lifetime[0])
+    }
+
+    func testRayAttractDoesNotReserveItsControlPoint() {
+        let ray = particles(extra: #", "operator": [{"name": "controlpointattract", "controlpoint": 3, "flags": 4}]"#)
+        XCTAssertEqual(ray.controlPointCount, 1)
+        let point = particles(extra: #", "operator": [{"name": "controlpointattract", "controlpoint": 3}]"#)
+        XCTAssertEqual(point.controlPointCount, 4)
+    }
+
+    func testPlaneRadiusVariantsCollideAtHalfTheSizeAboveTheNormalizedPlane() {
+        let cases: [(name: String, position: SIMD3<Float>, velocity: SIMD3<Float>, deletes: Bool)] = [
+            ("bounce", SIMD3(0, 1.5, 0), SIMD3(1, 1, 3), false),
+            ("slide", SIMD3(0, 1.5, 0), SIMD3(1, 0, 3), false),
+            ("stop", SIMD3(0, 1.5, 0), .zero, false),
+            ("delete", SIMD3(0, 1.2, 0), SIMD3(1, -2, 3), true),
+        ]
+        for sample in cases {
+            let field = WPEParityParticleCollision(
+                entry(#"{"plane": "0 2 0", "distance": 2, "flags": 4, "collisionbehavior": "\#(sample.name)"}"#),
+                sphere: false, is3D: true
+            )
+            var system = particles()
+            system.size[0] = -1
+            place(&system, 0, at: SIMD3(0, 1.2, 0), velocity: SIMD3(1, -2, 3))
+            system.applyCollisionPlane(field, slot: 0, weight: 1)
+            assertEqual(system.position[0], sample.position)
+            assertEqual(system.velocity[0], sample.velocity)
+            XCTAssertEqual(system.age[0] == system.lifetime[0], sample.deletes, sample.name)
+
+            place(&system, 0, at: SIMD3(0, 1.6, 0), velocity: SIMD3(1, -2, 3))
+            system.applyCollisionPlane(field, slot: 0, weight: 1)
+            XCTAssertEqual(system.position[0], SIMD3(0, 1.6, 0))
+            XCTAssertEqual(system.velocity[0], SIMD3(1, -2, 3))
+        }
+    }
+
+    func testPlaneRadiusVariantTreatsTouchingAsAHitOnlyWhenApproaching() {
+        let field = WPEParityParticleCollision(
+            entry(#"{"plane": "0 1 0", "distance": 1, "flags": 4, "collisionbehavior": "stop"}"#),
+            sphere: false, is3D: true
+        )
+        var system = particles()
+        system.size[0] = 1
+        place(&system, 0, at: SIMD3(0, 1.5, 0), velocity: SIMD3(1, -2, 3))
+        system.applyCollisionPlane(field, slot: 0, weight: 1)
+        XCTAssertEqual(system.velocity[0], .zero)
+        place(&system, 0, at: SIMD3(0, 1.5, 0), velocity: SIMD3(1, 2, 3))
+        system.applyCollisionPlane(field, slot: 0, weight: 1)
+        XCTAssertEqual(system.velocity[0], SIMD3(1, 2, 3))
+    }
+
     private func boidsPair(maxCount: Int, frame: Int) -> System {
         let field = WPEParityParticleBoids(
             entry(#"{"separationthreshold": 0.5, "neighborthreshold": 2, "flags": 0}"#), is3D: true

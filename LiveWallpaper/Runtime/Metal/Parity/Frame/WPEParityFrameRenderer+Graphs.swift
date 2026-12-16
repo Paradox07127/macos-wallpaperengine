@@ -717,7 +717,8 @@ extension WPEParityFrameRenderer {
         var frames: [String: WPEParityParticleFrameContext] = [:]
         for (id, index) in objects where index.map(state.isVisible(at:)) ?? true {
             frames[id] = WPEParityParticleFrameContext(time: time, cursor: cursor, viewProjection: viewProjection,
-                                                       objectMatrix: layers.world(id), timeOfDay: timeOfDay)
+                                                       objectMatrix: layers.world(id), timeOfDay: timeOfDay,
+                                                       cameraEye: camera.eyePosition)
         }
         return frames
     }

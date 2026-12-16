@@ -24,6 +24,7 @@ public struct WPEParityParticleFrameContext: Sendable {
     /// 16-band audio spectrum per channel, read by `audioprocessingmode` emitters, initializers and operators.
     public var spectrumLeft: SIMD16<Float>
     public var spectrumRight: SIMD16<Float>
+    public var cameraEye: SIMD3<Float>
 
     public init(
         time: Float = 0,
@@ -34,8 +35,10 @@ public struct WPEParityParticleFrameContext: Sendable {
         previousFrametime: Float = Float(bitPattern: 0x3D08_8889),
         frametime: Float? = nil,
         spectrumLeft: SIMD16<Float> = .zero,
-        spectrumRight: SIMD16<Float> = .zero
+        spectrumRight: SIMD16<Float> = .zero,
+        cameraEye: SIMD3<Float> = .zero
     ) {
+        self.cameraEye = cameraEye
         self.time = time
         self.previousFrametime = previousFrametime
         self.frametime = frametime

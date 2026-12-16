@@ -68,6 +68,20 @@ enum WPEParityParticleMath {
         velocity = accelerated * (1 - min(drag * (dragDt ?? dt), 0.999_999_9))
     }
 
+    static func moveLimited(
+        position: inout SIMD3<Float>, velocity: inout SIMD3<Float>, gravity: SIMD3<Float>, speedLimit: Float,
+        holdsAtRest: Bool, drag: Float, dt: Float, dragDt: Float
+    ) {
+        let strength = (gravity.x * gravity.x + gravity.y * gravity.y + gravity.z * gravity.z).squareRoot()
+        let direction = strength > 0 ? gravity / strength : gravity
+        let along = velocity.y * direction.y + velocity.x * direction.x + velocity.z * direction.z
+        let limit = speedLimit > 0 ? speedLimit : .greatestFiniteMagnitude
+        let step = holdsAtRest && velocity == .zero ? 0 : min(strength * dt, max(0, limit - along))
+        let accelerated = velocity + step * direction
+        position += accelerated * dt
+        velocity = accelerated * (1 - min(drag * dragDt, 0.999_999_9))
+    }
+
     /// 140236cd0.c:363-371: drag alone runs on dt·powf(min(0.025/frametime, 1), 0.7).
     static func dragStep(dt: Float, frametime: Float?) -> Float {
         guard let frametime else { return dt }

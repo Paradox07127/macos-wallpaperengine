@@ -306,7 +306,8 @@ extension WPEParityFrameRenderer {
                                                     viewProjection: viewProjection, objectMatrix: layers.world(id),
                                                     timeOfDay: timeOfDay, previousFrametime: instance.clock.previousFrametime,
                                                     frametime: instance.clock.frametime,
-                                                    spectrumLeft: spectrum.left, spectrumRight: spectrum.right) : nil
+                                                    spectrumLeft: spectrum.left, spectrumRight: spectrum.right,
+                                                    cameraEye: camera.eyePosition) : nil
                 instance.particles.scene.advance(objectID: id, dt: instance.clock.frametime, frame: frame)
             }
         }

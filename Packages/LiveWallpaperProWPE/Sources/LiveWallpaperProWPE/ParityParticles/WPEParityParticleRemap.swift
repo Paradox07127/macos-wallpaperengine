@@ -7,12 +7,13 @@ import simd
 struct WPEParityParticleRemap: Equatable, Sendable {
     enum Value: Int, Sendable {
         case lifetimeFraction, maxLifetime, size, opacity, speed, rotation, angularSpeed, distanceToControlPoint
-        case positionBetweenControlPoints, runtime, timeOfDay, particleSystemTime, layerTime, color, position
-        case velocity, controlPoint, deltaToControlPoint, directionToControlPoint, layerOrigin, unknown
+        case distanceToCamera, positionBetweenControlPoints, runtime, timeOfDay, particleSystemTime, layerTime, color
+        case position, velocity, controlPoint, deltaToControlPoint, directionToControlPoint, layerOrigin, unknown
 
         static let names = [
             "lifetimefraction", "maxlifetime", "size", "opacity", "speed", "rotation", "angularspeed",
-            "distancetocontrolpoint", "positionbetweentwocontrolpoints", "runtime", "timeofday", "particlesystemtime",
+            "distancetocontrolpoint", "distancetocamera", "positionbetweentwocontrolpoints", "runtime", "timeofday",
+            "particlesystemtime",
             "layertime", "color", "position", "velocity", "controlpoint", "deltatocontrolpoint",
             "directiontocontrolpoint", "layerorigin",
         ]
@@ -290,6 +291,14 @@ extension WPEParityParticleSystem {
         case .angularSpeed: return splat(angularVelocity[slot].z)
         case .distanceToControlPoint:
             return splat(lengthOf(p - controlPointTranslation(remap.inputControlPoint)))
+        case .distanceToCamera:
+            let eye = frameContext.cameraEye, m = frameContext.objectMatrix
+            let offset = frameContext.worldSpace ? p - eye : SIMD3(
+                p.y * m.columns.1.x + p.x * m.columns.0.x + p.z * m.columns.2.x + (m.columns.3.x - eye.x),
+                p.y * m.columns.1.y + p.x * m.columns.0.y + p.z * m.columns.2.y + (m.columns.3.y - eye.y),
+                p.y * m.columns.1.z + p.x * m.columns.0.z + p.z * m.columns.2.z + (m.columns.3.z - eye.z)
+            )
+            return splat(lengthOf(offset))
         case .positionBetweenControlPoints:
             let a = controlPointTranslation(remap.outputControlPoint0)
             let line = controlPointTranslation(remap.outputControlPoint1) - a
@@ -531,7 +540,8 @@ extension WPEParityParticleSystem {
             each(&direction)
             let directionLength = length(direction)
             position[slot] = center - (directionLength > 0 ? direction / directionLength : .zero) * distance
-        case .lifetimeFraction, .runtime, .timeOfDay, .particleSystemTime, .layerTime, .layerOrigin, .unknown:
+        case .lifetimeFraction, .distanceToCamera, .runtime, .timeOfDay, .particleSystemTime, .layerTime, .layerOrigin,
+             .unknown:
             break
         }
         if initializer, remap.input == .controlPoint || remap.input == .deltaToControlPoint

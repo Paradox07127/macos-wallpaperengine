@@ -106,6 +106,45 @@ final class ParityParticleRemapTests: XCTestCase {
         XCTAssertEqual(Math.fbm2(seed: seed, octaves: 3, bounding: bounding, x, 0), expected, accuracy: 1e-7)
     }
 
+    func testDistanceToCameraTakesIndexEightAndShiftsLaterInputs() {
+        typealias Value = WPEParityParticleRemap.Value
+        XCTAssertEqual(Value.names.firstIndex(of: "distancetocamera"), 8)
+        XCTAssertEqual(Value.names.count, 21)
+        XCTAssertEqual(Value(rawValue: 8), .distanceToCamera)
+        XCTAssertEqual(Value.names.firstIndex(of: "positionbetweentwocontrolpoints"), 9)
+        XCTAssertEqual(Value.names.firstIndex(of: "layerorigin"), 20)
+        XCTAssertEqual(Value.layerOrigin.rawValue, 20)
+        XCTAssertFalse(Value.distanceToCamera.isVector)
+        XCTAssertFalse(Value.layerTime.isVector)
+        XCTAssertTrue(Value.color.isVector)
+        let remap = WPEParityParticleRemap(
+            WPEParityParticleEntry(Support.json(#"{"input": "distancetocamera", "output": "layerorigin"}"#)),
+            defaultInput: .lifetimeFraction
+        )
+        XCTAssertEqual(remap.input, .distanceToCamera)
+        XCTAssertEqual(remap.output, .layerOrigin)
+    }
+
+    func testDistanceToCameraMeasuresFromTheEyeThroughTheObjectMatrix() {
+        func opacity(worldSpace: Bool) -> Float {
+            var particles = WPEParityParticleSystem(json: Support.json("""
+            {"maxcount": 1, "flags": \(worldSpace ? 1 : 0),
+             "emitter": [{"name": "sphererandom", "rate": 0, "instantaneous": 1, "distancemax": 0}],
+             "initializer": [{"name": "lifetimerandom", "min": 2, "max": 2}],
+             "operator": [{"name": "remapvalue", "operation": "remap", "input": "distancetocamera",
+                           "inputrangemax": 20, "output": "opacity"}]}
+            """), rng: WPEParityMT19937(), is3D: true)
+            let frame = WPEParityParticleFrameContext(objectMatrix: WPEParityParticleSystem.translation(SIMD3(0, 0, 12)),
+                                                      cameraEye: SIMD3(3, 4, 0))
+            particles.advance(dt: 0.001, frame: frame)
+            particles.position[0] = worldSpace ? SIMD3(0, 0, 12) : .zero
+            particles.advance(dt: 0.001, frame: frame)
+            return particles.alpha[0]
+        }
+        XCTAssertEqual(opacity(worldSpace: false), 0.65, accuracy: 1e-6)
+        XCTAssertEqual(opacity(worldSpace: true), 0.65, accuracy: 1e-6)
+    }
+
     /// Speed output scales velocity to the remapped length (full.s 601947-601993); two steps double it twice.
     func testRemapValueSpeedOutput() {
         let particles = system(

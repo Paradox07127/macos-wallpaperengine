@@ -30,6 +30,8 @@ struct WPEParityParticleAttract: Equatable, Sendable {
     var threshold: Float
     var deleteThresholdSquared: Float
     var flags: Int
+    var maxDownwardSpeed: Float
+    var lift: Float
 
     init(_ entry: WPEParityParticleEntry, is3D: Bool) {
         controlPoint = entry.controlPoint("controlpoint")
@@ -38,6 +40,9 @@ struct WPEParityParticleAttract: Equatable, Sendable {
         let deleteThreshold = entry.number("deletethreshold", is3D ? 0.5 : 15)
         deleteThresholdSquared = deleteThreshold * deleteThreshold
         flags = entry.integer("flags", 2)
+        let maxDownwardSpeed = entry.number("maxdownwardspeed", 0)
+        self.maxDownwardSpeed = maxDownwardSpeed > 0 ? maxDownwardSpeed : 0
+        lift = entry.number("lift", 0)
     }
 }
 
@@ -180,6 +185,10 @@ extension WPEParityParticleSystem {
 
     /// Pull toward the point inside `threshold`; flags&1 ends a particle whose path this frame passes the point.
     mutating func applyAttract(_ field: WPEParityParticleAttract, slot: Int, weight: Float, dt: Float) {
+        if field.flags & 4 != 0 {
+            applyRayAttract(field, slot: slot, weight: weight, dt: dt)
+            return
+        }
         let center = controlPointTranslation(field.controlPoint)
         let delta = position[slot] - center
         let distance = simd_length(delta)
@@ -198,6 +207,69 @@ extension WPEParityParticleSystem {
                 age[slot] = lifetime[slot]
             }
         }
+    }
+
+    private func cursorRay() -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
+        guard let cursor = frameContext.cursor else { return nil }
+        let toClip = frameContext.worldSpace ? frameContext.viewProjection
+            : frameContext.viewProjection * frameContext.objectMatrix
+        let inverse = toClip.inverse
+        func unprojected(_ depth: Float) -> SIMD4<Float> {
+            inverse * SIMD4(2 * cursor.x - 1, 1 - 2 * cursor.y, depth, 1)
+        }
+        let origin: SIMD3<Float>, direction: SIMD3<Float>
+        if toClip.columns.0.w != 0 || toClip.columns.1.w != 0 || toClip.columns.2.w != 0 {
+            let eye = inverse * SIMD4(0, 0, 1, 0)
+            origin = SIMD3(eye.x, eye.y, eye.z) / eye.w
+            let target = unprojected(0.5)
+            direction = SIMD3(target.x, target.y, target.z) - origin * target.w
+        } else {
+            let back = unprojected(1), front = unprojected(0)
+            origin = SIMD3(back.x, back.y, back.z) / back.w
+            direction = SIMD3(front.x, front.y, front.z) / front.w - origin
+        }
+        let lengthSquared = simd_length_squared(direction)
+        guard lengthSquared > 0, lengthSquared.isFinite else { return nil }
+        return (origin, direction / lengthSquared.squareRoot())
+    }
+
+    private mutating func applyRayAttract(_ field: WPEParityParticleAttract, slot: Int, weight: Float, dt: Float) {
+        guard let (origin, direction) = cursorRay() else { return }
+        let floor = field.maxDownwardSpeed > 0 ? -field.maxDownwardSpeed : -Float.greatestFiniteMagnitude
+        guard velocity[slot].y > floor else { return }
+        func split(_ point: SIMD3<Float>) -> (along: Float, perpendicular: SIMD3<Float>) {
+            let offset = point - origin
+            let along = direction.z * offset.z + direction.x * offset.x + direction.y * offset.y
+            return (along, offset - direction * along)
+        }
+        let (along, perpendicular) = split(position[slot])
+        if field.flags & 1 != 0 {
+            let (previousAlong, previousPerpendicular) = split(previousPosition[slot])
+            let segment = perpendicular - previousPerpendicular
+            let segmentSquared = simd_length_squared(segment)
+            var fraction = min(1, max(0, -simd_dot(segment, previousPerpendicular)
+                    / (segmentSquared > 0 ? segmentSquared : 1)))
+            let alongChange = along - previousAlong
+            if alongChange * fraction + previousAlong < 0 {
+                fraction = -previousAlong / (alongChange != 0 ? alongChange : 1)
+            }
+            let closest = segment * fraction + previousPerpendicular
+            if max(previousAlong, along) >= 0, simd_length_squared(closest) <= field.deleteThresholdSquared {
+                age[slot] = lifetime[slot]
+            }
+        }
+        let threshold = max(field.threshold, 0)
+        let distanceSquared = simd_length_squared(perpendicular)
+        guard along >= 0, distanceSquared < threshold * threshold else { return }
+        let distance = distanceSquared.squareRoot()
+        let falloff = max(0, 1 - distance / max(threshold, .leastNormalMagnitude))
+        var force = dt * field.scale * falloff
+        if field.flags & 2 != 0 {
+            force = min(force, distance)
+        }
+        let inverse = 1 / (distance > 0 ? distance : 1)
+        velocity[slot].x -= perpendicular.x * inverse * force * weight
+        velocity[slot].y += (dt * field.lift * falloff - force * perpendicular.y * inverse) * weight
     }
 
     /// No guard at r = 0: the normal is NaN there, as in WPE.
@@ -344,6 +416,10 @@ extension WPEParityParticleSystem {
             normal = controlPointBasis(field.controlPoint) * field.vector
             distance = simd_dot(normal, controlPointTranslation(field.controlPoint))
         }
+        if field.flags & 4 != 0 {
+            applyRadiusCollisionPlane(field, slot: slot, normal: normal, distance: distance)
+            return
+        }
         let height = simd_dot(position[slot], normal)
         if height < distance, field.flags & 2 != 0 {
             // 24f5e0→252140 receives System+258; +40/+48/+50 are the angular velocity SoA pointers.
@@ -361,6 +437,36 @@ extension WPEParityParticleSystem {
             velocity[slot] = .zero
         case .delete:
             // 252a60 writes age=lifetime. The ordinary next-frame expiry pass owns actual death and events.
+            age[slot] = lifetime[slot]
+        }
+    }
+
+    private mutating func applyRadiusCollisionPlane(
+        _ field: WPEParityParticleCollision, slot: Int, normal: SIMD3<Float>, distance: Float
+    ) {
+        let length = (normal.y * normal.y + normal.x * normal.x + normal.z * normal.z).squareRoot()
+        guard length > 0, length.isFinite else { return }
+        let scale = 1 / length
+        let unit = normal * scale
+        let floor = abs(size[slot]) * 0.5 + scale * distance
+        let p = position[slot], v = velocity[slot]
+        let height = p.y * unit.y + p.x * unit.x + p.z * unit.z
+        let approach = min(v.y * unit.y + v.x * unit.x + v.z * unit.z, 0)
+        guard height < floor || height == floor && approach < 0 else { return }
+        if field.flags & 2 != 0 {
+            angularVelocity[slot] = .zero
+        }
+        switch field.behavior {
+        case .bounce:
+            position[slot] = p - (height - floor) * unit
+            velocity[slot] = field.bounce * approach * unit + v
+        case .slide:
+            position[slot] = p - (height - floor) * unit
+            velocity[slot] = v - approach * unit
+        case .stop:
+            position[slot] = p - (height - floor) * unit
+            velocity[slot] = .zero
+        case .delete:
             age[slot] = lifetime[slot]
         }
     }

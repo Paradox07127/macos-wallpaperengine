@@ -104,13 +104,13 @@ struct WPEParityParticleOperator: Equatable, Sendable {
     }
 
     enum Kind: Equatable, Sendable {
-        case movement(gravity: SIMD3<Float>, drag: Float)
+        case movement(gravity: SIMD3<Float>, drag: Float, speedLimit: Float, flags: Int)
         case angularMovement(force: SIMD3<Float>, drag: Float)
         case alphaFade(fadeIn: Float, fadeOut: Float)
         case sizeChange(Ramp)
         case colorChange(startTime: Float, endTime: Float, start: SIMD3<Float>, end: SIMD3<Float>)
         case alphaChange(Ramp)
-        case oscillatePosition(WPEParityParticleOscillation, mask: SIMD3<Float>)
+        case oscillatePosition(WPEParityParticleOscillation, mask: SIMD3<Float>, onlyWhenMoving: Bool)
         case oscillateAlpha(WPEParityParticleOscillation)
         case oscillateSize(WPEParityParticleOscillation)
         case capVelocity(maxSpeed: Float)
@@ -522,7 +522,9 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         let kind: WPEParityParticleOperator.Kind
         switch name {
         case "movement":
-            kind = .movement(gravity: JSON.vector(entry["gravity"]) ?? .zero, drag: number("drag", 0))
+            let speedLimit = number("gravityspeedlimit", 0)
+            kind = .movement(gravity: JSON.vector(entry["gravity"]) ?? .zero, drag: number("drag", 0),
+                             speedLimit: speedLimit > 0 ? speedLimit : 0, flags: fields.integer("flags", 0))
         case "angularmovement":
             kind = .angularMovement(force: JSON.vector(entry["force"]) ?? .zero, drag: number("drag", 0))
         case "alphafade":
@@ -540,7 +542,7 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         case "oscillateposition":
             kind = .oscillatePosition(
                 wave(scale: SIMD2(0, is3D ? 0.5 : 10), frequency: SIMD2(1, 5)),
-                mask: JSON.vector(entry["mask"]) ?? SIMD3(1, 1, 0)
+                mask: JSON.vector(entry["mask"]) ?? SIMD3(1, 1, 0), onlyWhenMoving: JSON.flag(entry["onlywhenmoving"])
             )
         case "oscillatealpha":
             kind = .oscillateAlpha(wave(scale: SIMD2(0, 1), frequency: SIMD2(1, 10)))
@@ -604,7 +606,7 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         default: break
         }
         switch kind {
-        case let .controlPointAttract(field): useControlPoints(field.controlPoint)
+        case let .controlPointAttract(field) where field.flags & 4 == 0: useControlPoints(field.controlPoint)
         case let .vortex(field): useControlPoints(field.controlPoint)
         case let .vortexRing(field): useControlPoints(field.controlPoint)
         case let .maintainDistance(point, _, _), let .reduceMovement(point, _, _, _, _): useControlPoints(point)
