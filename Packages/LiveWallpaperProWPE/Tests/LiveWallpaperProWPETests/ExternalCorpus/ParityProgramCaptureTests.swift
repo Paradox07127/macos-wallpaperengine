@@ -50,7 +50,7 @@ final class ParityProgramCaptureTests: XCTestCase {
                 print("  \(scene.id) | \(result.pass.rawValue) | \(result.shader) | \(outcome)")
             }
             let byKey = results.filter { !$0.matched && $0.keyMatch != nil }
-            XCTAssertEqual(Dictionary(uniqueKeysWithValues: byKey.map { ($0.pass.rawValue, $0.keyMatch ?? 0) }),
+            XCTAssertEqual(Dictionary(byKey.map { ($0.pass.rawValue, $0.keyMatch ?? 0) }, uniquingKeysWith: max),
                            Self.knownMatchedByKey[scene.id] ?? [:], scene.id)
             if scene.id == "3509243656" {
                 // ledsource puts 449 through its composite, drawn with BLENDMODE 0 and FOG_COMPUTED 1.
