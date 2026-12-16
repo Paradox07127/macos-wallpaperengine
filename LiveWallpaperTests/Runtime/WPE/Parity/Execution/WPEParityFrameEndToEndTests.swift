@@ -108,12 +108,7 @@ final class WPEParityFrameEndToEndTests: XCTestCase {
         let blend: WPEParityBlendState
         switch description {
         case let .scene(draw):
-            let mode: WPEParityBlendMode = switch draw.blend {
-            case .normal: .normal
-            case .translucent: .translucent
-            case .additive: .additive
-            case .alphaToCoverage: .alphaToCoverage
-            }
+            let mode = draw.blend.mode
             var modifiers: WPEParityBlendModifiers = draw.writeMask == .rgba ? .writeAlpha : []
             if draw.alphaMax {
                 modifiers.insert(.alphaMax)

@@ -4,19 +4,60 @@ public enum WPEParitySceneBlend: String, Hashable, Sendable {
     case translucent
     case additive
     case alphaToCoverage = "alphatocoverage"
+    case screen
+    case multiply
+    case subtractive
+    case exclusion
+    case lighten
+    case darken
+    case modulate2x
+    case negativeTint = "negativetint"
+    case inverseMultiply = "inversemultiply"
+    case modulatedAdditive = "modulatedadditive"
+    case translucentRGBA = "translucentrgba"
+    case alphaOnly = "alphaonly"
 
     public init(material raw: String?) {
-        switch raw?.lowercased() {
-        case "translucent": self = .translucent
-        case "additive": self = .additive
-        case "alphatocoverage": self = .alphaToCoverage
-        default: self = .normal
+        self.init(WPEParityProgramMaterial.blendMode(raw))
+    }
+
+    public var mode: WPEParityBlendMode {
+        switch self {
+        case .normal: .normal
+        case .translucent: .translucent
+        case .additive: .additive
+        case .alphaToCoverage: .alphaToCoverage
+        case .screen: .screen
+        case .multiply: .multiply
+        case .subtractive: .subtractive
+        case .exclusion: .exclusion
+        case .lighten: .lighten
+        case .darken: .darken
+        case .modulate2x: .modulate2x
+        case .negativeTint: .negativeTint
+        case .inverseMultiply: .inverseMultiply
+        case .modulatedAdditive: .modulatedAdditive
+        case .translucentRGBA: .translucentRGBA
+        case .alphaOnly: .alphaOnly
         }
     }
 
     /// FUN_140099f60 treats material modes 0/3 alike only for depth-write eligibility, not pixel coverage.
     var permitsDepthWrite: Bool {
         self == .normal || self == .alphaToCoverage
+    }
+}
+
+public extension WPEParitySceneDraw {
+    var blendState: WPEParityBlendState {
+        var modifiers: WPEParityBlendModifiers = writeMask == .rgba ? .writeAlpha : []
+        if alphaMax {
+            modifiers.insert(.alphaMax)
+        }
+        if multipliesDestination {
+            modifiers.insert(.multiply)
+        }
+        return .wpe(blend.mode, modifiers: modifiers)
     }
 }
 

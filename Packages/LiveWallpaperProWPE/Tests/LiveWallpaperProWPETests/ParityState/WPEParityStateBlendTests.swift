@@ -91,6 +91,77 @@ struct WPEParityStateBlendTests {
         }
     }
 
+    private func sceneDraw(_ blend: WPEParitySceneBlend, writeMask: WPEParitySceneWriteMask = .rgb,
+                           alphaMax: Bool = false, multipliesDestination: Bool = false) -> WPEParitySceneDraw {
+        WPEParitySceneDraw(pass: WPEPassIdentity("draw"), objectID: "layer", shader: "flat", reads: [],
+                           target: WPEResourceID("_rt_composite"), blend: blend, alphaMax: alphaMax,
+                           writeMask: writeMask, geometry: .fullscreenQuad,
+                           multipliesDestination: multipliesDestination)
+    }
+
+    @Test("Scene draws keep every material blending name through to the runtime blend state")
+    func sceneMaterialNames() {
+        let expected: [(String, WPEParitySceneBlend, WPEParityBlendState)] = [
+            ("normal", .normal, desc(rt(false, .one, .zero, .add, .one, .zero, .add, mask: 0x7))),
+            ("translucent", .translucent,
+             desc(rt(true, .srcAlpha, .invSrcAlpha, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7))),
+            ("additive", .additive, desc(rt(true, .srcAlpha, .one, .add, .srcAlpha, .one, .add, mask: 0x7))),
+            ("alphatocoverage", .alphaToCoverage,
+             desc(a2c: true, rt(false, .one, .zero, .add, .one, .zero, .add, mask: 0x7))),
+            ("screen", .screen, desc(rt(true, .one, .invSrcColor, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7))),
+            ("multiply", .multiply,
+             desc(rt(true, .destColor, .invSrcAlpha, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7))),
+            ("subtractive", .subtractive,
+             desc(rt(true, .srcAlpha, .one, .revSubtract, .srcAlpha, .invSrcAlpha, .add, mask: 0x7))),
+            ("exclusion", .exclusion,
+             desc(rt(true, .invDestColor, .invSrcColor, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7))),
+            ("lighten", .lighten, desc(rt(true, .one, .one, .max, .srcAlpha, .invSrcAlpha, .add, mask: 0x7))),
+            ("darken", .darken, desc(rt(true, .one, .one, .min, .srcAlpha, .invSrcAlpha, .add, mask: 0x7))),
+            ("modulate2x", .modulate2x,
+             desc(rt(true, .destColor, .srcColor, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7))),
+            ("negativetint", .negativeTint,
+             desc(rt(true, .invDestColor, .invSrcAlpha, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7))),
+            ("inversemultiply", .inverseMultiply,
+             desc(rt(true, .zero, .invSrcColor, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7))),
+            ("modulatedadditive", .modulatedAdditive,
+             desc(rt(true, .destColor, .one, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7))),
+            ("translucentrgba", .normal, desc(rt(false, .one, .zero, .add, .one, .zero, .add, mask: 0x7))),
+            ("alphaonly", .normal, desc(rt(false, .one, .zero, .add, .one, .zero, .add, mask: 0x7))),
+        ]
+        for (name, blend, state) in expected {
+            let scene = WPEParitySceneBlend(material: name)
+            #expect(scene == blend, "\(name)")
+            #expect(sceneDraw(scene).blendState == state, "\(name)")
+        }
+    }
+
+    @Test("Scene material blending names differing only in case fall back to normal")
+    func sceneMaterialNamesAreCaseSensitive() {
+        for name in ["Translucent", "ADDITIVE", "AlphaToCoverage", "Screen", "Multiply", "modulate2X",
+                     "NegativeTint", "InverseMultiply", "ModulatedAdditive"] {
+            #expect(WPEParitySceneBlend(material: name) == .normal, "\(name)")
+        }
+    }
+
+    @Test("Every engine blend mode survives the round trip through the scene blend")
+    func sceneBlendRoundTrip() {
+        for mode in WPEParityBlendMode.allCases {
+            #expect(WPEParitySceneBlend(mode).mode == mode, "\(mode)")
+        }
+    }
+
+    @Test("Scene draw write mask, alpha MAX and destination multiply apply on top of the new modes")
+    func sceneDrawModifiers() {
+        #expect(sceneDraw(.screen, writeMask: .rgba, alphaMax: true, multipliesDestination: true).blendState
+            == desc(rt(true, .destColor, .invSrcColor, .add, .one, .one, .max, mask: 0xF)))
+        #expect(sceneDraw(.lighten, alphaMax: true).blendState
+            == desc(rt(true, .one, .one, .max, .one, .one, .max, mask: 0xF)))
+        #expect(sceneDraw(.subtractive, writeMask: .rgba).blendState
+            == desc(rt(true, .srcAlpha, .one, .revSubtract, .srcAlpha, .invSrcAlpha, .add, mask: 0xF)))
+        #expect(sceneDraw(.modulatedAdditive, multipliesDestination: true).blendState
+            == desc(rt(true, .destColor, .one, .add, .one, .one, .add, mask: 0x7)))
+    }
+
     @Test("Premultiplied: ONE / INV_SRC_ALPHA, alpha ONE / ONE")
     func premultiplied() {
         #expect(WPEParityBlendState.wpe(.translucent, modifiers: .premultiplied)

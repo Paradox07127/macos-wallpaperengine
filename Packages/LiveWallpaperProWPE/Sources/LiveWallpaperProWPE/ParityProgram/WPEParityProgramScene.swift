@@ -894,11 +894,22 @@ public extension WPEParitySceneState {
 extension WPEParitySceneBlend {
     init(_ mode: WPEParityBlendMode) {
         switch mode {
+        case .normal: self = .normal
         case .translucent: self = .translucent
         case .additive: self = .additive
-        case .normal: self = .normal
         case .alphaToCoverage: self = .alphaToCoverage
-        default: self = .normal
+        case .screen: self = .screen
+        case .multiply: self = .multiply
+        case .subtractive: self = .subtractive
+        case .exclusion: self = .exclusion
+        case .lighten: self = .lighten
+        case .darken: self = .darken
+        case .modulate2x: self = .modulate2x
+        case .negativeTint: self = .negativeTint
+        case .inverseMultiply: self = .inverseMultiply
+        case .modulatedAdditive: self = .modulatedAdditive
+        case .translucentRGBA: self = .translucentRGBA
+        case .alphaOnly: self = .alphaOnly
         }
     }
 }

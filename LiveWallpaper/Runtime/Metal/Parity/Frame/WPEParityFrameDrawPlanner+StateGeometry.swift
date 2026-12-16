@@ -8,25 +8,12 @@ extension WPEParityFrameDrawPlanner {
     static func blend(_ description: WPEParityFrameDraw) -> WPEParityBlendState {
         switch description {
         case let .scene(draw):
-            let mode: WPEParityBlendMode = switch draw.blend {
-            case .normal: .normal
-            case .translucent: .translucent
-            case .additive: .additive
-            case .alphaToCoverage: .alphaToCoverage
-            }
-            var modifiers: WPEParityBlendModifiers = draw.writeMask == .rgba ? .writeAlpha : []
-            if draw.alphaMax {
-                modifiers.insert(.alphaMax)
-            }
-            if draw.multipliesDestination {
-                modifiers.insert(.multiply)
-            }
-            return .wpe(mode, modifiers: modifiers)
+            draw.blendState
         case let .post(draw):
             switch draw.blend {
-            case .normal: return .wpe(.normal, modifiers: .writeAlpha)
-            case .translucent: return .wpe(.translucent)
-            case .additive: return .wpe(.additive)
+            case .normal: .wpe(.normal, modifiers: .writeAlpha)
+            case .translucent: .wpe(.translucent)
+            case .additive: .wpe(.additive)
             }
         }
     }
