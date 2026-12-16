@@ -890,7 +890,7 @@ final class WPEParityFrameRenderer {
         let document = plan.document
         hasStaticBase = animations.isEmpty && particleObjects.isEmpty
             && !(mipRequested && plan.post.qualityMipMappedFrameBufferEnabled)
-            && videos.textures.isEmpty && skinned.isEmpty
+            && videos.textures.isEmpty && skinned.isEmpty && !plan.scene.models.values.contains { !$0.bones.isEmpty }
             && plan.scene.cameraPaths.paths.isEmpty && !document.general.supportsAudioProcessing
             && !draws.values.contains { $0.sprites.values.contains { $0.count > 1 } }
             && !plan.loadPrograms.contains(where: Self.readsFrameInputs)
@@ -1022,7 +1022,7 @@ final class WPEParityFrameRenderer {
         forces.gravityStrength = field("gravitystrength")?.x ?? forces.gravityStrength
         forces.windStrength = field("windstrength")?.x ?? forces.windStrength
         forces.windEnabled = field("windenabled").map { $0.x != 0 } ?? forces.windEnabled
-        for id in instance.puppets.keys {
+        for id in instance.puppets.keys where plan.scene.models[id] == nil || instance.state.object(id)?.visible != false {
             instance.puppets[id]?.advance(dt: Double(instance.clock.frametime), model: layers.model(id), forces: forces)
         }
         for (id, puppet) in instance.puppets where puppet.rootMotion != .zero {

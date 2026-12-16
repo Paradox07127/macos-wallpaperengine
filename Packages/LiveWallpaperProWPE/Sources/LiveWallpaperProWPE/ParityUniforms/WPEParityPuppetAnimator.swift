@@ -990,9 +990,41 @@ public struct WPEParityPuppetAnimator: Sendable {
         }
 
         for target in chain.targets {
-            for constraint in targetConstraints[target] where constraint.flags & 0x10000 == 0 {
+            for constraint in targetConstraints[target] {
                 let source = boneWorld[constraint.sourceBone], weight = constraintWeights[constraint.weightIndex]
-                if constraint.flags & 2 != 0 {
+                if constraint.flags & 0x10000 != 0 {
+                    for link in chain.segments.flatMap(\.links) where link.boneIndex == ik.targets[target].boneIndex {
+                        let axis = SIMD3(source.columns.0.x, source.columns.0.y, source.columns.0.z)
+                            / simd_length(source.columns.0)
+                        let origin = SIMD3(source.columns.3.x, source.columns.3.y, source.columns.3.z)
+                        let column = ikTargets[target].columns.3
+                        var along = simd_dot(SIMD3(column.x, column.y, column.z) - origin, axis)
+                        let rooted = simd_distance(origin, position(link.bones[0]))
+                        guard rooted < link.reach, along >= 0 else {
+                            var toward = ikTargets[target]
+                            toward.columns.3 = SIMD4(origin, 1)
+                            ikTargets[target] = Self.constrained(ikTargets[target], toward: toward, weight: weight)
+                            continue
+                        }
+                        var reach = min(link.reach - rooted, along)
+                        var projected = source
+                        projected.columns.3 = SIMD4(axis * reach + origin, 1)
+                        ikTargets[target] = Self.constrained(ikTargets[target], toward: projected, weight: weight)
+                        for index in stride(from: link.bones.count - 2, to: 0, by: -1) {
+                            let length = ik.lengths[link.bones[index + 1]]
+                            along -= length
+                            guard along >= 0 else { break }
+                            let ratio = max(along - Float(bitPattern: constraint.parameter), 0) / constraint.value
+                            let factor = ratio < 1 ? ratio : 1
+                            guard factor > 0 else { break }
+                            reach -= length
+                            guard reach >= 0 else { break }
+                            projected.columns.3 = SIMD4(axis * reach + origin, 1)
+                            boneWorld[link.bones[index]] = Self.constrained(boneWorld[link.bones[index]], toward: projected,
+                                                                            weight: factor * weight)
+                        }
+                    }
+                } else if constraint.flags & 2 != 0 {
                     for link in chain.segments.flatMap(\.links) where link.boneIndex == ik.targets[target].boneIndex {
                         let axis = SIMD3(source.columns.0.x, source.columns.0.y, source.columns.0.z)
                             / simd_length(source.columns.0)

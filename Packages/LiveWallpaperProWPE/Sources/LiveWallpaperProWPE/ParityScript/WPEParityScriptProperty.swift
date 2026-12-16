@@ -138,6 +138,15 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
         }
     }
 
+    var isSceneForce: Bool {
+        guard owner == .scene, target == .field else { return false }
+        switch (name, type) {
+        case ("gravitydirection", .vec3), ("gravitystrength", .float), ("windenabled", .flagBool),
+             ("winddirection", .vec3), ("windstrength", .float): return true
+        default: return false
+        }
+    }
+
     var isSceneProjection: Bool {
         guard owner == .scene, type == .float, target == .field else { return false }
         switch name {
@@ -402,6 +411,11 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
         // 140199780.c:1284-1300: scene+0x154, no hook; ortho scale multiplies it by the effective zoom.
         WPEParityScriptProperty(name: "zoom", owner: .scene, type: .float),
         WPEParityScriptProperty(name: "clearcolor", owner: .scene, type: .vec3),
+        WPEParityScriptProperty(name: "gravitydirection", owner: .scene, type: .vec3),
+        WPEParityScriptProperty(name: "gravitystrength", owner: .scene, type: .float),
+        WPEParityScriptProperty(name: "windenabled", owner: .scene, type: .flagBool),
+        WPEParityScriptProperty(name: "winddirection", owner: .scene, type: .vec3),
+        WPEParityScriptProperty(name: "windstrength", owner: .scene, type: .float),
     ]
 
     /// A material constant's instance descriptor (140154480.c:463-514): its onChanged sets pass+0x1f8 |= 3.

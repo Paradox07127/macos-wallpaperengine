@@ -271,6 +271,7 @@ private struct WPEParitySceneEmitter {
             if normals {
                 combos["CAMERADEPTHNORMALS"] = 1
             }
+            combos.merge(mesh.material?.combos ?? [:]) { _, new in new }
             bind(identity, target, depth: sceneDepth)
             draw(WPEParitySceneDraw(pass: identity, objectID: object.id, shader: mesh.shader,
                                     source: .init(materialPath: "materials/util/shadowcaster.json", combos: combos,

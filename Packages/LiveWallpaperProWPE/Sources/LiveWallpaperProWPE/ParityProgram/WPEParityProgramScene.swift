@@ -226,8 +226,13 @@ public struct WPEParityProgramScene: Sendable {
             }
             if isModel {
                 var meshes: [WPEParitySceneModelMesh] = []
+                let boneCount = modelFile?.bones.count ?? 0
                 for (meshIndex, mesh) in (modelFile?.meshes ?? []).enumerated() {
-                    let source = WPEParitySceneMaterialSource(materialPath: mesh.materialPath)
+                    var source = WPEParitySceneMaterialSource(materialPath: mesh.materialPath)
+                    if boneCount > 0 {
+                        source.combos = ["SKINNING": mesh.flags & 2 == 0 && mesh.vertexFormat & 0x800000 != 0 ? 1 : 0,
+                                         "BONECOUNT": min(1 << (Int.bitWidth - (max(boneCount, 16) - 1).leadingZeroBitCount), 128)]
+                    }
                     let meshMaterial = meshIndex == 0 ? material
                         : WPEParityProgramMaterial(path: mesh.materialPath, assets: assets)
                     if let meshMaterial {
@@ -239,7 +244,11 @@ public struct WPEParityProgramScene: Sendable {
                         shader: meshMaterial?.shader ?? "generic4",
                         blend: meshMaterial.map { WPEParitySceneBlend($0.blending) } ?? .normal,
                         materialState: Self.materialState(assets.json(mesh.materialPath)?["passes"]?[0]),
-                        shadowCaster: meshMaterial.flatMap { Self.shadowCaster($0, assets: assets) }
+                        shadowCaster: meshMaterial.flatMap { Self.shadowCaster($0, assets: assets) }.map { caster in
+                            var caster = caster
+                            caster.combos.merge(source.combos) { _, new in new }
+                            return caster
+                        }
                     ))
                 }
                 kind = .model(WPEParitySceneModel(

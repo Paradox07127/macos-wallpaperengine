@@ -211,6 +211,65 @@ final class ParityScriptEngineTests: XCTestCase {
         XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
     }
 
+    func testSceneGravityAndWindFieldsAreScriptWritableAndUserDeltasReachState() throws {
+        func document(gravity: String, windEnabled: Bool, scripted: Bool = true) throws -> WPESceneDocument {
+            let scripts = [
+                "gravitydirection": """
+                export function init(v) {
+                  thisScene.gravitydirection = new Vec3(v.x + 1, v.y, v.z);
+                  if (thisScene.gravitydirection.x !== v.x + 1) throw new Error('Gravity Vec3 setter');
+                  return thisScene.gravitydirection;
+                }
+                export function update(v) { return new Vec3(0, 0, -1); }
+                """,
+                "gravitystrength": "export function update(v) { return v * 2; }",
+                "windenabled": "export function update(v) { return !v; }",
+                "winddirection": "export function update(v) { return new Vec3(0, 1, 0); }",
+                "windstrength": "export function update(v) { return v + 3; }",
+            ]
+            let seeds: [String: Any] = ["gravitydirection": gravity, "gravitystrength": 1.5, "windenabled": windEnabled,
+                                        "winddirection": "1 0 0", "windstrength": 0.5]
+            var general: [String: Any] = ["orthogonalprojection": ["width": 32, "height": 32]]
+            for (name, script) in scripts {
+                let seed = try XCTUnwrap(seeds[name])
+                general[name] = scripted ? ["value": seed, "script": script] : ["value": seed, "user": name]
+            }
+            return try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: [
+                "camera": ["eye": "0 0 0", "center": "0 0 -1", "up": "0 1 0"], "general": general,
+                "objects": [["id": 1, "image": "models/surface.json"]],
+            ]), userValues: [:])
+        }
+        let before = try document(gravity: "0 -1 0", windEnabled: false)
+        var state = WPEParitySceneState(document: before, hdr: false)
+        let engine = try WPEParityScriptEngine.prepare(document: before, state: &state, configuration: .init(
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(32, 32), screenResolution: SIMD2(32, 32)
+        ), volume: { _, _ in XCTFail("No sound object") }, command: { _, _, _ in false })
+        XCTAssertEqual(engine.bindings.count, 5)
+        XCTAssertTrue(engine.bindings.allSatisfy(\.compiled))
+        try engine.start(state: &state)
+        XCTAssertEqual(state.scriptField("gravitydirection", of: ""), .vector(SIMD4(1, -1, 0, 0)))
+        engine.tick(dt: 0.125, state: &state)
+        XCTAssertEqual(state.scriptField("gravitydirection", of: ""), .vector(SIMD4(0, 0, -1, 0)))
+        XCTAssertEqual(state.scriptField("gravitystrength", of: ""), .vector(SIMD4(3, 0, 0, 0)))
+        XCTAssertEqual(state.scriptField("windenabled", of: ""), .vector(SIMD4(1, 0, 0, 0)))
+        XCTAssertEqual(state.scriptField("winddirection", of: ""), .vector(SIMD4(0, 1, 0, 0)))
+        XCTAssertEqual(state.scriptField("windstrength", of: ""), .vector(SIMD4(3.5, 0, 0, 0)))
+        XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
+
+        let userBefore = try document(gravity: "0 -1 0", windEnabled: false, scripted: false)
+        let userAfter = try document(gravity: "0.5 0 0", windEnabled: true, scripted: false)
+        let bindings = WPEParityUserProperties.bindings(document: userBefore)
+        for name in ["gravitydirection", "gravitystrength", "windenabled", "winddirection", "windstrength"] {
+            XCTAssertEqual(bindings[name]?.first?.action, .incremental, name)
+        }
+        let update = try XCTUnwrap(WPEParityUserPropertyUpdate(from: userBefore, to: userAfter))
+        var userState = WPEParitySceneState(document: userBefore, hdr: false)
+        update.apply(to: &userState)
+        XCTAssertEqual(userState.scriptField("gravitydirection", of: ""), .vector(SIMD4(0.5, 0, 0, 0)))
+        XCTAssertEqual(userState.scriptField("windenabled", of: ""), .vector(SIMD4(1, 0, 0, 0)))
+        XCTAssertNil(userState.scriptField("winddirection", of: ""), "An unchanged seed must not be rewritten")
+    }
+
     func testCameraParallaxStrictBindingsAndDocumentDeltasPreserveCanonicalFieldsWithoutHooks() throws {
         let names = ["cameraparallax", "cameraparallaxamount", "cameraparallaxdelay", "cameraparallaxmouseinfluence"]
         let invalidSeeds: [Any] = [1, false, "0.1", ["value": 0.5]]

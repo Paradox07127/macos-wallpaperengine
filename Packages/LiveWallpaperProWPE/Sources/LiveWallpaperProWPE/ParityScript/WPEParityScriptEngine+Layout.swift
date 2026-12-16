@@ -44,7 +44,7 @@ extension WPEParityScriptEngine {
             // Strict scene JSON must not be replaced by a generic number-derived product seed.
             // Existing canonical fields are retained by seedMissingFields and mirror.
             let strictSceneSeed = descriptor.isSceneBloomField || descriptor.isSceneCameraFade || descriptor.isSceneCameraParallax
-                || descriptor.isSceneCameraShake || descriptor.isSceneProjection
+                || descriptor.isSceneCameraShake || descriptor.isSceneProjection || descriptor.isSceneForce
             let value = strictSceneSeed ? parsed ?? Self.generalDefault(descriptor)
                 : configuration.fieldDefaults[key] ?? parsed ?? Self.generalDefault(descriptor)
             if let value {

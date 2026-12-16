@@ -119,6 +119,15 @@ struct ParityPuppetIKTests {
         #expect(simd_length(Self.position(animator, 3) - SIMD3(12, 4.5, 0)) < 0.32)
     }
 
+    @Test("A flag-0x10000 goal constraint pulls the target toward the source X axis point clamped to the remaining reach, or toward the source origin behind it",
+          arguments: [[12, 9, 12, 4.5], [30, 9, 19.684, 3.543], [-12, 9, -6, 4.5]] as [[Float]])
+    func reachGoalConstraintProjectsTheTarget(values: [Float]) {
+        let target = SIMD3(values[0], values[1], 0), expected = SIMD3(values[2], values[3], 0)
+        var animator = Self.animator(sections: 2, target: target, goalConstraint: (0x10000, 0.5))
+        animator.advance(dt: 1.0 / 30)
+        #expect(simd_length(Self.position(animator, 3) - expected) < 0.32)
+    }
+
     @Test("A bone constraint lerps translation, scale and Euler angles toward its source by the sampled slot weight")
     func boneConstraintFollowsItsSourceByWeight() {
         func floats(_ matrix: simd_float4x4) -> [Float] {

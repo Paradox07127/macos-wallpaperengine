@@ -588,7 +588,6 @@ struct WPEParityFrameDrawPlanner {
         } else {
             nil
         }
-        let puppetID = puppet?.skinned == true ? placement?.objectID : nil
         let modelMesh: WPEPuppetMesh? = if case let .scene(draw) = description, draw.geometry == .modelMesh,
                                            let mesh = WPEParitySceneModel.meshIndex(draw.pass, objectID: draw.objectID),
                                            let meshes = plan.scene.models[draw.objectID]?.meshes,
@@ -597,6 +596,13 @@ struct WPEParityFrameDrawPlanner {
         } else {
             nil
         }
+        let skinnedModelID: String? = if case let .scene(draw) = description, modelMesh != nil,
+                                         plan.scene.models[draw.objectID]?.bones.isEmpty == false {
+            draw.objectID
+        } else {
+            nil
+        }
+        let puppetID = puppet?.skinned == true ? placement?.objectID : skinnedModelID
         let pathMesh: WPEParityFrameDrawPlan.PathMesh? = if case let .scene(draw) = description,
                                                             draw.geometry == .pathMesh, modelMesh == nil,
                                                             let deform = sceneObject?.pathDeform {

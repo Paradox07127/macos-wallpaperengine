@@ -108,23 +108,29 @@ extension WPEParityScriptEngine {
         // 140186d67: O144 raw override95; no public clamp or angle conversion.
         case "perspectiveoverridefov": .vector(SIMD4(Float(bitPattern: 0x42BE_0000), 0, 0, 0))
         case "zoom": .vector(SIMD4(Float(bitPattern: 0x3F80_0000), 0, 0, 0))
+        case "gravitydirection": .vector(SIMD4(WPEParityPuppetAnimator.SceneForces().gravityDirection, 0))
+        case "gravitystrength": .vector(SIMD4(WPEParityPuppetAnimator.SceneForces().gravityStrength, 0, 0, 0))
+        case "windenabled": .vector(SIMD4(WPEParityPuppetAnimator.SceneForces().windEnabled ? 1 : 0, 0, 0, 0))
+        case "winddirection": .vector(SIMD4(WPEParityPuppetAnimator.SceneForces().windDirection, 0))
+        case "windstrength": .vector(SIMD4(WPEParityPuppetAnimator.SceneForces().windStrength, 0, 0, 0))
         default: nil
         }
     }
 
     static func parse(_ raw: WPESceneJSONValue?,
                       _ descriptor: WPEParityScriptProperty) -> WPEParitySceneState.ScriptValue? {
-        let sceneCameraField = descriptor.isSceneCameraParallax || descriptor.isSceneCameraShake || descriptor.isSceneProjection
-        if descriptor.isSceneBloom || descriptor.isSceneCameraFade || (sceneCameraField && descriptor.type == .flagBool) {
+        let strictSceneField = descriptor.isSceneCameraParallax || descriptor.isSceneCameraShake || descriptor.isSceneProjection
+            || descriptor.isSceneForce
+        if descriptor.isSceneBloom || descriptor.isSceneCameraFade || (strictSceneField && descriptor.type == .flagBool) {
             return WPEParityScriptProperty.sceneBoolValue(fromJSON: raw).map { .vector(SIMD4($0 ? 1 : 0, 0, 0, 0)) }
         }
-        if descriptor.isSceneBloomFloat || (sceneCameraField && descriptor.type == .float) {
+        if descriptor.isSceneBloomFloat || (strictSceneField && descriptor.type == .float) {
             return WPEParityScriptProperty.sceneFloatValue(fromJSON: raw).map { .vector(SIMD4($0, 0, 0, 0)) }
         }
         if descriptor.isSceneBloomIterations {
             return WPEParityScriptProperty.bloomIterationsValue(fromJSON: raw).map { .integer($0) }
         }
-        if descriptor.isSceneBloomTint {
+        if descriptor.isSceneBloomTint || (descriptor.isSceneForce && descriptor.type == .vec3) {
             return WPEParityScriptProperty.bloomTintValue(fromJSON: raw).map { .vector(SIMD4($0, 0)) }
         }
         guard var value = raw else { return nil }

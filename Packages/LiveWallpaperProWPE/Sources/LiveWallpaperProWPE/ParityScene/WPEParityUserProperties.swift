@@ -11,6 +11,7 @@ public enum WPEParityUserProperties {
         "fov", "nearz", "farz", "perspectiveoverridefov", "zoom",
         "bloom", "bloomstrength", "bloomthreshold", "bloomtint",
         "bloomhdrstrength", "bloomhdrthreshold", "bloomhdrfeather", "bloomhdrscatter", "bloomhdriterations",
+        "gravitydirection", "gravitystrength", "windenabled", "winddirection", "windstrength",
     ]
 
     /// Text layer fields that only move glyphs, which a live re-layout redraws (the enum fields never bind).
@@ -240,6 +241,8 @@ public struct WPEParityUserPropertyUpdate: Sendable {
     public let sceneBloomTint: SIMD3<Float>?
     public let sceneParallaxEnabled: Bool?
     public let sceneShakeEnabled: Bool?
+    public let sceneWindEnabled: Bool?
+    public private(set) var sceneForceVectors: [(name: String, value: SIMD3<Float>)] = []
 
     /// Nil when the two parses do not hold the same objects and effects.
     public init?(from old: WPESceneDocument, to new: WPESceneDocument) {
@@ -260,9 +263,18 @@ public struct WPEParityUserPropertyUpdate: Sendable {
         let oldShake = WPEParityScriptProperty.sceneBoolValue(fromJSON: old.resolvedGeneralJSON["camerashake"])
         let newShake = WPEParityScriptProperty.sceneBoolValue(fromJSON: new.resolvedGeneralJSON["camerashake"])
         sceneShakeEnabled = oldShake != newShake ? newShake : nil
+        let oldWind = WPEParityScriptProperty.sceneBoolValue(fromJSON: old.resolvedGeneralJSON["windenabled"])
+        let newWind = WPEParityScriptProperty.sceneBoolValue(fromJSON: new.resolvedGeneralJSON["windenabled"])
+        sceneWindEnabled = oldWind != newWind ? newWind : nil
+        for descriptor in WPEParityScriptProperty.scene where descriptor.isSceneForce && descriptor.type == .vec3 {
+            let previous = WPEParityScriptProperty.bloomTintValue(fromJSON: old.resolvedGeneralJSON[descriptor.name])
+            guard let value = WPEParityScriptProperty.bloomTintValue(fromJSON: new.resolvedGeneralJSON[descriptor.name]),
+                  value != previous else { continue }
+            sceneForceVectors.append((descriptor.fieldName, value))
+        }
         for descriptor in WPEParityScriptProperty.scene where descriptor.type == .float
             && (descriptor.isSceneBloomFloat || descriptor.isSceneCameraParallax || descriptor.isSceneCameraShake
-                || descriptor.isSceneProjection) {
+                || descriptor.isSceneProjection || descriptor.isSceneForce) {
             let previous = WPEParityScriptProperty.sceneFloatValue(fromJSON: old.resolvedGeneralJSON[descriptor.name])
             guard let value = WPEParityScriptProperty.sceneFloatValue(fromJSON: new.resolvedGeneralJSON[descriptor.name]),
                   value != previous else { continue }
@@ -373,6 +385,12 @@ public struct WPEParityUserPropertyUpdate: Sendable {
         }
         if let sceneShakeEnabled {
             state.setScriptField("camerashake", of: "", to: .vector(SIMD4(sceneShakeEnabled ? 1 : 0, 0, 0, 0)), invalidating: .none)
+        }
+        if let sceneWindEnabled {
+            state.setScriptField("windenabled", of: "", to: .vector(SIMD4(sceneWindEnabled ? 1 : 0, 0, 0, 0)), invalidating: .none)
+        }
+        for (name, value) in sceneForceVectors {
+            state.setScriptField(name, of: "", to: .vector(SIMD4(value, 0)), invalidating: .none)
         }
         for write in objects {
             state.set(write.property, of: write.id, to: write.value)

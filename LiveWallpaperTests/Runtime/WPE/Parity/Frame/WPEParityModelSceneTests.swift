@@ -54,6 +54,7 @@ final class WPEParityModelSceneTests: XCTestCase {
         }
         await commandBuffer.completed()
         XCTAssertNil(commandBuffer.error)
+        XCTAssertEqual([renderer.backbuffer.width, renderer.backbuffer.height], [Self.width, Self.height])
         let pixels = try readBack(renderer.backbuffer, device: device, queue: queue)
 
         let (index, earth) = models[0]
@@ -110,6 +111,134 @@ final class WPEParityModelSceneTests: XCTestCase {
         }
     }
 
+    func testDirectModelWithBonesDrawsItsAnimatedSkinAndHoldsItsPoseWhileHidden() async throws {
+        let material: [String: Any] = ["passes": [[
+            "shader": "generic4", "blending": "normal", "textures": ["util/white"], "cullmode": "nocull",
+            "combos": ["LIGHTING": 0, "FOG": 0, "REFLECTION": 0],
+        ]]]
+        let url = scratch.appending(path: "materials/rig.json")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: material).write(to: url)
+        var mdl = Data("MDLV0016".utf8)
+        func words(_ values: [UInt32]) {
+            for value in values {
+                withUnsafeBytes(of: value.littleEndian) { mdl.append(contentsOf: $0) }
+            }
+        }
+        func floats(_ values: [Float]) {
+            words(values.map(\.bitPattern))
+        }
+        func string(_ value: String) {
+            mdl.append(contentsOf: value.utf8)
+            mdl.append(0)
+        }
+        func end(at offset: Int) {
+            withUnsafeBytes(of: UInt32(mdl.count).littleEndian) { mdl.replaceSubrange(offset ..< offset + 4, with: $0) }
+        }
+        words([0x0F00])
+        mdl.append(0)
+        words([1, 1])
+        string("materials/rig.json")
+        words([0, 0x0180_000F])
+        let corners: [(Float, Float, Float, Float)] = [(-4, -4, 0, 1), (4, -4, 1, 1), (-4, 4, 0, 0), (4, 4, 1, 0)]
+        words([UInt32(corners.count * 20 * 4)])
+        for (x, y, u, v) in corners {
+            floats([x, y, 0, 0, 0, 1, 1, 0, 0, 1])
+            words([0, 0, 0, 0])
+            floats([1, 0, 0, 0, u, v])
+        }
+        words([12])
+        for index: UInt16 in [0, 1, 2, 2, 1, 3] {
+            withUnsafeBytes(of: index.littleEndian) { mdl.append(contentsOf: $0) }
+        }
+        string("MDLS0002")
+        let skeletonEnd = mdl.count
+        words([0, 1])
+        string("root")
+        words([0, .max, 64])
+        floats([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+        string("")
+        mdl.append(contentsOf: [0, 0, 0])
+        words([0])
+        mdl.append(contentsOf: [0, 0, 0, 0, 1])
+        floats([1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+        end(at: skeletonEnd)
+        string("MDLA0003")
+        let animationEnd = mdl.count
+        words([0, 1])
+        words([7, 0])
+        string("a7")
+        string("loop")
+        floats([2])
+        words([1, 0, 1])
+        words([0, 72])
+        for x: Float in [0, 8] {
+            floats([x, 0, 0, 0, 0, 0, 1, 1, 1])
+        }
+        words([0])
+        mdl.append(1)
+        words([0, 8])
+        floats([1, 1])
+        words([0])
+        end(at: animationEnd)
+        try FileManager.default.createDirectory(at: scratch.appending(path: "models"), withIntermediateDirectories: true)
+        try mdl.write(to: scratch.appending(path: "models/rig.mdl"))
+        let layers: [[String: Any]] = [["id": 10, "animation": 7, "rate": 1, "blend": 1]]
+        let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: [
+            "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
+            "general": ["orthogonalprojection": ["width": 64, "height": 64], "bloom": false, "clearcolor": "0 0 0"],
+            "objects": [
+                ["id": 2, "image": "models/rig.mdl", "origin": "32 32 0", "animationlayers": layers],
+                ["id": 3, "image": "models/rig.mdl", "origin": "32 32 0", "animationlayers": layers],
+            ],
+        ]), userValues: [:])
+        let assets = try WPEParityProgramAssets(sources: [.directory(scratch),
+                                                          .engine(.directory(WPEParityExternalFixtures.engineAssets()))])
+        let plan = try WPEParityFramePlan(document: document, assets: assets, settings: .init(bloom: false), width: 64, height: 64)
+        let skinned = plan.frames[0].draws.values.compactMap { draw -> WPEParitySceneDraw? in
+            guard case let .scene(scene) = draw, scene.geometry == .modelMesh else { return nil }
+            return scene
+        }
+        XCTAssertEqual(skinned.map(\.source?.combos), [["SKINNING": 1, "BONECOUNT": 16], ["SKINNING": 1, "BONECOUNT": 16]])
+        let compiler = try makeCompiler()
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let store = WPEParityShaderStore(compiler: compiler, diskCache: WPEParityShaderDiskCache(
+            cachesURL: scratch.appending(path: "shader-cache", directoryHint: .isDirectory)
+        ))
+        let renderer = try await WPEParityFrameRenderer(
+            plan: plan, device: device, queue: queue,
+            shaders: WPEParityFrameShaderSource(store: store, compilerIdentity: compiler.compilerIdentity,
+                                                bindingABIVersion: 1)
+        )
+        XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
+        var held: Float = 0
+        for frame in 1 ... 12 {
+            if frame == 5 {
+                held = try XCTUnwrap(renderer.instance.puppets["3"]?.boneWorld[0].columns.3.x)
+                renderer.instance.state.set(.visible, of: "3", to: .zero)
+            }
+            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
+                return XCTFail("frame \(frame) was skipped")
+            }
+            await buffer.completed()
+            XCTAssertNil(buffer.error, "frame \(frame)")
+        }
+        let moved = try XCTUnwrap(renderer.instance.puppets["2"]?.boneWorld[0].columns.3.x)
+        XCTAssertGreaterThan(moved, 5)
+        XCTAssertGreaterThan(held, 0)
+        XCTAssertEqual(renderer.instance.puppets["3"]?.boneWorld[0].columns.3.x, held,
+                       "a hidden direct model advanced its animation")
+        let pixels = try readBack(renderer.backbuffer, device: device, queue: queue)
+        func lit(_ column: Int) -> Bool {
+            let offset = (32 * 64 + column) * 4
+            return pixels[offset ..< offset + 3].contains { $0 > 0 }
+        }
+        let row = (0 ..< 64).filter(lit)
+        XCTAssertTrue(lit(32 + Int(moved)), "the skinned model did not draw where its bone moved it: lit columns \(row)")
+        XCTAssertFalse(lit(29), "the model drew its bind pose while its skeleton played: lit columns \(row)")
+    }
+
     private func makeCompiler() throws -> WPEParityHelperShaderCompiler {
         try WPEParityExternalFixtures.compiler(at: scratch.appending(path: "shaderc"))
     }
@@ -124,7 +253,6 @@ final class WPEParityModelSceneTests: XCTestCase {
     }
 
     private func readBack(_ texture: MTLTexture, device: MTLDevice, queue: MTLCommandQueue) throws -> [UInt8] {
-        XCTAssertEqual([texture.width, texture.height], [Self.width, Self.height])
         XCTAssertEqual(texture.pixelFormat, .rgba8Unorm)
         let bytesPerRow = texture.width * 4
         let length = bytesPerRow * texture.height
