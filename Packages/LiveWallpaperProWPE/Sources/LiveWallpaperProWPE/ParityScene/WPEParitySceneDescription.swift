@@ -525,13 +525,16 @@ public struct WPEParitySceneDescription: Hashable, Sendable {
     /// 3 adds full-resolution effect FBOs and pooled composites at 0.75. Resource ids keep the unscaled extent.
     public var offscreenScaleTier: Int
     public var ssaoQuality: Int32
+    public var volumetricsQuality: Int32
+    public var volumetricLights: [WPEParitySceneVolumetricLight]
 
     public init(width: Int, height: Int, backbufferFormat: String = WPEParitySceneResource.colorFormat,
                 clearColor: SIMD3<Double> = .zero, clearEnabled: Bool = true,
                 msaaSamples: Int = 1, transparentSorting: Bool = false, transparentOrder: [String] = [],
                 forcesLayerComposite: Bool = false, shadowAtlas: Bool = false,
                 objects: [WPEParitySceneObject], diagnostics: [WPEParitySceneDiagnostic] = [],
-                offscreenScaleTier: Int = 0, ssaoQuality: Int32 = 0) {
+                offscreenScaleTier: Int = 0, ssaoQuality: Int32 = 0, volumetricsQuality: Int32 = 0,
+                volumetricLights: [WPEParitySceneVolumetricLight] = []) {
         self.width = width
         self.height = height
         self.backbufferFormat = backbufferFormat
@@ -546,6 +549,38 @@ public struct WPEParitySceneDescription: Hashable, Sendable {
         self.diagnostics = diagnostics
         self.offscreenScaleTier = offscreenScaleTier
         self.ssaoQuality = ssaoQuality
+        self.volumetricsQuality = volumetricsQuality
+        self.volumetricLights = volumetricLights
+    }
+}
+
+public struct WPEParitySceneVolumetricLight: Hashable, Sendable {
+    public var id: String
+    public var sortKey: Int
+    public var shape: WPEParityVolumetrics.Shape?
+    public var combos: [String: Int]
+
+    public init(id: String, sortKey: Int, shape: WPEParityVolumetrics.Shape?, combos: [String: Int]) {
+        self.id = id
+        self.sortKey = sortKey
+        self.shape = shape
+        self.combos = combos
+    }
+
+    public var castsShadow: Bool {
+        combos["SHADOW"] == 1
+    }
+
+    public var backPass: WPEPassIdentity {
+        WPEPassIdentity("volumetrics/\(id)/back")
+    }
+
+    public var frontPass: WPEPassIdentity {
+        WPEPassIdentity("volumetrics/\(id)/front")
+    }
+
+    public var fullscreenPass: WPEPassIdentity {
+        WPEPassIdentity("volumetrics/\(id)/fullscreen")
     }
 }
 

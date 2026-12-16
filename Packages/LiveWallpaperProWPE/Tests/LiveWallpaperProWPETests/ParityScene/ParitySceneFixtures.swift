@@ -76,6 +76,7 @@ enum ParitySceneFixtures {
         case .textGlyphs(.color): "glyphs.color"
         case .shapeQuad: "shape"
         case .pathMesh: "path"
+        case let .lightVolume(shape, back): "volume.\(shape)\(back ? ".back" : "")"
         }
         let mask = draw.writeMask == .rgba ? "rgba" : "rgb"
         return "draw \(draw.shader) [\(draw.reads.map(\.rawValue).joined(separator: ","))] "

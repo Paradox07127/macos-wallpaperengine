@@ -79,6 +79,8 @@ private struct WPEParitySceneEmitter {
     private var sceneDepthResolved = false
     private var prepassed: Set<WPEPassIdentity> = []
     private var ssaoRan = false
+    private var volumetricsPending = false
+    private var volumetricsGroups = 0
     /// The object being rendered; children nest inside their parent's.
     private var owner: String?
     /// Each `_rt_imageLayerComposite_<id>_a` the scene has and the layer it belongs to, so a draw of another layer
@@ -188,11 +190,25 @@ private struct WPEParitySceneEmitter {
         let top = WPEParitySceneDestination(color: sceneColor, depth: sceneDepth, alphaMax: false,
                                             compositeOwnerID: nil, cameraOwnerID: nil)
         let softBlends = roots.contains { $0.visible && readsSceneDepth($0) }
+        var lights = scene.volumetricsQuality == 0 ? [] : scene.volumetricLights.sorted { $0.sortKey < $1.sortKey }[...]
         for object in roots {
+            while let light = lights.first, light.sortKey < object.sortKey {
+                renderVolumetrics(light)
+                lights.removeFirst()
+            }
+            if volumetricsPending, object.visible {
+                composeVolumetrics()
+            }
             if softBlends, scene.transparentSorting ? object.transparentMember : object.visible && readsSceneDepth(object) {
                 resolveSceneDepth()
             }
             render(object, into: top, ancestors: [])
+        }
+        for light in lights {
+            renderVolumetrics(light)
+        }
+        if volumetricsPending {
+            composeVolumetrics()
         }
         if softBlends {
             resolveSceneDepth()
@@ -286,6 +302,98 @@ private struct WPEParitySceneEmitter {
         emit("scene.depth", sceneDepth == Resource.backbufferDepth
             ? .copy(source: sceneDepth, destination: Resource.fullDepthBuffer)
             : .resolve(source: sceneDepth, destination: Resource.fullDepthBuffer))
+    }
+
+    private mutating func renderVolumetrics(_ light: WPEParitySceneVolumetricLight) {
+        let quality = scene.volumetricsQuality
+        let size = WPEParityVolumetrics.bufferSize(viewport: physicalBackbufferSize, quality: quality)
+        let buffer = Resource.volumetricsLightBuffer
+        register(buffer, size.x, size.y, format: WPEParityVolumetrics.lightBufferFormat, physical: true)
+        if WPEParityVolumetrics.blur(quality: quality) != .none {
+            register(Resource.volumetricsLightBufferB, size.x, size.y, format: WPEParityVolumetrics.lightBufferFormat,
+                     physical: true)
+        }
+        resolveSceneDepth()
+        let depth = Resource.fullDepthBuffer
+        var reads = [depth]
+        var textures = [1: depth.rawValue]
+        if light.castsShadow {
+            reads.append(Resource.shadowAtlas)
+            textures[0] = Resource.shadowAtlas.rawValue
+        }
+        if let shape = light.shape {
+            let single = Resource.volumetricsSingle
+            register(single, size.x, size.y, format: Resource.depthFormat, physical: true)
+            emit(light.backPass, .setTargets(color: [], depth: WPETextureView(single)))
+            emit(light.backPass, .clearDepth(WPETextureView(single), depth: 0))
+            draw(WPEParitySceneDraw(pass: light.backPass, objectID: "", shader: "volumetricsback",
+                                    source: .init(materialPath: "materials/util/volumetrics_back.json"), reads: [],
+                                    target: single, blend: .normal, writeMask: .rgba,
+                                    geometry: .lightVolume(shape, back: true), depthTest: true, depthWrite: true))
+            reads.append(single)
+            textures[3] = single.rawValue
+        }
+        bind(light.fullscreenPass, buffer, depth: nil)
+        if !volumetricsPending {
+            volumetricsPending = true
+            emit(light.fullscreenPass, .clearColor(WPETextureView(buffer), WPEClearColor(red: 0, green: 0, blue: 0, alpha: 0)))
+        }
+        guard let shape = light.shape else {
+            return draw(WPEParitySceneDraw(pass: light.fullscreenPass, objectID: "", shader: "volumetricsdirectional",
+                                           source: .init(materialPath: "materials/util/volumetrics_directional.json",
+                                                         combos: light.combos, textures: textures),
+                                           reads: reads, target: buffer, blend: .additive, writeMask: .rgba,
+                                           geometry: .fullscreenQuad))
+        }
+        draw(WPEParitySceneDraw(pass: light.fullscreenPass, objectID: "", shader: "volumetricsfront",
+                                source: .init(materialPath: "materials/util/volumetrics_fullscreen.json",
+                                              combos: light.combos, textures: textures),
+                                reads: reads, target: buffer, blend: .additive, writeMask: .rgba, geometry: .fullscreenQuad))
+        bind(light.frontPass, buffer, depth: nil)
+        draw(WPEParitySceneDraw(pass: light.frontPass, objectID: "", shader: "volumetricsfront",
+                                source: .init(materialPath: "materials/util/volumetrics_front.json",
+                                              combos: light.combos, textures: textures),
+                                reads: reads, target: buffer, blend: .additive, writeMask: .rgba,
+                                geometry: .lightVolume(shape, back: false), cullsBackFaces: true))
+    }
+
+    private mutating func composeVolumetrics() {
+        volumetricsPending = false
+        let quality = scene.volumetricsQuality
+        let (buffer, other, depth) = (Resource.volumetricsLightBuffer, Resource.volumetricsLightBufferB,
+                                      Resource.fullDepthBuffer)
+        let prefix = "volumetrics/group\(volumetricsGroups)"
+        volumetricsGroups += 1
+        var result = buffer
+        func blur(_ name: String, _ material: String, from source: [WPEResourceID], into target: WPEResourceID) {
+            let identity = WPEPassIdentity("\(prefix)/\(name)")
+            bind(identity, target, depth: nil)
+            draw(WPEParitySceneDraw(pass: identity, objectID: "", shader: "blur_k3",
+                                    source: .init(materialPath: "materials/util/\(material).json",
+                                                  textures: Dictionary(uniqueKeysWithValues: source.enumerated().map {
+                                                      ($0.offset, $0.element.rawValue)
+                                                  })),
+                                    reads: source, target: target, blend: .normal, writeMask: .rgba,
+                                    geometry: .fullscreenQuad))
+        }
+        switch WPEParityVolumetrics.blur(quality: quality) {
+        case .separable:
+            blur("blur_h", "volumetrics_blur_h", from: [buffer], into: other)
+            blur("blur_v", "volumetrics_blur_v", from: [other], into: buffer)
+        case .depthAware:
+            blur("blur", "volumetrics_blur_depthaware", from: [buffer, depth], into: other)
+            result = other
+        case .none:
+            break
+        }
+        let identity = WPEPassIdentity("\(prefix)/combine")
+        bind(identity, sceneColor, depth: sceneDepth)
+        draw(WPEParitySceneDraw(pass: identity, objectID: "", shader: "volumetricscombine",
+                                source: .init(materialPath: "materials/util/volumetrics_combine.json",
+                                              combos: ["DEPTHAWARE": quality > 1 ? 1 : 0],
+                                              textures: [0: result.rawValue, 1: depth.rawValue]),
+                                reads: [result, depth], target: sceneColor, blend: .translucent, writeMask: .rgb,
+                                geometry: .fullscreenQuad))
     }
 
     /// 140196530: clear the atlas to reversed-Z far, then each casting model's blend-0 sub-meshes (14018aac0.c:155-157,

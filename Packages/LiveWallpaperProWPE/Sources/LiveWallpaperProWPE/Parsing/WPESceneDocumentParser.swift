@@ -209,8 +209,8 @@ public enum WPESceneDocumentParser {
     private static let lightFieldNames = [
         "origin", "scale", "angles", "color", "radius", "intensity", "visible",
         "ledsource", "castshadow", "castvolumetrics", "innercone", "outercone",
-        "attenuation", "exponent", "density", "volumetricsexponent",
-        "lightsourcesize", "mindistance", "cascadedistance0", "cascadedistance1",
+        "attenuation", "exponent", "density", "volumetricsscattering", "volumetricsexponent", "distance",
+        "lightsourcesize", "penumbra", "mindistance", "cascadedistance0", "cascadedistance1",
         "cascadedistance2", "controlpoint",
     ]
 
@@ -271,7 +271,9 @@ public enum WPESceneDocumentParser {
             attenuation: parseDouble(dict["attenuation"]) ?? 0,
             exponent: parseDouble(dict["exponent"]) ?? 2,
             density: parseDouble(dict["density"]) ?? 2,
+            volumetricsScattering: parseDouble(dict["volumetricsscattering"]) ?? 0.5,
             volumetricsExponent: parseDouble(dict["volumetricsexponent"]) ?? 1,
+            distance: parseDouble(dict["distance"]) ?? 100,
             lightSourceSize: parseDouble(dict["lightsourcesize"]) ?? 0,
             penumbra: parseDouble(dict["penumbra"]) ?? 1,
             minimumDistance: parseDouble(dict["mindistance"]) ?? 0,

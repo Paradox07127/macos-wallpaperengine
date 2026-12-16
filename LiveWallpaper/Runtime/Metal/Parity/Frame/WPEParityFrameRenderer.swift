@@ -1158,6 +1158,11 @@ final class WPEParityFrameRenderer {
         uniforms.depth = WPEParityUniformDepth(projection: renderCamera.projection, ssaoSize: ssaoGrid?.size,
                                                ssaoStride: ssaoGrid?.stride ?? .zero)
         let ssaoRenderVars = uniforms.depth?.ssaoRenderVars ?? [:]
+        let volumetricLights = plan.scene.scene.volumetricLights
+        let volumetrics = volumetricLights.isEmpty ? nil
+            : WPEParityVolumetrics.frame(lights: volumetricLights, document: plan.document, transforms: layers,
+                                         state: instance.state, camera: renderCamera, shadows: shadowLayout,
+                                         shadowQuality: plan.scene.engineFlags.shadowQuality)
         executor.restoreResourceBindings(resourceBindings)
         // Encoding can throw after submitting a prefix. Carry every reached swap into the next frame too.
         defer { resourceBindings = executor.resourceBindings }
@@ -1288,6 +1293,12 @@ final class WPEParityFrameRenderer {
                                                 }
                                             case let .layout(operation):
                                                 guard let plan = draws[operation] else { return }
+                                                let frameDraw = graphs.layout.frames[variant].draws[operation]
+                                                var volumetricConstants: [String: WPECBufferValue]?
+                                                if let volumetrics, case let .scene(description)? = frameDraw {
+                                                    guard !volumetrics.skipped.contains(description.pass) else { return }
+                                                    volumetricConstants = volumetrics.constants[description.pass]
+                                                }
                                                 let fade = operation == graphs.layout.fade
                                                 if fade {
                                                     guard fadeAlpha > 0 else { return }
@@ -1297,12 +1308,16 @@ final class WPEParityFrameRenderer {
                                                     fadeConstants[.fragment]?["g_Alpha"] = .float(fadeAlpha)
                                                 }
                                                 plan.applyRenderVarWrites(to: &instance.renderVars)
-                                                let frameDraw = graphs.layout.frames[variant].draws[operation]
                                                 let color = drawColor(frameDraw, plan: plan)
                                                 var constants = fade ? fadeConstants : postConstants[operation] ?? materialConstants(operation, plan)
                                                 if case let .scene(description)? = frameDraw, description.target == WPEParitySceneResource.ssaoRaw
                                                     || description.target == WPEParitySceneResource.ssao {
                                                     constants = constants.mapValues { $0.merging(ssaoRenderVars) { $1 } }
+                                                }
+                                                if let volumetricConstants {
+                                                    for stage in [WPEHLSLStage.vertex, .fragment] {
+                                                        constants[stage, default: [:]].merge(volumetricConstants) { $1 }
+                                                    }
                                                 }
                                                 let provided = try plan.makeDraw(frame: uniforms, camera: renderCamera, variant: variant, textures: textures,
                                                                                  textureSlots: &instance.textureSlots, puppets: instance.puppets,

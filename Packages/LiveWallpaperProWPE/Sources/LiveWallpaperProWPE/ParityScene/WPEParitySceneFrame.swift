@@ -32,6 +32,7 @@ public struct WPEParitySceneDraw: Hashable, Sendable {
         case textGlyphs(WPEParityGlyphAtlasInstance.Atlas)
         /// A shape quad's `WPEParitySceneShape` mesh transformed by the layer MVP.
         case shapeQuad
+        case lightVolume(WPEParityVolumetrics.Shape, back: Bool)
     }
 
     public let pass: WPEPassIdentity
@@ -189,6 +190,9 @@ public enum WPEParitySceneResource {
     public static let ssaoNormals: WPEResourceID = "_rt_SSAONormals"
     public static let ssaoFormat = "rg16float"
     public static let ssaoNormalsFormat = "rg8unorm"
+    public static let volumetricsLightBuffer: WPEResourceID = "_rt_volumetricsLightBuffer"
+    public static let volumetricsLightBufferB: WPEResourceID = "_rt_volumetricsLightBufferB"
+    public static let volumetricsSingle: WPEResourceID = "_rt_volumetricsSingle"
 
     public static func ssaoGrid(viewport: SIMD2<Int>, quality: Int32) -> (size: SIMD2<Int>, stride: SIMD2<Float>) {
         var size = SIMD2(max(2, viewport.x / 2), max(2, viewport.y / 2))

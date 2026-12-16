@@ -52,7 +52,6 @@ public struct WPEParityShadowLayout: Sendable, Equatable {
                 orthographic: Bool, previousAtlasSize: SIMD2<Int>? = nil) {
         atlasSize = previousAtlasSize ?? .zero
         let size = WPEParityShadowQuality.mapSize(quality)
-        let radiansPerDegree: Float = 0.017453292
         for caster in casters {
             let light = caster.light
             func scalar(_ name: String, _ fallback: Double) -> Float {
@@ -70,25 +69,17 @@ public struct WPEParityShadowLayout: Sendable, Equatable {
             switch caster.kind {
             case .point:
                 // 14025d420.c:35-62.
-                let fov: Float = quality <= 2 ? 94 : quality == 3 ? 92 : 91.2
-                let near = orthographic ? 1 : max(0.05, Float(light.lightSourceSize))
-                let projection = WPEParityCamera.perspective(fovY: fov * radiansPerDegree, aspect: 1, near: near,
-                                                             far: max(radius, near + 0.01))
+                let projection = Self.pointProjection(radius: radius, lightSourceSize: light.lightSourceSize,
+                                                      quality: quality, orthographic: orthographic)
                 entries.append(Entry(caster: caster, slot: caster.slot, size: size, origin: .zero,
                                      projection: projection, viewProjection: projection, rect: .zero,
                                      draws: Self.pointFaces(projection, origin: Self.xyz(world.columns.3))))
             case .spot:
                 // 14025d420.c:64-210: a view down the light's x axis, fov twice the outer cone.
-                let unit = { (v: SIMD3<Float>) in
-                    v * WPEParityUniformMatrices.fastInverseSquareRoot(simd_length_squared(v))
-                }
-                let view = Self.view(right: unit(Self.xyz(world.columns.2)), up: unit(Self.xyz(world.columns.1)),
-                                     back: unit(-Self.xyz(world.columns.0)), origin: Self.xyz(world.columns.3))
-                let near: Float = orthographic ? 1 : 0.05
-                let outer = scalar("outercone", light.outerConeDegrees)
-                let projection = WPEParityCamera.perspective(fovY: (outer + outer) * radiansPerDegree, aspect: 1,
-                                                             near: near, far: max(radius, near + 0.01))
-                entries.append(entry(caster.slot, projection, view))
+                let spot = Self.spotProjection(world: world, radius: radius,
+                                               outerCone: scalar("outercone", light.outerConeDegrees),
+                                               orthographic: orthographic)
+                entries.append(entry(caster.slot, spot.projection, spot.view))
             case .directional:
                 let axis = Self.xyz(world.columns.0), up = Self.xyz(world.columns.1)
                 let side = Self.xyz(world.columns.2)
@@ -161,6 +152,26 @@ public struct WPEParityShadowLayout: Sendable, Equatable {
 
     private static func xyz(_ column: SIMD4<Float>) -> SIMD3<Float> {
         SIMD3(column.x, column.y, column.z)
+    }
+
+    static func pointProjection(radius: Float, lightSourceSize: Double, quality: Int32,
+                                orthographic: Bool) -> simd_float4x4 {
+        let fov: Float = quality <= 2 ? 94 : quality == 3 ? 92 : 91.2
+        let near = orthographic ? 1 : max(0.05, Float(lightSourceSize))
+        return WPEParityCamera.perspective(fovY: fov * 0.017453292, aspect: 1, near: near, far: max(radius, near + 0.01))
+    }
+
+    static func spotProjection(world: simd_float4x4, radius: Float, outerCone: Float,
+                               orthographic: Bool) -> (projection: simd_float4x4, view: simd_float4x4) {
+        let unit = { (v: SIMD3<Float>) in
+            v * WPEParityUniformMatrices.fastInverseSquareRoot(simd_length_squared(v))
+        }
+        let view = view(right: unit(xyz(world.columns.2)), up: unit(xyz(world.columns.1)),
+                        back: unit(-xyz(world.columns.0)), origin: xyz(world.columns.3))
+        let near: Float = orthographic ? 1 : 0.05
+        let projection = WPEParityCamera.perspective(fovY: (outerCone + outerCone) * 0.017453292, aspect: 1,
+                                                     near: near, far: max(radius, near + 0.01))
+        return (projection, view)
     }
 
     private static func view(right: SIMD3<Float>, up: SIMD3<Float>, back: SIMD3<Float>, origin: SIMD3<Float>)

@@ -532,9 +532,15 @@ struct WPEParityFrameDrawPlanner {
             }
         }
 
+        let lightVolume: (shape: WPEParityVolumetrics.Shape, back: Bool)?
+        lightVolume = if case let .scene(draw) = description, case let .lightVolume(shape, back) = draw.geometry {
+            (shape, back)
+        } else {
+            nil
+        }
         // Post-process draws have no layer and keep the effect-pass matrices; particle draws place themselves per frame.
         let placement: WPEParityFrameDrawPlan.Placement? = switch description {
-        case .scene where particleKey != nil: nil
+        case .scene where particleKey != nil || lightVolume != nil: nil
         case let .scene(draw):
             WPEParityFrameDrawPlan.Placement(
                 layers: layers, objectID: draw.objectID,
@@ -626,6 +632,13 @@ struct WPEParityFrameDrawPlanner {
             else { throw .pipeline("vertex or index buffer allocation failed") }
             geometry = .mesh(vertices: buffers.vertices, indices: buffers.indices, indexCount: buffers.indexCount,
                              indexType: .uint32)
+        } else if let lightVolume {
+            let mesh = WPEParityVolumetrics.mesh(lightVolume.shape)
+            guard let buffers = Self.geometry(mesh.positions.map { Vertex(position: $0, texcoord: .zero) },
+                                              indices: mesh.indices, inputs: artifact.vertex.reflection.vertexInputs,
+                                              device: device)
+            else { throw .pipeline("vertex or index buffer allocation failed") }
+            geometry = .mesh(vertices: buffers.vertices, indices: buffers.indices, indexCount: buffers.indexCount)
         } else {
             let inputs = artifact.vertex.reflection.vertexInputs
             let buffers = if case let .scene(draw) = description, draw.geometry == .modelMesh {
@@ -721,8 +734,8 @@ struct WPEParityFrameDrawPlanner {
         return WPEParityFrameDrawPlan(
             pipeline: pipeline,
             depthStencil: depthStencil,
-            rasterizer: .wpe(flipFrontFace: false, cullingDisabled: !binding.cullsBackFaces, slopeDepthBias: castsShadow,
-                             multisample: false),
+            rasterizer: .wpe(flipFrontFace: lightVolume?.back == true, cullingDisabled: !binding.cullsBackFaces,
+                             slopeDepthBias: castsShadow, multisample: false),
             geometry: geometry,
             puppetID: puppetID,
             textures: textures,

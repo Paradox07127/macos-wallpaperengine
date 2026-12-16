@@ -333,7 +333,9 @@ public struct WPESceneLightObject: Equatable, Sendable, Identifiable {
     public let attenuation: Double
     public let exponent: Double
     public let density: Double
+    public let volumetricsScattering: Double
     public let volumetricsExponent: Double
+    public let distance: Double
     public let lightSourceSize: Double
     public let penumbra: Double
     public let minimumDistance: Double
@@ -372,7 +374,9 @@ public struct WPESceneLightObject: Equatable, Sendable, Identifiable {
         attenuation: Double = 0,
         exponent: Double = 1,
         density: Double = 1,
+        volumetricsScattering: Double = 0.5,
         volumetricsExponent: Double = 1,
+        distance: Double = 100,
         lightSourceSize: Double = 0,
         penumbra: Double = 1,
         minimumDistance: Double = 0,
@@ -410,7 +414,9 @@ public struct WPESceneLightObject: Equatable, Sendable, Identifiable {
         self.attenuation = attenuation
         self.exponent = exponent
         self.density = density
+        self.volumetricsScattering = volumetricsScattering
         self.volumetricsExponent = volumetricsExponent
+        self.distance = distance
         self.lightSourceSize = lightSourceSize
         self.penumbra = penumbra
         self.minimumDistance = minimumDistance

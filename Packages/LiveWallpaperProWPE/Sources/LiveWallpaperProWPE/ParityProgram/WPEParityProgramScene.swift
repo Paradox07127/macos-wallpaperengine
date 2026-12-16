@@ -387,7 +387,34 @@ public struct WPEParityProgramScene: Sendable {
                                               }),
                                           objects: sceneObjects, diagnostics: diagnostics,
                                           offscreenScaleTier: settings.offscreenScaleTier,
-                                          ssaoQuality: flags.sceneSSAO ? flags.ssaoQuality : 0)
+                                          ssaoQuality: flags.sceneSSAO ? flags.ssaoQuality : 0,
+                                          volumetricsQuality: flags.volumetricsQuality,
+                                          volumetricLights: flags.volumetricsQuality == 0 ? [] : document.lightObjects.compactMap { light in
+                                              guard light.castVolumetrics else { return nil }
+                                              let quality = Int(flags.volumetricsQuality)
+                                              let shadow = light.castShadow && flags.shadowQuality != 0
+                                              let shape: WPEParityVolumetrics.Shape?
+                                              var combos = ["QUALITY": quality]
+                                              switch light.type {
+                                              case .point:
+                                                  shape = .sphere
+                                                  combos["POINTLIGHT"] = 1
+                                                  combos["LIGHTS_SHADOW_MAPPING_QUALITY"] = Int(flags.shadowQuality)
+                                              case .spot:
+                                                  shape = .cone
+                                              case .directional:
+                                                  shape = nil
+                                              default:
+                                                  return nil
+                                              }
+                                              if shadow, shape != nil || lightConfig.directionalShadow != 0 {
+                                                  combos["SHADOW"] = 1
+                                              }
+                                              return WPEParitySceneVolumetricLight(
+                                                  id: light.id, sortKey: document.objectPaintOrder[light.id] ?? 0,
+                                                  shape: shape, combos: combos
+                                              )
+                                          })
         let cameraPaths = WPEParityCameraPaths(camera: document.sourceJSON["camera"], assets: assets)
         self.cameraPaths = cameraPaths
         // camerafade is e0 bit2, on from 0x26; fade.json loads only with camera paths (140181af0.c:37-42).
