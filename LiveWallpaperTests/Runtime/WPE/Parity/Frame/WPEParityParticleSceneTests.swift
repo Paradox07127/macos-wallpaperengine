@@ -900,6 +900,28 @@ final class WPEParityParticleSceneTests: XCTestCase {
         XCTAssertGreaterThan(renderer.particleLiveCount("23") ?? 0, 0)
     }
 
+    func testStartTimePrewarmCollidesWithTheBoundModel() async throws {
+        let engine = try WPEParityExternalFixtures.engineAssets()
+        let folder = engine.appending(path: "scenes/particleelementpreviews/collisionmodel", directoryHint: .isDirectory)
+        let particle = Data("""
+        {"maxcount":100,"starttime":1,"material":"materials/particle/halo_1.json",
+         "emitter":[{"name":"sphererandom","rate":50,"distancemax":0,"origin":"0 -1133.2 0"}],
+         "initializer":[{"name":"lifetimerandom","min":3,"max":3}],
+         "operator":[{"name":"collisionmodel","collisionbehavior":"delete"}],
+         "renderer":[{"name":"sprite"}]}
+        """.utf8)
+        let assets = WPEParityProgramAssets(sources: [
+            .lookup(folder) { $0 == "particles/new_particle_system.json" ? particle : nil },
+            .directory(folder), .engine(.directory(engine)),
+        ])
+        let document = try WPESceneDocumentParser.parse(data: XCTUnwrap(assets.data("scene.json")), userValues: [:])
+        let plan = try WPEParityFramePlan(document: document, assets: assets, settings: WPEParityProgramSettings(),
+                                          width: 256, height: 256)
+        let (_, renderer, _) = try await makeRenderer(plan: plan)
+        XCTAssertLessThanOrEqual(renderer.particleLiveCount("23") ?? .max, 3,
+                                 "prewarm births outlived their first contact with the bound model")
+    }
+
     private func makeRenderer(plan suppliedPlan: WPEParityFramePlan? = nil, particleArenaBytes: Int? = nil,
                               eventChildFixture: Bool = false, showMeteors: Bool = false) async throws
         -> (WPEParityFramePlan, WPEParityFrameRenderer, MTLDevice) {

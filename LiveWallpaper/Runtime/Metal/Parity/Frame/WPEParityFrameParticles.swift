@@ -21,15 +21,23 @@ struct WPEParityParticleFrame {
     private let collisionBindings: [WPEParityParticleCollisionModelBinding]
     private let collisionSources: [String: WPEParityParticleCollisionModel]
 
-    init(scene: WPEParityParticleScene, budget: Int, imageBindings: [WPEParityParticleImageBinding] = [],
-         collisionBindings: [WPEParityParticleCollisionModelBinding] = [], models: [String: WPEPuppetModel] = [:]) {
-        self.scene = scene
+    init(plan: WPEParityFramePlan, seed: UInt32, prewarm: [String: WPEParityParticleFrameContext],
+         layers: WPEParityLayerTransformSet, rng: WPEParityMT19937, budget: Int) {
         self.budget = budget
-        self.imageBindings = imageBindings
-        self.collisionBindings = collisionBindings
+        imageBindings = WPEParityParticleImageBinding.all(in: plan.document)
+        collisionBindings = WPEParityParticleCollisionModelBinding.all(in: plan.document)
+        let models = plan.scene.models.merging(plan.scene.puppetModels) { model, _ in model }
         collisionSources = collisionBindings.reduce(into: [:]) { sources, binding in
             sources[binding.modelID] = models[binding.modelID].map { WPEParityParticleCollisionModel(model: $0) }
         }
+        var frames = prewarm
+        for binding in collisionBindings where frames[binding.objectID] != nil {
+            guard var model = collisionSources[binding.modelID] else { continue }
+            model.world = layers.world(binding.modelID)
+            frames[binding.objectID]?.collisionModels[binding.index] = model
+        }
+        scene = WPEParityParticleScene(document: plan.document, assets: plan.scene.assets,
+                                       engineFlags: plan.scene.engineFlags, seed: seed, frames: frames, rng: rng)
     }
 
     func collisionModels(of objectID: String, layers: WPEParityLayerTransformSet) -> [Int: WPEParityParticleCollisionModel] {

@@ -108,7 +108,9 @@ extension WPEParityParticleSystem {
         let sized = field.response.flags & 4 != 0
         guard !sized || capsule.length != 0 || capsule.radius != 0 else { return }
         let direction = sized && capsule.length == 0 ? SIMD3<Float>(1, 0, 0) : capsule.direction
-        for slot in 0 ..< highWater where lifetime[slot] != 0 {
+        let groups = highWater / 10000 + 1
+        let slots = stride(from: boidsFrame % groups * 4, to: highWater, by: groups * 4).lazy.flatMap { $0 ..< $0 + 4 }
+        for slot in slots where slot < highWater && lifetime[slot] != 0 {
             let along = min(max(simd_dot(position[slot] - capsule.start, direction), 0), capsule.length)
             let offset = position[slot] - (capsule.start + along * direction)
             let distanceSquared = simd_length_squared(offset)

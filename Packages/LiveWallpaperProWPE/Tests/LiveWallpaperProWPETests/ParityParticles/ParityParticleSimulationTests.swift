@@ -183,15 +183,12 @@ final class ParityParticleSimulationTests: XCTestCase {
          "operator": [{"name": "remapvalue"}, {"name": "inheritvaluefromevent"},
                       {"name": "collisionquad", "flags": 4}, {"name": "movement"}]}
         """)
-        for name in ["collisionquad (flags 4)"] {
-            XCTAssertTrue(particles.diagnostics.contains { $0.contains(name) }, name)
-        }
         for name in ["movement", "remapinitialvalue", "inheritinitialvaluefromevent", "remapvalue",
-                     "inheritvaluefromevent"] {
+                     "inheritvaluefromevent", "collisionquad"] {
             XCTAssertFalse(particles.diagnostics.contains { $0.contains(name) }, name)
         }
         XCTAssertEqual(particles.config.initializers.count, 2)
-        XCTAssertEqual(particles.config.operators.count, 3)
+        XCTAssertEqual(particles.config.operators.count, 4)
     }
 
     func testEventDeathChildSpawnsAtTheDeathPosition() {

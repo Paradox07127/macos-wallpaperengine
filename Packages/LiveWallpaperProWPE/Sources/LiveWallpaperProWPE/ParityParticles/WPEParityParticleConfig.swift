@@ -616,12 +616,7 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         case "collisionbounds":
             kind = .collisionBounds(WPEParityParticleCollisionResponse(fields))
         case "collisionquad":
-            let quad = WPEParityParticleCollisionQuad(fields, is3D: is3D)
-            if quad.response.flags & 4 != 0 {
-                diagnostics.append("operator \(name) (flags 4) skipped")
-                return
-            }
-            kind = .collisionQuad(quad)
+            kind = .collisionQuad(WPEParityParticleCollisionQuad(fields, is3D: is3D))
         case "collisionmodel":
             let index = operators.filter {
                 if case .collisionModel = $0.kind { true } else { false }

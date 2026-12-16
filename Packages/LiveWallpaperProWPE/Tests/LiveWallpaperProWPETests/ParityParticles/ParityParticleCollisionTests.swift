@@ -224,6 +224,41 @@ final class ParityParticleCollisionTests: XCTestCase {
         assertOutcome(below, Outcome(position: SIMD3(0, -2.5, 0), velocity: SIMD3(0, -8, 0)), "already below")
     }
 
+    func testSizedQuadSweepsTheParticleSphereThroughItsFaceEdgesAndCorners() {
+        let fields = #""origin":"0 0 0","plane":"0 1 0","forward":"0 0 1","size":"2 4""#
+        func swept(from origin: SIMD3<Float>, velocity: SIMD3<Float>, behavior: String = "bounce",
+                   flags: Int = 4) -> System {
+            var particles = system(
+                at: origin, velocity: velocity, size: 0.5,
+                operators: #"{"name":"movement"},{"name":"collisionquad","bouncefactor":0.5,"#
+                    + #""collisionbehavior":"\#(behavior)","flags":\#(flags),\#(fields)}"#
+            )
+            particles.advance(dt: 0.25)
+            return particles
+        }
+        let fast = SIMD3<Float>(16, -40, 0), start = SIMD3<Float>(-1.5, 5, 0)
+        let cases: [(name: String, outcome: Outcome)] = [
+            ("bounce", Outcome(position: SIMD3(2.5, 0.25, 0), velocity: SIMD3(16, 20, 0))),
+            ("slide", Outcome(position: SIMD3(2.5, 0.25, 0), velocity: SIMD3(16, 0, 0))),
+            ("stop", Outcome(position: SIMD3(0.4, 0.25, 0), velocity: .zero)),
+            ("delete", Outcome(position: SIMD3(0.4, 0.25, 0), velocity: fast, deletes: true)),
+        ]
+        for sample in cases {
+            for flags in [4, 6] {
+                assertOutcome(swept(from: start, velocity: fast, behavior: sample.name, flags: flags), sample.outcome,
+                              clearsSpin: flags == 6, "\(sample.name) flags \(flags)")
+            }
+        }
+        assertOutcome(swept(from: SIMD3(1.2, 5, 0), velocity: SIMD3(0, -40, 0), behavior: "stop"),
+                      Outcome(position: SIMD3(1.2, 0.15, 0), velocity: .zero), "edge")
+        assertOutcome(swept(from: SIMD3(1.12, 5, 2.09), velocity: SIMD3(0, -40, 0), behavior: "stop"),
+                      Outcome(position: SIMD3(1.12, 0.2, 2.09), velocity: .zero), "corner")
+        assertOutcome(swept(from: SIMD3(1.3, 5, 0), velocity: SIMD3(0, -40, 0)),
+                      Outcome(position: SIMD3(1.3, -5, 0), velocity: SIMD3(0, -40, 0)), "outside the edge")
+        assertOutcome(swept(from: SIMD3(0, -0.5, 0), velocity: SIMD3(0, -40, 0)),
+                      Outcome(position: SIMD3(0, -10.5, 0), velocity: SIMD3(0, -40, 0)), "starts behind")
+    }
+
     func testQuadResponsesAndControlPointPlacement() {
         let fields = #""origin":"0 0 0","plane":"0 1 0","forward":"0 0 1","size":"2 4""#
         let cases: [(name: String, outcome: Outcome)] = [

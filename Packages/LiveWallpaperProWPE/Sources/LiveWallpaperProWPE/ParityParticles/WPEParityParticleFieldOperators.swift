@@ -513,6 +513,11 @@ extension WPEParityParticleSystem {
             forward = basis * forward
             side = basis * side
         }
+        if field.response.flags & 4 != 0 {
+            applySweptCollisionQuad(field.response, halfSize: field.halfSize, origin: origin, normal: normal,
+                                    forward: forward, side: side)
+            return
+        }
         for slot in 0 ..< highWater where lifetime[slot] != 0 {
             let offset = position[slot] - origin
             let height = simd_dot(offset, normal)
@@ -525,6 +530,109 @@ extension WPEParityParticleSystem {
             respond(to: field.response, slot: slot, normal: normal, depth: 1.05 * height,
                     approach: simd_dot(velocity[slot], normal))
         }
+    }
+
+    private mutating func applySweptCollisionQuad(
+        _ response: WPEParityParticleCollisionResponse, halfSize: SIMD2<Float>, origin: SIMD3<Float>,
+        normal: SIMD3<Float>, forward: SIMD3<Float>, side: SIMD3<Float>
+    ) {
+        let determinant = simd_dot(simd_cross(side, normal), forward)
+        guard determinant != 0, determinant.isFinite, halfSize.y > 0, halfSize.x > 0 else { return }
+        let along = simd_cross(side, normal) * (halfSize.y / determinant)
+        let across = simd_cross(normal, forward) * (halfSize.x / abs(determinant))
+        let extent = abs(along) + abs(across)
+        guard (0 ..< 3).allSatisfy({ origin[$0].isFinite && extent[$0].isFinite }) else { return }
+        let corners = [origin - along - across, origin + along - across, origin + along + across,
+                       origin - along + across]
+        for slot in 0 ..< highWater where lifetime[slot] != 0 && !(lifetime[slot] <= age[slot]) {
+            let start = previousPosition[slot], motion = position[slot] - start
+            guard let contact = Self.sweptQuadContact(start: start, motion: motion, radius: abs(size[slot]) * 0.5,
+                                                      corners: corners) else { continue }
+            let normal = contact.normal
+            if response.flags & 2 != 0 {
+                angularVelocity[slot] = .zero
+            }
+            switch response.behavior {
+            case .bounce, .slide:
+                let remaining = motion * (1 - contact.time) - contact.depth * normal
+                position[slot] -= normal * min(simd_dot(remaining, normal), 0)
+                let gain = response.behavior == .bounce ? response.bounce : -1
+                velocity[slot] += normal * (min(simd_dot(velocity[slot], normal), 0) * gain)
+            case .stop:
+                position[slot] = start + contact.time * motion + contact.depth * normal
+                velocity[slot] = .zero
+            case .delete:
+                age[slot] = lifetime[slot]
+                position[slot] = start + contact.time * motion + contact.depth * normal
+            }
+        }
+    }
+
+    private static func sweptQuadContact(start: SIMD3<Float>, motion: SIMD3<Float>, radius: Float, corners: [SIMD3<Float>])
+        -> (time: Float, depth: Float, normal: SIMD3<Float>)? {
+        let face = simd_cross(corners[1] - corners[0], corners[2] - corners[0])
+        let faceLength = simd_length(face)
+        guard faceLength > 0, faceLength.isFinite else { return nil }
+        let normal = face / faceLength
+        let height = simd_dot(normal, start - corners[0])
+        let approach = simd_dot(normal, motion)
+        guard height >= 0, min(approach, 0) + height <= radius else { return nil }
+        func inside(_ point: SIMD3<Float>) -> Bool {
+            (0 ..< 4).allSatisfy {
+                simd_dot(simd_cross(corners[($0 + 1) % 4] - corners[$0], point - corners[$0]), normal) >= 0
+            }
+        }
+        if inside(start), height <= radius {
+            return approach <= 0 && (approach != 0 || height != radius) ? (0, radius - height, normal) : nil
+        }
+        var closest = SIMD3<Float>(repeating: .infinity)
+        for index in 0 ..< 4 {
+            let edge = corners[(index + 1) % 4] - corners[index]
+            let along = WPEParityParticleMath.saturate(simd_dot(start - corners[index], edge) / simd_length_squared(edge))
+            let point = corners[index] + along * edge
+            if simd_distance_squared(start, point) < simd_distance_squared(start, closest) {
+                closest = point
+            }
+        }
+        let gap = simd_distance(start, closest)
+        if gap < radius {
+            let outward = (start - closest) / gap
+            return gap > 0 && simd_dot(motion, outward) <= 0 ? (0, radius - gap, outward) : nil
+        }
+        var best: (time: Float, depth: Float, normal: SIMD3<Float>)?
+        func consider(_ time: Float, touching point: SIMD3<Float>) {
+            guard time >= 0, time <= 1, time < best?.time ?? .infinity else { return }
+            best = (time, 0, simd_normalize(start + time * motion - point))
+        }
+        if approach < 0 {
+            let time = (height - radius) / -approach
+            if inside(start + time * motion) {
+                consider(time, touching: start + time * motion - radius * normal)
+            }
+        }
+        func entry(_ offset: SIMD3<Float>, _ path: SIMD3<Float>) -> Float? {
+            let a = simd_length_squared(path), b = simd_dot(path, offset)
+            let discriminant = b * b - a * (simd_length_squared(offset) - radius * radius)
+            guard a > 0, discriminant >= 0 else { return nil }
+            return (-b - discriminant.squareRoot()) / a
+        }
+        for index in 0 ..< 4 {
+            let corner = corners[index], edge = corners[(index + 1) % 4] - corner
+            if let time = entry(start - corner, motion) {
+                consider(time, touching: corner)
+            }
+            let edgeSquared = simd_length_squared(edge)
+            func across(_ vector: SIMD3<Float>) -> SIMD3<Float> {
+                vector - edge * (simd_dot(vector, edge) / edgeSquared)
+            }
+            if let time = entry(across(start - corner), across(motion)) {
+                let along = simd_dot(start + time * motion - corner, edge) / edgeSquared
+                if along >= 0, along <= 1 {
+                    consider(time, touching: corner + along * edge)
+                }
+            }
+        }
+        return best
     }
 
     mutating func applyCollisionBounds(_ response: WPEParityParticleCollisionResponse) {

@@ -872,14 +872,8 @@ final class WPEParityFrameRenderer {
             particles = previous.instance.particles
             cameraQueues = previous.instance.cameraQueues
         } else {
-            particles = WPEParityParticleFrame(
-                scene: WPEParityParticleScene(document: plan.document, assets: plan.scene.assets,
-                                              engineFlags: plan.scene.engineFlags, seed: particleSeed,
-                                              frames: prewarm, rng: sceneRNG), budget: particleBytes,
-                imageBindings: WPEParityParticleImageBinding.all(in: plan.document),
-                collisionBindings: WPEParityParticleCollisionModelBinding.all(in: plan.document),
-                models: plan.scene.models.merging(plan.scene.puppetModels) { model, _ in model }
-            )
+            particles = WPEParityParticleFrame(plan: plan, seed: particleSeed, prewarm: prewarm, layers: planner.layers,
+                                               rng: sceneRNG, budget: particleBytes)
             var queues: [String: WPEParityCameraQueue] = [:]
             for object in plan.document.paritySeeds.objects {
                 guard object.isCamera,

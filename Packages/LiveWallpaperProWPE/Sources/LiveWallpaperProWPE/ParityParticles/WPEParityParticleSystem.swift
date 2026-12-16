@@ -311,7 +311,9 @@ public struct WPEParityParticleSystem {
         prewarmStepCount = 0
         // In place, not `map`: steady-state event reuse must keep every buffer (no reallocation per reuse).
         for index in emitterStates.indices {
+            let timer = emitterStates[index].imageResampleTimer
             emitterStates[index] = Self.emitterState(config.emitters[index])
+            emitterStates[index].imageResampleTimer = timer
         }
         for index in sequenceStates.indices {
             sequenceStates[index].t = 0
@@ -435,9 +437,10 @@ public struct WPEParityParticleSystem {
         }
         // 22f6c0 restores timers, burst and accumulator but leaves each disabled bit as it was.
         for index in emitterStates.indices {
-            let disabled = emitterStates[index].disabled
+            let kept = emitterStates[index]
             emitterStates[index] = Self.emitterState(config.emitters[index])
-            emitterStates[index].disabled = disabled
+            emitterStates[index].disabled = kept.disabled
+            emitterStates[index].imageResampleTimer = kept.imageResampleTimer
         }
         trailTimer = trailInterval
         clear(&trailPoints, to: .zero)

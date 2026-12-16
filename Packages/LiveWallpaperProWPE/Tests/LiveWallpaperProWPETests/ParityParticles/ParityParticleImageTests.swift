@@ -144,6 +144,19 @@ final class ParityParticleImageTests: XCTestCase {
         XCTAssertEqual(idle.staleImages, [])
     }
 
+    func testHiddenResetKeepsTheResampleTimer() {
+        var particles = WPEParityParticleSystem(json: ParityParticleTestSupport.json("""
+        {"maxcount":64,"emitter":[{"name":"layerimage","rate":10,"flags":131072}],
+         "initializer":[{"name":"lifetimerandom","min":10,"max":10}]}
+        """), rng: WPEParityMT19937(seed: 3))
+        let frame = WPEParityParticleFrameContext(images: Self.image([Self.redPoint]))
+        particles.advance(dt: 0.75, frame: frame)
+        particles.reset()
+        XCTAssertEqual(particles.liveCount, 0)
+        particles.advance(dt: 0.375, frame: frame)
+        XCTAssertEqual(particles.staleImages, [0])
+    }
+
     func testPointIndexDrawsFromTheSceneGeneratorWithoutBias() {
         let points = (0 ..< 3).map { WPEParityParticleImagePoint(color: SIMD3(255, 255, 255), position: SIMD2(Int16($0), 0)) }
         var particles = Self.system("", count: 6)

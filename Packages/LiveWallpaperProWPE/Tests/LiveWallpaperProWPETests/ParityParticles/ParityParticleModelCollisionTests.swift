@@ -120,6 +120,25 @@ final class ParityParticleModelCollisionTests: XCTestCase {
         assertState(onAxis, position: SIMD3(0, 1, 2), velocity: .zero, "on the axis")
     }
 
+    func testModelTestsOneBlockOfFourInEveryGroupPastTenThousandSlots() {
+        var particles = System(json: ParityParticleTestSupport.json("""
+        {"maxcount":20004,"emitter":[{"name":"sphererandom","rate":0,"instantaneous":20004,"distancemax":0,
+          "origin":"0.5 1 0"}],
+         "initializer":[{"name":"lifetimerandom","min":100,"max":100}],
+         "operator":[\(Self.model("delete"))]}
+        """), rng: WPEParityMT19937(seed: 7), is3D: true)
+        particles.advance(dt: 0.25, frame: Self.frame())
+        XCTAssertEqual(particles.highWater, 20004)
+        let deleted = (0 ..< 20004).filter { particles.age[$0] == particles.lifetime[$0] }
+        XCTAssertEqual(deleted.count, 6668)
+        XCTAssertTrue(deleted.allSatisfy { $0 / 4 % 3 == 0 })
+        particles.advance(dt: 0.25, frame: Self.frame())
+        XCTAssertEqual(particles.liveCount, 20004 - 6668)
+        XCTAssertTrue((0 ..< 20004).allSatisfy {
+            (particles.lifetime[$0] != 0 && particles.age[$0] == particles.lifetime[$0]) == ($0 / 4 % 3 == 1)
+        })
+    }
+
     func testModelCapsuleMovesIntoTheParticleObjectSpace() {
         var particles = system(at: SIMD3(-4.5, 1, 0), operators: Self.model("bounce"))
         particles.advance(dt: 0.25, frame: Self.frame(objectMatrix: System.translation(SIMD3(5, 0, 0))))
