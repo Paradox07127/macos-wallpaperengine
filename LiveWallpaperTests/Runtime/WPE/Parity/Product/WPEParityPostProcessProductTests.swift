@@ -39,7 +39,7 @@ final class WPEParityPostProcessProductTests: XCTestCase {
                             "c0": [["frame": 0, "value": 0], ["frame": 3, "value": 0],
                                    ["frame": 4, "value": 1], ["frame": 7, "value": 1],
                                    ["frame": 8, "value": 0], ["frame": 11, "value": 0]],
-                            "options": ["fps": 4, "length": 12],
+                            "options": ["fps": 10, "length": 12],
                         ]]],
             // Native bloom requires a nonempty object table. A camera is a real object with no color draw.
             "objects": [["id": 1, "camera": "bloom witness", "origin": "0 0 0", "angles": "0 0 0"]],
@@ -58,13 +58,13 @@ final class WPEParityPostProcessProductTests: XCTestCase {
         let unchanged = try XCTUnwrap(WPEParityUserPropertyUpdate(from: document, to: document))
         for (strength, expected, advances): (Float, Int, Int) in [(0, 128, 1), (1, 192, 4), (0, 128, 4)] {
             for _ in 0 ..< (advances - 1) {
-                guard case let .committed(command) = try renderer.encodeFrame(elapsed: 0.25) else {
+                guard case let .committed(command) = try renderer.encodeFrame(elapsed: 0.1) else {
                     return XCTFail("authored plateau warmup was not committed")
                 }
                 await command.completed()
                 XCTAssertNil(command.error)
             }
-            for elapsed in [0.25, 0.0] {
+            for elapsed in [0.1, 0.0] {
                 let generation = renderer.instance.state.generation(.bloom)
                 if elapsed == 0 {
                     try renderer.applyUserProperties(unchanged)
