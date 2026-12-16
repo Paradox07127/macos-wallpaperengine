@@ -7,12 +7,14 @@ public enum WPEModelDataConverter {
     public enum Failure: Error, Equatable {
         case vertexBufferMissing, vertexFormatMissing, materialMissing, shapesMissing
         case shapeLimitExceeded, bufferLimitExceeded, invalidBufferView, javascriptException
-        case singleBufferLimitExceeded
+        case singleBufferLimitExceeded, vertexFormatOrder, bothUVFormats
 
         public var nativeMessage: String? {
             switch self {
             case .vertexBufferMissing: "Vertex buffer missing."
             case .vertexFormatMissing: "Vertex format missing."
+            case .vertexFormatOrder: "Vertex format in incorrect order."
+            case .bothUVFormats: "Choose either UV or UV_VEC4."
             case .materialMissing: "Material missing."
             case .shapesMissing: "Shapes missing."
             default: nil
@@ -27,7 +29,7 @@ public enum WPEModelDataConverter {
         maximumSingleBufferBytes: Int? = nil,
         resolveMaterial: (JSValue) throws -> Data
     ) throws -> WPEParityModelDataPatch {
-        let array = try property(input, "shapes")
+        let array = !requireFields && input.isArray ? input : try property(input, "shapes")
         let shapeArray = array?.isArray == true ? array : nil
         let count = try shapeArray.map { try Int(property($0, "length")?.toUInt32() ?? 0) } ?? 1
         guard count <= maximumArrayEntries else { throw Failure.shapeLimitExceeded }
@@ -41,6 +43,7 @@ public enum WPEModelDataConverter {
                                     remaining: &remaining, maximumSingleBufferBytes: maximumSingleBufferBytes,
                                     resolveMaterial: resolveMaterial))
         }
+        let retain = requireFields ? try property(input, "retainTriangleData") : nil
         let minimum = try property(input, "boundingBoxMins")
         // The native outer converter does not read maxs unless mins is an object.
         let maximum = minimum?.isObject == true ? try property(input, "boundingBoxMaxs") : nil
@@ -49,7 +52,8 @@ public enum WPEModelDataConverter {
         } else {
             nil
         }
-        return WPEParityModelDataPatch(shapes: shapes, bounds: bounds)
+        return WPEParityModelDataPatch(shapes: shapes, bounds: bounds,
+                                       retainTriangleData: retain?.isBoolean == true && retain?.toBool() == true)
     }
 
     private static func shape(
@@ -83,18 +87,27 @@ public enum WPEModelDataConverter {
         if let format = try property(value, "vertexFormat"), format.isArray {
             let count = try Int(property(format, "length")?.toUInt32() ?? 0)
             guard count <= maximumArrayEntries else { throw Failure.shapeLimitExceeded }
+            var previous: UInt32 = 0
             for index in 0 ..< count {
                 let item = try element(format, index)
                 guard item.isString else { break }
                 let name = item.toString()?.split(separator: "\0", maxSplits: 1, omittingEmptySubsequences: false).first
-                switch name {
-                case "position": result.vertexFormat |= 1
-                case "normal": result.vertexFormat |= 2
-                case "tangentSigned": result.vertexFormat |= 4
-                case "uv": result.vertexFormat |= 8
-                case "color": result.vertexFormat |= 0x8000
-                default: break
+                let bit: UInt32 = switch name {
+                case "position": 1
+                case "normal": 2
+                case "tangentSigned": 4
+                case "uv": 8
+                case "uvVec4": 0x20
+                case "color": 0x8000
+                default: 0
                 }
+                guard bit != 0 else { continue }
+                guard bit > previous else { throw Failure.vertexFormatOrder }
+                result.vertexFormat |= bit
+                previous = bit
+            }
+            if result.vertexFormat & 0x28 == 0x28 {
+                throw Failure.bothUVFormats
             }
         }
         if requireFields, result.vertexFormat == 0 {

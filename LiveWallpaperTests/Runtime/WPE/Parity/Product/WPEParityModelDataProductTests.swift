@@ -41,7 +41,7 @@ extension WPEParitySceneDriverTests {
             for (let i=65536;i<65539;i++) moved[i*5] += 12;
             let prefix = false;
             try { model.applyData({shapes:[{vertexBuffer:moved},{material:other}]}); }
-            catch(e) { prefix = e.message === 'Material cannot be changed in IModelData.update'; }
+            catch(e) { prefix = e.message === 'Material cannot be changed in IModelData.applyData'; }
             thisLayer.brightness = prefix ? 1 : 99;
           }
           if (tick === 5 && !thisScene.destroyLayer(layer)) throw Error('model layer destroy admission');

@@ -53,6 +53,7 @@ public struct WPEParityProgramBinding: Sendable {
     public var depthWrite: Bool
     /// The object whose live colour and alpha replace the loaded ones each frame; nil for draws that write 1.
     public var layerColorObjectID: String?
+    public var layerColorKeepsFullAlpha = false
     /// The scene material pass whose live constants re-pack `constants`; nil for engine materials.
     public var materialPass: WPEParityMaterialPassKey?
     /// Per stage, the uniforms `materialPass` constants land in.
@@ -84,11 +85,16 @@ public extension WPEParityProgramBuilder {
                 var atlas: WPEParityProgramBinding.TextureSource?
                 var companion: WPEParityProgramBinding.TextureSource?
                 var textRenderVars: WPEParityTextDrawParameters?
+                var keepsFullAlpha = false
                 if case let .text(text)? = object?.kind {
                     // 140258050.c:106-116, 184-191: glyphs take the live layer colour, the background quad its own.
                     switch draw.geometry {
                     case let .textGlyphs(list):
                         layerColor = scene.layerColors[draw.objectID]
+                        if text.object.pathTextTarget(effectCount: text.effectCount) == draw.target.rawValue {
+                            keepsFullAlpha = true
+                            layerColor?.w = 1
+                        }
                         let scale = list == .color ? text.layout.mesh?.colorAtlasScale ?? 1 : 1
                         atlas = .textAtlas(key: text.atlasKey, atlas: list, colorScale: scale)
                         if list == .color, text.layout.mesh?.glyphMode == .distanceField,
@@ -112,7 +118,7 @@ public extension WPEParityProgramBuilder {
                     constants: constants, textRenderVars: textRenderVars, textures: slots, userTextures: material.userTextures,
                     userTextureSlots: userTextureSlots(material.userTextures, textures: slots),
                     cullsBackFaces: material.cullsBackFaces, depthTest: draw.depthTest, depthWrite: draw.depthWrite,
-                    layerColorObjectID: layerColor == nil ? nil : draw.objectID,
+                    layerColorObjectID: layerColor == nil ? nil : draw.objectID, layerColorKeepsFullAlpha: keepsFullAlpha,
                     materialPass: scene.passKey(for: draw),
                     materialConstants: uniforms.mapValues { stage in
                         stage.values.sorted { $0.name < $1.name }.map {

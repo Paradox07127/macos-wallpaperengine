@@ -1091,7 +1091,10 @@ private extension WPEParitySceneObject {
     /// Bit4 of an image or text layer, which then owns `_rt_imageLayerComposite_<id>_a`.
     func hasLayerComposite(_ scene: WPEParitySceneDescription) -> Bool {
         switch kind {
-        case .image, .text: requiresLayerComposite || scene.forcesLayerComposite || dependencyTarget
+        case .image: requiresLayerComposite || scene.forcesLayerComposite || dependencyTarget || pathDeform != nil
+        case let .text(text):
+            requiresLayerComposite || scene.forcesLayerComposite || dependencyTarget
+                || text.object.composesThroughPassthrough
         case .model, .particle, .shape: false
         }
     }

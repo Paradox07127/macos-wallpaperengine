@@ -193,6 +193,51 @@ final class ParitySceneTextTests: XCTestCase {
         XCTAssertEqual(state.object("5")?.origin, SIMD3(960, 540, 0))
     }
 
+    func testPathTextGlyphsTakeTheLayerColourAtFullAlphaAndTheCompositeTheLayerAlpha() throws {
+        _ = try ParityTextPlannerTests.makePlanner()
+        let scene: [String: Any] = [
+            "camera": ["center": "0 0 0"],
+            "general": ["orthogonalprojection": ["width": 1920, "height": 1080]],
+            "objects": [
+                ["id": 4, "name": "path",
+                 "path": ["points": [["id": 1, "position": "0 0 0"], ["id": 2, "position": "400 0 0"]]]],
+                ["id": 5, "name": "clock", "text": "Hi", "font": ParityFontChainTests.notoSans, "pointsize": 32,
+                 "color": "1 0.5 0.25", "alpha": 0.5, "origin": "960 540 0", "colorBlendMode": 2,
+                 "pathdeform": true, "pathdeformsource": 4, "pathdeformmode": 3],
+            ],
+        ]
+        let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: scene),
+                                                        userValues: [:])
+        let declarations: [String: Data] = [
+            "materials/fonts/basefont.json": Data(#"{"passes":[{"shader":"font-probe","blending":"translucent"}]}"#.utf8),
+            "shaders/font-probe.vert": Data("void main() {}".utf8),
+            "shaders/font-probe.frag": Data("uniform vec4 g_Color4;\nvoid main() {}".utf8),
+            "materials/util/passthrough.json": Data(#"{"passes":[{"shader":"passthrough-probe"}]}"#.utf8),
+            "shaders/passthrough-probe.vert": Data("void main() {}".utf8),
+            "shaders/passthrough-probe.frag": Data("uniform vec4 g_Color4;\nvoid main() {}".utf8),
+        ]
+        let assets = WPEParityProgramAssets(sources: [
+            .lookup(ParityFontChainTests.assetsRoot) { declarations[$0] },
+            .directory(ParityFontChainTests.assetsRoot),
+        ])
+        let program = WPEParityProgramScene(document: document, assets: assets, settings: WPEParityProgramSettings())
+        let frame = try WPEParityFrameComposer.compose(scene: program.scene, post: program.postProcess)
+        let bindings = WPEParityProgramBuilder.bindings(frame: frame, scene: program)
+        func color(_ pass: WPEPassIdentity) throws -> (WPEParityProgramBinding, [Float]?) {
+            let index = try XCTUnwrap(frame.operations.firstIndex { $0.pass == pass && $0.kind.isDraw }, "\(pass)")
+            let binding = try XCTUnwrap(bindings[index], "\(pass)")
+            guard case let .vector(color)? = binding.constants[.fragment]?["g_Color4"] else { return (binding, nil) }
+            return (binding, color)
+        }
+        let (glyphs, glyphColor) = try color("5/glyphs")
+        XCTAssertEqual(glyphColor, [1, 0.5, 0.25, 1])
+        XCTAssertEqual(glyphs.layerColorObjectID, "5")
+        XCTAssertTrue(glyphs.layerColorKeepsFullAlpha)
+        let (composite, compositeColor) = try color("5/pathtext/composite")
+        XCTAssertEqual(compositeColor, [1, 0.5, 0.25, 0.5])
+        XCTAssertFalse(composite.layerColorKeepsFullAlpha)
+    }
+
     func testProgramSceneAdmitsFieldTextsInTwoFontsWithZeroAreaSpaces() throws {
         _ = try ParityTextPlannerTests.makePlanner()
         let roboto = "fonts/RobotoMono-Regular.ttf"

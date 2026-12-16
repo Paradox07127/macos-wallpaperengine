@@ -49,7 +49,8 @@ public enum WPEParityModelDataFailure: Error, Equatable {
     public var message: String {
         switch self {
         case .native(1): "Invalid material"
-        case .native(2): "Shader expecting more vertex data."
+        case .native(2):
+            "Could not match vertexFormat to the material shader's inputs. Check that all required vertex components are present."
         case .native(3): "Inconsistent vertex buffer size"
         case .native(4): "Invalid model data token"
         case .native(5): "Vertex buffer size cannot increase"
@@ -57,11 +58,13 @@ public enum WPEParityModelDataFailure: Error, Equatable {
         case .native(7): "Model data not created as dynamic"
         case .native(8): "Buffer lock failed"
         case .native(9): "Incorrect index buffer type"
-        case .native(10): "Cannot add shapes in IModelData.update"
-        case .native(11): "Cannot delete shape or buffers in IModelData.update"
-        case .native(12): "Material cannot be changed in IModelData.update"
-        case .native(13): "Vertex format cannot be changed in IModelData.update"
-        case let .native(code): "Unknown model data error \(code)"
+        case .native(10): "Cannot add shapes in IModelData.applyData"
+        case .native(11): "Cannot delete shape or buffers in IModelData.applyData"
+        case .native(12): "Material cannot be changed in IModelData.applyData"
+        case .native(13): "Vertex format cannot be changed in IModelData.applyData"
+        case .native(14): "vertexFormat is required when IModelData.replaceData creates or rebuilds a buffer."
+        case .native(15): "Too many shapes for the model material buffer."
+        case .native: ""
         case let .safety(reason): "ModelData safety admission: \(reason)"
         }
     }

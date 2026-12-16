@@ -34,9 +34,16 @@ extension WPEParityScriptEngine {
             default: break
             }
         }
+        if descriptor.owner == .path, descriptor.name == "path",
+           let path = document?.pathObjects.first(where: { $0.id == objectID })?.path {
+            let authored = document?.resolvedObjectsJSON.first { WPEParitySceneAnimations.id($0) == objectID }?["path"]
+            return WPESceneJSONValue(jsonValue: path.json(merging: authored.map(foundation))).map { .string(jsonText($0)) }
+        }
         switch (descriptor.owner, descriptor.name) {
         case (.object, "solid"): return .vector(SIMD4(1, 0, 0, 0))
         case (.object, "sortorder"): return .integer(0)
+        case (.image, "pathdeformprogress"), (.image, "pathdeformalignstart"), (.image, "pathdeformalignend"):
+            return .vector(SIMD4(1, 0, 0, 0))
         case (.particleInstance, "colorn"):
             let authoredColor = document?.particleObjects.first { $0.id == objectID }?.instanceOverride?.color
             let color = authoredColor.map { SIMD3<Float>($0 / 255) } ?? .one

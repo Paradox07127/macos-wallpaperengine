@@ -1357,7 +1357,10 @@ final class WPEParityFrameRenderer {
     private func drawColor(_ frameDraw: WPEParityFrameDraw?, plan: WPEParityFrameDrawPlan) -> SIMD4<Float>? {
         guard case let .scene(description)? = frameDraw,
               description.geometry == .textBackground else {
-            return plan.layerColor.map { instance.state.layerColor(at: $0.object) }
+            return plan.layerColor.map { color in
+                let live = instance.state.layerColor(at: color.object)
+                return color.keepsFullAlpha ? SIMD4(live.x, live.y, live.z, 1) : live
+            }
         }
         return backgroundColor(of: description.objectID)
     }

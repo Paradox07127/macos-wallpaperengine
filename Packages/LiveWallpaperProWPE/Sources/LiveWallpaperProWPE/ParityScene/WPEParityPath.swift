@@ -111,6 +111,37 @@ public struct WPEParityPath: Hashable, Sendable {
         self.init(json: json, quality: quality)
     }
 
+    public func json(merging cached: Any?) -> [String: Any] {
+        var root = cached as? [String: Any] ?? [:]
+        var authored: [UInt64: [String: Any]] = [:]
+        for case let entry as [String: Any] in root["points"] as? [Any] ?? [] {
+            if let number = entry["id"] as? NSNumber, WPEValueParser.strictBool(number) == nil,
+               let id = UInt64(exactly: number.doubleValue) {
+                authored[id] = entry
+            }
+        }
+        func text(_ vector: SIMD3<Float>) -> String {
+            [vector.x, vector.y, vector.z].map { "\($0)".replacingOccurrences(of: ".0", with: "", options: .anchored.union(.backwards)) }
+                .joined(separator: " ")
+        }
+        root["closed"] = closed
+        root["points"] = points.map { point -> [String: Any] in
+            var entry = authored[point.id] ?? [:]
+            entry["id"] = point.id
+            entry["position"] = text(point.position)
+            entry["mode"] = point.mode.rawValue
+            if point.mode == .mirrored || point.mode == .free {
+                entry["incoming"] = text(point.incoming)
+                entry["outgoing"] = text(point.outgoing)
+            } else {
+                entry["incoming"] = nil
+                entry["outgoing"] = nil
+            }
+            return entry
+        }
+        return root
+    }
+
     public var length: Float {
         samples.last?.distance ?? 0
     }
@@ -357,7 +388,7 @@ public struct WPEParityPathDeform: Hashable, Sendable {
         public var indices: [UInt32]
     }
 
-    public struct Ribbon: Sendable {
+    public struct Ribbon: Equatable, Sendable {
         public var model: simd_float4x4
         public var eye: SIMD3<Float>
 
@@ -368,6 +399,7 @@ public struct WPEParityPathDeform: Hashable, Sendable {
     }
 
     public var path: WPEParityPath
+    public var source: String
     public var mode: Int32
     public var orientation: Int32
     public var progress: Float
@@ -379,10 +411,11 @@ public struct WPEParityPathDeform: Hashable, Sendable {
     public var layerSize: SIMD2<Float>
     public var uvScale: SIMD2<Float>
 
-    public init(path: WPEParityPath, mode: Int32 = 0, orientation: Int32 = 0, progress: Float = 1,
+    public init(path: WPEParityPath, source: String = "", mode: Int32 = 0, orientation: Int32 = 0, progress: Float = 1,
                 alignStart: Bool = true, alignEnd: Bool = true, width: Float = 0, length: Float = 0,
                 feather: Float = 0, layerSize: SIMD2<Float>, uvScale: SIMD2<Float> = .one) {
         self.path = path
+        self.source = source
         self.mode = mode
         self.orientation = orientation
         self.progress = progress

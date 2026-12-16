@@ -240,12 +240,20 @@ struct WPEParityPathDeformTests {
         let publish = try #require(frame.draws.values.first { $0.colorRole == .compositePublish })
         object.colorBlendMode = 0
         let direct = WPEParitySceneFrameBuilder.build(ParitySceneFixtures.scene([object]))
-        #expect(direct.draws.values.contains { $0.effectID == "fx" && $0.geometry == .pathMesh })
+        #expect(!direct.draws.values.contains { $0.effectID == "fx" && $0.geometry == .pathMesh })
+        #expect(direct.draws.values.contains { $0.colorRole == .compositePublish && $0.geometry == .pathMesh })
         #expect(publish.geometry == .pathMesh)
         #expect(publish.source?.combos["PATHDEFORMATION"] == 1)
         #expect(publish.source?.constants["pathdeformationreveal"] == [125, 50])
         #expect(publish.source?.constants["pathdeformationuvscale"] == [0.5, 0.25])
         #expect(frame.draws["L/albedo"]?.source?.combos["PATHDEFORMATION"] == nil)
+    }
+
+    @Test func aDeformedLayerPublishesThroughItsCompositeWithoutEffects() {
+        var object = ParitySceneFixtures.layer()
+        object.pathDeform = deform()
+        let frame = WPEParitySceneFrameBuilder.build(ParitySceneFixtures.scene([object]))
+        #expect(frame.draws.values.contains { $0.colorRole == .compositePublish && $0.geometry == .pathMesh })
     }
 }
 
@@ -288,6 +296,64 @@ struct WPEParityPathSceneTests {
         #expect(replacedPath)
         let replaced = layers.world("6").columns.3
         #expect(close(SIMD3(replaced.x, replaced.y, replaced.z), SIMD3(330, 30, 0)))
+    }
+
+    @Test func scriptDeformFieldsAndTheSourcePathReachTheLiveDeformation() throws {
+        let document = try ParityCameraFixture.document(json: Self.sceneJSON)
+        let source = try #require(document.pathObjects.first).path
+        var layers = WPEParityLayerTransformSet(
+            document: document, renderTargetSize: SIMD2(256, 256),
+            pathDeforms: ["6": WPEParityPathDeform(path: source, source: "5", layerSize: SIMD2(64, 32))]
+        )
+        var state = WPEParitySceneState(document: document, hdr: false)
+        state.setScriptField("pathdeformprogress", of: "6", to: .vector(SIMD4(0.25, 0, 0, 0)), invalidating: .none)
+        state.setScriptField("pathdeformmode", of: "6", to: .integer(2), invalidating: .none)
+        state.setScriptField("pathdeformalignstart", of: "6", to: .vector(.zero), invalidating: .none)
+        state.setScriptField("pathdeformwidth", of: "6", to: .vector(SIMD4(12, 0, 0, 0)), invalidating: .none)
+        let changed = layers.applyFields(state: state)
+        #expect(changed)
+        let deform = try #require(layers.pathDeforms["6"])
+        #expect(deform.progress == 0.25 && deform.mode == 2 && !deform.alignStart && deform.alignEnd && deform.width == 12)
+        state.setScriptField("path", of: "5", to: .string(#"{"points":[{"position":"0 0 0"},{"position":"300 0 0"}]}"#),
+                             invalidating: .none)
+        let replaced = layers.applyFields(state: state)
+        #expect(replaced)
+        #expect(layers.pathDeforms["6"]?.path == layers.paths["5"])
+        #expect(layers.pathDeforms["6"]?.path.length == 300)
+    }
+
+    @Test func pathDeformScriptFieldsReadTheConstructorDefaults() throws {
+        let image = WPEParityScriptProperty.layer(.image)
+        for name in ["pathdeformprogress", "pathdeformalignstart", "pathdeformalignend"] {
+            let descriptor = try #require(image.first { $0.name == name })
+            #expect(WPEParityScriptEngine.fallback(descriptor, objectID: "6", document: nil) == .vector(SIMD4(1, 0, 0, 0)),
+                    "\(name)")
+        }
+    }
+
+    @Test func scriptReadsThePathMergedIntoItsAuthoredJSONByID() throws {
+        let json = """
+        {"camera":{"eye":"0 0 0","center":"0 0 -1","up":"0 1 0"},
+         "general":{"orthogonalprojection":{"width":256,"height":256}},
+         "objects":[{"id":5,"name":"Path","path":{"closed":false,"extra":7,"points":[
+          {"id":1,"position":"0 0 0","tag":"a","incoming":"1 1 1"},
+          {"position":"200 0.5 0","mode":2,"outgoing":"1 0 0","tag":"b"}]}}]}
+        """
+        let document = try ParityCameraFixture.document(json: json)
+        let descriptor = try #require(WPEParityScriptProperty.layer(.path).first { $0.name == "path" })
+        guard case let .string(text)? = WPEParityScriptEngine.fallback(descriptor, objectID: "5", document: document)
+        else { Issue.record("path reads no JSON text"); return }
+        let root = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        #expect(root["closed"] as? Bool == false)
+        #expect(root["extra"] as? Int == 7)
+        let points = try #require(root["points"] as? [[String: Any]])
+        #expect(points.count == 2)
+        #expect(points[0]["id"] as? Int == 1 && points[0]["tag"] as? String == "a")
+        #expect(points[0]["position"] as? String == "0 0 0" && points[0]["mode"] as? Int == 0)
+        #expect(points[0]["incoming"] == nil && points[0]["outgoing"] == nil)
+        #expect(points[1]["id"] as? Int == 2 && points[1]["tag"] == nil)
+        #expect(points[1]["position"] as? String == "200 0.5 0" && points[1]["mode"] as? Int == 2)
+        #expect(points[1]["incoming"] as? String == "0 0 0" && points[1]["outgoing"] as? String == "1 0 0")
     }
 
     @Test func scriptTablesExposeThePathMembers() {

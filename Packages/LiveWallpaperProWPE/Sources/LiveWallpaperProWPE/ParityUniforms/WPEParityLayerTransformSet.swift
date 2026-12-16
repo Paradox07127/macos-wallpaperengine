@@ -35,13 +35,16 @@ public struct WPEParityLayerTransformSet: Sendable {
     private let restBones: [String: [simd_float4x4]]
     public private(set) var paths: [String: WPEParityPath]
     private var pathTexts: [String: String] = [:]
+    public private(set) var pathDeforms: [String: WPEParityPathDeform]
 
     /// `puppetModels` (`WPEParityProgramScene.puppetModels`) resolves attachments: the parent's first MDAT entry with
     /// the name (1401fd510.c); a parent without a puppet resolves none (slot 14 returns −1).
     public init(camera: WPEParityCamera, layers: [WPEParityLayerTransform],
-                puppetModels: [String: WPEPuppetModel] = [:], paths: [String: WPEParityPath] = [:]) {
+                puppetModels: [String: WPEPuppetModel] = [:], paths: [String: WPEParityPath] = [:],
+                pathDeforms: [String: WPEParityPathDeform] = [:]) {
         self.camera = camera
         self.paths = paths
+        self.pathDeforms = pathDeforms
         let byID = Dictionary(layers.map { ($0.id, $0) }) { first, _ in first }
         self.layers = byID
         var attachments: [String: (bone: Int, matrix: simd_float4x4)] = [:]
@@ -161,6 +164,30 @@ public struct WPEParityLayerTransformSet: Sendable {
                 moved = true
             }
         }
+        for (id, current) in pathDeforms {
+            var deform = current
+            deform.path = paths[deform.source] ?? deform.path
+            if case let .integer(mode)? = state.scriptField("pathdeformmode", of: id) {
+                deform.mode = mode
+            }
+            if case let .integer(orientation)? = state.scriptField("pathdeformorientation", of: id) {
+                deform.orientation = orientation
+            }
+            func scalar(_ name: String) -> Float? {
+                guard case let .vector(value)? = state.scriptField("pathdeform\(name)", of: id) else { return nil }
+                return value.x
+            }
+            deform.progress = scalar("progress") ?? deform.progress
+            deform.alignStart = scalar("alignstart").map { $0 != 0 } ?? deform.alignStart
+            deform.alignEnd = scalar("alignend").map { $0 != 0 } ?? deform.alignEnd
+            deform.width = scalar("width") ?? deform.width
+            deform.length = scalar("length") ?? deform.length
+            deform.feather = scalar("feather") ?? deform.feather
+            if deform != current {
+                pathDeforms[id] = deform
+                changed = true
+            }
+        }
         if moved {
             refreshWorlds()
         }
@@ -189,7 +216,7 @@ public struct WPEParityLayerTransformSet: Sendable {
     public init(document: WPESceneDocument, renderTargetSize: SIMD2<Float>,
                 alignment: WPEParityCameraAlignment = .noCrop, cameraZoom: Float = 1,
                 textSizes: [String: SIMD2<Float>] = [:], imageSizes: [String: SIMD2<Float>] = [:],
-                puppetModels: [String: WPEPuppetModel] = [:]) {
+                puppetModels: [String: WPEPuppetModel] = [:], pathDeforms: [String: WPEParityPathDeform] = [:]) {
         let objects = Dictionary(document.resolvedObjectsJSON.compactMap { object in
             WPEParitySceneAnimations.id(object).map { ($0, object) }
         }) { _, last in last }
@@ -204,7 +231,8 @@ public struct WPEParityLayerTransformSet: Sendable {
         self.init(camera: WPEParityCamera(document: document, renderTargetSize: renderTargetSize,
                                           alignment: alignment, cameraZoom: cameraZoom),
                   layers: layers, puppetModels: puppetModels,
-                  paths: Dictionary(document.pathObjects.map { ($0.id, $0.path) }) { first, _ in first })
+                  paths: Dictionary(document.pathObjects.map { ($0.id, $0.path) }) { first, _ in first },
+                  pathDeforms: pathDeforms)
     }
 
     /// W: what children compose with.

@@ -34,7 +34,7 @@ final class ParityModelDataConsumerTests: XCTestCase {
           patch[0] = 8;
           let prefix = false;
           try { model.applyData({shapes:[{vertexBuffer:patch},{material:'materials/other.json'}]}); }
-          catch(e) { prefix = e.message === 'Material cannot be changed in IModelData.update'; }
+          catch(e) { prefix = e.message === 'Material cannot be changed in IModelData.applyData'; }
           if (!prefix) throw Error('ordered prefix');
           model.applyData({get vertexBuffer() {
             if (!thisScene.sortLayer(thisLayer,0)) throw Error('reentrant scene mutation');

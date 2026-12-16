@@ -160,6 +160,7 @@ struct ParityTextPathLayerTests {
         #expect(pathText(mode: 3).pathTextTarget(effectCount: 1) == "_rt_PathText_7")
         #expect(pathText(mode: 0).pathTextTarget(effectCount: 1) == "_rt_PathText_7")
         #expect(pathText(mode: 3).pathTextTarget(effectCount: 0) == nil)
+        #expect(pathText(mode: 0).pathTextTarget(effectCount: 0) == "_rt_PathText_7")
         var blended = pathText(mode: 3)
         blended.colorBlendMode = 2
         #expect(blended.pathTextTarget(effectCount: 0) == "_rt_PathText_7")

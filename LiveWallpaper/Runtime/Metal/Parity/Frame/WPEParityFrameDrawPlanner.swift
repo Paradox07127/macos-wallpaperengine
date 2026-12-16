@@ -103,7 +103,10 @@ struct WPEParityFrameDrawPlanner {
         layers = WPEParityLayerTransformSet(document: plan.document, renderTargetSize: renderTargetSize,
                                             alignment: plan.alignment, cameraZoom: 1,
                                             textSizes: plan.scene.textSizes, imageSizes: plan.scene.imageSizes,
-                                            puppetModels: plan.scene.puppetModels)
+                                            puppetModels: plan.scene.puppetModels,
+                                            pathDeforms: Dictionary(plan.scene.scene.objects.compactMap { object in
+                                                object.pathDeform.map { (object.id, $0) }
+                                            }) { first, _ in first })
         layers.camera = WPEParityCamera(document: plan.document, renderTargetSize: renderTargetSize,
                                         alignment: plan.alignment,
                                         orthoWithoutPaths: plan.scene.engineFlags.orthographicProjection
@@ -593,6 +596,15 @@ struct WPEParityFrameDrawPlanner {
         } else {
             nil
         }
+        let pathMesh: WPEParityFrameDrawPlan.PathMesh? = if case let .scene(draw) = description,
+                                                            draw.geometry == .pathMesh, modelMesh == nil,
+                                                            let deform = sceneObject?.pathDeform {
+            WPEParityFrameDrawPlan.PathMesh(objectID: draw.objectID, loaded: deform,
+                                            facesCamera: !plan.scene.engineFlags.orthographicProjection,
+                                            inputs: artifact.vertex.reflection.vertexInputs, device: device)
+        } else {
+            nil
+        }
         let geometry: WPEParityFrameDrawPlan.Geometry
         let placed: WPEParityUniformDraw
         do {
@@ -618,18 +630,8 @@ struct WPEParityFrameDrawPlanner {
             else { throw .pipeline("vertex or index buffer allocation failed") }
             geometry = .mesh(vertices: buffers.vertices, indices: buffers.indices, indexCount: buffers.indexCount,
                              indexType: buffers.indexType)
-        } else if case let .scene(draw) = description, draw.geometry == .pathMesh,
-                  let deform = sceneObject?.pathDeform {
-            let ribbon = plan.scene.engineFlags.orthographicProjection ? nil
-                : WPEParityPathDeform.Ribbon(model: layers.model(draw.objectID), eye: layers.camera.eyePosition)
-            guard let mesh = deform.mesh(ribbon: ribbon), !mesh.indices.isEmpty else {
-                throw .pipeline("\(shader): \(draw.pass) has an empty path mesh")
-            }
-            guard let buffers = Self.geometry(mesh.vertices.map {
-                Vertex(position: $0.position, texcoord: $0.texcoord, normal: $0.normal, tangent: $0.tangent,
-                       texcoord1: $0.pathDistance)
-            }, indices: mesh.indices, inputs: artifact.vertex.reflection.vertexInputs, device: device)
-            else { throw .pipeline("vertex or index buffer allocation failed") }
+        } else if let pathMesh {
+            let buffers = try pathMesh.geometry(layers: layers, eye: layers.camera.eyePosition)
             geometry = .mesh(vertices: buffers.vertices, indices: buffers.indices, indexCount: buffers.indexCount,
                              indexType: .uint32)
         } else if let lightVolume {
@@ -737,6 +739,7 @@ struct WPEParityFrameDrawPlanner {
             rasterizer: .wpe(flipFrontFace: lightVolume?.back == true, cullingDisabled: !binding.cullsBackFaces,
                              slopeDepthBias: castsShadow, multisample: false),
             geometry: geometry,
+            pathMesh: pathMesh,
             puppetID: puppetID,
             textures: textures,
             buffers: buffers,
@@ -749,7 +752,12 @@ struct WPEParityFrameDrawPlanner {
             placement: placement,
             cameraMoves: layers.camera.parallaxAmount != nil || layers.camera.shake != nil,
             layerColor: binding.layerColorObjectID.flatMap { id in
-                state.index(of: id).map { (object: $0, loaded: plan.state.index(of: id).map(plan.state.layerColor(at:))) }
+                state.index(of: id).map { object in
+                    let loaded = plan.state.index(of: id).map(plan.state.layerColor(at:)).map {
+                        binding.layerColorKeepsFullAlpha ? SIMD4($0.x, $0.y, $0.z, 1) : $0
+                    }
+                    return (object: object, loaded: loaded, keepsFullAlpha: binding.layerColorKeepsFullAlpha)
+                }
             },
             materialPass: binding.materialPass.flatMap(state.passIndex(of:)),
             materialConstants: binding.materialConstants,

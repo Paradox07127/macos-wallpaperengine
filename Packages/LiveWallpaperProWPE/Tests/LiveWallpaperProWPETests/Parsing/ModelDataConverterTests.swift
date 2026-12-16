@@ -13,7 +13,7 @@ final class ModelDataConverterTests: XCTestCase {
         const small = new Uint16Array([99, 0, 1, 2, 99]);
         const first = {vertexBuffer: new Float32Array(words.buffer, 4, 9),
             indexBuffer: new Uint32Array(wide.buffer, 4, 3),
-            vertexFormat: ['unknown', 'position', 'position\0ignored'], material: 'materials/a',
+            vertexFormat: ['unknown', 'position\0ignored'], material: 'materials/a',
             isVertexBufferDynamic: true, isIndexBufferDynamic: false};
         first;
         """#))
@@ -31,7 +31,7 @@ final class ModelDataConverterTests: XCTestCase {
         XCTAssertEqual(first.isIndexBufferDynamic, false)
         let partial = try XCTUnwrap(context.evaluateScript(#"""
         ({shapes: [undefined, null, {indexBuffer: null, isVertexBufferDynamic: 1, isIndexBufferDynamic: false},
-            {indexBuffer: new Uint16Array(small.buffer, 2, 3), vertexFormat: ['uv', 'normal', 'position', 'uv']}],
+            {indexBuffer: new Uint16Array(small.buffer, 2, 3), vertexFormat: ['position', 'normal', 'uv']}],
           boundingBoxMins: {x: -1, y: '2', z: -3}, boundingBoxMaxs: {x: 1, y: 2, z: 3}});
         """#))
         let updates = try convert(partial, required: false)
@@ -89,6 +89,56 @@ final class ModelDataConverterTests: XCTestCase {
                                                                resolveMaterial: { _ in Data() })) {
             XCTAssertEqual($0 as? WPEModelDataConverter.Failure, .singleBufferLimitExceeded)
         }
+    }
+
+    func testVertexFormatTakesUVVec4InAscendingOrderAndRejectsBothUVs() throws {
+        let context = try XCTUnwrap(JSContext())
+        func format(_ names: String) throws -> UInt32? {
+            let input = try XCTUnwrap(context.evaluateScript("({vertexFormat: [\(names)]})"))
+            return try convert(input, required: false).shapes.first?.vertexFormat
+        }
+        XCTAssertEqual(try format("'position', 'normal', 'tangentSigned', 'uvVec4', 'color'"), 0x8027)
+        XCTAssertEqual(try format("'position', 'unknown', 'uv'"), 0x9)
+        XCTAssertThrowsError(try format("'uv', 'position'")) {
+            XCTAssertEqual($0 as? WPEModelDataConverter.Failure, .vertexFormatOrder)
+        }
+        XCTAssertThrowsError(try format("'position', 'position'")) {
+            XCTAssertEqual($0 as? WPEModelDataConverter.Failure, .vertexFormatOrder)
+        }
+        XCTAssertThrowsError(try format("'position', 'uv', 'uvVec4'")) {
+            XCTAssertEqual($0 as? WPEModelDataConverter.Failure, .bothUVFormats)
+        }
+        XCTAssertEqual(WPEModelDataConverter.Failure.vertexFormatOrder.nativeMessage, "Vertex format in incorrect order.")
+        XCTAssertEqual(WPEModelDataConverter.Failure.bothUVFormats.nativeMessage, "Choose either UV or UV_VEC4.")
+    }
+
+    func testCreationReadsRetainTriangleDataAndAnUpdateMayPassTheShapeArray() throws {
+        let context = try XCTUnwrap(JSContext())
+        let shape = "{vertexBuffer: new Float32Array(3), vertexFormat: ['position'], material: 'm'}"
+        let created = try XCTUnwrap(context.evaluateScript("({shapes: [\(shape)], retainTriangleData: true})"))
+        XCTAssertTrue(try convert(created, required: true).retainTriangleData)
+        let plain = try XCTUnwrap(context.evaluateScript("(\(shape))"))
+        XCTAssertFalse(try convert(plain, required: true).retainTriangleData)
+        let updated = try XCTUnwrap(context.evaluateScript("({retainTriangleData: true, vertexFormat: ['position']})"))
+        XCTAssertFalse(try convert(updated, required: false).retainTriangleData)
+        let array = try XCTUnwrap(context.evaluateScript("[{vertexFormat: ['normal']}, null]"))
+        let shapes = try convert(array, required: false).shapes
+        XCTAssertEqual(shapes.count, 2)
+        XCTAssertEqual(shapes.first?.vertexFormat, 2)
+        XCTAssertEqual(shapes.last?.remove, true)
+    }
+
+    func testNativeModelDataMessagesNameTheCurrentMethods() {
+        XCTAssertEqual(WPEParityModelDataFailure.native(2).message,
+                       "Could not match vertexFormat to the material shader's inputs. Check that all required vertex components are present.")
+        XCTAssertEqual(WPEParityModelDataFailure.native(10).message, "Cannot add shapes in IModelData.applyData")
+        XCTAssertEqual(WPEParityModelDataFailure.native(11).message, "Cannot delete shape or buffers in IModelData.applyData")
+        XCTAssertEqual(WPEParityModelDataFailure.native(12).message, "Material cannot be changed in IModelData.applyData")
+        XCTAssertEqual(WPEParityModelDataFailure.native(13).message, "Vertex format cannot be changed in IModelData.applyData")
+        XCTAssertEqual(WPEParityModelDataFailure.native(14).message,
+                       "vertexFormat is required when IModelData.replaceData creates or rebuilds a buffer.")
+        XCTAssertEqual(WPEParityModelDataFailure.native(15).message, "Too many shapes for the model material buffer.")
+        XCTAssertEqual(WPEParityModelDataFailure.native(16).message, "")
     }
 
     private func convert(_ value: JSValue, required: Bool) throws -> WPEParityModelDataPatch {

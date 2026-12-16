@@ -263,7 +263,8 @@ public struct WPEParityProgramScene: Sendable {
                 let uvScale: SIMD2<Float> = header.map { $0.flags & 4 != 0 || $0.textureWidth == 0 || $0.textureHeight == 0 ? .one
                     : SIMD2(Float($0.imageWidth) / Float($0.textureWidth), Float($0.imageHeight) / Float($0.textureHeight))
                 } ?? .one
-                pathDeform = WPEParityPathDeform(path: path, mode: mode("mode"), orientation: mode("orientation"),
+                pathDeform = WPEParityPathDeform(path: path, source: source, mode: mode("mode"),
+                                                 orientation: mode("orientation"),
                                                  progress: value("progress") ?? 1,
                                                  alignStart: value("alignstart").map { $0 != 0 } ?? true,
                                                  alignEnd: value("alignend").map { $0 != 0 } ?? true,

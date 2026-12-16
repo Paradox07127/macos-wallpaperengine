@@ -168,9 +168,8 @@ public struct WPEParityTextObject: Hashable, Sendable {
             && fields["particle"]?.namesParticleSystem != true
     }
 
-    /// bit4 (1401e6f50.c:24-29): composited through effectpassthrough.
     var composesThroughPassthrough: Bool {
-        colorBlendMode != 0 && colorBlendMode != 31
+        colorBlendMode != 0 && colorBlendMode != 31 || pathDeform && path != nil && pathTextMode == 0
     }
 
     public var usesGlyphEffects: Bool {

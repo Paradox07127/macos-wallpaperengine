@@ -39,10 +39,51 @@ struct WPEParityFrameDrawPlan {
         let argumentBytes: Int
     }
 
+    final class PathMesh {
+        let objectID: String
+        let loaded: WPEParityPathDeform
+        let facesCamera: Bool
+        let inputs: [WPEStageReflection.StageAttribute]
+        let device: MTLDevice
+        private var built: (deform: WPEParityPathDeform, ribbon: WPEParityPathDeform.Ribbon?,
+                            vertices: MTLBuffer, indices: MTLBuffer, indexCount: Int)?
+
+        init(objectID: String, loaded: WPEParityPathDeform, facesCamera: Bool,
+             inputs: [WPEStageReflection.StageAttribute], device: MTLDevice) {
+            self.objectID = objectID
+            self.loaded = loaded
+            self.facesCamera = facesCamera
+            self.inputs = inputs
+            self.device = device
+        }
+
+        func geometry(layers: WPEParityLayerTransformSet, eye: SIMD3<Float>) throws(WPEParityFrameSkip)
+            -> (deform: WPEParityPathDeform, vertices: MTLBuffer, indices: MTLBuffer, indexCount: Int) {
+            let deform = layers.pathDeforms[objectID] ?? loaded
+            let ribbon = facesCamera && deform.orientation == 1
+                ? WPEParityPathDeform.Ribbon(model: layers.model(objectID), eye: eye) : nil
+            if let built, built.deform == deform, built.ribbon == ribbon {
+                return (deform, built.vertices, built.indices, built.indexCount)
+            }
+            typealias Vertex = WPEParityFrameDrawPlanner.Vertex
+            let mesh = deform.mesh(ribbon: ribbon).flatMap { $0.indices.isEmpty ? nil : $0 }
+            let vertices = mesh?.vertices.map {
+                Vertex(position: $0.position, texcoord: $0.texcoord, normal: $0.normal, tangent: $0.tangent,
+                       texcoord1: $0.pathDistance)
+            } ?? [Vertex(position: .zero, texcoord: .zero)]
+            let indices: [UInt32] = mesh?.indices ?? [0, 0, 0]
+            guard let buffers = WPEParityFrameDrawPlanner.geometry(vertices, indices: indices, inputs: inputs, device: device)
+            else { throw .pipeline("vertex or index buffer allocation failed") }
+            built = (deform, ribbon, buffers.vertices, buffers.indices, buffers.indexCount)
+            return (deform, buffers.vertices, buffers.indices, buffers.indexCount)
+        }
+    }
+
     let pipeline: WPEParityPipeline
     let depthStencil: WPEParityDepthStencilState
     let rasterizer: WPEParityRasterizerState
     var geometry: Geometry
+    var pathMesh: PathMesh?
     /// The skinned puppet layer whose animator supplies the vertex stage's `g_Bones`.
     let puppetID: String?
     /// One table per frame variant: on odd frames each FBO swap pair binds its other side.
@@ -65,7 +106,7 @@ struct WPEParityFrameDrawPlan {
     var cameraMoves = false
     /// The state object whose live g_Color4/g_Color/g_Alpha the draw takes. `loaded` is the colour `constants`
     /// holds; nil for a script-created layer, whose constants hold its template's colour.
-    var layerColor: (object: Int, loaded: SIMD4<Float>?)?
+    var layerColor: (object: Int, loaded: SIMD4<Float>?, keepsFullAlpha: Bool)?
     /// The state material pass whose constants `materialConstants` re-pack into `constants`.
     var materialPass: Int?
     var materialConstants: [WPEHLSLStage: [WPEParityProgramBinding.MaterialConstant]] = [:]
@@ -170,9 +211,18 @@ struct WPEParityFrameDrawPlan {
         let indexCount: Int
         let indexType: MTLIndexType
         let vertexCount: Int
+        let path: (deform: WPEParityPathDeform, vertices: MTLBuffer, indices: MTLBuffer, indexCount: Int)? =
+            if let pathMesh, let placement {
+                try pathMesh.geometry(layers: layers ?? placement.layers,
+                                      eye: (camera ?? placement.layers.camera).eyePosition)
+            } else {
+                nil
+            }
         switch selectedGeometry {
         case let .mesh(buffer, indexBuffer, count, type):
-            (vertices, indices, indexCount, indexType, vertexCount) = (buffer, indexBuffer, count, type, 4)
+            (vertices, indices, indexCount, indexType, vertexCount) = path.map {
+                ($0.vertices, $0.indices, $0.indexCount, MTLIndexType.uint32, 4)
+            } ?? (buffer, indexBuffer, count, type, 4)
         case let .modelData(shape):
             (vertices, indices, indexCount, indexType, vertexCount) = (
                 shape.vertexBuffer, shape.indexBuffer, shape.indexCount, shape.indexType, shape.vertexCount
@@ -194,6 +244,9 @@ struct WPEParityFrameDrawPlan {
                     state.constants[stage]?["g_RenderVar\(index)"] = .vector([value.x, value.y, value.z, value.w])
                 }
             }
+        }
+        if let reveal = path?.deform.reveal, state.constants[.fragment]?["g_PathDeformationReveal"] != nil {
+            state.constants[.fragment]?["g_PathDeformationReveal"] = .vector([reveal.x, reveal.y])
         }
         if let renderVar0 {
             let value = WPECBufferValue.vector([renderVar0.x, renderVar0.y, renderVar0.z, renderVar0.w])

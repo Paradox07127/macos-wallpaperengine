@@ -478,7 +478,8 @@ struct WPEParityFramePlan {
             (transforms[index].parentID, transforms[index].attachment) = (state.parentID(of: id), state.attachment(of: id))
         }
         return WPEParityLayerTransformSet(camera: existing.camera, layers: transforms,
-                                          puppetModels: scene.puppetModels, paths: existing.paths)
+                                          puppetModels: scene.puppetModels, paths: existing.paths,
+                                          pathDeforms: existing.pathDeforms)
     }
 
     /// Resolve a function's own declaration through the same physical sizing and identity rules as draws.

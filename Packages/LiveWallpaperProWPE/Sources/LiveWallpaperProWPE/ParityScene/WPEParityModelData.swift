@@ -44,9 +44,11 @@ public struct WPEParityModelDataShapePatch: Equatable, Sendable {
 public struct WPEParityModelDataPatch: Equatable, Sendable {
     public let shapes: [WPEParityModelDataShapePatch]
     public let bounds: WPEPuppetMeshBounds?
+    public let retainTriangleData: Bool
 
-    public init(shapes: [WPEParityModelDataShapePatch], bounds: WPEPuppetMeshBounds?) {
+    public init(shapes: [WPEParityModelDataShapePatch], bounds: WPEPuppetMeshBounds?, retainTriangleData: Bool = false) {
         self.shapes = shapes
         self.bounds = bounds
+        self.retainTriangleData = retainTriangleData
     }
 }
