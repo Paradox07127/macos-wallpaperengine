@@ -46,9 +46,15 @@ enum WPEHLSLStageRewriter {
             extra += value.decl.name
             extra += ":\(value.semantic)".utf8
         }
-        let (signature, epilogue, body) = mainSignature(
+        var (signature, epilogue, body) = mainSignature(
             stage, collected.text, extra: extra, varyings: varyings, uniforms: collected.uniforms
         )
+        if stage == .fragment, let mode = combos[Latin1.bytes("CAMERADEPTH")],
+           collected.text.contains(bytes: Latin1.bytes("gl_FragColor")) {
+            let normals = combos[Latin1.bytes("CAMERADEPTHNORMALS")].flatMap(Latin1.pythonInt).map { $0 != 0 } ?? false
+            epilogue += cameraDepthOutput(mode: Latin1.pythonInt(mode) ?? 0, normals: normals,
+                                          worldNormal: varyings.contains { $0.name == Latin1.bytes("v_WorldNormal") })
+        }
         let wrapped = wrapMain(
             stage, body, signature: signature, epilogue: epilogue,
             attributes: collected.attributes, varyings: varyings, uniforms: collected.uniforms
@@ -248,6 +254,22 @@ enum WPEHLSLStageRewriter {
             }
         }
         return out
+    }
+
+    private static func cameraDepthOutput(mode: Int, normals: Bool, worldNormal: Bool) -> [UInt8] {
+        var out = "OUT.gl_FragColor.rgb = CAST3(\(normals ? "0.0" : "1.0"));\n"
+        if mode != 2 {
+            out += "OUT.gl_FragColor.a = 1.0;\n"
+        }
+        if normals, worldNormal {
+            out += "{\nvec3 cameraDepthNormal = IN.v_WorldNormal.xyz"
+                + ";\nfloat cameraDepthNormalLength = dot(abs(cameraDepthNormal), CAST3(1.0));\n"
+                + "if (cameraDepthNormalLength > 0.00000001)\n{\ncameraDepthNormal /= cameraDepthNormalLength;\n"
+                + "vec2 cameraDepthOct = cameraDepthNormal.xy;\nif (cameraDepthNormal.z < 0.0)\n"
+                + "\tcameraDepthOct = (1.0 - abs(cameraDepthOct.yx)) * (step(CAST2(0.0), cameraDepthOct) * 2.0 - 1.0);\n\n"
+                + "OUT.gl_FragColor.rg = cameraDepthOct * (127.0 / 255.0) + (128.0 / 255.0);\n}\n}\n"
+        }
+        return Latin1.bytes(out)
     }
 
     private static func mainSignature(

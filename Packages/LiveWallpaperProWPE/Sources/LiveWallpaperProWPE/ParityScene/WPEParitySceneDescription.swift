@@ -50,7 +50,11 @@ public enum WPEParitySceneBlend: String, Hashable, Sendable {
 
 public extension WPEParitySceneDraw {
     var blendState: WPEParityBlendState {
-        var modifiers: WPEParityBlendModifiers = writeMask == .rgba ? .writeAlpha : []
+        var modifiers: WPEParityBlendModifiers = switch writeMask {
+        case .rgba: .writeAlpha
+        case .rgb: []
+        case .none: .writeNothing
+        }
         if alphaMax {
             modifiers.insert(.alphaMax)
         }
@@ -64,6 +68,7 @@ public extension WPEParitySceneDraw {
 public enum WPEParitySceneWriteMask: Hashable, Sendable {
     case rgba
     case rgb
+    case none
 }
 
 /// What binding a material pass sets besides blending (140155fc0.c:713-738); an absent key keeps WPE's baseline.
@@ -519,13 +524,14 @@ public struct WPEParitySceneDescription: Hashable, Sendable {
     /// 0 keeps every target full size; 1 halves eligible divided effect FBOs, 2 adds the HDR bloom's first level,
     /// 3 adds full-resolution effect FBOs and pooled composites at 0.75. Resource ids keep the unscaled extent.
     public var offscreenScaleTier: Int
+    public var ssaoQuality: Int32
 
     public init(width: Int, height: Int, backbufferFormat: String = WPEParitySceneResource.colorFormat,
                 clearColor: SIMD3<Double> = .zero, clearEnabled: Bool = true,
                 msaaSamples: Int = 1, transparentSorting: Bool = false, transparentOrder: [String] = [],
                 forcesLayerComposite: Bool = false, shadowAtlas: Bool = false,
                 objects: [WPEParitySceneObject], diagnostics: [WPEParitySceneDiagnostic] = [],
-                offscreenScaleTier: Int = 0) {
+                offscreenScaleTier: Int = 0, ssaoQuality: Int32 = 0) {
         self.width = width
         self.height = height
         self.backbufferFormat = backbufferFormat
@@ -539,6 +545,7 @@ public struct WPEParitySceneDescription: Hashable, Sendable {
         self.objects = objects
         self.diagnostics = diagnostics
         self.offscreenScaleTier = offscreenScaleTier
+        self.ssaoQuality = ssaoQuality
     }
 }
 
@@ -736,19 +743,22 @@ public struct WPEParitySceneParticleDraw: Hashable, Sendable {
     public var materialState: WPEParitySceneMaterialState
     /// REFRACT: the pass samples `_rt_FullFrameBuffer`.
     public var readsFullFrameBuffer: Bool
+    public var readsSceneDepth: Bool
     /// Particle JSON `flags` bit0 and bit2.
     public var worldSpace: Bool
     public var perspective: Bool
 
     public init(key: WPEParityParticleDrawKey, shader: String, source: WPEParitySceneMaterialSource,
                 blend: WPEParitySceneBlend, materialState: WPEParitySceneMaterialState,
-                readsFullFrameBuffer: Bool = false, worldSpace: Bool = false, perspective: Bool = false) {
+                readsFullFrameBuffer: Bool = false, readsSceneDepth: Bool = false, worldSpace: Bool = false,
+                perspective: Bool = false) {
         self.key = key
         self.shader = shader
         self.source = source
         self.blend = blend
         self.materialState = materialState
         self.readsFullFrameBuffer = readsFullFrameBuffer
+        self.readsSceneDepth = readsSceneDepth
         self.worldSpace = worldSpace
         self.perspective = perspective
     }

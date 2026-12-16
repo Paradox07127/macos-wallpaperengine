@@ -39,6 +39,7 @@ extension WPEParityProgramScene {
                     source: WPEParitySceneMaterialSource(materialPath: path, combos: combos, shader: shader),
                     blend: WPEParitySceneBlend(material.blending), materialState: state,
                     readsFullFrameBuffer: (material.combos["REFRACT"] ?? 0) != 0,
+                    readsSceneDepth: (material.combos["SOFTBLENDING"] ?? 0) != 0,
                     worldSpace: config.flags & 1 != 0, perspective: config.flags & 4 != 0
                 ))
             }

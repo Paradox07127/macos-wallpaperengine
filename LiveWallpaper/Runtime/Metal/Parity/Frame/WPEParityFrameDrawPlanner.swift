@@ -452,7 +452,7 @@ struct WPEParityFrameDrawPlanner {
         for name in names.sorted() {
             let slot = Int32(name.dropFirst("g_Texture".count))
             guard name.hasPrefix("g_Texture"), slot != nil
-                || ["g_TextureShadowAtlas", "g_TextureShadowAtlasRaw", "g_TextureLightCookie"].contains(name) else {
+                || ["g_TextureShadowAtlas", "g_TextureShadowAtlasRaw", "g_TextureLightCookie", "g_TextureSSAO"].contains(name) else {
                 throw .texture("\(shader) declares \(name)")
             }
             for (variant, binding) in bindings.enumerated() {
@@ -460,8 +460,11 @@ struct WPEParityFrameDrawPlanner {
                     throw .pipeline("operation \(index) is not a draw in frame variant \(variant)")
                 }
                 guard let slot else {
+                    let ssao = WPEParitySceneResource.ssao
                     textures[variant][name] = if name == "g_TextureLightCookie" {
                         try .image(transparentTexture())
+                    } else if name == "g_TextureSSAO" {
+                        operation.reads.contains { $0.resource == ssao } ? .resource(ssao) : try .image(transparentTexture())
                     } else if operation.reads.contains(where: { $0.resource == atlas }) {
                         .resource(atlas)
                     } else {
@@ -711,9 +714,13 @@ struct WPEParityFrameDrawPlanner {
             false
         }
 
+        var depthStencil = WPEParityDepthStencilState.wpe(depthTest: binding.depthTest, depthWrite: binding.depthWrite)
+        if case let .scene(draw) = description, draw.matchesPrepassDepth {
+            depthStencil.depthFunc = .equal
+        }
         return WPEParityFrameDrawPlan(
             pipeline: pipeline,
-            depthStencil: .wpe(depthTest: binding.depthTest, depthWrite: binding.depthWrite),
+            depthStencil: depthStencil,
             rasterizer: .wpe(flipFrontFace: false, cullingDisabled: !binding.cullsBackFaces, slopeDepthBias: castsShadow,
                              multisample: false),
             geometry: geometry,

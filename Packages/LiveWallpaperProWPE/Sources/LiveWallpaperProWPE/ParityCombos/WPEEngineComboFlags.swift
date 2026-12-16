@@ -8,13 +8,14 @@ public struct WPEEngineComboFlags: Sendable, Equatable {
     public var directionalShadowLights: Int32 = 0
     /// An absent general.shadows reads as "medium" (14010efb0.c:120-153).
     public var shadowQuality: Int32 = 2
-    public var ssao: Int32 = 0
+    public var volumetricsQuality: Int32 = 2
+    public var ssaoQuality: Int32 = 0
     public var pcss = false
     /// TEXI format values, including textures loaded from sampler defaults.
     public var textureFormats: [Int32: Int32] = [:]
 
     var sceneSSAO: Bool {
-        ssao > 1 && !orthographicProjection
+        ssaoQuality > 1 && !orthographicProjection
     }
 
     public init() {}

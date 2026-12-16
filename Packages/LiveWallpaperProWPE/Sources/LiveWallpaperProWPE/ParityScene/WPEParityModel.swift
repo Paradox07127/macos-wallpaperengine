@@ -36,9 +36,14 @@ public struct WPEParitySceneModel: Hashable, Sendable {
         WPEPassIdentity("\(objectID)/shadow/mesh\(mesh)")
     }
 
+    public static func depthPass(objectID: String, mesh: Int) -> WPEPassIdentity {
+        WPEPassIdentity("\(objectID)/depth/mesh\(mesh)")
+    }
+
     /// The sub-mesh index `pass` (a scene or shadow pass) draws, or nil when it is no model pass of `objectID`.
     public static func meshIndex(_ pass: WPEPassIdentity, objectID: String) -> Int? {
-        for prefix in ["\(objectID)/mesh", "\(objectID)/shadow/mesh"] where pass.rawValue.hasPrefix(prefix) {
+        for prefix in ["\(objectID)/mesh", "\(objectID)/shadow/mesh", "\(objectID)/depth/mesh"]
+            where pass.rawValue.hasPrefix(prefix) {
             return Int(pass.rawValue.dropFirst(prefix.count))
         }
         return nil

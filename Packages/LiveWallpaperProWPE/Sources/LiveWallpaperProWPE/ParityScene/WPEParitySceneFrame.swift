@@ -70,6 +70,7 @@ public struct WPEParitySceneDraw: Hashable, Sendable {
     public let fullscreenLayer: Bool
     /// RD flag 0x100 (SrcBlend DEST_COLOR), set around the clip mask merge (14020d6a0.c:150-169).
     public let multipliesDestination: Bool
+    public let matchesPrepassDepth: Bool
 
     public init(pass: WPEPassIdentity, objectID: String, effectID: String? = nil, passIndex: Int? = nil,
                 shader: String, source: WPEParitySceneMaterialSource? = nil, reads: [WPEResourceID],
@@ -79,7 +80,7 @@ public struct WPEParitySceneDraw: Hashable, Sendable {
                 cullsBackFaces: Bool = false, layerMatrices: Bool = false, fullscreenLayer: Bool = false,
                 multipliesDestination: Bool = false,
                 colorRole: ColorRole = .none, clipMaskInverted: Bool = false,
-                logicalCompositeSize: SIMD2<Int>? = nil) {
+                logicalCompositeSize: SIMD2<Int>? = nil, matchesPrepassDepth: Bool = false) {
         self.pass = pass
         self.objectID = objectID
         self.effectID = effectID
@@ -103,6 +104,7 @@ public struct WPEParitySceneDraw: Hashable, Sendable {
         self.layerMatrices = layerMatrices
         self.fullscreenLayer = fullscreenLayer
         self.multipliesDestination = multipliesDestination
+        self.matchesPrepassDepth = matchesPrepassDepth
     }
 }
 
@@ -181,6 +183,25 @@ public enum WPEParitySceneResource {
     public static let fullAlphaMaskIntermediate: WPEResourceID = "_rt_FullAlphaMaskIntermediate"
     /// Depth-only R32 shadow atlas (140190c80.c:1533-1541).
     public static let shadowAtlas: WPEResourceID = "_rt_shadowAtlas"
+    public static let fullDepthBuffer: WPEResourceID = "_rt_FullDepthBuffer"
+    public static let ssaoRaw: WPEResourceID = "_rt_SSAORaw"
+    public static let ssao: WPEResourceID = "_rt_SSAO"
+    public static let ssaoNormals: WPEResourceID = "_rt_SSAONormals"
+    public static let ssaoFormat = "rg16float"
+    public static let ssaoNormalsFormat = "rg8unorm"
+
+    public static func ssaoGrid(viewport: SIMD2<Int>, quality: Int32) -> (size: SIMD2<Int>, stride: SIMD2<Float>) {
+        var size = SIMD2(max(2, viewport.x / 2), max(2, viewport.y / 2))
+        var stride = SIMD2<Float>(2, 2)
+        let limit = viewport.x < viewport.y ? SIMD2(720, 1280) : SIMD2(1280, 720)
+        if quality < 4, size.x > limit.x || size.y > limit.y {
+            let full = SIMD2<Float>(viewport)
+            let scale = min(Float(limit.x) / full.x, Float(limit.y) / full.y)
+            size = SIMD2(max(2, Int((scale * full.x).rounded())), max(2, Int((scale * full.y).rounded())))
+            stride = full / SIMD2<Float>(size)
+        }
+        return (size, SIMD2(min(stride.x, Float(viewport.x - 1)), min(stride.y, Float(viewport.y - 1))))
+    }
 
     /// 1401ea500.c:137-446: `sc.<w>.<h>.<n|b><c|r><index>`, then the number of `ancestors` (the composites the
     /// enclosing layers draw their children into) whose name starts with that, when above 0.

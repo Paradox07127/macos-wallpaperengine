@@ -1092,7 +1092,7 @@ final class WPEParityFrameRenderer {
         return try encodeSelectedFrame(uniforms: uniforms, renderCamera: renderCamera, fadeAlpha: fadeAlpha, completion: completion)
     }
 
-    func encodeSelectedFrame(uniforms: WPEParityUniformFrame, renderCamera: WPEParityCamera, fadeAlpha: Float,
+    func encodeSelectedFrame(uniforms frameUniforms: WPEParityUniformFrame, renderCamera: WPEParityCamera, fadeAlpha: Float,
                              completion: (@Sendable (MTLCommandBuffer) -> Void)?) throws -> WPEParityGraphExecutor.Submission {
         #if DEBUG
         let pipelinesBefore = pipelineCreations, graphsBefore = graphCompilations
@@ -1121,6 +1121,16 @@ final class WPEParityFrameRenderer {
         #endif
         lastFrameOperations.removeAll(keepingCapacity: true)
         let executor = graphs.executors[variant]
+        var uniforms = frameUniforms
+        let frameResources = graphs.layout.frames[variant].resources
+        let ssaoGrid = frameResources.first { $0.id == WPEParitySceneResource.backbuffer }.flatMap { backbuffer in
+            frameResources.contains { $0.id == WPEParitySceneResource.ssao }
+                ? WPEParitySceneResource.ssaoGrid(viewport: SIMD2(backbuffer.width, backbuffer.height),
+                                                  quality: plan.scene.scene.ssaoQuality) : nil
+        }
+        uniforms.depth = WPEParityUniformDepth(projection: renderCamera.projection, ssaoSize: ssaoGrid?.size,
+                                               ssaoStride: ssaoGrid?.stride ?? .zero)
+        let ssaoRenderVars = uniforms.depth?.ssaoRenderVars ?? [:]
         executor.restoreResourceBindings(resourceBindings)
         // Encoding can throw after submitting a prefix. Carry every reached swap into the next frame too.
         defer { resourceBindings = executor.resourceBindings }
@@ -1262,11 +1272,16 @@ final class WPEParityFrameRenderer {
                                                 plan.applyRenderVarWrites(to: &instance.renderVars)
                                                 let frameDraw = graphs.layout.frames[variant].draws[operation]
                                                 let color = drawColor(frameDraw, plan: plan)
+                                                var constants = fade ? fadeConstants : postConstants[operation] ?? materialConstants(operation, plan)
+                                                if case let .scene(description)? = frameDraw, description.target == WPEParitySceneResource.ssaoRaw
+                                                    || description.target == WPEParitySceneResource.ssao {
+                                                    constants = constants.mapValues { $0.merging(ssaoRenderVars) { $1 } }
+                                                }
                                                 let provided = try plan.makeDraw(frame: uniforms, camera: renderCamera, variant: variant, textures: textures,
                                                                                  textureSlots: &instance.textureSlots, puppets: instance.puppets,
                                                                                  textureAnimations: instance.textureAnimations,
                                                                                  spriteClocks: instance.spriteClocks, layers: live,
-                                                                                 constants: fade ? fadeConstants : postConstants[operation] ?? materialConstants(operation, plan),
+                                                                                 constants: constants,
                                                                                  layerColor: color == plan.layerColor?.loaded ? nil : color,
                                                                                  renderVar0: plan.clipMaskInverted == nil ? nil : instance.renderVars.rv0,
                                                                                  textRenderVarState: plan.textRenderVars == nil ? nil : instance.renderVars,

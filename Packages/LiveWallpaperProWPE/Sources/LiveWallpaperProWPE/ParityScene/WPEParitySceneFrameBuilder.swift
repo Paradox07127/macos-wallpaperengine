@@ -76,6 +76,9 @@ private struct WPEParitySceneEmitter {
     var scriptClearResources: Set<WPEResourceID> = []
     /// The factor the offscreen scale tier applies to each registered resource it may shrink.
     var offscreenScales: [WPEResourceID: Double] = [:]
+    private var sceneDepthResolved = false
+    private var prepassed: Set<WPEPassIdentity> = []
+    private var ssaoRan = false
     /// The object being rendered; children nest inside their parent's.
     private var owner: String?
     /// Each `_rt_imageLayerComposite_<id>_a` the scene has and the layer it belongs to, so a draw of another layer
@@ -181,14 +184,108 @@ private struct WPEParitySceneEmitter {
                                    WPEClearColor(red: color.x, green: color.y, blue: color.z, alpha: 1)))
             emit(pass, .clearDepth(WPETextureView(sceneDepth), depth: 0))
         }
+        renderSSAO(occluders: ssaoOccluders())
         let top = WPEParitySceneDestination(color: sceneColor, depth: sceneDepth, alphaMax: false,
                                             compositeOwnerID: nil, cameraOwnerID: nil)
+        let softBlends = roots.contains { $0.visible && readsSceneDepth($0) }
         for object in roots {
+            if softBlends, scene.transparentSorting ? object.transparentMember : object.visible && readsSceneDepth(object) {
+                resolveSceneDepth()
+            }
             render(object, into: top, ancestors: [])
+        }
+        if softBlends {
+            resolveSceneDepth()
         }
         if sceneColor != Resource.backbuffer {
             emit("scene.resolve", .resolve(source: sceneColor, destination: Resource.backbuffer))
         }
+    }
+
+    private func readsSceneDepth(_ object: WPEParitySceneObject) -> Bool {
+        func reads(_ material: WPEParitySceneMaterialSource?) -> Bool {
+            material.flatMap { object.materialFrameReads[$0.materialPath] }?.contains(Resource.fullDepthBuffer) == true
+        }
+        return switch object.kind {
+        case let .particle(particle): particle.draws.contains(where: \.readsSceneDepth)
+        case let .model(model): model.meshes.contains { reads($0.material) }
+        default: reads(object.material)
+        }
+    }
+
+    private func ssaoOccluders() -> [(object: WPEParitySceneObject, mesh: Int, model: WPEParitySceneModelMesh)] {
+        guard scene.ssaoQuality > 1 else { return [] }
+        let excluded: Set<WPEResourceID> = [Resource.fullFrameBuffer, Resource.fullDepthBuffer, "_rt_MipMappedFrameBuffer"]
+        return roots.filter(\.visible).flatMap { object in
+            guard case let .model(model) = object.kind else { return [] as [(WPEParitySceneObject, Int, WPEParitySceneModelMesh)] }
+            return model.meshes.enumerated().compactMap { index, mesh in
+                guard let material = mesh.material, mesh.blend.permitsDepthWrite, mesh.materialState.depthWrite,
+                      excluded.isDisjoint(with: object.materialFrameReads[material.materialPath] ?? []) else { return nil }
+                return (object, index, mesh)
+            }
+        }
+    }
+
+    private mutating func renderSSAO(occluders: [(object: WPEParitySceneObject, mesh: Int, model: WPEParitySceneModelMesh)]) {
+        guard !occluders.isEmpty else { return }
+        let quality = scene.ssaoQuality
+        let normals = quality > 3
+        if normals {
+            register(Resource.ssaoNormals, scene.width, scene.height, format: Resource.ssaoNormalsFormat,
+                     samples: scene.msaaSamples)
+            bind("ssao.normals", Resource.ssaoNormals, depth: sceneDepth)
+            emit("ssao.normals", .clearColor(WPETextureView(Resource.ssaoNormals),
+                                             WPEClearColor(red: 0, green: 0, blue: 0, alpha: 0)))
+        }
+        for (object, index, mesh) in occluders {
+            owner = object.id
+            defer { owner = nil }
+            let identity = WPEParitySceneModel.depthPass(objectID: object.id, mesh: index)
+            let target = normals ? Resource.ssaoNormals : sceneColor
+            var combos = ["CAMERADEPTH": mesh.blend == .alphaToCoverage ? 2 : 1]
+            if normals {
+                combos["CAMERADEPTHNORMALS"] = 1
+            }
+            bind(identity, target, depth: sceneDepth)
+            draw(WPEParitySceneDraw(pass: identity, objectID: object.id, shader: mesh.shader,
+                                    source: .init(materialPath: "materials/util/shadowcaster.json", combos: combos,
+                                                  shader: mesh.shader),
+                                    reads: [], target: target, blend: mesh.blend, writeMask: normals ? .rgba : .none,
+                                    geometry: .modelMesh, depthTest: true, depthWrite: true,
+                                    cullsBackFaces: mesh.materialState.cullsBackFaces))
+            prepassed.insert(WPEParitySceneModel.pass(objectID: object.id, mesh: index))
+        }
+        resolveSceneDepth()
+        let grid = Resource.ssaoGrid(viewport: physicalBackbufferSize, quality: quality)
+        for id in [Resource.ssaoRaw, Resource.ssao] {
+            register(id, grid.size.x, grid.size.y, format: Resource.ssaoFormat, physical: true)
+        }
+        let material = "materials/util/ssao.json"
+        let rawReads = [Resource.fullDepthBuffer] + (normals ? [Resource.ssaoNormals] : [])
+        bind("ssao.raw", Resource.ssaoRaw, depth: nil)
+        draw(WPEParitySceneDraw(pass: "ssao.raw", objectID: "", shader: "ssao",
+                                source: .init(materialPath: material, combos: ["SSAOQUALITY": Int(quality)],
+                                              textures: Dictionary(uniqueKeysWithValues: rawReads.enumerated().map {
+                                                  ($0.offset, $0.element.rawValue)
+                                              })),
+                                reads: rawReads, target: Resource.ssaoRaw, blend: .normal, writeMask: .rgba,
+                                geometry: .fullscreenQuad))
+        bind("ssao.blur", Resource.ssao, depth: nil)
+        draw(WPEParitySceneDraw(pass: "ssao.blur", objectID: "", shader: "ssao",
+                                source: .init(materialPath: material, combos: ["SSAOBLUR": 1],
+                                              textures: [0: Resource.ssaoRaw.rawValue]),
+                                reads: [Resource.ssaoRaw], target: Resource.ssao, blend: .normal, writeMask: .rgba,
+                                geometry: .fullscreenQuad))
+        ssaoRan = true
+    }
+
+    private mutating func resolveSceneDepth() {
+        guard !sceneDepthResolved else { return }
+        sceneDepthResolved = true
+        register(Resource.fullDepthBuffer, scene.width, scene.height, format: Resource.depthFormat)
+        emit("scene.depth", sceneDepth == Resource.backbufferDepth
+            ? .copy(source: sceneDepth, destination: Resource.fullDepthBuffer)
+            : .resolve(source: sceneDepth, destination: Resource.fullDepthBuffer))
     }
 
     /// 140196530: clear the atlas to reversed-Z far, then each casting model's blend-0 sub-meshes (14018aac0.c:155-157,
@@ -545,14 +642,16 @@ private struct WPEParitySceneEmitter {
             let identity = WPEParitySceneModel.pass(objectID: object.id, mesh: index)
             let state = mesh.materialState
             let reads = frameReads((mesh.material.flatMap { object.materialFrameReads[$0.materialPath] } ?? [])
-                + [Resource.shadowAtlas])
+                + [Resource.shadowAtlas]) + (ssaoRan ? [Resource.ssao] : [])
+            let matchesPrepass = destination.compositeOwnerID == nil && prepassed.contains(identity)
             bind(identity, destination.color, depth: destination.depth)
             draw(WPEParitySceneDraw(pass: identity, objectID: object.id, shader: mesh.shader, source: mesh.material,
                                     reads: reads, target: destination.color, blend: mesh.blend,
                                     alphaMax: destination.alphaMax, compositeOwnerID: destination.compositeOwnerID,
                                     writeMask: destination.writeMask(state), geometry: .modelMesh,
-                                    depthTest: state.depthTest, depthWrite: state.depthWrite && mesh.blend.permitsDepthWrite,
-                                    cullsBackFaces: state.cullsBackFaces))
+                                    depthTest: state.depthTest || matchesPrepass,
+                                    depthWrite: state.depthWrite && mesh.blend.permitsDepthWrite && !matchesPrepass,
+                                    cullsBackFaces: state.cullsBackFaces, matchesPrepassDepth: matchesPrepass))
         }
     }
 
@@ -670,7 +769,8 @@ private struct WPEParitySceneEmitter {
             bind(identity, destination.color, depth: destination.depth)
             let state = entry.materialState
             draw(WPEParitySceneDraw(pass: identity, objectID: object.id, shader: entry.shader, source: entry.source,
-                                    reads: entry.readsFullFrameBuffer ? [Resource.fullFrameBuffer] : [],
+                                    reads: (entry.readsFullFrameBuffer ? [Resource.fullFrameBuffer] : [])
+                                        + (entry.readsSceneDepth && sceneDepthResolved ? [Resource.fullDepthBuffer] : []),
                                     target: destination.color, blend: entry.blend, alphaMax: destination.alphaMax,
                                     compositeOwnerID: destination.compositeOwnerID,
                                     writeMask: destination.writeMask(state), geometry: .particles(key),
@@ -801,6 +901,7 @@ private struct WPEParitySceneEmitter {
             }
             return name == Resource.fullFrameBuffer || name.rawValue == "_rt_MipMappedFrameBuffer"
                 || (scene.shadowAtlas && name == Resource.shadowAtlas)
+                || (sceneDepthResolved && name == Resource.fullDepthBuffer)
         }
     }
 
@@ -857,7 +958,7 @@ private struct WPEParitySceneEmitter {
         } else {
             switch id {
             case Resource.backbuffer, Resource.backbufferDepth, Resource.fullFrameBuffer,
-                 Resource.multisampled, Resource.multisampledDepth,
+                 Resource.multisampled, Resource.multisampledDepth, Resource.fullDepthBuffer, Resource.ssaoNormals,
                  Resource.fullAlphaMask, Resource.fullAlphaMaskIntermediate:
                 physicalBackbufferSize
             default:

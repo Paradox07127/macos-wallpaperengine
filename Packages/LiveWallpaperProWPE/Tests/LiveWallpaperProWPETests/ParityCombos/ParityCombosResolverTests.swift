@@ -67,7 +67,7 @@ final class ParityCombosResolverTests: XCTestCase {
 
     func testCameraDepthPositionNeedsSSAOAnOpaqueBlendAndANonCasterMaterial() {
         var flags = WPEEngineComboFlags()
-        flags.ssao = 2
+        flags.ssaoQuality = 2
         XCTAssertEqual(values(resolve([], flags: flags))["CAMERADEPTHPOSITION"], "1")
         XCTAssertEqual(values(resolve([], blendingMode: 3, flags: flags))["CAMERADEPTHPOSITION"], "1")
         XCTAssertNil(values(resolve([], blendingMode: 1, flags: flags))["CAMERADEPTHPOSITION"])
@@ -76,7 +76,7 @@ final class ParityCombosResolverTests: XCTestCase {
         var ortho = flags
         ortho.orthographicProjection = true
         XCTAssertNil(values(resolve([], flags: ortho))["CAMERADEPTHPOSITION"])
-        flags.ssao = 1
+        flags.ssaoQuality = 1
         XCTAssertNil(values(resolve([], flags: flags))["CAMERADEPTHPOSITION"])
     }
 
@@ -86,7 +86,7 @@ final class ParityCombosResolverTests: XCTestCase {
         flags.directionalShadowLights = 1
         flags.shadowQuality = 3
         flags.pcss = true
-        flags.ssao = 2
+        flags.ssaoQuality = 2
         flags.fogDistance = true
         flags.fogHeight = true
         flags.backbufferMSAA = true
@@ -109,7 +109,7 @@ final class ParityCombosResolverTests: XCTestCase {
         flags.directionalShadowLights = 1
         flags.shadowQuality = 4
         flags.pcss = true
-        flags.ssao = 3
+        flags.ssaoQuality = 3
         let opted = values(resolve([("LIGHTING", 1), ("RECEIVESHADOWS", 0), ("RECEIVESSAO", 0), ("SHADOW_PCSS_ENABLED", 1)],
                                    flags: flags))
         XCTAssertEqual(opted["LIGHTS_DIRECTIONAL"], "1")
@@ -127,7 +127,7 @@ final class ParityCombosResolverTests: XCTestCase {
     func testDisabledLightingWritesNoLightCombos() {
         var flags = WPEEngineComboFlags()
         flags.directionalLights = 2
-        flags.ssao = 4
+        flags.ssaoQuality = 4
         flags.pcss = true
         let names = Set(resolve([("LIGHTING", 0)], flags: flags).map(\.name))
         XCTAssertEqual(names, ["LIGHTING", "CAMERADEPTHPOSITION", "REVERSEDEPTH"])

@@ -39,6 +39,11 @@ public struct WPEParityUniformFrame: Sendable {
         didSet { lightValues = lights?.values ?? [:] }
     }
 
+    public var depth: WPEParityUniformDepth? {
+        didSet { depthValues = depth?.values ?? [:] }
+    }
+
+    public private(set) var depthValues: [String: WPECBufferValue] = [:]
     /// The draw-independent g_* values (time, screen, pointer, parallax, eye, view vectors, audio spectrum).
     public private(set) var sharedValues: [String: WPECBufferValue] = [:]
     /// `lights.values`, built once per change for every draw of the frame.
@@ -47,7 +52,7 @@ public struct WPEParityUniformFrame: Sendable {
     public init(clock: WPEParityClock, daytime: Float, screen: WPEParityUniformScreen,
                 pointer: WPEParityUniformPointer, parallax: WPEParityUniformParallax, eyePosition: SIMD3<Float>,
                 view: simd_float4x4, audio: WPEParityAudioSpectrum = WPEParityAudioSpectrum(),
-                lights: WPEParityUniformLights? = nil) {
+                lights: WPEParityUniformLights? = nil, depth: WPEParityUniformDepth? = nil) {
         self.clock = clock
         self.daytime = daytime
         self.screen = screen
@@ -58,6 +63,8 @@ public struct WPEParityUniformFrame: Sendable {
         self.audio = audio
         self.lights = lights
         lightValues = lights?.values ?? [:]
+        self.depth = depth
+        depthValues = depth?.values ?? [:]
         refreshSharedValues()
     }
 
@@ -91,6 +98,47 @@ public struct WPEParityUniformFrame: Sendable {
     }
 }
 
+public struct WPEParityUniformDepth: Sendable, Equatable {
+    public var projection: simd_float4x4
+    public var ssaoSize: SIMD2<Int>?
+    public var ssaoStride: SIMD2<Float>
+
+    public init(projection: simd_float4x4, ssaoSize: SIMD2<Int>? = nil, ssaoStride: SIMD2<Float> = .zero) {
+        self.projection = projection
+        self.ssaoSize = ssaoSize
+        self.ssaoStride = ssaoStride
+    }
+
+    public static func linearizeParams(_ projection: simd_float4x4, zeroToOneDepth: Bool) -> SIMD4<Float> {
+        let (a, b): (Float, Float) = zeroToOneDepth ? (1, 0) : (0.5, 0.5)
+        let (z, w) = (projection.columns.2, projection.columns.3)
+        return SIMD4(z.w, -(a * z.z + b * z.w), w.w, -(a * w.z + b * w.w))
+    }
+
+    public var ssaoTexel: SIMD4<Float> {
+        ssaoSize.map { SIMD4(Float($0.x), Float($0.y), ssaoStride.x, ssaoStride.y) } ?? .zero
+    }
+
+    public var ssaoProjection: SIMD4<Float> {
+        SIMD4(projection.columns.0.x, projection.columns.1.y, projection.columns.2.x, projection.columns.2.y)
+    }
+
+    public var values: [String: WPECBufferValue] {
+        let linearize = Self.linearizeParams(projection, zeroToOneDepth: true)
+        return ["g_DepthLinearizeParams": .vector(linearize.scalars), "g_TextureSSAOTexel": .vector(ssaoTexel.scalars)]
+    }
+
+    public var ssaoRenderVars: [String: WPECBufferValue] {
+        ["g_RenderVar0": .vector(ssaoProjection.scalars), "g_RenderVar1": .vector(ssaoTexel.scalars)]
+    }
+}
+
+private extension SIMD4<Float> {
+    var scalars: [Float] {
+        [x, y, z, w]
+    }
+}
+
 public struct WPEParityUniformDraw: Sendable {
     public var matrices: WPEParityUniformMatrices
     public var effectPass: WPEParityUniformEffectPass?
@@ -116,6 +164,7 @@ public enum WPEParityUniformSet {
         if let lights = frame.lights {
             values.merge(lights.values) { $1 }
         }
+        values.merge(frame.depthValues) { $1 }
         for slot in 0 ..< WPEParityUniformTextures.slotCount {
             let texture = slot < draw.textures.count ? draw.textures[slot] : nil
             values.merge(WPEParityUniformTextures.values(slot: slot, texture: texture)) { $1 }
@@ -146,7 +195,8 @@ public enum WPEParityUniformSet {
         let matrices = draw.matrices
         switch uniform {
         case .frame:
-            if let value = frame.lightValues[variable.name] ?? frame.sharedValues[variable.name] {
+            if let value = frame.lightValues[variable.name] ?? frame.depthValues[variable.name]
+                ?? frame.sharedValues[variable.name] {
                 try WPECBufferWriter.write(value, to: variable, at: base)
             }
         case .model: try matrix(matrices.model)

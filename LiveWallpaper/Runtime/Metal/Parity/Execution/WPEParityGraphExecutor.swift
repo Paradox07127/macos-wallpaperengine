@@ -397,10 +397,12 @@ final class WPEParityGraphExecutor {
             return
         case let .resolve(source, destination):
             // The source keeps its samples: the compiler stored them for this step and possibly later ones.
-            pass.colorAttachments[0].texture = textures[source]
-            pass.colorAttachments[0].loadAction = .load
-            pass.colorAttachments[0].storeAction = .storeAndMultisampleResolve
-            pass.colorAttachments[0].resolveTexture = textures[destination]
+            let attachment: MTLRenderPassAttachmentDescriptor = textures[source]?.pixelFormat == .depth32Float
+                ? pass.depthAttachment : pass.colorAttachments[0]
+            attachment.texture = textures[source]
+            attachment.loadAction = .load
+            attachment.storeAction = .storeAndMultisampleResolve
+            attachment.resolveTexture = textures[destination]
         case let .render(group):
             for (slot, action) in group.colorAttachments.enumerated() {
                 Self.configure(pass.colorAttachments[slot], action, textures)

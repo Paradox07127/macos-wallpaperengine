@@ -20,6 +20,9 @@ public struct WPEParityProgramSettings: Sendable, Equatable {
     public var maximumPotentialEDR: Float
     /// User `general.shadows` quality (render context +0x1ac); 0 = off.
     public var shadowQuality: Int32
+    public var volumetricsQuality: Int32
+    public var ssaoQuality: Int32
+    public var pcss: Bool
     /// See `WPEParitySceneDescription.offscreenScaleTier`; 0 allocates every target at its full size.
     public var offscreenScaleTier: Int
     /// Pooled render targets a frame provably overwrites before reading may share memory with other targets.
@@ -29,12 +32,17 @@ public struct WPEParityProgramSettings: Sendable, Equatable {
                 msaaSampleCount: Int = 1, mipMappedFrameBufferEnabled: Bool = false,
                 colorCorrection: WPEParityColorCorrection = WPEParityColorCorrection(),
                 displayHDR: Bool = false, maximumPotentialEDR: Float = 1,
-                shadowQuality: Int32 = WPEEngineComboFlags().shadowQuality, offscreenScaleTier: Int = 0,
-                renderTargetAliasing: Bool = false) {
+                shadowQuality: Int32 = WPEEngineComboFlags().shadowQuality,
+                volumetricsQuality: Int32 = WPEEngineComboFlags().volumetricsQuality,
+                ssaoQuality: Int32 = WPEEngineComboFlags().ssaoQuality, pcss: Bool = WPEEngineComboFlags().pcss,
+                offscreenScaleTier: Int = 0, renderTargetAliasing: Bool = false) {
         self.bloom = bloom
         self.offscreenScaleTier = offscreenScaleTier
         self.renderTargetAliasing = renderTargetAliasing
         self.shadowQuality = shadowQuality
+        self.volumetricsQuality = volumetricsQuality
+        self.ssaoQuality = ssaoQuality
+        self.pcss = pcss
         self.hdrPostProcessing = hdrPostProcessing
         self.displayHDR = displayHDR
         self.maximumPotentialEDR = maximumPotentialEDR
@@ -99,6 +107,9 @@ public struct WPEParityProgramScene: Sendable {
         flags.fogDistance = Self.flag(general?["fogdistance"])
         flags.fogHeight = Self.flag(general?["fogheight"])
         flags.shadowQuality = settings.shadowQuality
+        flags.volumetricsQuality = settings.volumetricsQuality
+        flags.ssaoQuality = settings.ssaoQuality
+        flags.pcss = settings.pcss
         let lightConfig = WPEParityLightConfig(general: general, shadowQuality: flags.shadowQuality)
         lightConfig.apply(to: &flags)
         // e0 starts at 0x26 (bloom on) and only keys present in the JSON change it (140186c90.c:130).
@@ -375,7 +386,8 @@ public struct WPEParityProgramScene: Sendable {
                                                   $0.castShadow && [.point, .spot].contains($0.type)
                                               }),
                                           objects: sceneObjects, diagnostics: diagnostics,
-                                          offscreenScaleTier: settings.offscreenScaleTier)
+                                          offscreenScaleTier: settings.offscreenScaleTier,
+                                          ssaoQuality: flags.sceneSSAO ? flags.ssaoQuality : 0)
         let cameraPaths = WPEParityCameraPaths(camera: document.sourceJSON["camera"], assets: assets)
         self.cameraPaths = cameraPaths
         // camerafade is e0 bit2, on from 0x26; fade.json loads only with camera paths (140181af0.c:37-42).
