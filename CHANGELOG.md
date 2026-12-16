@@ -12,6 +12,34 @@ schema, UI layout, or feature gating.
 Entries identify Pro-only features where applicable. Versioned entries describe
 what shipped at that time; current behavior is documented in `docs/`.
 
+## [1.1.3] — 2026-12-16
+
+### Added
+
+- A Wallpaper Control overlay widget shows the current wallpaper on the desktop
+  and plays, pauses, steps and opens that display's settings.
+- Shortcuts actions pause, resume or step wallpapers, change the playback
+  order, toggle mute and interaction, and show or hide all wallpapers.
+- Appearance settings can turn Liquid Glass off across the app (macOS 26 and
+  later).
+
+### Changed
+
+- The menu bar window uses separate round buttons and a narrower layout with
+  fixed-width hardware readings.
+- In its large size, the wallpaper properties panel lists scene groups in a
+  sidebar, keeps a fixed height and puts the search field in its title row.
+- The wallpaper preview uses the display's own aspect ratio.
+- Loading galleries fill the visible grid with shimmering placeholders.
+- Wallpapers pause when macOS 27 asks apps to save resources.
+
+### Fixed
+
+- Particle rope trails and child systems are capped, so a malformed Workshop
+  particle cannot exhaust memory (Pro).
+- Text layers release fonts and glyph atlases they no longer use (Pro).
+- Steam calls release their handlers when they finish (Pro).
+
 ## [1.1.2] — 2026-12-15
 
 ### Changed
@@ -1784,6 +1812,7 @@ codebase, distributed via GitHub Releases.
   `CFBundleName` to "LiveWallpaper" for every locale, which used to
   override Loomscreen's hard-coded display name at runtime.
 
+[1.1.3]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.1.2...loomscreen-v1.1.3
 [1.1.2]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.1.1...loomscreen-v1.1.2
 [1.1.1]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.1.0...loomscreen-v1.1.1
 [1.1.0]: https://github.com/Paradox07127/macos-wallpaperengine/compare/loomscreen-v1.0.4...loomscreen-v1.1.0
