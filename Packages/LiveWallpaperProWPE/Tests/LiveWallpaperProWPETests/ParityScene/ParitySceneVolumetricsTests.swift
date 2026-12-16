@@ -289,6 +289,65 @@ struct ParitySceneVolumetricFrameTests {
         #expect(one.draws["volumetrics/group0/combine"]?.source?.combos == ["DEPTHAWARE": 0])
     }
 
+    private static func model(_ id: String, sortKey: Int, blend: WPEParitySceneBlend,
+                              frameReads: [WPEResourceID] = []) -> WPEParitySceneObject {
+        let path = "materials/\(id).json"
+        return WPEParitySceneObject(id: id, kind: .model(WPEParitySceneModel(meshes: [
+            WPEParitySceneModelMesh(material: WPEParitySceneMaterialSource(materialPath: path), shader: "generic4",
+                                    blend: blend),
+        ])), sortKey: sortKey, width: 0, height: 0, materialFrameReads: [path: frameReads])
+    }
+
+    private static let late = WPEParitySceneVolumetricLight(id: "L", sortKey: 4, shape: .sphere, combos: ["QUALITY": 2])
+
+    private static func depthSnapshots(_ frame: WPEParitySceneFrame, into target: WPEResourceID) -> [Int] {
+        frame.operations.indices.filter {
+            if case .copy(R.backbufferDepth, target) = frame.operations[$0].kind { true } else { false }
+        }
+    }
+
+    @Test func aGroupAfterADepthWriterSnapshotsTheSceneDepthAgain() throws {
+        let frame = WPEParitySceneFrameBuilder.build(Self.scene(quality: 2, lights: [Self.point, Self.late], objects: [
+            F.layer("A", sortKey: 0), Self.model("M", sortKey: 3, blend: .normal), F.layer("B", sortKey: 5),
+        ]))
+        let passes = frame.operations.map(\.pass.rawValue)
+        let snapshots = Self.depthSnapshots(frame, into: R.fullDepthBuffer)
+        #expect(snapshots.count == 2)
+        let writer = try #require(passes.lastIndex(of: "M/mesh0"))
+        let back = try #require(passes.firstIndex(of: "volumetrics/L/back"))
+        #expect(snapshots.last.map { writer < $0 && $0 < back } == true)
+        #expect(frame.draws["volumetrics/group1/combine"]?.reads == [R.volumetricsLightBuffer, R.fullDepthBuffer])
+        _ = try WPERenderGraphCompiler.compile(resources: frame.resources, operations: frame.operations)
+    }
+
+    @Test func aLaterGroupTakesItsOwnDepthWhileTheSoftBlendSnapshotStays() throws {
+        let frame = WPEParitySceneFrameBuilder.build(Self.scene(quality: 2, lights: [Self.point, Self.late], objects: [
+            Self.model("S", sortKey: 1, blend: .translucent, frameReads: [R.fullDepthBuffer]),
+            Self.model("M", sortKey: 3, blend: .normal), F.layer("B", sortKey: 5),
+        ]))
+        let volumetricsBack = WPEResourceID("_rt_volumetricsBack")
+        let passes = frame.operations.map(\.pass.rawValue)
+        #expect(Self.depthSnapshots(frame, into: R.fullDepthBuffer).count == 1)
+        let own = Self.depthSnapshots(frame, into: volumetricsBack)
+        #expect(own.count == 1)
+        let writer = try #require(passes.lastIndex(of: "M/mesh0"))
+        #expect(own.first.map { writer < $0 } == true)
+        #expect(frame.draws["volumetrics/P/front"]?.reads == [R.fullDepthBuffer, R.volumetricsSingle])
+        #expect(frame.draws["volumetrics/L/front"]?.reads == [volumetricsBack, R.volumetricsSingle])
+        #expect(frame.draws["volumetrics/group1/combine"]?.reads == [R.volumetricsLightBuffer, volumetricsBack])
+        #expect(frame.draws["S/mesh0"]?.reads.contains(R.fullDepthBuffer) == true)
+        #expect(frame.resources.first { $0.id == volumetricsBack }?.format == R.depthFormat)
+        _ = try WPERenderGraphCompiler.compile(resources: frame.resources, operations: frame.operations)
+    }
+
+    @Test func groupsWithoutADepthWriterBetweenThemShareOneSnapshot() {
+        let frame = WPEParitySceneFrameBuilder.build(Self.scene(quality: 2, lights: [Self.point, Self.late], objects: [
+            F.layer("A", sortKey: 0), Self.model("T", sortKey: 3, blend: .translucent), F.layer("B", sortKey: 5),
+        ]))
+        #expect(Self.depthSnapshots(frame, into: R.fullDepthBuffer).count == 1)
+        #expect(frame.draws["volumetrics/group1/combine"]?.reads == [R.volumetricsLightBuffer, R.fullDepthBuffer])
+    }
+
     @Test func aTrailingGroupComposesAtTheEndOfTheLoop() {
         let late = WPEParitySceneVolumetricLight(id: "L", sortKey: 9, shape: .cone, combos: ["QUALITY": 2])
         let frame = WPEParitySceneFrameBuilder.build(Self.scene(quality: 2, lights: [Self.point, late]))

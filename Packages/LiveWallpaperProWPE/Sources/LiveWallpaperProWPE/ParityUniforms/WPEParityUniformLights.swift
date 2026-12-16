@@ -42,6 +42,65 @@ public struct WPEParityUniformLights: Sendable, Equatable {
         }
     }
 
+    public struct ClusterData: Sendable, Equatable {
+        struct Bounds: Sendable, Equatable {
+            var x: Range<Int>
+            var y: Range<Int>
+            var z: Range<Int>
+        }
+
+        var grid: SIMD2<Int> = .zero
+        var bounds: [Bounds] = []
+        var cells: [UInt32] = []
+        public private(set) var count = 0
+
+        init() {}
+
+        init(grid: SIMD2<Int>, slices: Int, bounds: [Bounds], pointSpot: Int) {
+            var cells = [UInt32](repeating: 0, count: grid.x * grid.y * slices)
+            for (index, range) in bounds.enumerated() {
+                Self.forEachCell(range, grid: grid) { cell in
+                    if (cells[cell] & 0xFF) + (cells[cell] >> 8) < 16 {
+                        cells[cell] += index < pointSpot ? 1 : 0x100
+                    }
+                }
+            }
+            self.grid = grid
+            self.bounds = bounds
+            self.cells = cells
+            count = cells.reduce(cells.count) { $0 + Int($1 & 0xFF) + Int($1 >> 8) }
+        }
+
+        public func write(to words: UnsafeMutableBufferPointer<UInt32>, cursors: inout [UInt32]) {
+            cursors.removeAll(keepingCapacity: true)
+            var offset = UInt32(cells.count)
+            for (cell, packed) in cells.enumerated() {
+                words[cell] = ((packed >> 8) << 6 | packed & 0xFF) << 20 | offset
+                cursors.append(offset)
+                offset += (packed & 0xFF) + (packed >> 8)
+            }
+            for (index, range) in bounds.enumerated() {
+                Self.forEachCell(range, grid: grid) { cell in
+                    let header = words[cell]
+                    if cursors[cell] < (header >> 20 & 0x3F) + (header >> 26) + (header & 0xFFFFF) {
+                        words[Int(cursors[cell])] = UInt32(index)
+                        cursors[cell] += 1
+                    }
+                }
+            }
+        }
+
+        private static func forEachCell(_ range: Bounds, grid: SIMD2<Int>, _ body: (Int) -> Void) {
+            for z in range.z {
+                for y in range.y {
+                    for x in range.x {
+                        body(x + (z * grid.y + y) * grid.x)
+                    }
+                }
+            }
+        }
+    }
+
     public struct ShadowCaster: Sendable, Equatable {
         public enum Kind: Sendable, Equatable {
             case point, spot, directional
@@ -72,7 +131,7 @@ public struct WPEParityUniformLights: Sendable, Equatable {
     public var shadowProjectionTransform: [SIMD4<Float>] = []
     public var shadowParams: [SIMD4<Float>] = []
     public var shadowAtlasTexel: SIMD4<Float>?
-    public var clusterData: [UInt32] = []
+    public var clusterData = ClusterData()
     public var shadowCasters: [ShadowCaster] = []
 
     public init(ambient: SIMD3<Float>, skylight: SIMD3<Float>) {
@@ -126,29 +185,38 @@ public struct WPEParityUniformLights: Sendable, Equatable {
         if axisW == 0 {
             near = 1e-6
         }
-        func cells(_ center: SIMD3<Float>, _ radius: Float) -> (x: ClosedRange<Int>, y: ClosedRange<Int>, z: ClosedRange<Int>)? {
+        func cells(_ center: SIMD3<Float>, _ radius: Float) -> ClusterData.Bounds? {
             let position = SIMD4(center, 1)
             let w = simd_dot(rows.columns.3, position)
             guard near < radius * axisW + w else { return nil }
             let wMin = max(w - radius * axisW, near), wMax = max(radius * axisW + w, near)
             let clipX = simd_dot(rows.columns.0, position), clipY = simd_dot(rows.columns.1, position)
-            let uMin = min(clipX / wMin * 0.5 + 0.5 - radius * axisX / wMin * 0.5,
-                           clipX / wMax * 0.5 + 0.5 - radius * axisX / wMax * 0.5)
+            let uNear = clipX / wMin * 0.5 + 0.5 - radius * axisX / wMin * 0.5
+            let uFar = clipX / wMax * 0.5 + 0.5 - radius * axisX / wMax * 0.5
+            let uMin = uNear <= uFar ? uNear : uFar
             let uMax = max(clipX / wMax * 0.5 + 0.5 + radius * axisX / wMax * 0.5,
                            clipX / wMin * 0.5 + 0.5 + radius * axisX / wMin * 0.5)
-            let vMin = min(clipY / wMin * -0.5 + 0.5 - radius * axisY / wMin * 0.5,
-                           clipY / wMax * -0.5 + 0.5 - radius * axisY / wMax * 0.5)
+            let vNear = clipY / wMin * -0.5 + 0.5 - radius * axisY / wMin * 0.5
+            let vFar = clipY / wMax * -0.5 + 0.5 - radius * axisY / wMax * 0.5
+            let vMin = vNear <= vFar ? vNear : vFar
             let vMax = max(clipY / wMax * -0.5 + 0.5 + radius * axisY / wMax * 0.5,
                            clipY / wMin * -0.5 + 0.5 + radius * axisY / wMin * 0.5)
             guard uMax >= 0, uMin <= 1, vMax >= 0, vMin <= 1 else { return nil }
             func tile(_ value: Float, _ count: Int) -> Int {
-                Int(min(max(Float(count) * value, 0), Float(count) - 1))
+                let scaled = Float(count) * value, last = Float(count - 1)
+                let clamped = last <= scaled ? last : scaled
+                return clamped >= 0 ? Int(clamped) : 0
             }
             func slice(_ w: Float) -> Int {
-                min(max(Int(log(w) * zParams.x + zParams.y), 0), slices - 1)
+                let value = log(w) * zParams.x + zParams.y
+                return min(max(value >= -2_147_483_648 && value < 2_147_483_648 ? Int(value) : 0, 0), slices - 1)
             }
-            let z = slices == 1 ? 0 ... 0 : slice(wMin) ... slice(wMax)
-            return (tile(uMin, grid.x) ... tile(uMax, grid.x), tile(vMin, grid.y) ... tile(vMax, grid.y), z)
+            func span(_ lower: Int, _ upper: Int) -> Range<Int> {
+                lower ..< max(lower, upper + 1)
+            }
+            return ClusterData.Bounds(x: span(tile(uMin, grid.x), tile(uMax, grid.x)),
+                                      y: span(tile(vMin, grid.y), tile(vMax, grid.y)),
+                                      z: slices == 1 ? 0 ..< 1 : span(slice(wMin), slice(wMax)))
         }
 
         let visible = document.lightObjects.filter { state?.isVisible($0.id) ?? $0.visible }
@@ -165,7 +233,7 @@ public struct WPEParityUniformLights: Sendable, Equatable {
             (state?.object(light.id)?.color ?? SIMD3<Float>(light.color)) * scalar("intensity", light, light.intensity)
         }
         let degrees: Float = 0.017453292
-        var bounds: [(x: ClosedRange<Int>, y: ClosedRange<Int>, z: ClosedRange<Int>)] = []
+        var bounds: [ClusterData.Bounds] = []
         var budget = shadowQuality != 0 ? 3 : 0
         var slots = 0
         for light in visible where light.type == .point || light.type == .spot {
@@ -246,43 +314,7 @@ public struct WPEParityUniformLights: Sendable, Equatable {
             clusterExtra.append(SIMD4(1, 0, 0, 0))
         }
         counts = SIMD4(Float(pointSpot), Float(bounds.count - pointSpot), Float(slots), 0)
-
-        let cellCount = grid.x * grid.y * slices
-        var cursors = [UInt32](repeating: 0, count: cellCount)
-        func forEachCell(_ range: (x: ClosedRange<Int>, y: ClosedRange<Int>, z: ClosedRange<Int>), _ body: (Int) -> Void) {
-            for z in range.z {
-                for y in range.y {
-                    for x in range.x {
-                        body(x + (z * grid.y + y) * grid.x)
-                    }
-                }
-            }
-        }
-        for (index, range) in bounds.enumerated() {
-            forEachCell(range) { cell in
-                if (cursors[cell] & 0xFF) + (cursors[cell] >> 8) < 16 {
-                    cursors[cell] += index < pointSpot ? 1 : 0x100
-                }
-            }
-        }
-        clusterData = [UInt32](repeating: 0, count: cellCount)
-        var offset = UInt32(cellCount)
-        for cell in 0 ..< cellCount {
-            let packed = cursors[cell]
-            clusterData[cell] = ((packed >> 8) << 6 | packed & 0xFF) << 20 | offset
-            cursors[cell] = offset
-            offset += (packed & 0xFF) + (packed >> 8)
-        }
-        clusterData += repeatElement(0, count: Int(offset) - cellCount)
-        for (index, range) in bounds.enumerated() {
-            forEachCell(range) { cell in
-                let header = clusterData[cell]
-                if cursors[cell] < (header >> 20 & 0x3F) + (header >> 26) + (header & 0xFFFFF) {
-                    clusterData[Int(cursors[cell])] = UInt32(index)
-                    cursors[cell] += 1
-                }
-            }
-        }
+        clusterData = ClusterData(grid: grid, slices: slices, bounds: bounds, pointSpot: pointSpot)
 
         let config = WPEParityLightConfig(general: document.resolvedGeneralJSON, shadowQuality: shadowQuality)
         let directional = Int(config.directional)

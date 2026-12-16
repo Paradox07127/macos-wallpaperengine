@@ -231,7 +231,8 @@ public struct WPEParityProgramScene: Sendable {
                         material: meshMaterial == nil ? nil : source,
                         shader: meshMaterial?.shader ?? "generic4",
                         blend: meshMaterial.map { WPEParitySceneBlend($0.blending) } ?? .normal,
-                        materialState: Self.materialState(assets.json(mesh.materialPath)?["passes"]?[0])
+                        materialState: Self.materialState(assets.json(mesh.materialPath)?["passes"]?[0]),
+                        shadowCaster: meshMaterial.flatMap { Self.shadowCaster($0, assets: assets) }
                     ))
                 }
                 kind = .model(WPEParitySceneModel(
@@ -622,8 +623,42 @@ public struct WPEParityProgramScene: Sendable {
         return WPEParitySceneModelMesh(
             material: .init(materialPath: materialPath), shader: material.shader,
             blend: WPEParitySceneBlend(material.blending),
-            materialState: Self.materialState(assets.json(materialPath)?["passes"]?[0])
+            materialState: Self.materialState(assets.json(materialPath)?["passes"]?[0]),
+            shadowCaster: Self.shadowCaster(material, assets: assets)
         )
+    }
+
+    static func shadowCaster(_ material: WPEParityProgramMaterial,
+                             assets: WPEParityProgramAssets) -> WPEParitySceneMaterialSource? {
+        let blend = WPEParitySceneBlend(material.blending)
+        guard blend == .normal || blend == .alphaToCoverage else { return nil }
+        let named = assets.expandedSources(material.shader).fragment
+            .split(whereSeparator: { $0 == "\n" || $0 == "\r" }).lazy.compactMap { line -> String? in
+                let words = line.split(separator: " ")
+                return words.count > 3 && words[0] == "//" && words[1] == "[PASS]" && words[2] == "shadow"
+                    ? String(words[3]) : nil
+            }.first
+        let shader = named ?? "shadowcaster"
+        let caster = assets.shaderDeclarations(shader).annotations
+        var combos: [String: Int] = [:]
+        for entry in caster.defaults.entries {
+            let key = material.combos.keys.sorted().last { $0.uppercased() == entry.key }
+            combos[entry.key] = Int(key.flatMap { material.combos[$0] } ?? 0)
+        }
+        if blend == .alphaToCoverage {
+            combos["NATIVEBLENDPREP"] = 2
+        }
+        let samplers = assets.shaderDeclarations(material.shader).annotations.samplers.entries
+        var textures: [Int: String] = [:]
+        for entry in caster.samplers.entries where !entry.value.material.isEmpty {
+            guard let source = samplers.first(where: { $0.value.material == entry.value.material }) else { continue }
+            let texture = material.textures[source.key] ?? source.value.defaultTexture
+            if !texture.isEmpty {
+                textures[Int(entry.key)] = texture
+            }
+        }
+        return WPEParitySceneMaterialSource(materialPath: "materials/util/shadowcaster.json", combos: combos,
+                                            shader: shader, textures: textures, constants: material.constants)
     }
 
     public func modelDataFrameReads(materialPath: String) -> [WPEResourceID] {

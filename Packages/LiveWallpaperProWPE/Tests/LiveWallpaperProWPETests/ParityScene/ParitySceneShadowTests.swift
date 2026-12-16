@@ -6,19 +6,29 @@ final class ParitySceneShadowTests: XCTestCase {
     private typealias Fixtures = ParitySceneFixtures
     private let atlas = WPEParitySceneResource.shadowAtlas
 
-    private func mesh(_ shader: String, _ blend: WPEParitySceneBlend, _ path: String) -> WPEParitySceneModelMesh {
+    private static let plainCaster = WPEParitySceneMaterialSource(materialPath: "materials/util/shadowcaster.json",
+                                                                  shader: "shadowcaster")
+    private static let foliageCaster = WPEParitySceneMaterialSource(materialPath: "materials/util/shadowcaster.json",
+                                                                    combos: ["LEAVESUVMODE": 1],
+                                                                    shader: "shadowcasterfoliage4")
+    private static let coverageCaster = WPEParitySceneMaterialSource(materialPath: "materials/util/shadowcaster.json",
+                                                                     combos: ["NATIVEBLENDPREP": 2], shader: "shadowcaster",
+                                                                     textures: [0: "leaves"])
+
+    private func mesh(_ shader: String, _ blend: WPEParitySceneBlend, _ path: String,
+                      caster: WPEParitySceneMaterialSource? = nil) -> WPEParitySceneModelMesh {
         WPEParitySceneModelMesh(material: WPEParitySceneMaterialSource(materialPath: path), shader: shader,
-                                blend: blend)
+                                blend: blend, shadowCaster: caster)
     }
 
     /// M: [generic4 normal receiver, generic4 translucent, foliage4 normal, generic4 alphaToCoverage]; N never casts.
     private func scene(shadowAtlas: Bool = true, castsShadow: Bool = true,
                        extra: [WPEParitySceneObject] = []) -> WPEParitySceneDescription {
         let model = WPEParitySceneModel(meshes: [
-            mesh("generic4", .normal, "materials/m0.json"),
+            mesh("generic4", .normal, "materials/m0.json", caster: Self.plainCaster),
             mesh("generic4", .translucent, "materials/m1.json"),
-            mesh("foliage4", .normal, "materials/m2.json"),
-            mesh("generic4", .alphaToCoverage, "materials/m3.json"),
+            mesh("foliage4", .normal, "materials/m2.json", caster: Self.foliageCaster),
+            mesh("generic4", .alphaToCoverage, "materials/m3.json", caster: Self.coverageCaster),
         ], castsShadow: castsShadow)
         let m = WPEParitySceneObject(id: "M", kind: .model(model), width: 0, height: 0,
                                      materialFrameReads: ["materials/m0.json": [atlas]])
@@ -39,15 +49,17 @@ final class ParitySceneShadowTests: XCTestCase {
 
     func testCastersDrawIntoTheClearedAtlasBeforeTheScene() throws {
         let frame = WPEParitySceneFrameBuilder.build(scene())
-        XCTAssertEqual(Array(Fixtures.lines(frame).prefix(5)), [
+        XCTAssertEqual(Array(Fixtures.lines(frame).prefix(9)), [
             "bind _rt_shadowAtlas", "clearDepth _rt_shadowAtlas 0.0", "bind _rt_shadowAtlas",
-            "draw shadowcaster [] normal rgba model", Fixtures.sceneBind,
+            "draw shadowcaster [] normal rgba model", "bind _rt_shadowAtlas",
+            "draw shadowcasterfoliage4 [] normal rgba model", "bind _rt_shadowAtlas",
+            "draw shadowcaster [] alphatocoverage rgba model", Fixtures.sceneBind,
         ])
-        XCTAssertEqual(frame.draws.values.filter { $0.target == atlas }.count, 1)
+        XCTAssertEqual(frame.draws.values.filter { $0.target == atlas }.count, 3)
         let casterPass = WPEParitySceneModel.shadowPass(objectID: "M", mesh: 0)
         XCTAssertEqual(casterPass, "M/shadow/mesh0")
         let caster = try XCTUnwrap(frame.draws[casterPass])
-        XCTAssertEqual(caster.source, WPEParitySceneMaterialSource(materialPath: "materials/util/shadowcaster.json"))
+        XCTAssertEqual(caster.source, Self.plainCaster)
         XCTAssertTrue(caster.depthTest)
         XCTAssertTrue(caster.depthWrite)
         XCTAssertEqual(frame.owners[casterPass], "M")
@@ -100,20 +112,23 @@ final class ParitySceneShadowTests: XCTestCase {
         XCTAssertFalse(frame.draws.values.contains { $0.reads.contains(atlas) })
     }
 
-    /// OPEN: blend 3 casters draw with ALPHATOCOVERAGE=1 (140155fc0.c:261-271); none is emitted yet.
-    func testAlphaToCoverageMeshCastsNothingYet() {
+    func testAlphaToCoverageMeshCastsWithItsCoverageCaster() throws {
         let frame = WPEParitySceneFrameBuilder.build(scene())
-        XCTAssertNil(frame.draws[WPEParitySceneModel.shadowPass(objectID: "M", mesh: 3)])
+        let caster = try XCTUnwrap(frame.draws[WPEParitySceneModel.shadowPass(objectID: "M", mesh: 3)])
+        XCTAssertEqual(caster.shader, "shadowcaster")
+        XCTAssertEqual(caster.source, Self.coverageCaster)
+        XCTAssertEqual(caster.blend, .alphaToCoverage)
+        XCTAssertEqual(caster.target, atlas)
+        XCTAssertTrue(caster.depthTest && caster.depthWrite)
     }
 
-    /// OPEN: foliage4 and fur4 name their own caster shaders (`// [PASS] shadow`); none is emitted yet.
-    func testFoliageAndFurMeshesCastNothingYet() {
-        var description = scene()
-        guard case var .model(model) = description.objects[0].kind else { return XCTFail("M is a model") }
-        model.meshes[0].shader = "fur4"
-        description.objects[0].kind = .model(model)
-        let frame = WPEParitySceneFrameBuilder.build(description)
-        XCTAssertFalse(frame.draws.values.contains { $0.target == atlas })
+    func testMeshesCastThroughTheCasterTheirMaterialNames() throws {
+        let frame = WPEParitySceneFrameBuilder.build(scene())
+        let foliage = try XCTUnwrap(frame.draws[WPEParitySceneModel.shadowPass(objectID: "M", mesh: 2)])
+        XCTAssertEqual(foliage.shader, "shadowcasterfoliage4")
+        XCTAssertEqual(foliage.source, Self.foliageCaster)
+        XCTAssertEqual(foliage.blend, .normal)
+        XCTAssertNil(frame.draws[WPEParitySceneModel.shadowPass(objectID: "M", mesh: 1)])
     }
 
     /// OPEN: genericparticle samples the atlas as g_Texture4, but particle draws do not list material frame reads.

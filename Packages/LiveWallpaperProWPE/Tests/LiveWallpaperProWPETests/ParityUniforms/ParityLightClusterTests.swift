@@ -13,13 +13,14 @@ final class ParityLightClusterTests: XCTestCase {
         SIMD4(1, 0, 0, 0), SIMD4(0, 1, 0, 0), SIMD4(0, 0, -1.0101, -1.0101), SIMD4(0, 0, -1, 0),
     ]), depthRange: SIMD2(1, 100), viewport: SIMD2(64, 64))
 
-    private func lights(_ objects: String, general: String = "{}", quality: Int32 = 0,
-                        view: View = ortho) throws -> WPEParityUniformLights {
+    private func lights(_ objects: String, general: String = "{}", quality: Int32 = 0, view: View = ortho,
+                        script: (inout WPEParitySceneState) -> Void = { _ in }) throws -> WPEParityUniformLights {
         let document = try ParityCameraFixture.document(json: """
         {"camera":{"eye":"0 0 0","center":"0 0 -1","up":"0 1 0"},"general":\(general),"objects":[\(objects)]}
         """)
         let transforms = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(100, 100))
-        let state = WPEParitySceneState(document: document, hdr: false)
+        var state = WPEParitySceneState(document: document, hdr: false)
+        script(&state)
         return WPEParityUniformLights(document: document, transforms: transforms, state: state, shadowQuality: quality,
                                       view: view)
     }
@@ -49,7 +50,7 @@ final class ParityLightClusterTests: XCTestCase {
         let flat = try lights("")
         XCTAssertEqual(flat.gridParams, SIMD4(24, 24, 100, 100))
         XCTAssertEqual(flat.zParams, .zero)
-        XCTAssertEqual(flat.clusterData, [UInt32](repeating: 576, count: 576))
+        XCTAssertEqual(flat.clusterData.words, [UInt32](repeating: 576, count: 576))
     }
 
     func testOrthographicLightCoversItsTilesAndOffscreenLightsAreDropped() throws {
@@ -60,7 +61,7 @@ final class ParityLightClusterTests: XCTestCase {
         """)
         XCTAssertEqual(cluster.counts, SIMD4(2, 0, 0, 0))
         XCTAssertEqual(cluster.clusterOrigin, [SIMD4(50, 50, 0, 10), SIMD4(95, 5, 0, 2)])
-        let data = cluster.clusterData
+        let data = cluster.clusterData.words
         XCTAssertEqual(data.count, 576 + 36 + 4)
         XCTAssertEqual(data[8 + 9 * 24], 576)
         XCTAssertEqual(data[9 + 9 * 24], 1 << 20 | 576)
@@ -82,7 +83,7 @@ final class ParityLightClusterTests: XCTestCase {
         """, view: Self.perspective)
         XCTAssertEqual(cluster.counts.x, 1)
         XCTAssertEqual(cluster.zParams, SIMD4(8 / log(Float(100)), 0, 7, 0))
-        let data = cluster.clusterData
+        let data = cluster.clusterData.words
         XCTAssertEqual(data.count, 4608 + 32)
         func cell(_ x: Int, _ y: Int, _ z: Int) -> UInt32 {
             data[x + (z * 24 + y) * 24]
@@ -136,6 +137,22 @@ final class ParityLightClusterTests: XCTestCase {
         XCTAssertEqual(plain.directionalColor, [SIMD4(2, 0, 0, 0), SIMD4(0, 1, 0, 0), .zero])
     }
 
+    func testNegativeAuthoredRadiusKeepsTheLightButCoversNoCell() throws {
+        let cluster = try lights(#"{"id":1,"light":"lpoint","origin":"50 50 0","radius":-10}"#)
+        XCTAssertEqual(cluster.counts, SIMD4(1, 0, 0, 0))
+        XCTAssertEqual(cluster.clusterOrigin, [SIMD4(50, 50, 0, -10)])
+        XCTAssertEqual(cluster.clusterData.words, [UInt32](repeating: 576, count: 576))
+    }
+
+    func testNegativeScriptRadiusKeepsTheLightButCoversNoCell() throws {
+        let cluster = try lights(#"{"id":1,"light":"lspot","origin":"50 50 0","radius":10}"#) { state in
+            state.setScriptField("radius", of: "1", to: .vector(SIMD4(-10, 0, 0, 0)), invalidating: .none)
+        }
+        XCTAssertEqual(cluster.counts, SIMD4(1, 0, 0, 0))
+        XCTAssertEqual(cluster.clusterOrigin, [SIMD4(50, 50, 0, -10)])
+        XCTAssertEqual(cluster.clusterData.words, [UInt32](repeating: 576, count: 576))
+    }
+
     func testSpotConeScaleAndPenumbraTerms() throws {
         let cluster = try lights("""
         {"id":1,"light":"lspot","origin":"50 50 0","scale":"2 3 4","radius":10,"innercone":20,"outercone":60},
@@ -162,15 +179,25 @@ final class ParityLightClusterTests: XCTestCase {
         XCTAssertEqual(cluster.clusterOrigin[1], SIMD4(50, 50, 0, 9))
         XCTAssertEqual(cluster.clusterDirection[1], SIMD4(52, 50, 0, 0))
         XCTAssertEqual(cluster.clusterExtra[1], SIMD4(1, 0, 0, 0))
-        let header = cluster.clusterData[12 + 12 * 24]
+        let header = cluster.clusterData.words[12 + 12 * 24]
         XCTAssertEqual(header >> 20, 1 << 6 | 1)
         let offset = Int(header & 0xFFFFF)
-        XCTAssertEqual(Array(cluster.clusterData[offset ... offset + 1]), [0, 1])
+        XCTAssertEqual(Array(cluster.clusterData.words[offset ... offset + 1]), [0, 1])
         guard case let .vector(counts)? = cluster.values["g_LCluster_Counts"],
               case let .array(origins)? = cluster.values["g_LCluster_Origin"] else {
             return XCTFail("missing linear light list")
         }
         XCTAssertEqual(counts, [1, 1, 0, 0])
         XCTAssertEqual(origins.count, 2)
+    }
+}
+
+private extension WPEParityUniformLights.ClusterData {
+    var words: [UInt32] {
+        var cursors: [UInt32] = []
+        return [UInt32](unsafeUninitializedCapacity: count) { buffer, initialized in
+            write(to: buffer, cursors: &cursors)
+            initialized = count
+        }
     }
 }

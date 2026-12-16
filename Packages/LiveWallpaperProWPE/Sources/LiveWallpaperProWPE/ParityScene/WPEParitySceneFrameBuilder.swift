@@ -77,6 +77,9 @@ private struct WPEParitySceneEmitter {
     /// The factor the offscreen scale tier applies to each registered resource it may shrink.
     var offscreenScales: [WPEResourceID: Double] = [:]
     private var sceneDepthResolved = false
+    private var sceneDepthWritten = false
+    private var boundDepth: WPEResourceID?
+    private var volumetricsDepth = Resource.fullDepthBuffer
     private var prepassed: Set<WPEPassIdentity> = []
     private var ssaoRan = false
     private var volumetricsPending = false
@@ -129,14 +132,18 @@ private struct WPEParitySceneEmitter {
             }
         }
         // 14018aac0.c:169-221: non-members first, then the member vector, whose fullscreen key −Inf sorts last.
-        let members = roots.filter(\.transparentMember)
-        let rank = Dictionary(scene.transparentOrder.enumerated().map { ($1, $0) }) { first, _ in first }
-        let sortedMembers = scene.transparentOrder.isEmpty
-            ? members.filter { !$0.fullscreen } + members.filter(\.fullscreen)
-            : members.enumerated().sorted {
-                (rank[$0.element.id] ?? .max, $0.offset) < (rank[$1.element.id] ?? .max, $1.offset)
-            }.map(\.element)
-        self.roots = scene.transparentSorting ? roots.filter { !$0.transparentMember } + sortedMembers : roots
+        if scene.transparentSorting {
+            let members = roots.filter(\.transparentMember)
+            let rank = Dictionary(scene.transparentOrder.enumerated().map { ($1, $0) }) { first, _ in first }
+            let sortedMembers = scene.transparentOrder.isEmpty
+                ? members.filter { !$0.fullscreen } + members.filter(\.fullscreen)
+                : members.enumerated().sorted {
+                    (rank[$0.element.id] ?? .max, $0.offset) < (rank[$1.element.id] ?? .max, $1.offset)
+                }.map(\.element)
+            self.roots = roots.filter { !$0.transparentMember } + sortedMembers
+        } else {
+            self.roots = roots
+        }
         childrenByParent = children
         var layerComposites: [WPEResourceID: WPEParitySceneObject] = [:]
         for object in scene.objects where object.hasLayerComposite(scene) {
@@ -193,7 +200,7 @@ private struct WPEParitySceneEmitter {
         var lights = scene.volumetricsQuality == 0 ? [] : scene.volumetricLights.sorted { $0.sortKey < $1.sortKey }[...]
         for object in roots {
             while let light = lights.first, light.sortKey < object.sortKey {
-                renderVolumetrics(light)
+                renderVolumetrics(light, sceneDepthReaders: softBlends)
                 lights.removeFirst()
             }
             if volumetricsPending, object.visible {
@@ -205,7 +212,7 @@ private struct WPEParitySceneEmitter {
             render(object, into: top, ancestors: [])
         }
         for light in lights {
-            renderVolumetrics(light)
+            renderVolumetrics(light, sceneDepthReaders: softBlends)
         }
         if volumetricsPending {
             composeVolumetrics()
@@ -298,13 +305,14 @@ private struct WPEParitySceneEmitter {
     private mutating func resolveSceneDepth() {
         guard !sceneDepthResolved else { return }
         sceneDepthResolved = true
+        sceneDepthWritten = false
         register(Resource.fullDepthBuffer, scene.width, scene.height, format: Resource.depthFormat)
         emit("scene.depth", sceneDepth == Resource.backbufferDepth
             ? .copy(source: sceneDepth, destination: Resource.fullDepthBuffer)
             : .resolve(source: sceneDepth, destination: Resource.fullDepthBuffer))
     }
 
-    private mutating func renderVolumetrics(_ light: WPEParitySceneVolumetricLight) {
+    private mutating func renderVolumetrics(_ light: WPEParitySceneVolumetricLight, sceneDepthReaders: Bool) {
         let quality = scene.volumetricsQuality
         let size = WPEParityVolumetrics.bufferSize(viewport: physicalBackbufferSize, quality: quality)
         let buffer = Resource.volumetricsLightBuffer
@@ -313,8 +321,19 @@ private struct WPEParitySceneEmitter {
             register(Resource.volumetricsLightBufferB, size.x, size.y, format: WPEParityVolumetrics.lightBufferFormat,
                      physical: true)
         }
-        resolveSceneDepth()
-        let depth = Resource.fullDepthBuffer
+        if !volumetricsPending {
+            resolveSceneDepth()
+            if sceneDepthWritten {
+                sceneDepthWritten = false
+                volumetricsDepth = sceneDepthReaders ? WPEResourceID("_rt_volumetricsBack") : Resource.fullDepthBuffer
+                register(volumetricsDepth, physicalBackbufferSize.x, physicalBackbufferSize.y, format: Resource.depthFormat,
+                         physical: true)
+                emit(WPEPassIdentity("volumetrics/group\(volumetricsGroups)/depth"), sceneDepth == Resource.backbufferDepth
+                    ? .copy(source: sceneDepth, destination: volumetricsDepth)
+                    : .resolve(source: sceneDepth, destination: volumetricsDepth))
+            }
+        }
+        let depth = volumetricsDepth
         var reads = [depth]
         var textures = [1: depth.rawValue]
         if light.castsShadow {
@@ -360,8 +379,7 @@ private struct WPEParitySceneEmitter {
     private mutating func composeVolumetrics() {
         volumetricsPending = false
         let quality = scene.volumetricsQuality
-        let (buffer, other, depth) = (Resource.volumetricsLightBuffer, Resource.volumetricsLightBufferB,
-                                      Resource.fullDepthBuffer)
+        let (buffer, other, depth) = (Resource.volumetricsLightBuffer, Resource.volumetricsLightBufferB, volumetricsDepth)
         let prefix = "volumetrics/group\(volumetricsGroups)"
         volumetricsGroups += 1
         var result = buffer
@@ -396,8 +414,6 @@ private struct WPEParitySceneEmitter {
                                 geometry: .fullscreenQuad))
     }
 
-    /// 140196530: clear the atlas to reversed-Z far, then each casting model's blend-0 sub-meshes (14018aac0.c:155-157,
-    /// 1402222a0.c:304-306). The atlas extent is a placeholder; the caller owns the imported texture.
     private mutating func renderShadowCasters() {
         let atlas = WPETextureView(Resource.shadowAtlas)
         register(Resource.shadowAtlas, 2, 2, format: Resource.depthFormat, lifetime: .imported)
@@ -407,15 +423,14 @@ private struct WPEParitySceneEmitter {
             guard case let .model(model) = object.kind, model.castsShadow else { continue }
             owner = object.id
             defer { owner = nil }
-            // Blend 3 (ALPHATOCOVERAGE=1) and the foliage4/fur4 caster variants are not emitted.
-            for (index, mesh) in model.meshes.enumerated()
-                where mesh.blend == .normal && mesh.shader != "foliage4" && mesh.shader != "fur4" {
+            for (index, mesh) in model.meshes.enumerated() {
+                guard let caster = mesh.shadowCaster else { continue }
                 let identity = WPEParitySceneModel.shadowPass(objectID: object.id, mesh: index)
                 emit(identity, .setTargets(color: [], depth: atlas))
-                draw(WPEParitySceneDraw(pass: identity, objectID: object.id, shader: "shadowcaster",
-                                        source: .init(materialPath: "materials/util/shadowcaster.json"), reads: [],
-                                        target: Resource.shadowAtlas, blend: .normal, writeMask: .rgba,
-                                        geometry: .modelMesh, depthTest: true, depthWrite: true))
+                draw(WPEParitySceneDraw(pass: identity, objectID: object.id, shader: caster.shader ?? "shadowcaster",
+                                        source: caster, reads: [], target: Resource.shadowAtlas,
+                                        blend: mesh.blend == .alphaToCoverage ? .alphaToCoverage : .normal,
+                                        writeMask: .rgba, geometry: .modelMesh, depthTest: true, depthWrite: true))
             }
         }
     }
@@ -1035,6 +1050,9 @@ private struct WPEParitySceneEmitter {
 
     private mutating func draw(_ draw: WPEParitySceneDraw) {
         draws[draw.pass] = draw
+        if draw.depthWrite, boundDepth == sceneDepth {
+            sceneDepthWritten = true
+        }
         let opaque = draw.blend == .normal && draw.writeMask == .rgba && !draw.alphaMax && !draw.multipliesDestination
         emit(draw.pass, .draw(WPEDrawOperation(reads: draw.reads.map { WPETextureView($0) },
                                                readsDestination: !opaque,
@@ -1047,6 +1065,9 @@ private struct WPEParitySceneEmitter {
 
     private mutating func emit(_ identity: WPEPassIdentity, _ kind: WPERenderOperation.Kind) {
         operations.append(WPERenderOperation(pass: identity, kind))
+        if case let .setTargets(_, depth) = kind {
+            boundDepth = depth?.resource
+        }
         if let owner {
             owners[identity] = owner
         }

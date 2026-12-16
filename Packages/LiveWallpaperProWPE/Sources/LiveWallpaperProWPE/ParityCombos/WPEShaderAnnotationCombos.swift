@@ -5,12 +5,15 @@ public struct WPEShaderSamplerCombos: Sendable, Equatable {
     public var formatCombo: Bool
     public var defaultTexture: String
     public var componentCombos: [String]
+    public var material: String
 
-    public init(combo: String = "", formatCombo: Bool = false, defaultTexture: String = "", componentCombos: [String] = []) {
+    public init(combo: String = "", formatCombo: Bool = false, defaultTexture: String = "", componentCombos: [String] = [],
+                material: String = "") {
         self.combo = combo
         self.formatCombo = formatCombo
         self.defaultTexture = defaultTexture
         self.componentCombos = componentCombos
+        self.material = material
     }
 }
 
@@ -36,7 +39,8 @@ public struct WPEShaderAnnotationCombos: Sendable {
                         combo: json["combo"] as? String ?? "",
                         formatCombo: Self.truthy(json["formatcombo"]),
                         defaultTexture: json["default"] as? String ?? "",
-                        componentCombos: components.map { $0["combo"] as? String ?? "" }
+                        componentCombos: components.map { $0["combo"] as? String ?? "" },
+                        material: json["material"] as? String ?? ""
                     ))
                 } else if text.hasPrefix("// [COMBO]") {
                     guard let json = Self.json(String(text.dropFirst("// [COMBO]".count))),

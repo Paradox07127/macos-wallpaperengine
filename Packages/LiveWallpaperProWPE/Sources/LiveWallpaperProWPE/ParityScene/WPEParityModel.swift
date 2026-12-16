@@ -5,13 +5,16 @@ public struct WPEParitySceneModelMesh: Hashable, Sendable {
     public var shader: String
     public var blend: WPEParitySceneBlend
     public var materialState: WPEParitySceneMaterialState
+    public var shadowCaster: WPEParitySceneMaterialSource?
 
     public init(material: WPEParitySceneMaterialSource?, shader: String, blend: WPEParitySceneBlend,
-                materialState: WPEParitySceneMaterialState = WPEParitySceneMaterialState()) {
+                materialState: WPEParitySceneMaterialState = WPEParitySceneMaterialState(),
+                shadowCaster: WPEParitySceneMaterialSource? = nil) {
         self.material = material
         self.shader = shader
         self.blend = blend
         self.materialState = materialState
+        self.shadowCaster = shadowCaster
     }
 }
 
