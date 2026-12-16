@@ -118,6 +118,59 @@ final class ParityParticleImageTests: XCTestCase {
         XCTAssertEqual(particles.velocity[1], SIMD3(80, 16, 0))
     }
 
+    private static func follower() -> WPEParityParticleSystem {
+        WPEParityParticleSystem(json: ParityParticleTestSupport.json("""
+        {"maxcount":8,"emitter":[{"name":"layerimage","rate":10,"flags":262144,"speedmin":2,"speedmax":2}],
+         "initializer":[{"name":"lifetimerandom","min":10,"max":10}]}
+        """), rng: WPEParityMT19937(seed: 3))
+    }
+
+    func testLayerMotionFollowsTheSampleBoneFromItsPreviousPose() {
+        let point = WPEParityParticleImagePoint(color: SIMD3(255, 0, 0), position: SIMD2(10, 20), bone: 0)
+        var particles = Self.follower()
+        for bone in [Self.translation(0), Self.translation(5, 1)] {
+            let image = WPEParityParticleImage(points: [point], world: Self.translation(0), bones: [bone])
+            particles.advance(dt: 0.125, frame: WPEParityParticleFrameContext(images: [0: image]))
+        }
+        XCTAssertEqual(particles.liveCount, 2)
+        XCTAssertEqual(particles.velocity[1], SIMD3(80, 16, 0))
+    }
+
+    func testLayerMotionOnAHeldFrameLaunchesWithoutVelocity() {
+        var particles = Self.follower()
+        for world in [Self.translation(0), Self.translation(5, 1)] {
+            particles.advance(dt: 0.125, frame: WPEParityParticleFrameContext(frametime: 0,
+                                                                              images: Self.image([Self.redPoint], world: world)))
+        }
+        XCTAssertEqual(particles.liveCount, 2)
+        XCTAssertEqual(particles.velocity[1], .zero)
+    }
+
+    func testUnassignedSamplesIgnoreBone255OfALargePalette() {
+        var particles = Self.system("")
+        let bones = (0 ..< 256).map { Self.translation(Float($0)) }
+        let image = WPEParityParticleImage(points: [Self.redPoint], world: Self.translation(100), bones: bones)
+        particles.advance(dt: 0.01, frame: WPEParityParticleFrameContext(images: [0: image]))
+        XCTAssertEqual(particles.position[0], SIMD3(110, -20, 0))
+    }
+
+    func testExpiredResampleSuppressesBirthsUntilTheOwnerRefreshes() {
+        var particles = WPEParityParticleSystem(json: ParityParticleTestSupport.json("""
+        {"maxcount":64,"emitter":[{"name":"layerimage","rate":10,"flags":131072}],
+         "initializer":[{"name":"lifetimerandom","min":10,"max":10}]}
+        """), rng: WPEParityMT19937(seed: 3))
+        let frame = WPEParityParticleFrameContext(images: Self.image([Self.redPoint]))
+        particles.advance(dt: 0.375, frame: frame)
+        particles.advance(dt: 0.375, frame: frame)
+        XCTAssertEqual(particles.liveCount, 7)
+        particles.advance(dt: 0.375, frame: frame)
+        XCTAssertEqual(particles.staleImages, [0])
+        XCTAssertEqual(particles.liveCount, 7)
+        particles.staleImages.removeAll()
+        particles.advance(dt: 0.375, frame: frame)
+        XCTAssertGreaterThan(particles.liveCount, 7)
+    }
+
     func testResampleFlagMarksTheImageStaleOncePerSecondOfEmittingFrames() {
         func emitter(rate: Int, flags: Int) -> WPEParityParticleSystem {
             WPEParityParticleSystem(json: ParityParticleTestSupport.json("""

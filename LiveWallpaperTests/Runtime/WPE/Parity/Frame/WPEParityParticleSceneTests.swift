@@ -953,6 +953,128 @@ final class WPEParityParticleSceneTests: XCTestCase {
         XCTAssertLessThan(live, 500, "prewarm births fell through the bound mesh for their whole lifetime")
     }
 
+    func testAlignedPuppetSourcesUseTheirDrawMatrixAndStaticCollisionsRejectThem() throws {
+        let (plan, layers) = try puppetSourcePlan()
+        let particles = WPEParityParticleFrame(plan: plan, seed: 1, prewarm: [:], layers: layers,
+                                               rng: WPEParityMT19937(seed: 1), budget: 0)
+        XCTAssertNotEqual(layers.model("2"), layers.world("2"))
+        let dynamic = particles.collisionModels(of: "1", layers: layers, puppets: [:])
+        XCTAssertEqual(dynamic[0]?.world, layers.model("2"))
+        XCTAssertTrue(particles.staticCollisionModels(of: "1", layers: layers).isEmpty,
+                      "a puppet-backed image became a static collision mesh")
+    }
+
+    func testImagePointsFollowTheDrawMatrixAndDropOnResampleOrResize() throws {
+        let (plan, layers) = try puppetSourcePlan()
+        var particles = WPEParityParticleFrame(plan: plan, seed: 1, prewarm: [:], layers: layers,
+                                               rng: WPEParityMT19937(seed: 1), budget: 0)
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 8, height: 8, mipmapped: false)
+        descriptor.usage = .shaderRead
+        let texture = try XCTUnwrap(device.makeTexture(descriptor: descriptor))
+        texture.replace(region: MTLRegionMake2D(0, 0, 8, 8), mipmapLevel: 0,
+                        withBytes: [UInt8](repeating: 255, count: 8 * 8 * 4), bytesPerRow: 8 * 4)
+        func sample(size: SIMD2<Int>) throws {
+            try particles.requestImages(composite: { _ in (texture, size) }, mask: { _ in nil }, queue: queue)
+            let fence = try XCTUnwrap(queue.makeCommandBuffer())
+            fence.commit()
+            fence.waitUntilCompleted()
+            particles.collectImages()
+        }
+        try sample(size: SIMD2(8, 8))
+        XCTAssertEqual(particles.images(of: "1", layers: layers, puppets: [:])[0]?.world, layers.model("2"))
+        XCTAssertEqual(particles.images(of: "1", layers: layers, puppets: [:])[0]?.points.count, 4)
+
+        try particles.requestImages(composite: { _ in (texture, SIMD2(16, 16)) }, mask: { _ in nil }, queue: queue)
+        XCTAssertTrue(particles.images(of: "1", layers: layers, puppets: [:]).isEmpty,
+                      "points sampled from the former canvas size stayed ready")
+        try sample(size: SIMD2(16, 16))
+        XCTAssertEqual(particles.images(of: "1", layers: layers, puppets: [:])[0]?.points.count, 16)
+
+        particles.scene.advance(objectID: "1", dt: 1.5,
+                                frame: WPEParityParticleFrameContext(images: particles.images(of: "1", layers: layers, puppets: [:])))
+        particles.markStaleImages(of: "1")
+        XCTAssertTrue(particles.images(of: "1", layers: layers, puppets: [:]).isEmpty,
+                      "an expired resample kept emitting from the previous point table")
+        try sample(size: SIMD2(16, 16))
+        XCTAssertEqual(particles.images(of: "1", layers: layers, puppets: [:])[0]?.points.count, 16)
+    }
+
+    private func puppetSourcePlan() throws -> (WPEParityFramePlan, WPEParityLayerTransformSet) {
+        func write(_ data: Data, _ path: String) throws {
+            let url = scratch.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url)
+        }
+        for (path, json) in [
+            "materials/image.json": ["passes": [["shader": "genericimage4", "textures": ["util/white"], "blending": "normal"]]],
+            "materials/plain.json": ["passes": [["shader": "genericparticle", "textures": ["util/white"], "blending": "translucent"]]],
+            "models/puppet.json": ["material": "materials/image.json", "puppet": "models/puppet.mdl"],
+            "particles/source.json": ["maxcount": 64, "material": "materials/plain.json",
+                                      "emitter": [["name": "layerimage", "rate": 100, "flags": 131_072]],
+                                      "initializer": [["name": "lifetimerandom", "min": 10, "max": 10]],
+                                      "renderer": [["name": "sprite"]]],
+        ] as [String: Any] {
+            try write(JSONSerialization.data(withJSONObject: json), path)
+        }
+        var mdl = Data()
+        func string(_ value: String) {
+            mdl.append(contentsOf: value.utf8)
+            mdl.append(0)
+        }
+        func words(_ values: [UInt32]) {
+            for value in values {
+                withUnsafeBytes(of: value.littleEndian) { mdl.append(contentsOf: $0) }
+            }
+        }
+        func floats(_ values: [Float]) {
+            words(values.map(\.bitPattern))
+        }
+        string("MDLV0020")
+        words([0x0180_000B, 1, 1])
+        string("materials/image.json")
+        words([0])
+        floats([-32, -32, 0, 32, 32, 0])
+        words([0x0180_000B, 4 * 64])
+        for (x, y, u, v): (Float, Float, Float, Float) in [(-32, 32, 0, 0), (32, 32, 1, 0), (-32, -32, 0, 1), (32, -32, 1, 1)] {
+            floats([x, y, 0, 0, 0, 1])
+            words([0, 0, 0, 0])
+            floats([1, 0, 0, 0, u, v])
+        }
+        words([12])
+        for index: UInt16 in [0, 2, 1, 1, 2, 3] {
+            withUnsafeBytes(of: index.littleEndian) { mdl.append(contentsOf: $0) }
+        }
+        string("MDLS0001")
+        let skeletonEnd = mdl.count
+        words([0, 1])
+        string("root")
+        words([0, .max, 64])
+        floats([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+        string("")
+        withUnsafeBytes(of: UInt32(mdl.count).littleEndian) { mdl.replaceSubrange(skeletonEnd ..< skeletonEnd + 4, with: $0) }
+        try write(mdl, "models/puppet.mdl")
+        let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: [
+            "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
+            "general": ["orthogonalprojection": ["width": 64, "height": 64]],
+            "objects": [
+                ["id": 2, "image": "models/puppet.json", "size": "64 64", "origin": "32 32 0", "alignment": "topleft"],
+                ["id": 1, "particle": "particles/source.json", "dependencies": [
+                    ["id": 2, "index": 0, "type": "collisionmodel"],
+                    ["id": 2, "index": 1, "type": "collisionmodelstatic"],
+                    ["id": 2, "index": 0, "type": "emitterimage"],
+                ]],
+            ],
+        ]), userValues: [:])
+        let assets = try WPEParityProgramAssets(sources: [.directory(scratch),
+                                                          .engine(.directory(WPEParityExternalFixtures.engineAssets()))])
+        let plan = try WPEParityFramePlan(document: document, assets: assets, settings: .init(bloom: false), width: 64, height: 64)
+        XCTAssertNotNil(plan.scene.puppetModels["2"])
+        return (plan, WPEParityLayerTransformSet(document: plan.document, renderTargetSize: SIMD2(64, 64),
+                                                 imageSizes: plan.scene.imageSizes, puppetModels: plan.scene.puppetModels))
+    }
+
     private func makeRenderer(plan suppliedPlan: WPEParityFramePlan? = nil, particleArenaBytes: Int? = nil,
                               eventChildFixture: Bool = false, showMeteors: Bool = false) async throws
         -> (WPEParityFramePlan, WPEParityFrameRenderer, MTLDevice) {

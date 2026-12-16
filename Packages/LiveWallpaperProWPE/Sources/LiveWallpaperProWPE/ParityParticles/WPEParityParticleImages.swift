@@ -116,17 +116,56 @@ public struct WPEParityParticleImage: Sendable {
                 }
             }
         }
+        let candidates = points.indices.filter { !contested[$0] }
+        guard let first = candidates.first else {
+            for index in points.indices where contested[index] {
+                points[index].bone = 0xFF
+            }
+            return points
+        }
+        var lower = SIMD2(Int(points[first].position.x), Int(points[first].position.y)), upper = lower
+        for index in candidates {
+            let position = SIMD2(Int(points[index].position.x), Int(points[index].position.y))
+            lower = simd_min(lower, position)
+            upper = simd_max(upper, position)
+        }
+        let extent = upper &- lower &+ 1
+        let cell = max(1, Int((Double(extent.x) * Double(extent.y) / Double(candidates.count)).squareRoot()))
+        let grid = (extent &- 1) / cell &+ 1
+        var buckets = [[Int]](repeating: [], count: grid.x * grid.y)
+        for index in candidates {
+            let at = (SIMD2(Int(points[index].position.x), Int(points[index].position.y)) &- lower) / cell
+            buckets[at.y * grid.x + at.x].append(index)
+        }
         for index in points.indices where contested[index] {
-            var best = Float.greatestFiniteMagnitude, bone: UInt8 = 0xFF
-            for other in points.indices where !contested[other] {
-                let delta = SIMD2(Float(points[other].position.x) - Float(points[index].position.x),
-                                  Float(points[other].position.y) - Float(points[index].position.y))
-                if simd_length_squared(delta) < best {
-                    best = simd_length_squared(delta)
-                    bone = points[other].bone
+            let query = SIMD2(Int(points[index].position.x), Int(points[index].position.y)) &- lower
+            let home = SIMD2(query.x >= 0 ? query.x / cell : (query.x + 1) / cell - 1,
+                             query.y >= 0 ? query.y / cell : (query.y + 1) / cell - 1)
+            let rings = max(abs(home.x), abs(home.x - grid.x + 1), abs(home.y), abs(home.y - grid.y + 1))
+            var best = Float.greatestFiniteMagnitude, nearest = first
+            for ring in 0 ... rings {
+                for row in stride(from: max(home.y - ring, 0), through: min(home.y + ring, grid.y - 1), by: 1) {
+                    let columns = abs(row - home.y) == ring
+                        ? Array(stride(from: max(home.x - ring, 0), through: min(home.x + ring, grid.x - 1), by: 1))
+                        : [home.x - ring, home.x + ring].filter { $0 >= 0 && $0 < grid.x }
+                    for column in columns {
+                        for other in buckets[row * grid.x + column] {
+                            let delta = SIMD2(Float(points[other].position.x) - Float(points[index].position.x),
+                                              Float(points[other].position.y) - Float(points[index].position.y))
+                            let distance = simd_length_squared(delta)
+                            if distance < best || (distance == best && other < nearest) {
+                                best = distance
+                                nearest = other
+                            }
+                        }
+                    }
+                }
+                let reach = Float(ring * cell + 1)
+                if reach * reach > best {
+                    break
                 }
             }
-            points[index].bone = bone
+            points[index].bone = points[nearest].bone
         }
         return points
     }
@@ -137,8 +176,9 @@ public struct WPEParityParticleImage: Sendable {
 
     private static func bindWorld(of model: WPEPuppetModel) -> [simd_float4x4] {
         var world: [simd_float4x4] = []
+        let elements = model.bones.contains { $0.worldBindMatrix != nil && $0.worldBindMatrix != $0.restMatrix }
         for bone in model.bones {
-            let floats = bone.worldBindMatrix != bone.restMatrix ? bone.worldBindMatrix ?? bone.rawMatrix : bone.rawMatrix
+            let floats = elements ? bone.worldBindMatrix ?? bone.rawMatrix : bone.rawMatrix
             let local = WPEMdlParser.matrix(fromColumnMajorFloats: floats) ?? matrix_identity_float4x4
             world.append(bone.parentIndex.map { world[$0] * local } ?? local)
         }
@@ -179,10 +219,15 @@ public struct WPEParityParticleImage: Sendable {
 extension WPEParityParticleSystem {
     mutating func emitFromImage(_ emitter: WPEParityParticleEmitterConfig, _ layer: WPEParityParticleLayerImage,
                                 source: WPEParityParticleImage, births: Int, dt: Float,
-                                previousWorld: simd_float4x4?) {
+                                previous: (world: simd_float4x4, bones: [simd_float4x4])?) {
         let inverse = frameContext.worldSpace ? matrix_identity_float4x4 : frameContext.objectMatrix.inverse
         let current = inverse * source.world
-        let previous = inverse * (previousWorld ?? source.world)
+        let before = previous ?? (source.world, source.bones)
+        let previousWorld = inverse * before.world
+        let interval = frameContext.frametime ?? dt
+        func skinned(_ sample: SIMD4<Float>, bone: UInt8, by bones: [simd_float4x4]) -> SIMD4<Float> {
+            bone != 0xFF && Int(bone) < bones.count ? bones[Int(bone)] * sample : sample
+        }
         for _ in 0 ..< births {
             let point = source.points[Int(rng.integer(0, Int32(source.points.count - 1)))]
             var offset = SIMD3<Float>.zero
@@ -192,20 +237,19 @@ extension WPEParityParticleSystem {
                 offset.y = rng.unit() * range.y + layer.offsetMin.y
                 offset.z = rng.unit() * range.z + layer.offsetMin.z
             }
-            var local = SIMD4(Float(point.position.x) + offset.x, Float(-Int32(point.position.y)) + offset.y,
-                              offset.z + 0, 1)
-            if Int(point.bone) < source.bones.count {
-                local = source.bones[Int(point.bone)] * local
-            }
-            let moved = current * local
+            let sample = SIMD4(Float(point.position.x) + offset.x, Float(-Int32(point.position.y)) + offset.y,
+                               offset.z + 0, 1)
+            let moved = current * skinned(sample, bone: point.bone, by: source.bones)
             let position = SIMD3(moved.x, moved.y, moved.z)
             let color = layer.flags & WPEParityParticleLayerImage.multipliesColor != 0
                 ? SIMD3<Float>(point.color) / 255 : SIMD3(repeating: 1)
             var velocity = SIMD3<Float>.zero
             if layer.flags & WPEParityParticleLayerImage.followsLayerMotion != 0 {
-                let before = previous * local
+                let start = previousWorld * skinned(sample, bone: point.bone, by: before.bones)
                 let speed = rng.unit() * (emitter.speedMax - emitter.speedMin) + emitter.speedMin
-                velocity = (position - SIMD3(before.x, before.y, before.z)) / (frameContext.frametime ?? dt) * speed
+                if interval > 0 {
+                    velocity = (position - SIMD3(start.x, start.y, start.z)) / interval * speed
+                }
             }
             spawn(emitter, launch: (position, velocity), colorScale: color)
         }

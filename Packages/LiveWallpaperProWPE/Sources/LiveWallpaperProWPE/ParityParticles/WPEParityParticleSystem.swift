@@ -59,7 +59,7 @@ public struct WPEParityParticleSystem {
         var emittedThisPeriod = 0
         var pathSequence: Double = 0
         var pathStep: Float = 1
-        var imageWorld: simd_float4x4?
+        var imagePose: (world: simd_float4x4, bones: [simd_float4x4])?
         var imageResampleTimer: Float = 0
     }
 

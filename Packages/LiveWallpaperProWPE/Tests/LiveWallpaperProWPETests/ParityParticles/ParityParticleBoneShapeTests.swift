@@ -98,6 +98,48 @@ final class ParityParticleBoneShapeTests: XCTestCase {
         XCTAssertEqual(assigned.map(\.position), points.map(\.position))
     }
 
+    func testContestedPointsTakeTheNearestUncontestedBoneWithTheEarliestSampleOnTies() {
+        let model = WPEPuppetModel(
+            version: 23, meshes: [],
+            bones: (0 ..< 3).map { Self.bone($0, parent: nil, at: .zero) },
+            boneShapes: [WPEPuppetBoneShape(size: SIMD3(25.5, 10, 0), matrix: Self.translation(-34.5)),
+                         WPEPuppetBoneShape(size: SIMD3(15, 10, 0), matrix: matrix_identity_float4x4),
+                         WPEPuppetBoneShape(size: SIMD3(7, 10, 0), matrix: Self.translation(25))]
+        )
+        var points: [WPEParityParticleImagePoint] = [], expected: [UInt8] = []
+        for x in stride(from: -60, through: 30, by: 3) {
+            for y in stride(from: -9, through: 9, by: 3) {
+                points.append(WPEParityParticleImagePoint(color: SIMD3(255, 255, 255), position: SIMD2(Int16(x), Int16(y))))
+                expected.append(x <= -12 ? 0 : x <= 15 ? 1 : 2)
+            }
+        }
+        XCTAssertEqual(WPEParityParticleImage.assigningBones(to: points, model: model).map(\.bone), expected)
+    }
+
+    func testAllContestedPointsFallBackToTheUnassignedSentinel() {
+        let model = WPEPuppetModel(
+            version: 23, meshes: [],
+            bones: [Self.bone(0, parent: nil, at: .zero), Self.bone(1, parent: 0, at: .zero)],
+            boneShapes: [WPEPuppetBoneShape(size: SIMD3(4, 4, 0), matrix: matrix_identity_float4x4),
+                         WPEPuppetBoneShape(size: SIMD3(4, 4, 0), matrix: matrix_identity_float4x4)]
+        )
+        let points = [SIMD2<Int16>(0, 0), SIMD2(1, 1)]
+            .map { WPEParityParticleImagePoint(color: SIMD3(255, 255, 255), position: $0) }
+        XCTAssertEqual(WPEParityParticleImage.assigningBones(to: points, model: model).map(\.bone), [0xFF, 0xFF])
+    }
+
+    func testBindPoseTakesTheElementTableForTheWholeSkeleton() {
+        func floats(_ x: Float) -> [Float] {
+            [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1]
+        }
+        let model = WPEPuppetModel(version: 23, meshes: [], bones: [
+            WPEPuppetBone(index: 0, parentIndex: nil, rawMatrix: floats(0), worldBindMatrix: floats(5), restMatrix: floats(5)),
+            WPEPuppetBone(index: 1, parentIndex: 0, rawMatrix: floats(10), worldBindMatrix: floats(20), restMatrix: floats(10)),
+        ])
+        let skin = WPEParityParticleImage.skinning(of: model, boneWorld: [matrix_identity_float4x4, matrix_identity_float4x4])
+        XCTAssertEqual(skin, [Self.translation(-5), Self.translation(-25)])
+    }
+
     func testSkinnedImageBirthsMoveWithTheirBoneFromBindToThisFrame() {
         let model = WPEPuppetModel(
             version: 23, meshes: [],
