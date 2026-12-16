@@ -147,9 +147,11 @@ public enum WPEParityVolumetrics {
     }
 
     public static func frame(lights: [WPEParitySceneVolumetricLight], document: WPESceneDocument,
-                             transforms: WPEParityLayerTransformSet, state: WPEParitySceneState?,
-                             camera: WPEParityCamera, shadows: WPEParityShadowLayout?, shadowQuality: Int32) -> Frame {
+                             groups: [WPEPassIdentity: [String]], transforms: WPEParityLayerTransformSet,
+                             state: WPEParitySceneState?, camera: WPEParityCamera, shadows: WPEParityShadowLayout?,
+                             shadowQuality: Int32) -> Frame {
         var frame = Frame()
+        var hidden: Set<String> = []
         let objects = Dictionary(document.lightObjects.map { ($0.id, $0) }) { first, _ in first }
         let viewProjection = camera.projection * camera.view
         let shared: [String: WPECBufferValue] = [
@@ -161,6 +163,7 @@ public enum WPEParityVolumetrics {
         for entry in lights {
             guard let light = objects[entry.id], state?.isVisible(light.id) ?? light.visible else {
                 frame.skipped.formUnion([entry.backPass, entry.frontPass, entry.fullscreenPass])
+                hidden.insert(entry.id)
                 continue
             }
             let world = transforms.world(light.id)
@@ -205,6 +208,9 @@ public enum WPEParityVolumetrics {
                                             pointProjection: pointProjection))) { $1 }
             frame.constants[entry.frontPass] = values
             frame.constants[entry.fullscreenPass] = values
+        }
+        for (pass, members) in groups where members.allSatisfy(hidden.contains) {
+            frame.skipped.insert(pass)
         }
         return frame
     }

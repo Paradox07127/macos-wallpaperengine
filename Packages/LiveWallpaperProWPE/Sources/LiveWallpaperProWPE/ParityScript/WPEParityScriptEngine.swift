@@ -309,6 +309,7 @@ public final class WPEParityScriptEngine {
     #endif
     public private(set) var started = false
     public internal(set) var audioResolutions: Set<Int> = []
+    var audioBins: [Float] = []
     /// Rebound when a renderer takes over this engine; accepted calls belong to that consumer's queue.
     public var materialFunctionHandler: ((WPEParitySceneState.EffectKey, String) -> Void)?
     /// Rebound like materialFunctionHandler. Arguments: owner layer ID, command, setCurrentTime seconds (else 0).
@@ -589,7 +590,8 @@ public final class WPEParityScriptEngine {
     /// 32 and 16 pairwise-max the whole left|right|average buffer, so `average` pools the 64-bin mean
     /// (140110630.c:1704-2147).
     public func updateAudio(_ bins: [Float]) {
-        guard bins.count == 128, let full = audioBuffer(resolution: 64),
+        audioBins = bins
+        guard !audioResolutions.isEmpty, bins.count == 128, let full = audioBuffer(resolution: 64),
               let half = audioBuffer(resolution: 32), let quarter = audioBuffer(resolution: 16) else { return }
         for index in 0 ..< 64 {
             (full[index], full[64 + index]) = (bins[index], bins[64 + index])

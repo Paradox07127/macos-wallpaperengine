@@ -348,6 +348,18 @@ struct ParitySceneVolumetricFrameTests {
         #expect(frame.draws["volumetrics/group1/combine"]?.reads == [R.volumetricsLightBuffer, R.fullDepthBuffer])
     }
 
+    @Test func eachGroupPassCarriesItsMemberLights() {
+        let second = WPEParitySceneVolumetricLight(id: "Q", sortKey: 3, shape: nil, combos: [:])
+        let frame = WPEParitySceneFrameBuilder.build(Self.scene(quality: 2, lights: [Self.point, second, Self.late], objects: [
+            F.layer("A", sortKey: 0), F.layer("M", sortKey: 4), F.layer("B", sortKey: 5),
+        ]))
+        #expect(frame.volumetricGroups == [
+            "volumetrics/group0/blur_h": ["P", "Q"], "volumetrics/group0/blur_v": ["P", "Q"],
+            "volumetrics/group0/combine": ["P", "Q"], "volumetrics/group1/blur_h": ["L"],
+            "volumetrics/group1/blur_v": ["L"], "volumetrics/group1/combine": ["L"],
+        ])
+    }
+
     @Test func aTrailingGroupComposesAtTheEndOfTheLoop() {
         let late = WPEParitySceneVolumetricLight(id: "L", sortKey: 9, shape: .cone, combos: ["QUALITY": 2])
         let frame = WPEParitySceneFrameBuilder.build(Self.scene(quality: 2, lights: [Self.point, late]))

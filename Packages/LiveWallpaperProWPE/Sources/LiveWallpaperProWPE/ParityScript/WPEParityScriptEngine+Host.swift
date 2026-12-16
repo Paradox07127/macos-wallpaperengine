@@ -375,7 +375,12 @@ extension WPEParityScriptEngine {
             return result
         }
         let registerAudio: @convention(block) (Double) -> Void = { [weak self] resolution in
-            self?.audioResolutions.insert(Int(resolution))
+            guard let self else { return }
+            let first = audioResolutions.isEmpty
+            audioResolutions.insert(Int(resolution))
+            if first {
+                updateAudio(audioBins)
+            }
         }
         let initialConfig: @convention(block) (Double) -> String? = { [weak self] index in
             guard let self, let index = Self.checkedLayerIndex(index, count: layers.count),

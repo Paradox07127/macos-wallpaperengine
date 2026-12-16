@@ -38,11 +38,27 @@ final class ParityScriptAudioBuffersTests: XCTestCase {
         }
     }
 
-    private func run(_ bins: [Float]) throws -> (WPEParityScriptEngine, WPEParitySceneState.ScriptValue?) {
+    func testFramesWithoutASubscriberLeaveTheBuffersUnwritten() throws {
+        let (engine, _) = try run([Float](repeating: 1, count: 128), script: "export function update(v){ return v; }")
+        XCTAssertTrue(engine.audioResolutions.isEmpty)
+        let buffer = try XCTUnwrap(engine.audioBuffer(resolution: 64))
+        XCTAssertEqual(Array(buffer), [Float](repeating: 0, count: 192))
+    }
+
+    func testARegistrationDuringUpdateReadsTheCurrentFrame() throws {
+        let script = "let b = null; export function update(v){ if (!b) b = engine.registerAudioBuffers(16); "
+            + "return [b.left[0], b.right[0]].join(','); }"
+        let (engine, value) = try run([Float](repeating: 0.25, count: 64) + [Float](repeating: 0.75, count: 64), script: script)
+        XCTAssertEqual(engine.audioResolutions, [16])
+        XCTAssertEqual(value, .string("0.25,0.75"))
+    }
+
+    private func run(_ bins: [Float], script: String = ParityScriptAudioBuffersTests.script) throws
+        -> (WPEParityScriptEngine, WPEParitySceneState.ScriptValue?) {
         let json: [String: Any] = [
             "camera": ["eye": "0 0 0", "center": "0 0 -1", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": 64, "height": 64]],
-            "objects": [["id": 1, "text": ["value": "seed", "script": Self.script]]],
+            "objects": [["id": 1, "text": ["value": "seed", "script": script]]],
         ]
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: json),
                                                         userValues: [:])

@@ -28,7 +28,7 @@ public enum WPEParitySceneFrameBuilder {
         return WPEParitySceneFrame(operations: emitter.operations, resources: resources.sorted { $0.id < $1.id },
                                    draws: emitter.draws, samplers: emitter.samplers, diagnostics: scene.diagnostics,
                                    owners: emitter.owners, particleBlocks: emitter.particleBlocks,
-                                   logicalSizes: logicalSizes)
+                                   logicalSizes: logicalSizes, volumetricGroups: emitter.volumetricGroups)
     }
 }
 
@@ -84,6 +84,8 @@ private struct WPEParitySceneEmitter {
     private var ssaoRan = false
     private var volumetricsPending = false
     private var volumetricsGroups = 0
+    private var volumetricsMembers: [String] = []
+    var volumetricGroups: [WPEPassIdentity: [String]] = [:]
     /// The object being rendered; children nest inside their parent's.
     private var owner: String?
     /// Each `_rt_imageLayerComposite_<id>_a` the scene has and the layer it belongs to, so a draw of another layer
@@ -333,6 +335,7 @@ private struct WPEParitySceneEmitter {
                     : .resolve(source: sceneDepth, destination: volumetricsDepth))
             }
         }
+        volumetricsMembers.append(light.id)
         let depth = volumetricsDepth
         var reads = [depth]
         var textures = [1: depth.rawValue]
@@ -382,9 +385,12 @@ private struct WPEParitySceneEmitter {
         let (buffer, other, depth) = (Resource.volumetricsLightBuffer, Resource.volumetricsLightBufferB, volumetricsDepth)
         let prefix = "volumetrics/group\(volumetricsGroups)"
         volumetricsGroups += 1
+        let members = volumetricsMembers
+        volumetricsMembers = []
         var result = buffer
         func blur(_ name: String, _ material: String, from source: [WPEResourceID], into target: WPEResourceID) {
             let identity = WPEPassIdentity("\(prefix)/\(name)")
+            volumetricGroups[identity] = members
             bind(identity, target, depth: nil)
             draw(WPEParitySceneDraw(pass: identity, objectID: "", shader: "blur_k3",
                                     source: .init(materialPath: "materials/util/\(material).json",
@@ -405,6 +411,7 @@ private struct WPEParitySceneEmitter {
             break
         }
         let identity = WPEPassIdentity("\(prefix)/combine")
+        volumetricGroups[identity] = members
         bind(identity, sceneColor, depth: sceneDepth)
         draw(WPEParitySceneDraw(pass: identity, objectID: "", shader: "volumetricscombine",
                                 source: .init(materialPath: "materials/util/volumetrics_combine.json",

@@ -1170,7 +1170,8 @@ final class WPEParityFrameRenderer {
         let ssaoRenderVars = uniforms.depth?.ssaoRenderVars ?? [:]
         let volumetricLights = plan.scene.scene.volumetricLights
         let volumetrics = volumetricLights.isEmpty ? nil
-            : WPEParityVolumetrics.frame(lights: volumetricLights, document: plan.document, transforms: layers,
+            : WPEParityVolumetrics.frame(lights: volumetricLights, document: plan.document,
+                                         groups: graphs.layout.frames[variant].volumetricGroups, transforms: layers,
                                          state: instance.state, camera: renderCamera, shadows: shadowLayout,
                                          shadowQuality: plan.scene.engineFlags.shadowQuality)
         executor.restoreResourceBindings(resourceBindings)

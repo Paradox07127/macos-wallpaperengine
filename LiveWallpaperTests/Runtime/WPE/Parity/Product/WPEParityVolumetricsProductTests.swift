@@ -45,8 +45,25 @@ final class WPEParityVolumetricsProductTests: XCTestCase {
         XCTAssertGreaterThan(on.centre, off.centre + 8, "volumetrics on \(on.centre), off \(off.centre)")
     }
 
-    private func render(volumetricsQuality: Int32, eye: String) async throws
-        -> (renderer: WPEParityFrameRenderer, centre: Double) {
+    func testAllHiddenGroupDrawsNothingAndMatchesRemovingItsLight() async throws {
+        let backdrop: [String: Any] = ["id": 1, "name": "backdrop", "image": "models/backdrop.mdl", "origin": "0 0 -60"]
+        let divider: [String: Any] = ["id": 2, "name": "divider", "image": "models/backdrop.mdl", "origin": "1000 0 -60"]
+        func light(_ id: Int, x: Int, visible: Bool = true) -> [String: Any] {
+            ["id": id, "name": "light\(id)", "light": "lpoint", "origin": "\(x) 0 0", "radius": 40, "intensity": 4,
+             "color": "1 1 1", "castvolumetrics": true, "visible": visible]
+        }
+        let hidden = try await render(volumetricsQuality: 2, eye: "0 0 100",
+                                      objects: [backdrop, light(3, x: -20, visible: false), divider, light(4, x: 0)])
+        let removed = try await render(volumetricsQuality: 2, eye: "0 0 100", objects: [backdrop, divider, light(4, x: 0)])
+        let frame = try XCTUnwrap(hidden.renderer.frames.first)
+        XCTAssertEqual(frame.volumetricGroups["volumetrics/group0/combine"], ["3"])
+        XCTAssertEqual(hidden.renderer.lastFrameDrawCount, removed.renderer.lastFrameDrawCount)
+        XCTAssertEqual(hidden.pixels, removed.pixels)
+        XCTAssertGreaterThan(removed.centre, 8)
+    }
+
+    private func render(volumetricsQuality: Int32, eye: String, objects: [[String: Any]]? = nil) async throws
+        -> (renderer: WPEParityFrameRenderer, centre: Double, pixels: [UInt8]) {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice(), "required product GPU")
         let engine = try WPEParityExternalFixtures.directory("WPE_ASSETS_DIR")
         let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath().standardizedFileURL
@@ -56,7 +73,7 @@ final class WPEParityVolumetricsProductTests: XCTestCase {
         let compiler = try WPEParityHelperShaderCompiler(helper: tools[0], dxcompiler: tools[1], metalIRConverter: tools[2],
                                                          workDirectory: scratch.appending(path: "shaderc"))
         let assets = WPEParityProgramAssets(sources: [.directory(scratch), .engine(.directory(engine))])
-        let document = try writeScene(eye: eye)
+        let document = try writeScene(eye: eye, objects: objects)
         let defaults = UserDefaults.appScoped()
         let key = WPEMetalFXSpatialUpscaler.renderScaleDefaultsKey
         let saved = defaults.object(forKey: key)
@@ -107,10 +124,10 @@ final class WPEParityVolumetricsProductTests: XCTestCase {
                 sum += Int(pixels[(y * 128 + x) * 4])
             }
         }
-        return (renderer, Double(sum) / Double(32 * 32))
+        return (renderer, Double(sum) / Double(32 * 32), Array(UnsafeBufferPointer(start: pixels, count: 128 * 128 * 4)))
     }
 
-    private func writeScene(eye: String) throws -> WPESceneDocument {
+    private func writeScene(eye: String, objects: [[String: Any]]?) throws -> WPESceneDocument {
         for directory in ["models", "materials"] {
             try FileManager.default.createDirectory(at: scratch.appending(path: directory), withIntermediateDirectories: true)
         }
@@ -122,7 +139,7 @@ final class WPEParityVolumetricsProductTests: XCTestCase {
             "general": ["orthogonalprojection": NSNull(), "fov": 50, "nearz": 1, "farz": 1000,
                         "ambientcolor": "0 0 0", "skylightcolor": "0 0 0", "clearenabled": true,
                         "clearcolor": "0 0 0", "camerashake": false, "cameraparallax": false],
-            "objects": [
+            "objects": objects ?? [
                 ["id": 1, "name": "backdrop", "image": "models/backdrop.mdl", "origin": "0 0 -60"],
                 ["id": 3, "name": "light", "light": "lpoint", "origin": "0 0 0", "radius": 40, "intensity": 4,
                  "color": "1 1 1", "castvolumetrics": true],

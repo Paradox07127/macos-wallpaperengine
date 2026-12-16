@@ -24,6 +24,7 @@ public struct WPEParityFrame: Hashable, Sendable {
     public let particleBlocks: [WPEParityParticleBlock]
     /// Both parts' `logicalSizes`.
     public let logicalSizes: [WPEResourceID: SIMD2<Int>]
+    public let volumetricGroups: [WPEPassIdentity: [String]]
 }
 
 public enum WPEParityFrameComposer {
@@ -102,6 +103,7 @@ public enum WPEParityFrameComposer {
         }
         return WPEParityFrame(operations: operations, resources: resources, draws: draws,
                               samplers: sceneFrame.samplers, owners: owners, particleBlocks: sceneFrame.particleBlocks,
-                              logicalSizes: sceneFrame.logicalSizes.merging(postFrame.logicalSizes) { scene, _ in scene })
+                              logicalSizes: sceneFrame.logicalSizes.merging(postFrame.logicalSizes) { scene, _ in scene },
+                              volumetricGroups: sceneFrame.volumetricGroups)
     }
 }

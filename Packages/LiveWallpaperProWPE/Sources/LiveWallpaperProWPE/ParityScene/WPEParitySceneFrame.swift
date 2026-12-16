@@ -157,6 +157,7 @@ public struct WPEParitySceneFrame: Hashable, Sendable {
     public let particleBlocks: [WPEParityParticleBlock]
     /// The unscaled extent of each resource an offscreen scale tier shrank; shaders keep seeing this size.
     public var logicalSizes: [WPEResourceID: SIMD2<Int>] = [:]
+    public var volumetricGroups: [WPEPassIdentity: [String]] = [:]
 }
 
 extension WPELogicalResource {
