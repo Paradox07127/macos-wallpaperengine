@@ -7,6 +7,7 @@ import LiveWallpaperProWPE
 import Metal
 import os
 import QuartzCore
+import simd
 import XCTest
 
 /// Captures, hibernate, static-scene pacing, activity and QA diagnostics of a parity scene on the render actor.
@@ -211,6 +212,42 @@ final class WPEParityProductRuntimeTests: XCTestCase {
             return runtime?.debugTrackSnapshots().first { $0.id == "902" }?.pendingDelay
         }
         XCTAssertEqual(delay, 4, "play() scheduled its wait from the bounds before the script's writes")
+    }
+
+    func testScriptPlayStartsASpatialSoundWhereTheScriptJustMovedIt() async throws {
+        let script = """
+        let n = 0;
+        export function update(value) {
+          n++;
+          if (n === 3) { thisLayer.origin = new Vec3(900, 100, 0); thisLayer.play(); }
+          return value;
+        }
+        """
+        let sound: [String: Any] = [
+            "id": 903, "name": "sfx", "sound": ["sounds/Melodysheep - Ether.flac"], "playbackmode": "loop",
+            "startsilent": true, "spatialization": true, "origin": "100 100 0",
+            "volume": ["value": 1, "script": script],
+        ]
+        let harness = try await makeHarness(withSound: true) { json in
+            json["objects"] = (json["objects"] as? [[String: Any]] ?? []) + [sound]
+        }
+        func track() async -> WPESoundRuntimeDebugTrackSnapshot? {
+            await harness.actor.run { actor in
+                actor.parityDriverForTesting?.soundRuntime?.debugTrackSnapshots().first { $0.id == "903" }
+            }
+        }
+        try await renderFrame(harness)
+        try await renderFrame(harness)
+        let idle = await track()
+        let before = try XCTUnwrap(idle?.spatialPosition)
+        XCTAssertNil(idle?.startedPosition)
+        try await renderFrame(harness)
+        let after = await track()
+        let moved = try XCTUnwrap(after?.spatialPosition)
+        let started = try XCTUnwrap(after?.startedPosition, "the script's play() never started the stream")
+        XCTAssertGreaterThan(simd_length(before - moved), 0.01)
+        XCTAssertLessThan(simd_length(started - moved), 1e-4,
+                          "the stream started at the previous frame's position \(before), not the moved one \(moved)")
     }
 
     func testRendererStateCarriesParityDiagnostics() async throws {

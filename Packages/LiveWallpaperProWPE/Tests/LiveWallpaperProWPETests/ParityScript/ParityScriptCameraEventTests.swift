@@ -166,6 +166,7 @@ final class ParityScriptCameraEventTests: XCTestCase {
              "fov": ["value": 50, "script": scripts.camera + "\nexport function init(v) { return v; }"]],
         ], assets: assets) { configuration in
             configuration.log = { _, message in log.messages.append(message) }
+            configuration.destroyLayer = { id, state in state.removeObject(id) }
         }
         let header = try XCTUnwrap(scene.document.paritySeeds.objects.first { $0.id == "2" })
         let queue = try XCTUnwrap(WPEParityCameraQueue(header: header, assets: assets) { _, _ in 0 })
@@ -305,6 +306,43 @@ final class ParityScriptCameraEventTests: XCTestCase {
         try scene.engine.start(state: &scene.state)
         scene.engine.tick(dt: 0.1, state: &scene.state)
         XCTAssertEqual(scene.state.scriptField("paths.0.rate", of: "2"), .vector(SIMD4(3, 0, 0, 0)))
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
+
+    func testARetainedPathWrapperGoesDeadWithItsCamera() throws {
+        let item = "export function init(value) { globalThis.savedPath = thisObject; return value; }"
+        let image = """
+        let n = 0;
+        export function update(value) {
+          n++;
+          const p = globalThis.savedPath;
+          if (n === 1) {
+            thisScene.destroyLayer(thisScene.getLayer('CamA'));
+          } else if (n === 2) {
+            p.play();
+            p.setFrame(5);
+            p.rate = 3;
+            console.log(['dead', p.isPlaying(), p.getFrame(), p.fps, p.frameCount, p.duration, p.rate, p.id,
+                         p.clockSource].join(' '));
+          }
+          return value;
+        }
+        """
+        let log = MessageLog()
+        var (scene, _) = try queueScene([Self.eyePath(10, ["visible": ["value": true, "script": item]])], log: log,
+                                        scripts: (image: image, camera: ""))
+        var commands: [WPEParityScriptEngine.PathCommand] = []
+        let forward = scene.engine.pathHandler
+        scene.engine.pathHandler = { id, item, command, value, visible, cameraVisible, daytime in
+            commands.append(command)
+            return forward?(id, item, command, value, visible, cameraVisible, daytime)
+        }
+        try scene.engine.start(state: &scene.state)
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        XCTAssertFalse(scene.state.isAlive("2"))
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        XCTAssertEqual(log.messages, ["dead        "])
+        XCTAssertEqual(commands, [], "a removed camera's path wrapper still reached the camera queue")
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
     }
 

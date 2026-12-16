@@ -574,7 +574,7 @@ final class WPEParitySceneDriver {
                             guard generation == loadGeneration else { throw CancellationError() }
                         }
                     }
-                    try withScriptSound(script.engine) { try renderer.attachScript(script) }
+                    try withScriptSound(script.engine, renderer: renderer) { try renderer.attachScript(script) }
                     try deliverScriptLanguage(to: renderer)
                 } catch let error as CancellationError {
                     throw error
@@ -644,7 +644,7 @@ final class WPEParitySceneDriver {
                 let current = currentTarget(sceneSize: planSource.sceneSize, isHDR: isHDR,
                                             pixelFormat: planSource.pixelFormat, renderScale: planSource.renderScale)
                 guard current == selection else { continue }
-                try withScriptSound(previous.instance.script?.engine) {
+                try withScriptSound(previous.instance.script?.engine, renderer: renderer) {
                     try renderer.adoptView(from: previous, userPropertiesJSON: scriptUserProperties)
                 }
                 recordResources(previous, .retiring)
@@ -697,7 +697,7 @@ final class WPEParitySceneDriver {
         )
         update.resolveMaterialFiles(of: planSource.scene, values: patch.newValues, changed: patch.changedKeys)
         do {
-            try withScriptSound(renderer.instance.script?.engine) {
+            try withScriptSound(renderer.instance.script?.engine, renderer: renderer) {
                 try renderer.applyUserProperties(update, changedJSON: WPEParitySceneScript.changedUserPropertiesJSON(
                     merged, keys: patch.changedKeys
                 ), mergedJSON: merged)
@@ -980,7 +980,7 @@ final class WPEParitySceneDriver {
                     state.recordGPUFailure(generation: generation, reason: buffer.error?.localizedDescription ?? "Scene command buffer failed")
                 }
             }
-            let submission = try withScriptSound(renderer.instance.script?.engine) {
+            let submission = try withScriptSound(renderer.instance.script?.engine, renderer: renderer) {
                 if resumingVideoFrame {
                     try renderer.resumeVideoFrame(completion: completion)
                 } else {
@@ -1045,7 +1045,7 @@ final class WPEParitySceneDriver {
               let script = renderer.instance.script,
               let data = try? JSONSerialization.data(withJSONObject: ["language": language]),
               let payload = String(data: data, encoding: .utf8) else { return }
-        withScriptSound(script.engine) {
+        withScriptSound(script.engine, renderer: renderer) {
             script.engine.dispatch(.applyGeneralSettings, payloadJSON: payload, state: &renderer.instance.state)
         }
         if let failure = script.engine.executionFailure {
@@ -1063,13 +1063,20 @@ final class WPEParitySceneDriver {
     }
 
     /// ISound calls reach the sound runtime only while `body` runs; script volume writes still drain at frame end.
-    private func withScriptSound<Result>(_ engine: WPEParityScriptEngine?, _ body: () throws -> Result) rethrows
-        -> Result {
+    private func withScriptSound<Result>(_ engine: WPEParityScriptEngine?, renderer: WPEParityFrameRenderer,
+                                         _ body: () throws -> Result) rethrows -> Result {
         guard let engine else { return try body() }
         return try engine.withSoundConsumers(volume: { _, _ in }, command: {
             soundRuntime?.setRandomDelay(minTime: $2.minTime.map(Double.init), maxTime: $2.maxTime.map(Double.init),
                                          forSoundID: $0)
             soundRuntime?.setDistance(attenuation: $2.attenuation, minDistance: $2.minDistance, forSoundID: $0)
+            if $1 == .play, renderer.instance.frameIndex > 0, let world = engine.currentWorldMatrix(of: $0)?.columns.3 {
+                soundRuntime?.setSpatialPosition(
+                    WPESoundRuntime.listenerPosition(source: SIMD3(world.x, world.y, world.z),
+                                                     camera: renderer.instance.camera),
+                    forSoundID: $0
+                )
+            }
             return soundRuntime?.applyScriptSoundCommand($1, forSoundID: $0, volume: $2.volume) ?? false
         }, body: body)
     }

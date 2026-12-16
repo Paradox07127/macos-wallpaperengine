@@ -96,6 +96,7 @@ struct WPESoundRuntimeDebugTrackSnapshot: Equatable, Sendable {
     let pendingDelay: Double?
     let spatialPosition: SIMD3<Float>?
     let appliedDistance: SIMD2<Float>?
+    let startedPosition: SIMD3<Float>?
 }
 #endif
 
@@ -130,6 +131,9 @@ final class WPESoundRuntime: Sendable {
         /// Paused by SceneScript: the next play resumes the queued file instead of picking a new one.
         var scriptPaused = false
         var spatial: Spatial?
+        #if DEBUG
+        var startedPosition: SIMD3<Float>?
+        #endif
 
         var waitsBetweenPlays: Bool {
             scheduler.mode == .random
@@ -145,6 +149,9 @@ final class WPESoundRuntime: Sendable {
             WPESoundRuntime.applyDistance(to: current.environment, attenuation: current.attenuation,
                                           minDistance: current.minDistance)
             spatial?.startPending = false
+            #if DEBUG
+            startedPosition = SIMD3(player.position.x, player.position.y, player.position.z)
+            #endif
         }
     }
 
@@ -505,7 +512,8 @@ final class WPESoundRuntime: Sendable {
                     playerVolume: track.player.volume,
                     pendingDelay: track.delayRemaining,
                     spatialPosition: track.spatial == nil ? nil : SIMD3(position.x, position.y, position.z),
-                    appliedDistance: parameters.map { SIMD2($0.referenceDistance, $0.rolloffFactor) }
+                    appliedDistance: parameters.map { SIMD2($0.referenceDistance, $0.rolloffFactor) },
+                    startedPosition: track.startedPosition
                 )
             }
         }

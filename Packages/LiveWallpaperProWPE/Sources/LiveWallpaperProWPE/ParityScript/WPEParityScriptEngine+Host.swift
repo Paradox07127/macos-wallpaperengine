@@ -457,8 +457,11 @@ extension WPEParityScriptEngine {
                 configuration.log(1, "IPath methods are unsupported without a product camera queue consumer")
                 return nil
             }
-            if command == .isPlaying, let state = activeState {
-                flushWrites(to: &state.pointee)
+            if let state = activeState {
+                guard state.pointee.isAlive(layers[layer].id) else { return nil }
+                if command == .isPlaying {
+                    flushWrites(to: &state.pointee)
+                }
             }
             let cameraVisible = activeState?.pointee.isVisible(layers[layer].id) ?? false
             return handler(layers[layer].id, item, command, Float(value), floats[entries[item].base * 4] != 0,
@@ -753,6 +756,10 @@ extension WPEParityScriptEngine {
         }
         sendStrings()
         invokeHost("setUserProperties", withArguments: [configuration.userPropertiesJSON])
+    }
+
+    public func currentWorldMatrix(of id: String) -> simd_float4x4? {
+        activeState.flatMap { worldMatrixHandler?(id, $0.pointee) }
     }
 
     private func worldMatrix(_ id: String, state: WPEParitySceneState) -> simd_float4x4? {

@@ -527,7 +527,8 @@ enum WPEParityScriptPrelude {
       owners[host.sceneBase + f.rel] = general;
     }
     host.addPathItem = function (base, fields, layer, index, id, clockSource) {
-      const op = (code, value = 0) => host.pathCommand(layer, index, code, value);
+      const camera = table[layer];
+      const op = (code, value = 0) => liveLayer(camera) ? host.pathCommand(layer, index, code, value) : undefined;
       const item = hidden({}, {
         play() { op(0); }, pause() { op(1); }, stop() { op(2); }, reset() { op(3); }, restart() { op(4); },
         isPlaying() { const r = op(5); return r == null ? undefined : r === 1; },
@@ -535,11 +536,11 @@ enum WPEParityScriptPrelude {
         setFrame(frame) { if (typeof frame === 'number' && Number.isFinite(Math.fround(frame))) op(7, frame); }
       });
       for (const f of fields) {
-        Object.defineProperty(item, f.name, accessor(() => base, f, o => o === item));
+        Object.defineProperty(item, f.name, accessor(() => base, f, o => o === item && liveLayer(camera)));
         owners[base + f.rel] = item;
       }
-      Object.defineProperty(item, 'id', { get: () => id, enumerable: true });
-      Object.defineProperty(item, 'clockSource', { get: () => clockSource, enumerable: true });
+      Object.defineProperty(item, 'id', { get: () => liveLayer(camera) ? id : undefined, enumerable: true });
+      Object.defineProperty(item, 'clockSource', { get: () => liveLayer(camera) ? clockSource : undefined, enumerable: true });
       Object.defineProperty(item, 'fps', { get() { const r = op(8); return r == null ? undefined : r; }, enumerable: true });
       Object.defineProperty(item, 'frameCount', { get() { const r = op(9); return r == null ? undefined : r; }, enumerable: true });
       Object.defineProperty(item, 'duration', { get() { const r = op(10); return r == null ? undefined : r; }, enumerable: true });
