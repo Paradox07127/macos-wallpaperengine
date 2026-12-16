@@ -48,4 +48,25 @@ struct WPESceneSoundSpatialParsingTests {
         let state = WPEParitySceneState(document: document, hdr: false)
         #expect(state.value(.origin, of: "7") == SIMD4(10, 20, 30, 0))
     }
+
+    @Test("A sound joins the layer transforms with its parent, scale and attachment")
+    func soundWorldFollowsLayerHierarchy() throws {
+        let json = #"""
+        {
+            "camera": {"center":"0 0 0"},
+            "general": {"orthogonalprojection":{"width":100,"height":100}},
+            "objects": [
+                {"id": 1, "name": "group", "origin": "100 0 0", "scale": "2 2 2"},
+                {"id": 2, "type": "sound", "sound": ["a.wav"], "parent": 1, "origin": "10 20 30",
+                 "attachment": "hand", "spatialization": true}
+            ]
+        }
+        """#
+        let document = try WPESceneDocumentParser.parse(data: Data(json.utf8))
+        let layers = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(100, 100))
+        #expect(layers.layers["2"]?.parentID == "1")
+        #expect(layers.layers["2"]?.attachment == "hand")
+        let world = layers.world("2").columns.3
+        #expect(SIMD3(world.x, world.y, world.z) == SIMD3(120, 40, 60))
+    }
 }

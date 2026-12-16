@@ -993,19 +993,9 @@ final class WPEParitySceneDriver {
             encodeCount += 1
             #endif
             if let soundRuntime {
-                renderer.takeScriptSoundVolumes { id, volume in
-                    soundRuntime.setVolume(Double(volume), forSoundID: id)
-                }
-                renderer.takeScriptSoundBounds { id, minimum, maximum in
-                    soundRuntime.setRandomDelay(minTime: minimum, maxTime: maximum, forSoundID: id)
-                }
-                renderer.takeSoundVisibility { id, visible in soundRuntime.setVisible(visible, forSoundID: id) }
-                let document = renderer.plan.document
                 let state = renderer.instance.state
-                for sound in document.soundObjects where sound.spatial {
-                    guard let origin = state.value(.origin, of: sound.id) else { continue }
-                    let parent = document.objectParentByID[sound.id].map(renderer.layers.world) ?? matrix_identity_float4x4
-                    let world = parent * SIMD4(origin.x, origin.y, origin.z, 1)
+                for sound in renderer.plan.document.soundObjects where sound.spatial {
+                    let world = renderer.layers.world(sound.id).columns.3
                     soundRuntime.setSpatialPosition(
                         WPESoundRuntime.listenerPosition(source: SIMD3(world.x, world.y, world.z),
                                                          camera: renderer.instance.camera),
@@ -1018,6 +1008,13 @@ final class WPEParitySceneDriver {
                     soundRuntime.setDistance(attenuation: scalar("attenuation", sound.attenuation),
                                              minDistance: scalar("mindistance", sound.minDistance), forSoundID: sound.id)
                 }
+                renderer.takeScriptSoundVolumes { id, volume in
+                    soundRuntime.setVolume(Double(volume), forSoundID: id)
+                }
+                renderer.takeScriptSoundBounds { id, minimum, maximum in
+                    soundRuntime.setRandomDelay(minTime: minimum, maxTime: maximum, forSoundID: id)
+                }
+                renderer.takeSoundVisibility { id, visible in soundRuntime.setVisible(visible, forSoundID: id) }
             }
             guard case let .committed(commandBuffer) = submission else { return false }
             submittedSceneBuffer = commandBuffer

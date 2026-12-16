@@ -102,7 +102,6 @@ public enum WPESceneDocumentParser {
             if kind != .image,
                kind != .particle,
                kind != .text,
-               kind != .sound,
                let object = parseTransformHostObject(
                    entry,
                    transform: transform

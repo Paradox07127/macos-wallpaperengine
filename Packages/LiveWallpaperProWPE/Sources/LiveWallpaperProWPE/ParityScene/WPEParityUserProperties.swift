@@ -28,11 +28,11 @@ public enum WPEParityUserProperties {
     /// (1401a4db0.c:39-142). Live (`.incremental`): the fields the renderer reads per frame or re-lays, and effect fields
     /// even when scripted. Everything else, other scripted fields included, is `.reload`.
     public static func bindings(document: WPESceneDocument) -> [String: [WPEScenePropertyBinding]] {
-        let layers = Set(WPEParityLayerTransform.layers(document: document).map(\.id))
+        let sounds = Set(document.soundObjects.map(\.id))
+        let layers = Set(WPEParityLayerTransform.layers(document: document).map(\.id)).subtracting(sounds)
         let images = Set(document.imageObjects.map(\.id))
         let particles = Set(document.particleObjects.map(\.id))
         let texts = Set(WPEParityTextObject.textObjects(in: document).map(\.id))
-        let sounds = Set(document.soundObjects.map(\.id))
         let lights = Set(document.lightObjects.map(\.id))
         let objects = WPEParityProgramScene.array(document.sourceJSON["objects"])
         var result: [String: [WPEScenePropertyBinding]] = [:]

@@ -657,35 +657,92 @@ struct WPESoundRuntimeTests {
         #expect(snapshot.scheduledSegmentCount == 0)
     }
 
-    @Test("Spatial track applies authored distance at stream start and later writes at the next stream")
-    func spatialDistanceAppliesPerStream() throws {
+    private static func spatialRuntime(files: [String]) throws -> (WPESoundRuntime, URL) {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("WPESoundSpatial-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        for file in files {
+            try writeTinyWAV(to: root.appendingPathComponent(file))
+        }
+        return (WPESoundRuntime(resolver: WPEMultiRootResourceResolver(primaryRootURL: root, dependencyMounts: [])), root)
+    }
+
+    private static func snapshot(_ runtime: WPESoundRuntime, _ id: String) -> WPESoundRuntimeDebugTrackSnapshot? {
+        runtime.debugTrackSnapshots().first { $0.id == id }
+    }
+
+    @Test("A spatial source sits at (0, 0, 99999) until the first frame publishes its position")
+    func spatialSourceStartsFarAway() throws {
+        let (runtime, root) = try Self.spatialRuntime(files: ["tone.wav"])
         defer { try? FileManager.default.removeItem(at: root) }
-        try Self.writeTinyWAV(to: root.appendingPathComponent("tone.wav"))
-        let runtime = WPESoundRuntime(resolver: WPEMultiRootResourceResolver(primaryRootURL: root, dependencyMounts: []))
         defer { runtime.stop() }
         let spatial = WPESceneSoundObject(id: "spatial", name: "Spatial", soundRelativePaths: ["tone.wav"], volume: 1,
-                                          playbackMode: "loop", startSilent: true, spatial: true, attenuation: 2,
-                                          minDistance: 40)
+                                          playbackMode: "loop", startSilent: false, spatial: true)
         let flat = WPESceneSoundObject(id: "flat", name: "Flat", soundRelativePaths: ["tone.wav"], volume: 1,
-                                       playbackMode: "loop", startSilent: true)
-
+                                       playbackMode: "loop", startSilent: false)
         #expect(runtime.prepare(sounds: [spatial, flat]) == 2)
+        #expect(Self.snapshot(runtime, "spatial")?.spatialPosition == SIMD3(0, 0, 99999))
         runtime.setSpatialPosition(SIMD3(3, 4, 5), forSoundID: "spatial")
         runtime.setSpatialPosition(SIMD3(3, 4, 5), forSoundID: "flat")
-        runtime.setDistance(attenuation: 3, minDistance: 5, forSoundID: "spatial")
-        var tracks = Dictionary(runtime.debugTrackSnapshots().map { ($0.id, $0) }) { first, _ in first }
-        #expect(tracks["spatial"]?.spatialPosition == SIMD3(3, 4, 5))
-        #expect(tracks["spatial"]?.appliedDistance == SIMD2(40, 2))
-        #expect(tracks["flat"]?.spatialPosition == nil)
-        #expect(tracks["flat"]?.appliedDistance == nil)
+        #expect(Self.snapshot(runtime, "spatial")?.spatialPosition == SIMD3(3, 4, 5))
+        #expect(Self.snapshot(runtime, "flat")?.spatialPosition == nil)
+        #expect(Self.snapshot(runtime, "flat")?.appliedDistance == nil)
+    }
 
-        _ = runtime.applyScriptSoundCommand(.stop, forSoundID: "spatial", volume: 1)
-        _ = runtime.applyScriptSoundCommand(.play, forSoundID: "spatial", volume: 1)
-        tracks = Dictionary(runtime.debugTrackSnapshots().map { ($0.id, $0) }) { first, _ in first }
-        #expect(tracks["spatial"]?.appliedDistance == SIMD2(5, 3))
+    @Test("A non-finite listener position keeps the last finite one")
+    func nonFiniteSpatialPositionIsIgnored() throws {
+        let (runtime, root) = try Self.spatialRuntime(files: ["tone.wav"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        defer { runtime.stop() }
+        let spatial = WPESceneSoundObject(id: "spatial", name: "Spatial", soundRelativePaths: ["tone.wav"], volume: 1,
+                                          playbackMode: "loop", startSilent: true, spatial: true)
+        #expect(runtime.prepare(sounds: [spatial]) == 1)
+        runtime.setSpatialPosition(SIMD3(3, 4, 5), forSoundID: "spatial")
+        runtime.setSpatialPosition(SIMD3(.nan, 0, .infinity), forSoundID: "spatial")
+        #expect(Self.snapshot(runtime, "spatial")?.spatialPosition == SIMD3(3, 4, 5))
+    }
+
+    @Test("A prequeued hidden spatial track takes the distance current when it starts")
+    func prequeuedSpatialTrackTakesDistanceAtStart() throws {
+        let (runtime, root) = try Self.spatialRuntime(files: ["tone.wav"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        defer { runtime.stop() }
+        let spatial = WPESceneSoundObject(id: "spatial", name: "Spatial", soundRelativePaths: ["tone.wav"], volume: 1,
+                                          playbackMode: "loop", startSilent: false, visible: false, spatial: true,
+                                          attenuation: 2, minDistance: 40)
+        #expect(runtime.prepare(sounds: [spatial]) == 1)
+        #expect(Self.snapshot(runtime, "spatial")?.hasOpenFile == true)
+        runtime.setDistance(attenuation: 3, minDistance: 5, forSoundID: "spatial")
+        runtime.setVisible(true, forSoundID: "spatial")
+        #expect(Self.snapshot(runtime, "spatial")?.appliedDistance == SIMD2(5, 3))
+    }
+
+    @Test("A loop's look-ahead refill keeps the playing stream's distance; a new stream takes the current one")
+    func loopRefillKeepsPlayingStreamDistance() throws {
+        let (runtime, root) = try Self.spatialRuntime(files: ["a.wav", "b.wav"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        defer { runtime.stop() }
+        let single = WPESceneSoundObject(id: "single", name: "Single", soundRelativePaths: ["a.wav"], volume: 1,
+                                         playbackMode: "loop", startSilent: false, spatial: true, attenuation: 2,
+                                         minDistance: 40)
+        let pair = WPESceneSoundObject(id: "pair", name: "Pair", soundRelativePaths: ["a.wav", "b.wav"], volume: 1,
+                                       playbackMode: "loop", startSilent: false, spatial: true, attenuation: 2,
+                                       minDistance: 40)
+        #expect(runtime.prepare(sounds: [single, pair]) == 2)
+        runtime.play()
+        #expect(Self.snapshot(runtime, "single")?.appliedDistance == SIMD2(40, 2))
+        runtime.setDistance(attenuation: 3, minDistance: 5, forSoundID: "single")
+        runtime.setDistance(attenuation: 3, minDistance: 5, forSoundID: "pair")
+
+        runtime.debugCompleteHeadSegment(forSoundID: "single")
+        #expect(Self.snapshot(runtime, "single")?.scheduledSegmentCount == 2)
+        #expect(Self.snapshot(runtime, "single")?.appliedDistance == SIMD2(40, 2))
+        runtime.debugCompleteHeadSegment(forSoundID: "pair")
+        #expect(Self.snapshot(runtime, "pair")?.appliedDistance == SIMD2(5, 3))
+
+        _ = runtime.applyScriptSoundCommand(.stop, forSoundID: "single", volume: 1)
+        _ = runtime.applyScriptSoundCommand(.play, forSoundID: "single", volume: 1)
+        #expect(Self.snapshot(runtime, "single")?.appliedDistance == SIMD2(5, 3))
     }
 
     @Test("Spatial gain follows the clamped inverse model: ref / (ref + rolloff · (max(d, ref) − ref))")

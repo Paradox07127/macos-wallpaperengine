@@ -104,6 +104,7 @@ final class WPESoundRuntime: Sendable {
         let environment: AVAudioEnvironmentNode
         var attenuation: Float
         var minDistance: Float
+        var startPending = false
     }
 
     private struct Track {
@@ -137,6 +138,13 @@ final class WPESoundRuntime: Sendable {
         /// Two queued segments is the minimum for a seamless loop (no completion/queue/lock round trip).
         var scheduleDepth: Int {
             waitsBetweenPlays ? 1 : 2
+        }
+
+        mutating func startSpatialStream() {
+            guard let current = spatial, current.startPending else { return }
+            WPESoundRuntime.applyDistance(to: current.environment, attenuation: current.attenuation,
+                                          minDistance: current.minDistance)
+            spatial?.startPending = false
         }
     }
 
@@ -217,6 +225,7 @@ final class WPESoundRuntime: Sendable {
                 if sound.spatial {
                     let environment = AVAudioEnvironmentNode()
                     Self.connectSpatial(player, through: environment, engine: state.engine)
+                    player.position = AVAudio3DPoint(x: 0, y: 0, z: 99999)
                     spatial = Spatial(environment: environment, attenuation: sound.attenuation,
                                       minDistance: sound.minDistance)
                 } else {
@@ -371,7 +380,8 @@ final class WPESoundRuntime: Sendable {
 
     func setSpatialPosition(_ position: SIMD3<Float>, forSoundID id: String) {
         state.withLock { state in
-            guard let track = state.tracks.first(where: { $0.id == id }), track.spatial != nil else { return }
+            guard position.x.isFinite, position.y.isFinite, position.z.isFinite,
+                  let track = state.tracks.first(where: { $0.id == id }), track.spatial != nil else { return }
             track.player.position = AVAudio3DPoint(x: position.x, y: position.y, z: position.z)
         }
     }
@@ -531,6 +541,10 @@ final class WPESoundRuntime: Sendable {
                 state.tracks[index].enabled = false
             }
         }
+        for index in state.tracks.indices where state.tracks[index].enabled
+            && !state.tracks[index].scheduledFiles.isEmpty {
+            state.tracks[index].startSpatialStream()
+        }
         guard state.tracks.contains(where: \.enabled) else {
             if state.engine.isRunning {
                 state.engine.pause()
@@ -617,14 +631,13 @@ final class WPESoundRuntime: Sendable {
             let epoch = state.tracks[trackIndex].epoch
             let token = state.tracks[trackIndex].token
             let player = state.tracks[trackIndex].player
+            if state.tracks[trackIndex].scheduledFiles.isEmpty {
+                state.tracks[trackIndex].spatial?.startPending = true
+            }
             state.tracks[trackIndex].scheduler.didSchedule()
             state.tracks[trackIndex].scheduledFiles.append(file)
             state.tracks[trackIndex].lastScheduledPathIndex = pathIndex
             state.tracks[trackIndex].needsReschedule = false
-            if let spatial = state.tracks[trackIndex].spatial {
-                Self.applyDistance(to: spatial.environment, attenuation: spatial.attenuation,
-                                   minDistance: spatial.minDistance)
-            }
             if state.engine.isRunning, player.isPlaying {
                 captureRandomDelay(in: &state, trackIndex: trackIndex)
             }
@@ -664,7 +677,11 @@ final class WPESoundRuntime: Sendable {
                 state.tracks[index].needsReschedule = true
                 return
             }
+            if state.tracks[index].urls.count > 1 {
+                state.tracks[index].spatial?.startPending = true
+            }
             if fillSchedule(in: &state, trackIndex: index) {
+                state.tracks[index].startSpatialStream()
                 if state.engine.isRunning, !state.tracks[index].player.isPlaying {
                     state.tracks[index].player.play()
                 }
