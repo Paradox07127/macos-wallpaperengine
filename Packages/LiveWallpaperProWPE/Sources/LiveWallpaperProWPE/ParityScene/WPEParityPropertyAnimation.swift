@@ -97,6 +97,8 @@ public final class WPEParityPropertyAnimation {
     private let framesPerSecond: Float
     private let length: Int
     private let mode: Mode
+    private let timeOfDay: Bool
+    private var timeOfDayAligned = false
     /// Flag bit29; options.startpaused seeds it.
     private var paused: Bool
     private let samples: [[Float]]
@@ -136,7 +138,9 @@ public final class WPEParityPropertyAnimation {
         case "single": mode = .single
         default: mode = .loop
         }
-        paused = options["startpaused"] == .bool(true)
+        timeOfDay = WPEParityProgramScene.string(options["mode"]) == "timeofday"
+            && animation["scope"] != .string("global") && parentKey == nil
+        paused = !timeOfDay && options["startpaused"] == .bool(true)
 
         var offsets = [Float](repeating: 0, count: 4)
         if animation["relative"] == .bool(true), case let .string(value) = property["value"] {
@@ -184,9 +188,9 @@ public final class WPEParityPropertyAnimation {
     }
 
     /// Advances without allocation; pass the same frame stamp to all bindings sharing a root.
-    public func advance(dt: Float, frameStamp: UInt64? = nil, collectEvents: Bool = true) {
+    public func advance(dt: Float, daytime: Float = 0, frameStamp: UInt64? = nil, collectEvents: Bool = true) {
         if let root {
-            root.advance(dt: dt, frameStamp: frameStamp, collectEvents: collectEvents)
+            root.advance(dt: dt, daytime: daytime, frameStamp: frameStamp, collectEvents: collectEvents)
             return
         }
         if let frameStamp, lastFrameStamp == frameStamp {
@@ -195,7 +199,24 @@ public final class WPEParityPropertyAnimation {
         lastFrameStamp = frameStamp
         firedEvents.removeAll(keepingCapacity: true)
         collectsEvents = collectEvents
-        step(rate * dt)
+        guard timeOfDay else {
+            step(rate * dt)
+            return
+        }
+        let target = duration * daytime
+        if timeOfDayAligned {
+            var delta = target - clockTime
+            if delta < duration * -0.5 {
+                delta += duration
+            } else if delta > duration * 0.5 {
+                delta -= duration
+            }
+            if delta != 0 {
+                step(delta)
+            }
+        }
+        clockTime = target
+        timeOfDayAligned = true
     }
 
     /// Camera queue item reuse (1401f2ad0:2b95–2ba9): clear finished and reset time, retaining reverse/paused state.

@@ -7,7 +7,7 @@ final class ParityUniformClockTests: XCTestCase {
         XCTAssertEqual(clock.normalizedRate, 1)
         clock.setRate(percent: 1250)
         XCTAssertTrue(clock.advance(elapsed: 0.1, paused: false))
-        XCTAssertEqual(clock.frametime, 0.25)
+        XCTAssertEqual(clock.frametime, 0.1)
         XCTAssertTrue(clock.advance(elapsed: 0.04, paused: false))
         XCTAssertEqual(clock.normalizedRate, 12.5, "an update without a settings write keeps the normalized rate")
         clock.setRate(percent: 0)
@@ -20,10 +20,12 @@ final class ParityUniformClockTests: XCTestCase {
         clock.advance(elapsed: 0, paused: false)
         XCTAssertEqual(clock.frametime, 1e-4)
         clock.advance(elapsed: 10, paused: false)
-        XCTAssertEqual(clock.frametime, 0.25)
+        XCTAssertEqual(clock.frametime, 0.1)
+        clock.advance(elapsed: 0.25, paused: false)
+        XCTAssertEqual(clock.frametime, 0.1)
         clock.setRate(percent: 1000)
-        clock.advance(elapsed: 0.1, paused: false)
-        XCTAssertEqual(clock.frametime, 0.25)
+        clock.advance(elapsed: 0.05, paused: false)
+        XCTAssertEqual(clock.frametime, 0.1)
         clock.setRate(percent: 10)
         clock.advance(elapsed: 1e-4, paused: false)
         XCTAssertEqual(clock.frametime, 1e-4)
@@ -95,8 +97,8 @@ final class ParityUniformClockTests: XCTestCase {
 
     func testTimeWrapsOnlyWhenPublishedFloatExceeds432000() {
         var clock = WPEParityClock()
-        for _ in 0 ..< 1_728_000 {
-            clock.advance(elapsed: 1, paused: false)
+        for _ in 0 ..< 6_912_000 {
+            clock.advance(elapsed: 0.0625, paused: false)
         }
         XCTAssertEqual(clock.time, 432_000)
         XCTAssertEqual(clock.timeUniform, 432_000)
@@ -122,8 +124,8 @@ final class ParityUniformClockTests: XCTestCase {
 
     func testSmallStepsKeepAdvancingWhenPublishedFloatCannotRepresentEachStep() {
         var clock = WPEParityClock()
-        for _ in 0 ..< 524_288 {
-            clock.advance(elapsed: 0.25, paused: false)
+        for _ in 0 ..< 2_097_152 {
+            clock.advance(elapsed: 0.0625, paused: false)
         }
         XCTAssertEqual(clock.timeUniform, 131_072)
         for _ in 0 ..< 1000 {

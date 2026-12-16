@@ -29,6 +29,7 @@ public struct WPESceneDocument: Equatable, Sendable {
     /// so a script cannot show under a hidden group.
     public let objectParentByID: [String: String]
     public let ownVisibilityByID: [String: Bool]
+    public let sortOrderByID: [String: Int32]
 
     public init(
         sourceJSON: WPESceneJSONValue = .object([:]),
@@ -47,7 +48,8 @@ public struct WPESceneDocument: Equatable, Sendable {
         lightObjects: [WPESceneLightObject] = [],
         objectPaintOrder: [String: Int] = [:],
         objectParentByID: [String: String] = [:],
-        ownVisibilityByID: [String: Bool] = [:]
+        ownVisibilityByID: [String: Bool] = [:],
+        sortOrderByID: [String: Int32] = [:]
     ) {
         self.sourceJSON = sourceJSON
         self.resolvedGeneralJSON = resolvedGeneralJSON ?? sourceJSON["general"] ?? .object([:])
@@ -67,6 +69,7 @@ public struct WPESceneDocument: Equatable, Sendable {
         self.objectPaintOrder = objectPaintOrder
         self.objectParentByID = objectParentByID
         self.ownVisibilityByID = ownVisibilityByID
+        self.sortOrderByID = sortOrderByID
     }
 }
 

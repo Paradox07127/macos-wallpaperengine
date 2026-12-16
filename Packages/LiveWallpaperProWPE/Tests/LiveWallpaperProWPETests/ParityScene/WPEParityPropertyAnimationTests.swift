@@ -261,6 +261,52 @@ struct WPEParityPropertyAnimationTests {
         #expect(animation.time == 0.25)
     }
 
+    @Test func timeOfDayFirstFrameAlignsWithoutEventsThenStepsAcrossKeyframes() throws {
+        let animation = try #require(WPEParityPropertyAnimation(
+            property: property(channels: [[key(0, 0), key(4, 1)]], fps: 4, length: 4, options: [
+                "mode": "timeofday", "startpaused": true, "events": [["frame": 2, "name": "noon"]],
+            ]), valueType: .float
+        ))
+        animation.rate = 0
+        animation.advance(dt: 0.1, daytime: 0.75)
+        #expect(animation.time == 0.75)
+        #expect(animation.firedEvents.isEmpty)
+        animation.advance(dt: 0.1, daytime: 0.25)
+        #expect(animation.time == 0.25)
+        #expect(animation.firedEvents.map(\.name) == ["noon"])
+        animation.advance(dt: 0.1, daytime: 0.375)
+        #expect(animation.time == 0.375)
+        #expect(animation.firedEvents.isEmpty)
+        animation.advance(dt: 0.1, daytime: 0.625)
+        #expect(animation.firedEvents.map(\.name) == ["noon"])
+    }
+
+    @Test func timeOfDayWrapsTheDeltaAcrossMidnight() throws {
+        let animation = try #require(WPEParityPropertyAnimation(
+            property: property(channels: [[key(0, 0), key(4, 1)]], fps: 4, length: 4, options: [
+                "mode": "timeofday",
+                "events": [["frame": 0, "name": "midnight"], ["frame": 3, "name": "evening"]],
+            ]), valueType: .float
+        ))
+        animation.advance(dt: 0, daytime: 0.875)
+        animation.advance(dt: 0, daytime: 0.125)
+        #expect(animation.firedEvents.map(\.name) == ["midnight"])
+        #expect(animation.time == 0.125)
+        animation.advance(dt: 0, daytime: 0.875)
+        #expect(animation.firedEvents.map(\.name) == ["midnight"])
+        #expect(animation.time == 0.875)
+    }
+
+    @Test func timeOfDayRequiresAnOwnClock() throws {
+        let animation = try #require(WPEParityPropertyAnimation(
+            property: property(channels: [[key(0, 0), key(4, 1)]], fps: 4, length: 4, options: [
+                "mode": "timeofday", "parent": ["key": "origin"],
+            ]), valueType: .float
+        ))
+        animation.advance(dt: 0.25, daytime: 0.75)
+        #expect(animation.time == 0.25)
+    }
+
     @Test func startPausedKeepsProducingItsInitialValue() throws {
         let animation = try #require(WPEParityPropertyAnimation(
             property: property(channels: [[key(0, 2), key(4, 10)]], fps: 4, length: 4,

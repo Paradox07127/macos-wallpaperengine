@@ -1040,7 +1040,7 @@ final class WPEParityFrameRenderer {
         }
         consumeMediaInputs()
         // Animations run after the object update and the camera, and render reads their values.
-        instance.animations.advance(dt: instance.clock.frametime, state: &instance.state)
+        instance.animations.advance(dt: instance.clock.frametime, daytime: daytime, state: &instance.state)
         if let script = instance.script {
             for event in instance.animations.firedEvents {
                 script.engine.dispatch(.animationEvent, payloadJSON: event.payloadJSON, target: event.objectID, state: &instance.state)

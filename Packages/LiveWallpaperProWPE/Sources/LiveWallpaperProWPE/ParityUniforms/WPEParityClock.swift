@@ -1,7 +1,7 @@
 /// WPE's frame clock (140110630.c:645-724, 14017fa70.c:213-223).
 public struct WPEParityClock: Sendable {
     public static let minimumStep: Float = 1e-4
-    public static let maximumStep: Float = 0.25
+    public static let maximumStep: Float = 0.1
     public static let wrapTime: Float = 432_000
     /// DAT_140492620.
     public static let rampSnap: Float = 0.01

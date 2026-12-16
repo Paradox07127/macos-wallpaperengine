@@ -20,8 +20,8 @@ final class WPEParitySpriteAtlasTests: XCTestCase {
         let plan = try makePlan(image, device: device)
 
         // t = 0.25 is in frame 0 (image 0); t = 0.75 is in frame 1 (image 1).
-        let first = try boundTexture(plan, advances: 1)
-        let second = try boundTexture(plan, advances: 3)
+        let first = try boundTexture(plan, advances: 2)
+        let second = try boundTexture(plan, advances: 6)
         XCTAssertTrue(first === image.texture, "frame 0 binds image 0")
         XCTAssertFalse(second === image.texture, "frame 1 binds image 1, not image 0")
         XCTAssertEqual(second.pixelFormat, first.pixelFormat)
@@ -39,8 +39,8 @@ final class WPEParitySpriteAtlasTests: XCTestCase {
         animation.setFrame(1)
         let table = [WPEParitySceneResource.layerImage("1"): image.texture]
 
-        let first = try boundTexture(plan, advances: 1, table: table, textureAnimations: ["1": animation])
-        let second = try boundTexture(plan, advances: 3, table: table, textureAnimations: ["1": animation])
+        let first = try boundTexture(plan, advances: 2, table: table, textureAnimations: ["1": animation])
+        let second = try boundTexture(plan, advances: 6, table: table, textureAnimations: ["1": animation])
         XCTAssertFalse(first === image.texture, "the stopped frame 1 binds image 1, not the clock's frame 0")
         XCTAssertTrue(first === second)
     }
@@ -71,7 +71,7 @@ final class WPEParitySpriteAtlasTests: XCTestCase {
                               textureAnimations: [String: WPEParityTextureAnimation] = [:]) throws -> MTLTexture {
         var clock = WPEParityClock()
         for _ in 0 ..< advances {
-            clock.advance(elapsed: 0.25, paused: false)
+            clock.advance(elapsed: 0.125, paused: false)
         }
         let frame = WPEParityUniformFrame(clock: clock, daytime: 0,
                                           screen: WPEParityUniformScreen(clientWidth: 1, clientHeight: 1),

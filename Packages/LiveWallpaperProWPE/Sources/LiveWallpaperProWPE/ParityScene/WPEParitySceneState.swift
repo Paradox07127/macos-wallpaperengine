@@ -452,6 +452,9 @@ public struct WPEParitySceneState: Sendable {
         transparentOrder = commonOrder.filter(transparentMembers.contains)
         self.transparentMembers = transparentMembers
         self.fullscreenMembers = fullscreenMembers
+        for (id, sortOrder) in document.sortOrderByID {
+            scriptFields[ScriptFieldKey(objectID: id, name: "sortorder")] = .integer(sortOrder)
+        }
         parents = ids.map { document.objectParentByID[$0].flatMap { indexByID[$0] } }
         attachments = WPEParityLayerTransform.attachmentNames(document).reduce(into: [:]) { result, entry in
             if let index = indexByID[entry.key] {
@@ -541,8 +544,6 @@ public struct WPEParitySceneState: Sendable {
         return true
     }
 
-    /// 1401865c0 keys each member by its own local origin, unparented; 14019ee60 moves one only past a strictly
-    /// smaller key, so ties keep the previous order. A changed order is a membership change.
     public mutating func sortTransparentMembers(viewForward f: SIMD3<Float>) {
         let keys = transparentOrder.map { id -> Float in
             guard !fullscreenMembers.contains(id) else { return -.infinity }
@@ -550,7 +551,19 @@ public struct WPEParitySceneState: Sendable {
             // This summation order, unfused (0x1401865c0 asm :58-69).
             return (o.y * f.y + o.x * f.x) + o.z * f.z
         }
-        let order = transparentOrder.indices.sorted { keys[$0] > keys[$1] }.map { transparentOrder[$0] }
+        let sortOrders = transparentOrder.map { id -> Int32 in
+            guard case let .integer(sortOrder)? = scriptField("sortorder", of: id) else { return 0 }
+            return sortOrder
+        }
+        let order = transparentOrder.indices.sorted {
+            if sortOrders[$0] != sortOrders[$1] {
+                return sortOrders[$0] < sortOrders[$1]
+            }
+            if keys[$0] != keys[$1] {
+                return keys[$0] > keys[$1]
+            }
+            return $0 < $1
+        }.map { transparentOrder[$0] }
         guard order != transparentOrder else { return }
         transparentOrder = order
         membershipGeneration += 1

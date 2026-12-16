@@ -139,11 +139,11 @@ public struct WPEParitySceneAnimations {
 
     /// Advances every animation by the frame's `dt` and writes the values; a channel count other than the property's
     /// component count writes nothing.
-    public mutating func advance(dt: Float, state: inout WPEParitySceneState) {
+    public mutating func advance(dt: Float, daytime: Float = 0, state: inout WPEParitySceneState) {
         frameStamp &+= 1
         firedEvents.removeAll(keepingCapacity: true)
         for binding in bindings {
-            binding.animation.advance(dt: dt, frameStamp: frameStamp)
+            binding.animation.advance(dt: dt, daytime: daytime, frameStamp: frameStamp)
             for event in binding.animation.firedEvents {
                 firedEvents.append(FiredEvent(objectID: binding.objectID, name: event.name,
                                               payloadJSON: event.payloadJSON, frame: event.frame))

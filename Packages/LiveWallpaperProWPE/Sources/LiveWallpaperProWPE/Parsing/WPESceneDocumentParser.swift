@@ -53,6 +53,10 @@ public enum WPESceneDocumentParser {
         // Parsing composes authored transform seeds; only the bounded parity VM executes scripts.
         let camera = runtimeCameraObjectOverride(activeCamera, objects: objectsByID, base: authoredCamera)
         let (objectParentByID, ownVisibilityByID) = objectHierarchy(from: objectsByID)
+        let sortOrderByID = objectsByID.compactMapValues { object in
+            parseDouble((object["sortorder"] as? [String: Any])?["value"] ?? object["sortorder"])
+                .flatMap { WPEAuthoredInteger.truncated($0, as: Int32.self) }
+        }
         let inheritedAttachments = inheritedGroupAttachments(from: objectsByID)
         var imageObjects: [WPESceneImageObject] = []
         var modelDataObjects: [WPESceneModelDataObject] = []
@@ -161,7 +165,8 @@ public enum WPESceneDocumentParser {
             lightObjects: lightObjects,
             objectPaintOrder: objectPaintOrder,
             objectParentByID: objectParentByID,
-            ownVisibilityByID: ownVisibilityByID
+            ownVisibilityByID: ownVisibilityByID,
+            sortOrderByID: sortOrderByID
         )
     }
 
