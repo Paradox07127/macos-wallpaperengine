@@ -127,6 +127,37 @@ struct ParityPuppetBonePhysicsTests {
         }
     }
 
+    @Test("A script world write on a displaced simulated bone lands exactly and carries its child")
+    func scriptWriteIgnoresTheSimulatedOffset() throws {
+        var animator = try Self.animator(armJSON: #"{"t":true,"se":true,"ti":100}"#)
+        animator.advance(dt: Self.dt)
+        animator.applyBonePhysicsImpulse(linear: SIMD3(6, 0, 0), angles: .zero, at: 1)
+        animator.advance(dt: Self.dt)
+        #expect(animator.boneWorld[1] != Self.translation(1, 0, 0))
+        animator.setBoneWorld(Self.translation(20, 0, 0), at: 1)
+        #expect(animator.boneWorld[1] == Self.translation(20, 0, 0))
+        #expect(animator.boneWorld[2] == Self.translation(30, 0, 0))
+    }
+
+    @Test("With an enabled layer the local pose reports the simulated transform")
+    func animatedLocalFollowsTheSimulation() throws {
+        var animator = try Self.animator(armJSON: #"{"t":true,"se":true,"ti":100}"#, animated: true)
+        animator.advance(dt: Self.dt)
+        animator.applyBonePhysicsImpulse(linear: SIMD3(6, 0, 0), angles: .zero, at: 1)
+        animator.advance(dt: Self.dt)
+        #expect(abs(animator.boneLocal[1].columns.3.x - (1 + Float(6.0 / 30))) < 1e-5)
+        #expect(simd_almost_equal_elements(animator.boneLocal[1], animator.boneWorld[1], 1e-6))
+    }
+
+    @Test("A script move of the parent after a step becomes the history of the next step")
+    func scriptMoveFeedsTheNextStep() throws {
+        var animator = try Self.animator(armJSON: #"{"t":true,"se":true}"#)
+        animator.advance(dt: Self.dt)
+        animator.setBoneWorld(Self.translation(3, 0, 0), at: 0)
+        animator.advance(dt: Self.dt)
+        #expect(simd_almost_equal_elements(animator.boneWorld[1], Self.translation(4, 0, 0), 1e-5))
+    }
+
     @Test("Without a simulated bone there is no state to address")
     func noPhysicsAllocatesNoState() throws {
         let animator = try Self.animator(armJSON: "")
@@ -152,7 +183,7 @@ struct ParityPuppetBonePhysicsTests {
         WPEParityPuppetAnimator.angles(of: translation(1, 0, 0).inverse * animator.boneWorld[1])
     }
 
-    private static func animator(armJSON: String) throws -> WPEParityPuppetAnimator {
+    private static func animator(armJSON: String, animated: Bool = false) throws -> WPEParityPuppetAnimator {
         func floats(_ matrix: simd_float4x4) -> [Float] {
             [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
         }
@@ -162,6 +193,10 @@ struct ParityPuppetBonePhysicsTests {
                           simulationJSON: armJSON, physics: WPEPuppetBonePhysics(json: armJSON, mdlvVersion: 26)),
             WPEPuppetBone(index: 2, parentIndex: 1, rawMatrix: floats(translation(10, 0, 0)), name: "hand"),
         ]
-        return WPEParityPuppetAnimator(model: WPEPuppetModel(version: 26, meshes: [], bones: bones), layers: [])
+        let idle = WPEPuppetAnimation(id: 1, name: "idle", mode: "loop", fps: 30, frameCount: 1, channels: [])
+        return WPEParityPuppetAnimator(
+            model: WPEPuppetModel(version: 26, meshes: [], bones: bones, animations: [idle]),
+            layers: animated ? [WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: 1)] : []
+        )
     }
 }

@@ -434,6 +434,7 @@ public struct WPEPuppetIK: Equatable, Sendable {
         public let boneIndex: Int
         public let kind: UInt32
         public let matrix: simd_float4x4
+        public var restMatrix: simd_float4x4?
     }
 
     public struct Link: Equatable, Sendable {
@@ -1527,8 +1528,8 @@ public enum WPEMdlParser {
                         physics: bone.physics
                     )
                 }
-                for _ in ik.targets {
-                    _ = try matrix()
+                for target in ik.targets.indices {
+                    ik.targets[target].restMatrix = try matrix()
                 }
             }
             var constrainedTargets = Set<Int>()

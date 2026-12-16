@@ -68,6 +68,33 @@ struct ParityPuppetIKTests {
         #expect(Self.animator(sections: 2, target: SIMD3(12, 9, 0)).bonePhysicsCount == 4)
     }
 
+    @Test("Without an enabled layer the chain is not solved and IK joints follow their parents at rest")
+    func restPathSkipsTheSolver() {
+        var animator = Self.animator(sections: 2, target: SIMD3(12, 9, 0), animated: false)
+        animator.advance(dt: 1.0 / 30)
+        #expect(simd_length(Self.position(animator, 2) - SIMD3(10, 0, 0)) < 1e-5)
+        #expect(simd_length(Self.position(animator, 3) - SIMD3(20, 0, 0)) < 1e-5)
+    }
+
+    @Test("The goal rests at the alternate target matrix when the skeleton supplies one")
+    func alternateTargetMatrixIsTheGoal() {
+        var animator = Self.animator(sections: 2, target: SIMD3(0, 50, 0), restTarget: SIMD3(12, 9, 0))
+        animator.advance(dt: 1.0 / 30)
+        #expect(simd_length(Self.position(animator, 3) - SIMD3(12, 9, 0)) < 0.32)
+    }
+
+    @Test("A script world write on an IK joint lands exactly, moves its child and is not re-solved")
+    func scriptWriteOnAnIKJointIsExact() {
+        var animator = Self.animator(sections: 2, target: SIMD3(12, 9, 0))
+        animator.advance(dt: 1.0 / 30)
+        let shoulder = animator.boneWorld[1]
+        let written = Self.translation(SIMD3(3, -4, 0))
+        animator.setBoneWorld(written, at: 2)
+        #expect(simd_almost_equal_elements(animator.boneWorld[2], written, 1e-5))
+        #expect(simd_almost_equal_elements(animator.boneWorld[3], written * animator.boneLocal[3], 1e-5))
+        #expect(animator.boneWorld[1] == shoulder)
+    }
+
     private static func bend(_ animator: WPEParityPuppetAnimator) -> Float {
         let upper = position(animator, 2) - position(animator, 1)
         let lower = position(animator, 3) - position(animator, 2)
@@ -85,15 +112,16 @@ struct ParityPuppetIKTests {
         return SIMD3(column.x, column.y, column.z)
     }
 
-    private static func animator(sections: Int, target: SIMD3<Float>, jointJSON: String = "", endJSON: String = "")
-        -> WPEParityPuppetAnimator {
+    private static func translation(_ offset: SIMD3<Float>) -> simd_float4x4 {
+        var matrix = matrix_identity_float4x4
+        matrix.columns.3 = SIMD4(offset, 1)
+        return matrix
+    }
+
+    private static func animator(sections: Int, target: SIMD3<Float>, jointJSON: String = "", endJSON: String = "",
+                                 restTarget: SIMD3<Float>? = nil, animated: Bool = true) -> WPEParityPuppetAnimator {
         func floats(_ matrix: simd_float4x4) -> [Float] {
             [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
-        }
-        func translation(_ offset: SIMD3<Float>) -> simd_float4x4 {
-            var matrix = matrix_identity_float4x4
-            matrix.columns.3 = SIMD4(offset, 1)
-            return matrix
         }
         let end = sections + 1
         var bones = [
@@ -109,12 +137,17 @@ struct ParityPuppetIKTests {
         let link = WPEPuppetIK.Link(boneIndex: end, flags: 1, reach: Float(10 * sections), minimum: 0,
                                     bones: Array(1 ... end))
         let ik = WPEPuppetIK(
-            targets: [WPEPuppetIK.Target(name: "goal", boneIndex: end, kind: 0, matrix: translation(target))],
+            targets: [WPEPuppetIK.Target(name: "goal", boneIndex: end, kind: 0, matrix: translation(target),
+                                         restMatrix: restTarget.map(translation))],
             lengths: [0, 0] + [Float](repeating: 10, count: sections),
             restDirections: (0 ... end).map { $0 >= 1 && $0 < end ? [$0 + 1: SIMD3(1, 0, 0)] : [:] },
             chains: [WPEPuppetIK.Chain(boneIndex: 1, targets: [],
                                        segments: [WPEPuppetIK.Segment(boneIndex: 1, links: [link])])]
         )
-        return WPEParityPuppetAnimator(model: WPEPuppetModel(version: 26, meshes: [], bones: bones, ik: ik), layers: [])
+        let idle = WPEPuppetAnimation(id: 1, name: "idle", mode: "loop", fps: 30, frameCount: 1, channels: [])
+        return WPEParityPuppetAnimator(
+            model: WPEPuppetModel(version: 26, meshes: [], bones: bones, animations: [idle], ik: ik),
+            layers: animated ? [WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: 1)] : []
+        )
     }
 }

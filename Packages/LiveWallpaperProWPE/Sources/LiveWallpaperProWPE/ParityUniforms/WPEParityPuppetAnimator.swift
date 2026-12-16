@@ -230,7 +230,9 @@ public struct WPEParityPuppetAnimator: Sendable {
     private let bonePhysics: [WPEPuppetBonePhysics?]
     private var physicsStates: [BonePhysicsState] = []
     private var previousScene: [simd_float4x4] = []
+    private var sceneModel = matrix_identity_float4x4
     private let ik: WPEPuppetIK
+    private let ikTargets: [simd_float4x4]
     private let bindWorld: [simd_float4x4]
     private let ikDriven: [Bool]
     private let chainAt: [Int?]
@@ -265,6 +267,11 @@ public struct WPEParityPuppetAnimator: Sendable {
         bindWorld = Self.world(locals: rawLocal, parents: parents)
         inverseBindWorld = bindWorld.map(\.inverse)
         ik = model.ik
+        ikTargets = model.ik.targets.map { target in
+            var pose = Self.pose(of: target.restMatrix ?? target.matrix)
+            pose.scale = .one
+            return pose.matrix
+        }
         ikDriven = model.bones.map { $0.simulationType & 2 != 0 }
         var chainAt = [Int?](repeating: nil, count: rawLocal.count)
         for (index, chain) in model.ik.chains.enumerated() {
@@ -561,7 +568,7 @@ public struct WPEParityPuppetAnimator: Sendable {
     /// A script write into this frame's pose: descendants recompose now, the next update overwrites it.
     public mutating func setBoneLocal(_ matrix: simd_float4x4, at bone: Int) {
         boneLocal[bone] = matrix
-        compose(from: bone)
+        recompose(from: bone)
     }
 
     /// Writes the local that puts `bone` at `world` (puppet space) under its parent's current world.
@@ -742,7 +749,9 @@ public struct WPEParityPuppetAnimator: Sendable {
         }
         var samples = [Pose?](repeating: nil, count: poses.count)
         var totals = [Float](repeating: 0, count: poses.count)
+        var animated = false
         for layer in layers where layer.enabled {
+            animated = true
             for bone in samples.indices {
                 samples[bone] = nil
                 totals[bone] = 0
@@ -777,43 +786,58 @@ public struct WPEParityPuppetAnimator: Sendable {
         for bone in poses.indices {
             boneLocal[bone] = poses[bone]?.matrix ?? restLocal[bone]
         }
-        compose(from: 0, step: physicsStates.isEmpty ? nil : step)
+        compose(step: physicsStates.isEmpty ? nil : step, animated: animated)
     }
 
-    /// Parents precede their children, so recomposing from `first` covers every descendant of it.
-    private mutating func compose(from first: Int, step: (dt: Float, model: simd_float4x4)? = nil) {
+    private mutating func compose(step: (dt: Float, model: simd_float4x4)?, animated: Bool) {
         var scene: [simd_float4x4] = []
         let modelScale = step.map { step in
             (simd_length(step.model.columns.0) + simd_length(step.model.columns.1) + simd_length(step.model.columns.2)) / 3
         }
-        for bone in first ..< boneLocal.count {
-            guard !ikDriven[bone] || chainAt[bone] != nil else {
+        for bone in boneLocal.indices {
+            guard !animated || !ikDriven[bone] || chainAt[bone] != nil else {
                 if let step {
                     scene.append(step.model * boneWorld[bone])
                 }
                 continue
             }
             var world = parents[bone].map { boneWorld[$0] * boneLocal[bone] } ?? boneLocal[bone]
-            if let step, let modelScale {
-                if !previousScene.isEmpty, let physics = bonePhysics[bone], physics.simulates {
+            if !physicsStates.isEmpty {
+                if let step, let modelScale, !previousScene.isEmpty, let physics = bonePhysics[bone], physics.simulates {
                     physicsStates[bone].step(physics, scene: step.model * world, previous: previousScene[bone],
                                              dt: step.dt, modelScale: modelScale)
                 }
                 world *= physicsStates[bone].matrix
-                scene.append(step.model * world)
-            } else if !physicsStates.isEmpty {
-                world *= physicsStates[bone].matrix
+                if let step {
+                    scene.append(step.model * world)
+                }
+                if animated {
+                    boneLocal[bone] = parents[bone].map { boneWorld[$0].inverse * world } ?? world
+                }
             }
             boneWorld[bone] = world
-            if let chain = chainAt[bone] {
+            if animated, let chain = chainAt[bone] {
                 solve(ik.chains[chain])
             }
         }
-        for bone in first ..< boneLocal.count {
+        for bone in boneLocal.indices {
             palette[bone] = boneWorld[bone] * inverseBindWorld[bone]
         }
-        if step != nil {
+        if let step {
             previousScene = scene
+            sceneModel = step.model
+        }
+    }
+
+    private mutating func recompose(from first: Int) {
+        var moved = [Bool](repeating: false, count: boneLocal.count)
+        for bone in first ..< boneLocal.count where bone == first || parents[bone].map({ moved[$0] }) == true {
+            moved[bone] = true
+            boneWorld[bone] = parents[bone].map { boneWorld[$0] * boneLocal[bone] } ?? boneLocal[bone]
+            palette[bone] = boneWorld[bone] * inverseBindWorld[bone]
+            if !previousScene.isEmpty {
+                previousScene[bone] = sceneModel * boneWorld[bone]
+            }
         }
     }
 
@@ -827,7 +851,7 @@ public struct WPEParityPuppetAnimator: Sendable {
         }
         func goal(_ bone: Int) -> SIMD3<Float> {
             guard let target = ikGoals[bone] else { return position(bone) }
-            let column = ik.targets[target].matrix.columns.3
+            let column = ikTargets[target].columns.3
             return SIMD3(column.x, column.y, column.z)
         }
         func flags(_ bone: Int) -> UInt32 {
@@ -876,7 +900,7 @@ public struct WPEParityPuppetAnimator: Sendable {
                     }
                     var pole = SIMD3<Float>.zero
                     if let index = ikPoles[link.boneIndex] {
-                        let column = ik.targets[index].matrix.columns.3
+                        let column = ikTargets[index].columns.3
                         let toward = SIMD3(column.x, column.y, column.z) - target
                         pole = toward - simd_dot(toward, direction) * direction
                     }
@@ -952,7 +976,7 @@ public struct WPEParityPuppetAnimator: Sendable {
                 let end = link.boneIndex
                 if link.flags & 1 != 0 {
                     guard flags(end) & 0x100 == 0, let index = ikGoals[end] else { continue }
-                    var target = ik.targets[index].matrix
+                    var target = ikTargets[index]
                     for axis in 0 ..< 3 {
                         let column = target[axis]
                         let unit = simd_normalize(SIMD3(column.x, column.y, column.z))

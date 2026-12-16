@@ -29,6 +29,16 @@ struct WPEMdlParserIKChainTests {
         #expect(link.bones == [0, 1, 2])
     }
 
+    @Test("Alternate target matrices after the alternate bone matrices are kept per target")
+    func keepsAlternateTargetMatrices() throws {
+        let model = try WPEMdlParser.parse(data: Self.model(jointCount: 3, worldBinds: true))
+
+        #expect(model.ik.targets.map { $0.restMatrix?.columns.3 } == [SIMD4(3, 4, 0, 1), SIMD4(0, -7, 0, 1)])
+        #expect(model.ik.targets[0].matrix.columns.3 == SIMD4(12, 9, 0, 1))
+        #expect(model.ik.chains.count == 1)
+        #expect(try WPEMdlParser.parse(data: Self.model(jointCount: 3)).ik.targets.allSatisfy { $0.restMatrix == nil })
+    }
+
     @Test("A link with fewer than two joints rejects the skeleton like the native loader")
     func singleJointLinkRejectsSkeleton() throws {
         let model = try WPEMdlParser.parse(data: Self.model(jointCount: 1))
@@ -38,7 +48,7 @@ struct WPEMdlParserIKChainTests {
         #expect(model.ik.chains.isEmpty)
     }
 
-    private static func model(jointCount: UInt16) -> Data {
+    private static func model(jointCount: UInt16, worldBinds: Bool = false) -> Data {
         var data = Data()
         data.append(contentsOf: Array("MDLV0023".utf8))
         data.appendLE(UInt32(0x8000_0900))
@@ -89,7 +99,12 @@ struct WPEMdlParserIKChainTests {
             section.appendLE(kind)
             section.appendMatrix(translation: kind == 0 ? SIMD3(12, 9, 0) : SIMD3(0, -5, 0))
         }
-        section.append(UInt8(0))
+        section.append(UInt8(worldBinds ? 1 : 0))
+        if worldBinds {
+            for bone in 0 ..< 3 { section.appendMatrix(translation: SIMD3(Float(bone * 10), 0, 0)) }
+            section.appendMatrix(translation: SIMD3(3, 4, 0))
+            section.appendMatrix(translation: SIMD3(0, -7, 0))
+        }
         section.appendLE(UInt32(1))
         section.appendLE(UInt32(2))
         section.appendLE(UInt32(0))
