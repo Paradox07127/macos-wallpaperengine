@@ -73,6 +73,80 @@ final class WPEParityProductSettingsTests: XCTestCase {
                                                         defaults: suite.defaults).renderTargetAliasing)
     }
 
+    func testSceneQualityDefaultsMatchWindowsWhenUnset() throws {
+        let suite = try TestScratch.defaultsSuite(prefix: "WPEParityProductSettingsTests")
+        defer { suite.discard() }
+        let settings = try WPEParityProductSettings.make(descriptor: descriptor(), defaults: suite.defaults)
+        XCTAssertEqual(settings.shadowQuality, 2)
+        XCTAssertEqual(settings.volumetricsQuality, 2)
+        XCTAssertEqual(settings.ssaoQuality, 0)
+        XCTAssertFalse(settings.pcss)
+    }
+
+    func testSceneQualityPreferencesAreCarriedIntoProgramSettings() throws {
+        let suite = try TestScratch.defaultsSuite(prefix: "WPEParityProductSettingsTests")
+        defer { suite.discard() }
+        suite.defaults.set(4, forKey: WPEParityProductSettings.shadowQualityDefaultsKey)
+        suite.defaults.set(1, forKey: WPEParityProductSettings.volumetricsQualityDefaultsKey)
+        suite.defaults.set(3, forKey: WPEParityProductSettings.ssaoQualityDefaultsKey)
+        suite.defaults.set(true, forKey: WPEParityProductSettings.pcssDefaultsKey)
+        let settings = try WPEParityProductSettings.make(descriptor: descriptor(), defaults: suite.defaults)
+        XCTAssertEqual(settings.shadowQuality, 4)
+        XCTAssertEqual(settings.volumetricsQuality, 1)
+        XCTAssertEqual(settings.ssaoQuality, 3)
+        XCTAssertTrue(settings.pcss)
+    }
+
+    func testInvalidSceneQualityPreferencesFallBackToDefaults() throws {
+        let suite = try TestScratch.defaultsSuite(prefix: "WPEParityProductSettingsTests")
+        defer { suite.discard() }
+        suite.defaults.set(5, forKey: WPEParityProductSettings.shadowQualityDefaultsKey)
+        suite.defaults.set("3", forKey: WPEParityProductSettings.volumetricsQualityDefaultsKey)
+        suite.defaults.set(1, forKey: WPEParityProductSettings.ssaoQualityDefaultsKey)
+        suite.defaults.set(1, forKey: WPEParityProductSettings.pcssDefaultsKey)
+        let settings = try WPEParityProductSettings.make(descriptor: descriptor(), defaults: suite.defaults)
+        XCTAssertEqual(settings.shadowQuality, 2)
+        XCTAssertEqual(settings.volumetricsQuality, 2)
+        XCTAssertEqual(settings.ssaoQuality, 0, "SSAO has no low level")
+        XCTAssertFalse(settings.pcss)
+
+        suite.defaults.set(true, forKey: WPEParityProductSettings.shadowQualityDefaultsKey)
+        suite.defaults.set(2.5, forKey: WPEParityProductSettings.volumetricsQualityDefaultsKey)
+        let coerced = try WPEParityProductSettings.make(descriptor: descriptor(), defaults: suite.defaults)
+        XCTAssertEqual(coerced.shadowQuality, 2)
+        XCTAssertEqual(coerced.volumetricsQuality, 2)
+    }
+
+    func testPCSSHasNoEffectBelowHighShadows() throws {
+        let suite = try TestScratch.defaultsSuite(prefix: "WPEParityProductSettingsTests")
+        defer { suite.discard() }
+        suite.defaults.set(true, forKey: WPEParityProductSettings.pcssDefaultsKey)
+        suite.defaults.set(2, forKey: WPEParityProductSettings.shadowQualityDefaultsKey)
+        XCTAssertFalse(try WPEParityProductSettings.make(descriptor: descriptor(), defaults: suite.defaults).pcss)
+        suite.defaults.set(3, forKey: WPEParityProductSettings.shadowQualityDefaultsKey)
+        XCTAssertTrue(try WPEParityProductSettings.make(descriptor: descriptor(), defaults: suite.defaults).pcss)
+    }
+
+    func testQualityPresetsExpandToTheWindowsLevels() {
+        typealias Quality = WPEParityProductSettings.SceneQuality
+        XCTAssertEqual(WPEParityProductSettings.QualityPreset.low.quality,
+                       Quality(shadows: 1, volumetrics: 1, ssao: 0, pcss: false))
+        XCTAssertEqual(WPEParityProductSettings.QualityPreset.medium.quality,
+                       Quality(shadows: 2, volumetrics: 2, ssao: 0, pcss: false))
+        XCTAssertEqual(WPEParityProductSettings.QualityPreset.high.quality,
+                       Quality(shadows: 3, volumetrics: 3, ssao: 3, pcss: false))
+        XCTAssertEqual(WPEParityProductSettings.QualityPreset.ultra.quality,
+                       Quality(shadows: 4, volumetrics: 4, ssao: 4, pcss: true))
+    }
+
+    func testPresetMatchIgnoresPCSSThatLowShadowsDisable() {
+        typealias Quality = WPEParityProductSettings.SceneQuality
+        XCTAssertEqual(Quality(shadows: 2, volumetrics: 2, ssao: 0, pcss: true).preset, .medium)
+        XCTAssertEqual(Quality(shadows: 4, volumetrics: 4, ssao: 4, pcss: true).preset, .ultra)
+        XCTAssertNil(Quality(shadows: 3, volumetrics: 3, ssao: 3, pcss: true).preset)
+        XCTAssertNil(Quality(shadows: 4, volumetrics: 2, ssao: 0, pcss: false).preset)
+    }
+
     func testFactoryPropagatesTypedPresetFailureEvenWithBloomDisabled() throws {
         let suite = try TestScratch.defaultsSuite(prefix: "WPEParityProductSettingsTests")
         defer { suite.discard() }

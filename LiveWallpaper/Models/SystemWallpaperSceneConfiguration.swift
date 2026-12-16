@@ -20,6 +20,9 @@ struct SystemWallpaperSceneConfiguration: Codable, Sendable {
         let displayHDR: Bool
         let maximumPotentialEDR: Float
         let shadowQuality: Int32
+        let volumetricsQuality: Int32?
+        let ssaoQuality: Int32?
+        let pcss: Bool?
         let offscreenScaleTier: Int
         let renderTargetAliasing: Bool
         let textureCompression: Bool
@@ -40,6 +43,9 @@ struct SystemWallpaperSceneConfiguration: Codable, Sendable {
             displayHDR = settings.displayHDR
             maximumPotentialEDR = settings.maximumPotentialEDR
             shadowQuality = settings.shadowQuality
+            volumetricsQuality = settings.volumetricsQuality
+            ssaoQuality = settings.ssaoQuality
+            pcss = settings.pcss
             offscreenScaleTier = settings.offscreenScaleTier
             renderTargetAliasing = settings.renderTargetAliasing
             self.textureCompression = textureCompression
@@ -55,11 +61,16 @@ struct SystemWallpaperSceneConfiguration: Codable, Sendable {
         }
 
         func settings(for descriptor: SceneDescriptor) throws -> WPEParityProgramSettings {
+            let defaults = WPEEngineComboFlags()
+            let volumetrics = volumetricsQuality ?? defaults.volumetricsQuality
+            let ssao = ssaoQuality ?? defaults.ssaoQuality
+            let pcss = pcss ?? defaults.pcss
             let version = minimumMacOS.split(separator: ".", omittingEmptySubsequences: false)
             guard !compilerIdentity.isEmpty,
                   bindingABIVersion == WPEParityShaderCompileRequest.currentBindingABIVersion,
                   (2 ... 3).contains(version.count), version.allSatisfy({ Int($0).map { $0 >= 0 } == true }),
                   [1, 2, 4, 8].contains(msaaSampleCount), (0 ... 4).contains(shadowQuality),
+                  (0 ... 4).contains(volumetrics), [0, 2, 3, 4].contains(ssao), !pcss || shadowQuality >= 3,
                   (0 ... 3).contains(offscreenScaleTier), maximumPotentialEDR.isFinite, maximumPotentialEDR >= 1,
                   renderScale.isFinite, (0.25 ... 1).contains(renderScale) else {
                 throw CocoaError(.fileReadCorruptFile)
@@ -70,6 +81,7 @@ struct SystemWallpaperSceneConfiguration: Codable, Sendable {
                 mipMappedFrameBufferEnabled: mipMappedFrameBufferEnabled,
                 colorCorrection: WPEParityColorCorrection(presetSnapshot: descriptor.presetSnapshot),
                 displayHDR: displayHDR, maximumPotentialEDR: maximumPotentialEDR, shadowQuality: shadowQuality,
+                volumetricsQuality: volumetrics, ssaoQuality: ssao, pcss: pcss,
                 offscreenScaleTier: offscreenScaleTier, renderTargetAliasing: renderTargetAliasing
             )
         }

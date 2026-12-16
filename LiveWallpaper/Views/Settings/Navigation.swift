@@ -525,10 +525,12 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                     SettingsNavigationSearchTarget(
                         label: "Rendering",
                         anchor: .performanceRendering,
-                        rows: ["Adaptive frame rate", "MetalFX upscaling", "Anti-aliasing", "HDR output"],
+                        rows: ["Adaptive frame rate", "MetalFX upscaling", "Anti-aliasing", "Quality preset", "Shadows", "Soft shadows",
+                               "Volumetric lighting", "Ambient occlusion", "HDR output"],
                         keywords: [
                             "frame rate", "fps", "adaptive", "metalfx", "upscaling", "anti-aliasing", "msaa", "hdr", "rendering",
-                            "抗锯齿",
+                            "quality", "shadow", "pcss", "volumetric", "ssao", "ambient occlusion",
+                            "抗锯齿", "画质", "阴影", "体积光",
                         ]
                     )
                 )

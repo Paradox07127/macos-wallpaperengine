@@ -183,6 +183,8 @@ extension GeneralSettingsView {
                 .accessibilityHint(Text("Smooths the edges of 3D models in scenes. Higher settings use more GPU. Changes reload wallpapers."))
             }
 
+            SceneQualityRows()
+
             if WPEDisplayHDROutput.hasEDRCapableScreen {
                 SettingRow(
                     icon: "sun.max",
@@ -211,3 +213,94 @@ extension GeneralSettingsView {
         return "Active for \(applicationRules.count) apps"
     }
 }
+
+#if !LITE_BUILD
+private struct SceneQualityRows: View {
+    @Environment(ScreenManager.self) private var screenManager
+    @AppStorage(WPEParityProductSettings.shadowQualityDefaultsKey, store: .appScoped())
+    private var shadows = WPEParityProductSettings.SceneQuality.defaults.shadows
+    @AppStorage(WPEParityProductSettings.volumetricsQualityDefaultsKey, store: .appScoped())
+    private var volumetrics = WPEParityProductSettings.SceneQuality.defaults.volumetrics
+    @AppStorage(WPEParityProductSettings.ssaoQualityDefaultsKey, store: .appScoped())
+    private var ssao = WPEParityProductSettings.SceneQuality.defaults.ssao
+    @AppStorage(WPEParityProductSettings.pcssDefaultsKey, store: .appScoped())
+    private var pcss = WPEParityProductSettings.SceneQuality.defaults.pcss
+
+    private var quality: WPEParityProductSettings.SceneQuality {
+        WPEParityProductSettings.SceneQuality(shadows: shadows, volumetrics: volumetrics, ssao: ssao, pcss: pcss)
+    }
+
+    private var preset: Binding<WPEParityProductSettings.QualityPreset?> {
+        Binding(
+            get: { quality.preset },
+            set: { preset in
+                guard let quality = preset?.quality else { return }
+                shadows = quality.shadows
+                volumetrics = quality.volumetrics
+                ssao = quality.ssao
+                pcss = quality.pcss
+            }
+        )
+    }
+
+    var body: some View {
+        SettingRow(icon: "slider.horizontal.3", iconColor: .indigo, title: "Quality preset") {
+            Picker("", selection: preset) {
+                ForEach(WPEParityProductSettings.QualityPreset.allCases, id: \.self) { preset in
+                    Self.label(for: preset.quality.shadows).tag(Optional(preset))
+                }
+                if quality.preset == nil {
+                    Text("Custom").tag(WPEParityProductSettings.QualityPreset?.none)
+                }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityLabel(Text("Quality preset"))
+        }
+        .onChange(of: quality) { _, _ in screenManager.reloadAllScreens() }
+
+        SettingRow(icon: "shadow", iconColor: .gray, title: "Shadows") {
+            levelPicker(selection: $shadows, levels: WPEParityProductSettings.shadowQualityLevels)
+                .accessibilityLabel(Text("Shadows"))
+        }
+
+        SettingRow(icon: "circle.lefthalf.filled", iconColor: .gray, title: "Soft shadows") {
+            Toggle("", isOn: Binding(get: { pcss && quality.allowsPCSS }, set: { pcss = $0 }))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .disabled(!quality.allowsPCSS)
+                .accessibilityLabel(Text("Soft shadows"))
+        }
+
+        SettingRow(icon: "light.beacon.max", iconColor: .yellow, title: "Volumetric lighting") {
+            levelPicker(selection: $volumetrics, levels: WPEParityProductSettings.shadowQualityLevels)
+                .accessibilityLabel(Text("Volumetric lighting"))
+        }
+
+        SettingRow(icon: "circle.dotted", iconColor: .gray, title: "Ambient occlusion") {
+            levelPicker(selection: $ssao, levels: WPEParityProductSettings.ssaoQualityLevels)
+                .accessibilityLabel(Text("Ambient occlusion"))
+        }
+    }
+
+    private func levelPicker(selection: Binding<Int>, levels: [Int]) -> some View {
+        Picker("", selection: selection) {
+            ForEach(levels, id: \.self) { level in
+                Self.label(for: level).tag(level)
+            }
+        }
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    private static func label(for level: Int) -> Text {
+        switch level {
+        case 1: Text("Low")
+        case 2: Text("Medium")
+        case 3: Text("High")
+        case 4: Text("Ultra")
+        default: Text("Off")
+        }
+    }
+}
+#endif
