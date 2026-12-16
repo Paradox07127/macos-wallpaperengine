@@ -109,6 +109,7 @@ struct WPESceneCustomSettingsCard: View {
         /// `SceneDescriptor.layeredPropertyValues()` the renderer reads.
         private(set) var layeredValues: [String: WallpaperEngineProjectPropertyValue] = [:]
         var expandedSections: Set<String> = []
+        var selectedSectionID: String?
         var presentation: WPEProjectSettingsPresentation?
         var rows: [WPEProjectSettingsPresentation.SettingsRow] = []
         @ObservationIgnored var identity: SceneIdentity?
@@ -207,51 +208,105 @@ struct SceneSettingsCardContent: View {
         let searchResults = owner.editor.presentation.flatMap {
             SceneSettingsRows.rows(of: $0, matching: query, displayName: translator.displayText(for:))
         }
+        let sections = visibleSections(searchResults)
+        let showsGeneral = sections.isEmpty
+            || searchResults == nil && (owner.editor.selectedSectionID ?? Self.generalSectionID) == Self.generalSectionID
         GroupBox {
-            CollapsibleSection(
-                title: "Scene Custom Settings",
-                systemImage: "slider.horizontal.3",
-                isExpanded: $isExpanded,
-                trailingAccessory: {
-                    resetAccessory(hasIncrement: owner.editor.hasVisibleIncrement)
-                },
-                content: {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+            if twoColumns {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                    if showsGeneral {
+                        HStack(spacing: DesignTokens.Spacing.sm) {
+                            Label("Scene Custom Settings", systemImage: "slider.horizontal.3")
+                                .font(DesignTokens.Typography.sectionTitle)
+                                .foregroundStyle(DesignTokens.Colors.textPrimary)
+                            Spacer(minLength: 0)
+                            resetAccessory(hasIncrement: owner.editor.hasVisibleIncrement)
+                        }
+                        .frame(minHeight: DesignTokens.minimumHitSize)
+                        Divider()
                         presetWell
-                        SceneSettingsRows(owner: owner, translator: translator, searchResults: searchResults, twoColumns: twoColumns)
+                    }
+                    if sections.isEmpty {
+                        SceneSettingsRows(owner: owner, translator: translator, searchResults: searchResults, twoColumns: true)
+                    } else if !showsGeneral, let selected = selectedSection(in: sections) {
+                        SceneSettingsRows(owner: owner, translator: translator, searchResults: selected.rows, twoColumns: true)
                     }
                 }
-            )
+            } else {
+                CollapsibleSection(
+                    title: "Scene Custom Settings",
+                    systemImage: "slider.horizontal.3",
+                    isExpanded: $isExpanded,
+                    trailingAccessory: {
+                        resetAccessory(hasIncrement: owner.editor.hasVisibleIncrement)
+                    },
+                    content: {
+                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                            presetWell
+                            SceneSettingsRows(owner: owner, translator: translator, searchResults: searchResults)
+                        }
+                    }
+                )
+            }
         }
         .groupBoxStyle(ContainerGroupBoxStyle())
         .wpePropertyLabelTranslation(translator)
-        .preference(key: SceneSettingsSectionTagsKey.self, value: sectionTags(shownIn: searchResults))
+        .preference(key: SceneSettingsSectionTagsKey.self,
+                    value: twoColumns ? sectionTags(sections, searching: searchResults != nil, showsGeneral: showsGeneral) : [])
         .onChange(of: searchResults != nil) { _, searching in
             if searching { isExpanded = true }
         }
     }
 
-    private func sectionTags(shownIn searchResults: [WPEProjectSettingsPresentation.SettingsRow]?) -> [SceneSettingsSectionTag] {
+    private struct VisibleSection {
+        let section: WPEProjectSettingsPresentation.Section
+        var rows: [WPEProjectSettingsPresentation.SettingsRow]
+    }
+
+    private func visibleSections(_ searchResults: [WPEProjectSettingsPresentation.SettingsRow]?) -> [VisibleSection] {
         guard let allSections = owner.editor.presentation?.sections, !allSections.isEmpty,
               allSections.map(\.id) != [WPEProjectSettingsPresentation.ungroupedSectionID] else { return [] }
-        let sections = searchResults?.compactMap { row -> WPEProjectSettingsPresentation.Section? in
-            if case let .sectionHeader(section) = row { section } else { nil }
-        } ?? allSections
-        let editor = owner.editor
-        let expand = $isExpanded
-        return sections.map { section in
-            let id = section.id
-            return SceneSettingsSectionTag(
-                rowID: WPEProjectSettingsPresentation.SettingsRow.sectionHeader(section).id,
-                title: translator.displayText(for: section.title),
-                editorID: ObjectIdentifier(editor)
-            ) {
-                expand.wrappedValue = true
-                if !editor.expandedSections.contains(id) {
-                    editor.toggleSection(id)
-                }
+        guard let searchResults else {
+            return allSections.map { VisibleSection(section: $0, rows: $0.properties.map(WPEProjectSettingsPresentation.SettingsRow.property)) }
+        }
+        return searchResults.reduce(into: []) { sections, row in
+            switch row {
+            case let .sectionHeader(section): sections.append(VisibleSection(section: section, rows: []))
+            case .property: sections[sections.count - 1].rows.append(row)
             }
         }
+    }
+
+    static let generalSectionID = "__general"
+
+    private func selectedSection(in sections: [VisibleSection]) -> VisibleSection? {
+        sections.first { $0.section.id == owner.editor.selectedSectionID } ?? sections.first
+    }
+
+    private func sectionTags(_ sections: [VisibleSection], searching: Bool, showsGeneral: Bool) -> [SceneSettingsSectionTag] {
+        guard !sections.isEmpty else { return [] }
+        let editor = owner.editor
+        let selectedID = showsGeneral ? Self.generalSectionID : selectedSection(in: sections)?.section.id
+        let general = SceneSettingsSectionTag(
+            rowID: Self.generalSectionID,
+            title: String(localized: "General", bundle: .appLanguage),
+            editorID: ObjectIdentifier(editor),
+            isSelected: showsGeneral
+        ) {
+            editor.selectedSectionID = Self.generalSectionID
+        }
+        let tags = sections.map { visible in
+            let id = visible.section.id
+            return SceneSettingsSectionTag(
+                rowID: WPEProjectSettingsPresentation.SettingsRow.sectionHeader(visible.section).id,
+                title: translator.displayText(for: visible.section.title),
+                editorID: ObjectIdentifier(editor),
+                isSelected: id == selectedID
+            ) {
+                editor.selectedSectionID = id
+            }
+        }
+        return searching ? tags : [general] + tags
     }
 
     var presetWell: some View {
@@ -291,12 +346,13 @@ struct SceneSettingsSectionTag: Identifiable, Equatable, Sendable {
     let rowID: String
     let title: String
     let editorID: ObjectIdentifier
-    let reveal: @MainActor @Sendable () -> Void
+    let isSelected: Bool
+    let select: @MainActor @Sendable () -> Void
 
     var id: String { rowID }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.rowID == rhs.rowID && lhs.title == rhs.title && lhs.editorID == rhs.editorID
+        lhs.rowID == rhs.rowID && lhs.title == rhs.title && lhs.editorID == rhs.editorID && lhs.isSelected == rhs.isSelected
     }
 }
 

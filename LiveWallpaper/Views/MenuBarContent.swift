@@ -14,7 +14,7 @@ extension WallpaperType {
 
 struct MenuBarContent: View {
     let openSettings: () -> Void
-    let openSettingsForScreen: (CGDirectDisplayID) -> Void
+    let openSettingsForScreen: (CGDirectDisplayID, DetailSection?) -> Void
     /// The panorama with nothing selected — `openSettings` lands on General instead.
     let openHome: () -> Void
     /// `nil` targets whichever display the settings window lands on; a display ID
@@ -30,12 +30,16 @@ struct MenuBarContent: View {
     #if !MAS_BUILD
     @State private var updater = SparkleUpdaterController.shared
     #endif
-    @State private var trustStore = TrustedHostStore.shared
+    @AppStorage(WallpaperOptionsPanelMode.defaultsKey, store: .appScoped()) private var optionsPanel = WallpaperOptionsPanelMode.small
 
     private var monitor: SystemMonitor { .shared }
 
     private var isWallpaperEnabled: Bool {
         screenManager.wallpapersGloballyEnabled
+    }
+
+    private var globalToggleWantsPause: Bool {
+        ScreenManager.globalToggleWantsPause(screenManager.screens.compactMap(\.playbackController))
     }
 
     private var isWallpaperSwitchDisabled: Bool {
@@ -90,6 +94,11 @@ struct MenuBarContent: View {
                 #if !MAS_BUILD
                 updateButton
                 #endif
+
+                GlassIconButton(globalToggleWantsPause ? "pause.fill" : "play.fill", size: .regular) { screenManager.togglePlayback() }
+                    .disabled(!isWallpaperEnabled || !screenManager.screens.contains { $0.playbackController != nil })
+                    .help(Text("Play / Pause All Wallpapers"))
+                    .accessibilityLabel(Text("Play / Pause All Wallpapers"))
 
                 Toggle("", isOn: Binding(
                     get: { isWallpaperEnabled },
@@ -149,6 +158,7 @@ struct MenuBarContent: View {
                     let visualState = attempt.map { $0.phase == .failed ? DisplayVisualState.error : .loading }
                         ?? displayVisualState(for: summary.activity)
                     let spanned = isSpanned(screen)
+                    let control = WallpaperControlBridge(manager: screenManager).controlState(for: screen.id)
 
                     MenuBarDisplayRow(
                         title: screen.name,
@@ -162,18 +172,24 @@ struct MenuBarContent: View {
                         stepActions: Self.stepActions(
                             for: screen, in: screenManager, playlistsEnabled: featureCatalog.isEnabled(.playlists)
                         ),
-                        screenID: screen.id,
-                        audio: audioVolumeBinding(for: screen),
-                        overlaysEnabled: OverlayEditorSession.overlaysVisible(
-                            screenManager.monitorOverlay(for: screen),
-                            effect: screenManager.weatherOverlay(for: screen).particleEffect
-                        ),
+                        status: status(for: screen, summary: summary, control: control),
                         addAction: summary.wallpaperType == nil
                             ? { invokeAddWallpaper(screen.id) }
                             : nil,
                         openAction: { invokeOpenScreenSettings(screen.id) },
-                        overlaysAction: { Self.toggleOverlays(on: screen, in: screenManager) },
-                        playbackAction: { screenManager.togglePlayback(for: screen) }
+                        playbackAction: { screenManager.togglePlayback(for: screen) },
+                        controls: {
+                            if summary.wallpaperType == nil {
+                                overlaysToggle(screen)
+                            } else {
+                                DisplaySettingsView(screen: screen, width: nil) {
+                                    overlaysToggle(screen)
+                                    GlassIconButton("slider.horizontal.3", size: .regular) { invokeOpenProperties(screen.id) }
+                                        .help(Text("Wallpaper Properties"))
+                                        .accessibilityLabel(Text("Wallpaper Properties"))
+                                }
+                            }
+                        }
                     )
                 }
             }
@@ -181,17 +197,29 @@ struct MenuBarContent: View {
         .frame(maxWidth: .infinity)
     }
 
+    private func overlaysToggle(_ screen: Screen) -> some View {
+        let visible = OverlayEditorSession.overlaysVisible(
+            screenManager.monitorOverlay(for: screen), effect: screenManager.weatherOverlay(for: screen).particleEffect
+        )
+        return GlassIconButton(visible ? "eye" : "eye.slash", size: .regular, tint: visible ? .accentColor : nil) {
+            Self.toggleOverlays(on: screen, in: screenManager)
+        }
+        .help(Text(visible ? "Hide Overlays" : "Show Overlays"))
+        .accessibilityLabel(Text("Overlays"))
+        .accessibilityValue(visible ? Text("On") : Text("Off"))
+    }
+
     private var usageStrip: some View {
-        let cpuPercent = monitor.systemCpuUsage
+        let cpuPercent = monitor.cpuUsage
         let gpuPercent = monitor.gpuUsage
-        let ramPercent = monitor.systemMemoryUsage * 100
+        let ramPercent = monitor.totalMemory > 0 ? Double(monitor.memoryUsage) / Double(monitor.totalMemory) * 100 : 0
         let thermalState = monitor.thermalState
 
         let items: [(label: String, icon: String, value: String, tint: Color)] = [
             ("CPU", "cpu", FormatUtils.formatPercent(cpuPercent.rounded()), usageColor(for: cpuPercent)),
             ("GPU", "square.3.layers.3d", gpuPercent.map { FormatUtils.formatPercent($0.rounded()) } ?? "-",
              gpuPercent.map { usageColor(for: $0) } ?? DesignTokens.Colors.textTertiary),
-            (String(localized: "Memory", bundle: .appLanguage), "memorychip", FormatUtils.formatPercent(ramPercent.rounded()), usageColor(for: ramPercent)),
+            (String(localized: "Memory", bundle: .appLanguage), "memorychip", FormatUtils.formatBytes(monitor.memoryUsage), usageColor(for: ramPercent)),
             ("THERM", "thermometer", thermalShortLabel(for: thermalState), thermalColor(for: thermalState)),
         ]
 
@@ -199,28 +227,13 @@ struct MenuBarContent: View {
     }
 
     fileprivate func performanceStrip(_ items: [(label: String, icon: String, value: String, tint: Color)]) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: DesignTokens.Spacing.xs) {
-                ForEach(items.indices, id: \.self) { index in
-                    let item = items[index]
-                    performanceItem(tint: item.tint, systemImage: item.icon, label: item.label, value: item.value, showsLabel: index != 3)
-                }
-            }
-            .fixedSize(horizontal: true, vertical: false)
-            Grid(horizontalSpacing: DesignTokens.Spacing.md, verticalSpacing: DesignTokens.Spacing.xs) {
-                ForEach(0 ..< 2) { row in
-                    GridRow {
-                        ForEach(0 ..< 2) { column in
-                            let index = row * 2 + column
-                            let item = items[index]
-                            performanceItem(tint: item.tint, systemImage: item.icon, label: item.label, value: item.value, showsLabel: index != 3)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                }
+        HStack(spacing: 0) {
+            ForEach(items.indices, id: \.self) { index in
+                let item = items[index]
+                performanceItem(tint: item.tint, systemImage: item.icon, label: item.label, value: item.value)
+                    .frame(maxWidth: .infinity)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Thermal pressure has no percentage; its word stays readable at compact widths.
@@ -255,18 +268,12 @@ struct MenuBarContent: View {
         return DesignTokens.Colors.Status.active
     }
 
-    private func performanceItem(tint: Color, systemImage: String, label: String, value: String, showsLabel: Bool) -> some View {
+    private func performanceItem(tint: Color, systemImage: String, label: String, value: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: systemImage)
                 .font(DesignTokens.Typography.callout)
                 .foregroundStyle(tint)
                 .accessibilityHidden(true)
-
-            if showsLabel {
-                Text(verbatim: label)
-                    .font(DesignTokens.Typography.captionEmphasized)
-                    .foregroundStyle(.secondary)
-            }
 
             Text(verbatim: value)
                 .font(DesignTokens.Typography.metricEmphasized)
@@ -368,14 +375,6 @@ struct MenuBarContent: View {
         if summary.activity == .restoring {
             return String(localized: "Restoring", bundle: .appLanguage)
         }
-        // Show the suspension reason before wallpaper identity.
-        if summary.activity == .policySuspended,
-           let reason = SuspendReasonText.localized(
-               for: screenManager.suspendReasonsByScreen[screen.id] ?? []
-           ) {
-            return reason
-        }
-
         // Failure details also take precedence over wallpaper identity.
         if summary.activity == .error, let message = summary.subtitle, !message.isEmpty {
             return message
@@ -460,70 +459,21 @@ struct MenuBarContent: View {
         return ({ screenManager.regressPlaylist(for: screen) }, { screenManager.advancePlaylist(for: screen) })
     }
 
-    /// What a display's volume row reads; nil when its wallpaper has no volume to control.
-    /// `isLimited` means an untrusted web origin holds the page muted whatever the config says.
-    static func audioReadout(
-        for config: ScreenConfiguration, trustedOrigins: Set<TrustedHTMLOrigin>
-    ) -> (level: Double, isLimited: Bool)? {
-        switch config.wallpaperType {
-        case .video:
-            guard config.hasConfiguredVideoSource else { return nil }
-            return (PlaybackControls.audioSliderValue(volume: config.videoVolume, muted: config.muted), false)
-        case .scene:
-            return (PlaybackControls.audioSliderValue(volume: config.videoVolume, muted: config.muted), false)
-        case .html:
-            guard let html = config.htmlConfig else { return nil }
-            let effective = HTMLEffectivePolicy(config: html, source: config.htmlSource, trustedOrigins: trustedOrigins)
-            return (PlaybackControls.audioSliderValue(volume: html.audioVolume, muted: effective.muted), effective.limitedBy != nil)
+    private func status(
+        for screen: Screen, summary: WallpaperSessionSummary, control: WallpaperControlState?
+    ) -> MenuBarDisplayStatus? {
+        if summary.activity == .policySuspended,
+           let reason = SuspendReasonText.localized(for: screenManager.suspendReasonsByScreen[screen.id] ?? []) {
+            return MenuBarDisplayStatus(text: Text(verbatim: reason), isWarning: true)
         }
-    }
-
-    private func audioVolumeBinding(for screen: Screen) -> (level: Binding<Double>, isLimited: Bool)? {
-        guard let config = screenManager.getConfiguration(for: screen),
-              let readout = Self.audioReadout(for: config, trustedOrigins: trustStore.originSet) else { return nil }
-        let level = Binding(
-            get: {
-                let current = screenManager.getConfiguration(for: screen) ?? config
-                return Self.audioReadout(for: current, trustedOrigins: trustStore.originSet)?.level ?? 0
-            },
-            set: { sliderValue in
-                if config.wallpaperType == .html {
-                    writeHTMLAudio(sliderValue, for: screen)
-                } else {
-                    writeSessionAudio(sliderValue, for: screen, fallback: config)
-                }
-            }
-        )
-        return (level, readout.isLimited)
-    }
-
-    private func writeSessionAudio(_ sliderValue: Double, for screen: Screen, fallback: ScreenConfiguration) {
-        let current = screenManager.getConfiguration(for: screen) ?? fallback
-
-        if PlaybackControls.audioIsMuted(atSliderValue: sliderValue) {
-            if !current.muted {
-                screenManager.updateMuted(true, for: screen)
-            }
-            return
+        let order = control?.order.map { Text(verbatim: WallpaperControlWidgetView.orderName($0)) }
+        let countdown = control?.rotation.map { Text("Next in \(Text(timerInterval: $0.start ... $0.end, countsDown: true))") }
+        switch (order, countdown) {
+        case let (order?, countdown?): return MenuBarDisplayStatus(text: order + Text(verbatim: " · ") + countdown, isWarning: false)
+        case let (order?, nil): return MenuBarDisplayStatus(text: order, isWarning: false)
+        case let (nil, countdown?): return MenuBarDisplayStatus(text: countdown, isWarning: false)
+        case (nil, nil): return nil
         }
-
-        if current.muted {
-            screenManager.updateMuted(false, for: screen)
-        }
-        screenManager.updateVideoVolume(PlaybackControls.audioVolume(atSliderValue: sliderValue), for: screen)
-    }
-
-    private func writeHTMLAudio(_ sliderValue: Double, for screen: Screen) {
-        guard var html = screenManager.getConfiguration(for: screen)?.htmlConfig else { return }
-
-        if PlaybackControls.audioIsMuted(atSliderValue: sliderValue) {
-            guard !html.muteAudio else { return }
-            html.muteAudio = true
-        } else {
-            html.muteAudio = false
-            html.audioVolume = HTMLConfig.clampedAudioVolume(PlaybackControls.audioVolume(atSliderValue: sliderValue))
-        }
-        screenManager.updateHTMLConfig(html, for: screen)
     }
 
     private func invokeManageWindow() {
@@ -531,9 +481,16 @@ struct MenuBarContent: View {
         openHome()
     }
 
-    private func invokeOpenScreenSettings(_ id: CGDirectDisplayID) {
+    private func invokeOpenScreenSettings(_ id: CGDirectDisplayID, section: DetailSection? = nil) {
         dismiss()
-        openSettingsForScreen(id)
+        openSettingsForScreen(id, section)
+    }
+
+    private func invokeOpenProperties(_ id: CGDirectDisplayID) {
+        if optionsPanel == .collapsed {
+            optionsPanel = .small
+        }
+        invokeOpenScreenSettings(id, section: .wallpaper)
     }
 
     private func invokeOpenSettings() {
@@ -614,12 +571,17 @@ enum MenuBarWallpaperStatus: Equatable {
 }
 
 private enum MenuBarMetrics {
-    static let popoverWidth: CGFloat = 300
+    static let popoverWidth: CGFloat = 320
     static let outerPadding: CGFloat = 10
     static let componentSpacing: CGFloat = 8
     static let controlSpacing: CGFloat = 7
     static let rowPaddingHorizontal: CGFloat = 10
     static let rowPaddingVertical: CGFloat = 8
+}
+
+private struct MenuBarDisplayStatus {
+    let text: Text
+    let isWarning: Bool
 }
 
 private enum DisplayVisualState: Equatable {
@@ -690,7 +652,7 @@ private struct MenuBarOuterShell: ViewModifier {
     }
 }
 
-private struct MenuBarDisplayRow: View {
+private struct MenuBarDisplayRow<Controls: View>: View {
     let title: String
     let subtitle: AttributedString
     let subtitleAccessibilityText: String
@@ -700,15 +662,12 @@ private struct MenuBarDisplayRow: View {
     let intendsToPlay: Bool
     let supportsPlayback: Bool
     let stepActions: (previous: (() -> Void)?, next: () -> Void)?
-    /// Keys the volume slider's pending commit to this display (`CoalescedSlider` owner).
-    let screenID: AnyHashable
-    let audio: (level: Binding<Double>, isLimited: Bool)?
-    let overlaysEnabled: Bool
+    let status: MenuBarDisplayStatus?
     /// Non-nil only while this display has no wallpaper assigned.
     let addAction: (() -> Void)?
     let openAction: () -> Void
-    let overlaysAction: () -> Void
     let playbackAction: () -> Void
+    @ViewBuilder var controls: Controls
 
     var body: some View {
         VStack(spacing: 7) {
@@ -724,9 +683,14 @@ private struct MenuBarDisplayRow: View {
                                 .truncationMode(.middle)
                             Text(subtitle)
                                 .font(DesignTokens.Typography.caption)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                            if let status {
+                                status.text
+                                    .font(DesignTokens.Typography.caption)
+                                    .foregroundStyle(status.isWarning ? DesignTokens.Colors.Status.warning : .secondary)
+                                    .lineLimit(1)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -734,13 +698,12 @@ private struct MenuBarDisplayRow: View {
                 }
                 .buttonStyle(MenuBarPressFeedbackStyle())
                 .help(Text("Open display settings"))
-                .accessibilityLabel(Text("\(title), \(subtitleAccessibilityText), \(visualState.accessibilityLabel)"))
+                .accessibilityLabel(
+                    Text("\(title), \(subtitleAccessibilityText), \(visualState.accessibilityLabel)")
+                        + (status.map { Text(verbatim: ", ") + $0.text } ?? Text(verbatim: ""))
+                )
                 .accessibilityElement(children: .combine)
                 .accessibilityHint(isSpanned ? Text("Spans multiple displays") : Text("Open display settings"))
-
-                GlassIconButton(overlaysEnabled ? "eye" : "eye.slash", size: .regular, action: overlaysAction)
-                    .help(Text(overlaysEnabled ? "Hide Overlays" : "Show Overlays"))
-                    .accessibilityLabel(Text(overlaysEnabled ? "Hide Overlays" : "Show Overlays"))
 
                 // All four at `.regular`, all on plain glass: mixing sizes or tinting the two main ones `.prominent` would make a transport cluster read as three unrelated controls.
                 if let addAction {
@@ -766,10 +729,8 @@ private struct MenuBarDisplayRow: View {
             }
             .accessibilityElement(children: .contain)
 
-            if let audio {
-                VolumeControlRow(owner: screenID, audioVolume: audio.level)
-                    .disabled(audio.isLimited)
-            }
+            controls
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, MenuBarMetrics.rowPaddingHorizontal)
         .padding(.vertical, MenuBarMetrics.rowPaddingVertical)
@@ -806,56 +767,6 @@ private struct DisplayIconTile: View {
                 }
             }
             .accessibilityHidden(true)
-    }
-}
-
-private struct VolumeControlRow: View {
-    let owner: AnyHashable
-    let audioVolume: Binding<Double>
-
-    var body: some View {
-        HStack(spacing: 7) {
-            Image(systemName: volumeIcon(for: audioVolume.wrappedValue))
-                .font(DesignTokens.Typography.metric.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 22)
-                .accessibilityHidden(true)
-
-            CoalescedSlider(
-                value: audioVolume.wrappedValue,
-                in: 0 ... 1,
-                owner: owner,
-                controlSize: .mini,
-                sizing: .flexible(minimum: 0, maximum: .infinity),
-                accessibilityLabel: Text("Wallpaper volume"),
-                accessibilityValue: { Text("\(volumePercent($0)) percent") },
-                write: { audioVolume.wrappedValue = $0 },
-                readout: { live in
-                    Text(verbatim: "\(volumePercent(live))%")
-                        .font(DesignTokens.Typography.metric)
-                        .foregroundStyle(DesignTokens.Colors.textPrimary)
-                        .frame(width: 38, alignment: .trailing)
-                        .monospacedDigit()
-                }
-            )
-            .tint(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func volumePercent(_ value: Double) -> Int {
-        PlaybackControls.audioPercent(atSliderValue: value)
-    }
-
-    private func volumeIcon(for value: Double) -> String {
-        switch value {
-        case ...PlaybackControls.audioDeadZone:
-            "speaker.slash.fill"
-        case ..<0.5:
-            "speaker.wave.1.fill"
-        default:
-            "speaker.wave.2.fill"
-        }
     }
 }
 
@@ -899,7 +810,7 @@ private struct MenuBarWindowChromeClearer: NSViewRepresentable {
 }
 
 #Preview("Menu bar · metrics and display states") {
-    let menu = MenuBarContent(openSettings: {}, openSettingsForScreen: { _ in }, openHome: {}, openSettingsAndAddWallpaper: { _ in }, quit: {})
+    let menu = MenuBarContent(openSettings: {}, openSettingsForScreen: { _, _ in }, openHome: {}, openSettingsAndAddWallpaper: { _ in }, quit: {})
     VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
         menu.performanceStrip([
             ("CPU", "cpu", "100%", DesignTokens.Colors.Status.danger),
@@ -910,12 +821,13 @@ private struct MenuBarWindowChromeClearer: NSViewRepresentable {
         MenuBarDisplayRow(
             title: "BenQ PD3205U", subtitle: AttributedString("Not configured"), subtitleAccessibilityText: "Not configured",
             iconName: "display", visualState: .inactive, intendsToPlay: false, supportsPlayback: false, stepActions: nil,
-            screenID: 1, audio: nil, overlaysEnabled: false, addAction: {}, openAction: {}, overlaysAction: {}, playbackAction: {}
+            status: nil, addAction: {}, openAction: {}, playbackAction: {}, controls: { EmptyView() }
         )
         MenuBarDisplayRow(
             title: "MPG321CX OLED", subtitle: AttributedString("Scene · Paused by system"), subtitleAccessibilityText: "Paused by system",
             iconName: "display.2", isSpanned: true, visualState: .policySuspended, intendsToPlay: true, supportsPlayback: true, stepActions: ({}, {}),
-            screenID: 2, audio: (.constant(0.5), false), overlaysEnabled: true, addAction: nil, openAction: {}, overlaysAction: {}, playbackAction: {}
+            status: MenuBarDisplayStatus(text: Text(verbatim: "Paused on battery"), isWarning: true),
+            addAction: nil, openAction: {}, playbackAction: {}, controls: { EmptyView() }
         )
         HStack(spacing: DesignTokens.Spacing.md) {
             ForEach(Array([MenuBarWallpaperStatus.mixed, .loading, .restoring, .policySuspended, .error, .off].enumerated()), id: \.offset) { _, state in

@@ -43,14 +43,16 @@ enum HTMLLocalSourcePicker {
 struct HTMLTransformControls: View {
     var screen: Screen
     @Binding var config: HTMLConfig
-    @Binding var isDragEnabled: Bool
+    var isDragEnabled: Binding<Bool>?
 
     @Environment(ScreenManager.self) private var screenManager
 
     var body: some View {
         VStack(spacing: 8) {
-            dragRow
-            Divider()
+            if let isDragEnabled {
+                dragRow(isDragEnabled)
+                Divider()
+            }
             scaleRow
             Divider()
             translateRow
@@ -65,14 +67,14 @@ struct HTMLTransformControls: View {
         .padding(DesignTokens.Spacing.md)
     }
 
-    private var dragRow: some View {
+    private func dragRow(_ isDragEnabled: Binding<Bool>) -> some View {
         SettingRow(
             icon: "hand.draw",
             iconColor: .teal,
             title: "Adjust on the Preview",
             info: "Drag to move; pinch to scale; twist to rotate."
         ) {
-            Toggle("", isOn: $isDragEnabled)
+            Toggle("", isOn: isDragEnabled)
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)

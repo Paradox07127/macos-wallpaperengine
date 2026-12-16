@@ -27,7 +27,7 @@ public struct AdaptiveGlassContainer<Content: View>: View {
     }
 
     public var body: some View {
-        if #available(macOS 26.0, *) {
+        if #available(macOS 26.0, *), AdaptiveGlass.isAvailable {
             GlassEffectContainer(spacing: spacing) {
                 content
             }
@@ -49,7 +49,7 @@ public struct AdaptiveGlassSelectionCapsule: View {
     }
 
     public var body: some View {
-        if #available(macOS 26.0, *), !reduceTransparency {
+        if #available(macOS 26.0, *), AdaptiveGlass.isAvailable, !reduceTransparency {
             Color.clear.glassEffect(.regular.tint(fill).interactive(), in: .capsule)
         } else {
             Capsule().fill(fill)
@@ -122,10 +122,17 @@ public extension View {
 }
 
 public enum AdaptiveGlass {
-    public static var isAvailable: Bool {
-        if #available(macOS 26.0, *) { return true }
+    @MainActor public static var isAvailable: Bool {
+        if #available(macOS 26.0, *) { return LiquidGlassPreference.shared.isEnabled }
         return false
     }
+}
+
+@MainActor
+@Observable
+public final class LiquidGlassPreference {
+    public static let shared = LiquidGlassPreference()
+    public var isEnabled = true
 }
 
 private struct AdaptiveGlassScrimmedModifier: ViewModifier {
@@ -138,7 +145,7 @@ private struct AdaptiveGlassScrimmedModifier: ViewModifier {
     func body(content: Content) -> some View {
         // Checked here as well as at the call site: the next caller should not have to
         // know to gate it.
-        if #available(macOS 26.0, *), !reduceTransparency {
+        if #available(macOS 26.0, *), AdaptiveGlass.isAvailable, !reduceTransparency {
             content
                 .background(
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(scrim)
@@ -270,7 +277,7 @@ private struct ThumbnailBadgeGlassModifier: ViewModifier {
     private func backing<S: InsettableShape>(_ content: Content, _ shape: S) -> some View {
         if reduceTransparency {
             content.background(shape.fill(tint.opacity(1)))
-        } else if #available(macOS 26.0, *), surface == .glass {
+        } else if #available(macOS 26.0, *), AdaptiveGlass.isAvailable, surface == .glass {
             // Native glass already blurs + refracts; a lighter tint than the
             // fallback keeps the badge legible without going muddy.
             content.glassEffect(.regular.tint(tint.opacity(opacity * 0.6)), in: shape)
@@ -333,7 +340,7 @@ private struct AdaptiveGlassSurfaceModifier: ViewModifier {
             // Honor Reduce Transparency on every OS — fallbackMaterial renders an
             // opaque window-background fill rather than native Liquid Glass.
             fallbackMaterial(content)
-        } else if #available(macOS 26.0, *) {
+        } else if #available(macOS 26.0, *), AdaptiveGlass.isAvailable {
             nativeGlass(content)
         } else {
             fallbackMaterial(content)
@@ -434,7 +441,7 @@ private struct AdaptiveGlassButtonModifier: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
+        if #available(macOS 26.0, *), AdaptiveGlass.isAvailable {
             switch prominence {
             case .regular:
                 sized(content).buttonStyle(.glass).buttonBorderShape(borderShape)
@@ -498,7 +505,7 @@ private struct AdaptiveGlassOverMediaModifier: ViewModifier {
         let level = contrast == .increased ? increasedContrastScrim : scrim
         if reduceTransparency {
             painted(content, shape, opacity: 1)
-        } else if #available(macOS 26.0, *) {
+        } else if #available(macOS 26.0, *), AdaptiveGlass.isAvailable {
             content
                 .background(shape.fill(Color.black.opacity(level)))
                 .glassEffect(.regular, in: shape)

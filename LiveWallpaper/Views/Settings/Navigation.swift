@@ -481,7 +481,7 @@ struct SettingsNavigationItem: Identifiable, Equatable {
                 SettingsNavigationSearchTarget(
                     label: "Window",
                     anchor: .appearanceWindow,
-                    rows: ["Appearance", "Setting icons", "Light", "Dark", "Main window background", "Home background ripples"],
+                    rows: ["Appearance", "Setting icons", "Light", "Dark", "Liquid Glass", "Main window background", "Home background ripples"],
                     keywords: [
                         "appearance", "theme", "dark", "light", "background", "ripple", "ripples", "水波", "主题",
                         "icons", "monochrome", "图标",

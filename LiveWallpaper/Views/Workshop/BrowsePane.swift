@@ -251,7 +251,7 @@ struct BrowsePane: View {
            !viewModel.currentPageIsFilteredOut {
             return .error(error)
         }
-        if viewModel.items.isEmpty, viewModel.isLoading || viewModel.hasPendingChanges {
+        if viewModel.items.isEmpty, viewModel.isLoading || viewModel.hasPendingChanges || !viewModel.hasLoadedPage && !viewModel.isRateLimited {
             return .skeleton
         }
         if viewModel.items.isEmpty, !viewModel.currentPageIsFilteredOut {
@@ -421,13 +421,22 @@ struct BrowsePane: View {
     }
 
     private var loadingSkeleton: some View {
-        ScrollView {
-            LibraryGalleryGrid(size: tileSize, aspect: .square, columnWidth: DesignTokens.LibraryGrid.workshopBrowseColumnWidth) {
-                ForEach(0..<6, id: \.self) { _ in
-                    WorkshopSkeletonCard()
+        GeometryReader { proxy in
+            let columns = DesignTokens.LibraryGrid.columns(
+                for: tileSize, aspect: .square, fitting: proxy.size.width,
+                columnWidth: DesignTokens.LibraryGrid.workshopBrowseColumnWidth
+            ).count
+            let tile = proxy.size.width / CGFloat(max(columns, 1))
+            let rows = Int((proxy.size.height / max(tile, 1)).rounded(.up))
+            ScrollView {
+                LibraryGalleryGrid(size: tileSize, aspect: .square, columnWidth: DesignTokens.LibraryGrid.workshopBrowseColumnWidth) {
+                    ForEach(0 ..< max(columns, 1) * max(rows, 1), id: \.self) { _ in
+                        WorkshopSkeletonCard()
+                    }
                 }
+                .libraryGridPadding()
             }
-            .libraryGridPadding()
+            .scrollDisabled(true)
         }
         .accessibilityLabel(Text("Loading Workshop results"))
     }
@@ -718,43 +727,24 @@ struct BrowsePane: View {
 /// Same footprint as the real card, so results arriving do not reflow the grid.
 private struct WorkshopSkeletonCard: View {
     var body: some View {
-        WorkshopShimmer()
+        SkeletonShimmer()
             .aspectRatio(1, contentMode: .fit)
-            .overlay(alignment: .bottom) { titleBand }
+            .overlay(alignment: .bottomLeading) { titleLines }
             .galleryTileChrome(isHovering: false)
             .accessibilityHidden(true)
     }
 
-    /// Mirrors `ThumbnailTitleBand` at rest — one line of type, same insets.
-    private var titleBand: some View {
-        WorkshopShimmer()
-            .frame(height: 13)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, DesignTokens.Spacing.sm)
-            .padding(.bottom, DesignTokens.Spacing.sm)
-            .padding(.top, DesignTokens.Spacing.xs)
-    }
-}
-
-private struct WorkshopShimmer: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isVisible = false
-
-    private var pulsed: Bool {
-        isVisible && !reduceMotion
-    }
-
-    var body: some View {
-        Rectangle()
-            .fill(Color.primary.opacity(opacity))
-            .animation(pulsed ? DesignTokens.Motion.pulse : nil, value: pulsed)
-            .onAppear { isVisible = true }
-            .onDisappear { isVisible = false }
-    }
-
-    private var opacity: Double {
-        if reduceMotion { return 0.08 }
-        return pulsed ? 0.14 : 0.05
+    private var titleLines: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            SkeletonShimmer()
+                .frame(height: 12)
+                .clipShape(Capsule())
+                .padding(.trailing, DesignTokens.Spacing.xl)
+            SkeletonShimmer()
+                .frame(width: 56, height: 9)
+                .clipShape(Capsule())
+        }
+        .padding(DesignTokens.Spacing.sm)
     }
 }
 #endif

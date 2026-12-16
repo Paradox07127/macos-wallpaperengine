@@ -7,6 +7,19 @@ import Testing
 @MainActor
 @Suite("Edit Desk router")
 struct EditDeskRouterTests {
+    @Test("Selecting a display can ask for a section, and without one leaves the shown section alone")
+    func selectScreenCarriesSection() {
+        let router = makeRouter(on: .home)
+        router.handle(Notification(name: .selectScreenInSettings, userInfo: [
+            "screenID": CGDirectDisplayID(42), "section": DetailSection.wallpaper,
+        ]))
+        #expect(router.detailDisplayID == 42)
+        #expect(router.pendingDetailSection == .wallpaper)
+        router.pendingDetailSection = nil
+        router.handle(Notification(name: .selectScreenInSettings, userInfo: ["screenID": CGDirectDisplayID(42)]))
+        #expect(router.pendingDetailSection == nil)
+    }
+
     @Test("Add wallpaper notification carries the display it targets and is consumed once")
     func promptAddWallpaper() {
         let router = makeRouter(on: .workshop)

@@ -28,6 +28,26 @@ struct DisplayDetailTests {
         #expect(swipe(&tracker, dx: -20, events: 6, from: 2) == [.next])
     }
 
+    @Test("An upward swipe steps up only where the page asks for it; a downward or horizontal one never does")
+    func upwardSwipeStepsUpWhenAllowed() {
+        var tracker = DetailSwipeTracker(allowsUp: true)
+        #expect(swipe(&tracker, dx: 0, dy: 20, events: 6, from: 1) == [.up])
+        #expect(swipe(&tracker, dx: 0, dy: -20, events: 6, from: 2).isEmpty, "fingers moving down opened the library")
+        #expect(swipe(&tracker, dx: 20, dy: 0, events: 6, from: 3) == [.previous])
+        var horizontalOnly = DetailSwipeTracker()
+        #expect(swipe(&horizontalOnly, dx: 0, dy: 20, events: 6, from: 1).isEmpty, "the display page stepped on a vertical scroll")
+    }
+
+    @Test("A downward swipe steps down only where the page asks for it, and a gesture that turns back never takes the other way")
+    func downwardSwipeStepsDownWhenAllowed() {
+        var tracker = DetailSwipeTracker(allowsDown: true)
+        #expect(swipe(&tracker, dx: 0, dy: -20, events: 6, from: 1) == [.down])
+        #expect(swipe(&tracker, dx: 0, dy: 20, events: 6, from: 2).isEmpty, "fingers moving up closed the library")
+        var upOnly = DetailSwipeTracker(allowsUp: true)
+        let turned = swipe(&upOnly, dx: 0, dy: 10, events: 2, from: 1) + swipe(&upOnly, dx: 0, dy: -20, events: 8, from: 1.02, began: false)
+        #expect(turned.isEmpty, "a swipe that started up and came back down stepped down where only up is allowed")
+    }
+
     @Test("A cancelled gesture never steps, even when its last delta would cross the threshold")
     func cancelledSwipeNeverSteps() {
         var tracker = DetailSwipeTracker()

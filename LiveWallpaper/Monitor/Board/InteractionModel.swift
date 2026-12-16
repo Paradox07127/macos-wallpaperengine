@@ -34,6 +34,7 @@ enum MonitorBoardPlacementDirection: Equatable {
 final class InteractionModel: ObservableObject {
     @Published private(set) var placements: [MonitorWidgetPlacement]
     @Published var isEditing: Bool = false
+    @Published var pointerWidgetID: UUID?
     @Published var selectedID: UUID? {
         didSet {
             if selectedID != oldValue {
@@ -435,7 +436,7 @@ final class InteractionModel: ObservableObject {
     static func defaultSize(for kind: MonitorWidgetKind) -> MonitorWidgetSize {
         let allowed = kind.allowedSizes
         let prefersMedium = switch kind {
-        case .fleet, .processes, .weather: true
+        case .fleet, .processes, .weather, .wallpaperControl: true
         default: false
         }
         if prefersMedium, allowed.contains(.medium) { return .medium }

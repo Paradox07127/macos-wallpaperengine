@@ -529,6 +529,17 @@ final class WallpaperExportService {
         }
         guard preparationTask == nil else { throw ServiceError.preparationBusy }
         guard options.isValid else { throw ServiceError.invalidPreparationOptions }
+        #if !LITE_BUILD
+        if repreparation == nil {
+            do {
+                var receipts = try loadSceneRecoveryReceipts()
+                if receipts.removeValue(forKey: id) != nil { try writeSceneRecoveryReceipts(receipts) }
+            } catch {
+                Logger.warning("[systemWallpaper] could not clear the scene recovery receipt for \(id): \(error)",
+                               category: .fileAccess)
+            }
+        }
+        #endif
         if case .html = content, options.containsLiveData {
             throw ServiceError.liveWebUnsupported
         }

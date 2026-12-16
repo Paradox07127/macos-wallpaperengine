@@ -12,11 +12,12 @@ struct MonitorWidgetContext {
     var isEditing: Bool
     var reduceMotion: Bool
     var now: Date
+    var isPointerOver = false
 
     var readingsNotice: LocalizedStringKey? {
         // Agent, weather and clock tiles do not consume the system snapshot.
         // Metric provenance must not turn them into a waiting-for-readings card.
-        guard placement.kind != .fleet, placement.kind != .weather, placement.kind != .nixieClock else { return nil }
+        guard ![.fleet, .weather, .nixieClock, .wallpaperControl].contains(placement.kind) else { return nil }
         guard let system = snapshot.system else { return "Waiting for readings" }
         // The overview keeps healthy instruments visible when another source is
         // unavailable. Its individual readings use their own metric provenance.
@@ -38,7 +39,7 @@ struct MonitorWidgetContext {
         case .power: system.batteryLevel != nil || system.powerSource != nil
         case .processes: system.topProcesses != nil
         case .aiEngine: system.aneFootprintPresent != nil
-        case .systemOverview, .fleet, .weather, .nixieClock: true
+        case .systemOverview, .fleet, .weather, .nixieClock, .wallpaperControl: true
         }
         return available ? nil : "Readings unavailable"
     }

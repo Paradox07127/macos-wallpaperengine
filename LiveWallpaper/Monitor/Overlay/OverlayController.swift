@@ -261,6 +261,16 @@ final class OverlayController: NSObject {
     }
 
     var weatherService: WeatherReactiveService?
+    private(set) var wallpaperControl: WallpaperControlling?
+
+    func updateWallpaperControl(_ controller: WallpaperControlling?) {
+        wallpaperControl = controller
+        for (key, host) in hosts {
+            if case let .monitor(view, _) = host.content {
+                view.setWallpaperControl(controller.map { WallpaperControlLink(controller: $0, displayID: key.screenID) })
+            }
+        }
+    }
 
     func updateWeatherService(_ service: WeatherReactiveService?) {
         weatherService = service
@@ -341,6 +351,7 @@ final class OverlayController: NSObject {
                 weatherService: weatherService
             )
             board.autoresizingMask = [.width, .height]
+            board.setWallpaperControl(wallpaperControl.map { WallpaperControlLink(controller: $0, displayID: screenID) })
             // No reset here: a display joining mid-session adopts the machine's
             // existing series, which is the whole point of sharing one store.
             board.setSuspended(true)
@@ -524,10 +535,15 @@ final class OverlayController: NSObject {
         let scope = host.pointerScope
         guard host.isVisible, scope != .none else {
             host.window.setInteractive(false)
+            host.board?.setPointer(atLocalPoint: nil)
             return
         }
         guard !OverlayPointerGate.pointerIsCaptured else { return }
         let point = screenPoint ?? NSEvent.mouseLocation
+        if let board = host.board {
+            board.setPointer(atLocalPoint: host.window.frame.contains(point)
+                ? board.convert(host.window.convertPoint(fromScreen: point), from: nil) : nil)
+        }
         host.window.setInteractive(OverlayPointerGate.windowTakesMouseEvents(
             scope: scope,
             pointerIsOverLiveArea: scope == .widgetsOnly && hostAcceptsPointer(host, atScreenPoint: point)
@@ -603,6 +619,7 @@ final class OverlayController: NSObject {
                 // A hidden host must not keep swallowing clicks meant for
                 // whatever is now on top of it.
                 host.window.setInteractive(false)
+                host.board?.setPointer(atLocalPoint: nil)
             }
         }
         if !decision.pumpShouldRun {

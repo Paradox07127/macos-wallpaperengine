@@ -9,6 +9,7 @@ struct MonitorBoardRootContainer: View {
     var suspended: Bool = false
     var preview: MonitorBoardPreview?
     var weatherService: WeatherReactiveService?
+    var wallpaperControl: WallpaperControlLink?
     var logicalSize: CGSize?
     /// Forces painted (non-glass) cards: offscreen capture of a `glassEffect` subtree would come back as holes.
     var forcesOpaquePanels: Bool = false
@@ -24,6 +25,7 @@ struct MonitorBoardRootContainer: View {
         suspended: Bool = false,
         preview: MonitorBoardPreview? = nil,
         weatherService: WeatherReactiveService? = nil,
+        wallpaperControl: WallpaperControlLink? = nil,
         logicalSize: CGSize? = nil,
         forcesOpaquePanels: Bool = false,
         @ViewBuilder overlayContent: () -> some View = { EmptyView() }
@@ -34,6 +36,7 @@ struct MonitorBoardRootContainer: View {
         self.suspended = suspended
         self.preview = preview
         self.weatherService = weatherService
+        self.wallpaperControl = wallpaperControl
         self.logicalSize = logicalSize
         self.forcesOpaquePanels = forcesOpaquePanels
         self.overlayContent = AnyView(overlayContent())
@@ -75,6 +78,7 @@ struct MonitorBoardRootContainer: View {
         .environment(\.monitorReduceMotion, reduceMotion)
         .environment(\.monitorSuspended, suspended)
         .environment(\.monitorWeather, weatherService)
+        .environment(\.monitorWallpaperControl, wallpaperControl)
     }
 
     /// How far a `logical`-sized board is shrunk to fit `available`. 1 whenever

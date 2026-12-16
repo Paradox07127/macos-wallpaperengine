@@ -28,11 +28,12 @@ struct WPEUserShortcutIconImage: Equatable, Sendable {
         return ((padded - width) >> 1, 0, padded, height)
     }
 
-    /// nil when the slot aspect leaves the image unchanged.
-    func fitted(toAspect aspect: Float, pads: Bool) -> WPEUserShortcutIconImage? {
+    func fitted(toAspect aspect: Float, pads: Bool, maximumDimension: Int) -> WPEUserShortcutIconImage? {
         let rect = pads ? Self.padRect(width: width, height: height, aspect: aspect)
             : Self.cropRect(width: width, height: height, aspect: aspect)
-        guard rect.width != width || rect.height != height else { return nil }
+        guard rect.width != width || rect.height != height, max(rect.width, rect.height) <= maximumDimension else {
+            return nil
+        }
         let rowBytes = width * 4
         guard pads else {
             let rows = (rect.y ..< rect.y + rect.height).flatMap { row in
@@ -56,6 +57,12 @@ struct WPEUserImageSlot: Hashable, Sendable {
     let aspect: Float?
     /// Usershortcut icons pad to the aspect with transparent pixels; scene textures crop to it.
     let pads: Bool
+
+    static func aspect(of size: SIMD2<Float>) -> Float? {
+        let limit = Float(WPEMetalTextureLimits.largest2DTextureDimension)
+        let aspect = size.x / size.y
+        return size.x > 0 && size.y > 0 && (1 / limit ... limit).contains(aspect) ? aspect : nil
+    }
 }
 
 /// Written on the main actor by `UserShortcutRendererLink`, read by the render thread mid-encode.
@@ -137,7 +144,10 @@ final class WPEUserShortcutIconStore: @unchecked Sendable { // NSLock guards all
         if let cached = icon.fitted[fit] {
             return cached
         }
-        guard let image = icon.image.fitted(toAspect: aspect, pads: slot.pads) else { return icon.texture }
+        let limit = WPEMetalTextureLimits.maximum2DTextureDimension(for: device)
+        guard let image = icon.image.fitted(toAspect: aspect, pads: slot.pads, maximumDimension: limit) else {
+            return icon.texture
+        }
         guard let texture = Self.makeTexture(from: image, device: device) else { return nil }
         lock.withLock {
             if icons[slot.key]?.texture === icon.texture {

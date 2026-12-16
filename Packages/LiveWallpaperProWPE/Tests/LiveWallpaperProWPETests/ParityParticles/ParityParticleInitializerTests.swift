@@ -231,6 +231,26 @@ final class ParityParticleInitializerTests: XCTestCase {
         XCTAssertNotNil(try admittedConfig(ropeTrail(segments: 100, maxCount: 1000)))
     }
 
+    func testARejectedChildGivesBackItsTrailShareToItsSiblings() throws {
+        let segments = WPEParityProgramScene.maxParticleShare / 76
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = [
+            "particles/probe.json": #"{"maxcount": 1, "children": [{"name": "particles/rejected.json"}, {"name": "particles/healthy.json"}]}"#,
+            "particles/rejected.json": #"{"maxcount": 1, "flags": 1e100, "renderer": [{"name": "ropetrail", "segments": \#(segments * 3 / 4)}]}"#,
+            "particles/healthy.json": #"{"maxcount": 1, "renderer": [{"name": "ropetrail", "segments": \#(segments / 2)}]}"#,
+        ]
+        for (path, text) in files {
+            let url = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        let config = try XCTUnwrap(WPEParityParticleConfig(path: "particles/probe.json",
+                                                           assets: WPEParityProgramAssets(sceneDirectory: root, assetRoots: []),
+                                                           is3D: false))
+        XCTAssertEqual(config.children.count, 1, "the rejected sibling's trail bytes still crowd out the healthy one")
+    }
+
     func testNonFiniteStartTimeRejectsTheSystem() throws {
         XCTAssertNil(try admittedConfig(#"{"maxcount": 1, "starttime": 1e100}"#))
     }

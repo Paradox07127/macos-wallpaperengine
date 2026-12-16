@@ -9,6 +9,7 @@ enum EditDeskPreferences {
     static let homeRipples = "loomscreen.editDesk.homeRipples"
     static let libraryOrder = "loomscreen.editDesk.libraryOrder"
     static let settingIconStyle = "loomscreen.editDesk.settingIconStyle"
+    static let liquidGlass = "loomscreen.appearance.liquidGlass"
 
     static let shelfStyleDefault: ShelfStyle = .facingIn
     static let backgroundDefault: EditDeskBackground = .opaque

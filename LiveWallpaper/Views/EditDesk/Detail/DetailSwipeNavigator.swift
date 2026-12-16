@@ -5,16 +5,25 @@ import SwiftUI
 enum DetailSwipeStep: Equatable {
     case previous
     case next
+    case up
+    case down
 }
 
 struct DetailSwipeNavigator: NSViewRepresentable {
     let enabled: Bool
     let excludedLocalFrames: [CGRect]
+    let allowsUp: Bool
+    let allowsDown: Bool
     let navigate: (DetailSwipeStep) -> Void
 
-    init(enabled: Bool, excluding localFrames: [CGRect] = [], navigate: @escaping (DetailSwipeStep) -> Void) {
+    init(
+        enabled: Bool, excluding localFrames: [CGRect] = [], allowsUp: Bool = false, allowsDown: Bool = false,
+        navigate: @escaping (DetailSwipeStep) -> Void
+    ) {
         self.enabled = enabled
         excludedLocalFrames = localFrames
+        self.allowsUp = allowsUp
+        self.allowsDown = allowsDown
         self.navigate = navigate
     }
 
@@ -25,6 +34,8 @@ struct DetailSwipeNavigator: NSViewRepresentable {
     func updateNSView(_ nsView: SwipeView, context _: Context) {
         nsView.enabled = enabled
         nsView.excludedLocalFrames = excludedLocalFrames
+        nsView.allowsUp = allowsUp
+        nsView.allowsDown = allowsDown
         nsView.navigate = navigate
     }
 
@@ -36,6 +47,8 @@ struct DetailSwipeNavigator: NSViewRepresentable {
         var enabled = false
         var excludedLocalFrames: [CGRect] = []
         var navigate: (DetailSwipeStep) -> Void = { _ in }
+        var allowsUp = false
+        var allowsDown = false
         private var monitor: Any?
         private var tracker = DetailSwipeTracker()
         override var isFlipped: Bool {
@@ -58,6 +71,8 @@ struct DetailSwipeNavigator: NSViewRepresentable {
                 let consumed = MainActor.assumeIsolated {
                     guard let self, self.enabled, event.window === self.window, self.window?.attachedSheet == nil,
                           event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty else { return false }
+                    self.tracker.allowsUp = self.allowsUp
+                    self.tracker.allowsDown = self.allowsDown
                     let step = self.tracker.handle(
                         hasPhase: !event.phase.isEmpty,
                         began: event.phase.contains(.began) || event.phase.contains(.mayBegin),
@@ -65,7 +80,7 @@ struct DetailSwipeNavigator: NSViewRepresentable {
                         timestamp: event.timestamp,
                         startsInside: self.startsSwipe(at: event.locationInWindow),
                         dx: event.scrollingDeltaX * (event.isDirectionInvertedFromDevice ? 1 : -1),
-                        dy: event.scrollingDeltaY
+                        dy: event.scrollingDeltaY * (event.isDirectionInvertedFromDevice ? -1 : 1)
                     )
                     guard let step else { return false }
                     self.navigate(step)
@@ -87,6 +102,8 @@ struct DetailSwipeNavigator: NSViewRepresentable {
 
 /// One step per gesture: once a step fires, the rest of that gesture is ignored until the next one begins.
 struct DetailSwipeTracker {
+    var allowsUp = false
+    var allowsDown = false
     private var gesture = DetailSwipeGesture()
     private var tracking = false
     private var lastEventTime: TimeInterval = 0
@@ -107,7 +124,7 @@ struct DetailSwipeTracker {
             tracking = false
             return nil
         }
-        let step = gesture.update(dx: dx, dy: dy)
+        let step = gesture.update(dx: dx, dy: dy, allowsUp: allowsUp, allowsDown: allowsDown)
         if ended || step != nil {
             tracking = false
         }
@@ -115,19 +132,24 @@ struct DetailSwipeTracker {
     }
 }
 
-/// Physical finger travel, positive x being the fingers moving right; vertical scrolling and short diagonal jitter never step.
 struct DetailSwipeGesture {
     private var x: CGFloat = 0
     private var y: CGFloat = 0
+    private var vertical = false
     private var rejected = false
-    mutating func update(dx: CGFloat, dy: CGFloat) -> DetailSwipeStep? {
+    mutating func update(dx: CGFloat, dy: CGFloat, allowsUp: Bool = false, allowsDown: Bool = false) -> DetailSwipeStep? {
         guard !rejected else { return nil }
         x += dx
         y += dy
-        if abs(y) > 16, abs(y) > abs(x) {
-            rejected = true
+        if !vertical, abs(y) > 16, abs(y) > abs(x) {
+            vertical = true
+            rejected = !(y > 0 ? allowsUp : allowsDown)
         }
-        guard !rejected, abs(x) > 96, abs(x) > abs(y) * 1.6 else { return nil }
+        if vertical {
+            guard !rejected, abs(y) > 96, abs(y) > abs(x) * 1.6, y > 0 ? allowsUp : allowsDown else { return nil }
+            return y > 0 ? .up : .down
+        }
+        guard abs(x) > 96, abs(x) > abs(y) * 1.6 else { return nil }
         return x > 0 ? .previous : .next
     }
 }

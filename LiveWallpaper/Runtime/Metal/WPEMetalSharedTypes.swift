@@ -57,11 +57,13 @@ enum WPEMetalRenderError: Error, Equatable, LocalizedError, Sendable {
 }
 
 enum WPEMetalTextureLimits {
+    static let largest2DTextureDimension = 32768
+
     /// Mirrors Apple's Metal feature-set table for maximum 2D texture width/height, so invalid descriptors are rejected before Metal's Objective-C validation aborts the current test/app process.
     static func maximum2DTextureDimension(for device: MTLDevice) -> Int {
         // arm64-only distribution: every Mac GPU is Apple family with an
         // .apple7 (M1) floor at 16384; .apple10 raises the cap.
-        device.supportsFamily(.apple10) ? 32768 : 16384
+        device.supportsFamily(.apple10) ? largest2DTextureDimension : 16384
     }
 }
 

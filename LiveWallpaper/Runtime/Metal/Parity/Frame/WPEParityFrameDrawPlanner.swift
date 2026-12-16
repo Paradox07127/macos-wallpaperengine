@@ -632,7 +632,7 @@ struct WPEParityFrameDrawPlanner {
                     ?? SIMD2(Float(texture.imageWidth), Float(texture.imageHeight))
             }
             let keeps = binding.userTextures.keepAspectSlots.contains(Int32(slot))
-            return size.flatMap { $0.x > 0 && $0.y > 0 && !keeps ? $0.x / $0.y : nil }
+            return keeps ? nil : size.flatMap(WPEUserImageSlot.aspect(of:))
         }
         let userImageSlots = userImageKeys.reduce(into: [Int: WPEUserImageSlot]()) { slots, entry in
             slots[entry.key] = WPEUserImageSlot(key: entry.value.key, aspect: slotAspect(entry.key), pads: entry.value.pads)

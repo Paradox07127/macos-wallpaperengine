@@ -19,6 +19,7 @@ enum WidgetFactory {
         case .fleet: String(localized: "Agent Session", bundle: .appLanguage, comment: "Monitor widget name: AI agent session instrument.")
         case .aiEngine: String(localized: "ANE Memory", bundle: .appLanguage, comment: "Monitor widget name for process-attributed Neural Engine memory footprint; not activity or utilization.")
         case .weather: String(localized: "Weather", bundle: .appLanguage, comment: "Monitor widget name: ambient scene of the local weather.")
+        case .wallpaperControl: String(localized: "Wallpaper Control", bundle: .appLanguage, comment: "Monitor widget name: playback controls for this display's wallpaper.")
         }
     }
 
@@ -36,6 +37,7 @@ enum WidgetFactory {
         case .fleet: "point.3.filled.connected.trianglepath.dotted"
         case .aiEngine: "brain"
         case .weather: "cloud.sun.rain"
+        case .wallpaperControl: "playpause"
         }
     }
 
@@ -75,6 +77,8 @@ enum WidgetFactory {
             AIEngineWidgetView(context: context)
         case .weather:
             WeatherWidgetView(context: context)
+        case .wallpaperControl:
+            WallpaperControlWidgetView(context: context)
         }
     }
 }
@@ -89,6 +93,8 @@ extension MonitorWidgetKind {
         true
         #endif
     }
+
+    var alwaysTakesPointer: Bool { self == .wallpaperControl }
 
     /// The kinds a user can add in this edition; `allCases` already drops the decode-only `nixieClock`.
     static var addableCases: [Self] {

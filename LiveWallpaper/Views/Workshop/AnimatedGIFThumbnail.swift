@@ -161,9 +161,7 @@ struct AnimatedGIFThumbnail: View {
                 .clipped()
                 .accessibilityHidden(true)
         } else if phase == .loading, url != nil {
-            ArcSpinner(size: 20, lineWidth: 2, tint: .secondary)
-                .opacity(0.7)
-                .accessibilityHidden(true)
+            SkeletonShimmer()
         } else if phase == .failed, !isBlurred {
             failedPreview
         } else {

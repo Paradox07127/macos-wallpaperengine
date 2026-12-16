@@ -90,7 +90,7 @@ struct OverlaysSettingsView: View {
                     .labelsHidden()
                     .toggleStyle(.switch)
                     .controlSize(.small)
-                    .disabled(reduceTransparency)
+                    .disabled(reduceTransparency || !LiquidGlassPreference.shared.isEnabled)
                     .accessibilityLabel(Text("Liquid Glass widget cards"))
             }
         }

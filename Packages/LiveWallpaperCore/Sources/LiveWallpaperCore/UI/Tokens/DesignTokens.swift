@@ -480,6 +480,8 @@ public enum DesignTokens {
 
         public static let pulse: Animation = .easeInOut(duration: 1.5).repeatForever(autoreverses: true)
 
+        public static let shimmer: Animation = .linear(duration: 1.4).repeatForever(autoreverses: false)
+
         public static func modalPresentation(reduceMotion: Bool) -> Animation {
             reduceMotion ? reducedMotionFade : .spring(response: 0.45, dampingFraction: 0.82)
         }

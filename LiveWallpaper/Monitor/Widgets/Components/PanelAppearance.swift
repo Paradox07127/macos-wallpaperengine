@@ -52,6 +52,7 @@ enum MonitorPanelAppearance {
         return String(format: "#%02X%02X%02X", r, g, b)
     }
 
+    @MainActor
     static func usesGlass(_ enabled: Bool, reduceTransparency: Bool) -> Bool {
         guard enabled, !reduceTransparency else { return false }
         return AdaptiveGlass.isAvailable

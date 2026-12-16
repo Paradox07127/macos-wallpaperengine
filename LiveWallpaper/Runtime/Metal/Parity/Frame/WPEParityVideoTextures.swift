@@ -391,6 +391,7 @@ final class WPEParityVideoTextures {
                             commandBuffer: MTLCommandBuffer) -> MTLTexture? {
         let rect = aspect.map { WPEUserShortcutIconImage.cropRect(width: frame.width, height: frame.height, aspect: $0) }
             ?? (x: 0, y: 0, width: frame.width, height: frame.height)
+        guard rect.width > 0, rect.height > 0 else { return nil }
         var target = texture
         if target?.width != rect.width || target?.height != rect.height {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: rect.width,

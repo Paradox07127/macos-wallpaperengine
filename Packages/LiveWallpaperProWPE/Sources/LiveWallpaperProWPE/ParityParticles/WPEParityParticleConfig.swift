@@ -748,9 +748,11 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         if flags & ~3 != 0 {
             next.issues.append(edgeIssue("child.flags", "unknown child flag bits remain unsupported"))
         }
+        let trailBudgetBeforeChild = trailBudget
         let child = WPEParityParticleConfig(json: json, context: next, nodeBudget: &nodeBudget, trailBudget: &trailBudget,
                                             is3D: is3D, resolveChild: resolveChild, resolveMaterial: resolveMaterial)
         if !child.rejectedFields.isEmpty {
+            trailBudget = trailBudgetBeforeChild
             unsupportedChildren += child.rejectedFields.map { edgeIssue($0, "integer outside its native range") }
             return
         }
@@ -760,6 +762,7 @@ struct WPEParityParticleConfig: Equatable, Sendable {
                 .init(path: childPath, asset: path, field: $0.field, reason: "\($0.asset) \($0.path): \($0.reason)")
             }
             unsupportedChildren += child.unsupportedChildren
+            trailBudget = trailBudgetBeforeChild
             return
         }
         children.append(WPEParityParticleChildConfig(

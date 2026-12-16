@@ -274,6 +274,7 @@ struct SchemeTile: View {
 
     @State private var isHovering = false
     @State private var thumbnail: NSImage?
+    @State private var artworkSettled = false
     @State private var location = LibraryContentLocation.unknown
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -382,6 +383,8 @@ struct SchemeTile: View {
                 .resizable()
                 .interpolation(.high)
                 .scaledToFill()
+        } else if !artworkSettled {
+            SkeletonShimmer()
         } else {
             Image(systemName: scheme.iconName)
                 .font(DesignTokens.Glyph.schemePlaceholder)
@@ -510,12 +513,14 @@ struct SchemeTile: View {
     @MainActor
     private func loadTileContent() async {
         thumbnail = nil
+        artworkSettled = false
         let resolvedLocation = await SchemeArtwork.location(for: scheme)
         guard !Task.isCancelled else { return }
         location = resolvedLocation
         let image = await SchemeArtwork.image(for: scheme)
         guard !Task.isCancelled else { return }
         thumbnail = image
+        artworkSettled = true
     }
 }
 

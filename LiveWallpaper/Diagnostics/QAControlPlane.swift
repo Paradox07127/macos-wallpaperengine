@@ -299,6 +299,8 @@ final class QAControlPlane {
         case "screen.checkpoint": return try screenCheckpoint(arguments)
         case "screen.restoreCheckpoint": return try screenRestoreCheckpoint(arguments)
         case "screen.releaseCheckpoint": return try screenReleaseCheckpoint(arguments)
+        case "overlay.addWidget": return try overlayAddWidget(arguments)
+        case "overlay.removeWidgets": return try overlayRemoveWidgets(arguments)
         case "operation.get":
             try QALibraryCatalog.validateKeys(arguments, allowed: ["operationID"])
             return try applyOperations.get(arguments).json
@@ -371,7 +373,7 @@ final class QAControlPlane {
                  "description": "What the live session reports (playback, frame production, renderer errors) — as opposed to what the store holds. Volume, frame-rate and fit mode are push-only and absent here."],
                 ["name": "screen.patch", "arguments": ["screenID": "Int", "<field>": "any key listed in screenWritableKeys"],
                  "description": "Write per-screen playback settings through ScreenManager's named setters, so each change also reaches the live session."],
-            ] + libraryToolDescriptions + checkpointToolDescriptions + atlasToolDescriptions,
+            ] + libraryToolDescriptions + checkpointToolDescriptions + overlayToolDescriptions + atlasToolDescriptions,
             "writableKeys": [
                 "general": Array(generalKeys).sorted(),
                 "workshop": Array(workshopKeys).sorted(),

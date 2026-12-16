@@ -15,6 +15,8 @@ struct OverlayWidgetLibrary: View {
     @State private var hoveredRow: String?
     @State private var viewportHeight: CGFloat = 0
     @State private var lastSectionHeight: CGFloat = 0
+    @State private var scrollFrames: [String: CGRect] = [:]
+    @State private var scrolledAway: Set<String> = []
 
     static let gripRow: CGFloat = 20
     static let listWidth: CGFloat = 220
@@ -25,6 +27,7 @@ struct OverlayWidgetLibrary: View {
     static let previewScale: CGFloat = 0.6
     private static let sectionGap = DesignTokens.Spacing.xl
     private static let dragThreshold: CGFloat = 6
+    private static let swipeSpace = "OverlayWidgetLibrary"
 
     private var query: String {
         search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -54,6 +57,14 @@ struct OverlayWidgetLibrary: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .coordinateSpace(.named(Self.swipeSpace))
+        .background(DetailSwipeNavigator(
+            enabled: true, excluding: scrolledAway.compactMap { scrollFrames[$0] }, allowsDown: true
+        ) { step in
+            if step == .down {
+                close()
+            }
+        })
         .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Corner.panel, style: .continuous))
         .adaptiveGlassSurface(.roundedRectangle(DesignTokens.Corner.panel))
         .background(
@@ -68,7 +79,7 @@ struct OverlayWidgetLibrary: View {
         return VStack(alignment: .leading, spacing: DesignTokens.EditDesk.Spacing.s8) {
             LibrarySearchField(text: $search, prompt: "Search widgets", maxWidth: .infinity)
                 .onChange(of: search) { scrolledID = nil }
-            ScrollView {
+            scrollArea("sidebar") {
                 VStack(spacing: DesignTokens.Spacing.xxs) {
                     ForEach(items) { item in
                         row(icon: AddOverlayTileFace.icon(item), name: AddOverlayTileFace.name(item), atlasLabel: item.id,
@@ -123,8 +134,23 @@ struct OverlayWidgetLibrary: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private var gallery: some View {
+    private func scrollArea(_ key: String, @ViewBuilder content: () -> some View) -> some View {
         ScrollView {
+            content()
+                .onGeometryChange(for: Bool.self) { $0.frame(in: .named(key)).minY < -1 } action: { away in
+                    if away {
+                        scrolledAway.insert(key)
+                    } else {
+                        scrolledAway.remove(key)
+                    }
+                }
+        }
+        .coordinateSpace(.named(key))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.swipeSpace)) } action: { scrollFrames[key] = $0 }
+    }
+
+    private var gallery: some View {
+        scrollArea("gallery") {
             VStack(alignment: .leading, spacing: 0) {
                 LazyVStack(alignment: .leading, spacing: Self.sectionGap) {
                     ForEach(items) { item in

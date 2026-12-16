@@ -36,6 +36,24 @@ struct WPEUserShortcutIconStoreTests {
         #expect(!store.setIcon(nil, forKey: "rj1"))
     }
 
+    @Test("A slot aspect that no texture can have is not used")
+    func unusableSlotAspects() {
+        #expect(WPEUserImageSlot.aspect(of: SIMD2<Float>(1e18, 1)) == nil)
+        #expect(WPEUserImageSlot.aspect(of: SIMD2<Float>(1, 1e18)) == nil)
+        #expect(WPEUserImageSlot.aspect(of: SIMD2<Float>(.infinity, 1)) == nil)
+        #expect(WPEUserImageSlot.aspect(of: SIMD2<Float>(0, 1)) == nil)
+        #expect(WPEUserImageSlot.aspect(of: SIMD2<Float>(16, 8)) == 2)
+    }
+
+    @Test("An icon whose padding would pass the Metal size limit binds unpadded")
+    func oversizedPaddingBindsTheIconAsItIs() throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let store = WPEUserShortcutIconStore(device: device)
+        store.setIcon(Self.icon(red: 0, green: 255, blue: 255), forKey: "rj1")
+        let texture = try #require(store.texture(for: WPEUserImageSlot(key: "rj1", aspect: 0.0001, pads: true)))
+        #expect(texture.width == 4 && texture.height == 4)
+    }
+
     #if DEBUG
     @Test("A transparent icon samples on the GPU as straight RGBA")
     func transparentIconPreservesStraightAlpha() throws {

@@ -16,7 +16,7 @@ struct PlaybackControls: View {
     @Environment(ScreenManager.self) private var screenManager
     @Environment(\.featureCatalog) private var featureCatalog
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.previewControlsAsGlassButtons) private var asGlassButtons
 
     @Binding var muted: Bool
     @Binding var videoVolume: Double
@@ -111,11 +111,17 @@ struct PlaybackControls: View {
     }
 
     private var resetPlaybackAccessory: some View {
-        Button(action: onResetPlayback) {
-            Image(systemName: "backward.end")
-                .font(DesignTokens.Typography.caption)
+        Group {
+            if asGlassButtons {
+                GlassIconButton("backward.end", size: .regular, action: onResetPlayback)
+            } else {
+                Button(action: onResetPlayback) {
+                    Image(systemName: "backward.end")
+                        .font(DesignTokens.Typography.caption)
+                }
+                .buttonStyle(.borderless)
+            }
         }
-        .buttonStyle(.borderless)
         .help(Text("Reset playback to display defaults"))
         .accessibilityLabel(Text("Reset playback"))
     }
@@ -147,14 +153,8 @@ struct PlaybackControls: View {
 
     private var audioControl: some View {
         let isMuted = webEffective?.muted ?? audioMutedBinding.wrappedValue
-        return Button {
+        return PreviewControlButton(systemImage: isMuted ? "speaker.slash" : "speaker.wave.2", title: "Audio", isActive: !isMuted) {
             showingVolume = true
-        } label: {
-            PreviewControlLabel(
-                systemImage: isMuted ? "speaker.slash" : "speaker.wave.2",
-                title: "Audio",
-                isActive: !isMuted
-            )
         }
         .help(Text("Audio"))
         .accessibilityLabel(Text("Audio"))
@@ -251,10 +251,8 @@ struct PlaybackControls: View {
     }
 
     private func speedControl(_ speed: Binding<Double>) -> some View {
-        Button {
+        PreviewControlButton(systemImage: "gauge.with.needle", title: "Speed") {
             showingSpeed = true
-        } label: {
-            PreviewControlLabel(systemImage: "gauge.with.needle", title: "Speed")
         }
         .help(Text("Playback speed"))
         .accessibilityLabel(Text("Playback speed"))
@@ -286,10 +284,8 @@ struct PlaybackControls: View {
     /// The saved target stays distinct from Max on every display.
     private var frameRateControl: some View {
         let forceSDRActive = Self.frameRateDisabled(wallpaperType: wallpaperType, videoColorSpace: videoColorSpace)
-        return Button {
+        return PreviewControlButton(systemImage: frameRateSymbol, title: "Frame Rate") {
             showingFrameRate = true
-        } label: {
-            PreviewControlLabel(systemImage: frameRateSymbol, title: "Frame Rate")
         }
         .disabled(forceSDRActive)
         .help(forceSDRActive
@@ -335,26 +331,8 @@ struct PlaybackControls: View {
         help: Text,
         badge: Bool = false
     ) -> some View {
-        Button {
+        PreviewControlButton(systemImage: symbol, title: title, isOn: isOn, badge: badge) {
             binding.wrappedValue.toggle()
-        } label: {
-            PreviewControlLabel(systemImage: symbol, title: title, isActive: isOn)
-                .background {
-                    if isOn {
-                        // Negative padding matches the fit-mode segment's 3pt inset without changing the row height.
-                        Capsule()
-                            .fill(GlassSegmentedShell.flatSelectionFill(appearsActive: appearsActive))
-                            .padding(.vertical, -3)
-                    }
-                }
-                .overlay(alignment: .topTrailing) {
-                    if badge {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(DesignTokens.Glyph.previewControlBadge)
-                            .foregroundStyle(DesignTokens.Colors.Status.active)
-                            .accessibilityHidden(true)
-                    }
-                }
         }
         .help(help)
         .accessibilityLabel(label)
@@ -377,10 +355,8 @@ struct PlaybackControls: View {
     private func originLimitedControl(
         _ origin: TrustedHTMLOrigin, symbol: String, title: LocalizedStringKey, anchor: OriginLimitAnchor
     ) -> some View {
-        Button {
+        PreviewControlButton(systemImage: symbol, title: title, tint: DesignTokens.Colors.Status.warning) {
             originLimitShown = anchor
-        } label: {
-            PreviewControlLabel(systemImage: symbol, title: title, tint: DesignTokens.Colors.Status.warning)
         }
         .help(Text("Limited by origin"))
         .accessibilityLabel(Text(title))

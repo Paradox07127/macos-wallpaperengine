@@ -222,6 +222,17 @@ final class WallpaperAutomationCoordinator {
         }
     }
 
+    func rotationInterval(for screenID: CGDirectDisplayID) -> DateInterval? {
+        guard automationTask != nil, let setting = rotationSettings[screenID], setting.minutes > 0,
+              let last = lastRotation[screenID] else { return nil }
+        let interval = Double(setting.minutes) * 60
+        let end = setting.alignsToClock
+            ? PlaylistPolicy.nextAlignedRotation(after: last, rotationMinutes: setting.minutes, calendar: calendar())
+            : last.addingTimeInterval(interval)
+        let start = setting.alignsToClock && last > currentTime ? last.addingTimeInterval(-interval) : last
+        return DateInterval(start: start, end: max(start, end))
+    }
+
     func resetRotationClock(for screenID: CGDirectDisplayID, at now: Date = Date()) {
         pendingRotationResets[screenID] = now
     }

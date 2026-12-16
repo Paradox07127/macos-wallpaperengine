@@ -186,29 +186,30 @@ struct RootView: View {
                 tileBody(placement: placement, cornerRadius: geometry.cornerRadius, renderHeight: liveRenderRect.height)
             }
         }
-            .frame(width: liveRenderRect.width, height: liveRenderRect.height)
-            .modifier(SelectionChrome(
-                isEditing: model.isEditing,
-                isSelected: model.selectedID == placement.id,
-                isDragging: isDragging,
-                cornerRadius: geometry.cornerRadius,
-                editDesk: editor != nil,
-                renderScale: renderScale,
-                onRemove: editor.map { editor in { editor.removeWidget(id: placement.id) } }
-            ))
-            .offset(x: liveRenderRect.minX, y: liveRenderRect.minY)
-            .zIndex(isDragging ? 40 : 3)
-            .allowsHitTesting(model.isEditing)
-            .modifier(WidgetDragModifier(
-                model: model,
-                placement: placement,
-                geometry: geometry,
-                restRawRect: restRawRect
-            ))
-            .modifier(MonitorPlacementAccessibilityActions(
-                model: model,
-                placementID: placement.id
-            ))
+        .frame(width: liveRenderRect.width, height: liveRenderRect.height)
+        .contentShape(Rectangle())
+        .modifier(SelectionChrome(
+            isEditing: model.isEditing,
+            isSelected: model.selectedID == placement.id,
+            isDragging: isDragging,
+            cornerRadius: geometry.cornerRadius,
+            editDesk: editor != nil,
+            renderScale: renderScale,
+            onRemove: editor.map { editor in { editor.removeWidget(id: placement.id) } }
+        ))
+        .offset(x: liveRenderRect.minX, y: liveRenderRect.minY)
+        .zIndex(isDragging ? 40 : 3)
+        .allowsHitTesting(model.isEditing || (editor == nil && preview == nil && placement.kind.alwaysTakesPointer))
+        .modifier(WidgetDragModifier(
+            model: model,
+            placement: placement,
+            geometry: geometry,
+            restRawRect: restRawRect
+        ))
+        .modifier(MonitorPlacementAccessibilityActions(
+            model: model,
+            placementID: placement.id
+        ))
     }
 
     private func handleMoveCommand(_ direction: MoveCommandDirection) {
@@ -274,7 +275,8 @@ struct RootView: View {
             }
         } else {
             MonitorLiveTile(data: data, history: data.historyStore, placement: placement,
-                            isEditing: model.isEditing, reduceMotion: reduceMotion)
+                            isEditing: model.isEditing, reduceMotion: reduceMotion,
+                            isPointerOver: model.pointerWidgetID == placement.id)
         }
     }
 
@@ -581,13 +583,14 @@ private struct MonitorLiveTile: View {
     let placement: MonitorWidgetPlacement
     let isEditing: Bool
     let reduceMotion: Bool
+    let isPointerOver: Bool
     @Environment(\.monitorSuspended) private var suspended
 
     var body: some View {
         TimelineView(MonitorBoardClock(suspended: suspended)) { timeline in
             WidgetFactory.tile(context: MonitorWidgetContext(
                 snapshot: data.snapshot, history: history.current, placement: placement,
-                isEditing: isEditing, reduceMotion: reduceMotion, now: timeline.date
+                isEditing: isEditing, reduceMotion: reduceMotion, now: timeline.date, isPointerOver: isPointerOver
             ))
         }
     }

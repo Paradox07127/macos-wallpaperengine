@@ -33,27 +33,56 @@ struct WallpaperFitModePicker: View {
     }
 }
 
+struct WallpaperFitModePopover: View {
+    @Binding var selection: VideoFitMode
+    let modes: [VideoFitMode]
+    let onChange: (VideoFitMode) -> Void
+    @State private var showsModes = false
+
+    var body: some View {
+        PreviewControlButton(systemImage: selection.iconName, title: selection.titleKey, isActive: true) {
+            showsModes = true
+        }
+        .help(Text(selection.tooltipKey))
+        .accessibilityLabel(Text("Video fit mode"))
+        .accessibilityValue(Text(selection.titleKey))
+        .appLanguagePopover(isPresented: $showsModes, arrowEdge: .bottom) {
+            Picker(selection: Binding(
+                get: { selection },
+                set: { mode in
+                    guard selection != mode else { return }
+                    selection = mode
+                    onChange(mode)
+                }
+            )) {
+                ForEach(modes) { mode in
+                    Label(mode.titleKey, systemImage: mode.iconName).tag(mode)
+                }
+            } label: {
+                Text("Video fit mode")
+            }
+            .pickerStyle(.radioGroup)
+            .labelsHidden()
+            .padding(DesignTokens.Spacing.md)
+        }
+    }
+}
+
 struct WebTransformControl: View {
     let screen: Screen
     @Binding var config: HTMLConfig
-    @Binding var isArmed: Bool
+    var isArmed: Binding<Bool>?
     @State private var showsControls = false
 
     var body: some View {
-        Button {
+        PreviewControlButton(systemImage: "move.3d", title: "Transform", isActive: isArmed?.wrappedValue == true || config.hasActiveTransform) {
             showsControls = true
-        } label: {
-            PreviewControlLabel(
-                systemImage: "move.3d",
-                title: "Transform",
-                isActive: isArmed || config.hasActiveTransform
-            )
         }
         .buttonStyle(.borderless)
         .help(Text("Scale, move, and rotate the page inside the display"))
         .accessibilityLabel(Text("Transform"))
         .appLanguagePopover(isPresented: $showsControls, arrowEdge: .bottom) {
-            HTMLTransformControls(screen: screen, config: $config, isDragEnabled: $isArmed)
+            HTMLTransformControls(screen: screen, config: $config, isDragEnabled: isArmed)
         }
     }
 }

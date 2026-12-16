@@ -520,6 +520,7 @@ enum SteamConnectorClient {
                     return
                 }
                 timeoutTimer.withLock { slot in
+                    guard pending.withLock({ $0 != nil }) else { return }
                     let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
                     timer.setEventHandler { @Sendable in
                         finish(.failure(CallFailure(cause: .timedOut(Int(timeout)))))

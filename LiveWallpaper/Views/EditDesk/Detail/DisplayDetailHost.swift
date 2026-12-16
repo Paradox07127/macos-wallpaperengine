@@ -42,12 +42,13 @@ struct DisplayDetailHost: View {
     @State private var section: DetailSection = .wallpaper
     /// The side the shown display's preview enters from, set as each switch is requested.
     @State private var switchEdge: HorizontalEdge = .trailing
-    @AppStorage("loomscreen.editDesk.wallpaperOptionsPanel", store: .appScoped()) private var optionsPanel = WallpaperOptionsPanelMode.small
+    @AppStorage(WallpaperOptionsPanelMode.defaultsKey, store: .appScoped()) private var optionsPanel = WallpaperOptionsPanelMode.small
     @AppStorage("loomscreen.editDesk.layersVisible", store: .appScoped()) private var layersVisible = true
     @State private var draft = DraftState.default
     @State private var overlaySessions: [String: OverlayEditorSession] = [:]
     @State private var overlaySession: OverlayEditorSession?
     @State private var schemeNameDraft = ""
+    @State private var reloadTurns = 0
     @State private var showSchemeCapture = false
     @State private var showAutomation = false
     /// Any `infoOverlay` under the page, the workspace's included: Escape is its to take then.
@@ -377,8 +378,14 @@ struct DisplayDetailHost: View {
                 }
                 #endif
             }
-            Button { screenManager.reloadWallpaperForScreen(screen) } label: {
-                PreviewControlLabel(systemImage: "arrow.triangle.2.circlepath", title: "Reload")
+            Button {
+                screenManager.reloadWallpaperForScreen(screen)
+                if !reduceMotion {
+                    withAnimation(.easeInOut(duration: DesignTokens.Motion.enterDuration * 1.5)) { reloadTurns += 1 }
+                }
+            } label: {
+                PreviewControlLabel(systemImage: "arrow.triangle.2.circlepath", title: "Reload",
+                                    iconRotation: .degrees(Double(reloadTurns) * 360))
             }
             .buttonStyle(.borderless)
             .help(Text("Reload display content"))
@@ -706,6 +713,8 @@ struct DisplayDetailHost: View {
             return index == 0 ? .home : .display(order[index - 1])
         case .next:
             return index + 1 < order.count ? .display(order[index + 1]) : nil
+        case .up, .down:
+            return nil
         }
     }
 

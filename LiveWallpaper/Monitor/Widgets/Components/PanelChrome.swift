@@ -117,13 +117,17 @@ struct MonitorGrain: View {
 
     /// Deterministic monochrome speckle, cached by rounded pixel dimensions so a
     /// steady panel size hits the cache instead of re-rasterising.
-    private static var cache: [String: NSImage] = [:]
+    private static let cache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 32
+        return cache
+    }()
 
     static func grainImage(width: CGFloat, height: CGFloat) -> NSImage? {
         let w = max(1, Int(width.rounded()))
         let h = max(1, Int(height.rounded()))
-        let key = "\(w)x\(h)"
-        if let hit = cache[key] { return hit }
+        let key = "\(w)x\(h)" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
 
         let bytesPerRow = w * 4
         var pixels = [UInt8](repeating: 0, count: bytesPerRow * h)
@@ -153,7 +157,7 @@ struct MonitorGrain: View {
         guard let cgImage = rendered else { return nil }
 
         let image = NSImage(cgImage: cgImage, size: NSSize(width: w, height: h))
-        cache[key] = image
+        cache.setObject(image, forKey: key)
         return image
     }
 }

@@ -58,6 +58,56 @@ struct BoardPointerScopeTests {
         #expect(host.pointerScope == .none)
         #expect(!host.acceptsPointer(atLocalPoint: PointerBoard.local(PointerBoard.cpuRenderCenter)))
     }
+
+    @MainActor
+    @Test("wallpaper controls take their own rect on a board that leaves the pointer to the wallpaper")
+    func wallpaperControlsTakeOnlyTheirRect() {
+        var config = PointerBoard.configuration()
+        config.widgets.append(MonitorWidgetPlacement(kind: .wallpaperControl, size: .small, x: 0, y: 0))
+        let host = PointerBoard.makeHost()
+        host.apply(configuration: config)
+        #expect(host.pointerScope == .widgetsOnly)
+        #expect(host.acceptsPointer(atLocalPoint: PointerBoard.local(CGPoint(x: 97, y: 103))))
+        #expect(!host.acceptsPointer(atLocalPoint: PointerBoard.local(PointerBoard.cpuRenderCenter)))
+        #expect(!host.acceptsPointer(atLocalPoint: PointerBoard.local(PointerBoard.emptySpot)))
+    }
+
+    @MainActor
+    @Test("the pointer marks the wallpaper control it rests on and clears when it leaves")
+    func pointerMarksWallpaperControl() {
+        var config = PointerBoard.configuration()
+        let control = MonitorWidgetPlacement(kind: .wallpaperControl, size: .small, x: 0, y: 0)
+        config.widgets.append(control)
+        let host = PointerBoard.makeHost()
+        host.apply(configuration: config)
+        host.setPointer(atLocalPoint: PointerBoard.local(CGPoint(x: 97, y: 103)))
+        #expect(host.interactionModel.pointerWidgetID == control.id)
+        host.setPointer(atLocalPoint: PointerBoard.local(PointerBoard.cpuRenderCenter))
+        #expect(host.interactionModel.pointerWidgetID == nil)
+        host.setPointer(atLocalPoint: PointerBoard.local(CGPoint(x: 97, y: 103)))
+        host.setPointer(atLocalPoint: nil)
+        #expect(host.interactionModel.pointerWidgetID == nil)
+    }
+
+    @MainActor
+    @Test("a wallpaper control on a display with no wallpaper draws nothing and leaves the desktop clickable")
+    func unconfiguredWallpaperControlPassesThrough() {
+        final class Controller: WallpaperControlling {
+            var state: WallpaperControlState?
+            func controlState(for _: CGDirectDisplayID) -> WallpaperControlState? { state }
+            func perform(_: WallpaperControlAction, on _: CGDirectDisplayID) {}
+        }
+        var config = PointerBoard.configuration()
+        config.widgets.append(MonitorWidgetPlacement(kind: .wallpaperControl, size: .small, x: 0, y: 0))
+        let host = PointerBoard.makeHost()
+        host.apply(configuration: config)
+        let controller = Controller()
+        host.setWallpaperControl(WallpaperControlLink(controller: controller, displayID: 1))
+        let control = PointerBoard.local(CGPoint(x: 97, y: 103))
+        #expect(!host.acceptsPointer(atLocalPoint: control))
+        controller.state = .sample
+        #expect(host.acceptsPointer(atLocalPoint: control))
+    }
 }
 
 // MARK: - Music layer

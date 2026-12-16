@@ -96,7 +96,8 @@ final class EditDeskRouter {
             }
         case .selectScreenInSettings:
             guard let screenID = notification.userInfo?["screenID"] as? CGDirectDisplayID else { return }
-            showDetail(screenID, failureID: notification.userInfo?["failureID"] as? UUID)
+            showDetail(screenID, failureID: notification.userInfo?["failureID"] as? UUID,
+                       section: notification.userInfo?["section"] as? DetailSection)
         case EditDeskRoot.restartOnboardingNotification:
             onboardingRequested = true
         default:

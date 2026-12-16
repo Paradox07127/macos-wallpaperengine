@@ -174,6 +174,7 @@ struct SettingsWindowHost {
 @MainActor
 @Observable
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private(set) weak static var current: AppDelegate?
     var screenManager: ScreenManager?
     @ObservationIgnored var systemPrefersReducedResourceUsage = false {
         didSet { screenManager?.systemPrefersReducedResourceUsage = systemPrefersReducedResourceUsage }
@@ -201,10 +202,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @ObservationIgnored private let workshopServices = WorkshopServices()
     @ObservationIgnored private lazy var workshopSetupController = WorkshopSetupController(doctor: workshopDoctorService)
     #endif
+    override init() {
+        super.init()
+        Self.current = self
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         Logger.notice("Application starting — \(SystemSnapshot.launchBanner)", category: .startup)
 
         AppAppearance.stored(in: .appScoped()).apply()
+        LiquidGlassPreference.shared.isEnabled = UserDefaults.appScoped().object(forKey: EditDeskPreferences.liquidGlass) as? Bool ?? true
         ClickOutsideEndsEditing.install()
         NSAppleEventManager.shared().setEventHandler(
             self, andSelector: #selector(handleQuitEvent(_:withReplyEvent:)),
@@ -257,6 +264,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let manager = ScreenManager(startupOptions: startupPlan.screenManagerOptions)
         manager.systemPrefersReducedResourceUsage = systemPrefersReducedResourceUsage
         screenManager = manager
+        OverlayController.shared.updateWallpaperControl(WallpaperControlBridge(manager: manager))
         #if !MAS_BUILD
         // A crash or force quit leaves the displays this app switched off dark; the system does not bring them back.
         lifecycle.schedule { [weak manager] in
@@ -456,6 +464,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func closeApplicationWindowsForTermination() {
+        DesktopSettingsPanel.shared.close()
         releaseSettingsSystemMonitorLeaseIfNeeded()
         settingsWindowController?.window?.delegate = nil
         settingsWindowController?.close()
@@ -480,7 +489,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingURLCommands: [WallpaperURLCommand] = []
 
     func application(_: NSApplication, open urls: [URL]) {
-        let commands = urls.compactMap(WallpaperURLCommand.init(url:))
+        receive(urls.compactMap(WallpaperURLCommand.init(url:)))
+    }
+
+    func receive(_ commands: [WallpaperURLCommand]) {
         guard let screenManager else {
             pendingURLCommands += commands
             return
@@ -596,6 +608,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showSettings(
         initialScreenID: CGDirectDisplayID? = nil,
+        initialSection: DetailSection? = nil,
         initialAddWallpaperRequest: EditDeskRouter.AddWallpaperRequest? = nil,
         opensGeneralSettings: Bool = false,
         restartsOnboarding: Bool = false
@@ -608,6 +621,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Logger.info("Settings window reused", category: .ui)
             postSettingsWindowRequest(
                 initialScreenID: initialScreenID,
+                initialSection: initialSection,
                 initialAddWallpaperRequest: initialAddWallpaperRequest,
                 opensGeneralSettings: opensGeneralSettings,
                 restartsOnboarding: restartsOnboarding
@@ -688,6 +702,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func postSettingsWindowRequest(
         initialScreenID: CGDirectDisplayID?,
+        initialSection: DetailSection?,
         initialAddWallpaperRequest: EditDeskRouter.AddWallpaperRequest?,
         opensGeneralSettings: Bool,
         restartsOnboarding: Bool
@@ -701,11 +716,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotificationCenter.default.post(name: .openGeneralSettings, object: nil)
             }
             if let id = initialScreenID {
-                NotificationCenter.default.post(
-                    name: .selectScreenInSettings,
-                    object: nil,
-                    userInfo: ["screenID": id]
-                )
+                var userInfo: [String: Any] = ["screenID": id]
+                userInfo["section"] = initialSection
+                NotificationCenter.default.post(name: .selectScreenInSettings, object: nil, userInfo: userInfo)
             }
             if let request = initialAddWallpaperRequest {
                 var userInfo: [String: Any] = ["kind": request.kind]
@@ -816,8 +829,8 @@ struct LiveWallpaperApp: App {
                 openSettings: { [appDelegate] in
                     appDelegate.showSettings(opensGeneralSettings: true)
                 },
-                openSettingsForScreen: { [appDelegate] id in
-                    appDelegate.showSettings(initialScreenID: id)
+                openSettingsForScreen: { [appDelegate] id, section in
+                    appDelegate.showSettings(initialScreenID: id, initialSection: section)
                 },
                 openHome: { [appDelegate] in
                     appDelegate.showSettings()

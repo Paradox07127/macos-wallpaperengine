@@ -71,7 +71,7 @@ struct WidgetSettingsPopover: View {
 
     private var hasKindOptions: Bool {
         switch placement.kind {
-        case .systemOverview, .cpu, .gpu, .memory, .disk, .fleet, .weather: true
+        case .systemOverview, .cpu, .gpu, .memory, .disk, .fleet, .weather, .wallpaperControl: true
         default: false
         }
     }
@@ -125,6 +125,8 @@ struct WidgetSettingsPopover: View {
             agentSessionOptions
         case .weather:
             weatherOptions
+        case .wallpaperControl:
+            wallpaperControlOptions
         default:
             EmptyView()
         }
@@ -154,6 +156,27 @@ struct WidgetSettingsPopover: View {
             "Show caption", icon: "text.below.photo", first: true,
             isOn: boolBinding(key: WeatherWidgetOptions.showCaptionKey, default: WeatherWidgetOptions.showCaptionDefault)
         )
+    }
+
+    private var wallpaperControlOptions: some View {
+        optionRow("Style", icon: "paintpalette", first: true) {
+            GlassSegmentedPicker(
+                selection: Binding(
+                    get: { WallpaperControlOptions.face(placement) },
+                    set: { face in
+                        var next = placement
+                        next.options[WallpaperControlOptions.faceKey] = face == .name ? nil : .string(face.rawValue)
+                        onUpdate(next)
+                    }
+                ),
+                values: WallpaperControlOptions.Face.allCases,
+                shell: .flat,
+                title: { $0 == .name ? "Name" : "Dot" }
+            )
+            .frame(width: 140)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text("Style"))
+        }
     }
 
     // MARK: CPU

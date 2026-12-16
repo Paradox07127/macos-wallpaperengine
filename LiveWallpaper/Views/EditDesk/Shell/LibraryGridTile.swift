@@ -99,6 +99,7 @@ struct LibraryGridTile: View {
     /// Without it the cache fallback below would redraw the image into the off-screen body LazyVGrid keeps.
     @State private var isOffScreen = false
     @State private var isHovering = false
+    @State private var thumbnailMissing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -120,6 +121,8 @@ struct LibraryGridTile: View {
                 .overlay {
                     if let image, let thumbnail {
                         LibraryGridTilePicture(poster: image, id: item.id, thumbnail: thumbnail, preview: preview)
+                    } else if thumbnail != nil, !thumbnailMissing {
+                        SkeletonShimmer()
                     } else {
                         Image(systemName: item.kind == .web ? "globe" : item.kind == .scene ? "cube.transparent" : item.kind == .aerial ? "sparkles" : "play.rectangle")
                             .foregroundStyle(DesignTokens.EditDesk.Colors.textSecondary)
@@ -225,10 +228,11 @@ struct LibraryGridTile: View {
             preview?.settle(item.id, hovering: false)
         }
         .tileTask(id: Load(thumbnail: thumbnail, appearance: appearance)) {
-            guard let thumbnail,
-                  let decoded = await thumbnails.image(thumbnail.request, pixelSize: thumbnail.pixelSize, scale: thumbnail.scale),
-                  !Task.isCancelled else { return }
-            loaded = (thumbnail, decoded)
+            guard let thumbnail else { return }
+            let decoded = await thumbnails.image(thumbnail.request, pixelSize: thumbnail.pixelSize, scale: thumbnail.scale)
+            guard !Task.isCancelled else { return }
+            thumbnailMissing = decoded == nil
+            if let decoded { loaded = (thumbnail, decoded) }
         }
     }
 }

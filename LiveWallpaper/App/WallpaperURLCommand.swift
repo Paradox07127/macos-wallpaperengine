@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import LiveWallpaperCore
 
@@ -5,11 +6,14 @@ struct WallpaperURLCommand: Equatable {
     enum Action: Equatable {
         case pause, resume, next
         case set(id: String)
+        case togglePlayback, previous, cyclePlaybackOrder, toggleMute, toggleMouseInteraction, toggleWallpapers
     }
 
     enum Display: Equatable {
         case number(Int)
         case name(String)
+        case fingerprint(String)
+        case id(CGDirectDisplayID)
     }
 
     let action: Action
@@ -56,6 +60,8 @@ extension ScreenManager {
         case nil: screens
         case let .number(number): screens.indices.contains(number - 1) ? [screens[number - 1]] : []
         case let .name(name): screens.filter { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }
+        case let .fingerprint(fingerprint): screens.filter { $0.displayFingerprint == fingerprint }
+        case let .id(id): screens.filter { $0.id == id }
         }
         guard !targets.isEmpty else {
             Logger.warning("Wallpaper URL command names no connected display", category: .screenManager)
@@ -70,6 +76,12 @@ extension ScreenManager {
                     persistUserPause(command.action == .pause, for: screen)
                 }
             }
+        case .togglePlayback:
+            if command.display == nil {
+                togglePlayback()
+            } else {
+                targets.forEach(togglePlayback(for:))
+            }
         case .next:
             for screen in targets {
                 switch getConfiguration(for: screen)?.wallpaperMode {
@@ -78,6 +90,22 @@ extension ScreenManager {
                 default: break
                 }
             }
+        case .previous:
+            for screen in targets {
+                switch getConfiguration(for: screen)?.wallpaperMode {
+                case .playlist where featureCatalog.isEnabled(.playlists): regressPlaylist(for: screen)
+                case .libraryShuffle: regressLibraryShuffle(for: screen)
+                default: break
+                }
+            }
+        case .cyclePlaybackOrder:
+            targets.forEach(cyclePlaybackOrder(for:))
+        case .toggleMute:
+            toggleMute(on: targets)
+        case .toggleMouseInteraction:
+            toggleMouseInteraction(on: targets)
+        case .toggleWallpapers:
+            setWallpapersEnabled(!wallpapersGloballyEnabled)
         case let .set(id):
             let item = SavedLibraryModel.catalogSnapshot(inputs: .live(screenManager: self)).items.first { $0.id == id }
             guard let item, let intent = ModalActions.intent(for: item) else {
@@ -92,6 +120,43 @@ extension ScreenManager {
                         Logger.warning("Wallpaper URL command did not apply on display \(screen.id)", category: .screenManager)
                     }
                 }
+            }
+        }
+    }
+
+    func toggleMute(on targets: [Screen]) {
+        let audible = targets.filter { [.video, .scene].contains(getConfiguration(for: $0)?.wallpaperType) }
+        let mutedStates = audible.compactMap { getConfiguration(for: $0)?.muted }
+        guard !mutedStates.isEmpty else { return }
+        let newMuted = mutedStates.contains(false)
+        for screen in audible {
+            updateMuted(newMuted, for: screen)
+        }
+    }
+
+    func toggleMouseInteraction(on targets: [Screen]) {
+        let states: [Bool] = targets.compactMap { screen in
+            guard let config = getConfiguration(for: screen) else { return nil }
+            switch config.wallpaperType {
+            case .scene: return config.sceneMouseInteractionEnabled
+            case .html: return config.htmlConfig?.allowMouseInteraction
+            default: return nil
+            }
+        }
+        guard !states.isEmpty else { return }
+        let newEnabled = !states.contains(true)
+        for screen in targets {
+            guard let config = getConfiguration(for: screen) else { continue }
+            switch config.wallpaperType {
+            case .scene:
+                updateSceneMouseInteraction(newEnabled, for: screen)
+            case .html:
+                if var html = config.htmlConfig {
+                    html.allowMouseInteraction = newEnabled
+                    updateHTMLConfig(html, for: screen)
+                }
+            default:
+                break
             }
         }
     }

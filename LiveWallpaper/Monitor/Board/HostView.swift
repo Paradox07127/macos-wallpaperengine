@@ -26,6 +26,7 @@ final class HostView: NSView {
 
     /// Live sky for the Weather tile. Nil in the preview and in tests.
     private var weatherService: WeatherReactiveService?
+    private var wallpaperControl: WallpaperControlLink?
 
     /// Layout size when it differs from the drawn size; shrink inside the SwiftUI tree, never via an AppKit transform on the host.
     var logicalSize: CGSize? {
@@ -135,6 +136,11 @@ final class HostView: NSView {
         rebuildRootView()
     }
 
+    func setWallpaperControl(_ link: WallpaperControlLink?) {
+        wallpaperControl = link
+        rebuildRootView()
+    }
+
     private func systemReduceMotionDidChange() {
         let next = reduceMotionOverride ?? reduceMotionWatcher.isReduced
         guard next != reduceMotion else { return }
@@ -189,6 +195,7 @@ final class HostView: NSView {
             suspended: isSuspended,
             preview: preview,
             weatherService: weatherService,
+            wallpaperControl: wallpaperControl,
             logicalSize: logicalSize,
             forcesOpaquePanels: forcesOpaquePanels
         )
@@ -211,9 +218,10 @@ final class HostView: NSView {
         if isEditing {
             return .wholeBoard
         }
-        return configuration.mouseInteractionEnabled
-            && configuration.widgets.contains { !$0.isHidden && $0.kind.isAvailableInEdition }
-            ? .widgetsOnly : .none
+        return configuration.widgets.contains {
+            !$0.isHidden && $0.kind.isAvailableInEdition
+                && (configuration.mouseInteractionEnabled || $0.kind.alwaysTakesPointer)
+        } ? .widgetsOnly : .none
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -227,24 +235,38 @@ final class HostView: NSView {
     func acceptsPointer(atLocalPoint local: NSPoint) -> Bool {
         switch pointerScope {
         case .none:
-            return false
+            false
         case .wholeBoard:
-            return true
+            true
         case .widgetsOnly:
-            guard bounds.contains(local) else { return false }
-            let geometry = MonitorBoardGeometry(boardSize: bounds.size, safeArea: interactionModel.safeArea)
-            guard !geometry.isDegenerate else { return false }
-            let point = isFlipped ? local : CGPoint(x: local.x, y: bounds.height - local.y)
-            return interactionModel.placements.contains { placement in
-                guard !placement.isHidden, placement.kind.isAvailableInEdition else { return false }
-                let size = geometry.pixelSize(for: placement.kind, size: placement.size)
-                let origin = LayoutEngine.pixelOrigin(
-                    normalized: CGPoint(x: placement.x, y: placement.y), boardSize: geometry.boardSize
-                )
-                let rect = CGRect(origin: geometry.clampOrigin(origin, footprint: size), size: size)
-                return geometry.renderRect(forRawRect: rect).contains(point)
-            }
+            liveWidgetID(atLocalPoint: local) != nil
         }
+    }
+
+    func setPointer(atLocalPoint local: NSPoint?) {
+        let id = local.flatMap { pointerScope == .widgetsOnly ? liveWidgetID(atLocalPoint: $0) : nil }
+        if interactionModel.pointerWidgetID != id {
+            interactionModel.pointerWidgetID = id
+        }
+    }
+
+    private func liveWidgetID(atLocalPoint local: NSPoint) -> UUID? {
+        guard bounds.contains(local) else { return nil }
+        let geometry = MonitorBoardGeometry(boardSize: bounds.size, safeArea: interactionModel.safeArea)
+        guard !geometry.isDegenerate else { return nil }
+        let point = isFlipped ? local : CGPoint(x: local.x, y: bounds.height - local.y)
+        return interactionModel.placements.first { placement in
+            guard !placement.isHidden, placement.kind.isAvailableInEdition,
+                  interactionModel.acceptsBoardWidePointer || placement.kind.alwaysTakesPointer else { return false }
+            let size = geometry.pixelSize(for: placement.kind, size: placement.size)
+            let origin = LayoutEngine.pixelOrigin(
+                normalized: CGPoint(x: placement.x, y: placement.y), boardSize: geometry.boardSize
+            )
+            let rect = CGRect(origin: geometry.clampOrigin(origin, footprint: size), size: size)
+            guard geometry.renderRect(forRawRect: rect).contains(point) else { return false }
+            return placement.kind != .wallpaperControl
+                || wallpaperControl.map { $0.controller?.controlState(for: $0.displayID) != nil } ?? true
+        }?.id
     }
 
     func setPointerScope(_ scope: PointerScope) {
@@ -333,6 +355,7 @@ extension EnvironmentValues {
     /// The app's one weather service, for the Weather tile. Nil where no sky is
     /// available (inspector preview, tests), and the tile says so instead of drawing one.
     @Entry var monitorWeather: WeatherReactiveService?
+    @Entry var monitorWallpaperControl: WallpaperControlLink?
 }
 
 // MARK: - Suspend environment

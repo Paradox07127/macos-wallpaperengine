@@ -197,8 +197,19 @@ struct OverlayWorkspace: View {
                 return box.offsetBy(dx: column.minX, dy: column.minY)
             } action: { addDrag.canvasFrame = $0 }
             // Outside the per-display identity: rebuilt mid-swipe, it would count the rest of the gesture as a second step.
-            .background(DetailSwipeNavigator(enabled: !libraryOpen, navigate: swipe))
             .overlay { settings(box: box) }
+            .backgroundPreferenceValue(PageGuideAnchorKey.self) { anchors in
+                GeometryReader { proxy in
+                    DetailSwipeNavigator(enabled: !libraryOpen, excluding: anchors[.optionsPanel].map { [proxy[$0]] } ?? [],
+                                         allowsUp: true) { step in
+                        if step == .up {
+                            libraryOpen = true
+                        } else {
+                            swipe(step)
+                        }
+                    }
+                }
+            }
             .onChange(of: session.inspectorRequest) {
                 if settingsPanel == .collapsed { settingsPanel = .small }
             }

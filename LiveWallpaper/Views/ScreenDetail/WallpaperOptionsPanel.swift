@@ -6,6 +6,7 @@ enum WallpaperOptionsPanelMode: String {
     case small
     case large
 
+    static let defaultsKey = "loomscreen.editDesk.wallpaperOptionsPanel"
     static let margin = DesignTokens.EditDesk.Spacing.s12
 
     func width(available: CGFloat) -> CGFloat {
@@ -59,7 +60,9 @@ struct WallpaperOptionsPanel<Content: View>: View {
         GeometryReader { proxy in
             let inset = WallpaperOptionsPanelMode.margin
             let spread = mode == .large ? largeRegion.map {
-                $0.bounds.offsetBy(dx: -proxy.frame(in: .named($0.space)).minX, dy: -proxy.frame(in: .named($0.space)).minY)
+                var local = $0.bounds.offsetBy(dx: -proxy.frame(in: .named($0.space)).minX, dy: -proxy.frame(in: .named($0.space)).minY)
+                if let bottomLimit { local.size.height = max(0, min(local.maxY, bottomLimit) - local.minY) }
+                return local
             } : nil
             let region = spread ?? CGRect(origin: .zero, size: CGSize(
                 width: proxy.size.width, height: min(bottomLimit ?? proxy.size.height, proxy.size.height)
@@ -120,14 +123,56 @@ struct WallpaperOptionsPanel<Content: View>: View {
     }
 
     private func panel(width: CGFloat, maxHeight: CGFloat, move: some Gesture) -> some View {
-        ContentHeightCap(maxHeight: maxHeight) {
+        WallpaperOptionsPanelChrome(
+            title: title, width: width, maxHeight: maxHeight, move: move, isDragging: isDragging, fillsHeight: mode == .large
+        ) {
+            GlassIconButton("minus", size: .regular) { mode = .collapsed }
+                .help(hideLabel)
+                .accessibilityLabel(hideLabel)
+                .atlasRole("OptionsPanelMode", label: WallpaperOptionsPanelMode.collapsed.rawValue)
+            let enlarged = mode == .large
+            let target: WallpaperOptionsPanelMode = enlarged ? .small : .large
+            GlassIconButton(enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", size: .regular) {
+                mode = target
+            }
+            .help(Text(enlarged ? "Shrink Panel" : "Expand Panel"))
+            .accessibilityLabel(Text(enlarged ? "Shrink Panel" : "Expand Panel"))
+            .atlasRole("OptionsPanelMode", label: target.rawValue)
+        } content: {
+            content(width)
+        }
+    }
+}
+
+struct WallpaperOptionsPanelChrome<Controls: View, Content: View, Move: Gesture>: View {
+    let title: Text
+    let width: CGFloat
+    let maxHeight: CGFloat
+    let move: Move
+    let isDragging: Bool
+    var fillsHeight = false
+    @ViewBuilder let controls: () -> Controls
+    @ViewBuilder let content: () -> Content
+    @State private var search: OptionsPanelSearch?
+
+    var body: some View {
+        ContentHeightCap(maxHeight: maxHeight, minHeight: fillsHeight ? maxHeight : 0) {
             VStack(spacing: 0) {
                 header
                     .contentShape(Rectangle())
                     .gesture(move)
                     .grabCursor(dragging: isDragging)
-                content(width)
+                    .overlay {
+                        if let search {
+                            LibrarySearchField(text: search.text, prompt: "Search for a setting", minWidth: 0,
+                                               idealWidth: DesignTokens.LibraryFilterBar.searchMaxWidth,
+                                               maxWidth: DesignTokens.LibraryFilterBar.searchMaxWidth)
+                                .padding(.top, DesignTokens.Spacing.md)
+                        }
+                    }
+                content()
                     .environment(\.groupBoxOverGlass, true)
+                    .onPreferenceChange(OptionsPanelSearchKey.self) { search = $0 }
             }
             .frame(width: width)
         }
@@ -145,18 +190,7 @@ struct WallpaperOptionsPanel<Content: View>: View {
                 .font(DesignTokens.Typography.bodyEmphasized)
                 .lineLimit(1)
             Spacer(minLength: 0)
-            GlassIconButton("minus", size: .regular) { mode = .collapsed }
-                .help(hideLabel)
-                .accessibilityLabel(hideLabel)
-                .atlasRole("OptionsPanelMode", label: WallpaperOptionsPanelMode.collapsed.rawValue)
-            let enlarged = mode == .large
-            let target: WallpaperOptionsPanelMode = enlarged ? .small : .large
-            GlassIconButton(enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", size: .regular) {
-                mode = target
-            }
-            .help(Text(enlarged ? "Shrink Panel" : "Expand Panel"))
-            .accessibilityLabel(Text(enlarged ? "Shrink Panel" : "Expand Panel"))
-            .atlasRole("OptionsPanelMode", label: target.rawValue)
+            controls()
         }
         .padding(.horizontal, DesignTokens.Spacing.md)
         .padding(.top, DesignTokens.Spacing.md)
@@ -174,12 +208,28 @@ private extension View {
     }
 }
 
+struct OptionsPanelSearch: Equatable {
+    let text: Binding<String>
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.text.wrappedValue == rhs.text.wrappedValue
+    }
+}
+
+struct OptionsPanelSearchKey: PreferenceKey {
+    static let defaultValue: OptionsPanelSearch? = nil
+    static func reduce(value: inout OptionsPanelSearch?, nextValue: () -> OptionsPanelSearch?) {
+        value = value ?? nextValue()
+    }
+}
+
 private struct ContentHeightCap: Layout {
     let maxHeight: CGFloat
+    let minHeight: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
         let ideal = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) ?? .zero
-        return CGSize(width: ideal.width, height: min(ideal.height, maxHeight))
+        return CGSize(width: ideal.width, height: min(max(ideal.height, minHeight), maxHeight))
     }
 
     func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {

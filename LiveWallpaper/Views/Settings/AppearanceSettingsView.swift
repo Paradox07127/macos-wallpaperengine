@@ -34,6 +34,9 @@ struct AppearanceSettingsView: View {
                     .accessibilityLabel(Text("Setting icons"))
                 }
 
+                if #available(macOS 26.0, *) {
+                    LiquidGlassRow()
+                }
                 MainWindowBackgroundRow()
                 HomeRipplesRow()
             } header: {

@@ -26,12 +26,13 @@ public enum MonitorWidgetKind: String, Codable, Sendable, CaseIterable, Identifi
     case fleet
     case aiEngine
     case weather
+    case wallpaperControl
 
     public var id: String { rawValue }
 
     public static let allCases: [Self] = [
         .systemOverview, .cpu, .memory, .gpu, .network, .disk,
-        .power, .processes, .fleet, .aiEngine, .weather,
+        .power, .processes, .fleet, .aiEngine, .weather, .wallpaperControl,
     ]
 
     /// Matches Apple widget frames.
@@ -46,7 +47,7 @@ public enum MonitorWidgetKind: String, Codable, Sendable, CaseIterable, Identifi
     public var allowedSizes: [MonitorWidgetSize] {
         switch self {
         case .systemOverview, .nixieClock, .processes, .fleet: [.medium, .large]
-        case .power: [.small, .medium]
+        case .power, .wallpaperControl: [.small, .medium]
         default: [.small, .medium, .large]
         }
     }

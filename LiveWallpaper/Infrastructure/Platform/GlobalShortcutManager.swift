@@ -214,62 +214,15 @@ final class GlobalShortcutManager {
             let target = screenUnderCursor(in: manager) ?? manager.screens.first
             if let target { manager.regressPlaylist(for: target) }
         case .toggleMute:
-            toggleGlobalMute(via: manager)
+            manager.toggleMute(on: manager.screens)
         case .toggleMouseInteraction:
-            toggleGlobalMouseInteraction(via: manager)
+            manager.toggleMouseInteraction(on: manager.screens)
         case .toggleWallpapers:
             manager.setWallpapersEnabled(!manager.wallpapersGloballyEnabled)
         case .reloadWallpapers:
             manager.reloadAllScreens()
         case .openMainWindow:
             onOpenMainWindow()
-        }
-    }
-
-    /// Mute only video/scene — the wallpaper types that route audio.
-    private func toggleGlobalMute(via manager: ScreenManager) {
-        let mutedStates: [Bool] = manager.screens.compactMap { screen in
-            guard let config = manager.getConfiguration(for: screen) else { return nil }
-            switch config.wallpaperType {
-            case .video, .scene: return config.muted
-            default: return nil
-            }
-        }
-        guard !mutedStates.isEmpty else { return }
-        let newMuted = mutedStates.contains(false)
-        for screen in manager.screens {
-            switch manager.getConfiguration(for: screen)?.wallpaperType {
-            case .video, .scene: manager.updateMuted(newMuted, for: screen)
-            default: break
-            }
-        }
-    }
-
-    /// Toggle mouse seams on scene / HTML screens only.
-    private func toggleGlobalMouseInteraction(via manager: ScreenManager) {
-        let states: [Bool] = manager.screens.compactMap { screen in
-            guard let config = manager.getConfiguration(for: screen) else { return nil }
-            switch config.wallpaperType {
-            case .scene:   return config.sceneMouseInteractionEnabled
-            case .html:    return config.htmlConfig?.allowMouseInteraction
-            default:       return nil
-            }
-        }
-        guard !states.isEmpty else { return }
-        let newEnabled = !states.contains(true)
-        for screen in manager.screens {
-            guard let config = manager.getConfiguration(for: screen) else { continue }
-            switch config.wallpaperType {
-            case .scene:
-                manager.updateSceneMouseInteraction(newEnabled, for: screen)
-            case .html:
-                if var html = config.htmlConfig {
-                    html.allowMouseInteraction = newEnabled
-                    manager.updateHTMLConfig(html, for: screen)
-                }
-            default:
-                break
-            }
         }
     }
 

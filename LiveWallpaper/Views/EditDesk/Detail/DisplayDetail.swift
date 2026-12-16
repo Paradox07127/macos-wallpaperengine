@@ -200,7 +200,8 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                                 // Measured below the notices, so a banner shrinks the hero instead of covering it.
                                 GeometryReader { proxy in
                                     let box = OverlayGeometry.aspectFit(
-                                        logicalSize: CGSize(width: 16, height: 9),
+                                        logicalSize: screen.map { CGSize(width: max($0.frame.width, 1), height: max($0.frame.height, 1)) }
+                                            ?? CGSize(width: 16, height: 9),
                                         in: CGRect(origin: .zero, size: CGSize(width: proxy.size.width,
                                                                                height: max(0, proxy.size.height - displayBarSpace)))
                                             .insetBy(dx: 24, dy: 24)

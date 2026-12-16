@@ -110,17 +110,21 @@ struct SceneSettingsOwnerTests {
         #expect(SceneSettingsRows.rows(of: presentation, matching: "   ", displayName: { $0 }) == nil, "a blank query hid every setting")
     }
 
-    @Test("A section chip from a replaced editor is not mistaken for the current scene's chip")
+    @Test("A section tab from a replaced editor, or one whose selection changed, is not mistaken for the current tab")
     func sectionTagsFromDifferentEditorsDiffer() {
         let previous = WPESceneCustomSettingsCard.Editor()
         let current = WPESceneCustomSettingsCard.Editor()
-        let stale = SceneSettingsSectionTag(rowID: "section:layers", title: "Layers", editorID: ObjectIdentifier(previous)) {
-            previous.toggleSection("layers")
+        let stale = SceneSettingsSectionTag(rowID: "section:layers", title: "Layers", editorID: ObjectIdentifier(previous), isSelected: false) {
+            previous.selectedSectionID = "layers"
         }
-        let fresh = SceneSettingsSectionTag(rowID: "section:layers", title: "Layers", editorID: ObjectIdentifier(current)) {
-            current.toggleSection("layers")
+        let fresh = SceneSettingsSectionTag(rowID: "section:layers", title: "Layers", editorID: ObjectIdentifier(current), isSelected: false) {
+            current.selectedSectionID = "layers"
         }
-        #expect(stale != fresh, "the preference keeps the stale chip, whose reveal opens the discarded editor")
+        #expect(stale != fresh, "the preference keeps the stale tab, whose selection goes to the discarded editor")
+        let selected = SceneSettingsSectionTag(rowID: "section:layers", title: "Layers", editorID: ObjectIdentifier(current), isSelected: true) {
+            current.selectedSectionID = "layers"
+        }
+        #expect(selected != fresh, "the preference keeps the old highlight after another tab is chosen")
     }
 
     private static func schema() throws -> WallpaperEngineProjectPropertySchema {

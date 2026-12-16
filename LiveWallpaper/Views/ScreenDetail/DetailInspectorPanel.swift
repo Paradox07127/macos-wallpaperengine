@@ -15,7 +15,7 @@ struct DetailInspectorPanel: View {
     #if !LITE_BUILD
     @State private var sceneQuery = ""
     @State private var sceneSectionTags: [SceneSettingsSectionTag] = []
-    @State private var pendingSectionScroll: String?
+    @State private var hoveredSectionTag: String?
     @State private var wpeProjectCustomSettingsSchema: WallpaperEngineProjectPropertySchema?
     @State private var wpeSceneCustomSettingsSchema: WallpaperEngineProjectPropertySchema?
     /// A nil schema means "loading" until the read finishes, and "this scene has
@@ -56,22 +56,21 @@ struct DetailInspectorPanel: View {
     #endif
 
     var body: some View {
-        ScrollViewReader { proxy in
-            VStack(spacing: 0) {
+        VStack(spacing: 0) {
+            #if !LITE_BUILD
+            if sceneSettingsSchema != nil, !twoColumnSceneSettings {
+                sceneSearchHeader
+            }
+            #endif
+            HStack(alignment: .top, spacing: 0) {
                 #if !LITE_BUILD
-                if sceneSettingsSchema != nil {
-                    sceneSearchHeader
+                if !sceneSectionTags.isEmpty {
+                    sceneSectionTabs
+                        .overlay(alignment: .trailing) { Divider() }
                 }
                 #endif
                 settingsScroll
             }
-            #if !LITE_BUILD
-            .onChange(of: pendingSectionScroll) { _, rowID in
-                guard let rowID else { return }
-                proxy.scrollTo(rowID, anchor: .top)
-                pendingSectionScroll = nil
-            }
-            #endif
         }
         .frame(width: inspectorPanelWidth)
         .fixedSize(horizontal: true, vertical: false)
@@ -79,6 +78,8 @@ struct DetailInspectorPanel: View {
         .accessibilityLabel(Text("Wallpaper Properties"))
         #if !LITE_BUILD
         .onPreferenceChange(SceneSettingsSectionTagsKey.self) { sceneSectionTags = $0 }
+        .preference(key: OptionsPanelSearchKey.self,
+                    value: sceneSettingsSchema != nil && twoColumnSceneSettings ? OptionsPanelSearch(text: $sceneQuery) : nil)
         .onChange(of: inspectedScene) { sceneQuery = "" }
         .task(id: wpeProjectCustomSettingsLoadKey) {
             await loadWPEProjectCustomSettingsSchema()
@@ -128,7 +129,10 @@ struct DetailInspectorPanel: View {
 
                 #if !LITE_BUILD
                 if draft.selectedWallpaperType == .scene, draft.sceneDescriptor != nil {
-                    displayGroup
+                    if sceneSectionTags.isEmpty
+                        || sceneSectionTags.contains(where: { $0.isSelected && $0.rowID == SceneSettingsCardContent.generalSectionID }) {
+                        displayGroup
+                    }
                     if let schema = sceneSettingsSchema {
                         WPESceneCustomSettingsCard(
                             screen: screen,
@@ -176,23 +180,45 @@ struct DetailInspectorPanel: View {
     }
 
     private var sceneSearchHeader: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            LibrarySearchField(text: $sceneQuery, prompt: "Search for a setting", minWidth: 0, idealWidth: inspectorPanelWidth, maxWidth: .infinity)
-            if !sceneSectionTags.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: DesignTokens.Spacing.xs) {
-                        ForEach(sceneSectionTags) { tag in
-                            FilterChip(title: Text(verbatim: tag.title), isSelected: false) {
-                                tag.reveal()
-                                pendingSectionScroll = tag.rowID
-                            }
+        LibrarySearchField(text: $sceneQuery, prompt: "Search for a setting", minWidth: 0, idealWidth: inspectorPanelWidth, maxWidth: .infinity)
+            .padding(.horizontal, DesignTokens.Inspector.horizontalPadding(for: inspectorPanelWidth))
+            .padding(.top, DesignTokens.Spacing.md)
+    }
+
+    private var sceneSectionTabs: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                ForEach(sceneSectionTags) { tag in
+                    Button(action: tag.select) {
+                        Text(verbatim: tag.title)
+                            .font(DesignTokens.EditDesk.Typography.body)
+                            .foregroundStyle(DesignTokens.EditDesk.Colors.textPrimary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .padding(.horizontal, DesignTokens.EditDesk.Spacing.s8)
+                            .frame(maxWidth: .infinity, minHeight: OverlayWorkspaceLayout.rowHeight, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: DesignTokens.Corner.sm, style: .continuous)
+                                    .fill(tag.isSelected || hoveredSectionTag == tag.id
+                                        ? DesignTokens.EditDesk.Colors.fillSelectedChip : Color.clear)
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { inside in
+                        if inside {
+                            hoveredSectionTag = tag.id
+                        } else if hoveredSectionTag == tag.id {
+                            hoveredSectionTag = nil
                         }
                     }
+                    .help(Text(verbatim: tag.title))
+                    .accessibilityAddTraits(tag.isSelected ? [.isSelected] : [])
                 }
             }
+            .padding(DesignTokens.Spacing.md)
         }
-        .padding(.horizontal, DesignTokens.Inspector.horizontalPadding(for: inspectorPanelWidth))
-        .padding(.top, DesignTokens.Spacing.md)
+        .frame(width: min(max(inspectorPanelWidth * 0.22, 160), 240))
     }
 
     private var sceneDescriptorBinding: Binding<SceneDescriptor> {

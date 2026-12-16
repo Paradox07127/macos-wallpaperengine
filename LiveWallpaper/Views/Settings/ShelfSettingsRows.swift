@@ -119,6 +119,20 @@ struct MainWindowBackgroundRow: View {
     }
 }
 
+struct LiquidGlassRow: View {
+    @AppStorage(EditDeskPreferences.liquidGlass, store: .appScoped()) private var enabled = true
+
+    var body: some View {
+        SettingRow(icon: "drop.halffull", iconColor: .cyan, title: "Liquid Glass") {
+            Toggle("", isOn: $enabled)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .accessibilityLabel(Text("Liquid Glass"))
+        }
+        .onChange(of: enabled) { _, on in LiquidGlassPreference.shared.isEnabled = on }
+    }
+}
+
 struct HomeRipplesRow: View {
     @AppStorage(EditDeskPreferences.homeRipples, store: .appScoped())
     private var homeRipples = EditDeskPreferences.homeRipplesDefault

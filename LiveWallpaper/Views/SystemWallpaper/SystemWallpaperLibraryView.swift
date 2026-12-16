@@ -248,6 +248,7 @@ struct SystemWallpaperTile: View {
 
     @State private var isHovering = false
     @State private var thumbnail: CGImage?
+    @State private var thumbnailSettled = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -329,6 +330,8 @@ struct SystemWallpaperTile: View {
                     Image(decorative: thumbnail, scale: 1)
                         .resizable()
                         .scaledToFill()
+                } else if thumbnailURL != nil, !thumbnailSettled {
+                    SkeletonShimmer()
                 } else {
                     Image(systemName: "film")
                         .font(DesignTokens.Typography.modalTitle)
@@ -342,10 +345,12 @@ struct SystemWallpaperTile: View {
             // `<id>.jpg` path, so the URL never changes and the tile would keep its stale poster.
             .tileTask(id: item.addedAt) {
                 thumbnail = nil
+                thumbnailSettled = false
                 guard let thumbnailURL else { return }
                 let loaded = await SystemWallpaperThumbnails.image(for: thumbnailURL)
                 guard !Task.isCancelled else { return }
                 thumbnail = loaded
+                thumbnailSettled = true
             }
     }
 }

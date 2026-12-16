@@ -481,6 +481,34 @@ final class WPEParityVideoTexturesTests: XCTestCase {
                       "retiring a bound video must not delete the user's file")
     }
 
+    func testAVideoCroppedToNoPixelsBindsNoTexture() async throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let url = try await Self.writeTwoColourVideo()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let videos = try await WPEParityVideoTextures(streams: [], workshopID: "parity-user-video-\(UUID().uuidString)",
+                                                      device: device, queue: queue)
+        videos.bindUserVideos(["clip": url])
+        let source = try XCTUnwrap(videos.userVideoSourceForTesting("clip"))
+        let slot = WPEUserImageSlot(key: "clip", aspect: 0.001, pads: false)
+        var framesAfterOpen = 0
+        let deadline = Date().addingTimeInterval(4)
+        while Date() < deadline, framesAfterOpen < 10 {
+            let commandBuffer = try XCTUnwrap(queue.makeCommandBuffer())
+            try videos.encode(into: commandBuffer)
+            let texture = videos.userTexture(for: slot)
+            XCTAssertNotEqual(texture?.width, 0)
+            XCTAssertNotEqual(texture?.height, 0)
+            await Self.commit(commandBuffer)
+            videos.finishFrame()
+            if source.openState == true {
+                framesAfterOpen += 1
+            }
+            try await Task.sleep(for: .milliseconds(15))
+        }
+        XCTAssertEqual(framesAfterOpen, 10, "the clip must open so the crop is attempted")
+    }
+
     func testUnopenableVideoFileKeepsTheAuthoredTexture() async throws {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let queue = try XCTUnwrap(device.makeCommandQueue())

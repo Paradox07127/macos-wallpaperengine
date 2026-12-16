@@ -183,6 +183,33 @@ struct SystemWallpaperPreparationTests {
         }
     }
 
+    @Test("Publishing under an id again drops its recovery receipt, so the new content can still be recovered")
+    func republishingDropsRecoveryReceipt() async throws {
+        guard #available(macOS 26.0, *) else { return }
+        let directory = try scratch()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let item = SystemWallpaperManifest.Item(id: "legacy", title: "Saved scene", fileName: "legacy.scene",
+                                                thumbnailFileName: "legacy.jpg", addedAt: Date(timeIntervalSince1970: 100),
+                                                preparationOptions: nil, sourceKey: "original-source-key")
+        try JSONEncoder().encode(SystemWallpaperManifest(items: [item], playbackMode: .stillOnDesktop,
+                                                         selectedItemID: item.id, displaySelections: [:]))
+            .write(to: directory.appendingPathComponent("manifest.json"))
+        let receiptsURL = directory.appendingPathComponent("scene-recovery.json")
+        try JSONEncoder().encode([item.id: [SystemWallpaperSceneConfiguration.recoveryVersion]]).write(to: receiptsURL)
+        let live = WallpaperExportService.Dependencies.live()
+        let service = WallpaperExportService(dependencies: .init(sharedRoot: directory, resolver: live.resolver, now: live.now,
+                                                                 makeThumbnailJPEG: live.makeThumbnailJPEG, expectedProvider: nil))
+        var options = SystemWallpaperPreparationOptions()
+        options.size = CGSize(width: 64, height: 64)
+        options.containsLiveData = true
+        await #expect(throws: (any Error).self) {
+            try await service.prepareAndPublish(content: .html(source: .inline("<html></html>"), config: .default),
+                                                title: item.title, id: item.id, options: options)
+        }
+        let receipts = try JSONDecoder().decode([String: Set<String>].self, from: Data(contentsOf: receiptsURL))
+        #expect(receipts[item.id] == nil, "the earlier content's receipt still blocks recovery of what replaces it")
+    }
+
     @Test("Cancelling scene preparation drains its render task")
     func cancelRecording() async throws {
         guard #available(macOS 26.0, *) else { return }
