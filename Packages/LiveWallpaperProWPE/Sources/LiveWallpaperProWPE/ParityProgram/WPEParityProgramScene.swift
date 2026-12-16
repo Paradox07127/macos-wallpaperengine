@@ -134,6 +134,8 @@ public struct WPEParityProgramScene: Sendable {
             for dependency in Self.array(object["dependencies"]) {
                 if let id = Self.string(dependency) ?? Self.numericID(dependency) {
                     dependencyTargets.insert(id)
+                } else if Self.string(dependency["type"]) == "emitterimage", let id = Self.numericID(dependency["id"]) {
+                    dependencyTargets.insert(id)
                 }
             }
             guard let id = Self.string(object["id"]) ?? Self.numericID(object["id"]) else {

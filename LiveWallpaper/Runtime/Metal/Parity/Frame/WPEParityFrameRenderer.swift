@@ -875,7 +875,8 @@ final class WPEParityFrameRenderer {
             particles = WPEParityParticleFrame(
                 scene: WPEParityParticleScene(document: plan.document, assets: plan.scene.assets,
                                               engineFlags: plan.scene.engineFlags, seed: particleSeed,
-                                              frames: prewarm, rng: sceneRNG), budget: particleBytes
+                                              frames: prewarm, rng: sceneRNG), budget: particleBytes,
+                imageBindings: WPEParityParticleImageBinding.all(in: plan.document)
             )
             var queues: [String: WPEParityCameraQueue] = [:]
             for object in plan.document.paritySeeds.objects {
@@ -1227,7 +1228,7 @@ final class WPEParityFrameRenderer {
         let textures = frameTextures ?? targets.merging(planner.layerImages) { $1 }
         frameTextures = textures
         let aliasing = !graphs.aliasedTargets.isEmpty
-        return try executor.encodeFrame(on: queue, textures: textures,
+        let submission = try executor.encodeFrame(on: queue, textures: textures,
                                         prepare: { commandBuffer in
                                             submitted = true
                                             if let completion {
@@ -1360,6 +1361,25 @@ final class WPEParityFrameRenderer {
                                             case .particleSnapshot, .state: break
                                             }
                                         })
+        guard case .committed = submission, !instance.particles.imageBindings.isEmpty else { return submission }
+        let frame = graphs.layout.frames[variant]
+        let state = instance.state
+        try instance.particles.requestImages(composite: { layerID in
+            let id = WPEParitySceneResource.layerCompositeA(layerID)
+            guard state.isVisible(layerID), let resource = frame.resources.first(where: { $0.id == id }),
+                  let texture = targets[executor.resourceBindings[.frame]?[id] ?? id] else { return nil }
+            return (texture, frame.logicalSizes[id] ?? SIMD2(resource.width, resource.height))
+        }, mask: { name in
+            guard let data = plan.scene.assets.data("materials/\(name).tex") else { return nil }
+            do {
+                return try WPEParityTextureLoader.load(span: WPEMappedByteSpan(data: data), device: device,
+                                                       path: "materials/\(name).tex").texture
+            } catch {
+                Logger.warning("Particle image mask \(name) failed to load: \(error)", category: .wpeRender)
+                return nil
+            }
+        }, queue: queue)
+        return submission
     }
 
     /// Text background brightness has no layout hook. Consume it here without rebuilding glyph geometry or atlases.

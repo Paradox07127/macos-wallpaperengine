@@ -31,6 +31,7 @@ struct WPEParityParticleEmitterConfig: Equatable, Sendable {
     var maxPerPeriod: Int
     var audio: WPEParityParticleAudioResponse
     var path: WPEParityParticleLayerPath?
+    var image: WPEParityParticleLayerImage?
 }
 
 /// audioprocessing* keys (1401c1e20.c). Mode 0 is off, 1 left, 2 right, 3 the two channels averaged.
@@ -388,7 +389,7 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             shape = .box
             defaultDirections = is3D ? SIMD3(1, 1, 1) : SIMD3(1, 1, 0)
             defaultDistanceMax = is3D ? SIMD3(1, 1, 1) : SIMD3(256, 256, 0)
-        case "layerpath":
+        case "layerpath", "layerimage":
             shape = .sphere
             defaultDirections = .zero
             defaultDistanceMax = .zero
@@ -402,9 +403,10 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         // 1401c6008 / 1401c6910 use cmovb: negative authored integers become point 7, not point 0.
         // Keep Entry's finite conversion protection; do not change other components' controlPoint parser.
         let path = name == "layerpath" ? WPEParityParticleLayerPath(entry) : nil
-        let controlPoint = path != nil ? 0
+        let image = name == "layerimage" ? WPEParityParticleLayerImage(entry, flags: flags, is3D: is3D) : nil
+        let controlPoint = path != nil || image != nil ? 0
             : min(UInt32(truncatingIfNeeded: WPEParityParticleEntry(entry).integer("controlpoint", 0)), 7)
-        if path == nil {
+        if path == nil, image == nil {
             controlPointCount = max(controlPointCount, Int(controlPoint) + 1)
         }
         emitters.append(WPEParityParticleEmitterConfig(
@@ -416,8 +418,8 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             distanceMin: JSON.vector(entry["distancemin"]) ?? .zero,
             distanceMax: JSON.vector(entry["distancemax"]) ?? defaultDistanceMax,
             cone: JSON.number(entry["cone"]) ?? 0,
-            speedMin: JSON.number(entry["speedmin"]) ?? 0,
-            speedMax: JSON.number(entry["speedmax"]) ?? 0,
+            speedMin: JSON.number(entry["speedmin"]) ?? (image == nil ? 0 : 0.1),
+            speedMax: JSON.number(entry["speedmax"]) ?? (image == nil ? 0 : 0.2),
             rate: JSON.number(entry["rate"]) ?? 10,
             instantaneous: instantaneous,
             duration: JSON.number(entry["duration"]) ?? 0,
@@ -432,7 +434,8 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             periodicDelayMax: JSON.number(entry["maxperiodicdelay"]) ?? 2,
             maxPerPeriod: maxPerPeriod,
             audio: WPEParityParticleAudioResponse(WPEParityParticleEntry(entry)),
-            path: path
+            path: path,
+            image: image
         ))
     }
 

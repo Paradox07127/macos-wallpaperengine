@@ -859,9 +859,27 @@ final class WPEParityParticleSceneTests: XCTestCase {
         return Array(UnsafeRawBufferPointer(start: data.contents(), count: 4))
     }
 
-    private func makeRenderer(particleArenaBytes: Int? = nil, eventChildFixture: Bool = false, showMeteors: Bool = false) async throws
+    func testLayerImageEmitterBirthsFromItsBoundLayerComposite() async throws {
+        let (_, assets) = try WPEParityExternalFixtures.workshop("3647999330")
+        let document = try WPESceneDocumentParser.parse(data: XCTUnwrap(assets.data("scene.json")), userValues: [:])
+        let plan = try WPEParityFramePlan(document: document, assets: assets, settings: WPEParityProgramSettings(),
+                                          width: Self.width, height: Self.height)
+        let (_, renderer, _) = try await makeRenderer(plan: plan)
+        XCTAssertEqual(renderer.particleLiveCount("105"), 0)
+        for frame in 1 ... 30 {
+            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
+                return XCTFail("frame \(frame) was skipped")
+            }
+            await buffer.completed()
+            XCTAssertNil(buffer.error, "frame \(frame)")
+        }
+        XCTAssertGreaterThan(renderer.particleLiveCount("105") ?? 0, 0, "the layerimage emitter never received its point table")
+    }
+
+    private func makeRenderer(plan suppliedPlan: WPEParityFramePlan? = nil, particleArenaBytes: Int? = nil,
+                              eventChildFixture: Bool = false, showMeteors: Bool = false) async throws
         -> (WPEParityFramePlan, WPEParityFrameRenderer, MTLDevice) {
-        let plan = try makePlan(eventChildFixture: eventChildFixture, showMeteors: showMeteors)
+        let plan = try suppliedPlan ?? makePlan(eventChildFixture: eventChildFixture, showMeteors: showMeteors)
         let compiler = try WPEParityExternalFixtures.compiler(at: scratch.appending(path: "shaderc"))
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let cache = FileManager.default.temporaryDirectory.appending(path: "parity-particles-\(Self.sceneID)-cache",

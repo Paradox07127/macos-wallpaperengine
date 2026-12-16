@@ -54,6 +54,12 @@ extension WPEParityParticleSystem {
                         Self.advanceLayerPath(layer, sequence: &state.pathSequence, step: &state.pathStep)
                     }
                 }
+            } else if let image = emitter.image {
+                if births > 0, let source = frameContext.images[index], !source.points.isEmpty {
+                    emitFromImage(emitter, image, source: source, births: births, dt: dt,
+                                  previousWorld: state.imageWorld)
+                    state.imageWorld = source.world
+                }
             } else {
                 for _ in 0 ..< births {
                     spawn(emitter)

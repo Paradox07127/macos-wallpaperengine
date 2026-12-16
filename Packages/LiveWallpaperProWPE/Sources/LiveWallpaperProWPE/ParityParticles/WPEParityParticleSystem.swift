@@ -59,6 +59,7 @@ public struct WPEParityParticleSystem {
         var emittedThisPeriod = 0
         var pathSequence: Double = 0
         var pathStep: Float = 1
+        var imageWorld: simd_float4x4?
     }
 
     struct PendingEvent {
@@ -883,7 +884,8 @@ public struct WPEParityParticleSystem {
     /// Lowest free slot; emitter shape/direction/speed precede birthU and initializers in JSON order
     /// (140238185/238bda → 23b340:281–283 → 1f87a0).
     mutating func spawn(_ emitter: WPEParityParticleEmitterConfig,
-                        launch pathLaunch: (position: SIMD3<Float>, velocity: SIMD3<Float>)? = nil, pathT: Float = -1) {
+                        launch pathLaunch: (position: SIMD3<Float>, velocity: SIMD3<Float>)? = nil, pathT: Float = -1,
+                        colorScale: SIMD3<Float> = SIMD3(repeating: 1)) {
         var slot = freeHint
         while slot < lifetime.count, lifetime[slot] != 0 {
             slot += 1
@@ -909,7 +911,7 @@ public struct WPEParityParticleSystem {
         let brightness = config.flags & 8 == 0 ? instance.brightness : 1
         // Seed: brightness, times colorn only while it is valid and the definition flag 0x200000 is set (1d15a0.c:68-72).
         let seed = colornActive && config.multipliesColorn ? instance.color : SIMD3<Float>(repeating: 1)
-        initialColor[slot] = seed * brightness
+        initialColor[slot] = seed * colorScale * brightness
         initialAlpha[slot] = instance.alpha
         birthU[slot] = u
         frame[slot] = config.randomFrame ? u : 0

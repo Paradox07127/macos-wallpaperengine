@@ -306,6 +306,7 @@ extension WPEParityFrameRenderer {
     /// One common-scene sweep shares the native scene RNG across particle and camera queue consumers.
     func updateSceneObjects(camera: WPEParityCamera, timeOfDay: Float, particleCursor: SIMD2<Float>) {
         instance.particles.beginFrame()
+        instance.particles.collectImages()
         instance.particles.scene.applyScriptInstanceFields(state: instance.state)
         let viewProjection = camera.projection * camera.view
         // `audio` advances later in the frame, so particles read the previous frame's spectrum.
@@ -331,7 +332,8 @@ extension WPEParityFrameRenderer {
                                                     timeOfDay: timeOfDay, previousFrametime: instance.clock.previousFrametime,
                                                     frametime: instance.clock.frametime,
                                                     spectrumLeft: spectrum.left, spectrumRight: spectrum.right,
-                                                    cameraEye: camera.eyePosition, paths: paths) : nil
+                                                    cameraEye: camera.eyePosition, paths: paths,
+                                                    images: instance.particles.images(of: id, layers: layers)) : nil
                 instance.particles.scene.advance(objectID: id, dt: instance.clock.frametime, frame: frame)
             }
         }
