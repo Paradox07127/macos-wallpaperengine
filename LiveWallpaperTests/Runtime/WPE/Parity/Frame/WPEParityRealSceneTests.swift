@@ -70,6 +70,70 @@ final class WPEParityRealSceneTests: XCTestCase {
         XCTAssertEqual(buffer.length, (morph.targets.count * morph.vertexCount + 1) * 8)
     }
 
+    func testScene3647999330PuppetPhysicsReadsTheFramesTimelineMovedLayer() async throws {
+        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
+        let steam = home.appending(path: "Library/Application Support/Steam/steamapps")
+        let folder = steam.appending(path: "workshop/content/431960/3647999330", directoryHint: .isDirectory)
+        let package = folder.appending(path: "scene.pkg")
+        let engineRoot = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"]
+            .map { URL(fileURLWithPath: $0).deletingLastPathComponent() } ?? steam.appending(path: "common/wallpaper_engine")
+        guard FileManager.default.fileExists(atPath: package.path),
+              FileManager.default.fileExists(atPath: engineRoot.appending(path: "assets/materials/util").path) else {
+            throw XCTSkip("Needs Workshop 3647999330 and WPE's assets (or WPE_ASSETS_DIR)")
+        }
+        let assets = try WPEParitySceneAssets.make(provider: WPEPackageSceneAssetProvider(packageURL: package),
+                                                   projectRoot: folder, dependencyMounts: [],
+                                                   engineAssetsRootURL: engineRoot)
+        let data = try XCTUnwrap(assets.data("scene.json"))
+        let authored = try WPEParityFramePlan(document: WPESceneDocumentParser.parse(data: data, userValues: [:]),
+                                              assets: assets, settings: WPEParityProgramSettings(),
+                                              width: Self.width, height: Self.height)
+        let (id, bones) = try XCTUnwrap(authored.scene.puppetModels.keys.sorted().lazy.compactMap { id in
+            authored.scene.puppetModels[id].map { model in
+                (id, model.bones.indices.filter { model.bones[$0].physics?.simulates == true })
+            }
+        }.first { !$0.1.isEmpty })
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var objects = try XCTUnwrap(json["objects"] as? [[String: Any]])
+        let index = try XCTUnwrap(objects.firstIndex { ($0["id"] as? Int).map(String.init) == id })
+        let ramp: [[String: Any]] = [["frame": 0, "value": 0], ["frame": 30, "value": 600]]
+        objects[index]["origin"] = [
+            "value": objects[index]["origin"] as? String ?? "0 0 0",
+            "animation": ["relative": true, "c0": ramp, "c1": ramp, "c2": [["frame": 0, "value": 0], ["frame": 30, "value": 0]],
+                          "options": ["fps": 30, "length": 30, "mode": "loop"]],
+        ]
+        json["objects"] = objects
+        let plan = try WPEParityFramePlan(
+            document: WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: json), userValues: [:]),
+            assets: assets, settings: WPEParityProgramSettings(), width: Self.width, height: Self.height
+        )
+        let cache = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: cache) }
+        let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: cache.appending(path: "shaderc"))
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let renderer = try await WPEParityFrameRenderer(
+            plan: plan, device: device, queue: XCTUnwrap(device.makeCommandQueue()),
+            shaders: WPEParityFrameShaderSource(
+                store: WPEParityShaderStore(compiler: compiler, diskCache: WPEParityShaderDiskCache(cachesURL: cache)),
+                compilerIdentity: compiler.compilerIdentity, bindingABIVersion: 1
+            )
+        )
+        for frame in 1 ... 6 {
+            let before = try XCTUnwrap(renderer.instance.puppets[id])
+            guard case let .committed(commandBuffer) = try renderer.encodeFrame(elapsed: 1.0 / 60) else {
+                return XCTFail("scene 3647999330 frame \(frame) was skipped")
+            }
+            await commandBuffer.completed()
+            XCTAssertNil(commandBuffer.error)
+            guard frame > 2 else { continue }
+            var expected = before
+            expected.advance(dt: Double(renderer.instance.clock.frametime), model: renderer.layers.model(id))
+            let actual = try XCTUnwrap(renderer.instance.puppets[id]).boneWorld
+            XCTAssertTrue(bones.allSatisfy { simd_almost_equal_elements(expected.boneWorld[$0], actual[$0], 1e-4) },
+                          "frame \(frame): object \(id)'s bone physics stepped with another frame's layer matrix")
+        }
+    }
+
     /// Workshop 3798688689: objects[506] creates two ModelData layers per emitter (14 kv1 + 13 kv2 emitters) and
     /// objects[510] four trail layers on the first trail advance; each is reparented onto composelayer 92001 or 92002.
     func testScene3798688689ModelDataLayersDrawInsideTheirComposeLayers() async throws {

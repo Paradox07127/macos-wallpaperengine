@@ -998,7 +998,9 @@ final class WPEParityFrameRenderer {
         let time = Calendar.current.dateComponents([.hour, .minute, .second, .nanosecond], from: input.date)
         let daytime = WPEParityClock.daytime(hour: time.hour ?? 0, minute: time.minute ?? 0,
                                              second: time.second ?? 0, millisecond: (time.nanosecond ?? 0) / 1_000_000)
+        instance.animations.advance(dt: instance.clock.frametime, daytime: daytime, state: &instance.state)
         applyAnimationLayerFields()
+        applyTransforms()
         // Scene time, so a paused clock holds the pose.
         for id in instance.puppets.keys {
             instance.puppets[id]?.advance(dt: Double(instance.clock.frametime), model: layers.model(id))
@@ -1066,8 +1068,6 @@ final class WPEParityFrameRenderer {
                                 buttonDown: input.buttonDown, timeOfDay: daytime)
         }
         consumeMediaInputs()
-        // Animations run after the object update and the camera, and render reads their values.
-        instance.animations.advance(dt: instance.clock.frametime, daytime: daytime, state: &instance.state)
         if let script = instance.script {
             for id in instance.state.commonOrder {
                 for event in instance.puppets[id]?.events ?? [] {
