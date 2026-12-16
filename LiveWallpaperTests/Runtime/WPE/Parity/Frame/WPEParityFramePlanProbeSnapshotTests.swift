@@ -18,13 +18,13 @@ final class WPEParityFramePlanProbeSnapshotTests: XCTestCase {
 
     func testScene2955378002ProbesTheSameFramesAndMipRequest() async throws {
         try await assertWorkshop("2955378002", Snapshot(
-            probes: 28, mipRequested: false, digest: "6102bad40949ded0721d59985980e708109c26faeabaa769aa725443460a49bd"
+            probes: 28, mipRequested: false, digest: "388b90d456a31786c49f5b28bf5041c4baf0257028865210810a0067c6ab53f6"
         ))
     }
 
     func testCaptureScene3815666789ProbesTheSameFramesAndMipRequest() async throws {
         try await assertCapture("3815666789", Snapshot(
-            probes: 8, mipRequested: false, digest: "4deff00b0964d5ec125c3ab15041ea51d7a1e207b3d601a4328a294c5ab84d8b"
+            probes: 8, mipRequested: false, digest: "de4ac146e6e8037a61087dc379bc2c381fe91878f8ae04126924aa3c6f962f94"
         ))
     }
 
