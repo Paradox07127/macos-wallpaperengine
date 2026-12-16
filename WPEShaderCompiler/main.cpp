@@ -216,6 +216,7 @@ void reflectDXC(ID3D12ShaderReflection* shader, Reflection& reflection) {
         auto* buffer = shader->GetConstantBufferByIndex(i);
         D3D12_SHADER_BUFFER_DESC bufferDesc{};
         check(buffer->GetDesc(&bufferDesc), "Cbuffer GetDesc");
+        if (bufferDesc.Type != D3D_CT_CBUFFER) continue;
         D3D12_SHADER_INPUT_BIND_DESC binding{};
         check(shader->GetResourceBindingDescByName(bufferDesc.Name, &binding), "Cbuffer binding");
         std::vector<std::string> variables;
