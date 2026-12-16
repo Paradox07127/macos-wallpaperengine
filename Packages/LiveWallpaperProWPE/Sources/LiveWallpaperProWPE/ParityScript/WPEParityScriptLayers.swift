@@ -104,6 +104,11 @@ enum WPEParityScriptLayers {
       const r = host.animationLayerCommand(owner.layer, owner.index, op, value);
       return r == null ? undefined : r;
     }
+    function animationLayerState(wrapper, op, name = '', value) {
+      if (!animationLayerLive(wrapper)) return undefined;
+      const owner = animationLayerOwners.get(wrapper);
+      return host.animationLayerState(owner.layer, owner.index, op, name, value);
+    }
     // Entries whose animation the puppet lacks get no native layer (1401fcc20), and destroyed or finished
     // played-once layers have none left; the host answers nil for them.
     function puppetAnimationLayers(layer) {
@@ -151,6 +156,30 @@ enum WPEParityScriptLayers {
       get fps() { return animationLayerCommand(this, 6); },
       get frameCount() { return animationLayerCommand(this, 7); },
       get duration() { return animationLayerCommand(this, 8); },
+      requestTarget(name, options) {
+        if (typeof name !== 'string') return undefined;
+        if (options === undefined) return animationLayerState(this, 9, name);
+        const a = argument(options, 0x400);
+        return a ? animationLayerState(this, 9, name, a.value) : undefined;
+      },
+      getTarget() { return animationLayerState(this, 10); },
+      getState() { return animationLayerState(this, 11); },
+      getAvailableTargetRequests(target) {
+        if (target === undefined) return animationLayerState(this, 12);
+        return typeof target === 'string' ? animationLayerState(this, 12, target, true) : undefined;
+      },
+      setBlendParameter(name, value) {
+        const a = argument(value, 4);
+        return typeof name === 'string' && a ? animationLayerState(this, 13, name, a.value) : undefined;
+      },
+      getBlendParameter(name) {
+        if (typeof name !== 'string') return undefined;
+        const r = animationLayerState(this, 14, name);
+        if (r === null) throw new Error('Blend parameter does not exist on this animation layer.');
+        return r;
+      },
+      resetBlendParameter(name) { return typeof name === 'string' ? animationLayerState(this, 15, name) : undefined; },
+      resetBlendParameters() { return animationLayerState(this, 16); },
       addEndedCallback(callback) {
         if (typeof callback !== 'function' || !animationLayerLive(this)) return;
         let list = animationEndedCallbacks.get(this);

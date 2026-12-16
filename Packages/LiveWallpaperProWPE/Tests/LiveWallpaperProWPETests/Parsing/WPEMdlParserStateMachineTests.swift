@@ -28,6 +28,11 @@ struct WPEMdlParserStateMachineTests {
         #expect(model.animations[0].channels[0].keyframes.count == 2)
         #expect(model.animations[1].channels[0].keyframes.count == 1)
         #expect(model.animations[0].tail?.blocks == [WPEPuppetAnimationBlock(type: 2, argument: 1, data: Data([1, 0]))])
+        #expect(model.animations[0].tail?.syncEvents == [WPEPuppetAnimationEvent(time: 0.5, payload: "step")])
+        #expect(model.animations[0].tail?.events == [
+            WPEPuppetAnimationEvent(time: 0.25, payload: #"{"name":"hit"}"#), WPEPuppetAnimationEvent(time: 0.75, payload: "plain"),
+            WPEPuppetAnimationEvent(time: 0.2, payload: #"{"type":2,"name":"other"}"#),
+        ])
         let machine = try #require(model.stateMachines.first)
         #expect(machine.name == "walk")
         #expect(machine.initialTarget == 0)
@@ -84,7 +89,10 @@ struct WPEMdlParserStateMachineTests {
         data.append(contentsOf: Array("MDLA0007".utf8) + [0])
         let endOffset = data.count
         data.le([0, 2] as [UInt32])
-        clip(&data, id: 1, flags: 0x800, length: 1, keyframes: 2, blocks: [(2, 1, [1, 0])])
+        clip(&data, id: 1, flags: 0x800, length: 1, keyframes: 2, blocks: [(2, 1, [1, 0])], events: [
+            (0.5, #"{"type":1,"name":"step"}"#), (0.25, #"{"name":"hit"}"#), (0.75, "plain"),
+            (0.1, #"{"type":1,"name":""}"#), (0.2, #"{"type":2,"name":"other"}"#),
+        ])
         clip(&data, id: 2, flags: secondFlags, length: 1, keyframes: 1, blocks: [])
 
         data.le([1] as [UInt32])
@@ -140,7 +148,7 @@ struct WPEMdlParserStateMachineTests {
     }
 
     private func clip(_ data: inout Data, id: UInt64, flags: UInt32, length: Int32, keyframes: Int,
-                      blocks: [(UInt32, UInt32, [UInt8])]) {
+                      blocks: [(UInt32, UInt32, [UInt8])], events: [(Float, String)] = []) {
         data.le([id] as [UInt64])
         data.cString("clip\(id)")
         data.cString("loop")
@@ -154,7 +162,12 @@ struct WPEMdlParserStateMachineTests {
         data.append(contentsOf: [0, 0])
         data.le([0, 0, 0, 0, 0, 0] as [Float])
         data.append(0)
-        data.le([0, UInt32(blocks.count)] as [UInt32])
+        data.le([UInt32(events.count)] as [UInt32])
+        for (time, text) in events {
+            data.le([time] as [Float])
+            data.cString(text)
+        }
+        data.le([UInt32(blocks.count)] as [UInt32])
         for (type, argument, bytes) in blocks {
             data.le([type, argument, UInt32(bytes.count)] as [UInt32])
             data.append(contentsOf: bytes)

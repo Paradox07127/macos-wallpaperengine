@@ -501,6 +501,8 @@ final class WPEParityFrameRenderer {
             case .fps: return Double(layer.fps)
             case .frameCount: return Double(layer.animation.frameCount)
             case .duration: return Double(layer.duration)
+            case .requestTarget, .getTarget, .getState, .getAvailableTargetRequests, .setBlendParameter,
+                 .getBlendParameter, .resetBlendParameter, .resetBlendParameters: return nil
             }
             return 0
         }
@@ -1061,6 +1063,16 @@ final class WPEParityFrameRenderer {
         // Animations run after the object update and the camera, and render reads their values.
         instance.animations.advance(dt: instance.clock.frametime, daytime: daytime, state: &instance.state)
         if let script = instance.script {
+            for id in instance.state.commonOrder {
+                for event in instance.puppets[id]?.events ?? [] {
+                    var payload = event.payload
+                    if (try? JSONSerialization.jsonObject(with: Data(payload.utf8), options: .fragmentsAllowed)) == nil,
+                       let quoted = try String(bytes: JSONEncoder().encode(payload), encoding: .utf8) {
+                        payload = quoted
+                    }
+                    script.engine.dispatch(.animationEvent, payloadJSON: payload, target: id, state: &instance.state)
+                }
+            }
             for event in instance.animations.firedEvents {
                 script.engine.dispatch(.animationEvent, payloadJSON: event.payloadJSON, target: event.objectID, state: &instance.state)
             }

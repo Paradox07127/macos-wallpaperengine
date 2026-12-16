@@ -152,6 +152,7 @@ final class ParityScriptDynamicAnimationLayerTests: XCTestCase {
                 case .fps: return Double(layer.fps)
                 case .frameCount: return Double(layer.animation.frameCount)
                 case .duration: return Double(layer.duration)
+                default: return nil
                 }
                 return 0
             }

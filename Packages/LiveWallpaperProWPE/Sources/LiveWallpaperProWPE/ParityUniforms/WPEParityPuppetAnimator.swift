@@ -107,6 +107,27 @@ public struct WPEParityPuppetAnimator: Sendable {
             }
         }
 
+        fileprivate func crossedEvents(from start: Float, wasReversing: Bool) -> [String] {
+            guard let events = animation.tail?.events, !events.isEmpty, time != start else { return [] }
+            typealias Span = (lower: Float, upper: Float, closedLower: Bool, closedUpper: Bool, backwards: Bool)
+            let spans: [Span] = switch (mode, wasReversing, reversing) {
+            case (.single, _, _): [(start, time, true, finished, false)]
+            case (.loop, _, _): time > start ? [(start, time, true, false, false)]
+                : [(start, duration, true, true, false), (0, time, true, false, false)]
+            case (.mirror, false, false): [(start, time, true, false, false)]
+            case (.mirror, false, true): [(start, duration, true, true, false), (time, duration, false, false, true)]
+            case (.mirror, true, true): [(time, start, false, true, true)]
+            case (.mirror, true, false): [(0, start, true, true, true), (0, time, false, false, false)]
+            }
+            return spans.flatMap { span in
+                let inside = events.filter { event in
+                    (span.closedLower ? event.time >= span.lower : event.time > span.lower)
+                        && (span.closedUpper ? event.time <= span.upper : event.time < span.upper)
+                }
+                return (span.backwards ? inside.reversed() : inside).map(\.payload)
+            }
+        }
+
         /// FUN_1401a9f60; a rate ≤ 0 passes through unchanged: 0 holds, negative runs backwards.
         mutating func step(_ delta: Float) {
             guard !paused, !finished, !(mode == .single && duration <= time), duration > 0 else { return }
@@ -184,7 +205,7 @@ public struct WPEParityPuppetAnimator: Sendable {
     /// MDLA +f0 curves, reset to one each update and consumed by the native SKINNING_ALPHA vertex path.
     public private(set) var bonesAlpha: [Float] = []
     public private(set) var endedLayers: [Int] = []
-    public private(set) var stateEvents: [(sceneIndex: Int, name: String)] = []
+    public private(set) var events: [(sceneIndex: Int, payload: String)] = []
     public let attachments: [WPEPuppetAttachment]
     private let animations: [WPEPuppetAnimation]
     private let stateMachines: [WPEPuppetStateMachine]
@@ -204,6 +225,7 @@ public struct WPEParityPuppetAnimator: Sendable {
     private var poses: [Pose?] = []
     /// Mesh0's MDMP record; nil when it has no targets.
     private let morph: WPEPuppetMorph?
+    private let morphModifiers: Bool
     private var morphWeights: [Float] = []
 
     /// Disabled layers remain addressable; FUN_1401fdf90 skips their update/evaluation, not their identity.
@@ -240,6 +262,7 @@ public struct WPEParityPuppetAnimator: Sendable {
         }
         poses = [Pose?](repeating: nil, count: restLocal.count)
         morph = model.meshes.first?.morph.flatMap { $0.targets.isEmpty ? nil : $0 }
+        morphModifiers = model.meshes.first.map { $0.flags & 0x2000 != 0 } ?? false
         morphWeights = [Float](repeating: 0, count: morph?.targets.count ?? 0)
         layers = sceneLayers.enumerated().compactMap { index, scene in
             layer(scene, sceneIndex: index, once: false)
@@ -287,16 +310,23 @@ public struct WPEParityPuppetAnimator: Sendable {
 
     public mutating func advance(dt: Double) {
         endedLayers.removeAll(keepingCapacity: true)
-        stateEvents.removeAll(keepingCapacity: true)
+        events.removeAll(keepingCapacity: true)
         rootMotion = .zero
         for index in layers.indices where layers[index].enabled {
             let before = (layers[index].animation, layers[index].time)
+            let sceneIndex = layers[index].sceneIndex
+            let elapsed = Float(dt) * layers[index].rate
             if layers[index].machine != nil {
-                layers[index].advanceMachine(Float(dt) * layers[index].rate)
-                let sceneIndex = layers[index].sceneIndex
-                stateEvents += (layers[index].machine?.takeEvents() ?? []).map { (sceneIndex, $0) }
-            } else if layers[index].advance(Float(dt) * layers[index].rate) {
-                endedLayers.append(layers[index].sceneIndex)
+                events += (layers[index].machine?.takeEvents() ?? []).map { (sceneIndex, $0) }
+                layers[index].advanceMachine(elapsed)
+            } else {
+                let wasReversing = layers[index].reversing
+                if layers[index].advance(elapsed) {
+                    endedLayers.append(sceneIndex)
+                }
+                if elapsed > 0 {
+                    events += layers[index].crossedEvents(from: before.1, wasReversing: wasReversing).map { (sceneIndex, $0) }
+                }
             }
             let layer = layers[index]
             guard layer.animation.flags & 0xB800 != 0, layer.animation.id == before.0.id,
@@ -341,12 +371,58 @@ public struct WPEParityPuppetAnimator: Sendable {
         layers.first { $0.sceneIndex == sceneIndex }?.machine.map { $0.machine.states[$0.state].name }
     }
 
+    public func targetName(at sceneIndex: Int) -> String? {
+        layers.first { $0.sceneIndex == sceneIndex }?.machine.map { $0.machine.targets[$0.target].name }
+    }
+
+    public func availableTargetRequests(at sceneIndex: Int, from target: String?) -> [String] {
+        guard let player = layers.first(where: { $0.sceneIndex == sceneIndex })?.machine else { return [] }
+        let machine = player.machine
+        var state = player.state
+        if let target {
+            guard let entry = machine.targets.first(where: { $0.name == target }) else { return [] }
+            state = entry.state
+        }
+        var names: [String] = []
+        var previous: Int?
+        for index in machine.states[state].transitions {
+            let next = machine.transitions[index].target
+            guard next != -1 else { break }
+            if next != previous {
+                names.append(machine.targets[next].name)
+                previous = next
+            }
+        }
+        return names
+    }
+
     @discardableResult
     public mutating func setBlendParameter(_ value: Float, named name: String, at sceneIndex: Int) -> Bool {
         guard value.isFinite, let index = layers.firstIndex(where: { $0.sceneIndex == sceneIndex }),
               let parameter = blendParameters.firstIndex(where: { $0.name == name }) else { return false }
         let definition = blendParameters[parameter]
         layers[index].parameters[parameter] = min(max(value, definition.minimum), definition.maximum)
+        return true
+    }
+
+    public func blendParameter(named name: String, at sceneIndex: Int) -> Float? {
+        guard let layer = layers.first(where: { $0.sceneIndex == sceneIndex }),
+              let parameter = blendParameters.firstIndex(where: { $0.name == name }) else { return nil }
+        return layer.parameters[parameter]
+    }
+
+    @discardableResult
+    public mutating func resetBlendParameter(named name: String, at sceneIndex: Int) -> Bool {
+        guard let index = layers.firstIndex(where: { $0.sceneIndex == sceneIndex }),
+              let parameter = blendParameters.firstIndex(where: { $0.name == name }) else { return false }
+        layers[index].parameters[parameter] = blendParameters[parameter].defaultValue
+        return true
+    }
+
+    @discardableResult
+    public mutating func resetBlendParameters(at sceneIndex: Int) -> Bool {
+        guard let index = layers.firstIndex(where: { $0.sceneIndex == sceneIndex }) else { return false }
+        layers[index].parameters = blendParameters.map(\.defaultValue)
         return true
     }
 
@@ -538,6 +614,20 @@ public struct WPEParityPuppetAnimator: Sendable {
             result["g_MorphPositionScale"] = .float(morph.scale)
             result["g_MorphOffsets"] = .array(stride(from: 0, to: 16, by: 4).map { .uintVector(Array(offsets[$0 ..< $0 + 4])) })
             result["g_MorphWeights"] = .array(stride(from: 0, to: 16, by: 4).map { .vector(Array(weights[$0 ..< $0 + 4])) })
+            if morphModifiers {
+                var transforms = [simd_float4x4](repeating: matrix_identity_float4x4, count: 16)
+                var rules = [[Float]](repeating: [0, -1, 0], count: 16)
+                for (slot, pick) in selected.enumerated() {
+                    guard let modifier = morph.targets[pick.target].modifier else { continue }
+                    transforms[slot] = boneWorld[modifier.bone].inverse
+                    rules[slot] = [modifier.rule & 2 != 0 ? 1 : 0, modifier.start, modifier.end]
+                }
+                let rows = Self.packedRows(transforms)
+                result["g_MorphBoneTransform"] = .array(stride(from: 0, to: rows.count, by: 3).map {
+                    .matrix(WPEFloatMatrix(columns: Array(rows[$0 ..< $0 + 3])))
+                })
+                result["g_MorphBoneRules"] = .array(rules.map { .vector($0) })
+            }
         }
         return result
     }

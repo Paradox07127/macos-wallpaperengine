@@ -63,10 +63,11 @@ final class WPEParityRealSceneTests: XCTestCase {
               case let .vector(weights)? = groups.first else {
             return XCTFail("object 545 uploads no g_MorphWeights")
         }
-        XCTAssertEqual(weights[1], 0.4798, accuracy: 0.01)
-        let morph = try XCTUnwrap(draw.textures["g_Texture5"])
-        XCTAssertEqual([morph.width, morph.height], [2, 2])
-        XCTAssertEqual(morph.pixelFormat, .rgba16Snorm)
+        XCTAssertEqual(weights[0], 0.4798, accuracy: 0.01)
+        XCTAssertNil(draw.textures["g_Texture5"])
+        let morph = try XCTUnwrap(plan.scene.puppetModels["545"]?.meshes.first?.morph)
+        let buffer = try XCTUnwrap(draw.buffers["g_MorphBuffer"])
+        XCTAssertEqual(buffer.length, (morph.targets.count * morph.vertexCount + 1) * 8)
     }
 
     /// Workshop 3798688689: objects[506] creates two ModelData layers per emitter (14 kv1 + 13 kv2 emitters) and

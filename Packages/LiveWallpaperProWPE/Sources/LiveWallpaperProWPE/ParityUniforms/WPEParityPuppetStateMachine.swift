@@ -63,6 +63,7 @@ public struct WPEParityPuppetStateMachinePlayer: Sendable {
     private let clips: [WPEPuppetAnimation]
     private let blends: [WPEPuppetBlendAnimation]
     public private(set) var state: Int
+    public private(set) var target: Int
     public private(set) var time: Float = 0
     public private(set) var previous: (state: Int, time: Float)?
     private var loops: UInt32 = 0
@@ -78,6 +79,7 @@ public struct WPEParityPuppetStateMachinePlayer: Sendable {
         self.machine = machine
         self.clips = clips
         self.blends = blends
+        target = machine.initialTarget
         state = machine.targets[machine.initialTarget].state
         loops = machine.states[state].loops.lowerBound
     }
@@ -111,6 +113,7 @@ public struct WPEParityPuppetStateMachinePlayer: Sendable {
 
     @discardableResult
     public mutating func request(target: Int, force: Bool, blend: Float) -> Bool {
+        self.target = target
         if force {
             request = nil
             chosen = nil
@@ -184,11 +187,30 @@ public struct WPEParityPuppetStateMachinePlayer: Sendable {
         let candidates = transitions(from: state, target: request.target)
         guard let index = chosen ?? candidates.first, candidates.contains(index) else { return nil }
         let transition = machine.transitions[index]
-        return switch transition.flags & 0x1F {
-        case 0x10: transition.exitPoint
-        case 4, 8: length(of: state)
-        default: nil
+        let length = length(of: state)
+        let trigger = transition.flags & 0x1F
+        if trigger == 0x10 {
+            let point = transition.exitPoint
+            return point.isFinite && point >= 0 && point <= length ? point : length
         }
+        guard trigger == 4 || trigger == 8 else { return nil }
+        let current = max(min(time, length), 0)
+        let destination = clip(of: transition.destination)
+        let destinationLength = Float(destination.frameCount) / destination.fps
+        var best: (time: Float, distance: Float)?
+        for event in clip(of: state).tail?.syncEvents ?? [] {
+            let named = trigger == 8 ? event.payload == transition.eventName
+                : destination.tail?.syncEvents.contains { other in
+                    other.payload == event.payload && other.time.isFinite && other.time >= 0
+                        && other.time <= destinationLength
+                } == true
+            guard named, event.time.isFinite, event.time >= 0, event.time <= length else { continue }
+            let distance = event.time >= current ? event.time - current : length - current + event.time
+            if best.map({ distance < $0.distance }) ?? true {
+                best = (event.time, distance)
+            }
+        }
+        return best?.time ?? length
     }
 
     private func transitions(from state: Int, target: Int) -> [Int] {

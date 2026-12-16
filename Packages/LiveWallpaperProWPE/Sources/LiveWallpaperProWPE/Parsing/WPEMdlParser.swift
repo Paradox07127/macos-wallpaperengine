@@ -148,12 +148,28 @@ public struct WPEPuppetMorph: Equatable, Sendable {
         public let normals: [Int16]?
         /// Mesh flag 0x1000; one SNORM16 per vertex.
         public let alpha: [Int16]?
+        public let modifier: Modifier?
 
-        public init(name: String, positions: [Int16], normals: [Int16]?, alpha: [Int16]?) {
+        public init(name: String, positions: [Int16], normals: [Int16]?, alpha: [Int16]?, modifier: Modifier? = nil) {
             self.name = name
             self.positions = positions
             self.normals = normals
             self.alpha = alpha
+            self.modifier = modifier
+        }
+    }
+
+    public struct Modifier: Equatable, Sendable {
+        public let bone: Int
+        public let rule: UInt32
+        public let start: Float
+        public let end: Float
+
+        public init(bone: Int, rule: UInt32, start: Float, end: Float) {
+            self.bone = bone
+            self.rule = rule
+            self.start = start
+            self.end = end
         }
     }
 
@@ -362,6 +378,16 @@ public struct WPEPuppetAnimationRawSegment: Equatable, Sendable {
     }
 }
 
+public struct WPEPuppetAnimationEvent: Equatable, Sendable {
+    public let time: Float
+    public let payload: String
+
+    public init(time: Float, payload: String) {
+        self.time = time
+        self.payload = payload
+    }
+}
+
 public struct WPEPuppetAnimationTail: Equatable, Sendable {
     public let mdlaVersion: Int
     public let sourceRange: Range<Int>
@@ -373,6 +399,8 @@ public struct WPEPuppetAnimationTail: Equatable, Sendable {
     /// Per MDLV mesh (clip+0x138); empty when the clip has no morph block.
     public let morphTracks: [[WPEPuppetMorphTrack]]
     public let blocks: [WPEPuppetAnimationBlock]
+    public let events: [WPEPuppetAnimationEvent]
+    public let syncEvents: [WPEPuppetAnimationEvent]
 
     public init(
         mdlaVersion: Int,
@@ -381,9 +409,13 @@ public struct WPEPuppetAnimationTail: Equatable, Sendable {
         scalarCurves: WPEPuppetAnimationCurveBlock?,
         unknownSegments: [WPEPuppetAnimationRawSegment],
         morphTracks: [[WPEPuppetMorphTrack]] = [],
-        blocks: [WPEPuppetAnimationBlock] = []
+        blocks: [WPEPuppetAnimationBlock] = [],
+        events: [WPEPuppetAnimationEvent] = [],
+        syncEvents: [WPEPuppetAnimationEvent] = []
     ) {
         self.blocks = blocks
+        self.events = events
+        self.syncEvents = syncEvents
         self.mdlaVersion = mdlaVersion
         self.sourceRange = sourceRange
         self.blendCurves = blendCurves
@@ -798,15 +830,17 @@ public enum WPEMdlParser {
                 }
                 let alpha = try mesh.flags & 0x1000 != 0
                     ? readMorphBlob(count: vertexCount, sectionEnd: sectionEnd, reader: &reader) : nil
+                var modifier: WPEPuppetMorph.Modifier?
                 if mesh.flags & 0x2000 != 0 {
-                    // MORPHING_MODIFIERS bone, rule word and two floats.
                     let bone = try reader.readUInt32()
-                    _ = try reader.readUInt32()
-                    _ = try reader.readFloat()
-                    _ = try reader.readFloat()
+                    let rule = try reader.readUInt32()
+                    let start = try reader.readFloat()
+                    let end = try reader.readFloat()
                     guard bone < boneCount else { throw WPEMdlParserError.invalidHeader }
+                    modifier = WPEPuppetMorph.Modifier(bone: Int(bone), rule: rule, start: start, end: end)
                 }
-                targets.append(WPEPuppetMorph.Target(name: name, positions: positions, normals: normals, alpha: alpha))
+                targets.append(WPEPuppetMorph.Target(name: name, positions: positions, normals: normals, alpha: alpha,
+                                                     modifier: modifier))
             }
             morphs.append(WPEPuppetMorph(scale: scale, vertexCount: vertexCount, targets: targets))
         }
@@ -1612,9 +1646,20 @@ public enum WPEMdlParser {
         guard eventCount <= 65_536 else {
             throw WPEMdlParserError.invalidAnimationTail(offset: reader.currentOffset - 4)
         }
+        var events: [WPEPuppetAnimationEvent] = []
+        var syncEvents: [WPEPuppetAnimationEvent] = []
         for _ in 0..<eventCount {
-            _ = try reader.readUInt32()
-            _ = try reader.readCString(sectionEnd: sectionEnd)
+            let time = try Float(bitPattern: reader.readUInt32())
+            let text = try reader.readCString(sectionEnd: sectionEnd)
+            guard let object = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+                  let type = object["type"] as? NSNumber, CFGetTypeID(type) != CFBooleanGetTypeID(),
+                  type.intValue == 1 else {
+                events.append(WPEPuppetAnimationEvent(time: time, payload: text))
+                continue
+            }
+            if let name = object["name"] as? String, !name.isEmpty, time.isFinite {
+                syncEvents.append(WPEPuppetAnimationEvent(time: time, payload: name))
+            }
         }
         var blocks: [WPEPuppetAnimationBlock] = []
         if features.stateMachines {
@@ -1665,7 +1710,9 @@ public enum WPEMdlParser {
             scalarCurves: scalarCurves,
             unknownSegments: unknownSegments,
             morphTracks: morphTracks,
-            blocks: blocks
+            blocks: blocks,
+            events: events,
+            syncEvents: syncEvents
         )
     }
 

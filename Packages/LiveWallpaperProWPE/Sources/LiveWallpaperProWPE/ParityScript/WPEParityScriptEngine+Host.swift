@@ -315,6 +315,65 @@ extension WPEParityScriptEngine {
             }
             return result
         }
+        let animationLayerState: @convention(block) (Double, Double, Double, String, JSValue) -> JSValue? = { [weak self] index, animationLayer, raw, name, value in
+            guard let self, let index = Self.checkedLayerIndex(index, count: layers.count),
+                  let animationLayer = Int(exactly: animationLayer),
+                  let raw = Int(exactly: raw), let command = AnimationLayerCommand(rawValue: raw) else { return nil }
+            guard let handler = puppetHandler else {
+                configuration.log(1, "IAnimationLayer is unsupported without a product puppet consumer")
+                return nil
+            }
+            var result: JSValue?
+            _ = handler(layers[index].id) { puppet in
+                guard puppet.layers.contains(where: { $0.sceneIndex == animationLayer }) else { return }
+                switch command {
+                case .requestTarget:
+                    var force = false, blend: Float = -1
+                    if !value.isUndefined {
+                        guard let options = (try? JSONSerialization.jsonObject(with: Data(value.toString().utf8))) as? [String: Any]
+                        else { return }
+                        switch options["policy"] {
+                        case nil, is NSNull: break
+                        case let policy as String where policy == "force" || policy == "queue": force = policy == "force"
+                        default:
+                            result = JSValue(bool: false, in: context)
+                            return
+                        }
+                        switch options["blend"] {
+                        case nil, is NSNull: break
+                        case let number as NSNumber where CFGetTypeID(number) != CFBooleanGetTypeID()
+                            && number.floatValue.isFinite && number.floatValue >= 0:
+                            blend = number.floatValue
+                        default:
+                            result = JSValue(bool: false, in: context)
+                            return
+                        }
+                    }
+                    result = JSValue(bool: puppet.requestTarget(at: animationLayer, named: name, force: force, blend: blend),
+                                     in: context)
+                case .getTarget:
+                    result = puppet.targetName(at: animationLayer).map { JSValue(object: $0, in: context) }
+                case .getState:
+                    result = puppet.stateName(at: animationLayer).map { JSValue(object: $0, in: context) }
+                case .getAvailableTargetRequests:
+                    let names = puppet.availableTargetRequests(at: animationLayer, from: value.isUndefined ? nil : name)
+                    result = names.isEmpty ? nil : JSValue(object: names, in: context)
+                case .setBlendParameter:
+                    result = JSValue(bool: puppet.setBlendParameter(Float(value.toDouble()), named: name, at: animationLayer),
+                                     in: context)
+                case .getBlendParameter:
+                    result = puppet.blendParameter(named: name, at: animationLayer).map { JSValue(double: Double($0), in: context) }
+                        ?? JSValue(nullIn: context)
+                case .resetBlendParameter:
+                    result = JSValue(bool: puppet.resetBlendParameter(named: name, at: animationLayer), in: context)
+                case .resetBlendParameters:
+                    result = JSValue(bool: puppet.resetBlendParameters(at: animationLayer), in: context)
+                default:
+                    return
+                }
+            }
+            return result
+        }
         let registerAudio: @convention(block) (Double) -> Void = { [weak self] resolution in
             self?.audioResolutions.insert(Int(resolution))
         }
@@ -578,6 +637,7 @@ extension WPEParityScriptEngine {
         set("createAnimationLayer", createAnimationLayer)
         set("destroyAnimationLayer", destroyAnimationLayer)
         set("animationLayerField", animationLayerField)
+        set("animationLayerState", animationLayerState)
         let registerAsset: @convention(block) (Double, String, Bool) -> Bool = { [weak self] binding, path, flag in
             guard let self, let index = Int(exactly: binding), bindings.indices.contains(index), !bindings[index].registeredAssets.contains(where: { $0.path.utf8.elementsEqual(path.utf8) }) else { return false }
             bindings[index].registeredAssets.append(.init(path: path, flag: flag))

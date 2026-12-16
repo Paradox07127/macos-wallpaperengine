@@ -57,6 +57,8 @@ public final class WPEParityScriptEngine {
     /// Native IAnimationLayer methods (14026c980.c:256-457); the Prelude's op numbers are these raw values.
     public enum AnimationLayerCommand: Int, Sendable {
         case play, pause, stop, isPlaying, setFrame, getFrame, fps, frameCount, duration
+        case requestTarget, getTarget, getState, getAvailableTargetRequests
+        case setBlendParameter, getBlendParameter, resetBlendParameter, resetBlendParameters
     }
 
     /// Native IParticleSystem methods (14024cb00.c:94-205); the Prelude's op numbers are these raw values.

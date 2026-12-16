@@ -106,13 +106,13 @@ final class ParityPuppetStateMachineTests: XCTestCase {
         )), layers: [WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: -1, stateMachine: 5)])
         XCTAssertTrue(animator.requestTarget(at: 0, named: "run", force: false, blend: -1))
         animator.advance(dt: 0)
-        XCTAssertEqual(animator.stateEvents.map(\.name), ["idleOut", "runIn", "runGo"])
-        XCTAssertEqual(animator.stateEvents.map(\.sceneIndex), [0, 0, 0])
+        XCTAssertEqual(animator.events.map(\.payload), ["idleOut", "runIn", "runGo"])
+        XCTAssertEqual(animator.events.map(\.sceneIndex), [0, 0, 0])
         animator.advance(dt: 0)
-        XCTAssertTrue(animator.stateEvents.isEmpty)
+        XCTAssertTrue(animator.events.isEmpty)
         XCTAssertTrue(animator.requestTarget(at: 0, named: "run", force: true, blend: -1))
         animator.advance(dt: 0)
-        XCTAssertTrue(animator.stateEvents.isEmpty)
+        XCTAssertTrue(animator.events.isEmpty)
     }
 
     func testRootMotionMovesTheOriginAlongTheLayerAxesAndTurnsTheYaw() {
@@ -203,6 +203,102 @@ final class ParityPuppetStateMachineTests: XCTestCase {
         let offset = WPEParityPuppetAnimator.shadowHeights(parents: [nil, 0], orders: [0, 1], offsets: [10, 20])
         XCTAssertEqual(offset[0], 0.1, accuracy: 1e-6)
         XCTAssertEqual(offset[1], 1.3, accuracy: 1e-6)
+    }
+
+    private func clip(id: Int, events: [(Float, String)] = [], syncEvents: [(Float, String)] = []) -> WPEPuppetAnimation {
+        let keys = (0 ... 4).map { WPEPuppetAnimKey(frame: $0, translation: .zero, euler: .zero, scale: .one) }
+        let tail = WPEPuppetAnimationTail(
+            mdlaVersion: 7, sourceRange: 0 ..< 0, blendCurves: nil, scalarCurves: nil, unknownSegments: [],
+            events: events.map { WPEPuppetAnimationEvent(time: $0.0, payload: $0.1) },
+            syncEvents: syncEvents.map { WPEPuppetAnimationEvent(time: $0.0, payload: $0.1) }
+        )
+        return WPEPuppetAnimation(id: id, name: "a\(id)", mode: "loop", fps: 4, frameCount: 4,
+                                  channels: [WPEPuppetAnimChannel(boneIndex: 0, keyframes: keys)], tail: tail)
+    }
+
+    func testClipEventsFireOnceInTheirHalfOpenSpanAcrossTheLoopWrap() {
+        var animator = WPEParityPuppetAnimator(model: model(clips: [clip(id: 1, events: [(0, "a"), (0.5, "b"), (1, "c")])]),
+                                               layers: [WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1,
+                                                                               animation: 1)])
+        animator.advance(dt: 0.4)
+        XCTAssertEqual(animator.events.map(\.payload), ["a"])
+        animator.advance(dt: 0.2)
+        XCTAssertEqual(animator.events.map(\.payload), ["b"])
+        animator.advance(dt: 0.5)
+        XCTAssertEqual(animator.events.map(\.payload), ["c", "a"])
+        XCTAssertEqual(animator.events.map(\.sceneIndex), [0, 0])
+    }
+
+    func testNamedEventTriggerLeavesAtTheClosestEventOfThatName() {
+        let idle = clip(id: 1, syncEvents: [(0.75, "step"), (0.25, "step"), (0.1, "other")])
+        var animator = WPEParityPuppetAnimator(
+            model: model(machine: machine(.init(id: 20, target: 1, destination: 1, blend: 0, flags: 8, eventName: "step")),
+                         clips: [idle, clip(id: 2)]),
+            layers: [WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: -1, stateMachine: 5)]
+        )
+        XCTAssertTrue(animator.requestTarget(at: 0, named: "run", force: false, blend: -1))
+        animator.advance(dt: 0.2)
+        XCTAssertEqual(animator.stateName(at: 0), "Idle")
+        animator.advance(dt: 0.1)
+        XCTAssertEqual(animator.stateName(at: 0), "Run")
+    }
+
+    func testSharedEventTriggerLeavesAtAnEventBothClipsCarry() {
+        let idle = clip(id: 1, syncEvents: [(0.2, "lift"), (0.6, "plant")])
+        let run = clip(id: 2, syncEvents: [(0.1, "plant")])
+        var animator = WPEParityPuppetAnimator(
+            model: model(machine: machine(.init(id: 20, target: 1, destination: 1, blend: 0, flags: 4)), clips: [idle, run]),
+            layers: [WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: -1, stateMachine: 5)]
+        )
+        XCTAssertTrue(animator.requestTarget(at: 0, named: "run", force: false, blend: -1))
+        animator.advance(dt: 0.3)
+        XCTAssertEqual(animator.stateName(at: 0), "Idle")
+        animator.advance(dt: 0.4)
+        XCTAssertEqual(animator.stateName(at: 0), "Run")
+    }
+
+    func testStateEventsFromAnAdvanceArriveWithTheNextUpdate() {
+        var animator = WPEParityPuppetAnimator(model: model(machine: WPEPuppetStateMachine(
+            id: 5, name: "walk", initialTarget: 0,
+            targets: [.init(id: 1, name: "idle", state: 0), .init(id: 2, name: "run", state: 1)],
+            states: [
+                .init(id: 10, name: "Idle", motion: 0, speed: 1, loops: 0 ... 0, flags: 0, transitions: 0 ..< 1,
+                      exitEvents: ["idleOut"]),
+                .init(id: 11, name: "Run", motion: 1, speed: 1, loops: 0 ... 0, flags: 0, transitions: 1 ..< 1,
+                      enterEvents: ["runIn"]),
+            ],
+            transitions: [.init(id: 20, target: 1, destination: 1, blend: 0, flags: 2)]
+        ), clips: [clip(id: 1), clip(id: 2)]), layers: [
+            WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: -1, stateMachine: 5),
+        ])
+        XCTAssertTrue(animator.requestTarget(at: 0, named: "run", force: false, blend: -1))
+        animator.advance(dt: 1.1)
+        XCTAssertEqual(animator.stateName(at: 0), "Run")
+        XCTAssertTrue(animator.events.isEmpty)
+        animator.advance(dt: 0)
+        XCTAssertEqual(animator.events.map(\.payload), ["idleOut", "runIn"])
+    }
+
+    func testMorphModifiersUploadTheInverseBoneWorldAndTheRules() {
+        let target = WPEPuppetMorph.Target(name: "t", positions: [0, 0, 0], normals: nil, alpha: nil,
+                                           modifier: .init(bone: 0, rule: 2, start: 0.1, end: 0.9))
+        let mesh = WPEPuppetMesh(materialPath: "m", vertices: [], indices: [], parts: [], flags: 0x2000,
+                                 morph: WPEPuppetMorph(scale: 1, vertexCount: 1, targets: [target]))
+        let bone = WPEPuppetBone(index: 0, parentIndex: nil, rawMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0, 0, 1])
+        var animator = WPEParityPuppetAnimator(model: WPEPuppetModel(version: 26, meshes: [mesh], bones: [bone],
+                                                                     animations: []), layers: [])
+        animator.setBlendShapeWeight(0.5, at: 0)
+        guard case let .array(transforms)? = animator.values["g_MorphBoneTransform"],
+              case let .matrix(first) = transforms[0], case let .matrix(empty) = transforms[1],
+              case let .array(rules)? = animator.values["g_MorphBoneRules"],
+              case let .vector(rule) = rules[0], case let .vector(emptyRule) = rules[1] else {
+            return XCTFail("morph modifier uniforms missing")
+        }
+        XCTAssertEqual(transforms.count, 16)
+        XCTAssertEqual(first.columns, [[1, 0, 0, -5], [0, 1, 0, 0], [0, 0, 1, 0]])
+        XCTAssertEqual(empty.columns, [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]])
+        XCTAssertEqual(rule, [1, 0.1, 0.9])
+        XCTAssertEqual(emptyRule, [0, -1, 0])
     }
 
     func testShadowHeightScaleClampsTheDepthAndUsesTheShorterSide() {
