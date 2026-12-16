@@ -57,6 +57,8 @@ public struct WPEParityParticleSystem {
         /// Native +0x40: positive on duration, nonpositive off delay; transitions discard overshoot.
         var periodTimer: Float = 0
         var emittedThisPeriod = 0
+        var pathSequence: Double = 0
+        var pathStep: Float = 1
     }
 
     struct PendingEvent {
@@ -159,6 +161,8 @@ public struct WPEParityParticleSystem {
     var previousPosition: [SIMD3<Float>] = []
     /// One per initializer; only the mapsequence entries move theirs.
     var sequenceStates: [WPEParityParticleSequenceState]
+    var movementPathStates: [Int: WPEParityParticleMovementPathState] = [:]
+    var firstMovementPath: Int?
     /// Frame counter boids splits its slot blocks by (ctx+0x144).
     var boidsFrame = 0
     #if DEBUG
@@ -226,6 +230,12 @@ public struct WPEParityParticleSystem {
         capacity = config.maxCount
         sequenceStates = config.initializers.map(Self.sequenceState)
         emitterStates = config.emitters.map(Self.emitterState)
+        for (index, entry) in config.operators.enumerated() {
+            if case .movementPath = entry.kind {
+                movementPathStates[index] = WPEParityParticleMovementPathState()
+                firstMovementPath = firstMovementPath ?? index
+            }
+        }
         if let trail = config.renderers.first(where: { $0.kind == .ropeTrail }) {
             trailSegments = trail.segments
             trailInterval = trail.length / Float(trail.segments)
@@ -430,6 +440,9 @@ public struct WPEParityParticleSystem {
         clear(&trailPoints, to: .zero)
         clear(&trailCount, to: 0)
         clear(&trailHead, to: 0)
+        for index in movementPathStates.keys {
+            movementPathStates[index]?.clear()
+        }
         // 230650/22fd90 clear live storage, not CP base/current/previous.
         boidsFrame = 0
     }
@@ -582,7 +595,7 @@ public struct WPEParityParticleSystem {
     /// births or on the step count (non-continuous emitters, children, rope trails, sequence counters, boids).
     private var prewarmHorizon: Float? {
         guard config.children.isEmpty, trailSegments == 0, config.emitters.allSatisfy({
-            !$0.periodic && $0.instantaneous == 0 && $0.duration <= 0 && $0.delay <= 0
+            !$0.periodic && $0.instantaneous == 0 && $0.duration <= 0 && $0.delay <= 0 && $0.path?.sequential != true
         }) else { return nil }
         var longest: Float?
         for initializer in config.initializers {
@@ -869,7 +882,8 @@ public struct WPEParityParticleSystem {
 
     /// Lowest free slot; emitter shape/direction/speed precede birthU and initializers in JSON order
     /// (140238185/238bda → 23b340:281–283 → 1f87a0).
-    mutating func spawn(_ emitter: WPEParityParticleEmitterConfig) {
+    mutating func spawn(_ emitter: WPEParityParticleEmitterConfig,
+                        launch pathLaunch: (position: SIMD3<Float>, velocity: SIMD3<Float>)? = nil, pathT: Float = -1) {
         var slot = freeHint
         while slot < lifetime.count, lifetime[slot] != 0 {
             slot += 1
@@ -883,7 +897,7 @@ public struct WPEParityParticleSystem {
         let point = controlPoints[emitter.controlPoint]
         let center = SIMD3(point.columns.3.x, point.columns.3.y, point.columns.3.z) + emitter.origin
         let basis = frameContext.worldSpace || emitter.controlPoint != 0 ? controlPointBasis(emitter.controlPoint) : nil
-        let launch = emitter.sample(rng: rng, at: center, basis: basis)
+        let launch = pathLaunch ?? emitter.sample(rng: rng, at: center, basis: basis)
         position[slot] = launch.position
         velocity[slot] = launch.velocity
         let u = rng.unit()
@@ -908,6 +922,7 @@ public struct WPEParityParticleSystem {
         size[slot] = initialSize[slot]
         color[slot] = initialColor[slot]
         alpha[slot] = initialAlpha[slot]
+        startMovementPath(slot: slot, pathT: pathT)
         birthPrevious[slot] = birthTail
         birthNext[slot] = -1
         if birthTail >= 0 {
@@ -948,6 +963,9 @@ public struct WPEParityParticleSystem {
         grow(&frame, by: added, with: 0)
         grow(&birthNext, by: added, with: -1)
         grow(&birthPrevious, by: added, with: -1)
+        for index in movementPathStates.keys {
+            movementPathStates[index]?.grow(by: added)
+        }
         guard trailSegments > 0 else { return }
         grow(&trailPoints, by: added * trailSegments, with: .zero)
         grow(&trailCount, by: added, with: 0)
@@ -1024,9 +1042,24 @@ public struct WPEParityParticleSystem {
         }
         let dragDt = WPEParityParticleMath.dragStep(dt: dt, frametime: frameContext.frametime)
         for (index, entry) in config.operators.enumerated() {
-            if case let .boids(field) = entry.kind {
+            switch entry.kind {
+            case let .boids(field):
                 applyBoids(field, blend: entry.blend, dt: dt)
                 continue
+            case let .movementPath(field):
+                applyMovementPath(field, index: index, dt: dt, dragDt: dragDt)
+                continue
+            case let .forcePath(field):
+                applyForcePath(field, dragDt: dragDt)
+                continue
+            case let .restorePathVelocity(target):
+                restorePathVelocity(operator: target)
+                continue
+            case let .addPathVelocity(target):
+                addPathVelocity(operator: target)
+                continue
+            default:
+                break
             }
             let kind = colorChanges[index] ?? entry.kind
             for slot in 0 ..< highWater where lifetime[slot] != 0 {
@@ -1049,14 +1082,7 @@ public struct WPEParityParticleSystem {
         }
         switch kind {
         case let .movement(gravity, drag, speedLimit, flags):
-            var acceleration = gravity
-            if flags & 1 != 0, !frameContext.worldSpace {
-                let m = frameContext.objectMatrix
-                func turned(_ column: SIMD4<Float>) -> Float {
-                    gravity.y * column.y + gravity.x * column.x + gravity.z * column.z
-                }
-                acceleration = SIMD3(turned(m.columns.0), turned(m.columns.1), turned(m.columns.2))
-            }
+            let acceleration = rotatedGravity(gravity, flags: flags)
             if speedLimit > 0 || flags & 2 != 0 {
                 Math.moveLimited(
                     position: &position[slot], velocity: &velocity[slot], gravity: acceleration * weight,
@@ -1112,7 +1138,7 @@ public struct WPEParityParticleSystem {
             applyVortex(field, slot: slot, weight: weight, dt: dt)
         case let .vortexRing(field):
             applyVortexRing(field, slot: slot, weight: weight, dt: dt)
-        case .boids:
+        case .boids, .movementPath, .forcePath, .restorePathVelocity, .addPathVelocity:
             break
         case let .maintainDistance(controlPoint, distance, variableStrength):
             applyMaintainDistance(
@@ -1140,6 +1166,15 @@ public struct WPEParityParticleSystem {
                 applyInherit(field, slot: slot, parent: parentSample)
             }
         }
+    }
+
+    func rotatedGravity(_ gravity: SIMD3<Float>, flags: Int) -> SIMD3<Float> {
+        guard flags & 1 != 0, !frameContext.worldSpace else { return gravity }
+        let m = frameContext.objectMatrix
+        func turned(_ column: SIMD4<Float>) -> Float {
+            gravity.y * column.y + gravity.x * column.x + gravity.z * column.z
+        }
+        return SIMD3(turned(m.columns.0), turned(m.columns.1), turned(m.columns.2))
     }
 
     private mutating func pushTrailHistory(dt: Float) {

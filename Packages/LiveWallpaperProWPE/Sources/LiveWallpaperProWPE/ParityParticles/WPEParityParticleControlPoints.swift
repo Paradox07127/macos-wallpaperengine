@@ -25,6 +25,8 @@ public struct WPEParityParticleFrameContext: Sendable {
     public var spectrumLeft: SIMD16<Float>
     public var spectrumRight: SIMD16<Float>
     public var cameraEye: SIMD3<Float>
+    public var paths: [String: WPEParityParticlePath]
+    var path: WPEParityParticlePath?
 
     public init(
         time: Float = 0,
@@ -36,9 +38,11 @@ public struct WPEParityParticleFrameContext: Sendable {
         frametime: Float? = nil,
         spectrumLeft: SIMD16<Float> = .zero,
         spectrumRight: SIMD16<Float> = .zero,
-        cameraEye: SIMD3<Float> = .zero
+        cameraEye: SIMD3<Float> = .zero,
+        paths: [String: WPEParityParticlePath] = [:]
     ) {
         self.cameraEye = cameraEye
+        self.paths = paths
         self.time = time
         self.previousFrametime = previousFrametime
         self.frametime = frametime

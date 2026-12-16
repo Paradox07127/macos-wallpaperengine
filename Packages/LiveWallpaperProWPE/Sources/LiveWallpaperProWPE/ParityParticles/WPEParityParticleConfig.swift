@@ -30,6 +30,7 @@ struct WPEParityParticleEmitterConfig: Equatable, Sendable {
     var periodicDelayMax: Float
     var maxPerPeriod: Int
     var audio: WPEParityParticleAudioResponse
+    var path: WPEParityParticleLayerPath?
 }
 
 /// audioprocessing* keys (1401c1e20.c). Mode 0 is off, 1 left, 2 right, 3 the two channels averaged.
@@ -128,6 +129,10 @@ struct WPEParityParticleOperator: Equatable, Sendable {
         case collisionBox
         case remap(WPEParityParticleRemap)
         case inherit(WPEParityParticleInherit)
+        case movementPath(WPEParityParticleMovementPath)
+        case forcePath(WPEParityParticleForcePath)
+        case restorePathVelocity(operator: Int)
+        case addPathVelocity(operator: Int)
     }
 
     var kind: Kind
@@ -328,6 +333,16 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         for entry in JSON.array(json["operator"]) {
             appendOperator(entry, is3D: is3D)
         }
+        if let first = JSON.array(json["operator"]).first(where: { JSON.string($0["name"]) != nil }),
+           JSON.string(first["name"])?.lowercased() == "movementpath",
+           WPEParityParticleEntry(first).integer("mode", 0) >= 1,
+           let target = operators.lastIndex(where: {
+               if case .movementPath = $0.kind { true } else { false }
+           }) {
+            operators.insert(WPEParityParticleOperator(kind: .restorePathVelocity(operator: target + 1), blend: nil),
+                             at: 0)
+            operators.append(WPEParityParticleOperator(kind: .addPathVelocity(operator: target + 1), blend: nil))
+        }
         // 1401c5490.c:791–810 injects sprite only when renderer is not an array; [] stays empty.
         let rendererEntries: [WPESceneJSONValue] = if case let .array(entries)? = json["renderer"] {
             entries
@@ -373,6 +388,10 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             shape = .box
             defaultDirections = is3D ? SIMD3(1, 1, 1) : SIMD3(1, 1, 0)
             defaultDistanceMax = is3D ? SIMD3(1, 1, 1) : SIMD3(256, 256, 0)
+        case "layerpath":
+            shape = .sphere
+            defaultDirections = .zero
+            defaultDistanceMax = .zero
         default:
             diagnostics.append("emitter \(name) skipped")
             return
@@ -382,8 +401,12 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         let maxPerPeriod = max(0, emitterInteger(entry, "maxtoemitperperiod"))
         // 1401c6008 / 1401c6910 use cmovb: negative authored integers become point 7, not point 0.
         // Keep Entry's finite conversion protection; do not change other components' controlPoint parser.
-        let controlPoint = min(UInt32(truncatingIfNeeded: WPEParityParticleEntry(entry).integer("controlpoint", 0)), 7)
-        controlPointCount = max(controlPointCount, Int(controlPoint) + 1)
+        let path = name == "layerpath" ? WPEParityParticleLayerPath(entry) : nil
+        let controlPoint = path != nil ? 0
+            : min(UInt32(truncatingIfNeeded: WPEParityParticleEntry(entry).integer("controlpoint", 0)), 7)
+        if path == nil {
+            controlPointCount = max(controlPointCount, Int(controlPoint) + 1)
+        }
         emitters.append(WPEParityParticleEmitterConfig(
             shape: shape,
             origin: JSON.vector(entry["origin"]) ?? .zero,
@@ -408,7 +431,8 @@ struct WPEParityParticleConfig: Equatable, Sendable {
                                   JSON.number(entry["maxperiodicdelay"]) ?? 2),
             periodicDelayMax: JSON.number(entry["maxperiodicdelay"]) ?? 2,
             maxPerPeriod: maxPerPeriod,
-            audio: WPEParityParticleAudioResponse(WPEParityParticleEntry(entry))
+            audio: WPEParityParticleAudioResponse(WPEParityParticleEntry(entry)),
+            path: path
         ))
     }
 
@@ -591,6 +615,10 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             kind = .remap(WPEParityParticleRemap(fields, defaultInput: .lifetimeFraction))
         case "inheritvaluefromevent":
             kind = .inherit(WPEParityParticleInherit(fields, fallback: .setColorOpacity))
+        case "movementpath":
+            kind = .movementPath(WPEParityParticleMovementPath(fields))
+        case "forcepath":
+            kind = .forcePath(WPEParityParticleForcePath(fields))
         default:
             diagnostics.append("operator \(name) skipped")
             return
@@ -600,7 +628,7 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             outStart: number("blendoutstart", 1), outEnd: number("blendoutend", 1)
         )
         switch kind {
-        case .collisionPlane, .collisionSphere, .collisionBox:
+        case .collisionPlane, .collisionSphere, .collisionBox, .movementPath, .forcePath:
             // 1cf5f7→1cc446 goes directly to iteration/clone; these compiler branches never call 1c2a40.
             blend = nil
         default: break

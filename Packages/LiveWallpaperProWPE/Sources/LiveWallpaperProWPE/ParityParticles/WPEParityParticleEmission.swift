@@ -44,8 +44,20 @@ extension WPEParityParticleSystem {
                     count += rateCount
                 }
             }
-            for _ in 0 ..< min(max(count, 0), capacity - liveCount) {
-                spawn(emitter)
+            let births = min(max(count, 0), capacity - liveCount)
+            if let layer = emitter.path {
+                if births > 0, let space = pathSpace() {
+                    for _ in 0 ..< births {
+                        guard let launch = layerPathLaunch(emitter, layer, space: space,
+                                                           sequence: &state.pathSequence) else { break }
+                        spawn(emitter, launch: (launch.position, launch.velocity), pathT: launch.t)
+                        Self.advanceLayerPath(layer, sequence: &state.pathSequence, step: &state.pathStep)
+                    }
+                }
+            } else {
+                for _ in 0 ..< births {
+                    spawn(emitter)
+                }
             }
         }
         // A full/disabled emitter still handles its delay or duration. Expiry never revives a detached follow.

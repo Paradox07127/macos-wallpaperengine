@@ -11,6 +11,7 @@ public struct WPEParityParticleScene {
 
     private(set) var objects: [Object] = []
     private var indexByID: [String: Int] = [:]
+    private var pathDependencies: [String: String] = [:]
     private var seenScriptFieldsGeneration = 0
 
     /// `engineFlags` supplies the 2D defaults (orthographic projection) and the HDR bit for brightness
@@ -27,10 +28,21 @@ public struct WPEParityParticleScene {
         } else {
             0
         }
+        for object in document.resolvedObjectsJSON {
+            guard let id = WPEParityProgramScene.string(object["id"]) ?? WPEParityProgramScene.numericID(object["id"])
+            else { continue }
+            let dependency = WPEParityProgramScene.array(object["dependencies"]).first {
+                WPEParityProgramScene.string($0["type"]) == "path" && ($0["index"] ?? .number(0)) == .number(0)
+            }
+            pathDependencies[id] = dependency.flatMap {
+                WPEParityProgramScene.string($0["id"]) ?? WPEParityProgramScene.numericID($0["id"])
+            }
+        }
         for particle in document.particleObjects {
             guard let config = WPEParityParticleConfig(path: particle.particleRelativePath, assets: assets,
                                                        is3D: is3D, sceneVersion: sceneVersion) else { continue }
-            let frame = frames[particle.id] ?? WPEParityParticleFrameContext()
+            var frame = frames[particle.id] ?? WPEParityParticleFrameContext()
+            frame.path = pathDependencies[particle.id].flatMap { frame.paths[$0] }
             var instance = WPEParityParticleSystem.Instance(particle.instanceOverride, hdr: engineFlags.hdr)
             // Load copies the CP block before 22bd40 and the root prewarm (14022af30.c:390-417).
             if let override = particle.instanceOverride {
@@ -78,12 +90,13 @@ public struct WPEParityParticleScene {
     }
 
     private mutating func advanceObject(at index: Int, dt: Float, frame: WPEParityParticleFrameContext?) {
-        guard let frame else {
+        guard var frame else {
             if objects[index].system.liveCount > 0 {
                 objects[index].system.reset()
             }
             return
         }
+        frame.path = pathDependencies[objects[index].id].flatMap { frame.paths[$0] }
         objects[index].system.advance(dt: dt, frame: frame)
     }
 

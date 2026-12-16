@@ -717,12 +717,19 @@ extension WPEParityFrameRenderer {
         -> [String: WPEParityParticleFrameContext] {
         let viewProjection = camera.projection * camera.view
         var frames: [String: WPEParityParticleFrameContext] = [:]
+        let paths = particlePaths(layers)
         for (id, index) in objects where index.map(state.isVisible(at:)) ?? true {
             frames[id] = WPEParityParticleFrameContext(time: time, cursor: cursor, viewProjection: viewProjection,
                                                        objectMatrix: layers.world(id), timeOfDay: timeOfDay,
-                                                       cameraEye: camera.eyePosition)
+                                                       cameraEye: camera.eyePosition, paths: paths)
         }
         return frames
+    }
+
+    static func particlePaths(_ layers: WPEParityLayerTransformSet) -> [String: WPEParityParticlePath] {
+        layers.paths.reduce(into: [:]) { paths, entry in
+            paths[entry.key] = WPEParityParticlePath(path: entry.value, world: layers.world(entry.key))
+        }
     }
 
     static func matches(_ texture: MTLTexture, resource: WPELogicalResource) -> Bool {

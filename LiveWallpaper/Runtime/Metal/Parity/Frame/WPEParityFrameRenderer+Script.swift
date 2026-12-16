@@ -310,6 +310,7 @@ extension WPEParityFrameRenderer {
         let viewProjection = camera.projection * camera.view
         // `audio` advances later in the frame, so particles read the previous frame's spectrum.
         let spectrum = instance.audio.bands16
+        let paths = Self.particlePaths(layers)
         for id in instance.state.commonOrder {
             if let queue = instance.cameraQueues[id] {
                 if let output = queue.advance(dt: instance.clock.frametime, daytime: timeOfDay, world: layers.world(id),
@@ -330,7 +331,7 @@ extension WPEParityFrameRenderer {
                                                     timeOfDay: timeOfDay, previousFrametime: instance.clock.previousFrametime,
                                                     frametime: instance.clock.frametime,
                                                     spectrumLeft: spectrum.left, spectrumRight: spectrum.right,
-                                                    cameraEye: camera.eyePosition) : nil
+                                                    cameraEye: camera.eyePosition, paths: paths) : nil
                 instance.particles.scene.advance(objectID: id, dt: instance.clock.frametime, frame: frame)
             }
         }
