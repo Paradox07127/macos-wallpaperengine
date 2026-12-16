@@ -388,12 +388,14 @@ final class WPESoundRuntime: Sendable {
         }
     }
 
+    static let spatialMaximumDistance: Float = 1_000_000
+
     static func applyDistance(to environment: AVAudioEnvironmentNode, attenuation: Float, minDistance: Float) {
         let parameters = environment.distanceAttenuationParameters
         parameters.distanceAttenuationModel = .inverse
         parameters.referenceDistance = minDistance
         parameters.rolloffFactor = attenuation
-        parameters.maximumDistance = .greatestFiniteMagnitude
+        parameters.maximumDistance = spatialMaximumDistance
     }
 
     static func connectSpatial(_ player: AVAudioPlayerNode, through environment: AVAudioEnvironmentNode,
