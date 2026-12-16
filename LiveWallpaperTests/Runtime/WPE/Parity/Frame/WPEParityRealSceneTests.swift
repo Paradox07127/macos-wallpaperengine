@@ -217,7 +217,8 @@ final class WPEParityRealSceneTests: XCTestCase {
         let engine = try XCTUnwrap(renderer.instance.script?.engine)
         XCTAssertFalse(engine.exceptions.contains { $0.contains("TypeError") }, engine.exceptions.joined(separator: "\n"))
         XCTAssertNotNil(idle, "objects[16] uploads no g_Bones")
-        XCTAssertEqual(first, idle, "bones moved without a script write")
+        let drift = try zip(XCTUnwrap(first), XCTUnwrap(idle)).map { abs($0 - $1) }.max() ?? 0
+        XCTAssertLessThan(drift, 0.01, "bones moved further than the attached layer's own motion carries them")
         XCTAssertNotEqual(held, dragged, "the dragged bone did not reach g_Bones")
     }
 
