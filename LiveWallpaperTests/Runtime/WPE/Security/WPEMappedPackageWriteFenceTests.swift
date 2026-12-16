@@ -211,7 +211,7 @@ struct WPEMappedPackageWriteFenceTests {
             ".write(to": 1,
         ],
         // Cache entry files go into a fresh hidden directory under Caches/wpe-parity-shaders, then renamed into place.
-        "LiveWallpaper/Runtime/Metal/Parity/Shaders/WPEParityShaderDiskCache.swift": [".write(to": 2],
+        "LiveWallpaper/Runtime/Metal/Parity/Shaders/WPEParityShaderDiskCache.swift": [".write(to": 3],
         "SteamConnector/SteamCMDDiagnosisPlan.swift": [".write(to": 1],
         // O_WRONLY: probe appmanifest, O_EXCL|O_NOFOLLOW under an O_NOFOLLOW-walked private profile dir.
         "SteamConnector/SteamCMDProfile.swift": ["O_RDWR": 1, "O_WRONLY": 1],

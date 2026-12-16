@@ -379,7 +379,9 @@ struct WPEMdlParserTests {
     @Test("MDLA feature tiers extrapolate past the sampled range instead of dropping the section")
     func mdlaFeatureLadderExtrapolates() {
         #expect(WPEMdlaFeatures(version: 1) == WPEMdlaFeatures(version: 2))
-        #expect(WPEMdlaFeatures(version: 7) == WPEMdlaFeatures(version: 6))
+        #expect(WPEMdlaFeatures(version: 8) == WPEMdlaFeatures(version: 7))
+        #expect(WPEMdlaFeatures(version: 7).stateMachines)
+        #expect(!WPEMdlaFeatures(version: 6).stateMachines)
         #expect(WPEMdlvFeatures(version: 10) == WPEMdlvFeatures(version: 13))
         #expect(WPEMdlvFeatures(version: 99) == WPEMdlvFeatures(version: 23))
         #expect(WPEMdlvFeatures(version: 13).meshBounds == false)

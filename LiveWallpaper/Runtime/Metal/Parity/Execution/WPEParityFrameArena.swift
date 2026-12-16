@@ -51,7 +51,7 @@ final class WPEParityFrameArena {
             let length = clusterData.count * MemoryLayout<UInt32>.size
             guard let allocation = allocate(length: length) else { return nil }
             let words = allocation.contents.bindMemory(to: UInt32.self, capacity: clusterData.count)
-            clusterData.write(to: UnsafeMutableBufferPointer(start: words, count: clusterData.count),
+            clusterData.fill(UnsafeMutableBufferPointer(start: words, count: clusterData.count),
                               cursors: &clusterCursors)
             clusterUpload = (allocation, length)
             return clusterUpload

@@ -71,7 +71,7 @@ public struct WPEParityUniformLights: Sendable, Equatable {
             count = cells.reduce(cells.count) { $0 + Int($1 & 0xFF) + Int($1 >> 8) }
         }
 
-        public func write(to words: UnsafeMutableBufferPointer<UInt32>, cursors: inout [UInt32]) {
+        public func fill(_ words: UnsafeMutableBufferPointer<UInt32>, cursors: inout [UInt32]) {
             cursors.removeAll(keepingCapacity: true)
             var offset = UInt32(cells.count)
             for (cell, packed) in cells.enumerated() {

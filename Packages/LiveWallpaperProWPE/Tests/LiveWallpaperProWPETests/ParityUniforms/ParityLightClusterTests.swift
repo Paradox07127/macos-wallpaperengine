@@ -196,7 +196,7 @@ private extension WPEParityUniformLights.ClusterData {
     var words: [UInt32] {
         var cursors: [UInt32] = []
         return [UInt32](unsafeUninitializedCapacity: count) { buffer, initialized in
-            write(to: buffer, cursors: &cursors)
+            fill(buffer, cursors: &cursors)
             initialized = count
         }
     }
