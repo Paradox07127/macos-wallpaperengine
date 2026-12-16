@@ -184,12 +184,14 @@ public struct WPEParityPuppetAnimator: Sendable {
     /// MDLA +f0 curves, reset to one each update and consumed by the native SKINNING_ALPHA vertex path.
     public private(set) var bonesAlpha: [Float] = []
     public private(set) var endedLayers: [Int] = []
+    public private(set) var stateEvents: [(sceneIndex: Int, name: String)] = []
     public let attachments: [WPEPuppetAttachment]
     private let animations: [WPEPuppetAnimation]
     private let stateMachines: [WPEPuppetStateMachine]
     private let blendAnimations: [WPEPuppetBlendAnimation]
     private let blendParameters: [WPEPuppetBlendParameter]
     public private(set) var rootMotion: SIMD4<Float> = .zero
+    public let appliesRootMotion: Bool
     private let shadowHeightScale: Float
     private let bonesShadowHeight: [Float]
     private var nextSceneIndex: Int
@@ -207,7 +209,8 @@ public struct WPEParityPuppetAnimator: Sendable {
     /// Disabled layers remain addressable; FUN_1401fdf90 skips their update/evaluation, not their identity.
     /// A layer naming an animation absent from the model still has no evaluable animation.
     public init(model: WPEPuppetModel, layers sceneLayers: [WPESceneAnimationLayer], shadowDepth: Float = 0,
-                size: SIMD2<Float> = .zero) {
+                size: SIMD2<Float> = .zero, rootMotion: Bool = false) {
+        appliesRootMotion = rootMotion
         animations = model.animations
         stateMachines = model.stateMachines
         blendAnimations = model.blendAnimations
@@ -284,11 +287,14 @@ public struct WPEParityPuppetAnimator: Sendable {
 
     public mutating func advance(dt: Double) {
         endedLayers.removeAll(keepingCapacity: true)
+        stateEvents.removeAll(keepingCapacity: true)
         rootMotion = .zero
         for index in layers.indices where layers[index].enabled {
             let before = (layers[index].animation, layers[index].time)
             if layers[index].machine != nil {
                 layers[index].advanceMachine(Float(dt) * layers[index].rate)
+                let sceneIndex = layers[index].sceneIndex
+                stateEvents += (layers[index].machine?.takeEvents() ?? []).map { (sceneIndex, $0) }
             } else if layers[index].advance(Float(dt) * layers[index].rate) {
                 endedLayers.append(layers[index].sceneIndex)
             }
@@ -468,6 +474,22 @@ public struct WPEParityPuppetAnimator: Sendable {
         let pitch = atan2(-x.z, (y.z * y.z + z.z * z.z).squareRoot())
         let roll = atan2(sin(yaw) * z.x - cos(yaw) * z.y, cos(yaw) * y.y - sin(yaw) * y.x)
         return SIMD3(roll, pitch, yaw)
+    }
+
+    public static func rootMotionLayers(_ document: WPESceneDocument) -> Set<String> {
+        Set(document.resolvedObjectsJSON.compactMap { object in
+            WPEParityProgramScene.flag(object["rootmotion"]) ? WPEParitySceneAnimations.id(object) : nil
+        })
+    }
+
+    public static func applyRootMotion(_ delta: SIMD4<Float>, origin: SIMD3<Float>, angles: SIMD3<Float>,
+                                       world: simd_float4x4) -> (origin: SIMD3<Float>, angles: SIMD3<Float>) {
+        let moved = world * SIMD4(delta.x, delta.y, delta.z, 0)
+        guard abs(angles.x) + abs(angles.z) >= 1e-4 else {
+            return (origin + SIMD3(moved.x, moved.y, moved.z), SIMD3(angles.x, angles.y + delta.w, angles.z))
+        }
+        let turned = simd_float4x4(rotation(euler: angles) * simd_quatf(angle: delta.w, axis: SIMD3(0, 1, 0)))
+        return (origin + SIMD3(moved.x, moved.y, moved.z), Self.angles(of: turned))
     }
 
     /// 14020fce0.c:42-62: the 3×3 becomes the unscaled Z·Y·X rotation; the translation column stays.

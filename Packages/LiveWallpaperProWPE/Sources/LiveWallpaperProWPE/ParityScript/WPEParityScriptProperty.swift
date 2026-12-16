@@ -232,6 +232,7 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
         WPEParityScriptProperty(name: "size", owner: .image, type: .vec2),
         WPEParityScriptProperty(name: "perspective", owner: .image, type: .flagBool),
         WPEParityScriptProperty(name: "castshadow", owner: .image, type: .flagBool),
+        WPEParityScriptProperty(name: "rootmotion", owner: .image, type: .flagBool),
         WPEParityScriptProperty(name: "copybackground", owner: .image, type: .flagBool),
         WPEParityScriptProperty(name: "nointerpolation", owner: .image, type: .flagBool),
         WPEParityScriptProperty(name: "clampuvs", owner: .image, type: .flagBool),

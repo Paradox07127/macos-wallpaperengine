@@ -72,6 +72,7 @@ public struct WPEParityPuppetStateMachinePlayer: Sendable {
     private var fadeElapsed: Float = 0
     private var fadeDuration: Float = 0
     private var fadeCurve: UInt32 = 0
+    private var events: [String] = []
 
     public init(machine: WPEPuppetStateMachine, clips: [WPEPuppetAnimation], blends: [WPEPuppetBlendAnimation]) {
         self.machine = machine
@@ -113,7 +114,8 @@ public struct WPEParityPuppetStateMachinePlayer: Sendable {
         if force {
             request = nil
             chosen = nil
-            enter(machine.targets[target].state, via: nil, blend: max(blend, 0))
+            let next = machine.targets[target].state
+            enter(next, via: nil, blend: max(blend, 0), emitsEvents: next != state)
             return true
         }
         if request?.target == target {
@@ -264,7 +266,20 @@ public struct WPEParityPuppetStateMachinePlayer: Sendable {
         chosen = nil
     }
 
-    private mutating func enter(_ next: Int, via transition: WPEPuppetStateMachine.Transition?, blend: Float) {
+    mutating func takeEvents() -> [String] {
+        defer { events.removeAll() }
+        return events
+    }
+
+    private mutating func enter(_ next: Int, via transition: WPEPuppetStateMachine.Transition?, blend: Float,
+                                emitsEvents: Bool = true) {
+        if emitsEvents {
+            events += machine.states[state].exitEvents + machine.states[next].enterEvents
+        }
+        let previousLength = length(of: state)
+        let wrapped = time.truncatingRemainder(dividingBy: previousLength)
+        let phase = previousLength > 0 && previousLength.isFinite && time.isFinite
+            ? (wrapped < 0 ? wrapped + previousLength : wrapped) / previousLength : 0
         let length = length(of: next)
         let duration = min(blend, 0.5 * length / machine.states[next].speed)
         if duration > 0 {
@@ -282,6 +297,7 @@ public struct WPEParityPuppetStateMachinePlayer: Sendable {
         time = switch (transition?.flags ?? 0) & 0xF00 {
         case 0x100: min(max(offset, 0), length)
         case 0x200: min(max(offset, 0), 1) * length
+        case 0x400: phase * length
         default: 0
         }
     }

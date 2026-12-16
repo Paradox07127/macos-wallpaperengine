@@ -84,6 +84,56 @@ final class ParityPuppetStateMachineTests: XCTestCase {
         XCTAssertEqual(rootX(animator), 8)
     }
 
+    func testPhaseStartCarriesTheNormalizedTimeOfThePreviousState() {
+        var animator = animator(machine(.init(id: 20, target: 1, destination: 1, blend: 0, flags: 0x400)))
+        animator.advance(dt: 0.5)
+        XCTAssertTrue(animator.requestTarget(at: 0, named: "run", force: false, blend: -1))
+        XCTAssertEqual(animator.stateName(at: 0), "Run")
+        XCTAssertEqual(animator.layers[0].time, 0.25, accuracy: 1e-6)
+    }
+
+    func testEnteringAStateEmitsTheOldExitThenTheNewEnterEventsOnce() {
+        var animator = WPEParityPuppetAnimator(model: model(machine: WPEPuppetStateMachine(
+            id: 5, name: "walk", initialTarget: 0,
+            targets: [.init(id: 1, name: "idle", state: 0), .init(id: 2, name: "run", state: 1)],
+            states: [
+                .init(id: 10, name: "Idle", motion: 0, speed: 1, loops: 0 ... 0, flags: 0, transitions: 0 ..< 1,
+                      enterEvents: ["idleIn"], exitEvents: ["idleOut"]),
+                .init(id: 11, name: "Run", motion: 1, speed: 1, loops: 0 ... 0, flags: 0, transitions: 1 ..< 1,
+                      enterEvents: ["runIn", "runGo"], exitEvents: ["runOut"]),
+            ],
+            transitions: [.init(id: 20, target: 1, destination: 1, blend: 0)]
+        )), layers: [WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: -1, stateMachine: 5)])
+        XCTAssertTrue(animator.requestTarget(at: 0, named: "run", force: false, blend: -1))
+        animator.advance(dt: 0)
+        XCTAssertEqual(animator.stateEvents.map(\.name), ["idleOut", "runIn", "runGo"])
+        XCTAssertEqual(animator.stateEvents.map(\.sceneIndex), [0, 0, 0])
+        animator.advance(dt: 0)
+        XCTAssertTrue(animator.stateEvents.isEmpty)
+        XCTAssertTrue(animator.requestTarget(at: 0, named: "run", force: true, blend: -1))
+        animator.advance(dt: 0)
+        XCTAssertTrue(animator.stateEvents.isEmpty)
+    }
+
+    func testRootMotionMovesTheOriginAlongTheLayerAxesAndTurnsTheYaw() {
+        let world = simd_float4x4(simd_quatf(angle: .pi / 2, axis: SIMD3(0, 0, 1)))
+        let upright = WPEParityPuppetAnimator.applyRootMotion(SIMD4(1, 0, 0, 0.5), origin: SIMD3(10, 0, 0),
+                                                              angles: SIMD3(0, 0.2, 0), world: world)
+        XCTAssertEqual(simd_distance(upright.origin, SIMD3(10, 1, 0)), 0, accuracy: 1e-5)
+        XCTAssertEqual(upright.angles.y, 0.7, accuracy: 1e-6)
+        let tilted = WPEParityPuppetAnimator.applyRootMotion(SIMD4(0, 0, 0, 0.5), origin: .zero,
+                                                             angles: SIMD3(0.3, 0, 0), world: matrix_identity_float4x4)
+        func rotation(_ angles: SIMD3<Float>) -> simd_float3x3 {
+            simd_float3x3(simd_quatf(angle: angles.z, axis: SIMD3(0, 0, 1)) * simd_quatf(angle: angles.y, axis: SIMD3(0, 1, 0))
+                * simd_quatf(angle: angles.x, axis: SIMD3(1, 0, 0)))
+        }
+        let expected = rotation(SIMD3(0.3, 0, 0)) * rotation(SIMD3(0, 0.5, 0))
+        let actual = rotation(tilted.angles)
+        for column in 0 ..< 3 {
+            XCTAssertEqual(simd_distance(actual[column], expected[column]), 0, accuracy: 1e-5)
+        }
+    }
+
     func testOneDimensionalBlendInterpolatesNeighbouringSamples() {
         let blend = WPEPuppetBlendAnimation(id: 4, name: "move", parameterX: 0, parameterY: nil, samples: [
             .init(animation: 0, position: SIMD2(0, 0)), .init(animation: 1, position: SIMD2(0.5, 0)),

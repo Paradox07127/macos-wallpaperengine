@@ -897,12 +897,14 @@ final class WPEParityFrameRenderer {
             && !plan.loadPrograms.contains(where: Self.readsFrameInputs)
             && !WPEParitySceneScript.hasScripts(document)
         var puppets: [String: WPEParityPuppetAnimator] = [:]
+        let rootMotionLayers = WPEParityPuppetAnimator.rootMotionLayers(plan.document)
         for object in skinned {
             guard let model = plan.scene.puppetModels[object.id] else { continue }
             let image = plan.document.imageObjects.first { $0.id == object.id }
             puppets[object.id] = WPEParityPuppetAnimator(
                 model: model, layers: image?.animationLayers ?? [], shadowDepth: Float(image?.puppetShadowDepth ?? 0),
-                size: image?.size.map { SIMD2(Float($0.width), Float($0.height)) } ?? .zero
+                size: image?.size.map { SIMD2(Float($0.width), Float($0.height)) } ?? .zero,
+                rootMotion: rootMotionLayers.contains(object.id)
             )
         }
         instance = WPEParitySceneInstance(
@@ -1001,6 +1003,19 @@ final class WPEParityFrameRenderer {
         // Scene time, so a paused clock holds the pose.
         for id in instance.puppets.keys {
             instance.puppets[id]?.advance(dt: Double(instance.clock.frametime))
+        }
+        for (id, puppet) in instance.puppets where puppet.rootMotion != .zero {
+            let enabled = if case let .vector(value)? = instance.state.scriptField("rootmotion", of: id) {
+                value.x != 0
+            } else {
+                puppet.appliesRootMotion
+            }
+            guard enabled, let origin = instance.state.value(.origin, of: id),
+                  let angles = instance.state.value(.angles, of: id) else { continue }
+            let moved = WPEParityPuppetAnimator.applyRootMotion(puppet.rootMotion, origin: SIMD3(origin.x, origin.y, origin.z),
+                                                                angles: SIMD3(angles.x, angles.y, angles.z), world: layers.world(id))
+            instance.state.set(.origin, of: id, to: SIMD4(moved.origin, 0))
+            instance.state.set(.angles, of: id, to: SIMD4(moved.angles, 0))
         }
         for id in instance.textureAnimations.keys {
             instance.textureAnimations[id]?.step(dt: instance.clock.frametime, durations: planner.layerSprites(id).map { Float($0.duration) })
