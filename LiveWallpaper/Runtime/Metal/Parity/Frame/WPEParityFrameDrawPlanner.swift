@@ -701,7 +701,7 @@ struct WPEParityFrameDrawPlanner {
             return SIMD4((components + [0, 0, 0, 0]).prefix(4))
         }
         var buffers: [String: MTLBuffer] = [:]
-        for resource in reflections.flatMap(\.1.resources) where resource.kind == .buffer {
+        for resource in reflections.flatMap(\.1.resources) where resource.kind == .buffer && resource.name != "g_LClusterData" {
             guard resource.name == "g_MorphBuffer" else { throw .pipeline("\(shader) declares buffer \(resource.name)") }
             buffers[resource.name] = try morphBuffer(puppetID, shader: shader)
         }
