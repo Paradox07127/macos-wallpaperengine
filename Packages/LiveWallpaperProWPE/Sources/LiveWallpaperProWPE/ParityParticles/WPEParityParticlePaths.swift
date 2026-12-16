@@ -280,7 +280,7 @@ extension WPEParityParticleSystem {
     }
 
     mutating func applyMovementPath(_ field: WPEParityParticleMovementPath, index: Int, dt: Float, dragDt: Float) {
-        guard dt > 0, var state = movementPathStates[index] else { return }
+        guard dt > 0, var state = movementPathStates.removeValue(forKey: index) else { return }
         defer { movementPathStates[index] = state }
         let space = pathSpace()
         let gravity = rotatedGravity(field.gravity, flags: field.flags)
@@ -429,7 +429,7 @@ extension WPEParityParticleSystem {
     }
 
     mutating func restorePathVelocity(operator index: Int) {
-        guard var state = movementPathStates[index] else { return }
+        guard var state = movementPathStates.removeValue(forKey: index) else { return }
         for slot in 0 ..< highWater where state.flags[slot] & 4 != 0 {
             if lifetime[slot] > 0, state.flags[slot] & 0x20 == 0 {
                 velocity[slot] = state.saved[slot]
@@ -440,7 +440,7 @@ extension WPEParityParticleSystem {
     }
 
     mutating func addPathVelocity(operator index: Int) {
-        guard var state = movementPathStates[index] else { return }
+        guard var state = movementPathStates.removeValue(forKey: index) else { return }
         for slot in 0 ..< highWater where state.flags[slot] & 0x10 != 0 {
             state.flags[slot] &= ~0x10
             if lifetime[slot] > 0 {

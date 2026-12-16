@@ -1058,6 +1058,14 @@ public struct WPEParityParticleSystem {
             case let .addPathVelocity(target):
                 addPathVelocity(operator: target)
                 continue
+            case let .remap(field):
+                if let blend = entry.blend {
+                    for slot in 0 ..< highWater where lifetime[slot] != 0 {
+                        applyRemap(field, slot: slot, initializer: false,
+                                   weight: blend.weight(t: age[slot] / lifetime[slot]))
+                    }
+                    continue
+                }
             default:
                 break
             }
@@ -1159,7 +1167,6 @@ public struct WPEParityParticleSystem {
         case .collisionBox:
             break
         case let .remap(field):
-            // The blended variant (type 0x29) is not read; the weight is not applied.
             applyRemap(field, slot: slot, initializer: false)
         case let .inherit(field):
             if let parentSample, parentSample.alive {

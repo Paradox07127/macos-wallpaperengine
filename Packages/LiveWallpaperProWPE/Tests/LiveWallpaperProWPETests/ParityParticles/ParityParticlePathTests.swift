@@ -158,6 +158,29 @@ final class ParityParticlePathTests: XCTestCase {
         XCTAssertEqual(modeZero.config.operators.count, 1)
     }
 
+    func testMovementPathUpdatesMutateTheirSlotBuffersInPlace() throws {
+        var particles = Self.system(velocity: "0 5 0", operators: """
+        {"name":"movementpath","speedmin":100,"speedmax":100,"travelmode":1,"mode":1}
+        """)
+        particles.advance(dt: 0.01, frame: Self.frame())
+        func buffers() throws -> [UnsafeRawPointer?] {
+            let state = try XCTUnwrap(particles.movementPathStates[1])
+            return [
+                state.t.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
+                state.speed.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
+                state.lastPath.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
+                state.flags.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
+                state.saved.withUnsafeBufferPointer { UnsafeRawPointer($0.baseAddress) },
+            ]
+        }
+        let before = try buffers()
+        let flagsBefore = try XCTUnwrap(particles.movementPathStates[1]).flags[0]
+        particles.advance(dt: 0.01, frame: Self.frame())
+        XCTAssertEqual(flagsBefore & 5, 5)
+        XCTAssertEqual(try buffers(), before)
+        assertClose(particles.position[0], SIMD3(2, 0.1, 0))
+    }
+
     func testForcePathPullsTowardAndAlongThePath() {
         func velocity(_ keys: String) -> SIMD3<Float> {
             var particles = Self.system(origin: "50 10 0",

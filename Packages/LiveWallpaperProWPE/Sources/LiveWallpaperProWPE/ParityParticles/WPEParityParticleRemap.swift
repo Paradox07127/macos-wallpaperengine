@@ -457,53 +457,59 @@ extension WPEParityParticleSystem {
     }
 
     /// Writes the remapped value with the operation into the output (full.s 601858-603080; 595084-596357).
-    mutating func applyRemap(_ remap: WPEParityParticleRemap, slot: Int, initializer: Bool) {
+    mutating func applyRemap(_ remap: WPEParityParticleRemap, slot: Int, initializer: Bool, weight: Float? = nil) {
         let value = remapValue(remap, slot: slot, initializer: initializer)
         let operation = remap.operation
-        func each(_ target: inout SIMD3<Float>) {
+        func apply(_ current: Float, _ value: Float) -> Float {
+            let candidate = operation.apply(current, value)
+            guard let weight else { return candidate }
+            return (candidate - current) * weight + current
+        }
+        func each(_ target: inout SIMD3<Float>, from source: SIMD3<Float> = value) {
             switch remap.outputComponent {
             case .all:
                 for axis in 0 ..< 3 {
-                    target[axis] = operation.apply(target[axis], value[axis])
+                    target[axis] = apply(target[axis], source[axis])
                 }
-            case .x: target.x = operation.apply(target.x, value.x)
-            case .y: target.y = operation.apply(target.y, value.y)
-            case .z: target.z = operation.apply(target.z, value.z)
+            case .x: target.x = apply(target.x, value.x)
+            case .y: target.y = apply(target.y, value.y)
+            case .z: target.z = apply(target.z, value.z)
             default: break
             }
         }
+        let attributeValue = weight != nil && operation == .remap ? SIMD3(repeating: value.x) : value
         func length(_ v: SIMD3<Float>) -> Float {
             (v.y * v.y + v.x * v.x + v.z * v.z).squareRoot()
         }
         switch remap.output {
         case .maxLifetime:
             // Zero would mark the slot free without `kill`; the next age check kills it instead.
-            let next = operation.apply(lifetime[slot], value.x)
+            let next = apply(lifetime[slot], value.x)
             lifetime[slot] = next == 0 ? .leastNonzeroMagnitude : next
         case .size:
             if initializer {
-                initialSize[slot] = operation.apply(initialSize[slot], value.x)
+                initialSize[slot] = apply(initialSize[slot], value.x)
             } else {
-                size[slot] = operation.apply(size[slot], value.x)
+                size[slot] = apply(size[slot], value.x)
             }
         case .opacity:
             if initializer {
-                initialAlpha[slot] = operation.apply(initialAlpha[slot], value.x)
+                initialAlpha[slot] = apply(initialAlpha[slot], value.x)
             } else {
-                alpha[slot] = operation.apply(alpha[slot], value.x)
+                alpha[slot] = apply(alpha[slot], value.x)
             }
         case .speed:
             let speed = length(velocity[slot])
-            let next = operation.apply(speed, value.x)
+            let next = apply(speed, value.x)
             velocity[slot] *= speed > 0 ? next / speed : next
-        case .rotation: rotation[slot].z = operation.apply(rotation[slot].z, value.x)
-        case .angularSpeed: angularVelocity[slot].z = operation.apply(angularVelocity[slot].z, value.x)
+        case .rotation: rotation[slot].z = apply(rotation[slot].z, value.x)
+        case .angularSpeed: angularVelocity[slot].z = apply(angularVelocity[slot].z, value.x)
         case .distanceToControlPoint:
             let center = controlPointTranslation(remap.outputControlPoint0)
             let offset = position[slot] - center
             let distance = length(offset)
             let direction = distance != 0 ? offset / distance : .zero
-            position[slot] = direction * operation.apply(distance, value.x) + center
+            position[slot] = direction * apply(distance, value.x) + center
         case .positionBetweenControlPoints:
             let a = controlPointTranslation(remap.outputControlPoint0)
             let line = controlPointTranslation(remap.outputControlPoint1) - a
@@ -513,15 +519,15 @@ extension WPEParityParticleSystem {
             let projected = along.y * direction.y + along.x * direction.x + along.z * direction.z
             let perpendicular = along - projected * direction
             let fraction = lineLength != 0 ? projected / lineLength : 0
-            position[slot] = operation.apply(fraction, value.x) * lineLength * direction + perpendicular + a
+            position[slot] = apply(fraction, value.x) * lineLength * direction + perpendicular + a
         case .color:
             if initializer {
                 each(&initialColor[slot])
             } else {
-                each(&color[slot])
+                each(&color[slot], from: attributeValue)
             }
-        case .position: each(&position[slot])
-        case .velocity: each(&velocity[slot])
+        case .position: each(&position[slot], from: attributeValue)
+        case .velocity: each(&velocity[slot], from: attributeValue)
         case .controlPoint:
             // Every 4-slot group writes its first lane; one write per live particle here.
             var center = controlPointTranslation(remap.outputControlPoint0)

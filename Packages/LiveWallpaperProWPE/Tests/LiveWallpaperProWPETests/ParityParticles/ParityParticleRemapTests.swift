@@ -67,6 +67,35 @@ final class ParityParticleRemapTests: XCTestCase {
         XCTAssertEqual(clamped.alpha[0], 1)
     }
 
+    func testBlendedRemapMovesTheOldValueTowardTheResultByTheEnvelopeWeight() {
+        let particles = system(initializers: #", {"name": "alpharandom", "min": 0.2, "max": 0.2}"#, operators: """
+        {"name": "remapvalue", "operation": "remap", "output": "opacity", "outputrangemin": 1, "outputrangemax": 1,
+         "blendinstart": 0, "blendinend": 0.5}
+        """)
+        XCTAssertEqual(particles.alpha[0], 0.6, accuracy: 1e-6)
+    }
+
+    func testBlendedColorSetTakesTheFirstComponentForEveryAxisWhileOtherOperationsStayPerAxis() {
+        func color(_ operation: String) -> SIMD3<Float> {
+            system(initializers: #", {"name": "colorrandom", "min": "255 255 255", "max": "255 255 255"}"#,
+                   operators: """
+                   {"name": "remapvalue", "operation": "\(operation)", "output": "color",
+                    "outputrangemin": "0.2 0.4 0.6", "outputrangemax": "0.2 0.4 0.6",
+                    "blendinstart": 0, "blendinend": 0.5}
+                   """).color[0]
+        }
+        XCTAssertLessThan(simd_distance(color("remap"), SIMD3(0.6, 0.6, 0.6)), 1e-6)
+        XCTAssertLessThan(simd_distance(color("multiply"), SIMD3(0.6, 0.7, 0.8)), 1e-6)
+    }
+
+    func testBlendedControlPointSetStaysPerAxis() {
+        let particles = system(operators: """
+        {"name": "remapvalue", "operation": "remap", "output": "controlpoint",
+         "outputrangemin": "2 4 6", "outputrangemax": "2 4 6", "blendinstart": 0, "blendinend": 0.5}
+        """)
+        XCTAssertLessThan(simd_distance(particles.controlPointTranslation(0), SIMD3(1, 2, 3)), 1e-6)
+    }
+
     /// FastNoise 2D simplex, seed = bits of the birth u; goldens re-evaluated in float32 (w48-dec/noise_golden.py).
     func testSimplex2Goldens() {
         let seed = Int32(bitPattern: Float(0.5).bitPattern)
