@@ -1001,6 +1001,117 @@ final class WPEParityParticleSceneTests: XCTestCase {
         XCTAssertEqual(particles.images(of: "1", layers: layers, puppets: [:])[0]?.points.count, 16)
     }
 
+    func testAnimatedDirectModelMovesTheCollisionBonesOfItsParticleSystem() async throws {
+        let material: [String: Any] = ["passes": [[
+            "shader": "generic4", "blending": "normal", "textures": ["util/white"],
+            "combos": ["LIGHTING": 0, "FOG": 0, "REFLECTION": 0],
+        ]]]
+        let particle: [String: Any] = [
+            "maxcount": 4, "material": "materials/plain.json",
+            "emitter": [["name": "sphererandom", "rate": 0, "distancemax": 0]],
+            "operator": [["name": "collisionmodel", "collisionbehavior": "delete"]],
+            "renderer": [["name": "sprite"]],
+        ]
+        for (path, json) in [
+            "materials/rig.json": material,
+            "materials/plain.json": ["passes": [["shader": "genericparticle", "textures": ["util/white"], "blending": "translucent"]]],
+            "particles/collide.json": particle,
+        ] as [String: [String: Any]] {
+            let url = scratch.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: json).write(to: url)
+        }
+        var mdl = Data("MDLV0016".utf8)
+        func words(_ values: [UInt32]) {
+            for value in values {
+                withUnsafeBytes(of: value.littleEndian) { mdl.append(contentsOf: $0) }
+            }
+        }
+        func floats(_ values: [Float]) {
+            words(values.map(\.bitPattern))
+        }
+        func string(_ value: String) {
+            mdl.append(contentsOf: value.utf8)
+            mdl.append(0)
+        }
+        func end(at offset: Int) {
+            withUnsafeBytes(of: UInt32(mdl.count).littleEndian) { mdl.replaceSubrange(offset ..< offset + 4, with: $0) }
+        }
+        words([0x0F00])
+        mdl.append(0)
+        words([1, 1])
+        string("materials/rig.json")
+        words([0, 0x0F])
+        let corners: [(Float, Float, Float, Float)] = [(-4, -4, 0, 1), (4, -4, 1, 1), (-4, 4, 0, 0), (4, 4, 1, 0)]
+        words([UInt32(corners.count * 12 * 4)])
+        for (x, y, u, v) in corners {
+            floats([x, y, 0, 0, 0, 1, 1, 0, 0, 1, u, v])
+        }
+        words([12])
+        for index: UInt16 in [0, 1, 2, 2, 1, 3] {
+            withUnsafeBytes(of: index.littleEndian) { mdl.append(contentsOf: $0) }
+        }
+        string("MDLS0002")
+        let skeletonEnd = mdl.count
+        words([0, 1])
+        string("root")
+        words([0, .max, 64])
+        floats([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+        string("")
+        mdl.append(contentsOf: [0, 0, 0])
+        words([0])
+        mdl.append(contentsOf: [0, 0, 0, 0, 1])
+        floats([1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+        end(at: skeletonEnd)
+        string("MDLA0003")
+        let animationEnd = mdl.count
+        words([0, 2])
+        for id: UInt32 in [7, 8] {
+            words([id, 0])
+            string("a\(id)")
+            string("loop")
+            floats([2])
+            words([1, 0, 1])
+            words([0, 72])
+            for x: Float in [0, id == 7 ? 8 : 0] {
+                floats([x, 0, 0, 0, 0, 0, 1, 1, 1])
+            }
+            words([0])
+            mdl.append(1)
+            words([0, 8])
+            floats([1, 1])
+            words([0])
+        }
+        end(at: animationEnd)
+        try FileManager.default.createDirectory(at: scratch.appending(path: "models"), withIntermediateDirectories: true)
+        try mdl.write(to: scratch.appending(path: "models/rig.mdl"))
+        let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: [
+            "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
+            "general": ["orthogonalprojection": ["width": 64, "height": 64], "bloom": false],
+            "objects": [
+                ["id": 2, "image": "models/rig.mdl", "origin": "32 32 0",
+                 "animationlayers": [["id": 10, "animation": 7, "rate": 1, "blend": 1]]],
+                ["id": 1, "particle": "particles/collide.json", "dependencies": [["id": 2, "index": 0, "type": "collisionmodel"]]],
+            ],
+        ]), userValues: [:])
+        let assets = try WPEParityProgramAssets(sources: [.directory(scratch),
+                                                          .engine(.directory(WPEParityExternalFixtures.engineAssets()))])
+        let plan = try WPEParityFramePlan(document: document, assets: assets, settings: .init(bloom: false), width: 64, height: 64)
+        XCTAssertEqual(plan.scene.models["2"]?.boneShapes.count, 1)
+        let (_, renderer, _) = try await makeRenderer(plan: plan)
+        for frame in 1 ... 5 {
+            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
+                return XCTFail("frame \(frame) was skipped")
+            }
+            await buffer.completed()
+            XCTAssertNil(buffer.error, "frame \(frame)")
+        }
+        let model = try XCTUnwrap(renderer.instance.particles.collisionModels(of: "1", layers: renderer.layers,
+                                                                              puppets: renderer.instance.puppets)[0])
+        XCTAssertGreaterThan(model.bones.first?.columns.3.x ?? 0, 1,
+                             "the particle system collided with the direct model's bind pose while its skeleton played")
+    }
+
     private func puppetSourcePlan() throws -> (WPEParityFramePlan, WPEParityLayerTransformSet) {
         func write(_ data: Data, _ path: String) throws {
             let url = scratch.appending(path: path)

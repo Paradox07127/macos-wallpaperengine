@@ -243,7 +243,7 @@ extension WPEParityParticleSystem {
             .filter { !sized || $0.length != 0 || $0.radius != 0 }
         guard !capsules.isEmpty else { return }
         let groups = highWater / 10000 + 1
-        let slots = stride(from: boidsFrame % groups * 4, to: highWater, by: groups * 4).lazy.flatMap { $0 ..< $0 + 4 }
+        let slots = stride(from: Int(frameContext.sceneFrame) % groups * 4, to: highWater, by: groups * 4).lazy.flatMap { $0 ..< $0 + 4 }
         for slot in slots where slot < highWater && lifetime[slot] != 0 {
             var contact: (normal: SIMD3<Float>, depth: Float, approach: Float)?
             for capsule in capsules {

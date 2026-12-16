@@ -32,8 +32,9 @@ final class ParityParticleModelCollisionTests: XCTestCase {
     }
 
     private static func frame(_ model: WPEParityParticleCollisionModel = pillar, index: Int = 0,
-                              objectMatrix: simd_float4x4 = matrix_identity_float4x4) -> WPEParityParticleFrameContext {
-        WPEParityParticleFrameContext(objectMatrix: objectMatrix, collisionModels: [index: model])
+                              objectMatrix: simd_float4x4 = matrix_identity_float4x4,
+                              sceneFrame: UInt32 = 0) -> WPEParityParticleFrameContext {
+        WPEParityParticleFrameContext(objectMatrix: objectMatrix, collisionModels: [index: model], sceneFrame: sceneFrame)
     }
 
     private static func moved(_ x: Float) -> WPEParityParticleCollisionModel {
@@ -126,23 +127,39 @@ final class ParityParticleModelCollisionTests: XCTestCase {
         assertState(onAxis, position: SIMD3(0, 1, 2), velocity: .zero, "on the axis")
     }
 
-    func testModelTestsOneBlockOfFourInEveryGroupPastTenThousandSlots() {
-        var particles = System(json: ParityParticleTestSupport.json("""
+    private static func crowdedSystem() -> System {
+        System(json: ParityParticleTestSupport.json("""
         {"maxcount":20004,"emitter":[{"name":"sphererandom","rate":0,"instantaneous":20004,"distancemax":0,
           "origin":"0.5 1 0"}],
          "initializer":[{"name":"lifetimerandom","min":100,"max":100}],
          "operator":[\(Self.model("delete"))]}
         """), rng: WPEParityMT19937(seed: 7), is3D: true)
-        particles.advance(dt: 0.25, frame: Self.frame())
+    }
+
+    func testModelTestsOneBlockOfFourInEveryGroupPastTenThousandSlots() {
+        var particles = Self.crowdedSystem()
+        particles.advance(dt: 0.25, frame: Self.frame(sceneFrame: 0))
         XCTAssertEqual(particles.highWater, 20004)
         let deleted = (0 ..< 20004).filter { particles.age[$0] == particles.lifetime[$0] }
         XCTAssertEqual(deleted.count, 6668)
         XCTAssertTrue(deleted.allSatisfy { $0 / 4 % 3 == 0 })
-        particles.advance(dt: 0.25, frame: Self.frame())
+        particles.advance(dt: 0.25, frame: Self.frame(sceneFrame: 1))
         XCTAssertEqual(particles.liveCount, 20004 - 6668)
         XCTAssertTrue((0 ..< 20004).allSatisfy {
             (particles.lifetime[$0] != 0 && particles.age[$0] == particles.lifetime[$0]) == ($0 / 4 % 3 == 1)
         })
+    }
+
+    func testModelShardFollowsTheSceneFrameRatherThanTheSystemsOwnSteps() {
+        var particles = Self.crowdedSystem()
+        particles.advance(dt: 0.25, frame: Self.frame(sceneFrame: 4))
+        let deleted = (0 ..< 20004).filter { particles.age[$0] == particles.lifetime[$0] }
+        XCTAssertEqual(deleted.count, 6668)
+        XCTAssertTrue(deleted.allSatisfy { $0 / 4 % 3 == 1 }, "a fresh system tested its own first group, not the scene's")
+        particles.advance(dt: 0.25, frame: Self.frame(sceneFrame: 4))
+        XCTAssertEqual(particles.liveCount, 20004 - 6668)
+        XCTAssertFalse((0 ..< 20004).contains { particles.lifetime[$0] != 0 && particles.age[$0] == particles.lifetime[$0] },
+                       "a second step within one scene frame moved on to another group")
     }
 
     func testModelCapsuleMovesIntoTheParticleObjectSpace() {

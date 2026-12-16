@@ -346,7 +346,8 @@ extension WPEParityFrameRenderer {
                                                     images: instance.particles.images(of: id, layers: layers, puppets: instance.puppets),
                                                     collisionModels: instance.particles.collisionModels(of: id, layers: layers,
                                                                                                         puppets: instance.puppets),
-                                                    staticCollisionModels: instance.particles.staticCollisionModels(of: id, layers: layers))
+                                                    staticCollisionModels: instance.particles.staticCollisionModels(of: id, layers: layers),
+                                                    sceneFrame: UInt32(truncatingIfNeeded: instance.frameIndex))
                     : nil
                 instance.particles.scene.advance(objectID: id, dt: instance.clock.frametime, frame: frame)
                 instance.particles.markStaleImages(of: id)

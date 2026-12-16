@@ -29,6 +29,7 @@ public struct WPEParityParticleFrameContext: Sendable {
     public var images: [Int: WPEParityParticleImage]
     public var collisionModels: [Int: WPEParityParticleCollisionModel]
     public var staticCollisionModels: [Int: WPEParityParticleStaticCollisionModel]
+    public var sceneFrame: UInt32
     var path: WPEParityParticlePath?
     var sceneSize: SIMD2<Float> = .zero
 
@@ -46,8 +47,10 @@ public struct WPEParityParticleFrameContext: Sendable {
         paths: [String: WPEParityParticlePath] = [:],
         images: [Int: WPEParityParticleImage] = [:],
         collisionModels: [Int: WPEParityParticleCollisionModel] = [:],
-        staticCollisionModels: [Int: WPEParityParticleStaticCollisionModel] = [:]
+        staticCollisionModels: [Int: WPEParityParticleStaticCollisionModel] = [:],
+        sceneFrame: UInt32 = 0
     ) {
+        self.sceneFrame = sceneFrame
         self.cameraEye = cameraEye
         self.paths = paths
         self.images = images
