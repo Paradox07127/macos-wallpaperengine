@@ -53,20 +53,96 @@ public struct WPEParityParticleImageBinding: Hashable, Sendable {
 public struct WPEParityParticleImagePoint: Equatable, Sendable {
     public var color: SIMD3<UInt8>
     public var position: SIMD2<Int16>
+    public var bone: UInt8
 
-    public init(color: SIMD3<UInt8>, position: SIMD2<Int16>) {
+    public init(color: SIMD3<UInt8>, position: SIMD2<Int16>, bone: UInt8 = 0xFF) {
         self.color = color
         self.position = position
+        self.bone = bone
     }
 }
 
 public struct WPEParityParticleImage: Sendable {
     public var points: [WPEParityParticleImagePoint]
     public var world: simd_float4x4
+    public var bones: [simd_float4x4]
 
-    public init(points: [WPEParityParticleImagePoint], world: simd_float4x4) {
+    public init(points: [WPEParityParticleImagePoint], world: simd_float4x4, bones: [simd_float4x4] = []) {
         self.points = points
         self.world = world
+        self.bones = bones
+    }
+
+    public static func assigningBones(to points: [WPEParityParticleImagePoint],
+                                      model: WPEPuppetModel) -> [WPEParityParticleImagePoint] {
+        var points = points
+        let binds = bindWorld(of: model)
+        var nearest = [Float](repeating: 0, count: points.count)
+        var inside = [Bool](repeating: false, count: points.count)
+        var contested = [Bool](repeating: false, count: points.count)
+        for (bone, shape) in zip(binds.indices, model.boneShapes) {
+            let frame = binds[bone] * shape.matrix
+            let across = SIMD2(frame.columns.0.x, frame.columns.0.y), up = SIMD2(frame.columns.1.x, frame.columns.1.y)
+            let center = SIMD2(frame.columns.3.x, frame.columns.3.y)
+            let first = center + across * shape.size.x + up * shape.size.y
+            let second = center - across * shape.size.x + up * shape.size.y
+            let edge = second - first, side = center - across * shape.size.x - up * shape.size.y - second
+            let edgeLength = simd_length_squared(edge), sideLength = simd_length_squared(side)
+            for index in points.indices {
+                let point = SIMD2(Float(points[index].position.x), Float(-Int32(points[index].position.y)))
+                let along = simd_dot(point - first, edge), height = simd_dot(point - second, side)
+                guard along < 0 || edgeLength < along || height < 0 || sideLength < height else {
+                    if points[index].bone != 0xFF, inside[index] {
+                        contested[index] = true
+                    }
+                    points[index].bone = UInt8(truncatingIfNeeded: bone)
+                    inside[index] = true
+                    continue
+                }
+                guard !inside[index] else { continue }
+                var distance = along >= 0 ? 0 : -along
+                if edgeLength < along, distance < along - edgeLength {
+                    distance = along - edgeLength
+                }
+                if height < 0, distance < -height {
+                    distance = -height
+                }
+                if sideLength < height, distance < height - sideLength {
+                    distance = height - sideLength
+                }
+                if nearest[index] == 0 || distance < nearest[index] {
+                    nearest[index] = distance
+                    points[index].bone = UInt8(truncatingIfNeeded: bone)
+                }
+            }
+        }
+        for index in points.indices where contested[index] {
+            var best = Float.greatestFiniteMagnitude, bone: UInt8 = 0xFF
+            for other in points.indices where !contested[other] {
+                let delta = SIMD2(Float(points[other].position.x) - Float(points[index].position.x),
+                                  Float(points[other].position.y) - Float(points[index].position.y))
+                if simd_length_squared(delta) < best {
+                    best = simd_length_squared(delta)
+                    bone = points[other].bone
+                }
+            }
+            points[index].bone = bone
+        }
+        return points
+    }
+
+    public static func skinning(of model: WPEPuppetModel, boneWorld: [simd_float4x4]) -> [simd_float4x4] {
+        zip(boneWorld, bindWorld(of: model)).map { $0 * $1.inverse }
+    }
+
+    private static func bindWorld(of model: WPEPuppetModel) -> [simd_float4x4] {
+        var world: [simd_float4x4] = []
+        for bone in model.bones {
+            let floats = bone.worldBindMatrix != bone.restMatrix ? bone.worldBindMatrix ?? bone.rawMatrix : bone.rawMatrix
+            let local = WPEMdlParser.matrix(fromColumnMajorFloats: floats) ?? matrix_identity_float4x4
+            world.append(bone.parentIndex.map { world[$0] * local } ?? local)
+        }
+        return world
     }
 
     public static func sampleSize(layer: SIMD2<Int>) -> (size: SIMD2<Int>, scale: Float) {
@@ -116,8 +192,11 @@ extension WPEParityParticleSystem {
                 offset.y = rng.unit() * range.y + layer.offsetMin.y
                 offset.z = rng.unit() * range.z + layer.offsetMin.z
             }
-            let local = SIMD4(Float(point.position.x) + offset.x, Float(-Int32(point.position.y)) + offset.y,
+            var local = SIMD4(Float(point.position.x) + offset.x, Float(-Int32(point.position.y)) + offset.y,
                               offset.z + 0, 1)
+            if Int(point.bone) < source.bones.count {
+                local = source.bones[Int(point.bone)] * local
+            }
             let moved = current * local
             let position = SIMD3(moved.x, moved.y, moved.z)
             let color = layer.flags & WPEParityParticleLayerImage.multipliesColor != 0

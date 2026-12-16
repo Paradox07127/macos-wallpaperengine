@@ -38,34 +38,14 @@ public struct WPEMdlvFeatures: Equatable, Sendable {
 }
 
 public struct WPEMdlsFeatures: Equatable, Sendable {
-    /// Trailing block after the bone list. Nothing downstream reads it yet, so the parser consumes
-    /// it by size; `nil` means the version has no such block.
-    public let boneTable: WPEMdlsBoneTableLayout?
+    public let boneShapes: Bool
+    public let boneIndexArrays: Int
 
     public static let sampled: ClosedRange<Int> = 1 ... 4
 
     public init(version: Int) {
-        switch version {
-        case ..<2: boneTable = nil
-        case 2: boneTable = WPEMdlsBoneTableLayout(headerBytes: 1, indexArrayCount: 1)
-        default: boneTable = WPEMdlsBoneTableLayout(headerBytes: 1, indexArrayCount: 2)
-        }
-    }
-}
-
-/// MDLS trailing block: a per-bone transform array, then `indexArrayCount` bone-index arrays that
-/// each carry their own one-byte present flag. Array 0 is a permutation of the bone indices.
-public struct WPEMdlsBoneTableLayout: Equatable, Sendable {
-    /// `float3` followed by a row-major affine 4x4.
-    public static let transformBytes = 3 * MemoryLayout<Float>.size + 16 * MemoryLayout<Float>.size
-
-    public let headerBytes: Int
-    public let indexArrayCount: Int
-
-    public func byteCount(boneCount: Int) -> Int {
-        headerBytes
-            + boneCount * Self.transformBytes
-            + indexArrayCount * (1 + boneCount * MemoryLayout<UInt32>.size)
+        boneShapes = version >= 2
+        boneIndexArrays = version >= 3 ? 2 : version >= 2 ? 1 : 0
     }
 }
 

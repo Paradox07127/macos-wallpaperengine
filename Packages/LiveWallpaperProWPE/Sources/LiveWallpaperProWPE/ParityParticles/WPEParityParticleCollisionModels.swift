@@ -47,6 +47,10 @@ public struct WPEParityParticleCollisionModel: Sendable {
     public var minimum: SIMD3<Float>
     public var maximum: SIMD3<Float>
     public var world: simd_float4x4
+    public var bones: [simd_float4x4] = []
+    let shapes: [WPEPuppetBoneShape]
+
+    typealias Capsule = (start: SIMD3<Float>, direction: SIMD3<Float>, length: Float, radius: Float)
 
     static func includedMeshes(of model: WPEPuppetModel) -> [Bool] {
         var included = [Bool](repeating: true, count: model.meshes.count)
@@ -78,11 +82,33 @@ public struct WPEParityParticleCollisionModel: Sendable {
         self.minimum = minimum
         self.maximum = maximum
         self.world = world
+        shapes = Array(model.boneShapes.prefix(model.bones.count))
+        if !shapes.isEmpty {
+            bones = WPEParityPuppetAnimator(model: model, layers: []).boneWorld
+        }
     }
 
-    func capsule(in space: simd_float4x4) -> (start: SIMD3<Float>, direction: SIMD3<Float>, length: Float, radius: Float) {
+    func capsules(in space: simd_float4x4) -> [Capsule] {
+        guard !shapes.isEmpty else { return [capsule(in: space)] }
+        return shapes.enumerated().map { index, shape in
+            let transform = space * world * (index < bones.count ? bones[index] : matrix_identity_float4x4) * shape.matrix
+            guard simd_length_squared(shape.size) >= 0.01 else {
+                return Self.capsule(axis: SIMD3(0, 1, 0), halfLength: 0, radial: .zero, center: .zero, transform: transform)
+            }
+            let segment = Self.segment(half: shape.size)
+            return Self.capsule(axis: segment.axis, halfLength: segment.halfLength, radial: segment.radial, center: .zero,
+                                transform: transform)
+        }
+    }
+
+    func capsule(in space: simd_float4x4) -> Capsule {
         let half = (maximum - minimum) * 0.5
-        let center = minimum + half
+        let segment = Self.segment(half: half)
+        return Self.capsule(axis: segment.axis, halfLength: segment.halfLength, radial: segment.radial,
+                            center: minimum + half, transform: space * world)
+    }
+
+    private static func segment(half: SIMD3<Float>) -> (axis: SIMD3<Float>, halfLength: Float, radial: SIMD3<Float>) {
         var major: SIMD3<Float>, minor: SIMD3<Float>
         if half.y * half.y <= half.x * half.x {
             major = SIMD3(half.x, 0, 0)
@@ -97,9 +123,11 @@ public struct WPEParityParticleCollisionModel: Sendable {
         }
         let radial = simd_length_squared(other) <= simd_length_squared(minor) ? minor : other
         let span = simd_reduce_add(major)
-        let axis = major / span
-        let halfLength = span - simd_reduce_add(radial)
-        let transform = space * world
+        return (major / span, span - simd_reduce_add(radial), radial)
+    }
+
+    private static func capsule(axis: SIMD3<Float>, halfLength: Float, radial: SIMD3<Float>, center: SIMD3<Float>,
+                                transform: simd_float4x4) -> Capsule {
         func point(_ local: SIMD3<Float>) -> SIMD3<Float> {
             let moved = transform * SIMD4(local, 1)
             return SIMD3(moved.x, moved.y, moved.z)
@@ -208,34 +236,41 @@ public struct WPEParityParticleStaticCollisionModel: Sendable {
 extension WPEParityParticleSystem {
     mutating func applyCollisionModel(_ field: WPEParityParticleCollisionModelOperator) {
         guard let model = frameContext.collisionModels[field.index] else { return }
-        let capsule = model.capsule(in: frameContext.worldSpace ? matrix_identity_float4x4 : frameContext.objectMatrix.inverse)
         let sized = field.response.flags & 4 != 0
-        guard !sized || capsule.length != 0 || capsule.radius != 0 else { return }
-        let direction = sized && capsule.length == 0 ? SIMD3<Float>(1, 0, 0) : capsule.direction
+        let capsules = model.capsules(in: frameContext.worldSpace ? matrix_identity_float4x4 : frameContext.objectMatrix.inverse)
+            .filter { !sized || $0.length != 0 || $0.radius != 0 }
+        guard !capsules.isEmpty else { return }
         let groups = highWater / 10000 + 1
         let slots = stride(from: boidsFrame % groups * 4, to: highWater, by: groups * 4).lazy.flatMap { $0 ..< $0 + 4 }
         for slot in slots where slot < highWater && lifetime[slot] != 0 {
-            let along = min(max(simd_dot(position[slot] - capsule.start, direction), 0), capsule.length)
-            let offset = position[slot] - (capsule.start + along * direction)
-            let distanceSquared = simd_length_squared(offset)
-            let distance = distanceSquared.squareRoot()
-            guard sized else {
-                guard distanceSquared < capsule.radius * capsule.radius else { continue }
-                let normal = offset * (1 / distance)
-                respond(to: field.response, slot: slot, normal: normal, depth: distance - capsule.radius,
-                        approach: simd_dot(velocity[slot], normal))
-                continue
+            var contact: (normal: SIMD3<Float>, depth: Float, approach: Float)?
+            for capsule in capsules {
+                let direction = sized && capsule.length == 0 ? SIMD3<Float>(1, 0, 0) : capsule.direction
+                let along = min(max(simd_dot(position[slot] - capsule.start, direction), 0), capsule.length)
+                let offset = position[slot] - (capsule.start + along * direction)
+                let distanceSquared = simd_length_squared(offset)
+                let distance = distanceSquared.squareRoot()
+                guard sized else {
+                    guard distanceSquared < capsule.radius * capsule.radius else { continue }
+                    let normal = offset * (1 / distance)
+                    contact = (normal, distance - capsule.radius, simd_dot(velocity[slot], normal))
+                    continue
+                }
+                let reach = capsule.radius + abs(size[slot]) * 0.5
+                var normal = offset * (1 / (distance == 0 ? 1 : distance))
+                if distanceSquared == 0 {
+                    let side = abs(direction.x) <= abs(direction.z)
+                        ? SIMD3(0, -direction.z, direction.y) : SIMD3(-direction.y, direction.x, 0)
+                    normal = side * (1 / simd_length(side))
+                }
+                let approach = simd_dot(normal, velocity[slot])
+                guard distanceSquared < reach * reach || distanceSquared == reach * reach && approach < 0 else { continue }
+                contact = (normal, distance - reach, min(approach, 0))
             }
-            let reach = capsule.radius + abs(size[slot]) * 0.5
-            var normal = offset * (1 / (distance == 0 ? 1 : distance))
-            if distanceSquared == 0 {
-                let side = abs(direction.x) <= abs(direction.z)
-                    ? SIMD3(0, -direction.z, direction.y) : SIMD3(-direction.y, direction.x, 0)
-                normal = side * (1 / simd_length(side))
+            if let contact {
+                respond(to: field.response, slot: slot, normal: contact.normal, depth: contact.depth,
+                        approach: contact.approach)
             }
-            let approach = simd_dot(normal, velocity[slot])
-            guard distanceSquared < reach * reach || distanceSquared == reach * reach && approach < 0 else { continue }
-            respond(to: field.response, slot: slot, normal: normal, depth: distance - reach, approach: min(approach, 0))
         }
     }
 

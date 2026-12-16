@@ -15,6 +15,7 @@ public struct WPEPuppetModel: Equatable, Sendable {
     public let blendParameters: [WPEPuppetBlendParameter]
     public let blendAnimations: [WPEPuppetBlendAnimation]
     public let ik: WPEPuppetIK
+    public let boneShapes: [WPEPuppetBoneShape]
 
     public init(
         version: Int,
@@ -27,7 +28,8 @@ public struct WPEPuppetModel: Equatable, Sendable {
         stateMachines: [WPEPuppetStateMachine] = [],
         blendParameters: [WPEPuppetBlendParameter] = [],
         blendAnimations: [WPEPuppetBlendAnimation] = [],
-        ik: WPEPuppetIK = WPEPuppetIK()
+        ik: WPEPuppetIK = WPEPuppetIK(),
+        boneShapes: [WPEPuppetBoneShape] = []
     ) {
         self.version = version
         self.meshes = meshes
@@ -40,6 +42,17 @@ public struct WPEPuppetModel: Equatable, Sendable {
         self.blendParameters = blendParameters
         self.blendAnimations = blendAnimations
         self.ik = ik
+        self.boneShapes = boneShapes
+    }
+}
+
+public struct WPEPuppetBoneShape: Equatable, Sendable {
+    public let size: SIMD3<Float>
+    public let matrix: simd_float4x4
+
+    public init(size: SIMD3<Float>, matrix: simd_float4x4) {
+        self.size = size
+        self.matrix = matrix
     }
 }
 
@@ -764,9 +777,10 @@ public enum WPEMdlParser {
         var metadataReader = reader
         let bones: [WPEPuppetBone]
         let ik: WPEPuppetIK
+        let boneShapes: [WPEPuppetBoneShape]
         let skeletonAuditCheckpoint = auditRecorder?.checkpoint()
         do {
-            (bones, ik) = try parseSkeletonIfPresent(reader: &metadataReader, mdlvVersion: version,
+            (bones, ik, boneShapes) = try parseSkeletonIfPresent(reader: &metadataReader, mdlvVersion: version,
                                                      auditRecorder: auditRecorder)
         } catch {
             if let skeletonAuditCheckpoint {
@@ -778,6 +792,7 @@ public enum WPEMdlParser {
             )
             bones = []
             ik = WPEPuppetIK()
+            boneShapes = []
             metadataReader = reader
         }
 
@@ -847,7 +862,8 @@ public enum WPEMdlParser {
             stateMachines: animations.stateMachines,
             blendParameters: animations.blendParameters,
             blendAnimations: animations.blendAnimations,
-            ik: ik
+            ik: ik,
+            boneShapes: boneShapes
         )
     }
 
@@ -1394,14 +1410,14 @@ public enum WPEMdlParser {
         reader: inout WPEMdlBinaryReader,
         mdlvVersion: Int,
         auditRecorder: WPEMdlParseAuditRecorder?
-    ) throws -> (bones: [WPEPuppetBone], ik: WPEPuppetIK) {
+    ) throws -> (bones: [WPEPuppetBone], ik: WPEPuppetIK, shapes: [WPEPuppetBoneShape]) {
         guard let skeletonOffset = reader.findTag("MDLS", from: reader.currentOffset) else {
-            return ([], WPEPuppetIK())
+            return ([], WPEPuppetIK(), [])
         }
         try reader.seek(to: skeletonOffset)
 
         let skeletonTag = try reader.readFixedString(byteCount: 8)
-        guard skeletonTag.hasPrefix("MDLS") else { return ([], WPEPuppetIK()) }
+        guard skeletonTag.hasPrefix("MDLS") else { return ([], WPEPuppetIK(), []) }
         let skeletonVersion = Int(skeletonTag.suffix(4)) ?? 0
         let features = WPEMdlsFeatures(version: skeletonVersion)
         warnIfUnsampled(tag: skeletonTag, version: skeletonVersion, sampled: WPEMdlsFeatures.sampled)
@@ -1572,18 +1588,31 @@ public enum WPEMdlParser {
                 ik.chains.append(WPEPuppetIK.Chain(boneIndex: chainBone, targets: targets, segments: segments))
             }
         }
+        var shapes: [WPEPuppetBoneShape] = []
+        if features.boneShapes, reader.currentOffset < skeletonSectionEnd, try reader.readUInt8() != 0 {
+            for _ in bones.indices {
+                let size = try SIMD3(reader.readFloat(), reader.readFloat(), reader.readFloat())
+                var floats: [Float] = []
+                for _ in 0 ..< 16 {
+                    try floats.append(reader.readFloat())
+                }
+                shapes.append(WPEPuppetBoneShape(size: size,
+                                                 matrix: Self.matrix(fromColumnMajorFloats: floats) ?? matrix_identity_float4x4))
+            }
+        }
         if skeletonSectionEnd <= reader.dataCount {
             let remainderStart = reader.currentOffset
             try reader.seek(to: skeletonSectionEnd)
             let remainder = remainderStart ..< reader.currentOffset
-            let isBoneTable = features.boneTable?.byteCount(boneCount: bones.count) == remainder.count
+            let isBoneTable = features.boneIndexArrays != 0
+                && remainder.count == features.boneIndexArrays * (1 + bones.count * MemoryLayout<UInt32>.size)
             auditRecorder?.recordKnownSkip(
                 label: isBoneTable ? "MDLS bone table" : "MDLS section padding",
                 range: remainder
             )
         }
         auditRecorder?.endSection(at: reader.currentOffset)
-        return (bones, ik)
+        return (bones, ik, shapes)
     }
 
     private static func parseElementWorldBindsIfPresent(
