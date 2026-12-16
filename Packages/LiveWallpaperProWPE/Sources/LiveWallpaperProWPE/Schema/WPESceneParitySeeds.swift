@@ -80,6 +80,7 @@ public struct WPESceneParitySeeds: Equatable, Sendable {
     public let cameraShake: WPEParityCameraShake
     /// String entries of `general.precache` whose first 9 bytes are "materials"; WPE skips the rest (140186c90.c:651-655).
     public let precacheMaterials: [String]
+    public let forces: WPEParityPuppetAnimator.SceneForces
 
     init(general: WPESceneJSONValue, objects: [WPESceneJSONValue]) {
         self.objects = objects.map(WPESceneObjectHeader.init)
@@ -106,6 +107,20 @@ public struct WPESceneParitySeeds: Equatable, Sendable {
         } else {
             precacheMaterials = []
         }
+        var forces = WPEParityPuppetAnimator.SceneForces()
+        forces.gravityDirection = WPEParityScriptProperty.bloomTintValue(fromJSON: general["gravitydirection"])
+            ?? forces.gravityDirection
+        forces.gravityStrength = WPEParityScriptProperty.sceneFloatValue(fromJSON: general["gravitystrength"])
+            ?? forces.gravityStrength
+        forces.windEnabled = WPEParityScriptProperty.sceneBoolValue(fromJSON: general["windenabled"]) ?? forces.windEnabled
+        forces.windDirection = WPEParityScriptProperty.bloomTintValue(fromJSON: general["winddirection"])
+            ?? forces.windDirection
+        forces.windStrength = WPEParityScriptProperty.sceneFloatValue(fromJSON: general["windstrength"]) ?? forces.windStrength
+        if let ortho = general["orthogonalprojection"], case .object = ortho, ortho["auto"] != .bool(true),
+           case let .number(width)? = ortho["width"], case .number? = ortho["height"] {
+            forces.orthogonalWidth = Float(WPEParityNumericConversion.cvttsd2si(width))
+        }
+        self.forces = forces
     }
 
     private static func collectScripts(_ value: WPESceneJSONValue, into scripts: inout [WPESceneJSONValue]) {

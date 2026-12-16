@@ -180,6 +180,26 @@ public struct WPEParityPuppetAnimator: Sendable {
         case setFrame(Float)
     }
 
+    public struct SceneForces: Sendable, Equatable {
+        public var gravityDirection = SIMD3<Float>(0, -1, 0)
+        public var gravityStrength: Float = 1
+        public var windEnabled = false
+        public var windDirection = SIMD3<Float>(Float(bitPattern: 0x3F34_FDF4), Float(bitPattern: 0x3F34_FDF4), 0)
+        public var windStrength: Float = 1
+        public var orthogonalWidth: Float = 0
+        public var time: Float = 0
+
+        public init() {}
+
+        func wind(at position: SIMD3<Float>) -> SIMD3<Float> {
+            guard windEnabled else { return .zero }
+            let noise = WPEParityParticleNoise.simplex2(time, position.x / orthogonalWidth * 10)
+            return windStrength * (windDirection * (noise < 0 ? 0 : noise))
+        }
+    }
+
+    typealias Step = (dt: Float, model: simd_float4x4, forces: SceneForces)
+
     struct Pose {
         var translation: SIMD3<Float>
         var rotation: simd_quatf
@@ -359,7 +379,8 @@ public struct WPEParityPuppetAnimator: Sendable {
         return layer
     }
 
-    public mutating func advance(dt: Double, model: simd_float4x4 = matrix_identity_float4x4) {
+    public mutating func advance(dt: Double, model: simd_float4x4 = matrix_identity_float4x4,
+                                 forces: SceneForces = SceneForces()) {
         endedLayers.removeAll(keepingCapacity: true)
         events.removeAll(keepingCapacity: true)
         rootMotion = .zero
@@ -404,7 +425,7 @@ public struct WPEParityPuppetAnimator: Sendable {
             rootMotion += delta * mask * layer.weight
         }
         layers.removeAll { $0.playsOnce && $0.finished }
-        evaluate(step: (min(Float(dt), 1 / 15), model))
+        evaluate(step: (min(Float(dt), 1 / 15), model, forces))
     }
 
     @discardableResult
@@ -580,6 +601,9 @@ public struct WPEParityPuppetAnimator: Sendable {
         physicsStates[bone].angles = .zero
         physicsStates[bone].offset = .zero
         physicsStates[bone].velocity = .zero
+        physicsStates[bone].rope = .zero
+        physicsStates[bone].ropePrevious = .zero
+        physicsStates[bone].ropeStarted = false
     }
 
     /// A script write into this frame's pose: descendants recompose now, the next update overwrites it.
@@ -753,7 +777,7 @@ public struct WPEParityPuppetAnimator: Sendable {
         return world
     }
 
-    private mutating func evaluate(step: (dt: Float, model: simd_float4x4)? = nil) {
+    private mutating func evaluate(step: Step? = nil) {
         // nil = untouched by every layer, drawn at its MDLS rest matrix.
         for bone in poses.indices {
             poses[bone] = nil
@@ -825,7 +849,7 @@ public struct WPEParityPuppetAnimator: Sendable {
         compose(step: physicsStates.isEmpty ? nil : step, animated: animated)
     }
 
-    private mutating func compose(step: (dt: Float, model: simd_float4x4)?, animated: Bool) {
+    private mutating func compose(step: Step?, animated: Bool) {
         var scene: [simd_float4x4] = []
         let modelScale = step.map { step in
             (simd_length(step.model.columns.0) + simd_length(step.model.columns.1) + simd_length(step.model.columns.2)) / 3
@@ -861,7 +885,7 @@ public struct WPEParityPuppetAnimator: Sendable {
             }
             boneWorld[bone] = world
             if animated, let chain = chainAt[bone] {
-                solve(ik.chains[chain])
+                solve(ik.chains[chain], step: step)
             }
         }
         for bone in boneLocal.indices {
@@ -885,7 +909,7 @@ public struct WPEParityPuppetAnimator: Sendable {
         }
     }
 
-    private mutating func solve(_ chain: WPEPuppetIK.Chain) {
+    private mutating func solve(_ chain: WPEPuppetIK.Chain, step: Step?) {
         func position(_ bone: Int) -> SIMD3<Float> {
             let column = boneWorld[bone].columns.3
             return SIMD3(column.x, column.y, column.z)
@@ -927,14 +951,113 @@ public struct WPEParityPuppetAnimator: Sendable {
         func aim(_ bone: Int, toward child: Int) -> simd_quatf {
             BonePhysicsState.arc(ik.restDirections[bone][child] ?? .zero, simd_normalize(position(child) - position(bone)))
         }
+        func mapped(_ point: SIMD3<Float>, by matrix: simd_float4x4) -> SIMD3<Float> {
+            let result = matrix * SIMD4(point, 1)
+            return SIMD3(result.x, result.y, result.z)
+        }
+        func stretch(_ link: WPEPuppetIK.Link, forward: Bool, model: simd_float4x4) {
+            let inverse = model.inverse
+            let joints = link.bones
+            let span = simd_distance(physicsStates[link.boneIndex].rope, physicsStates[joints[0]].rope)
+            let scale = link.reach < span && flags(link.boneIndex) & 0x80 != 0 ? span / link.reach : 1
+            let free = flags(link.boneIndex) & 0x100 != 0
+            let last = free ? joints.count : joints.count - 1
+            for pair in 1 ..< last {
+                let base = last - pair
+                let (child, parent) = forward ? (joints[pair], joints[pair - 1])
+                    : free ? (joints[base], joints[base - 1]) : (joints[base + 1], joints[base])
+                var moved = mapped(physicsStates[child].rope, by: inverse)
+                var anchor = mapped(physicsStates[parent].rope, by: inverse)
+                let distance = simd_distance(moved, anchor)
+                var error = scale * ik.lengths[child] - distance
+                guard abs(error) > 0.001 else { continue }
+                let direction = distance <= 0.01 ? SIMD3(Float(bitPattern: 0x3F34_FDF4), Float(bitPattern: 0x3F34_FDF4), 0)
+                    : (moved - anchor) / distance
+                if pair == 1, forward {
+                    moved += direction * error
+                    physicsStates[child].rope = mapped(moved, by: model)
+                } else if pair == 1 {
+                    anchor -= direction * error
+                    physicsStates[parent].rope = mapped(anchor, by: model)
+                } else {
+                    error *= 0.5
+                    moved += direction * error
+                    anchor -= direction * error
+                    physicsStates[child].rope = mapped(moved, by: model)
+                    physicsStates[parent].rope = mapped(anchor, by: model)
+                }
+            }
+        }
 
         for target in chain.targets {
-            for constraint in targetConstraints[target] where constraint.flags & 0x10002 == 0 {
+            for constraint in targetConstraints[target] where constraint.flags & 0x10000 == 0 {
                 let source = boneWorld[constraint.sourceBone], weight = constraintWeights[constraint.weightIndex]
-                if constraint.flags & 1 == 0 {
+                if constraint.flags & 2 != 0 {
+                    for link in chain.segments.flatMap(\.links) where link.boneIndex == ik.targets[target].boneIndex {
+                        let axis = SIMD3(source.columns.0.x, source.columns.0.y, source.columns.0.z)
+                            / simd_length(source.columns.0)
+                        let origin = SIMD3(source.columns.3.x, source.columns.3.y, source.columns.3.z)
+                        let column = ikTargets[target].columns.3
+                        let offset = SIMD3(column.x, column.y, column.z) - origin
+                        let normal = simd_normalize(offset - simd_dot(offset, axis) * axis)
+                        let (a, b, c) = (simd_dot(normal, normal), simd_dot(normal, axis), simd_dot(axis, axis))
+                        let denominator = a * c - b * b
+                        guard denominator != 0 else { continue }
+                        let along = (simd_dot(axis, offset) * a - simd_dot(normal, offset) * b) / denominator
+                        var projected = ikTargets[target]
+                        projected.columns.3 = SIMD4(axis * along + origin, 1)
+                        ikTargets[target] = Self.constrained(ikTargets[target], toward: projected, weight: weight)
+                    }
+                } else if constraint.flags & 1 == 0 {
                     ikTargets[target] = Self.constrained(ikTargets[target], toward: source, weight: weight)
                 } else {
                     ikTargets[target].columns.3 = ikTargets[target].columns.3 * (1 - weight) + source.columns.3 * weight
+                }
+            }
+        }
+        if let step {
+            let inverse = step.model.inverse
+            let squared = step.dt * step.dt
+            for segment in chain.segments.reversed() {
+                for link in segment.links where link.flags & 4 != 0 {
+                    let end = link.boneIndex, root = position(segment.boneIndex)
+                    var tip = link.flags & 1 != 0 ? goal(end) : position(end)
+                    let distance = simd_distance(tip, root)
+                    if flags(end) & 0x80 == 0, link.reach < distance {
+                        tip = (tip - root) / distance * link.reach + root
+                    }
+                    physicsStates[segment.boneIndex].rope = mapped(root, by: step.model)
+                    var count = link.bones.count
+                    if flags(end) & 0x100 == 0 {
+                        place(end, at: tip)
+                        physicsStates[end].rope = mapped(tip, by: step.model)
+                        count -= 1
+                    }
+                    if !physicsStates[segment.boneIndex].ropeStarted {
+                        physicsStates[segment.boneIndex].ropeStarted = true
+                        for joint in link.bones[1 ..< count] {
+                            physicsStates[joint].rope = mapped(position(joint), by: step.model)
+                            physicsStates[joint].ropePrevious = physicsStates[joint].rope
+                        }
+                    }
+                    let physics = bonePhysics[end]
+                    let friction = physics?.translationFriction ?? 0
+                    let gravity = physics.map { physics in
+                        physics.flags & 4 != 0
+                            ? physics.mass * (step.forces.gravityDirection * step.forces.gravityStrength) : .zero
+                    } ?? .zero
+                    for joint in link.bones[1 ..< count] {
+                        let current = physicsStates[joint].rope, previous = physicsStates[joint].ropePrevious
+                        var next = current + current - previous
+                        if squared > Float(bitPattern: 0x3400_0000), friction > 0.01,
+                           simd_length_squared(previous - current) > 1e-4 {
+                            next += (previous - current) * squared * (1 / squared) * friction
+                        }
+                        next += (gravity + step.forces.wind(at: next)) * squared
+                        physicsStates[joint].ropePrevious = current
+                        physicsStates[joint].rope = next
+                        place(joint, at: mapped(next, by: inverse))
+                    }
                 }
             }
         }
@@ -944,7 +1067,13 @@ public struct WPEParityPuppetAnimator: Sendable {
             for segment in chain.segments.reversed() {
                 var sum = SIMD3<Float>.zero
                 var count: Float = 0
-                for link in segment.links.reversed() where link.flags & 4 == 0 {
+                for link in segment.links.reversed() {
+                    guard link.flags & 4 == 0 else {
+                        if let step {
+                            stretch(link, forward: false, model: step.model)
+                        }
+                        continue
+                    }
                     var target = link.flags & 1 != 0 ? goal(link.boneIndex) : position(link.boneIndex)
                     var distance = simd_distance(target, position(segment.boneIndex))
                     let direction = (target - position(segment.boneIndex)) / distance
@@ -999,7 +1128,13 @@ public struct WPEParityPuppetAnimator: Sendable {
             }
             var converged = true
             for segment in chain.segments {
-                for link in segment.links where link.flags & 4 == 0 {
+                for link in segment.links {
+                    guard link.flags & 4 == 0 else {
+                        if let step {
+                            stretch(link, forward: true, model: step.model)
+                        }
+                        continue
+                    }
                     place(segment.boneIndex,
                           at: segment.boneIndex == chain.boneIndex && pinned ? start : position(segment.boneIndex))
                     let joints = link.bones
@@ -1231,6 +1366,9 @@ public struct WPEParityPuppetAnimator: Sendable {
         var angles = SIMD3<Float>.zero
         var offset = SIMD3<Float>.zero
         var velocity = SIMD3<Float>.zero
+        var rope = SIMD3<Float>.zero
+        var ropePrevious = SIMD3<Float>.zero
+        var ropeStarted = false
         var matrix = matrix_identity_float4x4
 
         mutating func step(_ physics: WPEPuppetBonePhysics, scene: simd_float4x4, previous: simd_float4x4, dt: Float,

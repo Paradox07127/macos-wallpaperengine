@@ -112,6 +112,13 @@ struct ParityPuppetIKTests {
         #expect(simd_length(Self.position(animator, 3) - SIMD3(12, 9, 0)) < 0.32)
     }
 
+    @Test("A flag-2 goal constraint pulls the target toward its projection on the source bone's X axis line")
+    func axisGoalConstraintProjectsTheTarget() {
+        var animator = Self.animator(sections: 2, target: SIMD3(12, 9, 0), goalConstraint: (2, 0.5))
+        animator.advance(dt: 1.0 / 30)
+        #expect(simd_length(Self.position(animator, 3) - SIMD3(12, 4.5, 0)) < 0.32)
+    }
+
     @Test("A bone constraint lerps translation, scale and Euler angles toward its source by the sampled slot weight")
     func boneConstraintFollowsItsSourceByWeight() {
         func floats(_ matrix: simd_float4x4) -> [Float] {
@@ -146,6 +153,60 @@ struct ParityPuppetIKTests {
         #expect(simd_almost_equal_elements(unweighted.boneWorld[1], Self.translation(SIMD3(0, 5, 0)), 1e-6))
     }
 
+    @Test("A physics link's middle joint falls by mass × scene gravity × dt² on its first step")
+    func ropeJointFallsUnderSceneGravity() {
+        var forces = WPEParityPuppetAnimator.SceneForces()
+        forces.gravityDirection = SIMD3(0, 0, -1)
+        forces.gravityStrength = 3
+        var animator = Self.animator(sections: 2, target: SIMD3(12, 9, 0), endJSON: #"{"ik":true,"ge":true,"m":2}"#,
+                                     linkFlags: 4)
+        let dt: Float = 1.0 / 30
+        animator.advance(dt: Double(dt), forces: forces)
+        #expect(simd_length(Self.position(animator, 2) - SIMD3(10, 0, -6 * dt * dt)) < 1e-6)
+        #expect(simd_length(Self.position(animator, 3) - SIMD3(20, 0, 0)) < 1e-6)
+    }
+
+    @Test("Enabled wind pushes a rope joint by strength × max(0, simplex(time, x / width × 10)) × direction × dt²")
+    func ropeJointFollowsSceneWind() {
+        var forces = WPEParityPuppetAnimator.SceneForces()
+        forces.gravityStrength = 0
+        forces.windEnabled = true
+        forces.windDirection = SIMD3(0, 1, 0)
+        forces.windStrength = 2
+        forces.orthogonalWidth = 64
+        forces.time = 1.6
+        let noise = WPEParityParticleNoise.simplex2(1.6, 10 / 64 * 10)
+        #expect(noise > 0.05)
+        #expect(WPEParityParticleNoise.simplex2(3.7, 10 / 64 * 10) < -0.05)
+        let dt: Float = 1.0 / 30
+        func joint(_ forces: WPEParityPuppetAnimator.SceneForces) -> SIMD3<Float> {
+            var animator = Self.animator(sections: 2, target: SIMD3(12, 9, 0), endJSON: #"{"ik":true}"#, linkFlags: 4)
+            animator.advance(dt: Double(dt), forces: forces)
+            return Self.position(animator, 2)
+        }
+        #expect(simd_length(joint(forces) - SIMD3(10, 2 * noise * dt * dt, 0)) < 1e-6)
+        forces.time = 3.7
+        #expect(simd_length(joint(forces) - SIMD3(10, 0, 0)) < 1e-6)
+        forces.time = 1.6
+        forces.windEnabled = false
+        #expect(simd_length(joint(forces) - SIMD3(10, 0, 0)) < 1e-6)
+    }
+
+    @Test("The solve pulls a stretched rope back to its section lengths in the history the next step integrates")
+    func ropeHistoryKeepsSectionLengths() {
+        var forces = WPEParityPuppetAnimator.SceneForces()
+        forces.gravityStrength = 9000
+        var animator = Self.animator(sections: 2, target: SIMD3(12, 9, 0), endJSON: #"{"ik":true,"ge":true,"m":1}"#,
+                                     linkFlags: 4)
+        animator.advance(dt: 1.0 / 30, forces: forces)
+        #expect(simd_length(Self.position(animator, 2) - SIMD3(10, -10, 0)) < 1e-3)
+        animator.advance(dt: 1.0 / 30, forces: forces)
+        let s = Float(0.5).squareRoot(), backward = SIMD3(10, -10, 0) + (Float(200).squareRoot() - 10) * SIMD3(s, s, 0)
+        let constrained = simd_normalize(backward) * 10
+        let expected = constrained + constrained - SIMD3(10, 0, 0) + SIMD3(0, -10, 0)
+        #expect(simd_length(Self.position(animator, 2) - expected) < 1e-2)
+    }
+
     private static func bend(_ animator: WPEParityPuppetAnimator) -> Float {
         let upper = position(animator, 2) - position(animator, 1)
         let lower = position(animator, 3) - position(animator, 2)
@@ -172,7 +233,8 @@ struct ParityPuppetIKTests {
     private static func animator(sections: Int, target: SIMD3<Float>, jointJSON: String = "", endJSON: String = "",
                                  restTarget: SIMD3<Float>? = nil, animated: Bool = true,
                                  targetTrack: (flags: UInt32, translation: SIMD3<Float>)? = nil,
-                                 goalConstraint: (flags: UInt32, weight: Float)? = nil) -> WPEParityPuppetAnimator {
+                                 goalConstraint: (flags: UInt32, weight: Float)? = nil,
+                                 linkFlags: UInt32 = 1) -> WPEParityPuppetAnimator {
         func floats(_ matrix: simd_float4x4) -> [Float] {
             [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
         }
@@ -187,7 +249,7 @@ struct ParityPuppetIKTests {
                                        name: "joint\(index)", simulationType: 2, simulationJSON: json,
                                        physics: WPEPuppetBonePhysics(json: json, mdlvVersion: 26)))
         }
-        let link = WPEPuppetIK.Link(boneIndex: end, flags: 1, reach: Float(10 * sections), minimum: 0,
+        let link = WPEPuppetIK.Link(boneIndex: end, flags: linkFlags, reach: Float(10 * sections), minimum: 0,
                                     bones: Array(1 ... end))
         let ik = WPEPuppetIK(
             targets: [WPEPuppetIK.Target(name: "goal", boneIndex: end, kind: 0, matrix: translation(target),

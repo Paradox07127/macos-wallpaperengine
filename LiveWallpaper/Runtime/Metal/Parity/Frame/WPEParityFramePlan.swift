@@ -297,6 +297,14 @@ struct WPEParityFramePlan {
         for (name, value) in [("fov", projection.fov), ("nearz", projection.near), ("farz", projection.far)] {
             loadedState.setScriptField(name, of: "", to: .vector(SIMD4(value, 0, 0, 0)), invalidating: .none)
         }
+        let forces = document.paritySeeds.forces
+        for (name, value) in [("gravitydirection", SIMD4(forces.gravityDirection, 0)),
+                              ("gravitystrength", SIMD4(forces.gravityStrength, 0, 0, 0)),
+                              ("windenabled", SIMD4(forces.windEnabled ? 1 : 0, 0, 0, 0)),
+                              ("winddirection", SIMD4(forces.windDirection, 0)),
+                              ("windstrength", SIMD4(forces.windStrength, 0, 0, 0))] {
+            loadedState.setScriptField(name, of: "", to: .vector(value), invalidating: .none)
+        }
         for binding in constantBindings {
             guard let pass = binding.materialPass else { continue }
             for (stage, constants) in binding.materialConstants {

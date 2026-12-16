@@ -1007,8 +1007,23 @@ final class WPEParityFrameRenderer {
         applyAnimationLayerFields()
         applyTransforms()
         // Scene time, so a paused clock holds the pose.
+        var forces = plan.document.paritySeeds.forces
+        forces.time = instance.clock.timeUniform
+        func field(_ name: String) -> SIMD4<Float>? {
+            guard case let .vector(value)? = instance.state.scriptField(name, of: "") else { return nil }
+            return value
+        }
+        if let value = field("gravitydirection") {
+            forces.gravityDirection = SIMD3(value.x, value.y, value.z)
+        }
+        if let value = field("winddirection") {
+            forces.windDirection = SIMD3(value.x, value.y, value.z)
+        }
+        forces.gravityStrength = field("gravitystrength")?.x ?? forces.gravityStrength
+        forces.windStrength = field("windstrength")?.x ?? forces.windStrength
+        forces.windEnabled = field("windenabled").map { $0.x != 0 } ?? forces.windEnabled
         for id in instance.puppets.keys {
-            instance.puppets[id]?.advance(dt: Double(instance.clock.frametime), model: layers.model(id))
+            instance.puppets[id]?.advance(dt: Double(instance.clock.frametime), model: layers.model(id), forces: forces)
         }
         for (id, puppet) in instance.puppets where puppet.rootMotion != .zero {
             let enabled = if case let .vector(value)? = instance.state.scriptField("rootmotion", of: id) {
