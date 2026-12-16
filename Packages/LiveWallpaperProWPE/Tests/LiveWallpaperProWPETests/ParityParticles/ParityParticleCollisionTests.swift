@@ -267,6 +267,17 @@ final class ParityParticleCollisionTests: XCTestCase {
                       Outcome(position: SIMD3(0, -10.5, 0), velocity: SIMD3(0, -40, 0)), "starts behind")
     }
 
+    func testSweptPolygonEdgeAndCornerContactsStayFiniteWithZeroSeparation() throws {
+        let corners: [SIMD3<Float>] = [SIMD3(0, 0, 0), SIMD3(16, 0, 0), SIMD3(16, 16, 0), SIMD3(0, 16, 0)]
+        let start = SIMD3<Float>(-16, -16, 0), motion = SIMD3<Float>(64, 64, 0)
+        XCTAssertNil(System.sweptPolygonContact(start: start, motion: motion, radius: 0, corners: corners),
+                     "a zero radius would sweep edges and corners")
+        let contact = try XCTUnwrap(System.sweptPolygonContact(start: start, motion: motion, radius: 1e-6,
+                                                               corners: corners))
+        XCTAssertEqual(contact.time, 0.25)
+        XCTAssertEqual(contact.normal, .zero, "a rounded-away separation would normalize to NaN")
+    }
+
     func testQuadResponsesAndControlPointPlacement() {
         let fields = #""origin":"0 0 0","plane":"0 1 0","forward":"0 0 1","size":"2 4""#
         let cases: [(name: String, outcome: Outcome)] = [

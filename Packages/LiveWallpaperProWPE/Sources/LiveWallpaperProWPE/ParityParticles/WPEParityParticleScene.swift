@@ -14,6 +14,7 @@ public struct WPEParityParticleScene {
     private var pathDependencies: [String: String] = [:]
     private var seenScriptFieldsGeneration = 0
     private var sceneSize = SIMD2<Float>.zero
+    private var autoCanvasID: String?
 
     /// `engineFlags` supplies the 2D defaults (orthographic projection) and the HDR bit for brightness
     /// overrides. Each object prewarms with `frames[id]` (default context when absent) before the next is created.
@@ -24,7 +25,9 @@ public struct WPEParityParticleScene {
         let crt = WPEParityCRTRandom()
         let is3D = !engineFlags.orthographicProjection
         let projection = document.general.orthogonalProjection
-        let canvas = WPEParityCamera.autoLayer(document)?.size.map { (width: Double($0.width), height: Double($0.height)) }
+        let autoLayer = WPEParityCamera.autoLayer(document)
+        autoCanvasID = autoLayer?.id
+        let canvas = autoLayer?.size.map { (width: Double($0.width), height: Double($0.height)) }
             ?? (width: projection.width, height: projection.height)
         sceneSize = SIMD2(Float(WPEAuthoredInteger.truncated(canvas.width, as: Int32.self) ?? 0),
                           Float(WPEAuthoredInteger.truncated(canvas.height, as: Int32.self) ?? 0))
@@ -75,6 +78,10 @@ public struct WPEParityParticleScene {
     /// no native dirty hook; unchanged fields therefore require no object walk or parameter work.
     public mutating func applyScriptInstanceFields(state: WPEParitySceneState) {
         guard seenScriptFieldsGeneration != state.scriptFieldsGeneration else { return }
+        if let autoCanvasID, case let .vector(size)? = state.scriptField("size", of: autoCanvasID) {
+            sceneSize = SIMD2(Float(WPEAuthoredInteger.truncated(Double(size.x), as: Int32.self) ?? 0),
+                              Float(WPEAuthoredInteger.truncated(Double(size.y), as: Int32.self) ?? 0))
+        }
         for index in objects.indices {
             objects[index].system.applyScriptInstanceFields(state: state, objectID: objects[index].id)
         }

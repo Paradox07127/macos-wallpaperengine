@@ -616,7 +616,9 @@ extension WPEParityParticleSystem {
             best = (time, 0, normal)
         }
         func consider(_ time: Float, touching point: SIMD3<Float>) {
-            record(time, normal: simd_normalize(start + time * motion - point))
+            let separation = start + time * motion - point
+            let length = simd_length(separation)
+            record(time, normal: length > 0 ? separation / length : separation)
         }
         if approach < 0 {
             let time = (height - radius) / -approach
@@ -630,7 +632,7 @@ extension WPEParityParticleSystem {
             guard a > 0, discriminant >= 0 else { return nil }
             return (-b - discriminant.squareRoot()) / a
         }
-        for index in corners.indices {
+        for index in corners.indices where radius > 0 {
             let corner = corners[index], edge = corners[(index + 1) % corners.count] - corner
             if let time = entry(start - corner, motion) {
                 consider(time, touching: corner)
