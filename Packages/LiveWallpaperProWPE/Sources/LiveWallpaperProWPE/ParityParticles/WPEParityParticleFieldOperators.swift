@@ -32,6 +32,7 @@ struct WPEParityParticleAttract: Equatable, Sendable {
     var flags: Int
     var maxDownwardSpeed: Float
     var lift: Float
+    var marksStaticCollision = false
 
     init(_ entry: WPEParityParticleEntry, is3D: Bool) {
         controlPoint = entry.controlPoint("controlpoint")
@@ -294,8 +295,12 @@ extension WPEParityParticleSystem {
             force = min(force, distance)
         }
         let inverse = 1 / (distance > 0 ? distance : 1)
+        let before = velocity[slot]
         velocity[slot].x -= perpendicular.x * inverse * force * weight
         velocity[slot].y += (dt * field.lift * falloff - force * perpendicular.y * inverse) * weight
+        if field.marksStaticCollision, velocity[slot] != before, age[slot] < lifetime[slot], lifetime[slot] > 0 {
+            staticCollisionMarks.insert(slot)
+        }
     }
 
     /// No guard at r = 0: the normal is NaN there, as in WPE.
@@ -546,29 +551,36 @@ extension WPEParityParticleSystem {
                        origin - along + across]
         for slot in 0 ..< highWater where lifetime[slot] != 0 && !(lifetime[slot] <= age[slot]) {
             let start = previousPosition[slot], motion = position[slot] - start
-            guard let contact = Self.sweptQuadContact(start: start, motion: motion, radius: abs(size[slot]) * 0.5,
-                                                      corners: corners) else { continue }
-            let normal = contact.normal
-            if response.flags & 2 != 0 {
-                angularVelocity[slot] = .zero
-            }
-            switch response.behavior {
-            case .bounce, .slide:
-                let remaining = motion * (1 - contact.time) - contact.depth * normal
-                position[slot] -= normal * min(simd_dot(remaining, normal), 0)
-                let gain = response.behavior == .bounce ? response.bounce : -1
-                velocity[slot] += normal * (min(simd_dot(velocity[slot], normal), 0) * gain)
-            case .stop:
-                position[slot] = start + contact.time * motion + contact.depth * normal
-                velocity[slot] = .zero
-            case .delete:
-                age[slot] = lifetime[slot]
-                position[slot] = start + contact.time * motion + contact.depth * normal
-            }
+            guard let contact = Self.sweptPolygonContact(start: start, motion: motion, radius: abs(size[slot]) * 0.5,
+                                                         corners: corners) else { continue }
+            respondToSweep(response, slot: slot, start: start, motion: motion, contact: contact)
         }
     }
 
-    private static func sweptQuadContact(start: SIMD3<Float>, motion: SIMD3<Float>, radius: Float, corners: [SIMD3<Float>])
+    mutating func respondToSweep(
+        _ response: WPEParityParticleCollisionResponse, slot: Int, start: SIMD3<Float>, motion: SIMD3<Float>,
+        contact: (time: Float, depth: Float, normal: SIMD3<Float>)
+    ) {
+        let normal = contact.normal
+        if response.flags & 2 != 0 {
+            angularVelocity[slot] = .zero
+        }
+        switch response.behavior {
+        case .bounce, .slide:
+            let remaining = motion * (1 - contact.time) - contact.depth * normal
+            position[slot] -= normal * min(simd_dot(remaining, normal), 0)
+            let gain = response.behavior == .bounce ? response.bounce : -1
+            velocity[slot] += normal * (min(simd_dot(velocity[slot], normal), 0) * gain)
+        case .stop:
+            position[slot] = start + contact.time * motion + contact.depth * normal
+            velocity[slot] = .zero
+        case .delete:
+            age[slot] = lifetime[slot]
+            position[slot] = start + contact.time * motion + contact.depth * normal
+        }
+    }
+
+    static func sweptPolygonContact(start: SIMD3<Float>, motion: SIMD3<Float>, radius: Float, corners: [SIMD3<Float>])
         -> (time: Float, depth: Float, normal: SIMD3<Float>)? {
         let face = simd_cross(corners[1] - corners[0], corners[2] - corners[0])
         let faceLength = simd_length(face)
@@ -578,16 +590,16 @@ extension WPEParityParticleSystem {
         let approach = simd_dot(normal, motion)
         guard height >= 0, min(approach, 0) + height <= radius else { return nil }
         func inside(_ point: SIMD3<Float>) -> Bool {
-            (0 ..< 4).allSatisfy {
-                simd_dot(simd_cross(corners[($0 + 1) % 4] - corners[$0], point - corners[$0]), normal) >= 0
+            corners.indices.allSatisfy {
+                simd_dot(simd_cross(corners[($0 + 1) % corners.count] - corners[$0], point - corners[$0]), normal) >= 0
             }
         }
         if inside(start), height <= radius {
             return approach <= 0 && (approach != 0 || height != radius) ? (0, radius - height, normal) : nil
         }
         var closest = SIMD3<Float>(repeating: .infinity)
-        for index in 0 ..< 4 {
-            let edge = corners[(index + 1) % 4] - corners[index]
+        for index in corners.indices {
+            let edge = corners[(index + 1) % corners.count] - corners[index]
             let along = WPEParityParticleMath.saturate(simd_dot(start - corners[index], edge) / simd_length_squared(edge))
             let point = corners[index] + along * edge
             if simd_distance_squared(start, point) < simd_distance_squared(start, closest) {
@@ -616,8 +628,8 @@ extension WPEParityParticleSystem {
             guard a > 0, discriminant >= 0 else { return nil }
             return (-b - discriminant.squareRoot()) / a
         }
-        for index in 0 ..< 4 {
-            let corner = corners[index], edge = corners[(index + 1) % 4] - corner
+        for index in corners.indices {
+            let corner = corners[index], edge = corners[(index + 1) % corners.count] - corner
             if let time = entry(start - corner, motion) {
                 consider(time, touching: corner)
             }

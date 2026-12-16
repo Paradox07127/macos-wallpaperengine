@@ -131,6 +131,7 @@ struct WPEParityParticleOperator: Equatable, Sendable {
         case collisionBounds(WPEParityParticleCollisionResponse)
         case collisionQuad(WPEParityParticleCollisionQuad)
         case collisionModel(WPEParityParticleCollisionModelOperator)
+        case collisionModelStatic(WPEParityParticleStaticCollisionOperator)
         case remap(WPEParityParticleRemap)
         case inherit(WPEParityParticleInherit)
         case movementPath(WPEParityParticleMovementPath)
@@ -210,6 +211,7 @@ struct WPEParityParticleConfig: Equatable, Sendable {
     /// Effective native CP allocation is the highest referenced index + 1, not the authored array length.
     var controlPointCount = 0
     private var nestedEligibilityIssues: [WPEParityParticleChildRejection] = []
+    private var staticCollisionCount = 0
 
     /// Program prototypes, probes and runtime systems share this resolved tree and its accepted-child indexes.
     init?(path: String, assets: WPEParityProgramAssets, is3D: Bool, sceneVersion: Int = 0) {
@@ -624,6 +626,30 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             kind = .collisionModel(WPEParityParticleCollisionModelOperator(
                 index: index, response: WPEParityParticleCollisionResponse(fields)
             ))
+        case "collisionmodelstatic":
+            let index = staticCollisionCount
+            staticCollisionCount += 1
+            let precision: Float = switch JSON.string(entry["collisionprecision"]) {
+            case "medium": 0.1
+            case "coarse": 0.5
+            default: 0
+            }
+            if precision > 0 {
+                guard !operators.contains(where: {
+                    if case let .collisionModelStatic(field) = $0.kind { field.precision > 0 } else { false }
+                }) else { return }
+                if fields.integer("flags", 0) & 8 != 0 {
+                    for position in operators.indices {
+                        guard case var .controlPointAttract(field) = operators[position].kind, field.flags & 4 != 0
+                        else { continue }
+                        field.marksStaticCollision = true
+                        operators[position].kind = .controlPointAttract(field)
+                    }
+                }
+            }
+            kind = .collisionModelStatic(WPEParityParticleStaticCollisionOperator(
+                index: index, precision: precision, response: WPEParityParticleCollisionResponse(fields)
+            ))
         case "remapvalue":
             kind = .remap(WPEParityParticleRemap(fields, defaultInput: .lifetimeFraction))
         case "inheritvaluefromevent":
@@ -642,7 +668,7 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         )
         switch kind {
         case .collisionPlane, .collisionSphere, .collisionBox, .collisionBounds, .collisionQuad, .collisionModel,
-             .movementPath, .forcePath:
+             .collisionModelStatic, .movementPath, .forcePath:
             // 1cf5f7→1cc446 goes directly to iteration/clone; these compiler branches never call 1c2a40.
             blend = nil
         default: break

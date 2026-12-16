@@ -20,6 +20,7 @@ struct WPEParityParticleFrame {
     private var imagePipeline: (state: MTLRenderPipelineState, sampler: MTLSamplerState)?
     private let collisionBindings: [WPEParityParticleCollisionModelBinding]
     private let collisionSources: [String: WPEParityParticleCollisionModel]
+    private let staticCollisionSources: [String: WPEParityParticleStaticCollisionModel]
 
     init(plan: WPEParityFramePlan, seed: UInt32, prewarm: [String: WPEParityParticleFrameContext],
          layers: WPEParityLayerTransformSet, rng: WPEParityMT19937, budget: Int) {
@@ -27,14 +28,23 @@ struct WPEParityParticleFrame {
         imageBindings = WPEParityParticleImageBinding.all(in: plan.document)
         collisionBindings = WPEParityParticleCollisionModelBinding.all(in: plan.document)
         let models = plan.scene.models.merging(plan.scene.puppetModels) { model, _ in model }
-        collisionSources = collisionBindings.reduce(into: [:]) { sources, binding in
+        collisionSources = collisionBindings.filter { !$0.isStatic }.reduce(into: [:]) { sources, binding in
             sources[binding.modelID] = models[binding.modelID].map { WPEParityParticleCollisionModel(model: $0) }
+        }
+        staticCollisionSources = collisionBindings.filter(\.isStatic).reduce(into: [:]) { sources, binding in
+            sources[binding.modelID] = models[binding.modelID].map { WPEParityParticleStaticCollisionModel(model: $0) }
         }
         var frames = prewarm
         for binding in collisionBindings where frames[binding.objectID] != nil {
-            guard var model = collisionSources[binding.modelID] else { continue }
-            model.world = layers.world(binding.modelID)
-            frames[binding.objectID]?.collisionModels[binding.index] = model
+            if binding.isStatic {
+                guard var model = staticCollisionSources[binding.modelID] else { continue }
+                model.world = layers.world(binding.modelID)
+                frames[binding.objectID]?.staticCollisionModels[binding.index] = model
+            } else {
+                guard var model = collisionSources[binding.modelID] else { continue }
+                model.world = layers.world(binding.modelID)
+                frames[binding.objectID]?.collisionModels[binding.index] = model
+            }
         }
         scene = WPEParityParticleScene(document: plan.document, assets: plan.scene.assets,
                                        engineFlags: plan.scene.engineFlags, seed: seed, frames: frames, rng: rng)
@@ -42,7 +52,18 @@ struct WPEParityParticleFrame {
 
     func collisionModels(of objectID: String, layers: WPEParityLayerTransformSet) -> [Int: WPEParityParticleCollisionModel] {
         collisionBindings.reduce(into: [:]) { models, binding in
-            guard binding.objectID == objectID, var model = collisionSources[binding.modelID] else { return }
+            guard binding.objectID == objectID, !binding.isStatic, var model = collisionSources[binding.modelID]
+            else { return }
+            model.world = layers.world(binding.modelID)
+            models[binding.index] = model
+        }
+    }
+
+    func staticCollisionModels(of objectID: String,
+                               layers: WPEParityLayerTransformSet) -> [Int: WPEParityParticleStaticCollisionModel] {
+        collisionBindings.reduce(into: [:]) { models, binding in
+            guard binding.objectID == objectID, binding.isStatic, var model = staticCollisionSources[binding.modelID]
+            else { return }
             model.world = layers.world(binding.modelID)
             models[binding.index] = model
         }

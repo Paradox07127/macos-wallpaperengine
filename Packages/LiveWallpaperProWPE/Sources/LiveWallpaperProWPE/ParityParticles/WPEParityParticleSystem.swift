@@ -162,6 +162,9 @@ public struct WPEParityParticleSystem {
                                       count: WPEParityParticleControlPoint.count)
     /// Positions at the start of the operator pass: the path segment controlpointattract tests.
     var previousPosition: [SIMD3<Float>] = []
+    var staticCollisionStart: [SIMD3<Float>] = []
+    var staticCollisionMarks: Set<Int> = []
+    var staticCollisionPhase: [Int: Float] = [:]
     /// One per initializer; only the mapsequence entries move theirs.
     var sequenceStates: [WPEParityParticleSequenceState]
     var movementPathStates: [Int: WPEParityParticleMovementPathState] = [:]
@@ -416,6 +419,7 @@ public struct WPEParityParticleSystem {
         clear(&color, to: .zero)
         clear(&initialColor, to: .zero)
         clear(&previousPosition, to: .zero)
+        clear(&staticCollisionStart, to: .zero)
         clear(&alpha, to: 0)
         clear(&initialAlpha, to: 0)
         clear(&size, to: 0)
@@ -930,6 +934,7 @@ public struct WPEParityParticleSystem {
         color[slot] = initialColor[slot]
         alpha[slot] = initialAlpha[slot]
         startMovementPath(slot: slot, pathT: pathT)
+        staticCollisionStart[slot] = position[slot]
         birthPrevious[slot] = birthTail
         birthNext[slot] = -1
         if birthTail >= 0 {
@@ -960,6 +965,7 @@ public struct WPEParityParticleSystem {
         grow(&color, by: added, with: .zero)
         grow(&initialColor, by: added, with: .zero)
         grow(&previousPosition, by: added, with: .zero)
+        grow(&staticCollisionStart, by: added, with: .zero)
         grow(&alpha, by: added, with: 0)
         grow(&initialAlpha, by: added, with: 0)
         grow(&size, by: added, with: 0)
@@ -1047,6 +1053,7 @@ public struct WPEParityParticleSystem {
             alpha[slot] = initialAlpha[slot]
             previousPosition[slot] = position[slot]
         }
+        staticCollisionMarks.removeAll(keepingCapacity: true)
         let dragDt = WPEParityParticleMath.dragStep(dt: dt, frametime: frameContext.frametime)
         for (index, entry) in config.operators.enumerated() {
             switch entry.kind {
@@ -1073,6 +1080,9 @@ public struct WPEParityParticleSystem {
                 continue
             case let .collisionModel(field):
                 applyCollisionModel(field)
+                continue
+            case let .collisionModelStatic(field):
+                applyStaticCollisionModel(field, operator: index, dt: dt)
                 continue
             case let .remap(field):
                 if let blend = entry.blend {
@@ -1163,7 +1173,7 @@ public struct WPEParityParticleSystem {
         case let .vortexRing(field):
             applyVortexRing(field, slot: slot, weight: weight, dt: dt)
         case .boids, .movementPath, .forcePath, .restorePathVelocity, .addPathVelocity, .collisionBounds,
-             .collisionQuad, .collisionModel:
+             .collisionQuad, .collisionModel, .collisionModelStatic:
             break
         case let .maintainDistance(controlPoint, distance, variableStrength):
             applyMaintainDistance(

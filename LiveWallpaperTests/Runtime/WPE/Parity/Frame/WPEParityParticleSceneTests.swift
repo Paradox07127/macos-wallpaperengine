@@ -922,6 +922,37 @@ final class WPEParityParticleSceneTests: XCTestCase {
                                  "prewarm births outlived their first contact with the bound model")
     }
 
+    func testStaticCollisionModelDependencyDeletesParticlesFallingThroughTheBoundMesh() async throws {
+        let engine = try WPEParityExternalFixtures.engineAssets()
+        let folder = engine.appending(path: "scenes/particleelementpreviews/collisionmodel", directoryHint: .isDirectory)
+        let scene = try XCTUnwrap(String(bytes: Data(contentsOf: folder.appending(path: "scene.json")), encoding: .utf8))
+            .replacingOccurrences(of: #""collisionmodel""#, with: #""collisionmodelstatic""#)
+        let particle = Data("""
+        {"maxcount":1000,"starttime":10,"material":"materials/particle/halo_1.json",
+         "emitter":[{"name":"sphererandom","rate":50,"distancemax":0}],
+         "initializer":[{"name":"lifetimerandom","min":10,"max":10}],
+         "operator":[{"name":"movement","gravity":"0 -500 0"},
+           {"name":"collisionmodelstatic","collisionbehavior":"delete","collisionprecision":"medium"}],
+         "renderer":[{"name":"sprite"}]}
+        """.utf8)
+        let assets = WPEParityProgramAssets(sources: [
+            .lookup(folder) { path in
+                path == "scene.json" ? Data(scene.utf8) : path == "particles/new_particle_system.json" ? particle : nil
+            },
+            .directory(folder), .engine(.directory(engine)),
+        ])
+        let document = try WPESceneDocumentParser.parse(data: XCTUnwrap(assets.data("scene.json")), userValues: [:])
+        let plan = try WPEParityFramePlan(document: document, assets: assets, settings: WPEParityProgramSettings(),
+                                          width: 256, height: 256)
+        let (_, renderer, _) = try await makeRenderer(plan: plan)
+        let model = try XCTUnwrap(renderer.instance.particles.staticCollisionModels(of: "23", layers: renderer.layers)[0])
+        XCTAssertEqual(model.world, renderer.layers.world("24"))
+        XCTAssertTrue(renderer.instance.particles.collisionModels(of: "23", layers: renderer.layers).isEmpty)
+        let live = try XCTUnwrap(renderer.particleLiveCount("23"))
+        XCTAssertGreaterThan(live, 0)
+        XCTAssertLessThan(live, 500, "prewarm births fell through the bound mesh for their whole lifetime")
+    }
+
     private func makeRenderer(plan suppliedPlan: WPEParityFramePlan? = nil, particleArenaBytes: Int? = nil,
                               eventChildFixture: Bool = false, showMeteors: Bool = false) async throws
         -> (WPEParityFramePlan, WPEParityFrameRenderer, MTLDevice) {
