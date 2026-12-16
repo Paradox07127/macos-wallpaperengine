@@ -334,7 +334,7 @@ private func foldResolves(_ steps: inout [StepBuilder], _ operations: [Normalize
         let target = WPESubresource(destination)
         guard let producer = read.producer,
               let encoder = steps.firstIndex(where: { $0.operations.contains(producer) }),
-              case let .render(colors, _) = steps[encoder].kind, colors.contains(source),
+              case let .render(colors, depth) = steps[encoder].kind, colors.contains(source) || depth == source,
               steps[encoder].resolves[source] == nil,
               steps[(encoder + 1) ..< index].flatMap(\.operations).allSatisfy({
                   !operations[$0].writes.contains(source) && !operations[$0].touched.contains(target)

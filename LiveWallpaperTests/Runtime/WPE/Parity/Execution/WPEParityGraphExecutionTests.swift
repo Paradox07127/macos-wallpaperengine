@@ -461,6 +461,65 @@ final class WPEParityGraphExecutionTests: XCTestCase {
         try assertPixels(readBack(harness, target), equal: Self.texels)
     }
 
+    func testSkippedGroupWorkThatNoExecutedStepReadsIsNotEncoded() throws {
+        let harness = try makeHarness()
+        let hidden: WPEPassIdentity = "volumetrics/group0/depth"
+        let blue = WPEClearColor(red: 0, green: 0, blue: 1, alpha: 1)
+        let red = WPEClearColor(red: 1, green: 0, blue: 0, alpha: 1)
+        let graph = try WPERenderGraphCompiler.compile(
+            resources: [resource("I", .imported), resource("M", .frameTransient, samples: 4), resource("R", .persistent),
+                        resource("B", .persistent)],
+            operations: [bind("M"), clear("M", .init(red: 0, green: 0, blue: 0, alpha: 1)),
+                         draw(sampling: "I", overwrites: true),
+                         WPERenderOperation(pass: hidden, .resolve(source: "M", destination: "R")),
+                         WPERenderOperation(pass: hidden, .setTargets(color: [WPETextureView("B", mips: 0 ..< 1)], depth: nil)),
+                         WPERenderOperation(pass: hidden, .clearColor(WPETextureView("B", mips: 0 ..< 1), red))]
+        )
+        XCTAssertEqual(graph.steps.count, 2)
+        XCTAssertEqual(WPEParityGraphExecutor.droppedOperations(graph, skipping: [hidden]), [3, 5])
+        let input = try makeInput(harness)
+        let (resolved, cleared) = try (makeTexture(harness), makeTexture(harness))
+        try seedHistory(harness, a: resolved, b: cleared, first: blue, second: blue)
+        try execute(harness, graph, external: ["I": input, "R": resolved, "B": cleared],
+                    draws: [2: passthroughDraw(harness, sampleCount: 4, input: input)], skipping: [hidden])
+        try assertEvery(readBack(harness, resolved), equals: [0, 0, 255, 255])
+        try assertEvery(readBack(harness, cleared), equals: [0, 0, 255, 255])
+
+        try execute(harness, graph, external: ["I": input, "R": resolved, "B": cleared],
+                    draws: [2: passthroughDraw(harness, sampleCount: 4, input: input)])
+        try assertPixels(readBack(harness, resolved), equal: Self.texels)
+        try assertEvery(readBack(harness, cleared), equals: [255, 0, 0, 255])
+
+        let observed = try WPERenderGraphCompiler.compile(
+            resources: [resource("B", .persistent), resource("X", .persistent)],
+            operations: [WPERenderOperation(pass: hidden, .setTargets(color: [WPETextureView("B", mips: 0 ..< 1)], depth: nil)),
+                         WPERenderOperation(pass: hidden, .clearColor(WPETextureView("B", mips: 0 ..< 1), red)),
+                         bind("X"), draw(sampling: "B", overwrites: true)]
+        )
+        XCTAssertEqual(WPEParityGraphExecutor.droppedOperations(observed, skipping: [hidden]), [])
+
+        func hiddenTargets(_ id: WPEResourceID) -> WPERenderOperation {
+            WPERenderOperation(pass: hidden, .setTargets(color: [WPETextureView(id, mips: 0 ..< 1)], depth: nil))
+        }
+        func hiddenDraw(sampling: [WPEResourceID] = []) -> WPERenderOperation {
+            WPERenderOperation(pass: hidden, .draw(WPEDrawOperation(reads: sampling.map { WPETextureView($0) },
+                                                                    readsDestination: true)))
+        }
+        let accumulated = try WPERenderGraphCompiler.compile(
+            resources: [resource("B", .persistent), resource("X", .persistent)],
+            operations: [hiddenTargets("B"), WPERenderOperation(pass: hidden, .clearColor(WPETextureView("B", mips: 0 ..< 1), red)),
+                         hiddenDraw(), bind("B"), draw(readsDestination: true), bind("X"),
+                         draw(sampling: "B", overwrites: true)]
+        )
+        XCTAssertEqual(WPEParityGraphExecutor.droppedOperations(accumulated, skipping: [hidden]), [2])
+        let composed = try WPERenderGraphCompiler.compile(
+            resources: [resource("B", .persistent), resource("X", .persistent)],
+            operations: [hiddenTargets("B"), WPERenderOperation(pass: hidden, .clearColor(WPETextureView("B", mips: 0 ..< 1), red)),
+                         hiddenDraw(), hiddenTargets("X"), hiddenDraw(sampling: ["B"]), bind("X"), draw(readsDestination: true)]
+        )
+        XCTAssertEqual(WPEParityGraphExecutor.droppedOperations(composed, skipping: [hidden]), [1, 2, 4])
+    }
+
     func testAliasedTransientsDoNotLeakIntoEachOther() throws {
         let harness = try makeHarness()
         let blue = WPEClearColor(red: 0, green: 0, blue: 1, alpha: 1)
@@ -1024,10 +1083,11 @@ final class WPEParityGraphExecutionTests: XCTestCase {
 
     @discardableResult
     private func execute(_ harness: Harness, _ graph: WPECompiledRenderGraph, external: [WPEResourceID: MTLTexture],
-                         draws: [Int: WPEParityDraw]) throws -> WPEParityGraphExecutor {
+                         draws: [Int: WPEParityDraw], skipping: Set<WPEPassIdentity> = []) throws -> WPEParityGraphExecutor {
         let executor = try WPEParityGraphExecutor(graph: graph, device: harness.device, drawEncoder: harness.encoder,
                                                   arena: harness.arena, pixelFormats: Self.formats)
-        let submission = try executor.encodeFrame(on: harness.queue, textures: external) { operation, _, _, emit in
+        let submission = try executor.encodeFrame(on: harness.queue, textures: external,
+                                                  skipping: skipping) { operation, _, _, emit in
             try emit(XCTUnwrap(draws[operation], "no draw for operation \(operation)"))
         }
         guard case let .committed(commandBuffer) = submission else {

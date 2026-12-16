@@ -330,7 +330,9 @@ private struct WPEParitySceneEmitter {
                 volumetricsDepth = sceneDepthReaders ? WPEResourceID("_rt_volumetricsBack") : Resource.fullDepthBuffer
                 register(volumetricsDepth, physicalBackbufferSize.x, physicalBackbufferSize.y, format: Resource.depthFormat,
                          physical: true)
-                emit(WPEPassIdentity("volumetrics/group\(volumetricsGroups)/depth"), sceneDepth == Resource.backbufferDepth
+                let identity = WPEPassIdentity("volumetrics/group\(volumetricsGroups)/depth")
+                volumetricGroups[identity] = []
+                emit(identity, sceneDepth == Resource.backbufferDepth
                     ? .copy(source: sceneDepth, destination: volumetricsDepth)
                     : .resolve(source: sceneDepth, destination: volumetricsDepth))
             }
@@ -340,7 +342,7 @@ private struct WPEParitySceneEmitter {
         var reads = [depth]
         var textures = [1: depth.rawValue]
         if light.castsShadow {
-            reads.append(Resource.shadowAtlas)
+            reads.insert(Resource.shadowAtlas, at: 0)
             textures[0] = Resource.shadowAtlas.rawValue
         }
         if let cookie = light.cookie {
@@ -390,6 +392,10 @@ private struct WPEParitySceneEmitter {
         volumetricsGroups += 1
         let members = volumetricsMembers
         volumetricsMembers = []
+        let depthCopy = WPEPassIdentity("\(prefix)/depth")
+        if volumetricGroups[depthCopy] != nil {
+            volumetricGroups[depthCopy] = members
+        }
         var result = buffer
         func blur(_ name: String, _ material: String, from source: [WPEResourceID], into target: WPEResourceID) {
             let identity = WPEPassIdentity("\(prefix)/\(name)")

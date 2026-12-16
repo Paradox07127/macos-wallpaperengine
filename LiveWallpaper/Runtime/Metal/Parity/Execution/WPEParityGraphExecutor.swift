@@ -231,6 +231,7 @@ final class WPEParityGraphExecutor {
     /// Thrown errors after the arena slot is taken still commit the partial frame, so the slot and
     /// the heap event are released. `prepare` encodes ahead of the graph and runs only on a buffer that is committed.
     func encodeFrame(on queue: MTLCommandQueue, textures external: [WPEResourceID: MTLTexture],
+                     skipping skippedPasses: Set<WPEPassIdentity> = [],
                      prepare: (MTLCommandBuffer) throws -> Void = { _ in },
                      shouldTransfer: (Int) -> Bool = { _ in true },
                      clearColor: (WPEPassIdentity) -> WPEClearColor? = { _ in nil },
@@ -252,12 +253,13 @@ final class WPEParityGraphExecutor {
         var failure: (any Error)?
         var bindings = resourceBindings
         var scope = WPEResourceBindingScope.frame
+        let dropped = Self.droppedOperations(graph, skipping: skippedPasses)
         do {
             try prepare(commandBuffer)
             for index in graph.steps.indices {
                 try encodeStep(index, textures: &textures, physicalTextures: physicalTextures,
-                               bindings: &bindings, scope: &scope, frame: frame,
-                               commandBuffer: commandBuffer, shouldTransfer: shouldTransfer, clearColor: clearColor, visit: visit)
+                               bindings: &bindings, scope: &scope, frame: frame, commandBuffer: commandBuffer,
+                               dropped: dropped, shouldTransfer: shouldTransfer, clearColor: clearColor, visit: visit)
             }
         } catch {
             failure = error
@@ -326,10 +328,57 @@ final class WPEParityGraphExecutor {
         return textures
     }
 
+    static func droppedOperations(_ graph: WPECompiledRenderGraph, skipping passes: Set<WPEPassIdentity>) -> Set<Int> {
+        guard !passes.isEmpty else { return [] }
+        struct Revision: Hashable {
+            let subresource: WPESubresource
+            let revision: Int
+
+            init(_ version: WPEResourceVersion) {
+                self.init(version.subresource, version.revision)
+            }
+
+            init(_ subresource: WPESubresource, _ revision: Int) {
+                self.subresource = subresource
+                self.revision = revision
+            }
+        }
+        var dropped: Set<Int> = []
+        var observed: Set<Revision> = []
+        for step in graph.steps.reversed() {
+            var kept = false
+            for operation in step.operations.reversed() {
+                let access = graph.accesses[operation]
+                let writes = access.writes.map(Revision.init)
+                if passes.contains(graph.operations[operation].pass) {
+                    if case .draw = graph.operations[operation].kind {
+                        for write in writes where observed.contains(write) {
+                            observed.insert(Revision(write.subresource, write.revision - 1))
+                        }
+                        dropped.insert(operation)
+                        continue
+                    }
+                    if !writes.contains(where: observed.contains) {
+                        dropped.insert(operation)
+                        continue
+                    }
+                }
+                kept = true
+                observed.formUnion(access.reads.map(Revision.init))
+            }
+            if kept, let encoder = step.encoder {
+                let loaded = Set((encoder.colorAttachments + [encoder.depthAttachment].compactMap(\.self))
+                    .filter { $0.load == .load }.map(\.subresource))
+                observed.formUnion(step.reads.filter { loaded.contains($0.subresource) }.map(Revision.init))
+            }
+        }
+        return dropped
+    }
+
     private func encodeStep(_ index: Int, textures: inout [WPEResourceID: MTLTexture],
                             physicalTextures: [WPEResourceID: MTLTexture], bindings: inout WPEParityResourceBindings,
                             scope: inout WPEResourceBindingScope, frame: WPEParityFrameArena.Frame,
-                            commandBuffer: MTLCommandBuffer, shouldTransfer: (Int) -> Bool,
+                            commandBuffer: MTLCommandBuffer, dropped: Set<Int>, shouldTransfer: (Int) -> Bool,
                             clearColor: (WPEPassIdentity) -> WPEClearColor?,
                             visit: DrawVisitor) throws {
         let step = graph.steps[index]
@@ -357,18 +406,18 @@ final class WPEParityGraphExecutor {
             encoder.endEncoding()
         }
 
-        let pass = MTLRenderPassDescriptor()
-        switch step.kind {
-        case .copy, .resolve:
-            if let operation = step.operations.first, !shouldTransfer(operation) {
-                // Consumers still need the graph's fence hand-over when this frame preserves old history.
-                if !waitFences.isEmpty || fence != nil {
-                    try blit(fenceOnly: true) { _ in }
-                }
-                return
-            }
-        default: break
+        let transfer = switch step.kind {
+        case .copy, .resolve: true
+        default: false
         }
+        if step.operations.allSatisfy(dropped.contains) || transfer && !shouldTransfer(step.operations[0]) {
+            // Consumers still need the graph's fence hand-over when this frame preserves old history.
+            if !waitFences.isEmpty || fence != nil {
+                try blit(fenceOnly: true) { _ in }
+            }
+            return
+        }
+        let pass = MTLRenderPassDescriptor()
         switch step.kind {
         case let .resourceScope(next, resources):
             scope = next
@@ -404,8 +453,13 @@ final class WPEParityGraphExecutor {
             attachment.storeAction = .storeAndMultisampleResolve
             attachment.resolveTexture = textures[destination]
         case let .render(group):
+            let unresolved = Set(step.operations.compactMap { operation -> WPEResourceID? in
+                guard dropped.contains(operation), case let .resolve(_, destination) = graph.operations[operation].kind
+                else { return nil }
+                return destination
+            })
             for (slot, action) in group.colorAttachments.enumerated() {
-                Self.configure(pass.colorAttachments[slot], action, textures)
+                Self.configure(pass.colorAttachments[slot], action, textures, unresolved: unresolved)
                 if case .clear(.color) = action.load,
                    let operation = step.operations.reversed().first(where: { operation in
                        guard case let .clearColor(view, _) = graph.operations[operation].kind else { return false }
@@ -418,7 +472,7 @@ final class WPEParityGraphExecutor {
                 }
             }
             if let depth = group.depthAttachment, let texture = textures[depth.subresource.resource] {
-                Self.configure(pass.depthAttachment, depth, textures)
+                Self.configure(pass.depthAttachment, depth, textures, unresolved: unresolved)
                 if [.depth32Float_stencil8, .depth24Unorm_stencil8].contains(texture.pixelFormat) {
                     // D3D clears depth only; stencil keeps its contents unless it has no memory to keep them in.
                     let keeps = texture.storageMode != .memoryless
@@ -460,7 +514,7 @@ final class WPEParityGraphExecutor {
     }
 
     private static func configure(_ attachment: MTLRenderPassAttachmentDescriptor, _ action: WPEAttachmentAction,
-                                  _ textures: [WPEResourceID: MTLTexture]) {
+                                  _ textures: [WPEResourceID: MTLTexture], unresolved: Set<WPEResourceID>) {
         attachment.texture = textures[action.subresource.resource]
         attachment.level = action.subresource.mip
         switch action.load {
@@ -481,6 +535,10 @@ final class WPEParityGraphExecutor {
             attachment.storeAction = .store
         case .dontCare:
             attachment.storeAction = .dontCare
+        case let .multisampleResolve(into: destination) where unresolved.contains(destination):
+            attachment.storeAction = .dontCare
+        case let .storeAndMultisampleResolve(into: destination) where unresolved.contains(destination):
+            attachment.storeAction = .store
         case let .multisampleResolve(into: destination):
             attachment.storeAction = .multisampleResolve
             attachment.resolveTexture = textures[destination]

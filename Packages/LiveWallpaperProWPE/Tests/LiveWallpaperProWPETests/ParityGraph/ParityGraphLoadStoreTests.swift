@@ -122,6 +122,23 @@ struct ParityGraphLoadStoreTests {
         #expect(try #require(reread.encoders[2].attachment("M")).load == .load)
     }
 
+    @Test func depthResolveRunsAtTheExitOfItsLastWriterAndKeepsSamplesOnlyForLaterDepthTests() throws {
+        let resources = [S.transient("C", samples: 4), S.transient("D", samples: 4, format: "depth32float"),
+                         S.transient("R", format: "depth32float"), S.persistent("X")]
+        let prefix = [S.bind("C", depth: "D"), S.clearDepth("D"), S.draw(depthTest: true, depthWrite: true),
+                      S.resolve("D", "R"), S.bind("X"), S.draw(sampling: ["R"], overwrites: true)]
+        let resolveOnly = try S.compile(resources, prefix)
+        #expect(resolveOnly.steps.count == 2)
+        #expect(try #require(resolveOnly.encoders[0].depthAttachment).store == .multisampleResolve(into: "R"))
+        #expect(resolveOnly.storage["D"] == .memoryless)
+        #expect(S.depends(resolveOnly, 1, on: 0, "R"))
+
+        let retested = try S.compile(resources, prefix + [S.bind("C", depth: "D"), S.draw(depthTest: true)])
+        #expect(retested.steps.count == 3)
+        #expect(try #require(retested.encoders[0].depthAttachment).store == .storeAndMultisampleResolve(into: "R"))
+        #expect(try #require(retested.encoders[2].depthAttachment).load == .load)
+    }
+
     @Test func resolveIsNotFoldedWhenItsDestinationIsTouchedFirst() throws {
         let resources = [S.transient("M", samples: 4), S.persistent("R")]
         let separated = try S.compile(resources, [S.bind("M"), S.draw(), S.bind("R"), S.draw(), S.resolve("M", "R")])

@@ -1229,7 +1229,7 @@ final class WPEParityFrameRenderer {
         let textures = frameTextures ?? targets.merging(planner.layerImages) { $1 }
         frameTextures = textures
         let aliasing = !graphs.aliasedTargets.isEmpty
-        let submission = try executor.encodeFrame(on: queue, textures: textures,
+        let submission = try executor.encodeFrame(on: queue, textures: textures, skipping: volumetrics?.skipped ?? [],
                                         prepare: { commandBuffer in
                                             submitted = true
                                             if let completion {

@@ -320,6 +320,15 @@ struct ParitySceneVolumetricFrameTests {
         _ = try WPERenderGraphCompiler.compile(resources: frame.resources, operations: frame.operations)
     }
 
+    @Test func aGroupDepthSnapshotCarriesItsMemberLights() {
+        let frame = WPEParitySceneFrameBuilder.build(Self.scene(quality: 2, lights: [Self.point, Self.late], objects: [
+            F.layer("A", sortKey: 0), Self.model("M", sortKey: 3, blend: .normal), F.layer("B", sortKey: 5),
+        ]))
+        #expect(frame.operations.contains { $0.pass == "volumetrics/group1/depth" })
+        #expect(frame.volumetricGroups["volumetrics/group1/depth"] == ["L"])
+        #expect(frame.volumetricGroups["volumetrics/group0/depth"] == nil)
+    }
+
     @Test func aLaterGroupTakesItsOwnDepthWhileTheSoftBlendSnapshotStays() throws {
         let frame = WPEParitySceneFrameBuilder.build(Self.scene(quality: 2, lights: [Self.point, Self.late], objects: [
             Self.model("S", sortKey: 1, blend: .translucent, frameReads: [R.fullDepthBuffer]),
