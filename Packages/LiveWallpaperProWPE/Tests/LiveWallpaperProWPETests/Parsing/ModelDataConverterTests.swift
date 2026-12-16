@@ -108,6 +108,12 @@ final class ModelDataConverterTests: XCTestCase {
         XCTAssertThrowsError(try format("'position', 'uv', 'uvVec4'")) {
             XCTAssertEqual($0 as? WPEModelDataConverter.Failure, .bothUVFormats)
         }
+        let quadSource = "({vertexBuffer: new Float32Array(28), vertexFormat: ['position', 'uvVec4'], material: 'm'})"
+        let quad = try XCTUnwrap(context.evaluateScript(quadSource))
+        let stream = try XCTUnwrap(convert(quad, required: true).shapes.first?.vertexStream)
+        XCTAssertEqual(stream.layout.stride, 28)
+        XCTAssertEqual(stream.vertexCount, 4)
+        XCTAssertEqual(stream.layout.attributes(semantic: "TEXCOORD", index: 0).first?.componentCount, 4)
         XCTAssertEqual(WPEModelDataConverter.Failure.vertexFormatOrder.nativeMessage, "Vertex format in incorrect order.")
         XCTAssertEqual(WPEModelDataConverter.Failure.bothUVFormats.nativeMessage, "Choose either UV or UV_VEC4.")
     }

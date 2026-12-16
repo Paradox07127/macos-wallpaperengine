@@ -631,7 +631,7 @@ enum WPEParityScriptLayers {
     static let scene = #"""
     // 1816372d0 is shared by scene callbacks; generic native-method masks remain separate.
     function sceneScope(name) {
-      if (!current) throw new Error(name + ' cannot be called from global scope.');
+      if (!current) throw new SyntaxError(name + ' cannot be called from global scope.');
     }
     function resolveLayer(key) {
       if (typeof key === 'number') return order[key | 0] || null;

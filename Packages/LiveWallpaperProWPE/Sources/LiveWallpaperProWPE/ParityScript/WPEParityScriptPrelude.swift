@@ -371,6 +371,7 @@ enum WPEParityScriptPrelude {
     }
     function stepAnimations(dt) {
       const count = engineAnimations.length, stepping = dt > 0 && dt < Infinity;
+      if (count === 0) return;
       for (let i = 0; i < count; i++) {
         const a = engineAnimations[i];
         if (!a.alive || (a.fresh && (a.fromKnown || a.duration > 0 || a.delay > 0))) continue;

@@ -7,12 +7,10 @@ public enum WPEMediaSystemTexture: Sendable, Equatable, CaseIterable {
     case thumbnail
     case previousThumbnail
 
-    /// Matched on the name alone, case-insensitively: gating on `type == "system"` would drop
-    /// the older bare-string form, and the `$` prefix is itself WPE's engine-provided marker.
     public init?(bindingName: String) {
-        switch bindingName.lowercased() {
-        case "$mediathumbnail": self = .thumbnail
-        case "$mediapreviousthumbnail": self = .previousThumbnail
+        switch bindingName {
+        case "$mediaThumbnail": self = .thumbnail
+        case "$mediaPreviousThumbnail": self = .previousThumbnail
         default: return nil
         }
     }

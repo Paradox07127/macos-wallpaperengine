@@ -374,15 +374,9 @@ struct WPEParityFrameDrawPlanner {
         if hasMedia || hasUserShortcut, !binding.userTextures.diagnostics.isEmpty {
             throw .texture("\(shader): \(binding.userTextures.diagnostics.joined(separator: "; "))")
         }
-        // Native usertextures retains the provider type. A matching media name does not turn an explicit
-        // user-shortcut or unknown provider into a system texture. Keep the older untyped form compatible.
-        if let declaration = binding.userTextureSlots.values.first(where: {
-            WPEMediaSystemTexture(bindingName: $0.name) != nil && $0.type != nil && $0.type != "system"
-        }) {
-            throw .texture("\(shader): media usertexture provider '\(declaration.type ?? "")' is unsupported")
-        }
         var mediaKinds = binding.userTextureSlots.reduce(into: [Int: WPEMediaSystemTexture]()) { slots, entry in
-            if entry.key >= 0, let kind = WPEMediaSystemTexture(bindingName: entry.value.name) {
+            if entry.key >= 0, entry.value.type == nil || entry.value.type == "system",
+               let kind = WPEMediaSystemTexture(bindingName: entry.value.name) {
                 slots[Int(entry.key)] = kind
             }
         }
@@ -392,7 +386,7 @@ struct WPEParityFrameDrawPlanner {
         var userImageKeys = binding.userTextureSlots.reduce(into: [Int: (key: String, pads: Bool)]()) { slots, entry in
             let type = entry.value.type
             let plain = sceneTextures && Int(entry.key) < WPEParityUniformTextures.slotCount && type != "system"
-                && WPEMediaSystemTexture(bindingName: entry.value.name) == nil
+                && mediaKinds[Int(entry.key)] == nil
             if entry.key >= 0, type == "usershortcut" || plain {
                 slots[Int(entry.key)] = (entry.value.name, type == "usershortcut")
             }

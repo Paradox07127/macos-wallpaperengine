@@ -20,7 +20,7 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
     private static let settings = WPEParityProgramSettings(bloom: false, hdrPostProcessing: false)
     private static let nativeSizingDiagnostic = "media.artwork-native-sizing-unverified:mac-maximum-edge=256"
 
-    func testExplicitNonSystemProviderCannotBecomeMediaThroughItsName() async throws {
+    func testExplicitNonSystemProviderWithMediaNameResolvesThroughItsOwnProvider() async throws {
         for provider in ["usershortcut", "unverified-provider"] {
             let fixture = try makeFixture(scripted: false, mediaProvider: provider)
             defer { try? FileManager.default.removeItem(at: fixture.root) }
@@ -31,10 +31,7 @@ final class WPEParityMediaTextureProductTests: XCTestCase {
                                   compiler: fixture.compiler, diskCache: fixture.cache)
             let renderer = try XCTUnwrap(driver.renderer)
             XCTAssertFalse(driver.hasMediaTextureDemand, "An explicit provider cannot request system artwork uploads")
-            XCTAssertEqual(renderer.skipped.count, 2, "Both unsupported media-named provider draws are diagnosed")
-            XCTAssertTrue(renderer.skipped.values.allSatisfy {
-                $0.description.contains("media usertexture provider '\(provider)' is unsupported")
-            }, "\(renderer.skipped)")
+            XCTAssertTrue(renderer.skipped.isEmpty, "A media-named \(provider) draw was rejected: \(renderer.skipped)")
         }
     }
 

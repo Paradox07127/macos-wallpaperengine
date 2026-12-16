@@ -29,7 +29,7 @@ final class ParityModelDataConsumerTests: XCTestCase {
           patch[0] = 7;
           let width = false;
           try { model.applyData({vertexBuffer:patch,indexBuffer:index32}); }
-          catch(e) { width = e.message === 'Incorrect index buffer type'; }
+          catch(e) { width = e.name === 'SyntaxError' && e.message === 'Incorrect index buffer type'; }
           if (!width) throw Error('width error');
           patch[0] = 8;
           let prefix = false;
@@ -67,7 +67,7 @@ final class ParityModelDataConsumerTests: XCTestCase {
           let appended = false;
           try { model.replaceData({shapes:[{}, {}, {vertexBuffer:vertices,vertexFormat:[IModelData.POSITION],
             material:'materials/other.json'}]}); }
-          catch(e) { appended = e.message === 'Invalid material'; }
+          catch(e) { appended = e.name === 'SyntaxError' && e.message === 'Invalid material'; }
           if (!appended) throw Error('append resource error');
         }
         export function destroy() { model.replaceData({shapes:[null]}); thisScene.destroyModelData(1); }

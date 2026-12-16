@@ -46,7 +46,8 @@ enum WPEParityScriptModels {
             } else {
                 String(describing: error)
             }
-            result.setValue(exception ?? JSValue(newErrorFromMessage: message, in: context), forProperty: "error")
+            result.setValue(exception ?? context.objectForKeyedSubscript("SyntaxError").construct(withArguments: [message]),
+                            forProperty: "error")
         }
         return result
     }

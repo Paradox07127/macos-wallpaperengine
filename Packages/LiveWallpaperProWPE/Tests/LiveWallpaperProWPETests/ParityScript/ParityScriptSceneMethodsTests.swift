@@ -67,6 +67,22 @@ final class ParityScriptSceneMethodsTests: XCTestCase {
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
     }
 
+    func testSceneAndModelMethodsThrowSyntaxErrorFromGlobalScope() throws {
+        let script = """
+        for (const call of [() => thisScene.getLayer('L2'), () => thisScene.getLayerCount(),
+          () => thisScene.enumerateLayers(), () => thisScene.createModelData({})]) {
+          try { call(); } catch (e) { console.log(e.name + ': ' + e.message); }
+        }
+        """
+        let log = MessageLog()
+        var scene = try scene(script, log: log)
+        try scene.engine.start(state: &scene.state)
+        XCTAssertEqual(log.messages, ["SyntaxError: getLayer cannot be called from global scope.",
+                                      "SyntaxError: getLayerCount cannot be called from global scope.",
+                                      "SyntaxError: enumerateLayers cannot be called from global scope.",
+                                      "SyntaxError: createModelData cannot be called from global scope."])
+    }
+
     func testCreateLayerPlacesTheNewLayerAtAnIndexOrBeforeOrAfterTheCallingLayer() throws {
         let script = """
         export function init(value) {
