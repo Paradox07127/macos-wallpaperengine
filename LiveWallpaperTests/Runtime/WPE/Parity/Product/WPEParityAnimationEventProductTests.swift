@@ -48,7 +48,7 @@ extension WPEParitySceneDriverTests {
             "objects": [["id": 1, "image": "models/event.json", "size": "16 16", "origin": "8 8 0",
                          "alpha": ["value": 1, "script": script,
                                    "animation": ["c0": [["frame": 0, "value": 1], ["frame": 8, "value": 1]],
-                                                 "options": ["fps": 2, "length": 8,
+                                                 "options": ["fps": 10, "length": 8,
                                                              "events": [event(0, 0.5), event(0.5, 0.25)]]]]]],
         ]
         let resources: [String: Any] = [
@@ -90,7 +90,7 @@ extension WPEParitySceneDriverTests {
         layer.drawableSize = CGSize(width: 16, height: 16)
         layer.framebufferOnly = false
         for (frame, expectedAlpha, expectedEvents): (Int, Float, Float) in [(0, 0.5, 1), (1, 0.25, 2), (2, 1, 2)] {
-            let submission = try XCTUnwrap(driver.renderAndPresentFrame(layer: layer, timestamp: 200 + Double(frame) * 0.25,
+            let submission = try XCTUnwrap(driver.renderAndPresentFrame(layer: layer, timestamp: 200 + Double(frame) * 0.1,
                                                                         pointer: SIMD2(0.5, 0.5)))
             await submission.completed()
             try await settle(driver, label: "animation event frame \(frame)")
