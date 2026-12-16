@@ -32,6 +32,27 @@ final class ParityParticleNestedTests: XCTestCase {
         XCTAssertTrue(box.config.unsupportedChildren.isEmpty)
     }
 
+    func testChildImageResamplingReachesTheRootSystem() {
+        let child = ParityParticleTestSupport.json("""
+        {"maxcount":64,"emitter":[{"name":"layerimage","rate":10,"flags":131072}],
+         "initializer":[{"name":"lifetimerandom","min":10,"max":10}]}
+        """)
+        for type in ["static", "eventspawn"] {
+            var root = WPEParityParticleSystem(json: ParityParticleTestSupport.json("""
+            {"maxcount":1,"emitter":[{"name":"sphererandom","rate":0,"instantaneous":1,"distancemax":0}],
+             "initializer":[{"name":"lifetimerandom","min":100,"max":100}],
+             "children":[{"name":"child","type":"\(type)"}]}
+            """), rng: WPEParityMT19937(seed: 3), resolveChild: { $0 == "child" ? child : nil })
+            var stale: [Set<Int>] = []
+            for _ in 0 ..< 6 {
+                root.advance(dt: 0.375)
+                stale.append(root.staleImages)
+                root.staleImages.removeAll()
+            }
+            XCTAssertEqual(stale, [[], [], [0], [], [], [0]], type)
+        }
+    }
+
     /// Starttime prewarm clears +0x41, so its births create no spawn/follow child and draw no probability word
     /// (14022ebe0.c:352-367, 1402378a0.c:1796-1800); the first normal update does both.
     func testStartTimePrewarmCreatesNoSpawnOrFollowChildren() {

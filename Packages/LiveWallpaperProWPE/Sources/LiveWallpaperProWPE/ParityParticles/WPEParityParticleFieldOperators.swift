@@ -485,22 +485,21 @@ extension WPEParityParticleSystem {
         let offset = position[slot] - center
         let lengthSquared = simd_length_squared(offset)
         let distance = lengthSquared.squareRoot()
-        guard response.flags & 4 != 0 else {
-            guard lengthSquared < field.scalar * field.scalar else { return }
-            if response.flags & 2 != 0 {
-                angularVelocity[slot] = .zero
-            }
-            let normal = offset / distance
-            respond(to: response, slot: slot, normal: normal, depth: distance - field.scalar,
-                    approach: simd_dot(velocity[slot], normal))
-            return
-        }
-        let reach = abs(size[slot]) * 0.5 + abs(field.scalar)
         var normal = offset / (distance == 0 ? 1 : distance)
         if lengthSquared == 0 {
             let speed = simd_length(velocity[slot])
             normal = speed == 0 ? SIMD3(repeating: 1) : -velocity[slot] / speed
         }
+        guard response.flags & 4 != 0 else {
+            guard lengthSquared < field.scalar * field.scalar else { return }
+            if response.flags & 2 != 0 {
+                angularVelocity[slot] = .zero
+            }
+            respond(to: response, slot: slot, normal: normal, depth: distance - field.scalar,
+                    approach: simd_dot(velocity[slot], normal))
+            return
+        }
+        let reach = abs(size[slot]) * 0.5 + abs(field.scalar)
         let approach = min(simd_dot(normal, velocity[slot]), 0)
         guard lengthSquared < reach * reach || lengthSquared == reach * reach && approach < 0 else { return }
         if response.flags & 2 != 0 {
@@ -553,13 +552,13 @@ extension WPEParityParticleSystem {
             let start = previousPosition[slot], motion = position[slot] - start
             guard let contact = Self.sweptPolygonContact(start: start, motion: motion, radius: abs(size[slot]) * 0.5,
                                                          corners: corners) else { continue }
-            respondToSweep(response, slot: slot, start: start, motion: motion, contact: contact)
+            respondToSweep(response, slot: slot, start: start, motion: motion, contact: contact, push: contact.normal)
         }
     }
 
     mutating func respondToSweep(
         _ response: WPEParityParticleCollisionResponse, slot: Int, start: SIMD3<Float>, motion: SIMD3<Float>,
-        contact: (time: Float, depth: Float, normal: SIMD3<Float>)
+        contact: (time: Float, depth: Float, normal: SIMD3<Float>), push: SIMD3<Float>
     ) {
         let normal = contact.normal
         if response.flags & 2 != 0 {
@@ -568,9 +567,9 @@ extension WPEParityParticleSystem {
         switch response.behavior {
         case .bounce, .slide:
             let remaining = motion * (1 - contact.time) - contact.depth * normal
-            position[slot] -= normal * min(simd_dot(remaining, normal), 0)
+            position[slot] -= push * min(simd_dot(remaining, normal), 0)
             let gain = response.behavior == .bounce ? response.bounce : -1
-            velocity[slot] += normal * (min(simd_dot(velocity[slot], normal), 0) * gain)
+            velocity[slot] += push * (min(simd_dot(velocity[slot], normal), 0) * gain)
         case .stop:
             position[slot] = start + contact.time * motion + contact.depth * normal
             velocity[slot] = .zero
@@ -612,14 +611,17 @@ extension WPEParityParticleSystem {
             return gap > 0 && simd_dot(motion, outward) <= 0 ? (0, radius - gap, outward) : nil
         }
         var best: (time: Float, depth: Float, normal: SIMD3<Float>)?
-        func consider(_ time: Float, touching point: SIMD3<Float>) {
+        func record(_ time: Float, normal: SIMD3<Float>) {
             guard time >= 0, time <= 1, time < best?.time ?? .infinity else { return }
-            best = (time, 0, simd_normalize(start + time * motion - point))
+            best = (time, 0, normal)
+        }
+        func consider(_ time: Float, touching point: SIMD3<Float>) {
+            record(time, normal: simd_normalize(start + time * motion - point))
         }
         if approach < 0 {
             let time = (height - radius) / -approach
             if inside(start + time * motion) {
-                consider(time, touching: start + time * motion - radius * normal)
+                record(time, normal: normal)
             }
         }
         func entry(_ offset: SIMD3<Float>, _ path: SIMD3<Float>) -> Float? {

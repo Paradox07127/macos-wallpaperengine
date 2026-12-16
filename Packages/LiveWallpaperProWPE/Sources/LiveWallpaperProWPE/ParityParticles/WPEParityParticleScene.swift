@@ -24,8 +24,10 @@ public struct WPEParityParticleScene {
         let crt = WPEParityCRTRandom()
         let is3D = !engineFlags.orthographicProjection
         let projection = document.general.orthogonalProjection
-        sceneSize = SIMD2(Float(WPEAuthoredInteger.truncated(projection.width, as: Int32.self) ?? 0),
-                          Float(WPEAuthoredInteger.truncated(projection.height, as: Int32.self) ?? 0))
+        let canvas = WPEParityCamera.autoLayer(document)?.size.map { (width: Double($0.width), height: Double($0.height)) }
+            ?? (width: projection.width, height: projection.height)
+        sceneSize = SIMD2(Float(WPEAuthoredInteger.truncated(canvas.width, as: Int32.self) ?? 0),
+                          Float(WPEAuthoredInteger.truncated(canvas.height, as: Int32.self) ?? 0))
         // Root "version" counts only as a uint32, otherwise 0 (140186c90.c:310-332).
         let sceneVersion = if case let .number(value)? = document.sourceJSON["version"] {
             WPEAuthoredInteger.exact(value, as: Int.self, in: 0 ... Int(UInt32.max)) ?? 0

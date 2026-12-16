@@ -124,6 +124,107 @@ final class ParityParticleStaticModelCollisionTests: XCTestCase {
         assertState(particles, position: SIMD3(0.5, 0, 0), velocity: SIMD3(0, 2, 0), "swept from the last test")
     }
 
+    func testCoarsePrecisionPadsASubBlockCapacityToOneFullSlotBlock() {
+        var particles = system(at: SIMD3(0.5, 1.5, 0), velocity: SIMD3(0, -4, 0), maxCount: 3,
+                               operators: Self.model("bounce", precision: "coarse"))
+        particles.advance(dt: 0.25, frame: Self.frame())
+        assertState(particles, position: SIMD3(0.5, 0.5, 0), velocity: SIMD3(0, -4, 0), "between tests")
+        particles.advance(dt: 0.25, frame: Self.frame())
+        assertState(particles, position: SIMD3(0.5, 0, 0), velocity: SIMD3(0, 2, 0), "tested once the phase wraps")
+    }
+
+    func testSizedQueryExpandsEachLocalAxisByTheParticleRadius() {
+        var enlarged = Self.floor
+        enlarged.world = simd_float4x4(diagonal: SIMD4(10, 10, 10, 1))
+        var particles = system(at: SIMD3(0, 0.5, 0), velocity: SIMD3(1, 0, 0),
+                               operators: Self.model("stop", flags: 4))
+        particles.advance(dt: 0.25, frame: Self.frame(enlarged))
+        assertState(particles, position: SIMD3(0, 1, 0), velocity: .zero, "overlapping an enlarged mesh")
+    }
+
+    func testSizedSlideMovesAlongTheWorldNormalOfAStretchedSystem() {
+        let ramp = WPEParityParticleStaticCollisionModel(model: WPEPuppetModel(version: 23, meshes: [
+            WPEPuppetMesh(materialPath: "", vertices: [SIMD3<Float>(-2, 2, -2), SIMD3(-2, 2, 2), SIMD3(2, -2, 2),
+                                                       SIMD3(2, -2, -2)]
+                    .map { WPEPuppetVertex(position: $0, uv: .zero) }, indices: [0, 1, 2, 0, 2, 3], parts: []),
+        ]))
+        var particles = system(at: SIMD3(0, 0.5, 0.5), velocity: SIMD3(0, -4, 0), size: 0.04,
+                               operators: Self.model("slide", flags: 4))
+        particles.advance(dt: 0.25, frame: Self.frame(ramp, objectMatrix: simd_float4x4(diagonal: SIMD4(2, 1, 1, 1))))
+        let expected: [(SIMD3<Float>, SIMD3<Float>)] = [(particles.position[0], SIMD3(0.130590, -0.238820, 0.5)),
+                                                        (particles.velocity[0], SIMD3(1, -2, 0))]
+        for (actual, value) in expected {
+            for axis in 0 ..< 3 {
+                XCTAssertEqual(actual[axis], value[axis], accuracy: 1e-4, "axis \(axis)")
+            }
+        }
+    }
+
+    func testEqualTimeInitialOverlapsKeepTheDeeperTriangle() {
+        let layers = WPEParityParticleStaticCollisionModel(model: WPEPuppetModel(version: 23, meshes: [
+            WPEPuppetMesh(materialPath: "", vertices: [0, 0.1].flatMap { (height: Float) in
+                [SIMD3<Float>(-1, height, -1), SIMD3(-1, height, 1), SIMD3(1, height, 1)]
+            }.map { WPEPuppetVertex(position: $0, uv: .zero) }, indices: [0, 1, 2, 3, 4, 5], parts: []),
+        ]))
+        var particles = system(at: SIMD3(-0.5, 0.3, 0.5), velocity: SIMD3(0.04, 0, 0), size: 2,
+                               operators: Self.model("stop", flags: 4))
+        particles.advance(dt: 0.25, frame: Self.frame(layers))
+        assertState(particles, position: SIMD3(-0.5, 0.6, 0.5), velocity: .zero, "deeper overlap")
+    }
+
+    func testMeshesWithoutIndicesCollideWithSequentialVertexTriples() {
+        let floor = WPEParityParticleStaticCollisionModel(model: WPEPuppetModel(version: 23, meshes: [
+            WPEPuppetMesh(materialPath: "", vertices: [SIMD3<Float>(-1, 0, -1), SIMD3(-1, 0, 1), SIMD3(1, 0, 1),
+                                                       SIMD3(-1, 0, -1), SIMD3(1, 0, 1), SIMD3(1, 0, -1)]
+                    .map { WPEPuppetVertex(position: $0, uv: .zero) }, indices: [], parts: []),
+        ]))
+        var particles = system(at: SIMD3(0.5, 1, 0), velocity: SIMD3(0, -8, 0), operators: Self.model("stop"))
+        particles.advance(dt: 0.25, frame: Self.frame(floor))
+        assertState(particles, position: SIMD3(0.5, 0, 0), velocity: .zero, "unindexed")
+    }
+
+    func testMeshesFlaggedAsBlendMeshesDoNotCollide() {
+        let blend = WPEParityParticleStaticCollisionModel(model: WPEPuppetModel(version: 23, meshes: [
+            WPEPuppetMesh(materialPath: "", vertices: [SIMD3<Float>(-1, 0, -1), SIMD3(-1, 0, 1), SIMD3(1, 0, 1),
+                                                       SIMD3(1, 0, -1)]
+                    .map { WPEPuppetVertex(position: $0, uv: .zero) }, indices: [0, 1, 2, 0, 2, 3], parts: [], flags: 2),
+        ]))
+        var particles = system(at: SIMD3(0.5, 1, 0), velocity: SIMD3(0, -8, 0), operators: Self.model("stop"))
+        particles.advance(dt: 0.25, frame: Self.frame(blend))
+        assertState(particles, position: SIMD3(0.5, -1, 0), velocity: SIMD3(0, -8, 0), "blend mesh")
+    }
+
+    func testZeroSizedParticlesStopFinitelyOnTheMeshFace() {
+        var particles = system(at: SIMD3(0.5, 1, 0), velocity: SIMD3(0, -8, 0), size: 0,
+                               operators: Self.model("stop", flags: 4))
+        particles.advance(dt: 0.25, frame: Self.frame())
+        assertState(particles, position: SIMD3(0.5, 0, 0), velocity: .zero, "zero radius")
+    }
+
+    func testPrecisionCollisionsAndImageResamplingRunTheWholeStarttimePrewarm() {
+        func prewarmSteps(emitter: String = #""name":"sphererandom""#, operators: String = "") -> Int {
+            System(json: ParityParticleTestSupport.json("""
+            {"maxcount":50,"starttime":5,"emitter":[{\(emitter),"rate":10,"distancemax":0}],
+             "initializer":[{"name":"lifetimerandom","min":1,"max":1}],"operator":[\(operators)]}
+            """), rng: WPEParityMT19937(seed: 3), is3D: true).prewarmStepCount
+        }
+        XCTAssertEqual(prewarmSteps(), 22)
+        XCTAssertEqual(prewarmSteps(operators: Self.model("bounce")), 22)
+        XCTAssertEqual(prewarmSteps(operators: Self.model("bounce", precision: "coarse")), 100)
+        XCTAssertEqual(prewarmSteps(emitter: #""name":"layerimage","flags":0"#), 22)
+        XCTAssertEqual(prewarmSteps(emitter: #""name":"layerimage","flags":131072"#), 100)
+    }
+
+    func testOnlyPrecisionCollisionsKeepAStartPositionPerSlot() {
+        var plain = system(at: .zero, velocity: .zero, maxCount: 4, operators: Self.model("bounce"))
+        plain.advance(dt: 0.25)
+        XCTAssertEqual(plain.position.count, 1)
+        XCTAssertTrue(plain.staticCollisionStart.isEmpty)
+        var coarse = system(at: .zero, velocity: .zero, maxCount: 4, operators: Self.model("bounce", precision: "coarse"))
+        coarse.advance(dt: 0.25)
+        XCTAssertEqual(coarse.staticCollisionStart, [.zero])
+    }
+
     func testRewrittenCursorAttractionTestsPulledSlotsOutsideThePrecisionWindow() {
         for flags in [8, 0] {
             var particles = system(at: SIMD3(0.5, 1.5, 0), velocity: SIMD3(0, -4, 0), maxCount: 8,

@@ -23,7 +23,9 @@ final class ParityParticleSceneTests: XCTestCase {
     /// A wallpaper held in memory: particle objects by id and JSON path, plus particle and material files.
     private static func scene(_ objects: [[String: Any]], particles: [String: String], seed: UInt32 = 7,
                               flags: WPEEngineComboFlags = WPEEngineComboFlags(),
-                              version: Int? = nil) throws -> WPEParityParticleScene {
+                              version: Int? = nil,
+                              projection: [String: Any] = ["width": 1920, "height": 1080]) throws
+        -> WPEParityParticleScene {
         var texture = Array("TEXV0005\0TEXI0001\0".utf8)
         // RG88 spritesheet, 64×64 texture holding a 48×48 image.
         for value: UInt32 in [8, 4, 64, 64, 48, 48] {
@@ -38,7 +40,7 @@ final class ParityParticleSceneTests: XCTestCase {
             files[path] = Data(text.utf8)
         }
         var sceneJSON: [String: Any] = ["camera": ["center": "0 0 0"],
-                                        "general": ["orthogonalprojection": ["width": 1920, "height": 1080]],
+                                        "general": ["orthogonalprojection": projection],
                                         "objects": objects]
         if let version {
             sceneJSON["version"] = version
@@ -229,6 +231,19 @@ final class ParityParticleSceneTests: XCTestCase {
     /// Native prewarm does not recursively update event children (14022ebe0 → 140236cd0). The old checksum
     /// recorded Mac's earlier recursive prewarm/RNG behavior; retain it as a diagnostic, not a native oracle.
     /// Still parse, advance, pack and copy every batch of Workshop 3448877775 for 300 frames.
+
+    func testCollisionBoundsUseTheAutomaticCanvasOfTheFirstImageLayer() throws {
+        let edge = Self.burst(1, origin: "900 300 0", extra: #", "operator": [{"name": "collisionbounds", "#
+            + #""collisionbehavior": "delete"}]"#)
+        let objects: [[String: Any]] = [["id": 1, "image": "models/a.json", "size": "800 600"]] + Self.five
+        for (auto, deleted) in [(false, false), (true, true)] {
+            var scene = try Self.scene(objects, particles: ["particles/fx.json": edge],
+                                       projection: ["width": 1920, "height": 1080, "auto": auto])
+            scene.advance(dt: 0.1, frames: ["5": WPEParityParticleFrameContext()])
+            let root = try XCTUnwrap(Self.root(scene))
+            XCTAssertEqual(root.age[0] == root.lifetime[0], deleted, "auto \(auto)")
+        }
+    }
 
     func testSameSeedRepeatsTheBytesAndAnotherSeedDiffers() throws {
         let json = """

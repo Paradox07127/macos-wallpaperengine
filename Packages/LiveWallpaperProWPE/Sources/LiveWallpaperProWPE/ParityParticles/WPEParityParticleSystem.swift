@@ -89,6 +89,7 @@ public struct WPEParityParticleSystem {
     private(set) var instanceTransform: simd_float4x4
     let bulkControlPointStart: Int?
     let capacity: Int
+    let keepsStaticCollisionStart: Bool
 
     public var renderers: [WPEParityParticleRenderer] {
         config.renderers
@@ -234,6 +235,9 @@ public struct WPEParityParticleSystem {
             ? self.instanceTransform : parentUpdateMatrix * self.instanceTransform
         // count scales emission only; the capacity stays at maxcount (14022ebe0.c:355).
         capacity = config.maxCount
+        keepsStaticCollisionStart = config.operators.contains {
+            if case let .collisionModelStatic(field) = $0.kind { field.precision != 0 } else { false }
+        }
         sequenceStates = config.initializers.map(Self.sequenceState)
         emitterStates = config.emitters.map(Self.emitterState)
         for (index, entry) in config.operators.enumerated() {
@@ -604,8 +608,9 @@ public struct WPEParityParticleSystem {
     /// Longest lifetime a birth can get, in seconds; nil when the prewarm's end state can also depend on older
     /// births or on the step count (non-continuous emitters, children, rope trails, sequence counters, boids).
     private var prewarmHorizon: Float? {
-        guard config.children.isEmpty, trailSegments == 0, config.emitters.allSatisfy({
+        guard config.children.isEmpty, trailSegments == 0, !keepsStaticCollisionStart, config.emitters.allSatisfy({
             !$0.periodic && $0.instantaneous == 0 && $0.duration <= 0 && $0.delay <= 0 && $0.path?.sequential != true
+                && ($0.image?.flags ?? 0) & WPEParityParticleLayerImage.resamplesEverySecond == 0
         }) else { return nil }
         var longest: Float?
         for initializer in config.initializers {
@@ -652,6 +657,8 @@ public struct WPEParityParticleSystem {
             children[index].paused = paused
             children[index].step(dt: dt, parentControlPoints: controlPoints, parentCount: controlPointCount,
                                  parentUpdateMatrix: frameContext.objectMatrix, parentWorldSpace: frameContext.worldSpace)
+            staleImages.formUnion(children[index].staleImages)
+            children[index].staleImages.removeAll()
         }
         for (childIndex, child) in config.children.enumerated() where child.trigger != .always {
             let group = childGroup[childIndex]
@@ -675,6 +682,8 @@ public struct WPEParityParticleSystem {
                 eventChildren[group][index].step(dt: dt, parentControlPoints: controlPoints, parentCount: controlPointCount,
                                                  parentUpdateMatrix: frameContext.objectMatrix,
                                                  parentWorldSpace: frameContext.worldSpace)
+                staleImages.formUnion(eventChildren[group][index].staleImages)
+                eventChildren[group][index].staleImages.removeAll()
                 if eventChildren[group][index].isFinished {
                     if child.trigger == .follow, slot != -1 {
                         releaseFollowReference(parentSlot: slot)
@@ -934,7 +943,9 @@ public struct WPEParityParticleSystem {
         color[slot] = initialColor[slot]
         alpha[slot] = initialAlpha[slot]
         startMovementPath(slot: slot, pathT: pathT)
-        staticCollisionStart[slot] = position[slot]
+        if keepsStaticCollisionStart {
+            staticCollisionStart[slot] = position[slot]
+        }
         birthPrevious[slot] = birthTail
         birthNext[slot] = -1
         if birthTail >= 0 {
@@ -965,7 +976,9 @@ public struct WPEParityParticleSystem {
         grow(&color, by: added, with: .zero)
         grow(&initialColor, by: added, with: .zero)
         grow(&previousPosition, by: added, with: .zero)
-        grow(&staticCollisionStart, by: added, with: .zero)
+        if keepsStaticCollisionStart {
+            grow(&staticCollisionStart, by: added, with: .zero)
+        }
         grow(&alpha, by: added, with: 0)
         grow(&initialAlpha, by: added, with: 0)
         grow(&size, by: added, with: 0)

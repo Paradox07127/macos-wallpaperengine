@@ -100,6 +100,12 @@ final class ParityParticleModelCollisionTests: XCTestCase {
         }
     }
 
+    func testModelPushesAParticleOnTheCapsuleAxisOutSideways() {
+        var particles = system(at: SIMD3(0, 1, 0), velocity: SIMD3(-1, 2, 0), operators: Self.model("bounce"))
+        particles.advance(dt: 0.25, frame: Self.frame())
+        assertState(particles, position: SIMD3(0, 1, 1), velocity: SIMD3(-1, 2, 0), "on the axis")
+    }
+
     func testModelSizeVariantsAddTheParticleRadiusAndOnlyReflectApproach() {
         let cases: [(name: String, position: SIMD3<Float>, velocity: SIMD3<Float>, deleted: Bool)] = [
             ("bounce", SIMD3(2, 1, 0), SIMD3(0.5, 2, 0), false),

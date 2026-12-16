@@ -66,6 +66,14 @@ final class ParityParticleCollisionTests: XCTestCase {
         }
     }
 
+    func testSpherePushesAParticleAtItsCenterBackAlongItsMotion() {
+        let sphere = #"{"name":"collisionsphere","origin":"0 0 0","radius":2,"collisionbehavior":"bounce"}"#
+        var centered = system(at: .zero, velocity: SIMD3(-1, 2, 0), operators: sphere)
+        centered.advance(dt: 0.25)
+        assertOutcome(centered, Outcome(position: SIMD3(1, -2, 0) * (2 / Float(5).squareRoot()),
+                                        velocity: SIMD3(0.5, -1, 0)), "center")
+    }
+
     func testSphereSizeVariantsMeasureFromTheParticleEdgeAndOnlyReflectApproach() {
         let cases: [(name: String, outcome: Outcome)] = [
             ("bounce", Outcome(position: SIMD3(3, 0, 0), velocity: SIMD3(0.5, 2, 0))),

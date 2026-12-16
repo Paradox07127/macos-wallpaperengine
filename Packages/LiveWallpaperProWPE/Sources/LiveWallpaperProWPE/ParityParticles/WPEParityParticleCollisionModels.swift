@@ -167,7 +167,8 @@ public struct WPEParityParticleStaticCollisionModel: Sendable {
 
     public init(model: WPEPuppetModel, world: simd_float4x4 = matrix_identity_float4x4) {
         var triangles: [Triangle] = []
-        for (mesh, kept) in zip(model.meshes, WPEParityParticleCollisionModel.includedMeshes(of: model)) where kept {
+        for (mesh, kept) in zip(model.meshes, WPEParityParticleCollisionModel.includedMeshes(of: model))
+            where kept && mesh.flags & 2 == 0 {
             var positions = mesh.vertices.map(\.position)
             if positions.isEmpty, let stream = mesh.vertexStream {
                 let attributes = stream.layout.attributes(semantic: "POSITION", index: 0)
@@ -179,8 +180,9 @@ public struct WPEParityParticleStaticCollisionModel: Sendable {
                     }
                 }
             }
-            for corner in stride(from: 0, to: mesh.indices.count - 2, by: 3) {
-                let corners = mesh.indices[corner ... corner + 2].map(Int.init)
+            let order = mesh.indices.isEmpty ? Array(positions.indices) : mesh.indices.map(Int.init)
+            for corner in stride(from: 0, to: order.count - 2, by: 3) {
+                let corners = Array(order[corner ... corner + 2])
                 guard corners.allSatisfy({ $0 < positions.count }) else { continue }
                 let a = positions[corners[0]], b = positions[corners[1]], c = positions[corners[2]]
                 let normal = simd_cross(b - a, c - a)
@@ -250,19 +252,18 @@ extension WPEParityParticleSystem {
                 let offset = position[slot] - (capsule.start + along * direction)
                 let distanceSquared = simd_length_squared(offset)
                 let distance = distanceSquared.squareRoot()
-                guard sized else {
-                    guard distanceSquared < capsule.radius * capsule.radius else { continue }
-                    let normal = offset * (1 / distance)
-                    contact = (normal, distance - capsule.radius, simd_dot(velocity[slot], normal))
-                    continue
-                }
-                let reach = capsule.radius + abs(size[slot]) * 0.5
                 var normal = offset * (1 / (distance == 0 ? 1 : distance))
                 if distanceSquared == 0 {
                     let side = abs(direction.x) <= abs(direction.z)
                         ? SIMD3(0, -direction.z, direction.y) : SIMD3(-direction.y, direction.x, 0)
                     normal = side * (1 / simd_length(side))
                 }
+                guard sized else {
+                    guard distanceSquared < capsule.radius * capsule.radius else { continue }
+                    contact = (normal, distance - capsule.radius, simd_dot(velocity[slot], normal))
+                    continue
+                }
+                let reach = capsule.radius + abs(size[slot]) * 0.5
                 let approach = simd_dot(normal, velocity[slot])
                 guard distanceSquared < reach * reach || distanceSquared == reach * reach && approach < 0 else { continue }
                 contact = (normal, distance - reach, min(approach, 0))
@@ -284,7 +285,8 @@ extension WPEParityParticleSystem {
             if field.precision <= dt {
                 staticCollisionPhase[index] = 0
             } else {
-                let chunks = min(capacity >> 2, 32)
+                let padded = (capacity + 3) & ~3
+                let chunks = min(padded >> 2, 32)
                 let previous = staticCollisionPhase[index, default: 0]
                 var phase = dt / field.precision + previous
                 let wrapped = phase >= 1
@@ -293,7 +295,7 @@ extension WPEParityParticleSystem {
                 }
                 staticCollisionPhase[index] = phase
                 let first = Int(Float(chunks) * previous), last = Int(Float(chunks) * phase) + (wrapped ? chunks : 0)
-                window = (first * 4, (last - first) * 4, chunks < 32 ? capacity & ~3 : 128)
+                window = (first * 4, (last - first) * 4, chunks < 32 ? padded : 128)
                 guard !staticCollisionMarks.isEmpty
                     || window.count != 0 && (window.start < highWater || window.stride < last * 4) else { return }
             }
@@ -331,9 +333,10 @@ extension WPEParityParticleSystem {
               systemDeterminant.isFinite else { return }
         let toLocal = model.world.inverse * system, fromLocal = system.inverse * model.world
         let toLocalLinear = linear(toLocal)
-        let stretch = simd_length(toLocalLinear.columns.0 * toLocalLinear.columns.0
-            + toLocalLinear.columns.1 * toLocalLinear.columns.1 + toLocalLinear.columns.2 * toLocalLinear.columns.2)
+        let stretch = (toLocalLinear.columns.0 * toLocalLinear.columns.0 + toLocalLinear.columns.1 * toLocalLinear.columns.1
+            + toLocalLinear.columns.2 * toLocalLinear.columns.2).squareRoot()
         let normalToWorld = modelLinear.inverse.transpose, worldToSystem = systemLinear.inverse
+        let metric = worldToSystem * worldToSystem.transpose
         let epsilon = Float(bitPattern: 0x3500_0000)
         for slot in 0 ..< highWater where lifetime[slot] != 0 && !(lifetime[slot] <= age[slot]) && tested(slot) {
             let start = precise ? staticCollisionStart[slot] : previousPosition[slot], end = position[slot]
@@ -349,12 +352,16 @@ extension WPEParityParticleSystem {
                     let c = point(fromLocal, triangle.a + triangle.ac)
                     let contact = Self.sweptPolygonContact(start: start, motion: motion, radius: radius,
                                                            corners: systemDeterminant < 0 ? [a, c, b] : [a, b, c])
-                    if let contact, contact.time < best?.time ?? .infinity {
+                    guard let contact else { return }
+                    if contact.time < best?.time ?? .infinity
+                        || contact.time == 0 && best?.time == 0 && contact.depth > best?.depth ?? .infinity {
                         best = contact
                     }
                 }
                 if let best {
-                    respondToSweep(response, slot: slot, start: start, motion: motion, contact: best)
+                    let turned = metric * best.normal
+                    respondToSweep(response, slot: slot, start: start, motion: motion, contact: best,
+                                   push: turned / simd_dot(best.normal, turned))
                 }
                 continue
             }
