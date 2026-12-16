@@ -394,7 +394,8 @@ private struct WPEParitySceneEmitter {
                                               objectID: object.id, shader: "effectpassthrough_4",
                                               source: .layerPassthrough(colorBlendMode: blendMode,
                                                                         layerFog: object.materialFog,
-                                                                        puppet: object.puppet),
+                                                                        puppet: object.puppet,
+                                                                        pathDeform: object.pathDeform),
                                               reads: [composites[current], Resource.fullFrameBuffer],
                                               target: destination.color,
                                               blend: publishBlend,
@@ -835,7 +836,7 @@ private struct WPEParitySceneEmitter {
 
 private extension WPEParitySceneObject {
     var layerGeometry: WPEParitySceneDraw.Geometry {
-        puppet == nil ? .layerMesh : .puppetMesh
+        pathDeform != nil ? .pathMesh : puppet == nil ? .layerMesh : .puppetMesh
     }
 
     /// FUN_140099980 with the layer's flags.

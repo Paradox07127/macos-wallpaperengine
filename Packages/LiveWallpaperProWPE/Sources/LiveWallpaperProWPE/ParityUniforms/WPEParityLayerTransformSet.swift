@@ -33,12 +33,15 @@ public struct WPEParityLayerTransformSet: Sendable {
     private let attachments: [String: (bone: Int, matrix: simd_float4x4)]
     /// Each attachment parent's rest-pose bone worlds, used until an animator supplies the frame's.
     private let restBones: [String: [simd_float4x4]]
+    public private(set) var paths: [String: WPEParityPath]
+    private var pathTexts: [String: String] = [:]
 
     /// `puppetModels` (`WPEParityProgramScene.puppetModels`) resolves attachments: the parent's first MDAT entry with
     /// the name (1401fd510.c); a parent without a puppet resolves none (slot 14 returns −1).
     public init(camera: WPEParityCamera, layers: [WPEParityLayerTransform],
-                puppetModels: [String: WPEPuppetModel] = [:]) {
+                puppetModels: [String: WPEPuppetModel] = [:], paths: [String: WPEParityPath] = [:]) {
         self.camera = camera
+        self.paths = paths
         let byID = Dictionary(layers.map { ($0.id, $0) }) { first, _ in first }
         self.layers = byID
         var attachments: [String: (bone: Int, matrix: simd_float4x4)] = [:]
@@ -67,7 +70,7 @@ public struct WPEParityLayerTransformSet: Sendable {
                 parentID = candidate
             }
             let result = parent * Self.attachmentMatrix(attachments[id], bones: parentID.flatMap { restBones[$0] })
-                * layer.local
+                * Self.followMatrix(layer, paths: paths) * layer.local
             worlds[id] = result
             order.append((id, parentID))
             return result
@@ -94,6 +97,12 @@ public struct WPEParityLayerTransformSet: Sendable {
         return bones[attachment.bone] * attachment.matrix
     }
 
+    private static func followMatrix(_ layer: WPEParityLayerTransform,
+                                     paths: [String: WPEParityPath]) -> simd_float4x4 {
+        guard layer.followsPath, let path = layer.parentID.flatMap({ paths[$0] }) else { return matrix_identity_float4x4 }
+        return path.followMatrix(progress: layer.pathProgress, align: layer.pathAlign)
+    }
+
     /// A re-laid text layer's FBO extent also sizes its final composite and cursor quad.
     public mutating func setSize(_ id: String, size: SIMD2<Float>) {
         layers[id]?.size = size
@@ -111,6 +120,7 @@ public struct WPEParityLayerTransformSet: Sendable {
     @discardableResult
     public mutating func applyFields(state: WPEParitySceneState) -> Bool {
         var changed = false
+        var moved = false
         for id in layers.keys {
             if case let .vector(value)? = state.scriptField("parallaxDepth", of: id) {
                 let depth = SIMD2(value.x, value.y)
@@ -126,8 +136,35 @@ public struct WPEParityLayerTransformSet: Sendable {
                     changed = true
                 }
             }
+            var follow = layers[id]
+            if case let .vector(value)? = state.scriptField("pathfollow", of: id) {
+                follow?.followsPath = value.x != 0
+            }
+            if case let .vector(value)? = state.scriptField("pathprogress", of: id) {
+                follow?.pathProgress = value.x
+            }
+            if case let .vector(value)? = state.scriptField("pathalign", of: id) {
+                follow?.pathAlign = value.x != 0
+            }
+            var path = paths[id]
+            if case let .integer(quality)? = state.scriptField("pathquality", of: id),
+               path?.quality != min(max(Int(quality), 0), 2) {
+                path?.quality = min(max(Int(quality), 0), 2)
+            }
+            if case let .string(text)? = state.scriptField("path", of: id), pathTexts[id] != text, let current = path {
+                pathTexts[id] = text
+                path = WPEParityPath(jsonText: text, quality: current.quality)
+            }
+            if follow != layers[id] || path != paths[id] {
+                layers[id] = follow
+                paths[id] = path
+                moved = true
+            }
         }
-        return changed
+        if moved {
+            refreshWorlds()
+        }
+        return changed || moved
     }
 
     /// Recomputes every world matrix from the current local transforms, parents on the left. `boneWorlds` gives a
@@ -135,8 +172,9 @@ public struct WPEParityLayerTransformSet: Sendable {
     /// has none for use the rest pose. WPE recomputes attached worlds every frame.
     public mutating func refreshWorlds(boneWorlds: (String) -> [simd_float4x4]? = { _ in nil }) {
         for (id, parentID) in order {
-            guard let local = layers[id]?.local else { continue }
+            guard let layer = layers[id] else { continue }
             let parent = parentID.flatMap { worlds[$0] } ?? matrix_identity_float4x4
+            let local = Self.followMatrix(layer, paths: paths) * layer.local
             guard let attachment = attachments[id], let parentID else {
                 worlds[id] = parent * local
                 continue
@@ -152,11 +190,21 @@ public struct WPEParityLayerTransformSet: Sendable {
                 alignment: WPEParityCameraAlignment = .noCrop, cameraZoom: Float = 1,
                 textSizes: [String: SIMD2<Float>] = [:], imageSizes: [String: SIMD2<Float>] = [:],
                 puppetModels: [String: WPEPuppetModel] = [:]) {
+        let objects = Dictionary(document.resolvedObjectsJSON.compactMap { object in
+            WPEParitySceneAnimations.id(object).map { ($0, object) }
+        }) { _, last in last }
+        var layers = WPEParityLayerTransform.layers(document: document, imageSizes: imageSizes)
+            + WPEParityLayerTransform.textLayers(document: document, sizes: textSizes)
+        for index in layers.indices {
+            let object = objects[layers[index].id]
+            layers[index].followsPath = WPEParityProgramScene.flag(object?["pathfollow"])
+            layers[index].pathProgress = WPEParityProgramScene.number(object?["pathprogress"]).map(Float.init) ?? 0
+            layers[index].pathAlign = WPEParityProgramScene.flag(object?["pathalign"])
+        }
         self.init(camera: WPEParityCamera(document: document, renderTargetSize: renderTargetSize,
                                           alignment: alignment, cameraZoom: cameraZoom),
-                  layers: WPEParityLayerTransform.layers(document: document, imageSizes: imageSizes)
-                      + WPEParityLayerTransform.textLayers(document: document, sizes: textSizes),
-                  puppetModels: puppetModels)
+                  layers: layers, puppetModels: puppetModels,
+                  paths: Dictionary(document.pathObjects.map { ($0.id, $0.path) }) { first, _ in first })
     }
 
     /// W: what children compose with.

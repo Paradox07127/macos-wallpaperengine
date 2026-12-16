@@ -609,6 +609,20 @@ struct WPEParityFrameDrawPlanner {
             else { throw .pipeline("vertex or index buffer allocation failed") }
             geometry = .mesh(vertices: buffers.vertices, indices: buffers.indices, indexCount: buffers.indexCount,
                              indexType: buffers.indexType)
+        } else if case let .scene(draw) = description, draw.geometry == .pathMesh,
+                  let deform = sceneObject?.pathDeform {
+            let ribbon = plan.scene.engineFlags.orthographicProjection ? nil
+                : WPEParityPathDeform.Ribbon(model: layers.model(draw.objectID), eye: layers.camera.eyePosition)
+            guard let mesh = deform.mesh(ribbon: ribbon), !mesh.indices.isEmpty else {
+                throw .pipeline("\(shader): \(draw.pass) has an empty path mesh")
+            }
+            guard let buffers = Self.geometry(mesh.vertices.map {
+                Vertex(position: $0.position, texcoord: $0.texcoord, normal: $0.normal, tangent: $0.tangent,
+                       texcoord1: $0.pathDistance)
+            }, indices: mesh.indices, inputs: artifact.vertex.reflection.vertexInputs, device: device)
+            else { throw .pipeline("vertex or index buffer allocation failed") }
+            geometry = .mesh(vertices: buffers.vertices, indices: buffers.indices, indexCount: buffers.indexCount,
+                             indexType: .uint32)
         } else {
             let inputs = artifact.vertex.reflection.vertexInputs
             let buffers = if case let .scene(draw) = description, draw.geometry == .modelMesh {

@@ -114,9 +114,11 @@ public struct WPEParitySceneMaterialSource: Hashable, Sendable {
     public var shader: String?
     /// Texture names the engine sets on the material's slots for this draw.
     public var textures: [Int: String]
+    public var constants: [String: [Double]]
 
     public init(materialPath: String, materialPass: Int = 0, effectFile: String? = nil, effectPass: Int? = nil,
-                combos: [String: Int] = [:], shader: String? = nil, textures: [Int: String] = [:]) {
+                combos: [String: Int] = [:], shader: String? = nil, textures: [Int: String] = [:],
+                constants: [String: [Double]] = [:]) {
         self.materialPath = materialPath
         self.materialPass = materialPass
         self.effectFile = effectFile
@@ -124,6 +126,7 @@ public struct WPEParitySceneMaterialSource: Hashable, Sendable {
         self.combos = combos
         self.shader = shader
         self.textures = textures
+        self.constants = constants
     }
 
     public static let composeLayer = WPEParitySceneMaterialSource(materialPath: "materials/util/composelayer.json")
@@ -135,13 +138,16 @@ public struct WPEParitySceneMaterialSource: Hashable, Sendable {
     /// when the layer material's own program (`layerFog`) has no FOG ≠ 0. Material flag 0x18 (LIGHTING/REFLECTION=0)
     /// is not modelled: the document does not carry it.
     public static func layerPassthrough(colorBlendMode: Int, layerFog: Bool,
-                                        puppet: WPEParityScenePuppet? = nil) -> WPEParitySceneMaterialSource {
+                                        puppet: WPEParityScenePuppet? = nil,
+                                        pathDeform: WPEParityPathDeform? = nil) -> WPEParitySceneMaterialSource {
         var combos = ["BLENDMODE": colorBlendMode == 31 ? 0 : colorBlendMode]
         if layerFog {
             combos["FOG_COMPUTED"] = 1
         }
         combos.merge(puppet?.skinningCombos ?? [:]) { _, new in new }
-        return WPEParitySceneMaterialSource(materialPath: "materials/util/effectpassthrough_4.json", combos: combos)
+        combos.merge(pathDeform?.combos ?? [:]) { _, new in new }
+        return WPEParitySceneMaterialSource(materialPath: "materials/util/effectpassthrough_4.json", combos: combos,
+                                            constants: pathDeform?.constants ?? [:])
     }
 
     /// basefont(_depth) for grey glyphs, basefontrgba(_depth) for colour glyphs (1401b3430.c:145-244).
@@ -586,6 +592,7 @@ public struct WPEParitySceneObject: Hashable, Sendable {
     public var materialFrameReads: [String: [WPEResourceID]]
     /// Common flag 0x100: in the scene's transparent member vector (14018ff60.c:347-350).
     public var transparentMember: Bool
+    public var pathDeform: WPEParityPathDeform?
 
     public init(id: String, kind: Kind = .image, sortKey: Int = 0, visible: Bool = true, width: Int, height: Int,
                 materialShader: String = "genericimage2", material: WPEParitySceneMaterialSource? = nil,
@@ -595,7 +602,8 @@ public struct WPEParitySceneObject: Hashable, Sendable {
                 fullscreen: Bool = false, ledSource: Bool = false, puppetForcesComposite: Bool = false,
                 puppet: WPEParityScenePuppet? = nil, noInterpolation: Bool = false, clampUVs: Bool = true,
                 parentID: String? = nil, effects: [WPEParitySceneEffect] = [], dependencyTarget: Bool = false,
-                materialFrameReads: [String: [WPEResourceID]] = [:], transparentMember: Bool = false) {
+                materialFrameReads: [String: [WPEResourceID]] = [:], transparentMember: Bool = false,
+                pathDeform: WPEParityPathDeform? = nil) {
         self.id = id
         self.kind = kind
         self.sortKey = sortKey
@@ -621,6 +629,7 @@ public struct WPEParitySceneObject: Hashable, Sendable {
         self.dependencyTarget = dependencyTarget
         self.materialFrameReads = materialFrameReads
         self.transparentMember = transparentMember
+        self.pathDeform = pathDeform
     }
 
     /// Layer bit4 (1401e6f50.c:24-29), without the global 0x1800000 flag.

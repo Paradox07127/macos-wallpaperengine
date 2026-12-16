@@ -65,6 +65,7 @@ public enum WPESceneDocumentParser {
         var textObjects: [WPESceneTextObject] = []
         var soundObjects: [WPESceneSoundObject] = []
         var lightObjects: [WPESceneLightObject] = []
+        var pathObjects: [WPEScenePathObject] = []
         var objectPaintOrder: [String: Int] = [:]
 
         for (index, entry) in rawObjects.enumerated() {
@@ -146,6 +147,14 @@ public enum WPESceneDocumentParser {
                ) {
                 lightObjects.append(object)
             }
+            if kind == .unknown, let entryID, hasValue(entry, "path") {
+                let quality = parseInt(entry["pathquality"]) ?? 1
+                pathObjects.append(WPEScenePathObject(
+                    id: entryID, name: nonEmptyString(entry["name"]) ?? entryID, parentObjectID: parentID(in: entry),
+                    visible: parseBool(entry["visible"]) ?? true,
+                    path: WPEParityPath(json: entry["path"], quality: min(max(quality, 0), 2))
+                ))
+            }
         }
 
         return WPESceneDocument(
@@ -163,6 +172,7 @@ public enum WPESceneDocumentParser {
             textObjects: textObjects,
             soundObjects: soundObjects,
             lightObjects: lightObjects,
+            pathObjects: pathObjects,
             objectPaintOrder: objectPaintOrder,
             objectParentByID: objectParentByID,
             ownVisibilityByID: ownVisibilityByID,

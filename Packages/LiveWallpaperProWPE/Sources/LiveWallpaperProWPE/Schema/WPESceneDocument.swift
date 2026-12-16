@@ -23,6 +23,7 @@ public struct WPESceneDocument: Equatable, Sendable {
     public let textObjects: [WPESceneTextObject]
     public let soundObjects: [WPESceneSoundObject]
     public let lightObjects: [WPESceneLightObject]
+    public let pathObjects: [WPEScenePathObject]
     /// WPE objects-array paint order (earlier behind later) for z-interleave.
     public let objectPaintOrder: [String: Int]
     /// Parent chain + own baked visible; runtime ANDs live ancestor visibility
@@ -46,6 +47,7 @@ public struct WPESceneDocument: Equatable, Sendable {
         textObjects: [WPESceneTextObject] = [],
         soundObjects: [WPESceneSoundObject] = [],
         lightObjects: [WPESceneLightObject] = [],
+        pathObjects: [WPEScenePathObject] = [],
         objectPaintOrder: [String: Int] = [:],
         objectParentByID: [String: String] = [:],
         ownVisibilityByID: [String: Bool] = [:],
@@ -66,11 +68,20 @@ public struct WPESceneDocument: Equatable, Sendable {
         self.textObjects = textObjects
         self.soundObjects = soundObjects
         self.lightObjects = lightObjects
+        self.pathObjects = pathObjects
         self.objectPaintOrder = objectPaintOrder
         self.objectParentByID = objectParentByID
         self.ownVisibilityByID = ownVisibilityByID
         self.sortOrderByID = sortOrderByID
     }
+}
+
+public struct WPEScenePathObject: Equatable, Sendable, Identifiable {
+    public let id: String
+    public let name: String
+    public let parentObjectID: String?
+    public let visible: Bool
+    public let path: WPEParityPath
 }
 
 public struct WPESceneTransformHostObject: Equatable, Sendable, Identifiable {

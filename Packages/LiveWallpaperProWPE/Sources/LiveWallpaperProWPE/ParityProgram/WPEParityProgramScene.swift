@@ -139,6 +139,7 @@ public struct WPEParityProgramScene: Sendable {
         var authoredObjects: [WPEParityAuthoredObject] = []
         var sceneObjects: [WPEParitySceneObject] = []
         var models: [String: WPEPuppetModel] = [:]
+        let paths = Dictionary(document.pathObjects.map { ($0.id, $0.path) }) { first, _ in first }
         for (index, image) in document.imageObjects.enumerated() {
             let isModel = image.imageRelativePath.lowercased().hasSuffix(".mdl")
             let modelFile = isModel
@@ -237,6 +238,29 @@ public struct WPEParityProgramScene: Sendable {
             default:
                 false
             }
+            var pathDeform: WPEParityPathDeform?
+            if !isModel, Self.flag(authored?["pathdeform"]),
+               let source = Self.string(authored?["pathdeformsource"]) ?? Self.numericID(authored?["pathdeformsource"]),
+               let path = paths[source] {
+                func value(_ key: String) -> Float? {
+                    Self.number(authored?["pathdeform\(key)"]).map(Float.init)
+                }
+                func mode(_ key: String) -> Int32 {
+                    Self.number(authored?["pathdeform\(key)"]).flatMap { WPEAuthoredInteger.truncated($0, as: Int32.self) } ?? 0
+                }
+                let header = material?.textures[0].flatMap(assets.textureHeader(named:))
+                let uvScale: SIMD2<Float> = header.map { $0.flags & 4 != 0 || $0.textureWidth == 0 || $0.textureHeight == 0 ? .one
+                    : SIMD2(Float($0.imageWidth) / Float($0.textureWidth), Float($0.imageHeight) / Float($0.textureHeight))
+                } ?? .one
+                pathDeform = WPEParityPathDeform(path: path, mode: mode("mode"), orientation: mode("orientation"),
+                                                 progress: value("progress") ?? 1,
+                                                 alignStart: value("alignstart").map { $0 != 0 } ?? true,
+                                                 alignEnd: value("alignend").map { $0 != 0 } ?? true,
+                                                 width: value("width") ?? 0, length: value("length") ?? 0,
+                                                 feather: value("feather") ?? 0,
+                                                 layerSize: SIMD2(Float(objectWidth), Float(objectHeight)),
+                                                 uvScale: uvScale)
+            }
             sceneObjects.append(WPEParitySceneObject(
                 id: image.id, kind: kind, sortKey: document.objectPaintOrder[image.id] ?? index,
                 visible: Self.visible(image.id, document), width: objectWidth, height: objectHeight,
@@ -258,7 +282,7 @@ public struct WPEParityProgramScene: Sendable {
                 parentID: image.parentObjectID,
                 // Only object types 1 and 4, image and text, take the flags.
                 dependencyTarget: kind == .image && dependencyTargets.contains(image.id),
-                materialFrameReads: frameReads, transparentMember: transparentMember
+                materialFrameReads: frameReads, transparentMember: transparentMember, pathDeform: pathDeform
             ))
         }
         // Text layers come next so `authoredObjects` still lines up with the leading scene objects.
@@ -540,11 +564,12 @@ public struct WPEParityProgramScene: Sendable {
     func material(for draw: WPEParitySceneDraw) -> WPEParityProgramMaterial? {
         guard let source = draw.source else { return nil }
         var stored = source
-        (stored.combos, stored.textures) = ([:], [:])
+        (stored.combos, stored.textures, stored.constants) = ([:], [:], [:])
         let objectID = createdTemplates[draw.objectID] ?? draw.objectID
         var material = materials[MaterialKey(objectID: objectID, effectID: draw.effectID, source: stored)]
             ?? WPEParityProgramMaterial(path: source.materialPath, pass: source.materialPass, assets: assets)
         material?.merge(combos: source.combos, textures: source.textures)
+        material?.constants.merge(source.constants) { _, new in new }
         if let shader = source.shader {
             material?.shader = shader
         }
@@ -569,7 +594,7 @@ public struct WPEParityProgramScene: Sendable {
     /// The scene material pass whose constants `draw` uses; nil for engine materials, which the scene cannot set.
     func passKey(for draw: WPEParitySceneDraw) -> WPEParityMaterialPassKey? {
         guard var stored = draw.source else { return nil }
-        (stored.combos, stored.textures) = ([:], [:])
+        (stored.combos, stored.textures, stored.constants) = ([:], [:], [:])
         let key = MaterialKey(objectID: createdTemplates[draw.objectID] ?? draw.objectID, effectID: draw.effectID,
                               source: stored)
         guard materials[key] != nil else { return nil }

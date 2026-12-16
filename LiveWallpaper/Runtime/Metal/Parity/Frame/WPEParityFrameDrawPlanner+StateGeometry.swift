@@ -24,6 +24,8 @@ extension WPEParityFrameDrawPlanner {
         var blendIndices = SIMD4<UInt32>.zero
         var blendWeights = SIMD4<Float>.zero
         var normal = SIMD3<Float>(0, 0, 1)
+        var tangent = SIMD4<Float>.zero
+        var texcoord1 = SIMD2<Float>.zero
     }
 
     /// One model sub-mesh using the preserved MDLV stream; u32 meshes upload R32 indices (14009a880.c:58-68).
@@ -212,6 +214,8 @@ extension WPEParityFrameDrawPlanner {
                 case .position: unsafeBitCast(SIMD4(vertex.position, 1), to: SIMD4<UInt32>.self)
                 case .texcoord0: unsafeBitCast(SIMD4(lowHalf: vertex.texcoord, highHalf: .zero), to: SIMD4<UInt32>.self)
                 case .normal: unsafeBitCast(SIMD4(vertex.normal, 0), to: SIMD4<UInt32>.self)
+                case .tangent: unsafeBitCast(vertex.tangent, to: SIMD4<UInt32>.self)
+                case .texcoord1: unsafeBitCast(SIMD4(lowHalf: vertex.texcoord1, highHalf: .zero), to: SIMD4<UInt32>.self)
                 case .blendWeights: unsafeBitCast(vertex.blendWeights, to: SIMD4<UInt32>.self)
                 case .color: unsafeBitCast(SIMD4<Float>(repeating: 1), to: SIMD4<UInt32>.self)
                 case .blendIndices: vertex.blendIndices
@@ -227,7 +231,7 @@ extension WPEParityFrameDrawPlanner {
     }
 
     private enum VertexSource {
-        case position, texcoord0, normal, blendWeights, color, blendIndices, zero
+        case position, texcoord0, texcoord1, normal, tangent, blendWeights, color, blendIndices, zero
 
         init(name: String) {
             self = if name.hasPrefix("blendindices") {
@@ -236,8 +240,12 @@ extension WPEParityFrameDrawPlanner {
                 .position
             } else if name == "texcoord0" {
                 .texcoord0
+            } else if name == "texcoord1" {
+                .texcoord1
             } else if name.hasPrefix("normal") {
                 .normal
+            } else if name.hasPrefix("tangent") {
+                .tangent
             } else if name.hasPrefix("blendweight") {
                 .blendWeights
             } else if name.hasPrefix("color") {

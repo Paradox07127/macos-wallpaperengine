@@ -21,6 +21,7 @@ public struct WPEParitySceneDraw: Hashable, Sendable {
         case puppetMesh
         /// One `WPEParityScenePuppet.clipSegments` entry of the layer's puppet, transformed by the layer MVP.
         case puppetSegment(Int)
+        case pathMesh
         /// The meshes of the object's `.mdl` file.
         case modelMesh
         /// The vertices a particle renderer entry writes this frame.

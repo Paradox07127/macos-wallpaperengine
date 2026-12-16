@@ -50,6 +50,9 @@ public struct WPEParityLayerTransform: Sendable, Equatable {
     public var perspective: Bool
     /// The object's own `"attachment"` string, which a puppet parent resolves to an attachment point.
     public var attachment: String?
+    public var followsPath = false
+    public var pathProgress: Float = 0
+    public var pathAlign = false
 
     public init(id: String, parentID: String? = nil, origin: SIMD3<Float>, angles: SIMD3<Float> = .zero,
                 scale: SIMD3<Float> = .one, size: SIMD2<Float> = .zero, alignment: WPEParityLayerAlignment = .center,

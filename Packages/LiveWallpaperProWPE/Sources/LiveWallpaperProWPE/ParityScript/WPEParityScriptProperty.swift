@@ -58,6 +58,7 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
         case scene
         /// One puppet `animationlayers[i]` entry (IAnimationLayer, 1401730d0.c:21-51).
         case animationLayer
+        case path
     }
 
     public enum Target: Hashable, Sendable {
@@ -214,6 +215,9 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
         WPEParityScriptProperty(name: "name", owner: .object, type: .string),
         WPEParityScriptProperty(name: "solid", owner: .object, type: .flagBool),
         WPEParityScriptProperty(name: "disablepropagation", owner: .object, type: .flagBool),
+        WPEParityScriptProperty(name: "pathfollow", owner: .object, type: .flagBool),
+        WPEParityScriptProperty(name: "pathprogress", owner: .object, type: .float),
+        WPEParityScriptProperty(name: "pathalign", owner: .object, type: .flagBool),
     ]
 
     /// Layer visible: +0x120 bit0, no hook.
@@ -233,6 +237,20 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
         WPEParityScriptProperty(name: "clampuvs", owner: .image, type: .flagBool),
         WPEParityScriptProperty(name: "ledsource", owner: .image, type: .flagBool),
         WPEParityScriptProperty(name: "colorBlendMode", owner: .image, type: .int),
+        WPEParityScriptProperty(name: "pathdeform", owner: .image, type: .flagBool),
+        WPEParityScriptProperty(name: "pathdeformmode", owner: .image, type: .int),
+        WPEParityScriptProperty(name: "pathdeformorientation", owner: .image, type: .int),
+        WPEParityScriptProperty(name: "pathdeformprogress", owner: .image, type: .float),
+        WPEParityScriptProperty(name: "pathdeformalignstart", owner: .image, type: .flagBool),
+        WPEParityScriptProperty(name: "pathdeformalignend", owner: .image, type: .flagBool),
+        WPEParityScriptProperty(name: "pathdeformwidth", owner: .image, type: .float),
+        WPEParityScriptProperty(name: "pathdeformlength", owner: .image, type: .float),
+        WPEParityScriptProperty(name: "pathdeformfeather", owner: .image, type: .float),
+    ]
+
+    public static let path: [WPEParityScriptProperty] = [
+        WPEParityScriptProperty(name: "pathquality", owner: .path, type: .int),
+        WPEParityScriptProperty(name: "path", owner: .path, type: .string),
     ]
 
     /// Effect visible: the hook recounts visible effects and rebuilds the passes (1401e6300.c:17-30).
@@ -390,6 +408,7 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
         case .camera: base + [visible] + camera
         case .light: base + [visible] + light
         case .group: base + [visible]
+        case .path: base + [visible] + path
         }
     }
 
@@ -405,7 +424,7 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
 
 /// The descriptor table a layer registers, by the object class the scene JSON names.
 public enum WPEParityScriptLayerKind: Int, Sendable, CaseIterable {
-    case image, text, particle, sound, camera, group, light
+    case image, text, particle, sound, camera, group, light, path
 
     /// Shared by script slots and native-unit animation bindings; neither keeps a second object registry.
     public static func classify(id: String, object: WPESceneJSONValue,
@@ -428,6 +447,9 @@ public enum WPEParityScriptLayerKind: Int, Sendable, CaseIterable {
         }
         if document.lightObjects.contains(where: { $0.id == id }) {
             return .light
+        }
+        if document.pathObjects.contains(where: { $0.id == id }) {
+            return .path
         }
         return .group
     }
