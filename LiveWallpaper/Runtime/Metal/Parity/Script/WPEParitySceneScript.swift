@@ -120,8 +120,14 @@ final class WPEParitySceneScript {
     }
 
     /// Some object or the general block carries a property script.
-    static func hasScripts(_ document: WPESceneDocument) -> Bool {
-        !document.paritySeeds.scripts.isEmpty
+    static func hasScripts(_ document: WPESceneDocument, assets: WPEParityProgramAssets) -> Bool {
+        !document.paritySeeds.scripts.isEmpty || document.paritySeeds.objects.contains { object in
+            guard object.isCamera, let path = object.path,
+                  let items = WPEParityCameraQueue.items(path: path, assets: assets) else { return false }
+            return items.contains { item in
+                WPEParityScriptProperty.cameraPath(item: 0).contains { item.record[$0.name]?["script"] != nil }
+            }
+        }
     }
 
     init(document: WPESceneDocument, state: WPEParitySceneState, assets: WPEParityProgramAssets,

@@ -523,7 +523,7 @@ final class WPEParitySceneDriver {
             // Unverified whether WPE fails the scene on a precache entry (1401515b0); the entry is skipped.
             try await preloadMaterials(precached, source: "precache", renderer: renderer, shaders: shaders,
                                        generation: generation)
-            if WPEParitySceneScript.hasScripts(document) {
+            if WPEParitySceneScript.hasScripts(document, assets: plan.scene.assets) {
                 do {
                     var connectedHost = scriptHost
                     connectedHost.pauseVideoTexture = renderer.scriptVideoPause

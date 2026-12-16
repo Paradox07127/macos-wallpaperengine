@@ -828,7 +828,7 @@ final class WPEParityParticleSceneTests: XCTestCase {
         let renderer = try await WPEParityFrameRenderer(plan: plan, device: device, queue: queue,
                                                         shaders: .init(store: store, compilerIdentity: compiler.compilerIdentity, bindingABIVersion: 1),
                                                         particleSeed: 7, particleArenaBytes: budget)
-        if WPEParitySceneScript.hasScripts(document) {
+        if WPEParitySceneScript.hasScripts(document, assets: plan.scene.assets) {
             try renderer.attachScript(WPEParitySceneScript(
                 document: plan.document, state: renderer.instance.state, assets: plan.scene.assets,
                 canvasSize: renderer.pathCamera.size,

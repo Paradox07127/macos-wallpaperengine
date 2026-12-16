@@ -53,15 +53,16 @@ struct WPEParitySceneScriptSeedTests {
 
     @Test("A script key at any depth of general or objects marks the scene as scripted")
     func scriptKeysAtAnyDepth() throws {
-        #expect(try !WPEParitySceneScript.hasScripts(Self.document(objects: [["id": 1, "alpha": 1]])))
+        let assets = WPEParityProgramAssets(sources: [])
+        #expect(try !WPEParitySceneScript.hasScripts(Self.document(objects: [["id": 1, "alpha": 1]]), assets: assets))
         let origin: [String: Any] = ["value": "0 0 0", "script": Self.source]
-        #expect(try WPEParitySceneScript.hasScripts(Self.document(objects: [["id": 1, "origin": origin]])))
+        #expect(try WPEParitySceneScript.hasScripts(Self.document(objects: [["id": 1, "origin": origin]]), assets: assets))
         let strength: [String: Any] = ["value": 2, "script": Self.source]
-        #expect(try WPEParitySceneScript.hasScripts(Self.document(general: ["bloomstrength": strength])))
+        #expect(try WPEParitySceneScript.hasScripts(Self.document(general: ["bloomstrength": strength]), assets: assets))
         #expect(try WPEParitySceneScript.hasScripts(Self.document(objects: [["id": 1, "effects": [
             ["id": 2, "passes": [["constantshadervalues": ["speed": ["value": 1, "script": Self.source]]]]],
-        ]]])))
-        #expect(try WPEParitySceneScript.hasScripts(Self.document(general: ["custom": ["script": NSNull()]])),
+        ]]]), assets: assets))
+        #expect(try WPEParitySceneScript.hasScripts(Self.document(general: ["custom": ["script": NSNull()]]), assets: assets),
                 "a null script key still counts")
     }
 

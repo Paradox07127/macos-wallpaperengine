@@ -333,7 +333,7 @@ public final class WPEParityScriptEngine {
     /// Rebound like materialFunctionHandler. Arguments: particle layer ID, command, emitParticles count (else 0).
     /// Returns 1/0 for isPlaying, 0 otherwise; nil = no loaded particle system for the layer.
     public var particleSystemHandler: ((String, ParticleCommand, Int32) -> Double?)?
-    public var pathHandler: ((String, Int, PathCommand, Float, Bool, Bool) -> Float?)?
+    public var pathHandler: ((String, Int, PathCommand, Float, Bool, Bool, Float) -> Float?)?
     /// Rebound like materialFunctionHandler. Arguments: owner layer ID, material pass (nil = the layer), name.
     public var propertyAnimationLookup: ((String?, WPEParityMaterialPassKey?, String) -> WPEParityPropertyAnimation?)?
     /// Rebound like materialFunctionHandler. Arguments: layer ID, kind, the callback's flushed state; returns the

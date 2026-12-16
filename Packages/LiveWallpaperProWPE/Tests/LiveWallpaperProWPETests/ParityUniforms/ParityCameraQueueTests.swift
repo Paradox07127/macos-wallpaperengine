@@ -135,6 +135,15 @@ final class ParityCameraQueueTests: XCTestCase {
         XCTAssertEqual(noon.origin.x, 15, accuracy: 0.02, "time of day sets the clock to duration · daytime")
     }
 
+    func testNonfiniteScriptRateOnALoopingPathSamplesFrameZeroInsteadOfTrapping() throws {
+        let (queue, document) = try ramp(mode: "loop")
+        var state = WPEParitySceneState(document: document, hdr: false)
+        state.setScriptField("paths.0.rate", of: "1", to: .vector(SIMD4(.infinity, 0, 0, 0)), invalidating: .none)
+        let output = try XCTUnwrap(queue.advance(dt: 0.1, daytime: 0, world: matrix_identity_float4x4, orthographic: true,
+                                                 active: true, state: &state))
+        XCTAssertTrue(output.origin.x.isNaN, "a NaN clock truncates to frame 0 and interpolates with a NaN fraction")
+    }
+
     func testPathEventsAndRepeatedSequence() throws {
         let (queue, document) = try fixture(mode: "sequential", visible: [true, true]) { _, _ in 0 }
         var state = WPEParitySceneState(document: document, hdr: false)
@@ -160,12 +169,66 @@ final class ParityCameraQueueTests: XCTestCase {
         for _ in 0 ..< 4 {
             _ = queue.advance(dt: 0.1, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
             fired.append(queue.firedEvents)
+            queue.applyCompletionDisable(state: &state)
         }
         XCTAssertEqual(fired.map { $0.map(\.type) }, [["pathstarted", "pathcompleted"], ["pathstarted", "pathcompleted"],
                                                       ["allpathscompleted"], []])
         XCTAssertNil(fired[2].first?.path)
         XCTAssertEqual(queue.selectedIndex, 1, "the finished sequence keeps its last path")
         XCTAssertFalse(state.isVisible("1"))
+    }
+
+    func testCompletionHandlerRestartKeepsTheCameraVisible() throws {
+        let (queue, document) = try fixture(mode: "sequential", visible: [true, true],
+                                            flags: ["repeatsequence": false, "disableaftercompletion": ["value": true]]) { _, _ in 0 }
+        var state = WPEParitySceneState(document: document, hdr: false)
+        let identity = matrix_identity_float4x4
+        for _ in 0 ..< 3 {
+            _ = queue.advance(dt: 0.1, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
+        }
+        XCTAssertEqual(queue.firedEvents.map(\.type), ["allpathscompleted"])
+        XCTAssertTrue(state.isVisible("1"), "the camera stays enabled until its completion handlers have run")
+        XCTAssertEqual(queue.command(.restart, item: 0, value: 0, visible: true, cameraVisible: true, daytime: 0), 1)
+        queue.applyCompletionDisable(state: &state)
+        XCTAssertTrue(state.isVisible("1"), "a handler that restarted the sequence cancels the automatic disable")
+        _ = queue.advance(dt: 0.05, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
+        XCTAssertEqual(queue.selectedIndex, 0)
+        XCTAssertEqual(queue.firedEvents.map(\.type), ["pathstarted"])
+    }
+
+    func testHidingThePlayingLastUnplayedPathCompletesTheSequence() throws {
+        let (queue, document) = try fixture(mode: "sequential", visible: [true, true],
+                                            flags: ["repeatsequence": false, "disableaftercompletion": ["value": true]]) { _, _ in 0 }
+        var state = WPEParitySceneState(document: document, hdr: false)
+        let identity = matrix_identity_float4x4
+        for _ in 0 ..< 3 {
+            _ = queue.advance(dt: 0.05, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
+        }
+        XCTAssertEqual(queue.selectedIndex, 1)
+        XCTAssertEqual(queue.firedEvents.map(\.type), ["pathstarted"])
+        state.setScriptField("paths.1.visible", of: "1", to: .vector(.zero), invalidating: .none)
+        XCTAssertNil(queue.advance(dt: 0.05, daytime: 0, world: identity, orthographic: true, active: true, state: &state))
+        XCTAssertEqual(queue.firedEvents.map(\.type), ["allpathscompleted"])
+        queue.applyCompletionDisable(state: &state)
+        XCTAssertFalse(state.isVisible("1"))
+    }
+
+    func testHidingARequestedPathCancelsTheRequestAndKeepsTheCurrentPath() throws {
+        let (queue, document) = try fixture(mode: "sequential", visible: [true, true, true]) { _, _ in 0 }
+        var state = WPEParitySceneState(document: document, hdr: false)
+        let identity = matrix_identity_float4x4
+        _ = queue.advance(dt: 0.05, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
+        XCTAssertEqual(queue.selectedIndex, 0)
+        XCTAssertEqual(queue.command(.play, item: 1, value: 0, visible: true, cameraVisible: true, daytime: 0), 1)
+        state.setScriptField("paths.1.visible", of: "1", to: .vector(.zero), invalidating: .none)
+        _ = queue.advance(dt: 0.025, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
+        XCTAssertEqual(queue.selectedIndex, 0)
+        XCTAssertEqual(queue.firedEvents.map(\.type), [])
+    }
+
+    func testTimeOfDayGetFrameReadsTheCurrentDaytimeBeforeSelection() throws {
+        let (queue, _) = try ramp(mode: "timeofday")
+        XCTAssertEqual(queue.command(.getFrame, item: 0, value: 0, visible: true, cameraVisible: true, daytime: 0.5), 1)
     }
 
     func testBackgroundPlayOffHoldsAnInactiveCamera() throws {

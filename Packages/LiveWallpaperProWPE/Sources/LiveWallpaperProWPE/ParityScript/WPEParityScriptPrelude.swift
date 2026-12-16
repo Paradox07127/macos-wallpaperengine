@@ -529,14 +529,13 @@ enum WPEParityScriptPrelude {
     host.addPathItem = function (base, fields, layer, index, id, clockSource) {
       const op = (code, value = 0) => host.pathCommand(layer, index, code, value);
       const item = hidden({}, {
-        __base: base,
         play() { op(0); }, pause() { op(1); }, stop() { op(2); }, reset() { op(3); }, restart() { op(4); },
         isPlaying() { const r = op(5); return r == null ? undefined : r === 1; },
         getFrame() { const r = op(6); return r == null ? undefined : r; },
-        setFrame(frame) { if (typeof frame === 'number' && Number.isFinite(frame)) op(7, frame); }
+        setFrame(frame) { if (typeof frame === 'number' && Number.isFinite(Math.fround(frame))) op(7, frame); }
       });
       for (const f of fields) {
-        Object.defineProperty(item, f.name, accessor(o => o.__base, f));
+        Object.defineProperty(item, f.name, accessor(() => base, f, o => o === item));
         owners[base + f.rel] = item;
       }
       Object.defineProperty(item, 'id', { get: () => id, enumerable: true });

@@ -169,8 +169,9 @@ final class ParityScriptCameraEventTests: XCTestCase {
         }
         let header = try XCTUnwrap(scene.document.paritySeeds.objects.first { $0.id == "2" })
         let queue = try XCTUnwrap(WPEParityCameraQueue(header: header, assets: assets) { _, _ in 0 })
-        scene.engine.pathHandler = { _, item, command, value, visible, cameraVisible in
-            queue.command(command, item: item, value: value, visible: visible, cameraVisible: cameraVisible)
+        scene.engine.pathHandler = { _, item, command, value, visible, cameraVisible, daytime in
+            queue.command(command, item: item, value: value, visible: visible, cameraVisible: cameraVisible,
+                          daytime: daytime)
         }
         return (scene, queue)
     }
@@ -235,6 +236,76 @@ final class ParityScriptCameraEventTests: XCTestCase {
         try scene.engine.start(state: &scene.state)
         scene.engine.tick(dt: 0.1, state: &scene.state)
         XCTAssertEqual(log.messages, ["rate 2", "rate 1"])
+    }
+
+    func testPathItemRateSeedRejectsNonfiniteAndStringOptionRates() throws {
+        let log = MessageLog()
+        let script = "export function update(value) { console.log('rate ' + thisObject.rate); return value; }"
+        var (scene, _) = try queueScene([
+            Self.eyePath(10, ["options": ["fps": 10, "length": 10, "mode": "loop", "rate": 1e40],
+                              "visible": ["value": true, "script": script]]),
+            Self.eyePath(20, ["options": ["fps": 10, "length": 10, "mode": "loop", "rate": "2"],
+                              "visible": ["value": true, "script": script]]),
+        ], log: log)
+        try scene.engine.start(state: &scene.state)
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        XCTAssertEqual(log.messages, ["rate 1", "rate 1"])
+    }
+
+    func testPathSetFrameIgnoresAFiniteDoubleThatOverflowsSinglePrecision() throws {
+        let item = """
+        let n = 0;
+        export function update(value) {
+          n++;
+          if (n === 1) { thisObject.setFrame(4); thisObject.setFrame(1e40); console.log('frame ' + thisObject.getFrame()); }
+          return value;
+        }
+        """
+        let log = MessageLog()
+        var (scene, _) = try queueScene([Self.eyePath(10, ["visible": ["value": true, "script": item]])], log: log)
+        try scene.engine.start(state: &scene.state)
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        XCTAssertEqual(log.messages, ["frame 4"])
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
+
+    func testIsPlayingSeesACameraHiddenEarlierInTheSameCallback() throws {
+        let item = """
+        let n = 0;
+        export function update(value) {
+          n++;
+          if (n === 1) {
+            console.log('before ' + thisObject.isPlaying());
+            thisLayer.visible = false;
+            console.log('after ' + thisObject.isPlaying());
+          }
+          return value;
+        }
+        """
+        let log = MessageLog()
+        var (scene, queue) = try queueScene([Self.eyePath(10, ["visible": ["value": true, "script": item]])], log: log)
+        try scene.engine.start(state: &scene.state)
+        _ = queue.advance(dt: 0.1, daytime: 0, world: matrix_identity_float4x4, orthographic: true, active: true,
+                          state: &scene.state)
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        XCTAssertEqual(log.messages, ["before true", "after false"])
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
+
+    func testPathFieldWritesIgnoreAReassignedBaseAndForeignReceivers() throws {
+        let item = """
+        export function update(value) {
+          Object.getOwnPropertyDescriptor(thisObject, 'rate').set.call({ __base: 0 }, 7);
+          thisObject.__base = 0;
+          thisObject.rate = 3;
+          return value;
+        }
+        """
+        var (scene, _) = try queueScene([Self.eyePath(10, ["visible": ["value": true, "script": item]])], log: MessageLog())
+        try scene.engine.start(state: &scene.state)
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        XCTAssertEqual(scene.state.scriptField("paths.0.rate", of: "2"), .vector(SIMD4(3, 0, 0, 0)))
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
     }
 
     func testPathEventsCarryTheScriptWrittenName() throws {

@@ -457,9 +457,12 @@ extension WPEParityScriptEngine {
                 configuration.log(1, "IPath methods are unsupported without a product camera queue consumer")
                 return nil
             }
+            if command == .isPlaying, let state = activeState {
+                flushWrites(to: &state.pointee)
+            }
             let cameraVisible = activeState?.pointee.isVisible(layers[layer].id) ?? false
             return handler(layers[layer].id, item, command, Float(value), floats[entries[item].base * 4] != 0,
-                           cameraVisible).map { NSNumber(value: $0) }
+                           cameraVisible, globals[2]).map { NSNumber(value: $0) }
         }
         let executeMaterialFunction: @convention(block) (Double, String) -> Void = { [weak self] slot, name in
             guard let self, let slot = Self.checkedLayerIndex(slot, count: slots.count),

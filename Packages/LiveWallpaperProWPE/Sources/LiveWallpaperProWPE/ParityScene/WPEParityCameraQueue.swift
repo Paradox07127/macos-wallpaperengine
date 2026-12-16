@@ -63,6 +63,9 @@ public final class WPEParityCameraQueue {
 
     private var items: [Item]
     private var eligible: [Int]
+    private var isEligible: [Bool]
+    private var reconciledGeneration: Int?
+    private var disablePending = false
     private var remaining: [Int]
     private var previousRandom: Int?
     private let authoredMode: String
@@ -85,7 +88,11 @@ public final class WPEParityCameraQueue {
             var options = authoredOptions
             options.removeValue(forKey: "parent")
             let clockProperty = WPESceneJSONValue.object(["animation": .object(["options": .object(options)])])
-            return WPEParityPropertyAnimation(property: clockProperty, valueType: .float).map { (record, options, $0) }
+            guard let clock = WPEParityPropertyAnimation(property: clockProperty, valueType: .float) else { return nil }
+            if case let .number(rate)? = options["rate"], Float(rate).isFinite {
+                clock.rate = Float(rate)
+            }
+            return (record, options, clock)
         }
     }
 
@@ -96,9 +103,6 @@ public final class WPEParityCameraQueue {
               let records = Self.items(path: path, assets: assets) else { return nil }
         var items: [Item] = []
         for (record, options, clock) in records {
-            if case let .number(rate)? = options["rate"], Float(rate).isFinite {
-                clock.rate = Float(rate)
-            }
             var channels: [WPEParityPropertyAnimation?] = []
             for name in ["center", "eye", "up", "zoom", "fov"] {
                 let count = name == "zoom" || name == "fov" ? 1 : 3
@@ -128,6 +132,7 @@ public final class WPEParityCameraQueue {
         self.path = path
         self.items = items
         eligible = items.indices.filter { items[$0].visible }
+        isEligible = items.map(\.visible)
         remaining = eligible
         authoredMode = header.sequentialQueue ? "sequential" : "random"
         repeatsSequence = header.repeatSequence
@@ -139,23 +144,40 @@ public final class WPEParityCameraQueue {
     public func advance(dt: Float, daytime: Float, world: simd_float4x4, orthographic: Bool, active: Bool,
                         state: inout WPEParitySceneState) -> Output? {
         firedEvents.removeAll(keepingCapacity: true)
-        for index in items.indices {
-            let visible = if case let .vector(value)? = state.scriptField("paths.\(index).visible", of: objectID) {
-                value.x != 0
-            } else {
-                items[index].visible
-            }
-            guard visible != eligible.contains(index) else { continue }
-            if visible {
-                eligible.append(index)
-                remaining.append(index)
-            } else {
-                eligible.removeAll { $0 == index }
-                remaining.removeAll { $0 == index }
-                if selectedIndex == index, !sequenceFinished {
-                    selectedIndex = nil
+        if reconciledGeneration != state.scriptFieldsGeneration {
+            reconciledGeneration = state.scriptFieldsGeneration
+            for index in items.indices {
+                let visible = if case let .vector(value)? = state.scriptField("paths.\(index).visible", of: objectID) {
+                    value.x != 0
+                } else {
+                    items[index].visible
+                }
+                guard visible != isEligible[index] else { continue }
+                isEligible[index] = visible
+                if visible {
+                    eligible.append(index)
+                    remaining.append(index)
+                } else {
+                    eligible.removeAll { $0 == index }
+                    remaining.removeAll { $0 == index }
+                    if requested == index {
+                        requested = nil
+                    }
+                    if selectedIndex == index, !sequenceFinished {
+                        selectedIndex = nil
+                    }
                 }
             }
+        }
+        func exhausted() -> Output? {
+            if !repeatsSequence, sequenceStarted {
+                sequenceFinished = true
+                firedEvents.append(Event(type: "allpathscompleted", path: nil))
+                disablePending = disablesAfterCompletion
+            } else {
+                selectedIndex = nil
+            }
+            return nil
         }
         self.active = active
         guard state.isAlive(objectID), state.isVisible(objectID), !eligible.isEmpty, playsInBackground || active
@@ -168,7 +190,7 @@ public final class WPEParityCameraQueue {
         var started = false
         if let request = requested {
             requested = nil
-            if let next = eligible.contains(request) ? request : select(state: state) {
+            if let next = isEligible[request] ? request : select(state: state) {
                 selectedIndex = next
                 started = true
             }
@@ -177,22 +199,11 @@ public final class WPEParityCameraQueue {
             if repeatsSequence {
                 items[index].clock.resetFinished()
             }
-            guard let next = select(state: state) else {
-                if !repeatsSequence, sequenceStarted {
-                    sequenceFinished = true
-                    firedEvents.append(Event(type: "allpathscompleted", path: nil))
-                    if disablesAfterCompletion {
-                        state.set(.visible, of: objectID, to: .zero)
-                    }
-                } else {
-                    selectedIndex = nil
-                }
-                return nil
-            }
+            guard let next = select(state: state) else { return exhausted() }
             selectedIndex = next
             started = true
         } else if !started, selectedIndex == nil {
-            guard let next = select(state: state) else { return nil }
+            guard let next = select(state: state) else { return exhausted() }
             selectedIndex = next
             started = true
         }
@@ -225,8 +236,16 @@ public final class WPEParityCameraQueue {
         return output
     }
 
+    public func applyCompletionDisable(state: inout WPEParitySceneState) {
+        guard disablePending else { return }
+        disablePending = false
+        if sequenceFinished {
+            state.set(.visible, of: objectID, to: .zero)
+        }
+    }
+
     public func command(_ command: WPEParityScriptEngine.PathCommand, item index: Int, value: Float, visible: Bool,
-                        cameraVisible: Bool) -> Float? {
+                        cameraVisible: Bool, daytime: Float) -> Float? {
         guard items.indices.contains(index) else { return nil }
         let clock = items[index].clock
         let timeOfDay = items[index].timeOfDay
@@ -276,7 +295,7 @@ public final class WPEParityCameraQueue {
                 && (active || playsInBackground) && clock.isPlaying
             return playing ? 1 : 0
         case .getFrame:
-            return clock.frame
+            return timeOfDay ? Float(clock.frameCount) * daytime : clock.frame
         case .fps:
             return clock.fps
         case .frameCount:
@@ -290,8 +309,9 @@ public final class WPEParityCameraQueue {
     private func pose(_ index: Int, world: simd_float4x4, orthographic: Bool) -> Output {
         let item = items[index]
         let length = item.clock.frameCount
-        let frame = min(max(item.clock.frame, 0), Float(length))
-        let lower = min(max(Int(frame), 0), length - 1)
+        let time = item.clock.frame
+        let frame = (time < Float(length) ? time : Float(length)) >= 0 ? (Float(length) <= time ? Float(length) : time) : 0
+        let lower = min(max(Int(WPEParityNumericConversion.cvttsd2si(Double(frame))), 0), length - 1)
         let fraction = frame - Float(lower)
         let eye = SIMD3(world.columns.3.x, world.columns.3.y, world.columns.3.z)
         func normalized(_ vector: SIMD4<Float>) -> SIMD3<Float> {
@@ -330,7 +350,7 @@ public final class WPEParityCameraQueue {
         let sequential = mode == .string("sequential")
         for attempt in 0 ..< (sequential ? items.count : items.count * 2) {
             let index = sequential ? ((selectedIndex ?? -1) + 1 + attempt) % items.count : draw()
-            if eligible.contains(index), repeatsSequence || !items[index].played {
+            if isEligible[index], repeatsSequence || !items[index].played {
                 return index
             }
         }

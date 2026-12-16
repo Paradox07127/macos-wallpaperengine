@@ -894,7 +894,7 @@ final class WPEParityFrameRenderer {
             && plan.scene.cameraPaths.paths.isEmpty && !document.general.supportsAudioProcessing
             && !draws.values.contains { $0.sprites.values.contains { $0.count > 1 } }
             && !plan.loadPrograms.contains(where: Self.readsFrameInputs)
-            && !WPEParitySceneScript.hasScripts(document)
+            && !WPEParitySceneScript.hasScripts(document, assets: plan.scene.assets)
         var puppets: [String: WPEParityPuppetAnimator] = [:]
         let rootMotionLayers = WPEParityPuppetAnimator.rootMotionLayers(plan.document)
         for object in skinned {

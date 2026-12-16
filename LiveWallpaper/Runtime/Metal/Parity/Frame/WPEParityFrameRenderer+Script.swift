@@ -86,9 +86,9 @@ extension WPEParityFrameRenderer {
         engine.animationLayerHandler = scriptAnimationLayer
         engine.puppetHandler = scriptPuppet
         engine.particleSystemHandler = scriptParticleSystem
-        engine.pathHandler = { [weak self] id, item, command, value, visible, cameraVisible in
+        engine.pathHandler = { [weak self] id, item, command, value, visible, cameraVisible, daytime in
             self?.instance.cameraQueues[id]?.command(command, item: item, value: value, visible: visible,
-                                                     cameraVisible: cameraVisible)
+                                                     cameraVisible: cameraVisible, daytime: daytime)
         }
         engine.propertyAnimationLookup = { [animations = instance.animations] in
             animations.animation(objectID: $0, pass: $1, name: $2)
@@ -334,6 +334,7 @@ extension WPEParityFrameRenderer {
                                                             state: &instance.state)
                     }
                 }
+                queue.applyCompletionDisable(state: &instance.state)
             } else if instance.particles.scene.liveCount(id) != nil {
                 let frame = instance.state.isVisible(id)
                     ? WPEParityParticleFrameContext(time: instance.clock.timeUniform, cursor: particleCursor,

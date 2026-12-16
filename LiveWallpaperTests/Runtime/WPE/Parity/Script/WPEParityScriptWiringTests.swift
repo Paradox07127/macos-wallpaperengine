@@ -28,6 +28,22 @@ final class WPEParityScriptWiringTests: XCTestCase {
         super.tearDown()
     }
 
+    func testCameraPathItemScriptsAdmitTheScriptEngine() throws {
+        let scene: [String: Any] = [
+            "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
+            "general": ["orthogonalprojection": ["width": 16, "height": 16]],
+            "objects": [["id": 1, "camera": "a", "path": "cameras/a.json"]],
+        ]
+        let path: [String: Any] = ["paths": [[
+            "options": ["fps": 10, "length": 1, "mode": "single"],
+            "visible": ["value": true, "script": "export function update(value) { return value; }"],
+        ]]]
+        let data = try JSONSerialization.data(withJSONObject: path)
+        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { $0 == "cameras/a.json" ? data : nil }])
+        let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: scene), userValues: [:])
+        XCTAssertTrue(WPEParitySceneScript.hasScripts(document, assets: assets))
+    }
+
     func testScriptAlphaReachesTheDrawOfTheSameFrame() async throws {
         let fixture = try await makeFixture("3815666789") { json in
             Self.edit(&json, object: 17) {
