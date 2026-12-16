@@ -60,10 +60,18 @@ public struct WPEParityTextObject: Hashable, Sendable {
     public var horizontalAlign = WPEParityTextHorizontalAlign.center
     public var verticalAlign = WPEParityTextVerticalAlign.center
     public var anchor = WPEParityTextAnchor.none
+    public var pathDeform = false
+    public var pathDeformSource = ""
+    public var pathDeformMode = 0
+    public var pathDeformProgress: Float = 1
+    public var pathDeformAlignStart = true
+    public var pathDeformAlignEnd = true
+    public var pathDeformAlign = true
+    public var path: WPEParityPath?
 
     public init(json: WPESceneJSONValue) {
         let field = WPEParityTextField(json)
-        id = field.id
+        id = field.id("id")
         field.read("color", into: &color)
         field.read("alpha", into: &alpha)
         field.read("brightness", into: &brightness)
@@ -105,11 +113,42 @@ public struct WPEParityTextObject: Hashable, Sendable {
             ("bottomright", .bottomRight), ("bottom", .bottom), ("bottomleft", .bottomLeft), ("left", .left),
             ("topleft", .topLeft),
         ])
+        field.read("pathdeform", into: &pathDeform)
+        pathDeformSource = field.id("pathdeformsource")
+        field.read("pathdeformmode", into: &pathDeformMode)
+        field.read("pathdeformprogress", into: &pathDeformProgress)
+        field.read("pathdeformalignstart", into: &pathDeformAlignStart)
+        field.read("pathdeformalignend", into: &pathDeformAlignEnd)
+        field.read("pathdeformalign", into: &pathDeformAlign)
     }
 
     /// The text objects of `document` in paint order, classified as the scene parser does.
     public static func textObjects(in document: WPESceneDocument) -> [WPEParityTextObject] {
-        document.resolvedObjectsJSON.filter(isTextObject).map(WPEParityTextObject.init(json:))
+        let paths = Dictionary(document.pathObjects.map { ($0.id, $0.path) }) { first, _ in first }
+        return document.resolvedObjectsJSON.filter(isTextObject).map { json in
+            var object = WPEParityTextObject(json: json)
+            object.path = paths[object.pathDeformSource]
+            return object
+        }
+    }
+
+    public var pathTextMode: Int {
+        guard pathDeform, path != nil else { return 0 }
+        return switch pathDeformMode {
+        case 3: 1
+        case 4: 2
+        default: 0
+        }
+    }
+
+    public func pathTextTarget(effectCount: Int) -> String? {
+        guard pathDeform, path != nil, effectCount >= 1 || composesThroughPassthrough else { return nil }
+        return "_rt_PathText_\(id)"
+    }
+
+    public func compositeMaterial(effectCount: Int) -> WPEParitySceneMaterialSource {
+        guard pathTextTarget(effectCount: effectCount) != nil else { return .textClearAlpha }
+        return WPEParitySceneMaterialSource(materialPath: "materials/util/passthrough.json", combos: ["UNPREMULTIPLY": 1])
     }
 
     static func isTextObject(_ entry: WPESceneJSONValue) -> Bool {
@@ -139,7 +178,15 @@ public struct WPEParityTextObject: Hashable, Sendable {
     }
 
     public func layoutInput(effectCount: Int) -> WPEParityTextLayoutInput {
-        WPEParityTextLayoutInput(
+        let padded = effectCount >= 1 || composesThroughPassthrough || opaqueBackground
+        let pathInput = path.flatMap { path in
+            pathTextMode == 0 ? nil : WPEParityTextPathInput(
+                path: path, mode: pathTextMode, progress: pathDeformProgress, alignStart: pathDeformAlignStart,
+                alignEnd: pathDeformAlignEnd, align: pathDeformAlign,
+                padding: padded ? SIMD2(min(padding.x, 512), min(padding.y, 512)) : .zero
+            )
+        }
+        return WPEParityTextLayoutInput(
             text: text,
             fontPath: font,
             pointSize: pointSize,
@@ -152,7 +199,8 @@ public struct WPEParityTextObject: Hashable, Sendable {
             blockAlign: blockAlign,
             horizontalAlign: horizontalAlign,
             verticalAlign: verticalAlign,
-            appliesPadding: effectCount >= 1 || composesThroughPassthrough || opaqueBackground
+            appliesPadding: padded && pathInput == nil,
+            path: pathInput
         )
     }
 
@@ -175,6 +223,13 @@ public struct WPEParityTextObject: Hashable, Sendable {
             || composesThroughPassthrough != previous.composesThroughPassthrough
             || depthTest != previous.depthTest
             || usesGlyphEffects != previous.usesGlyphEffects
+            || pathDeform != previous.pathDeform
+            || pathDeformMode != previous.pathDeformMode
+            || pathDeformProgress != previous.pathDeformProgress
+            || pathDeformAlignStart != previous.pathDeformAlignStart
+            || pathDeformAlignEnd != previous.pathDeformAlignEnd
+            || pathDeformAlign != previous.pathDeformAlign
+            || path != previous.path
     }
 }
 
@@ -191,8 +246,8 @@ private struct WPEParityTextField {
         }
     }
 
-    var id: String {
-        switch fields["id"] {
+    func id(_ key: String) -> String {
+        switch fields[key] {
         case let .string(id)?: id
         case let .number(id)?: Int(exactly: id).map(String.init) ?? String(id)
         default: ""

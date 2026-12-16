@@ -15,7 +15,7 @@ enum WPEParityTextFields {
     ]
     private static let textFlags: [(String, WritableKeyPath<WPEParityTextObject, Bool> & Sendable)] = [
         ("limitwidth", \.limitWidth), ("limitrows", \.limitRows), ("limituseellipsis", \.limitUseEllipsis),
-        ("blockalign", \.blockAlign),
+        ("blockalign", \.blockAlign), ("pathdeformalign", \.pathDeformAlign),
     ]
 
     static func seed(_ text: WPEParityTextObject) -> [String: WPEParitySceneState.ScriptValue] {

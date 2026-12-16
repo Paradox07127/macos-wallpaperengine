@@ -353,11 +353,11 @@ private extension WPEParityGlyphBox {
 private extension WPEParityTextGlyphMesh {
     mutating func removeQuads(_ quads: Set<Int>) {
         guard !quads.isEmpty else { return }
-        var kept = WPEParityTextGlyphMesh()
-        for (quad, key) in glyphKeys.enumerated() where !quads.contains(quad) {
-            let (topLeft, bottomRight) = (vertices[quad * 4], vertices[quad * 4 + 3])
-            kept.appendQuad(key: key, x0: topLeft.x, x1: bottomRight.x, top: topLeft.y, bottom: bottomRight.y)
-        }
-        self = kept
+        let kept = glyphKeys.indices.filter { !quads.contains($0) }
+        let base = kept.indices.map { UInt16(truncatingIfNeeded: $0 * 4) }
+        vertices = kept.flatMap { vertices[$0 * 4 ..< $0 * 4 + 4] }
+        indices = base.flatMap { [$0, $0 | 2, $0 | 1, $0 | 1, $0 | 2, $0 | 3] }
+        pathRecords = pathRecords.isEmpty ? [] : kept.map { pathRecords[$0] }
+        glyphKeys = kept.map { glyphKeys[$0] }
     }
 }

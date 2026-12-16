@@ -32,6 +32,7 @@ public struct WPEParityTextLayoutInput: Equatable, Sendable {
     public var appliesPadding: Bool
     /// Actual prepared draw mode, supplied only after the caller admits the matching font material.
     public var glyphMode: WPEParityTextGlyphMode
+    public var path: WPEParityTextPathInput?
 
     public init(
         text: String,
@@ -47,7 +48,8 @@ public struct WPEParityTextLayoutInput: Equatable, Sendable {
         horizontalAlign: WPEParityTextHorizontalAlign = .center,
         verticalAlign: WPEParityTextVerticalAlign = .center,
         appliesPadding: Bool = false,
-        glyphMode: WPEParityTextGlyphMode = .bitmap
+        glyphMode: WPEParityTextGlyphMode = .bitmap,
+        path: WPEParityTextPathInput? = nil
     ) {
         self.text = text
         self.fontPath = fontPath
@@ -63,6 +65,7 @@ public struct WPEParityTextLayoutInput: Equatable, Sendable {
         self.verticalAlign = verticalAlign
         self.appliesPadding = appliesPadding
         self.glyphMode = glyphMode
+        self.path = path
     }
 }
 
@@ -91,6 +94,7 @@ public struct WPEParityTextGlyphMesh: Hashable, Sendable {
     public var glyphKeys: [UInt32] = []
     /// Reset epoch in which these keys acquired references. A stale mesh keeps this alongside its old UVs.
     public var atlasResetGeneration: UInt64?
+    public var pathRecords: [Int] = []
 
     mutating func appendQuad(key: UInt32, x0: Float, x1: Float, top: Float, bottom: Float) {
         let base = UInt16(truncatingIfNeeded: glyphKeys.count * 4)
@@ -121,6 +125,7 @@ public struct WPEParityTextMesh: Hashable, Sendable {
     public var colorAtlasScale: Int?
     /// Existing primary face capability for finite field prewarming; nil preserves unknown/empty cases.
     public internal(set) var fieldPrimaryFaceIsColor: Bool?
+    public var path: WPEParityTextPathRecords?
 }
 
 public struct WPEParityTextLayout: Hashable, Sendable {
@@ -146,7 +151,10 @@ public enum WPEParityTextLayoutEngine {
         let chain = fonts.chain(fontPath: input.fontPath, pointSize: input.pointSize)
         guard let primary = chain.faces.first else { return empty }
         var layouter = WPEParityTextLayouter(input: input, chain: chain, scalars: scalars.filter { $0 != 13 })
-        guard let mesh = layouter.run() else { return empty }
+        guard var mesh = layouter.run() else { return empty }
+        if let path = input.path, let records = mesh.path {
+            return try WPEParityTextPathLayout.layout(&mesh, records: records, input: path)
+        }
         return try WPEParityTextLayout(
             mesh: mesh,
             blockOffset: blockOffset(mesh, primary: primary, input: input),
@@ -342,6 +350,7 @@ private struct WPEParityTextLayouter {
             glyphMode: input.glyphMode
         )
         var lineY: Float = 0
+        var records: [WPEParityTextPathGlyph] = []
         for line in laid {
             let offset: Float = switch input.horizontalAlign {
             case .left: 0
@@ -349,7 +358,13 @@ private struct WPEParityTextLayouter {
             case .right: widest - line.width
             }
             var pen: Float = 0
-            for glyph in line.runs.flatMap(\.glyphs) {
+            let glyphs = line.runs.flatMap(\.glyphs)
+            let base = records.count
+            if input.path != nil {
+                records += repeatElement(WPEParityTextPathGlyph(x0: .infinity, x1: -.infinity, lineY: lineY),
+                                         count: (glyphs.map(\.cluster).max() ?? -1) + 1)
+            }
+            for glyph in glyphs {
                 let key = WPEParityGlyphAtlas.entryKey(faceIndex: glyph.faceIndex, glyphID: glyph.gid)
                 // 1401b0410 expands only the written quad, after measuring/wrapping unexpanded ink.
                 let x0 = ((pen + glyph.x0) - glyph.quadPadding) + offset
@@ -361,9 +376,28 @@ private struct WPEParityTextLayouter {
                 } else {
                     mesh.mono.appendQuad(key: key, x0: x0, x1: x1, top: top, bottom: bottom)
                 }
+                if input.path != nil {
+                    let record = base + glyph.cluster
+                    let (start, end) = (offset + pen, offset + pen + glyph.advance)
+                    records[record].x0 = min(records[record].x0, start, end)
+                    records[record].x1 = max(records[record].x1, start, end)
+                    if glyph.isColor {
+                        mesh.color.pathRecords.append(record)
+                    } else {
+                        mesh.mono.pathRecords.append(record)
+                    }
+                }
                 pen += glyph.advance
             }
             lineY -= lineHeight
+        }
+        if let path = input.path {
+            let touched = records.filter { $0.x0 <= $0.x1 }
+            let baselineOffset = path.mode == 2 ? -ascender
+                : (ascender - Float(laid.count - 1) * lineHeight) * -0.5
+            mesh.path = WPEParityTextPathRecords(glyphs: records, textMin: touched.map(\.x0).reduce(0, min),
+                                                 textMax: touched.map(\.x1).reduce(0, max),
+                                                 baselineOffset: baselineOffset)
         }
         return mesh
     }
