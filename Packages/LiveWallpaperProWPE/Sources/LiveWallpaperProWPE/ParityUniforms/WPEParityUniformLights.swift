@@ -38,15 +38,8 @@ public struct WPEParityLightConfig: Sendable, Equatable {
     }
 
     public func apply(to flags: inout WPEEngineComboFlags) {
-        flags.pointLights = point
-        flags.spotLights = spot
-        flags.tubeLights = tube
         flags.directionalLights = directional
-        flags.spotCookieLights = spotCookie
-        flags.spotShadowCookieLights = spotShadowCookie
-        flags.spotShadowLights = spotShadow
         flags.directionalShadowLights = directionalShadow
-        flags.pointShadowLights = pointShadow
     }
 }
 

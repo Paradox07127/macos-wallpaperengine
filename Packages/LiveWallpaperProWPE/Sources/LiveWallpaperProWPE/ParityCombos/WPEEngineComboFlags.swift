@@ -4,19 +4,18 @@ public struct WPEEngineComboFlags: Sendable, Equatable {
     public var fogHeight = false
     public var backbufferMSAA = false
     public var hdr = false
-    public var pointLights: Int32 = 0
-    public var spotLights: Int32 = 0
-    public var tubeLights: Int32 = 0
     public var directionalLights: Int32 = 0
-    public var spotShadowCookieLights: Int32 = 0
-    public var spotShadowLights: Int32 = 0
-    public var spotCookieLights: Int32 = 0
     public var directionalShadowLights: Int32 = 0
-    public var pointShadowLights: Int32 = 0
     /// An absent general.shadows reads as "medium" (14010efb0.c:120-153).
     public var shadowQuality: Int32 = 2
+    public var ssao: Int32 = 0
+    public var pcss = false
     /// TEXI format values, including textures loaded from sampler defaults.
     public var textureFormats: [Int32: Int32] = [:]
+
+    var sceneSSAO: Bool {
+        ssao > 1 && !orthographicProjection
+    }
 
     public init() {}
 }

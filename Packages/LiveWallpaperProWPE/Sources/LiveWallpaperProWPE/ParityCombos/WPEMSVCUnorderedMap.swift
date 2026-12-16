@@ -27,6 +27,13 @@ public struct WPEMSVCUnorderedMap<Key: Hashable & Sendable, Value: Sendable>: Se
         values[bytes] = value
     }
 
+    public mutating func remove(_ key: Key) {
+        let bytes = keyBytes(key)
+        if values.removeValue(forKey: bytes) != nil {
+            keys.removeAll { keyBytes($0) == bytes }
+        }
+    }
+
     public mutating func setIfMissing(_ key: Key, value: Value) {
         if values[keyBytes(key)] == nil {
             set(key, value: value)

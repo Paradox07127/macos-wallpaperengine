@@ -23,6 +23,18 @@ public enum WPEParityBlendMode: UInt8, Sendable, Hashable, CaseIterable {
     case translucent = 1
     case additive = 2
     case alphaToCoverage = 3
+    case screen = 4
+    case multiply = 5
+    case subtractive = 6
+    case exclusion = 7
+    case lighten = 8
+    case darken = 9
+    case modulate2x = 10
+    case negativeTint = 11
+    case inverseMultiply = 12
+    case modulatedAdditive = 13
+    case translucentRGBA = 14
+    case alphaOnly = 15
 }
 
 /// WPE blend-key flag bits; raw values are the engine's own bits.
@@ -32,39 +44,65 @@ public struct WPEParityBlendModifiers: OptionSet, Sendable, Hashable {
         self.rawValue = rawValue
     }
 
-    public static let writeAlpha = WPEParityBlendModifiers(rawValue: 0x08)
+    public static let writeAlpha = WPEParityBlendModifiers(rawValue: 0x10)
     /// Also writes alpha, and blends alpha with MAX over ONE / ONE.
-    public static let alphaMax = WPEParityBlendModifiers(rawValue: 0x10)
-    public static let max = WPEParityBlendModifiers(rawValue: 0x20)
-    public static let min = WPEParityBlendModifiers(rawValue: 0x40)
-    public static let premultiplied = WPEParityBlendModifiers(rawValue: 0x80)
-    public static let multiply = WPEParityBlendModifiers(rawValue: 0x100)
+    public static let alphaMax = WPEParityBlendModifiers(rawValue: 0x20)
+    public static let max = WPEParityBlendModifiers(rawValue: 0x40)
+    public static let min = WPEParityBlendModifiers(rawValue: 0x80)
+    public static let premultiplied = WPEParityBlendModifiers(rawValue: 0x100)
+    public static let multiply = WPEParityBlendModifiers(rawValue: 0x200)
+    public static let writeNothing = WPEParityBlendModifiers(rawValue: 0x800)
 }
 
 public extension WPEParityBlendState {
     static func wpe(_ mode: WPEParityBlendMode, modifiers: WPEParityBlendModifiers = []) -> Self {
         var rt = WPEParityRenderTargetBlendDesc(
-            blendEnable: false,
-            srcBlend: .one, destBlend: .zero, blendOp: .add,
-            srcBlendAlpha: .one, destBlendAlpha: .zero, blendOpAlpha: .add,
+            blendEnable: true,
+            srcBlend: .srcAlpha, destBlend: .invSrcAlpha, blendOp: .add,
+            srcBlendAlpha: .srcAlpha, destBlendAlpha: .invSrcAlpha, blendOpAlpha: .add,
             renderTargetWriteMask: .rgb
         )
         switch mode {
-        case .normal, .alphaToCoverage:
-            break
+        case .normal, .alphaToCoverage, .alphaOnly:
+            rt.blendEnable = false
+            (rt.srcBlend, rt.destBlend) = (.one, .zero)
+            (rt.srcBlendAlpha, rt.destBlendAlpha) = (.one, .zero)
+            if mode == .alphaOnly {
+                rt.renderTargetWriteMask = .alpha
+            }
         case .translucent:
-            rt.blendEnable = true
-            (rt.srcBlend, rt.destBlend) = (.srcAlpha, .invSrcAlpha)
-            (rt.srcBlendAlpha, rt.destBlendAlpha) = (.srcAlpha, .invSrcAlpha)
+            break
         case .additive:
-            rt.blendEnable = true
             (rt.srcBlend, rt.destBlend) = (.srcAlpha, .one)
-            (rt.srcBlendAlpha, rt.destBlendAlpha) = (.srcAlpha, .one)
+            rt.destBlendAlpha = .one
+        case .screen:
+            (rt.srcBlend, rt.destBlend) = (.one, .invSrcColor)
+        case .multiply:
+            (rt.srcBlend, rt.destBlend) = (.destColor, .invSrcAlpha)
+        case .subtractive:
+            (rt.srcBlend, rt.destBlend, rt.blendOp) = (.srcAlpha, .one, .revSubtract)
+        case .exclusion:
+            (rt.srcBlend, rt.destBlend) = (.invDestColor, .invSrcColor)
+        case .lighten:
+            (rt.srcBlend, rt.destBlend, rt.blendOp) = (.one, .one, .max)
+        case .darken:
+            (rt.srcBlend, rt.destBlend, rt.blendOp) = (.one, .one, .min)
+        case .modulate2x:
+            (rt.srcBlend, rt.destBlend) = (.destColor, .srcColor)
+        case .negativeTint:
+            (rt.srcBlend, rt.destBlend) = (.invDestColor, .invSrcAlpha)
+        case .inverseMultiply:
+            (rt.srcBlend, rt.destBlend) = (.zero, .invSrcColor)
+        case .modulatedAdditive:
+            (rt.srcBlend, rt.destBlend) = (.destColor, .one)
+        case .translucentRGBA:
+            rt.srcBlendAlpha = .one
         }
 
-        // FUN_140099f60, 0x14009a12d-0x14009a1ca: later writes below win for overlapping modifier bits.
         if modifiers.contains(.premultiplied) {
-            (rt.srcBlend, rt.destBlend) = (.one, .invSrcAlpha)
+            if mode.rawValue < 4 || mode == .alphaOnly {
+                (rt.srcBlend, rt.destBlend) = (.one, .invSrcAlpha)
+            }
             (rt.srcBlendAlpha, rt.destBlendAlpha) = (.one, .one)
         }
         if !modifiers.isDisjoint(with: [.writeAlpha, .alphaMax]) {
@@ -85,6 +123,9 @@ public extension WPEParityBlendState {
         if modifiers.contains(.multiply) {
             rt.srcBlend = .destColor
             (rt.srcBlendAlpha, rt.destBlendAlpha) = (.one, .one)
+        }
+        if modifiers.contains(.writeNothing) {
+            rt.renderTargetWriteMask = []
         }
 
         return WPEParityBlendState(

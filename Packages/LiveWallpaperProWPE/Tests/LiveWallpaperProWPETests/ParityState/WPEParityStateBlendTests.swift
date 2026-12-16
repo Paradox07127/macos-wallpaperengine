@@ -41,19 +41,69 @@ struct WPEParityStateBlendTests {
             == desc(a2c: true, rt(false, .one, .zero, .add, .one, .zero, .add, mask: 0x7)))
     }
 
+    @Test("Every blend mode has the engine's factors and operations")
+    func modes() {
+        let expected: [(WPEParityBlendMode, WPEParityRenderTargetBlendDesc)] = [
+            (.screen, rt(true, .one, .invSrcColor, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7)),
+            (.multiply, rt(true, .destColor, .invSrcAlpha, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7)),
+            (.subtractive, rt(true, .srcAlpha, .one, .revSubtract, .srcAlpha, .invSrcAlpha, .add, mask: 0x7)),
+            (.exclusion, rt(true, .invDestColor, .invSrcColor, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7)),
+            (.lighten, rt(true, .one, .one, .max, .srcAlpha, .invSrcAlpha, .add, mask: 0x7)),
+            (.darken, rt(true, .one, .one, .min, .srcAlpha, .invSrcAlpha, .add, mask: 0x7)),
+            (.modulate2x, rt(true, .destColor, .srcColor, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7)),
+            (.negativeTint, rt(true, .invDestColor, .invSrcAlpha, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7)),
+            (.inverseMultiply, rt(true, .zero, .invSrcColor, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7)),
+            (.modulatedAdditive, rt(true, .destColor, .one, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0x7)),
+            (.translucentRGBA, rt(true, .srcAlpha, .invSrcAlpha, .add, .one, .invSrcAlpha, .add, mask: 0x7)),
+            (.alphaOnly, rt(false, .one, .zero, .add, .one, .zero, .add, mask: 0x8)),
+        ]
+        for (mode, target) in expected {
+            #expect(WPEParityBlendState.wpe(mode) == desc(target), "\(mode)")
+        }
+    }
+
+    @Test("Premultiplied only replaces the colour factors of modes below 4 and the alpha-only mode")
+    func premultipliedScope() {
+        #expect(WPEParityBlendState.wpe(.screen, modifiers: .premultiplied)
+            == desc(rt(true, .one, .invSrcColor, .add, .one, .one, .add, mask: 0x7)))
+        #expect(WPEParityBlendState.wpe(.alphaOnly, modifiers: .premultiplied)
+            == desc(rt(false, .one, .invSrcAlpha, .add, .one, .one, .add, mask: 0x8)))
+    }
+
+    @Test("0x800 clears the write mask after every other modifier")
+    func writeNothing() {
+        #expect(WPEParityBlendState.wpe(.translucent, modifiers: [.writeAlpha, .writeNothing])
+            == desc(rt(true, .srcAlpha, .invSrcAlpha, .add, .srcAlpha, .invSrcAlpha, .add, mask: 0)))
+    }
+
+    @Test("Material blending names map case-sensitively to the engine modes")
+    func materialNames() {
+        let names: [(String?, WPEParityBlendMode)] = [
+            ("normal", .normal), ("translucent", .translucent), ("additive", .additive),
+            ("alphatocoverage", .alphaToCoverage), ("screen", .screen), ("multiply", .multiply),
+            ("subtractive", .subtractive), ("exclusion", .exclusion), ("lighten", .lighten), ("darken", .darken),
+            ("modulate2x", .modulate2x), ("negativetint", .negativeTint), ("inversemultiply", .inverseMultiply),
+            ("modulatedadditive", .modulatedAdditive), ("translucentrgba", .normal), ("Translucent", .normal),
+            (nil, .normal),
+        ]
+        for (name, mode) in names {
+            #expect(WPEParityProgramMaterial.blendMode(name) == mode, "\(name ?? "nil")")
+        }
+    }
+
     @Test("Premultiplied: ONE / INV_SRC_ALPHA, alpha ONE / ONE")
     func premultiplied() {
         #expect(WPEParityBlendState.wpe(.translucent, modifiers: .premultiplied)
             == desc(rt(true, .one, .invSrcAlpha, .add, .one, .one, .add, mask: 0x7)))
     }
 
-    @Test("0x10 writes alpha and blends it with MAX over ONE / ONE")
+    @Test("0x20 writes alpha and blends it with MAX over ONE / ONE")
     func alphaMax() {
         #expect(WPEParityBlendState.wpe(.translucent, modifiers: .alphaMax)
             == desc(rt(true, .srcAlpha, .invSrcAlpha, .add, .one, .one, .max, mask: 0xF)))
     }
 
-    @Test("0x20 and 0x40 change the colour op and set alpha ONE / ONE")
+    @Test("0x40 and 0x80 change the colour op and set alpha ONE / ONE")
     func minMax() {
         #expect(WPEParityBlendState.wpe(.additive, modifiers: .max)
             == desc(rt(true, .srcAlpha, .one, .max, .one, .one, .add, mask: 0x7)))
@@ -69,7 +119,6 @@ struct WPEParityStateBlendTests {
 
     @Test("Original sequential modifier writes retain MIN, DEST_COLOR and alpha MAX when combined")
     func combinedModifiers() {
-        // FUN_140099f60: PMA, alphaMax, max, min, multiply; later writes affect only their named fields.
         #expect(WPEParityBlendState.wpe(.translucent, modifiers: [.premultiplied, .alphaMax, .max, .min, .multiply])
             == desc(rt(true, .destColor, .invSrcAlpha, .min, .one, .one, .max, mask: 0xF)))
     }
@@ -118,12 +167,14 @@ struct WPEParityStateBlendTests {
 
     @Test("Modifier and enum raw values match the engine and d3d11.h")
     func rawValues() {
-        #expect(WPEParityBlendModifiers.writeAlpha.rawValue == 0x08)
-        #expect(WPEParityBlendModifiers.alphaMax.rawValue == 0x10)
-        #expect(WPEParityBlendModifiers.max.rawValue == 0x20)
-        #expect(WPEParityBlendModifiers.min.rawValue == 0x40)
-        #expect(WPEParityBlendModifiers.premultiplied.rawValue == 0x80)
-        #expect(WPEParityBlendModifiers.multiply.rawValue == 0x100)
+        #expect(WPEParityBlendModifiers.writeAlpha.rawValue == 0x10)
+        #expect(WPEParityBlendModifiers.alphaMax.rawValue == 0x20)
+        #expect(WPEParityBlendModifiers.max.rawValue == 0x40)
+        #expect(WPEParityBlendModifiers.min.rawValue == 0x80)
+        #expect(WPEParityBlendModifiers.premultiplied.rawValue == 0x100)
+        #expect(WPEParityBlendModifiers.multiply.rawValue == 0x200)
+        #expect(WPEParityBlendModifiers.writeNothing.rawValue == 0x800)
+        #expect(WPEParityBlendMode.allCases.map(\.rawValue) == Array(0 ... 15))
         #expect(D3D11Blend.invSrcAlpha.rawValue == 6)
         #expect(D3D11Blend.destColor.rawValue == 9)
         #expect(D3D11BlendOp.max.rawValue == 5)

@@ -24,7 +24,6 @@ struct ParityProgramShadowTests {
     @Test func shadowQualityReadsShadowLightsAndModelsCastByDefault() throws {
         let scene = try Self.scene(shadowQuality: 2)
         #expect(scene.engineFlags.shadowQuality == 2)
-        #expect(scene.engineFlags.spotShadowLights == 1)
         #expect(scene.scene.shadowAtlas)
         let casts = scene.scene.objects.compactMap { object -> Bool? in
             guard case let .model(model) = object.kind else { return nil }
@@ -36,7 +35,6 @@ struct ParityProgramShadowTests {
 
     @Test func shadowQualityZeroDropsShadowLightsAndTheAtlas() throws {
         let scene = try Self.scene(shadowQuality: 0)
-        #expect(scene.engineFlags.spotShadowLights == 0)
         #expect(!scene.scene.shadowAtlas)
     }
 }

@@ -99,7 +99,8 @@ public struct WPEParityProgramScene: Sendable {
         flags.fogDistance = Self.flag(general?["fogdistance"])
         flags.fogHeight = Self.flag(general?["fogheight"])
         flags.shadowQuality = settings.shadowQuality
-        WPEParityLightConfig(general: general, shadowQuality: flags.shadowQuality).apply(to: &flags)
+        let lightConfig = WPEParityLightConfig(general: general, shadowQuality: flags.shadowQuality)
+        lightConfig.apply(to: &flags)
         // e0 starts at 0x26 (bloom on) and only keys present in the JSON change it (140186c90.c:130).
         let sceneBloom = WPEParityScriptProperty.sceneBoolValue(fromJSON: bloomGeneral["bloom"]) ?? true
         // 14010df40.c:299-335, 365, 519-552
@@ -346,8 +347,8 @@ public struct WPEParityProgramScene: Sendable {
                                               && !flags.orthographicProjection,
                                           forcesLayerComposite: flags.fogDistance || flags.fogHeight,
                                           shadowAtlas: flags.shadowQuality != 0 && [
-                                              flags.spotShadowCookieLights, flags.spotShadowLights,
-                                              flags.directionalShadowLights, flags.pointShadowLights,
+                                              lightConfig.spotShadowCookie, lightConfig.spotShadow,
+                                              lightConfig.directionalShadow, lightConfig.pointShadow,
                                           ].contains { $0 != 0 },
                                           objects: sceneObjects, diagnostics: diagnostics,
                                           offscreenScaleTier: settings.offscreenScaleTier)
@@ -592,7 +593,8 @@ public struct WPEParityProgramScene: Sendable {
         let defines = WPEComboResolver.resolve(passJSONCombos: description.passJSONCombos,
                                                blendingMode: Int32(material.blending.rawValue),
                                                annotations: assets.shaderDeclarations(material.shader).annotations,
-                                               engineFlags: description.engineFlags, boundTextures: [:])
+                                               engineFlags: description.engineFlags, boundTextures: [:],
+                                               materialPath: material.path)
         return defines.contains { $0.name == "FOG" && $0.value != "0" }
     }
 
@@ -896,6 +898,7 @@ extension WPEParitySceneBlend {
         case .additive: self = .additive
         case .normal: self = .normal
         case .alphaToCoverage: self = .alphaToCoverage
+        default: self = .normal
         }
     }
 }
@@ -959,10 +962,20 @@ extension WPEParityProgramMaterial {
     }
 
     static func blendMode(_ raw: String?) -> WPEParityBlendMode {
-        switch raw?.lowercased() {
+        switch raw {
         case "translucent": .translucent
         case "additive": .additive
         case "alphatocoverage": .alphaToCoverage
+        case "screen": .screen
+        case "multiply": .multiply
+        case "subtractive": .subtractive
+        case "exclusion": .exclusion
+        case "lighten": .lighten
+        case "darken": .darken
+        case "modulate2x": .modulate2x
+        case "negativetint": .negativeTint
+        case "inversemultiply": .inverseMultiply
+        case "modulatedadditive": .modulatedAdditive
         default: .normal
         }
     }

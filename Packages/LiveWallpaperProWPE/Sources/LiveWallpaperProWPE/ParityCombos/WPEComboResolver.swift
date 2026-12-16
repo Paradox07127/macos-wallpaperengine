@@ -6,7 +6,8 @@ public enum WPEComboResolver: Sendable {
         blendingMode: Int32,
         annotations: WPEShaderAnnotationCombos,
         engineFlags: WPEEngineComboFlags,
-        boundTextures: [Int32: WPEBoundComboTexture]
+        boundTextures: [Int32: WPEBoundComboTexture],
+        materialPath: String?
     ) -> [WPEShaderDefine] {
         var map = WPEMSVCUnorderedMap<String, Int32>()
         let sorted = passJSONCombos.enumerated().sorted {
@@ -19,16 +20,28 @@ public enum WPEComboResolver: Sendable {
             let name = String(bytes: bytes, encoding: .utf8) ?? entry.element.key
             map.set(name, value: entry.element.value)
         }
-        if blendingMode == 3 {
-            map.set("ALPHATOCOVERAGE", value: 1)
+        let nativeBlendPrep: Int32? = switch blendingMode {
+        case 2: 1
+        case 3: 2
+        case 4, 5, 7, 11, 12, 13: 3
+        case 10: 4
+        default: nil
         }
-        if blendingMode == 2 {
-            map.set("ADDITIVE", value: 1)
+        if let nativeBlendPrep {
+            map.set("NATIVEBLENDPREP", value: nativeBlendPrep)
+        }
+        map.remove("SCENESSAO")
+        let receivesSceneDepth = map["CAMERADEPTH"] == nil && (blendingMode == 0 || blendingMode == 3)
+        if map["CAMERADEPTH"] == nil {
+            map.remove("CAMERADEPTHPOSITION")
+            if engineFlags.sceneSSAO, receivesSceneDepth, materialPath != "materials/util/shadowcaster.json" {
+                map.set("CAMERADEPTHPOSITION", value: 1)
+            }
         }
         for entry in annotations.defaults.entries {
             map.setIfMissing(entry.key, value: entry.value)
         }
-        insertEngineFlags(engineFlags, annotations: annotations, into: &map)
+        insertEngineFlags(engineFlags, receivesSceneDepth: receivesSceneDepth, annotations: annotations, into: &map)
         var result = map.entries.map { WPEShaderDefine(name: $0.key, value: String($0.value)) }
         // FUN_14016c800: sampler order, then the flagged components of each bound texture.
         for entry in annotations.samplers.entries {
@@ -46,33 +59,24 @@ public enum WPEComboResolver: Sendable {
         return result
     }
 
-    // FUN_1401a5c40: fixed insertion order, including zero-valued light counts.
     private static func insertEngineFlags(
         _ flags: WPEEngineComboFlags,
+        receivesSceneDepth: Bool,
         annotations: WPEShaderAnnotationCombos,
         into map: inout WPEMSVCUnorderedMap<String, Int32>
     ) {
         if let lighting = map["LIGHTING"], lighting != 0 {
-            map.set("LIGHTS_POINT", value: flags.pointLights)
-            map.set("LIGHTS_SPOT", value: flags.spotLights)
-            map.set("LIGHTS_TUBE", value: flags.tubeLights)
+            let receivesShadows = map["RECEIVESHADOWS"].map { $0 != 0 } ?? true
             map.set("LIGHTS_DIRECTIONAL", value: flags.directionalLights)
-            let shadows = flags.shadowQuality != 0
-            let spotShadowCookie = shadows ? flags.spotShadowCookieLights : 0
-            let spotShadow = shadows ? flags.spotShadowLights : 0
-            let directionalShadow = shadows ? flags.directionalShadowLights : 0
-            let pointShadow = shadows ? flags.pointShadowLights : 0
-            map.set("LIGHTS_SPOT_SHADOW_COOKIE", value: spotShadowCookie)
-            map.set("LIGHTS_SPOT_SHADOW", value: spotShadow)
-            map.set("LIGHTS_SPOT_COOKIE", value: flags.spotCookieLights)
-            map.set("LIGHTS_DIRECTIONAL_SHADOW", value: directionalShadow)
-            map.set("LIGHTS_POINT_SHADOW", value: pointShadow)
-            if [spotShadowCookie, spotShadow, directionalShadow, pointShadow].contains(where: { $0 != 0 }) {
-                map.set("LIGHTS_SHADOW_MAPPING", value: 1)
-                map.set("LIGHTS_SHADOW_MAPPING_QUALITY", value: flags.shadowQuality)
+            map.set("LIGHTS_DIRECTIONAL_SHADOW", value: receivesShadows ? flags.directionalShadowLights : 0)
+            map.set("LIGHTS_SHADOW_MAPPING_QUALITY", value: receivesShadows ? flags.shadowQuality : 0)
+            if receivesShadows, flags.pcss, flags.shadowQuality > 2 {
+                map.set("SHADOW_PCSS_ENABLED", value: 1)
+            } else {
+                map.remove("SHADOW_PCSS_ENABLED")
             }
-            if spotShadowCookie != 0 || flags.spotCookieLights != 0 {
-                map.set("LIGHTS_COOKIE", value: 1)
+            if flags.sceneSSAO, receivesSceneDepth, map["RECEIVESSAO"].map({ $0 != 0 }) ?? true {
+                map.set("SCENESSAO", value: 1)
             }
         }
         if flags.orthographicProjection {

@@ -46,7 +46,8 @@ public enum WPEParityProgramResolver {
             WPEComboResolver.resolve(passJSONCombos: description.passJSONCombos,
                                      blendingMode: Int32(description.material.blending.rawValue),
                                      annotations: annotations,
-                                     engineFlags: description.engineFlags, boundTextures: textures)
+                                     engineFlags: description.engineFlags, boundTextures: textures,
+                                     materialPath: description.material.path)
         }
         let combos = defines([:])
         let all = defines(description.boundTextures)

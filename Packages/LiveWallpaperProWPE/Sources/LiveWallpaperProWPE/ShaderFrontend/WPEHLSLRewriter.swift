@@ -93,7 +93,6 @@ public enum WPEHLSLRewriteError: Error, Equatable, Sendable {
     case arraySizeOutOfRange(name: String, size: Int)
 }
 
-/// Wallpaper Engine 2.8.42 GLSL-dialect to HLSL rewrite (FUN_140162ac0 -> FUN_1400d5070).
 public struct WPEHLSLRewriter: Sendable {
     public let sources: any WPEShaderSourceProviding
 
@@ -129,8 +128,7 @@ public struct WPEHLSLRewriter: Sendable {
             guard let source = sources.shaderSource(named: name) else {
                 throw WPEHLSLRewriteError.missingShader(name)
             }
-            var included = Set<[UInt8]>()
-            var text = try WPEShaderPreprocessor.run(prefix + loader.load(source, included: &included))
+            var text = try WPEShaderPreprocessor.run(prefix + loader.normalized(source), loader: loader)
             if stage != .geometry {
                 // FUN_1400f3d00
                 let from = Latin1.bytes("float mod(")

@@ -46,34 +46,38 @@ enum WPEHLSLTables {
         ("a_TexCoordVec4C5", 3, 3, 5), ("a_Color", 3, 4, 0),
     ] as [(String, Int, Int, Int)]).map { Attribute(name: Latin1.bytes($0.0), hlslType: $0.1, semantic: $0.2, semanticIndex: $0.3) }
 
-    /// Engine uniform names in code order (static initializer FUN_140002860).
     static let uniformNames: [String] = {
         var names = [
             "g_Alpha", "g_Color", "g_Color4", "g_Time", "g_Frametime", "g_Daytime", "g_TexelSizeHalf",
             "g_TexelSize", "g_Screen", "g_ModelMatrix", "g_ModelMatrixInverse", "g_ViewProjectionMatrix",
             "g_ModelViewProjectionMatrixInverse", "g_ModelViewProjectionMatrix", "g_NormalModelMatrix",
             "g_AltModelMatrix", "g_AltNormalModelMatrix", "g_AltViewProjectionMatrix",
-            "g_ViewportViewProjectionMatrices", "g_EffectModelMatrix", "g_EffectModelViewProjectionMatrix",
-            "g_EffectModelViewProjectionMatrixInverse", "g_EffectTextureProjectionMatrix",
-            "g_EffectTextureProjectionMatrixInverse", "g_LayerModelMatrix", "g_EyePosition", "g_ViewForward",
-            "g_ViewRight", "g_ViewUp", "g_OrientationForward", "g_OrientationRight", "g_OrientationUp",
+            "g_ViewportViewProjectionMatrices", "g_ViewportShadowRect", "g_EffectModelMatrix",
+            "g_EffectModelViewProjectionMatrix", "g_EffectModelViewProjectionMatrixInverse",
+            "g_EffectTextureProjectionMatrix", "g_EffectTextureProjectionMatrixInverse", "g_LayerModelMatrix",
+            "g_EyePosition", "g_ViewForward", "g_ViewRight", "g_ViewUp", "g_OrientationForward", "g_OrientationRight",
+            "g_OrientationUp",
         ]
         for suffix in ["", "Rotation", "Translation", "Resolution", "Texel", "MipMapInfo"] {
             names += (0 ..< 10).map { "g_Texture\($0)\(suffix)" }
         }
         names += [
-            "g_TextureReductionScale", "g_LightsColorRadius", "g_LightsColorPremultiplied", "g_LightsPosition",
+            "g_TextureReductionScale", "g_TextureShadowAtlas", "g_TextureShadowAtlasRaw", "g_TextureLightCookie",
+            "g_TextureShadowAtlasTexel", "g_DepthLinearizeParams", "g_DepthLinearizeParamsPerspective",
+            "g_ParticleNearFadePlane", "g_LightsColorRadius", "g_LightsColorPremultiplied", "g_LightsPosition",
             "g_LightAmbientColor", "g_LightSkylightColor", "g_AudioSpectrum16Left", "g_AudioSpectrum16Right",
             "g_AudioSpectrum32Left", "g_AudioSpectrum32Right", "g_AudioSpectrum64Left", "g_AudioSpectrum64Right",
             "g_PointerPositionLast", "g_PointerPosition", "g_PointerState", "g_ParallaxPosition",
             "g_RenderVar0", "g_RenderVar1", "g_RenderVar2", "g_RenderVar3", "g_RenderVar4", "g_Bones",
-            "g_BonesAlpha", "g_BlendMap", "g_MorphOffsets", "g_MorphWeights", "g_MorphBoneTransform",
-            "g_MorphBoneRules", "g_LPoint_Color", "g_LPoint_Origin", "g_LSpot_Color", "g_LSpot_Origin",
-            "g_LSpot_Direction", "g_LSpot_Exponent", "g_LTube_Color", "g_LTube_OriginA", "g_LTube_OriginB",
-            "g_LDirectional_Color", "g_LDirectional_Direction", "g_LFeature_ShadowProjection",
-            "g_LFeature_ShadowProjectionTransform", "g_LFeature_ShadowPointProjection",
-            "g_LFeature_ShadowPointProjectionTransform", "g_FogDistanceColor", "g_FogDistanceParams",
-            "g_FogHeightColor", "g_FogHeightParams", "g_HDRParams",
+            "g_BonesAlpha", "g_BonesShadowHeight", "g_PuppetShadowHeightScale", "g_BlendMap", "g_MorphOffsets",
+            "g_MorphWeights", "g_MorphBoneTransform", "g_MorphBoneRules", "g_MorphTargetCount",
+            "g_MorphPositionScale", "g_FogDistanceColor", "g_FogDistanceParams", "g_FogHeightColor",
+            "g_FogHeightParams", "g_HDRParams", "g_LCluster_Origin", "g_LCluster_Color", "g_LCluster_Direction",
+            "g_LCluster_Extra", "g_LCluster_Projection", "g_LCluster_ProjectionTransform",
+            "g_LCluster_PointProjection", "g_LCluster_Counts", "g_LCluster_ViewProjection", "g_LCluster_GridParams",
+            "g_LCluster_ZParams", "g_LDirectional_Color", "g_LDirectional_Direction", "g_LFeature_ShadowParams",
+            "g_LFeature_ShadowProjection", "g_LFeature_ShadowProjectionTransform", "g_TextureSSAO",
+            "g_TextureSSAOTexel",
         ]
         return names
     }()
@@ -83,22 +87,24 @@ enum WPEHLSLTables {
     )
 
     /// Code of `g_Texture0`; texture register = code - this.
-    static let firstTextureCode = 0x20
+    static let firstTextureCode = 0x21
 
-    enum UniformBucket {
-        case staticBuffer, dynamicBuffer, animationBuffer, lightsBuffer, texture, dropped
+    enum UniformBucket: Equatable {
+        case staticBuffer, dynamicBuffer, animationBuffer, lightsBuffer
+        case texture(register: Int)
     }
 
-    /// The uniform switch in FUN_1400f5cb0; names missing from the table land in g_bufStatic.
     static func uniformBucket(_ code: Int?) -> UniformBucket {
-        guard let code, code >= 0 else { return .staticBuffer }
+        guard let code else { return .staticBuffer }
         switch code {
-        case 0x20 ... 0x29: return .texture
-        case 0x8C: return .dropped
-        case 0x71: return .animationBuffer
-        case 0x78 ... 0x86: return .lightsBuffer
-        case 6, 7, 8, 0x5C: return .staticBuffer
-        case 0x8B...: return .staticBuffer
+        case firstTextureCode ..< firstTextureCode + 10: return .texture(register: code - firstTextureCode)
+        case 0x5E: return .texture(register: 10)
+        case 0x5F: return .texture(register: 14)
+        case 0x60: return .texture(register: 11)
+        case 0x99: return .texture(register: 13)
+        case 0x79: return .animationBuffer
+        case 0x89 ... 0x98: return .lightsBuffer
+        case 6, 7, 8, 0x13, 0x5D, 0x88: return .staticBuffer
         default: return .dynamicBuffer
         }
     }
@@ -113,9 +119,14 @@ enum WPEHLSLTables {
     }
 
     static let prelude: [UInt8] = Latin1.bytes([
-        "#define vec2 float2", "#define vec3 float3", "#define vec4 float4", "#define uvec4 uint4",
-        "#define mat4 float4x4", "#define mat4x3 float4x3", "#define mat3 float3x3", "#define mat2 float2x2",
-        "#define mix lerp", "#define mod(x, y) ((x)-(y)*floor((x)/(y)))", "#define CASTI(x) ((int)(x))",
+        "#define vec2 float2", "#define vec3 float3", "#define vec4 float4", "#define bvec2 bool2", "#define bvec3 bool3",
+        "#define bvec4 bool4", "#define ivec2 int2", "#define ivec3 int3", "#define ivec4 int4", "#define uvec2 uint2",
+        "#define uvec3 uint3", "#define uvec4 uint4", "#define mat4 float4x4", "#define mat4x3 float4x3",
+        "#define mat3 float3x3", "#define mat2 float2x2", "#define matrixCompMult(x, y) ((x) * (y))", "#define mix lerp",
+        "#define mod(x, y) ((x)-(y)*floor((x)/(y)))", "#define lessThan(x, y) ((x) < (y))",
+        "#define lessThanEqual(x, y) ((x) <= (y))", "#define greaterThan(x, y) ((x) > (y))",
+        "#define greaterThanEqual(x, y) ((x) >= (y))", "#define equal(x, y) ((x) == (y))",
+        "#define notEqual(x, y) ((x) != (y))", "#define HINT_LOOP [loop]", "#define CASTI(x) ((int)(x))",
         "#define CASTU(x) ((uint)(x))", "#define CASTF(x) ((float)(x))", "#define CAST2(x) ((float2)(x))",
         "#define CAST3(x) ((float3)(x))", "#define CAST4U(x) ((uint4)(x))", "#define CAST4(x) ((float4)(x))",
         "#define CAST3X3(x) ((float3x3)(x))",
@@ -125,11 +136,15 @@ enum WPEHLSLTables {
         "#define MAKE_SAMPLER2D_COMPARE_ARGUMENT(t) t, t ## SamplerComparisonState",
         "#define texSample2D(s, u) s.Sample(s ## SamplerState, u)",
         "#define texSample2DLod(s, u, m) s.SampleLevel(s  ## SamplerState, u, m)",
+        "#define texSample2DGrad(s, u, dx, dy) s.SampleGrad(s ## SamplerState, (u), (dx), (dy))",
         "#define texSample2DCompare(s, u, d) s.SampleCmpLevelZero(s ## SamplerComparisonState, u, d)",
         "#define texLoad2D(s, u, r) s.Load(int3((u) * (r), 0))",
         "#define texSample3D(s, u) s.Sample(s ## SamplerState, u)",
+        "#define MapTexCoordToFrameBuffer(u) (u)", "#define MapNDCToFrameBuffer(n) ((n) * float2(0.5, -0.5) + 0.5)",
+        "#define MapEffectSpaceToFrameBuffer MapNDCToFrameBuffer",
     ].map { $0 + "\n" }.joined())
 
+    static let morphBufferRegisterLine = Latin1.bytes("#define MORPH_BUFFER_REGISTER t10\n")
     static let backBufferMSLine = Latin1.bytes("#define texSample2DBackBuffer(s, u, r) s.Load(int2((u) * (r)), 0)\n")
     static let backBufferLine = Latin1.bytes("#define texSample2DBackBuffer(s, u, r) texSample2D(s, (u))\n")
 }

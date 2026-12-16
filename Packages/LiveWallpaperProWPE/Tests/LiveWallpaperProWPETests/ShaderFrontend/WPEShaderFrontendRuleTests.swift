@@ -46,7 +46,7 @@ final class WPEShaderFrontendRuleTests: XCTestCase {
     }
 
     private func preprocess(_ source: String) throws -> String {
-        try text(WPEShaderPreprocessor.run(Array(source.utf8)))
+        try text(WPEShaderPreprocessor.run(Array(source.utf8), loader: WPEShaderLoader(sources: MemorySources(files: [:]))))
     }
 
     private func rewrite(
@@ -143,22 +143,47 @@ final class WPEShaderFrontendRuleTests: XCTestCase {
         XCTAssertFalse(try conditionKeeps(String(repeating: "-", count: 200_000) + "1"))
     }
 
-    func testRequireLightingInsertsGeneratedCodeAndBlanksDirective() throws {
-        let counts = [
-            "LIGHTS_POINT", "LIGHTS_SPOT", "LIGHTS_TUBE", "LIGHTS_DIRECTIONAL", "LIGHTS_SPOT_SHADOW_COOKIE",
-            "LIGHTS_SPOT_SHADOW", "LIGHTS_SPOT_COOKIE", "LIGHTS_DIRECTIONAL_SHADOW", "LIGHTS_POINT_SHADOW",
-        ]
-        let zeroes = counts.map { "#define \($0) 0\n" }.joined()
-        let output = try preprocess("#define LIGHTING 1\n" + zeroes + "#require LightingV1\n")
-        XCTAssertTrue(output.hasSuffix(
-            "vec3 PerformLighting_V1(vec3 worldPos, vec3 color, vec3 normal, vec3 viewVector, vec3 specularTint, "
-                + "vec3 ambient, float roughness, float metallic)\n{\n\tvec3 light = CAST3(0.0);\n"
-                + "\treturn light;\n}\n\(blank("#require LightingV1"))\n"
-        ))
+    func testRequireLightingInsertsGeneratedCodeBeforeTheBlankedDirective() throws {
+        let head = "#define LIGHTING 1\n#define LIGHTS_DIRECTIONAL 0\n"
+        let output = try preprocess(head + "#require LightingV1\n")
+        XCTAssertTrue(output.hasPrefix(head + "uniform vec4 g_LCluster_Origin[32];\n"))
+        XCTAssertTrue(output.hasSuffix("\treturn light;\n}\n\(blank("#require LightingV1"))\n"))
         XCTAssertEqual(try preprocess("#define LIGHTING 0\n#require LightingV1\n"), "#define LIGHTING 0\n\(blank("#require LightingV1"))\n")
         XCTAssertThrowsError(try preprocess("#define LIGHTING 1\n#require LightingV1\n")) { error in
-            XCTAssertEqual(error as? WPEHLSLRewriteError, .missingDefine("LIGHTS_POINT"))
+            XCTAssertEqual(error as? WPEHLSLRewriteError, .missingDefine("LIGHTS_DIRECTIONAL"))
         }
+    }
+
+    func testRequireInsideAnInactiveBlockIsBlankedWithoutGenerating() throws {
+        XCTAssertEqual(
+            try preprocess("#define LIGHTING 1\n#if 0\n#require LightingV1\n#endif\n"),
+            "#define LIGHTING 1\n\(blank("#if 0"))\n\(blank("#require LightingV1"))\n\(blank("#endif"))\n"
+        )
+    }
+
+    func testShaderVersionIs82() throws {
+        XCTAssertEqual(
+            try preprocess("#if SHADERVERSION == 82\nkept\n#endif\n"),
+            "\(blank("#if SHADERVERSION == 82"))\nkept\n\(blank("#endif"))\n"
+        )
+    }
+
+    func testIncludeExpandsOnlyActiveColumnZeroDirectivesOncePerStage() throws {
+        let loader = WPEShaderLoader(sources: MemorySources(files: [
+            "shaders/a.h": "a;\r\n\r\n",
+            "shaders/b.h": "#include \"a.h\"\nb;\n",
+        ]))
+        let lines = [
+            "#if 0", "#include \"b.h\"", "#endif", "#include \"b.h\"", "#include \"a.h\"", "  #include \"a.h\"",
+            "#include \"missing.h\"", "#include broken", "done",
+        ]
+        let output = try WPEShaderPreprocessor.run(Array(lines.map { $0 + "\n" }.joined().utf8), loader: loader)
+        XCTAssertEqual(text(output), [
+            blank("#if 0"), blank("#include \"b.h\""), blank("#endif"),
+            "a;", blank("#include \"a.h\""), "b;", blank("#include \"b.h\""),
+            blank("#include \"a.h\""), "  #include \"a.h\"", blank("#include \"missing.h\""),
+            blank("#include broken"), "done",
+        ].map { $0 + "\n" }.joined())
     }
 
     // MARK: - W: vertex stage
@@ -224,6 +249,140 @@ final class WPEShaderFrontendRuleTests: XCTestCase {
         XCTAssertTrue(ps.hasSuffix("\tOUT.gl_FragColor = IN.v_Tint;\n\treturn OUT;\n}\n"))
     }
 
+    private static let prelude = "#define vec2 float2\n#define vec3 float3\n#define vec4 float4\n#define bvec2 bool2\n"
+        + "#define bvec3 bool3\n#define bvec4 bool4\n#define ivec2 int2\n#define ivec3 int3\n#define ivec4 int4\n"
+        + "#define uvec2 uint2\n#define uvec3 uint3\n#define uvec4 uint4\n#define mat4 float4x4\n#define mat4x3 float4x3\n"
+        + "#define mat3 float3x3\n#define mat2 float2x2\n#define matrixCompMult(x, y) ((x) * (y))\n#define mix lerp\n"
+        + "#define mod(x, y) ((x)-(y)*floor((x)/(y)))\n#define lessThan(x, y) ((x) < (y))\n"
+        + "#define lessThanEqual(x, y) ((x) <= (y))\n#define greaterThan(x, y) ((x) > (y))\n"
+        + "#define greaterThanEqual(x, y) ((x) >= (y))\n#define equal(x, y) ((x) == (y))\n"
+        + "#define notEqual(x, y) ((x) != (y))\n#define HINT_LOOP [loop]\n#define CASTI(x) ((int)(x))\n"
+        + "#define CASTU(x) ((uint)(x))\n#define CASTF(x) ((float)(x))\n#define CAST2(x) ((float2)(x))\n"
+        + "#define CAST3(x) ((float3)(x))\n#define CAST4U(x) ((uint4)(x))\n#define CAST4(x) ((float4)(x))\n"
+        + "#define CAST3X3(x) ((float3x3)(x))\n"
+        + "#define DECLARE_SAMPLER2D_PARAMETER(t) Texture2D t, SamplerState t ## SamplerState\n"
+        + "#define MAKE_SAMPLER2D_ARGUMENT(t) t, t ## SamplerState\n"
+        + "#define DECLARE_SAMPLER2D_COMPARE_PARAMETER(t) Texture2D t, SamplerComparisonState t ## SamplerComparisonState\n"
+        + "#define MAKE_SAMPLER2D_COMPARE_ARGUMENT(t) t, t ## SamplerComparisonState\n"
+        + "#define texSample2D(s, u) s.Sample(s ## SamplerState, u)\n"
+        + "#define texSample2DLod(s, u, m) s.SampleLevel(s  ## SamplerState, u, m)\n"
+        + "#define texSample2DGrad(s, u, dx, dy) s.SampleGrad(s ## SamplerState, (u), (dx), (dy))\n"
+        + "#define texSample2DCompare(s, u, d) s.SampleCmpLevelZero(s ## SamplerComparisonState, u, d)\n"
+        + "#define texLoad2D(s, u, r) s.Load(int3((u) * (r), 0))\n#define texSample3D(s, u) s.Sample(s ## SamplerState, u)\n"
+        + "#define MapTexCoordToFrameBuffer(u) (u)\n#define MapNDCToFrameBuffer(n) ((n) * float2(0.5, -0.5) + 0.5)\n"
+        + "#define MapEffectSpaceToFrameBuffer MapNDCToFrameBuffer\n"
+
+    func testPreludeAddsTheMorphBufferRegisterOnlyToStagesThatNameIt() throws {
+        let files = [
+            "shaders/m.vert": "ByteAddressBuffer g_MorphBuffer : register(MORPH_BUFFER_REGISTER);\nvoid main() {\n}\n",
+            "shaders/m.frag": "void main() {\n\tgl_FragColor = vec4(1.0);\n}\n",
+        ]
+        let program = try rewrite(files, .init(vertex: "shaders/m.vert", fragment: "shaders/m.frag"),
+                                  defines: [.init(name: "BACKBUFFER_MS", value: "1")])
+        XCTAssertTrue(text(program.vertex).hasPrefix(Self.prelude + "#define MORPH_BUFFER_REGISTER t10\n"
+                + "#define texSample2DBackBuffer(s, u, r) s.Load(int2((u) * (r)), 0)\n"))
+        XCTAssertTrue(text(program.fragment).hasPrefix(Self.prelude
+                + "#define texSample2DBackBuffer(s, u, r) s.Load(int2((u) * (r)), 0)\nstruct PS_OUTPUT"))
+    }
+
+    func testVaryingArraySuffixUsesThePackedCountAndCameraDepthPositionMakesThePositionPrecise() throws {
+        let files = [
+            "shaders/v.vert": "varying vec4 v_Rows[3];\nvarying vec3 v_One[1];\nvarying float v_Fade[6];\n"
+                + "varying vec2 v_Pair[3];\nvoid main() {\n}\n",
+            "shaders/v.frag": "void main() {\n\tgl_FragColor = v_Rows[0];\n}\n",
+        ]
+        let structText = "struct VS_OUTPUT\n{\nfloat4 v_Rows[3] : TEXCOORD0;\nfloat3 v_One : TEXCOORD3;\n"
+            + "float4 v_Fade[2] : TEXCOORD4;\nfloat4 v_Pair[2] : TEXCOORD6;\n"
+        let program = try rewrite(files, .init(vertex: "shaders/v.vert", fragment: "shaders/v.frag"),
+                                  defines: [.init(name: "CAMERADEPTHPOSITION", value: "0")])
+        XCTAssertTrue(text(program.vertex).contains(structText + "precise float4 gl_Position : SV_POSITION;\n};\n\n"))
+        XCTAssertTrue(text(program.fragment).contains(structText + "float4 gl_Position : SV_POSITION;\n};\n\n"))
+        let plain = try rewrite(files, .init(vertex: "shaders/v.vert"))
+        XCTAssertTrue(text(plain.vertex).contains(structText + "float4 gl_Position : SV_POSITION;\n};\n\n"))
+    }
+
+    func testUniformTableHasTheEngineCodes() {
+        let codes = WPEHLSLTables.uniformCodes
+        XCTAssertEqual(WPEHLSLTables.uniformNames.count, 0x9B)
+        let expected: [(String, Int)] = [
+            ("g_ViewportViewProjectionMatrices", 0x12), ("g_ViewportShadowRect", 0x13), ("g_EffectModelMatrix", 0x14),
+            ("g_EyePosition", 0x1A), ("g_OrientationUp", 0x20), ("g_Texture0", 0x21), ("g_Texture9", 0x2A),
+            ("g_Texture0Rotation", 0x2B), ("g_Texture0Translation", 0x35), ("g_Texture0Resolution", 0x3F),
+            ("g_Texture0Texel", 0x49), ("g_Texture9MipMapInfo", 0x5C), ("g_TextureReductionScale", 0x5D),
+            ("g_TextureShadowAtlas", 0x5E), ("g_TextureShadowAtlasRaw", 0x5F), ("g_TextureLightCookie", 0x60),
+            ("g_TextureShadowAtlasTexel", 0x61), ("g_DepthLinearizeParams", 0x62),
+            ("g_DepthLinearizeParamsPerspective", 0x63), ("g_ParticleNearFadePlane", 0x64), ("g_LightsColorRadius", 0x65),
+            ("g_LightSkylightColor", 0x69), ("g_AudioSpectrum16Left", 0x6A), ("g_ParallaxPosition", 0x73),
+            ("g_RenderVar4", 0x78), ("g_Bones", 0x79), ("g_BonesAlpha", 0x7A), ("g_BonesShadowHeight", 0x7B),
+            ("g_PuppetShadowHeightScale", 0x7C), ("g_BlendMap", 0x7D), ("g_MorphOffsets", 0x7E),
+            ("g_MorphBoneRules", 0x81), ("g_MorphTargetCount", 0x82), ("g_MorphPositionScale", 0x83),
+            ("g_FogDistanceColor", 0x84), ("g_FogHeightParams", 0x87), ("g_HDRParams", 0x88),
+            ("g_LCluster_Origin", 0x89), ("g_LCluster_ProjectionTransform", 0x8E), ("g_LCluster_ZParams", 0x93),
+            ("g_LDirectional_Color", 0x94), ("g_LDirectional_Direction", 0x95), ("g_LFeature_ShadowParams", 0x96),
+            ("g_LFeature_ShadowProjection", 0x97), ("g_LFeature_ShadowProjectionTransform", 0x98),
+            ("g_TextureSSAO", 0x99), ("g_TextureSSAOTexel", 0x9A),
+        ]
+        for (name, code) in expected {
+            XCTAssertEqual(codes[Array(name.utf8)], code, name)
+        }
+        for name in ["g_LPoint_Color", "g_LSpot_Origin", "g_LTube_Color", "g_LFeature_ShadowPointProjection", "g_MorphBuffer"] {
+            XCTAssertNil(codes[Array(name.utf8)], name)
+        }
+    }
+
+    func testUniformsLandInTheEngineRegistersAndBuffers() throws {
+        let fragment = """
+        uniform sampler2D g_Texture1;
+        uniform sampler2DComparison g_TextureShadowAtlas;
+        uniform sampler2D g_TextureShadowAtlasRaw;
+        uniform sampler2D g_TextureLightCookie;
+        uniform sampler2D g_TextureSSAO;
+        uniform vec4 g_TextureSSAOTexel;
+        uniform vec4 g_ViewportShadowRect;
+        uniform vec4 g_HDRParams;
+        uniform vec4 g_TextureShadowAtlasTexel;
+        uniform vec2 u_Pairs[5];
+        void main() {
+        \tgl_FragColor = vec4(1.0);
+        }
+        """
+        let ps = try text(rewrite(["shaders/u.frag": fragment], .init(fragment: "shaders/u.frag")).fragment)
+        XCTAssertTrue(ps.contains(
+            "Texture2D g_Texture1:register(t1);\nSamplerState g_Texture1SamplerState:register(s1);\n"
+                + "Texture2D g_TextureShadowAtlas:register(t10);\n"
+                + "SamplerComparisonState g_TextureShadowAtlasSamplerComparisonState:register(s10);\n"
+                + "Texture2D g_TextureShadowAtlasRaw:register(t14);\nSamplerState g_TextureShadowAtlasRawSamplerState:register(s14);\n"
+                + "Texture2D g_TextureLightCookie:register(t11);\nSamplerState g_TextureLightCookieSamplerState:register(s11);\n"
+                + "Texture2D g_TextureSSAO:register(t13);\nSamplerState g_TextureSSAOSamplerState:register(s13);\n"
+                + "cbuffer g_bufStatic:register(b0)\n{\nconst float4 g_ViewportShadowRect;\nconst float4 g_HDRParams;\n"
+                + "const float4 u_Pairs[3];\n}\n"
+                + "cbuffer g_bufDynamic:register(b1)\n{\nconst float4 g_TextureSSAOTexel;\nconst float4 g_TextureShadowAtlasTexel;\n}\n"
+                + "#define HLSL 1\n"
+        ))
+    }
+
+    func testLightsCBufferUsesTheClusterLayoutAndBindsTheClusterData() throws {
+        let fragment = "uniform vec4 g_LCluster_Counts;\nuniform vec4 g_LDirectional_Color[LIGHTS_DIRECTIONAL];\n"
+            + "void main() {\n\tgl_FragColor = g_LCluster_Counts;\n}\n"
+        let defines: [WPEShaderDefine] = [.init(name: "LIGHTS_DIRECTIONAL", value: "2"),
+                                          .init(name: "LIGHTS_DIRECTIONAL_SHADOW", value: "1")]
+        let ps = try text(rewrite(["shaders/l.frag": fragment], .init(fragment: "shaders/l.frag"), defines: defines).fragment)
+        let cluster = "cbuffer g_bufLights:register(b3)\n{\nconst float4 g_LCluster_Origin[256];\n"
+            + "const float4 g_LCluster_Color[256];\nconst float4 g_LCluster_Direction[256];\nconst float4 g_LCluster_Extra[256];\n"
+            + "const float4x4 g_LCluster_Projection[16];\nconst float4 g_LCluster_ProjectionTransform[16];\n"
+            + "const float4 g_LCluster_PointProjection[16];\nconst float4 g_LCluster_Counts;\n"
+            + "const float4x4 g_LCluster_ViewProjection;\nconst float4 g_LCluster_GridParams;\nconst float4 g_LCluster_ZParams;\n"
+        let tail = "}\nStructuredBuffer<uint> g_LClusterData:register(t12);\n#define HLSL 1\n"
+        XCTAssertTrue(ps.contains(
+            cluster + "const float4 g_LDirectional_Color[2];\nconst float3 g_LDirectional_Direction[2];\n"
+                + "const float4x4 g_LFeature_ShadowProjection[3];\nconst float4 g_LFeature_ShadowProjectionTransform[3];\n"
+                + "const float4 g_LFeature_ShadowParams[3];\n" + tail
+        ))
+        let fragmentWithoutDirectional = "uniform vec4 g_LCluster_Counts;\nvoid main() {\n\tgl_FragColor = g_LCluster_Counts;\n}\n"
+        let bare = try text(rewrite(["shaders/l.frag": fragmentWithoutDirectional], .init(fragment: "shaders/l.frag")).fragment)
+        XCTAssertTrue(bare.contains(cluster + tail))
+    }
+
     func testOversizedArrayLengthThrows() {
         let cases: [(decl: String, name: String, size: Int)] = [
             ("uniform float g_x[9223372036854775807];", "g_x", Int.max),
@@ -269,15 +428,12 @@ final class WPEShaderFrontendRuleTests: XCTestCase {
 
     func testLightCountsPastTheArrayLengthLimitThrowBeforeGenerating() {
         func lighting(_ counts: [String: String]) throws -> String {
-            let names = [
-                "LIGHTS_POINT", "LIGHTS_SPOT", "LIGHTS_TUBE", "LIGHTS_DIRECTIONAL", "LIGHTS_SPOT_SHADOW_COOKIE",
-                "LIGHTS_SPOT_SHADOW", "LIGHTS_SPOT_COOKIE", "LIGHTS_DIRECTIONAL_SHADOW", "LIGHTS_POINT_SHADOW",
-            ]
-            let defines = names.map { "#define \($0) \(counts[$0] ?? "0")\n" }.joined()
+            let names = ["LIGHTS_SHADOW_MAPPING_QUALITY", "LIGHTS_DIRECTIONAL", "LIGHTS_DIRECTIONAL_SHADOW"]
+            let defines = names.map { "#define \($0) \(counts[$0] ?? "1")\n" }.joined()
             return try preprocess("#define LIGHTING 1\n" + defines + "#require LightingV1\n")
         }
-        XCTAssertThrowsError(try lighting(["LIGHTS_POINT": "65536"])) { error in
-            XCTAssertEqual(error as? WPEHLSLRewriteError, .arraySizeOutOfRange(name: "LIGHTS_POINT", size: 65536))
+        XCTAssertThrowsError(try lighting(["LIGHTS_DIRECTIONAL": "65536"])) { error in
+            XCTAssertEqual(error as? WPEHLSLRewriteError, .arraySizeOutOfRange(name: "LIGHTS_DIRECTIONAL", size: 65536))
         }
         let overflowing = 4_611_686_018_427_387_904
         XCTAssertThrowsError(try lighting(["LIGHTS_DIRECTIONAL_SHADOW": "\(overflowing)"])) { error in

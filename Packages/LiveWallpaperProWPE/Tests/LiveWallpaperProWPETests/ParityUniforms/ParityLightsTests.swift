@@ -236,9 +236,6 @@ final class ParityLightsTests: XCTestCase {
             }
             let counts = WPEParityLightConfig(general: sourceGeneral)
             XCTAssertEqual([counts.point, counts.spotCookie], sample.expected, sample.source)
-            var actualFlags = WPEEngineComboFlags()
-            counts.apply(to: &actualFlags)
-            XCTAssertEqual([actualFlags.pointLights, actualFlags.spotCookieLights], sample.expected, sample.source)
         }
     }
 }

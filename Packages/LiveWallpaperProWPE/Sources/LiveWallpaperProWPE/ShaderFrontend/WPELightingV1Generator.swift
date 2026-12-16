@@ -1,153 +1,210 @@
-/// `#require LightingV1` generator (FUN_140169140): light uniforms followed by `PerformLighting_V1`.
-/// The preprocessor inserts it at the directive's `#`; the rewriter later moves the uniforms to g_bufLights.
 enum WPELightingV1Generator {
-    private static let head = "vec3 PerformLighting_V1(vec3 worldPos, vec3 color, vec3 normal, vec3 viewVector, "
-        + "vec3 specularTint, vec3 ambient, float roughness, float metallic)\n{\n\tvec3 light = CAST3(0.0);\n"
-    private static let pointDelta = "\tvec3 lightDelta = g_LPoint_Origin[i].xyz - worldPos;\n"
-    private static let spotDelta = "\tvec3 lightDelta = g_LSpot_Origin[i].xyz - worldPos;\n"
-    private static let spotProjection =
-        "\tvec3 projectedCoords = CalculateProjectedCoords(worldPos, g_LFeature_ShadowProjection[i]);\n"
-    private static let spotShadowFactor =
-        "\tfloat shadowFactor = PerformShadowMapping(projectedCoords, g_LFeature_ShadowProjectionTransform[i]);\n"
-    private static let spotCookie = "\tvec3 colorCookie = texSample2D(COOKIE_SAMPLER, projectedCoords.xy).rgb;\n"
-    private static let spotCone = "\tfloat spotCookie = -dot(normalize(lightDelta), g_LSpot_Direction[i].xyz);\n"
-        + "\tspotCookie = smoothstep(g_LSpot_Direction[i].w, g_LSpot_Origin[i].w, spotCookie);\n"
-    private static let cascade = [
-        "\tvec4 projectedCoords1 = CalculateProjectedCoordsCascades(worldPos, g_LFeature_ShadowProjection[p1]);",
-        "\tvec4 projectedCoords2 = CalculateProjectedCoordsCascades(worldPos, g_LFeature_ShadowProjection[p2]);",
-        "\tvec4 projectedCoords3 = CalculateProjectedCoordsCascades(worldPos, g_LFeature_ShadowProjection[p3]);",
-        "\tprojectedCoords1.xyz = mix(projectedCoords1.xyz, projectedCoords2.xyz, projectedCoords1.w);",
-        "\tprojectedCoords1.xyz = mix(projectedCoords1.xyz, projectedCoords3.xyz, projectedCoords2.w);",
-        "\tvec4 uvTransforms = mix(g_LFeature_ShadowProjectionTransform[p1], g_LFeature_ShadowProjectionTransform[p2], projectedCoords1.w);",
-        "\tuvTransforms = mix(uvTransforms, g_LFeature_ShadowProjectionTransform[p3], projectedCoords2.w);",
-        "\tfloat shadowFactor = max(projectedCoords3.w, PerformShadowMapping(projectedCoords1.xyz, uvTransforms));",
+    private static let puppetBias = "vec3 ApplyPuppetShadowReceiverBias(vec3 shadowWorldPos, vec3 worldToLightDirection, "
+        + "float shadowReceiverBias)\n{\n\treturn shadowWorldPos + worldToLightDirection * shadowReceiverBias;\n}\n\n"
+    private static let signatureTail = "vec3 color, vec3 normal, vec3 viewVector, vec3 specularTint, vec3 ambient, "
+        + "float roughness, float metallic)\n{\n"
+    private static let shadowDerivatives = "\tvec3 shadowWorldPosDx = CAST3(0.0);\n\tvec3 shadowWorldPosDy = CAST3(0.0);\n"
+        + "#if SHADOW_PCSS_ACTIVE\n\tshadowWorldPosDx = ddx(shadowWorldPos);\n\tshadowWorldPosDy = ddy(shadowWorldPos);\n#endif\n"
+    private static let clusterHeader = "{\n\tvec4 clusterProj = mul(vec4(worldPos, 1.0), g_LCluster_ViewProjection);\n"
+        + "\tvec2 clusterUv = clusterProj.xy / max(clusterProj.w, 0.000001) * vec2(0.5, -0.5) + CAST2(0.5);\n"
+        + "\tshadowNoisePosition = clusterUv * g_LCluster_GridParams.zw;\n"
+        + "\tuint clusterX = uint(clamp(clusterUv.x * g_LCluster_GridParams.x, 0.0, g_LCluster_GridParams.x - 1.0));\n"
+        + "\tuint clusterY = uint(clamp(clusterUv.y * g_LCluster_GridParams.y, 0.0, g_LCluster_GridParams.y - 1.0));\n"
+        + "\tuint clusterZ = uint(clamp(log(max(clusterProj.w, 0.000001)) * g_LCluster_ZParams.x + g_LCluster_ZParams.y, "
+        + "0.0, g_LCluster_ZParams.z));\n"
+        + "\tuint clusterHeader = g_LClusterData[(clusterZ * uint(g_LCluster_GridParams.y) + clusterY) * "
+        + "uint(g_LCluster_GridParams.x) + clusterX];\n"
+        + "\tuint clusterOffset = clusterHeader & 1048575u;\n\tuint pointSpotCount = (clusterHeader >> 20u) & 63u;\n"
+        + "\tuint tubeCount = (clusterHeader >> 26u) & 63u;\n"
+    private static let countedHeader = "{\n\tshadowNoisePosition = gl_FragCoord.xy;\n"
+        + "\tuint pointSpotCount = uint(g_LCluster_Counts.x);\n\tuint tubeCount = uint(g_LCluster_Counts.y);\n"
+    private static let pointSpotLoop = "\tHINT_LOOP\n"
+        + "\tfor (uint pointSpotIndex = 0u; pointSpotIndex < pointSpotCount; ++pointSpotIndex)\n\t{\n"
+    private static let pointSpotLight = "\t\tvec4 lightOrigin = g_LCluster_Origin[lightIndex];\n"
+        + "\t\tvec4 lightColor = g_LCluster_Color[lightIndex];\n\t\tvec4 lightDirection = g_LCluster_Direction[lightIndex];\n"
+        + "\t\tvec4 lightExtra = g_LCluster_Extra[lightIndex];\n\n\t\tvec3 lightDelta = lightOrigin.xyz - worldPos;\n"
+        + "#if SHADOW_PCSS_ACTIVE\n\t\tfloat distanceSquared = dot(lightDelta, lightDelta);\n\n"
+        + "\t\t// Keep normalization finite when the light is at the receiver position.\n"
+        + "\t\tfloat inverseLightDistance = rsqrt(max(distanceSquared, 1.0e-20));\n"
+        + "\t\tfloat lightDistance = distanceSquared * inverseLightDistance;\n"
+        + "\t\tvec3 normalizedLightDelta = lightDelta * inverseLightDistance;\n"
+        + "\t\tfloat dNL = GetShadowLightNormalFactor(normal, normalizedLightDelta);\n\t\tif (dNL <= 0.0)\n\t\t\tcontinue;\n\n"
+        + "\t\tfloat spotCookie = -dot(normalizedLightDelta, lightDirection.xyz);\n#else\n"
+        + "\t\tfloat spotCookie = -dot(normalize(lightDelta), lightDirection.xyz);\n#endif\n"
+        + "\t\tspotCookie = smoothstep(0.0, 1.0, spotCookie * lightDirection.w + lightExtra.x);\n"
+        + "#if SHADOW_PCSS_ACTIVE\n\t\tif (spotCookie <= 0.0)\n\t\t\tcontinue;\n\n#endif\n"
+        + "\t\tvec3 clusterColor = lightColor.rgb * spotCookie;\n\t\tfloat shadowFactor = 1.0;\n"
+        + "\n\t\tuint lightFlags = uint(lightExtra.y);\n"
+    private static let projected = "\t\t{\n\t\t\tuint projectionIndex = uint(lightExtra.z);\n"
+        + "\t\t\tif ((lightFlags & 4u) != 0u)\n\t\t\t{\n"
+        + "\t\t\t\tvec3 projectedCoords = CalculateProjectedCoords(worldPos, g_LCluster_Projection[projectionIndex]);\n"
+    private static let projectedDerivatives = "\t\t\t\tvec3 projectedCoordsDx = CAST3(0.0);\n"
+        + "\t\t\t\tvec3 projectedCoordsDy = CAST3(0.0);\n"
+    private static let cookie = "\t\t\t\tif ((lightFlags & 2u) != 0u)\n\t\t\t\t{\n"
+        + "\t\t\t\t\tvec2 cookieInside = step(abs(projectedCoords.xy - CAST2(0.5)), CAST2(0.5));\n"
+        + "\t\t\t\t\tclusterColor *= texSample2DLod(g_TextureLightCookie, projectedCoords.xy, 0.0).rgb * "
+        + "(cookieInside.x * cookieInside.y);\n\t\t\t\t}\n"
+    private static let spotShadowArguments = "g_LCluster_ProjectionTransform[projectionIndex], "
+        + "g_LCluster_PointProjection[projectionIndex], lightExtra.w, shadowNoisePosition, projectedCoordsDx, "
+        + "projectedCoordsDy);\n"
+    private static let puppetSpotShadow = "\t\t\t\tif ((lightFlags & 1u) != 0u)\n\t\t\t\t{\n"
+        + "\t\t\t\t\tvec3 shadowReceiverWorldPos = ApplyPuppetShadowReceiverBias(shadowWorldPos, "
+        + "normalize(lightOrigin.xyz - shadowWorldPos), shadowReceiverBias);\n"
+        + "\t\t\t\t\tvec3 shadowProjectedCoords = CalculateProjectedCoords(shadowReceiverWorldPos, "
+        + "g_LCluster_Projection[projectionIndex]);\n#if SHADOW_PCSS_ACTIVE\n"
+        + "\t\t\t\t\tprojectedCoordsDx = CalculateProjectedCoords(shadowReceiverWorldPos + shadowWorldPosDx, "
+        + "g_LCluster_Projection[projectionIndex]) - shadowProjectedCoords;\n"
+        + "\t\t\t\t\tprojectedCoordsDy = CalculateProjectedCoords(shadowReceiverWorldPos + shadowWorldPosDy, "
+        + "g_LCluster_Projection[projectionIndex]) - shadowProjectedCoords;\n#endif\n"
+        + "\t\t\t\t\tshadowFactor = PerformShadowMapping(shadowProjectedCoords, " + spotShadowArguments + "\t\t\t\t}\n"
+    private static let spotShadow = "\t\t\t\tif ((lightFlags & 1u) != 0u)\n\t\t\t\t{\n#if SHADOW_PCSS_ACTIVE\n"
+        + "\t\t\t\t\tprojectedCoordsDx = CalculateProjectedCoords(worldPos + shadowWorldPosDx, "
+        + "g_LCluster_Projection[projectionIndex]) - projectedCoords;\n"
+        + "\t\t\t\t\tprojectedCoordsDy = CalculateProjectedCoords(worldPos + shadowWorldPosDy, "
+        + "g_LCluster_Projection[projectionIndex]) - projectedCoords;\n#endif\n"
+        + "\t\t\t\t\tshadowFactor = PerformShadowMapping(projectedCoords, " + spotShadowArguments + "\t\t\t\t}\n"
+
+    private static func pointShadow(_ receiver: String) -> String {
+        let point = "lightOrigin.xyz, lightDirection.xy, g_LCluster_PointProjection[projectionIndex], "
+            + "g_LCluster_ProjectionTransform[projectionIndex]);\n"
+        return "\t\t\t\tvec4 projectedCoords = CalculateProjectedCoordsPoint(\(receiver), " + point
+            + "\t\t\t\tvec3 projectedCoordsDx = CAST3(0.0);\n\t\t\t\tvec3 projectedCoordsDy = CAST3(0.0);\n"
+            + "#if SHADOW_PCSS_ACTIVE\n"
+            + "\t\t\t\tvec4 projectedCoordsOffsetX = CalculateProjectedCoordsPoint(\(receiver) + shadowWorldPosDx, " + point
+            + "\t\t\t\tvec4 projectedCoordsOffsetY = CalculateProjectedCoordsPoint(\(receiver) + shadowWorldPosDy, " + point
+            + "\t\t\t\tprojectedCoordsDx = projectedCoordsOffsetX.xyz - projectedCoords.xyz;\n"
+            + "\t\t\t\tprojectedCoordsDy = projectedCoordsOffsetY.xyz - projectedCoords.xyz;\n#endif\n"
+            + "\t\t\t\tshadowFactor = PerformPointShadowMapping(projectedCoords, " + spotShadowArguments + "\t\t\t}\n"
+    }
+
+    private static let puppetPointShadow = "\t\t\telse\n\t\t\t{\n"
+        + "\t\t\t\tvec3 shadowReceiverWorldPos = ApplyPuppetShadowReceiverBias(shadowWorldPos, "
+        + "normalize(lightOrigin.xyz - shadowWorldPos), shadowReceiverBias);\n" + pointShadow("shadowReceiverWorldPos")
+    private static let plainPointShadow = "\t\t\telse\n\t\t\t{\n" + pointShadow("shadowWorldPos")
+    private static let tubeLoop = "\n#if SHADOW_PCSS_ACTIVE\n"
+        + "\t\tlight += ComputePBRLightShadow(normal, normalizedLightDelta, viewVector, color, clusterColor, lightOrigin.w, "
+        + "lightColor.w, specularTint, ambient, roughness, metallic, shadowFactor, lightDistance, dNL);\n#else\n"
+        + "\t\tlight += ComputePBRLightShadow(normal, lightDelta, viewVector, color, clusterColor, lightOrigin.w, "
+        + "lightColor.w, specularTint, ambient, roughness, metallic, shadowFactor);\n#endif\n\t}\n\n\tHINT_LOOP\n"
+        + "\tfor (uint tubeIndex = 0u; tubeIndex < tubeCount; ++tubeIndex)\n\t{\n"
+    private static let tubeLight = "\t\tvec4 lightOrigin = g_LCluster_Origin[lightIndex];\n"
+        + "\t\tvec4 lightColor = g_LCluster_Color[lightIndex];\n\t\tvec4 lightDirection = g_LCluster_Direction[lightIndex];\n\n"
+        + "\t\tvec3 lightDelta = PointSegmentDelta(worldPos, lightOrigin.xyz, lightDirection.xyz);\n"
+        + "\t\tlight += ComputePBRLightShadow(normal, lightDelta, viewVector, color, lightColor.rgb, lightOrigin.w, "
+        + "lightColor.w, specularTint, ambient, roughness, metallic, 1.0);\n\t}\n"
+    private static let shadowedDirectional = "u;\n#if SHADOW_PCSS_ACTIVE\n"
+        + "\tfloat dNL = GetShadowLightNormalFactor(normal, g_LDirectional_Direction[i].xyz);\n\tif (dNL > 0.0)\n#endif\n\t{\n"
+    private static let puppetDirectionalBias = "\t\tshadowWorldPos = ApplyPuppetShadowReceiverBias(unbiasedShadowWorldPos, "
+        + "g_LDirectional_Direction[i].xyz, shadowReceiverBias);\n"
+    private static let cascades = [
+        "\t\tvec4 projectedCoords1 = CalculateProjectedCoordsCascades(shadowWorldPos, g_LFeature_ShadowProjection[p1]);",
+        "\t\tvec4 projectedCoords2 = CalculateProjectedCoordsCascades(shadowWorldPos, g_LFeature_ShadowProjection[p2]);",
+        "\t\tvec4 projectedCoords3 = CalculateProjectedCoordsCascades(shadowWorldPos, g_LFeature_ShadowProjection[p3]);",
+        "\t\tprojectedCoords1.xyz = mix(projectedCoords1.xyz, projectedCoords2.xyz, projectedCoords1.w);",
+        "\t\tprojectedCoords1.xyz = mix(projectedCoords1.xyz, projectedCoords3.xyz, projectedCoords2.w);",
+        "\t\tvec3 projectedCoordsDx = CAST3(0.0);", "\t\tvec3 projectedCoordsDy = CAST3(0.0);", "",
+        "\t\t// Match the coordinate selection: cascade 3 wins when cascade 2 is outside.", "\t\tuint projectionIndex;",
+        "\t\tif (projectedCoords2.w >= 0.5)", "\t\t{", "\t\t\tprojectionIndex = p3;", "\t\t}",
+        "\t\telse if (projectedCoords1.w >= 0.5)", "\t\t{", "\t\t\tprojectionIndex = p2;", "\t\t}", "\t\telse", "\t\t{",
+        "\t\t\tprojectionIndex = p1;", "\t\t}", "", "#if SHADOW_PCSS_ACTIVE",
+        "\t\tprojectedCoordsDx = CalculateDirectionalShadowProjectedDelta(shadowWorldPosDx, "
+            + "g_LFeature_ShadowProjection[projectionIndex]);",
+        "\t\tprojectedCoordsDy = CalculateDirectionalShadowProjectedDelta(shadowWorldPosDy, "
+            + "g_LFeature_ShadowProjection[projectionIndex]);",
+        "#endif", "\t\tvec4 uvTransforms = g_LFeature_ShadowProjectionTransform[projectionIndex];",
+        "\t\tvec4 shadowParams = g_LFeature_ShadowParams[projectionIndex];",
+        "\t\tfloat shadowFactor = max(projectedCoords3.w, PerformDirectionalShadowMapping(projectedCoords1.xyz, "
+            + "uvTransforms, shadowParams, shadowNoisePosition, projectedCoordsDx, projectedCoordsDy));",
+        "\t\tshadowFactor = mix(shadowFactor, 1.0, projectedCoords2.w * CalculateLastShadowCascadeFade(projectedCoords3.xy));",
+        "#if SHADOW_PCSS_ACTIVE",
+        "\t\tlight += ComputePBRLightShadowInfinite(normal, g_LDirectional_Direction[i].xyz, viewVector, color, "
+            + "g_LDirectional_Color[i].rgb, specularTint, ambient, roughness, metallic, shadowFactor, dNL);",
+        "#else",
+        "\t\tlight += ComputePBRLightShadowInfinite(normal, g_LDirectional_Direction[i].xyz, viewVector, color, "
+            + "g_LDirectional_Color[i].rgb, specularTint, ambient, roughness, metallic, shadowFactor);",
+        "#endif", "\t}", "}",
     ].map { $0 + "\n" }.joined()
+    private static let unshadowedDirectional = "u;\n\tlight += ComputePBRLightShadowInfinite(normal, "
+        + "g_LDirectional_Direction[i].xyz, viewVector, color, g_LDirectional_Color[i].rgb, specularTint, ambient, "
+        + "roughness, metallic, 1.0);\n}\n"
 
-    private static func pbr(_ color: String, _ intensity: String, _ radius: String, _ shadow: String) -> String {
-        "\tlight += ComputePBRLightShadow(normal, lightDelta, viewVector, color, \(color), \(intensity), \(radius), "
-            + "specularTint, ambient, roughness, metallic, \(shadow));\n"
-    }
-
-    private static func infinite(_ shadow: String) -> String {
-        "\tlight += ComputePBRLightShadowInfinite(normal, g_LDirectional_Direction[i].xyz, viewVector, color, "
-            + "g_LDirectional_Color[i].rgb, specularTint, ambient, roughness, metallic, \(shadow));\n"
-    }
-
-    /// Empty unless the argument is `LightingV1` and LIGHTING is non-zero. The nine LIGHTS_* counts are read
-    /// with `unordered_map::at`, so a missing one is an error.
     static func generate(argument: [UInt8], defines: WPEShaderMacros) throws -> [UInt8] {
         guard argument == Latin1.bytes("LightingV1"), let lighting = defines[Latin1.bytes("LIGHTING")],
               atoi(lighting) != 0 else { return [] }
-        func count(_ key: String) throws -> Int {
-            guard let value = defines[Latin1.bytes(key)] else { throw WPEHLSLRewriteError.missingDefine(key) }
+        func flag(_ key: String) -> Bool {
+            defines[Latin1.bytes(key)].map { atoi($0) != 0 } ?? false
+        }
+        func count(_ key: String, _ value: [UInt8]) throws -> Int {
             let count = atoi(value)
-            // Each count sizes a uniform array, so it gets the stage rewriter's array length bound before generating.
             guard (0 ... 65535).contains(count) else { throw WPEHLSLRewriteError.arraySizeOutOfRange(name: key, size: count) }
             return count
         }
-        let point = try count("LIGHTS_POINT")
-        let spot = try count("LIGHTS_SPOT")
-        let tube = try count("LIGHTS_TUBE")
-        let directional = try count("LIGHTS_DIRECTIONAL")
-        let spotShadowCookie = try count("LIGHTS_SPOT_SHADOW_COOKIE")
-        let spotShadow = try count("LIGHTS_SPOT_SHADOW")
-        let spotCookieCount = try count("LIGHTS_SPOT_COOKIE")
-        let directionalShadow = try count("LIGHTS_DIRECTIONAL_SHADOW")
-        let pointShadow = try count("LIGHTS_POINT_SHADOW")
+        let hlsl = flag("HLSL")
+        let shadows = flag("LIGHTS_SHADOW_MAPPING_QUALITY")
+        let puppet = shadows && flag("PUPPET_VIRTUAL_DEPTH")
+        guard let directionalValue = defines[Latin1.bytes("LIGHTS_DIRECTIONAL")] else {
+            throw WPEHLSLRewriteError.missingDefine("LIGHTS_DIRECTIONAL")
+        }
+        let directional = try count("LIGHTS_DIRECTIONAL", directionalValue)
+        let directionalShadow = shadows
+            ? try count("LIGHTS_DIRECTIONAL_SHADOW", defines[Latin1.bytes("LIGHTS_DIRECTIONAL_SHADOW")] ?? []) : 0
+        let lights = hlsl ? 256 : 32
+        let projections = hlsl ? 16 : 8
 
-        var o = ""
-        func uniforms(_ type: String, _ names: [String], _ n: Int) {
-            for name in names {
-                o += "uniform \(type) \(name)[\(n)];\n"
+        var o = ["Origin", "Color", "Direction", "Extra"].map { "uniform vec4 g_LCluster_\($0)[\(lights)];\n" }.joined()
+        o += "uniform mat4 g_LCluster_Projection[\(projections)];\n"
+        if hlsl || shadows {
+            o += "uniform vec4 g_LCluster_ProjectionTransform[\(projections)];\n"
+                + "uniform vec4 g_LCluster_PointProjection[\(projections)];\n"
+            if hlsl {
+                o += "uniform mat4 g_LCluster_ViewProjection;\nuniform vec4 g_LCluster_GridParams;\n"
+                    + "uniform vec4 g_LCluster_ZParams;\n"
             }
         }
-        func block(_ i: Int, _ lines: String...) {
-            o += "{\n\tconst uint i = \(i)u;\n" + lines.joined() + "}\n"
-        }
-        if point != 0 {
-            uniforms("vec4", ["g_LPoint_Color", "g_LPoint_Origin"], point)
-        }
-        if spot != 0 {
-            uniforms("vec4", ["g_LSpot_Color", "g_LSpot_Origin", "g_LSpot_Direction", "g_LSpot_Exponent"], spot)
-        }
-        if tube != 0 {
-            uniforms("vec4", ["g_LTube_Color", "g_LTube_OriginA", "g_LTube_OriginB"], tube)
-        }
+        o += "uniform vec4 g_LCluster_Counts;\n"
         if directional != 0 {
-            uniforms("vec4", ["g_LDirectional_Color", "g_LDirectional_Direction"], directional)
+            o += "uniform vec4 g_LDirectional_Color[\(directional)];\nuniform vec4 g_LDirectional_Direction[\(directional)];\n"
         }
-        // The array size argument is elided in the decompile; assumed equal to the sum the branch tests.
-        let projections = spotCookieCount + directionalShadow * 3 + spotShadow + spotShadowCookie
-        guard projections <= 65535 else {
-            throw WPEHLSLRewriteError.arraySizeOutOfRange(name: "g_LFeature_ShadowProjection", size: projections)
+        if directionalShadow != 0 {
+            let n = directionalShadow * 3
+            o += "uniform mat4 g_LFeature_ShadowProjection[\(n)];\nuniform vec4 g_LFeature_ShadowProjectionTransform[\(n)];\n"
+                + "uniform vec4 g_LFeature_ShadowParams[\(n)];\n"
         }
-        if projections != 0 {
-            uniforms("mat4", ["g_LFeature_ShadowProjection"], projections)
-            uniforms("vec4", ["g_LFeature_ShadowProjectionTransform"], projections)
+        if puppet {
+            o += puppetBias
         }
-        if pointShadow != 0 {
-            uniforms("vec4", ["g_LFeature_ShadowPointProjection", "g_LFeature_ShadowPointProjectionTransform"], pointShadow)
+        o += "vec3 PerformLighting_V1(vec3 worldPos, " + (puppet ? "vec3 inputShadowWorldPos, float shadowReceiverBias, " : "")
+            + signatureTail
+        o += puppet ? "\tvec3 shadowWorldPos = inputShadowWorldPos;\n" : "\tvec3 shadowWorldPos = worldPos;\n"
+        o += "\tvec3 light = CAST3(0.0);\n\tvec2 shadowNoisePosition = CAST2(0.0);\n"
+        if shadows {
+            o += shadowDerivatives
         }
-        o += head
-        let pointArgs = ("g_LPoint_Color[i].rgb", "g_LPoint_Color[i].w", "g_LPoint_Origin[i].w")
-        var i = 0
-        while i < pointShadow {
-            block(
-                i, pointDelta,
-                "\tvec4 projectedCoords = CalculateProjectedCoordsPoint(worldPos, g_LPoint_Origin[i].xyz, "
-                    + "g_LFeature_ShadowPointProjection[i], g_LFeature_ShadowPointProjectionTransform[i]);\n",
-                "\tfloat shadowFactor = PerformPointShadowMapping(projectedCoords);\n",
-                pbr(pointArgs.0, pointArgs.1, pointArgs.2, "shadowFactor")
-            )
-            i += 1
+        o += hlsl ? clusterHeader : countedHeader
+        o += pointSpotLoop
+        o += hlsl ? "\t\tuint lightIndex = g_LClusterData[clusterOffset + pointSpotIndex];\n"
+            : "\t\tuint lightIndex = pointSpotIndex;\n"
+        o += pointSpotLight
+        if shadows {
+            o += "\t\tif ((lightFlags & 3u) != 0u)\n" + projected + projectedDerivatives + cookie
+                + (puppet ? puppetSpotShadow : spotShadow) + "\t\t\t}\n" + (puppet ? puppetPointShadow : plainPointShadow)
+        } else {
+            o += "\t\tif ((lightFlags & 2u) != 0u)\n" + projected + cookie + "\t\t\t}\n"
         }
-        while i < point {
-            block(i, pointDelta, pbr(pointArgs.0, pointArgs.1, pointArgs.2, "1.0"))
-            i += 1
+        o += "\t\t}\n" + tubeLoop
+        o += hlsl ? "\t\tuint lightIndex = g_LClusterData[clusterOffset + pointSpotCount + tubeIndex];\n"
+            : "\t\tuint lightIndex = pointSpotCount + tubeIndex;\n"
+        o += tubeLight + "}\n"
+        if puppet, directionalShadow != 0 {
+            o += "\tvec3 unbiasedShadowWorldPos = shadowWorldPos;\n"
         }
-        func spotLight(_ color: String, _ shadow: String) -> String {
-            pbr(color, "g_LSpot_Color[i].w", "g_LSpot_Exponent[i].x", shadow)
+        for i in 0 ..< directionalShadow {
+            o += "{\n\tconst uint i = \(i)" + shadowedDirectional + (puppet ? puppetDirectionalBias : "")
+                + "\t\tconst uint p1 = \(3 * i)u;\n\t\tconst uint p2 = \(3 * i + 1)u;\n\t\tconst uint p3 = \(3 * i + 2)u;\n"
+                + cascades
         }
-        let cookieColor = "g_LSpot_Color[i].rgb * colorCookie"
-        let coneColor = "g_LSpot_Color[i].rgb * spotCookie"
-        var k = 0
-        for _ in 0 ..< max(0, spotShadowCookie) {
-            block(k, spotDelta, spotProjection, spotShadowFactor, spotCookie, spotLight(cookieColor, "shadowFactor"))
-            k += 1
-        }
-        for _ in 0 ..< max(0, spotCookieCount) {
-            block(k, spotDelta, spotProjection, spotCookie, spotLight(cookieColor, "1.0"))
-            k += 1
-        }
-        for _ in 0 ..< max(0, spotShadow) {
-            block(k, spotDelta, spotCone, spotProjection, spotShadowFactor, spotLight(coneColor, "shadowFactor"))
-            k += 1
-        }
-        // First cascade slot = number of spot shadow/cookie projections.
-        var cascadeBase = k
-        while k < spot {
-            block(k, spotDelta, spotCone, spotLight(coneColor, "1.0"))
-            k += 1
-        }
-        for t in 0 ..< max(0, tube) {
-            block(
-                t,
-                "\tvec3 lightDelta = PointSegmentDelta(worldPos, g_LTube_OriginA[i].xyz, g_LTube_OriginB[i].xyz);\n",
-                pbr("g_LTube_Color[i].rgb", "g_LTube_Color[i].w", "g_LTube_OriginA[i].w", "1.0")
-            )
-        }
-        var d = 0
-        while d < directionalShadow {
-            let slots = "\tconst uint p1 = \(cascadeBase)u;\n\tconst uint p2 = \(cascadeBase + 1)u;\n"
-                + "\tconst uint p3 = \(cascadeBase + 2)u;\n"
-            block(d, slots, cascade, infinite("shadowFactor"))
-            // The decompile advances the base by one, not three, so consecutive cascades overlap.
-            cascadeBase += 1
-            d += 1
-        }
-        while d < directional {
-            block(d, infinite("1.0"))
-            d += 1
+        for i in directionalShadow ..< max(directionalShadow, directional) {
+            o += "{\n\tconst uint i = \(i)" + unshadowedDirectional
         }
         o += "\treturn light;\n}\n"
         return Latin1.bytes(o)

@@ -88,7 +88,8 @@ final class ParityProgramTextureTests: XCTestCase {
         let fragment = Latin1.string(assets.shaderSource(named: "shaders/probe.frag") ?? [])
         let defines = WPEComboResolver.resolve(passJSONCombos: [], blendingMode: 0,
                                                annotations: WPEShaderAnnotationCombos(vertexSource: "", fragmentSource: fragment),
-                                               engineFlags: description.engineFlags, boundTextures: description.boundTextures)
+                                               engineFlags: description.engineFlags, boundTextures: description.boundTextures,
+                                               materialPath: nil)
         XCTAssertEqual(Set(defines.map { "\($0.name)=\($0.value)" }), Set(["REVERSEDEPTH=1", "TEX0FORMAT=8", "TEX1FORMAT=9"]))
     }
 
@@ -126,7 +127,7 @@ final class ParityProgramTextureTests: XCTestCase {
             passJSONCombos: [], blendingMode: 0, annotations: WPEShaderAnnotationCombos(
                 vertexSource: "", fragmentSource: Latin1.string(assets.shaderSource(named: "shaders/probe.frag") ?? [])
             ),
-            engineFlags: description.engineFlags, boundTextures: description.boundTextures
+            engineFlags: description.engineFlags, boundTextures: description.boundTextures, materialPath: nil
         )
         XCTAssertEqual(defines.map { "\($0.name)=\($0.value)" }, ["REVERSEDEPTH=1", "TEX4FORMAT=9", "MASKS=1", "B_MAP=1"])
     }

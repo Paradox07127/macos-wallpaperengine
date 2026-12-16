@@ -1,8 +1,5 @@
 typealias WPEShaderMacros = [[UInt8]: [UInt8]]
 
-/// In-place preprocessor of FUN_14016b0e0. Conditional directives and inactive lines are overwritten with
-/// spaces from the first non-blank character, so the line structure survives; active `#define`, `#undef`
-/// and unknown directives stay in the text without being expanded.
 enum WPEShaderPreprocessor {
     private struct ConditionalFrame {
         var active: Bool
@@ -11,13 +8,16 @@ enum WPEShaderPreprocessor {
         let outer: Bool
     }
 
-    static func run(_ text: [UInt8]) throws -> [UInt8] {
+    private static let includeDirective = Latin1.bytes("#include")
+
+    static func run(_ text: [UInt8], loader: WPEShaderLoader) throws -> [UInt8] {
         var buf = text
         var n = buf.count
         if n == 0 {
             return text
         }
-        var defines: WPEShaderMacros = [Latin1.bytes("SHADERVERSION"): Latin1.bytes("69")]
+        var defines: WPEShaderMacros = [Latin1.bytes("SHADERVERSION"): Latin1.bytes("82")]
+        var included = Set<[UInt8]>()
         var stack: [ConditionalFrame] = []
         var active = true
         var inBlock = false
@@ -73,13 +73,23 @@ enum WPEShaderPreprocessor {
                     active = stack.popLast()?.outer ?? true
                     blank = true
                 case "require":
-                    // Expanded even inside an inactive region, as the engine does; the directive itself is blanked.
-                    let generated = try WPELightingV1Generator.generate(argument: rest, defines: defines)
-                    if !generated.isEmpty {
+                    if active {
+                        let generated = try WPELightingV1Generator.generate(argument: rest, defines: defines)
                         buf.insert(contentsOf: generated, at: first)
                         n += generated.count
                         first += generated.count
                         end += generated.count
+                    }
+                    blank = true
+                case "include" where first == pos && buf[pos ..< end].starts(with: includeDirective):
+                    if active, let name = WPEShaderLoader.includeName(buf[pos ..< end]), included.insert(name).inserted {
+                        let source = loader.normalized(loader.sources.shaderSource(named: "shaders/" + Latin1.string(name)))
+                        for q in pos ..< end {
+                            buf[q] = Latin1.space
+                        }
+                        buf.insert(contentsOf: source, at: pos)
+                        n += source.count
+                        continue
                     }
                     blank = true
                 case "undef":

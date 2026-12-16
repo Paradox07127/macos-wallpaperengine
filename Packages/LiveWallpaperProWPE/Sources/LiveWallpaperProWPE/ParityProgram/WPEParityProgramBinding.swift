@@ -221,16 +221,17 @@ public extension WPEParityProgramBuilder {
         let defines = WPEComboResolver.resolve(
             passJSONCombos: program.passJSONCombos, blendingMode: Int32(material.blending.rawValue),
             annotations: assets.shaderDeclarations(material.shader).annotations,
-            engineFlags: program.engineFlags, boundTextures: program.boundTextures
+            engineFlags: program.engineFlags, boundTextures: program.boundTextures, materialPath: material.path
         )
         return assets.declaredSamplerSlots(material.shader, defines: defines) {
             // The prelude WPEHLSLRewriter.rewrite puts ahead of the combos.
             let prelude = "#define HLSL 1\n#define HLSL_SM40 1\n#define GS_ENABLED 1\n"
                 + defines.map { "#define \($0.name) \($0.value)\n" }.joined()
             let sources = assets.expandedSources(material.shader)
+            let loader = WPEShaderLoader(sources: assets)
             func active(_ source: String) -> String {
                 // A source the preprocessor rejects does not compile, so it declares nothing.
-                let text = try? WPEShaderPreprocessor.run(Latin1.bytes(prelude) + Array(source.utf8))
+                let text = try? WPEShaderPreprocessor.run(Latin1.bytes(prelude) + Array(source.utf8), loader: loader)
                 return text.flatMap { String(bytes: $0, encoding: .utf8) } ?? ""
             }
             let annotations = WPEShaderAnnotationCombos(vertexSource: active(sources.vertex),

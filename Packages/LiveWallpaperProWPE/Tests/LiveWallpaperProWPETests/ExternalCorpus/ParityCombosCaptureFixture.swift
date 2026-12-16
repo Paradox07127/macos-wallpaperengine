@@ -23,7 +23,7 @@ struct ParityCombosCaptureFixture {
             WPEComboResolver.resolve(
                 passJSONCombos: json, blendingMode: blending,
                 annotations: WPEShaderAnnotationCombos(vertexSource: vertex, fragmentSource: fragment),
-                engineFlags: flags, boundTextures: textures
+                engineFlags: flags, boundTextures: textures, materialPath: nil
             )
         }
     }
@@ -113,15 +113,8 @@ struct ParityCombosCaptureFixture {
         result.fogHeight = values["FOG_HEIGHT"] != nil
         result.backbufferMSAA = values["BACKBUFFER_MS"] != nil
         result.hdr = values["HDR"] != nil
-        result.pointLights = values["LIGHTS_POINT"] ?? 0
-        result.spotLights = values["LIGHTS_SPOT"] ?? 0
-        result.tubeLights = values["LIGHTS_TUBE"] ?? 0
         result.directionalLights = values["LIGHTS_DIRECTIONAL"] ?? 0
-        result.spotShadowCookieLights = values["LIGHTS_SPOT_SHADOW_COOKIE"] ?? 0
-        result.spotShadowLights = values["LIGHTS_SPOT_SHADOW"] ?? 0
-        result.spotCookieLights = values["LIGHTS_SPOT_COOKIE"] ?? 0
         result.directionalShadowLights = values["LIGHTS_DIRECTIONAL_SHADOW"] ?? 0
-        result.pointShadowLights = values["LIGHTS_POINT_SHADOW"] ?? 0
         result.shadowQuality = values["LIGHTS_SHADOW_MAPPING_QUALITY"] ?? 0
         for sampler in samplers.entries where sampler.value.formatCombo {
             result.textureFormats[sampler.key] = values["TEX\(sampler.key)FORMAT"]

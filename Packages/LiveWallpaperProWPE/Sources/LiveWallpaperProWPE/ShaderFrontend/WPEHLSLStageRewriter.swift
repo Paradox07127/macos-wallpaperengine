@@ -425,18 +425,18 @@ enum WPEHLSLStageRewriter {
 
     // MARK: - Header
 
-    /// FUN_1400f52e0.
-    private static func structVaryings(_ decls: [WPEHLSLDecl], direction: Int) -> [UInt8] {
+    private static func structVaryings(_ decls: [WPEHLSLDecl], direction: Int, precisePosition: Bool) -> [UInt8] {
         var out = Latin1.bytes(direction == 2 ? "struct PS_INPUT\n{\n" : "struct VS_OUTPUT\n{\n")
         var texcoord = 0
         for decl in decls where decl.direction == direction {
+            if precisePosition, decl.name == Latin1.bytes("gl_Position") {
+                out += "precise ".utf8
+            }
             let type = decl.isPacked ? WPEHLSLTables.float4Type : decl.type
             out += "\(WPEHLSLTables.hlslTypes[type]) ".utf8
             out += decl.name
-            var count = 1
-            if decl.arraySize > 0, decl.arraySize * (decl.type + 1) > 4 {
-                let divisor = decl.type == WPEHLSLTables.float2Type ? 2 : 4
-                count = decl.arraySize / divisor + (decl.arraySize % divisor != 0 ? 1 : 0)
+            let count = max(packedCount(decl), 1)
+            if count > 1 {
                 out += "[\(count)]".utf8
             }
             out += " : ".utf8
@@ -453,8 +453,13 @@ enum WPEHLSLStageRewriter {
         return out + Latin1.bytes("};\n\n")
     }
 
-    private static func textureDecl(_ decl: WPEHLSLDecl, code: Int, combos: WPEShaderMacros) -> [UInt8] {
-        let reg = code - WPEHLSLTables.firstTextureCode
+    private static func packedCount(_ decl: WPEHLSLDecl) -> Int {
+        guard decl.packedFlag else { return decl.arraySize }
+        let divisor = decl.type == WPEHLSLTables.float2Type ? 2 : 4
+        return decl.arraySize / divisor + (decl.arraySize % divisor != 0 ? 1 : 0)
+    }
+
+    private static func textureDecl(_ decl: WPEHLSLDecl, register reg: Int, combos: WPEShaderMacros) -> [UInt8] {
         let name = Latin1.string(decl.name)
         if decl.type == WPEHLSLTables.backBufferSamplerType {
             if combos[Latin1.bytes("BACKBUFFER_MS")] != nil {
@@ -476,7 +481,11 @@ enum WPEHLSLStageRewriter {
         combos: WPEShaderMacros
     ) throws -> [UInt8] {
         var out = WPEHLSLTables.prelude
+        if text.contains(bytes: Latin1.bytes("g_MorphBuffer")) {
+            out += WPEHLSLTables.morphBufferRegisterLine
+        }
         out += combos[Latin1.bytes("BACKBUFFER_MS")] != nil ? WPEHLSLTables.backBufferMSLine : WPEHLSLTables.backBufferLine
+        let precisePosition = combos[Latin1.bytes("CAMERADEPTHPOSITION")] != nil
         switch stage {
         case .vertex:
             out += "struct VS_INPUT\n{\n".utf8
@@ -487,16 +496,17 @@ enum WPEHLSLStageRewriter {
                 out += " : \(WPEHLSLTables.semantics[attribute.semantic])\(attribute.semanticIndex);\n".utf8
             }
             out += "};\n\n".utf8
-            out += structVaryings(varyings, direction: 0)
+            out += structVaryings(varyings, direction: 0, precisePosition: precisePosition)
         case .geometry:
-            out += structVaryings(varyings, direction: 1) + structVaryings(varyings, direction: 2)
+            out += structVaryings(varyings, direction: 1, precisePosition: false)
+                + structVaryings(varyings, direction: 2, precisePosition: precisePosition)
         case .fragment:
             if text.contains(bytes: Latin1.bytes("gl_FragColor")) {
                 out += "struct PS_OUTPUT\n{\nfloat4 gl_FragColor : SV_TARGET;\n};\n".utf8
             } else {
                 out += "struct PS_OUTPUT {};\n".utf8
             }
-            out += structVaryings(varyings, direction: 0)
+            out += structVaryings(varyings, direction: 0, precisePosition: false)
         }
         var textures: [UInt8] = []
         var staticBuffer: [UInt8] = []
@@ -504,20 +514,15 @@ enum WPEHLSLStageRewriter {
         var hasAnimation = false
         var hasLights = false
         for decl in uniforms {
-            let code = WPEHLSLTables.uniformCodes[decl.name]
-            let bucket = WPEHLSLTables.uniformBucket(code)
+            let bucket = WPEHLSLTables.uniformBucket(WPEHLSLTables.uniformCodes[decl.name])
             switch bucket {
-            case .texture:
-                textures += textureDecl(decl, code: code ?? 0, combos: combos)
+            case let .texture(register):
+                textures += textureDecl(decl, register: register, combos: combos)
             case .staticBuffer, .dynamicBuffer:
                 let type = decl.isPacked ? WPEHLSLTables.packedTypes[decl.type] : decl.type
                 var line = Latin1.bytes("const \(WPEHLSLTables.hlslTypes[type]) ") + decl.name
                 if decl.arraySize > 0 {
-                    var count = decl.arraySize
-                    if decl.packedFlag {
-                        count = (count >> 2) + 1 - (count % 4 == 0 ? 1 : 0)
-                    }
-                    line += "[\(count)]".utf8
+                    line += "[\(packedCount(decl))]".utf8
                 }
                 line += ";\n".utf8
                 if bucket == .staticBuffer {
@@ -529,8 +534,6 @@ enum WPEHLSLStageRewriter {
                 hasAnimation = true
             case .lightsBuffer:
                 hasLights = true
-            case .dropped:
-                break
             }
         }
         out += textures
@@ -547,7 +550,8 @@ enum WPEHLSLStageRewriter {
             out += "cbuffer g_bufAnimation:register(b2)\n{\nconst float4x3 g_Bones[".utf8 + bones + "];\n}\n".utf8
         }
         if hasLights {
-            out += "cbuffer g_bufLights:register(b3)\n{\n".utf8 + lightsCBuffer(combos) + "}\n".utf8
+            out += "cbuffer g_bufLights:register(b3)\n{\n".utf8 + lightsCBuffer(combos)
+                + "}\nStructuredBuffer<uint> g_LClusterData:register(t12);\n".utf8
         }
         return out
     }
@@ -556,35 +560,19 @@ enum WPEHLSLStageRewriter {
         func count(_ key: String) -> Int {
             combos[Latin1.bytes(key)].flatMap(Latin1.pythonInt) ?? 0
         }
-        var s = ""
-        var n = count("LIGHTS_POINT")
-        if n != 0 {
-            s += "const float4 g_LPoint_Color[\(n)];\nconst float4 g_LPoint_Origin[\(n)];\n"
+        var s = ["Origin", "Color", "Direction", "Extra"].map { "const float4 g_LCluster_\($0)[256];\n" }.joined()
+            + "const float4x4 g_LCluster_Projection[16];\nconst float4 g_LCluster_ProjectionTransform[16];\n"
+            + "const float4 g_LCluster_PointProjection[16];\nconst float4 g_LCluster_Counts;\n"
+            + "const float4x4 g_LCluster_ViewProjection;\nconst float4 g_LCluster_GridParams;\nconst float4 g_LCluster_ZParams;\n"
+        let directional = count("LIGHTS_DIRECTIONAL")
+        if directional != 0 {
+            s += "const float4 g_LDirectional_Color[\(directional)];\nconst float3 g_LDirectional_Direction[\(directional)];\n"
         }
-        n = count("LIGHTS_SPOT")
-        if n != 0 {
-            s += "const float4 g_LSpot_Color[\(n)];\nconst float4 g_LSpot_Origin[\(n)];\n"
-                + "const float4 g_LSpot_Direction[\(n)];\nconst float4 g_LSpot_Exponent[\(n)];\n"
-        }
-        n = count("LIGHTS_TUBE")
-        if n != 0 {
-            s += "const float4 g_LTube_Color[\(n)];\nconst float4 g_LTube_OriginA[\(n)];\n"
-                + "const float3 g_LTube_OriginB[\(n)];\n"
-        }
-        n = count("LIGHTS_DIRECTIONAL")
-        if n != 0 {
-            s += "const float4 g_LDirectional_Color[\(n)];\nconst float3 g_LDirectional_Direction[\(n)];\n"
-        }
-        n = count("LIGHTS_DIRECTIONAL_SHADOW") * 3 + count("LIGHTS_SPOT_COOKIE") + count("LIGHTS_SPOT_SHADOW")
-            + count("LIGHTS_SPOT_SHADOW_COOKIE")
-        if n != 0 {
-            s += "const float4x4 g_LFeature_ShadowProjection[\(n)];\n"
-                + "const float4 g_LFeature_ShadowProjectionTransform[\(n)];\n"
-        }
-        n = count("LIGHTS_POINT_SHADOW")
-        if n != 0 {
-            s += "const float4 g_LFeature_ShadowPointProjection[\(n)];\n"
-                + "const float4 g_LFeature_ShadowPointProjectionTransform[\(n)];\n"
+        let projections = count("LIGHTS_DIRECTIONAL_SHADOW") * 3
+        if projections != 0 {
+            s += "const float4x4 g_LFeature_ShadowProjection[\(projections)];\n"
+                + "const float4 g_LFeature_ShadowProjectionTransform[\(projections)];\n"
+                + "const float4 g_LFeature_ShadowParams[\(projections)];\n"
         }
         return Latin1.bytes(s)
     }

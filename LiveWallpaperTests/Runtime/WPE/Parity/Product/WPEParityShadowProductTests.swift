@@ -91,14 +91,14 @@ extension WPEParitySceneDriverTests {
         XCTAssertEqual([output[0], output[4]], [255, 0], "only the texel the 0.5 reference is GREATER than may pass")
 
         var flags = WPEEngineComboFlags()
-        flags.spotLights = 1
-        flags.spotShadowLights = 1
+        flags.directionalLights = 1
+        flags.directionalShadowLights = 1
         flags.shadowQuality = 2
         let receiver = try WPEParityProgramResolver.resolve(WPEParityProgramDescription(
             material: WPEParityProgramMaterial(shader: "generic4", combos: ["LIGHTING": 1]),
             engineFlags: flags, boundTextures: [:]
         ), sources: assets)
-        XCTAssertTrue(receiver.combos.contains(WPEShaderDefine(name: "LIGHTS_SHADOW_MAPPING", value: "1")))
+        XCTAssertTrue(receiver.combos.contains(WPEShaderDefine(name: "LIGHTS_SHADOW_MAPPING_QUALITY", value: "2")))
         let receiverStages = try await compiler.compile(WPEParityShaderCompileRequest(
             program: receiver.hlsl, compilerIdentity: compiler.compilerIdentity, bindingABIVersion: 1
         ))
