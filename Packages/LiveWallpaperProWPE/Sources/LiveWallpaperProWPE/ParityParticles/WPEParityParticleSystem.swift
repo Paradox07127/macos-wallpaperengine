@@ -1060,6 +1060,12 @@ public struct WPEParityParticleSystem {
             case let .addPathVelocity(target):
                 addPathVelocity(operator: target)
                 continue
+            case let .collisionBounds(response):
+                applyCollisionBounds(response)
+                continue
+            case let .collisionQuad(field):
+                applyCollisionQuad(field)
+                continue
             case let .remap(field):
                 if let blend = entry.blend {
                     for slot in 0 ..< highWater where lifetime[slot] != 0 {
@@ -1148,7 +1154,8 @@ public struct WPEParityParticleSystem {
             applyVortex(field, slot: slot, weight: weight, dt: dt)
         case let .vortexRing(field):
             applyVortexRing(field, slot: slot, weight: weight, dt: dt)
-        case .boids, .movementPath, .forcePath, .restorePathVelocity, .addPathVelocity:
+        case .boids, .movementPath, .forcePath, .restorePathVelocity, .addPathVelocity, .collisionBounds,
+             .collisionQuad:
             break
         case let .maintainDistance(controlPoint, distance, variableStrength):
             applyMaintainDistance(
@@ -1165,7 +1172,7 @@ public struct WPEParityParticleSystem {
         case let .collisionPlane(field):
             applyCollisionPlane(field, slot: slot, weight: weight)
         case let .collisionSphere(field):
-            applyCollisionSphere(field, slot: slot, weight: weight)
+            applyCollisionSphere(field, slot: slot)
         case .collisionBox:
             break
         case let .remap(field):

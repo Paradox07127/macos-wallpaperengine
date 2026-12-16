@@ -13,6 +13,7 @@ public struct WPEParityParticleScene {
     private var indexByID: [String: Int] = [:]
     private var pathDependencies: [String: String] = [:]
     private var seenScriptFieldsGeneration = 0
+    private var sceneSize = SIMD2<Float>.zero
 
     /// `engineFlags` supplies the 2D defaults (orthographic projection) and the HDR bit for brightness
     /// overrides. Each object prewarms with `frames[id]` (default context when absent) before the next is created.
@@ -22,6 +23,9 @@ public struct WPEParityParticleScene {
         let rng = suppliedRNG ?? WPEParityMT19937(seed: seed)
         let crt = WPEParityCRTRandom()
         let is3D = !engineFlags.orthographicProjection
+        let projection = document.general.orthogonalProjection
+        sceneSize = SIMD2(Float(WPEAuthoredInteger.truncated(projection.width, as: Int32.self) ?? 0),
+                          Float(WPEAuthoredInteger.truncated(projection.height, as: Int32.self) ?? 0))
         // Root "version" counts only as a uint32, otherwise 0 (140186c90.c:310-332).
         let sceneVersion = if case let .number(value)? = document.sourceJSON["version"] {
             WPEAuthoredInteger.exact(value, as: Int.self, in: 0 ... Int(UInt32.max)) ?? 0
@@ -43,6 +47,7 @@ public struct WPEParityParticleScene {
                                                        is3D: is3D, sceneVersion: sceneVersion) else { continue }
             var frame = frames[particle.id] ?? WPEParityParticleFrameContext()
             frame.path = pathDependencies[particle.id].flatMap { frame.paths[$0] }
+            frame.sceneSize = sceneSize
             var instance = WPEParityParticleSystem.Instance(particle.instanceOverride, hdr: engineFlags.hdr)
             // Load copies the CP block before 22bd40 and the root prewarm (14022af30.c:390-417).
             if let override = particle.instanceOverride {
@@ -97,6 +102,7 @@ public struct WPEParityParticleScene {
             return
         }
         frame.path = pathDependencies[objects[index].id].flatMap { frame.paths[$0] }
+        frame.sceneSize = sceneSize
         objects[index].system.advance(dt: dt, frame: frame)
     }
 

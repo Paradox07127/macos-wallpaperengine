@@ -28,6 +28,7 @@ public struct WPEParityParticleFrameContext: Sendable {
     public var paths: [String: WPEParityParticlePath]
     public var images: [Int: WPEParityParticleImage]
     var path: WPEParityParticlePath?
+    var sceneSize: SIMD2<Float> = .zero
 
     public init(
         time: Float = 0,

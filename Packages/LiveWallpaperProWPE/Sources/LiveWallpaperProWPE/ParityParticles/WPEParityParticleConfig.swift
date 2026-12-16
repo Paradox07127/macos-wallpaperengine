@@ -128,6 +128,8 @@ struct WPEParityParticleOperator: Equatable, Sendable {
         case collisionSphere(WPEParityParticleCollision)
         /// Original operator type 23 immediately returns to the dispatch loop (23fbc0 case 0x17).
         case collisionBox
+        case collisionBounds(WPEParityParticleCollisionResponse)
+        case collisionQuad(WPEParityParticleCollisionQuad)
         case remap(WPEParityParticleRemap)
         case inherit(WPEParityParticleInherit)
         case movementPath(WPEParityParticleMovementPath)
@@ -607,13 +609,18 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             )
         case "collisionplane", "collisionsphere":
             let collision = WPEParityParticleCollision(fields, sphere: name == "collisionsphere", is3D: is3D)
-            if collision.behavior != .bounce, name == "collisionsphere" {
-                diagnostics.append("operator \(name) (\(collision.behavior.rawValue)) skipped")
-                return
-            }
             kind = name == "collisionsphere" ? .collisionSphere(collision) : .collisionPlane(collision)
         case "collisionbox":
             kind = .collisionBox
+        case "collisionbounds":
+            kind = .collisionBounds(WPEParityParticleCollisionResponse(fields))
+        case "collisionquad":
+            let quad = WPEParityParticleCollisionQuad(fields, is3D: is3D)
+            if quad.response.flags & 4 != 0 {
+                diagnostics.append("operator \(name) (flags 4) skipped")
+                return
+            }
+            kind = .collisionQuad(quad)
         case "remapvalue":
             kind = .remap(WPEParityParticleRemap(fields, defaultInput: .lifetimeFraction))
         case "inheritvaluefromevent":
@@ -631,7 +638,8 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             outStart: number("blendoutstart", 1), outEnd: number("blendoutend", 1)
         )
         switch kind {
-        case .collisionPlane, .collisionSphere, .collisionBox, .movementPath, .forcePath:
+        case .collisionPlane, .collisionSphere, .collisionBox, .collisionBounds, .collisionQuad, .movementPath,
+             .forcePath:
             // 1cf5f7→1cc446 goes directly to iteration/clone; these compiler branches never call 1c2a40.
             blend = nil
         default: break
@@ -643,6 +651,7 @@ struct WPEParityParticleConfig: Equatable, Sendable {
         case let .maintainDistance(point, _, _), let .reduceMovement(point, _, _, _, _): useControlPoints(point)
         case let .maintainDistanceBetween(start, end): useControlPoints(start, end)
         case let .collisionPlane(field), let .collisionSphere(field): useControlPoints(field.controlPoint)
+        case let .collisionQuad(field): useControlPoints(field.controlPoint)
         case let .remap(field): useRemapControlPoints(field, entry: fields)
         default: break
         }

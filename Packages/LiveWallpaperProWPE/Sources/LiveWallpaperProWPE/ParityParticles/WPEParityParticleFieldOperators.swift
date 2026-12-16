@@ -130,21 +130,30 @@ struct WPEParityParticleBoids: Equatable, Sendable {
     }
 }
 
-/// collisionplane / collisionsphere with the bounce behaviour (1401c00a0.c, 1401c0540.c:32-67).
-struct WPEParityParticleCollision: Equatable, Sendable {
+struct WPEParityParticleCollisionResponse: Equatable, Sendable {
     enum Behavior: String, Sendable {
         case bounce, slide, stop, delete
     }
 
-    /// Plane normal, or sphere origin.
-    var vector: SIMD3<Float>
-    /// Plane distance, or sphere radius.
-    var scalar: Float
     /// −(1 + bouncefactor), as WPE stores it.
     var bounce: Float
-    var controlPoint: Int
     var flags: Int
     var behavior: Behavior
+
+    init(_ entry: WPEParityParticleEntry) {
+        bounce = -(1 + entry.number("bouncefactor", 0.5))
+        flags = entry.integer("flags", 0)
+        // 1c03f0 uses exact string comparisons; all unknown spellings take behavior 0 (bounce).
+        behavior = WPEParityParticleJSON.string(entry.json["collisionbehavior"]).flatMap(Behavior.init(rawValue:))
+            ?? .bounce
+    }
+}
+
+struct WPEParityParticleCollision: Equatable, Sendable {
+    var vector: SIMD3<Float>
+    var scalar: Float
+    var controlPoint: Int
+    var response: WPEParityParticleCollisionResponse
 
     init(_ entry: WPEParityParticleEntry, sphere: Bool, is3D: Bool) {
         if sphere {
@@ -154,12 +163,29 @@ struct WPEParityParticleCollision: Equatable, Sendable {
             vector = entry.vector("plane", SIMD3(0, 1, 0))
             scalar = entry.number("distance", is3D ? 0 : -150)
         }
-        bounce = -(1 + entry.number("bouncefactor", 0.5))
         controlPoint = entry.controlPoint("controlpoint")
-        flags = entry.integer("flags", 0)
-        // 1c03f0 uses exact string comparisons; all unknown spellings take behavior 0 (bounce).
-        behavior = WPEParityParticleJSON.string(entry.json["collisionbehavior"]).flatMap(Behavior.init(rawValue:))
-            ?? .bounce
+        response = WPEParityParticleCollisionResponse(entry)
+    }
+}
+
+struct WPEParityParticleCollisionQuad: Equatable, Sendable {
+    var origin: SIMD3<Float>
+    var normal: SIMD3<Float>
+    var forward: SIMD3<Float>
+    var side: SIMD3<Float>
+    var halfSize: SIMD2<Float>
+    var controlPoint: Int
+    var response: WPEParityParticleCollisionResponse
+
+    init(_ entry: WPEParityParticleEntry, is3D: Bool) {
+        origin = entry.vector("origin", is3D ? .zero : SIMD3(0, -150, 0))
+        normal = simd_normalize(entry.vector("plane", SIMD3(0, 1, 0)))
+        side = simd_normalize(simd_cross(normal, simd_normalize(entry.vector("forward", SIMD3(0, 0, 1)))))
+        forward = simd_normalize(simd_cross(side, normal))
+        let size = entry.vector("size", is3D ? SIMD3(1, 1, 0) : SIMD3(200, 200, 0))
+        halfSize = SIMD2(size.x, size.y) * 0.5
+        controlPoint = entry.controlPoint("controlpoint")
+        response = WPEParityParticleCollisionResponse(entry)
     }
 }
 
@@ -412,33 +438,22 @@ extension WPEParityParticleSystem {
     /// Plane bounce (14024f5e0.c:20-120): below the plane, push back onto it and reflect v·n.
     mutating func applyCollisionPlane(_ field: WPEParityParticleCollision, slot: Int, weight _: Float) {
         var normal = field.vector, distance = field.scalar
-        if field.flags & 1 != 0 {
+        if field.response.flags & 1 != 0 {
             normal = controlPointBasis(field.controlPoint) * field.vector
             distance = simd_dot(normal, controlPointTranslation(field.controlPoint))
         }
-        if field.flags & 4 != 0 {
+        if field.response.flags & 4 != 0 {
             applyRadiusCollisionPlane(field, slot: slot, normal: normal, distance: distance)
             return
         }
         let height = simd_dot(position[slot], normal)
-        if height < distance, field.flags & 2 != 0 {
+        if height < distance, field.response.flags & 2 != 0 {
             // 24f5e0→252140 receives System+258; +40/+48/+50 are the angular velocity SoA pointers.
             angularVelocity[slot] = .zero
         }
         guard height < distance else { return }
-        switch field.behavior {
-        case .bounce:
-            bounce(slot: slot, normal: normal, height: height, floor: distance, field, 1)
-        case .slide:
-            position[slot] -= (height - distance) * normal
-            velocity[slot] -= simd_dot(velocity[slot], normal) * normal
-        case .stop:
-            position[slot] -= (height - distance) * normal
-            velocity[slot] = .zero
-        case .delete:
-            // 252a60 writes age=lifetime. The ordinary next-frame expiry pass owns actual death and events.
-            age[slot] = lifetime[slot]
-        }
+        respond(to: field.response, slot: slot, normal: normal, depth: height - distance,
+                approach: simd_dot(velocity[slot], normal))
     }
 
     private mutating func applyRadiusCollisionPlane(
@@ -453,39 +468,143 @@ extension WPEParityParticleSystem {
         let height = p.y * unit.y + p.x * unit.x + p.z * unit.z
         let approach = min(v.y * unit.y + v.x * unit.x + v.z * unit.z, 0)
         guard height < floor || height == floor && approach < 0 else { return }
-        if field.flags & 2 != 0 {
+        if field.response.flags & 2 != 0 {
             angularVelocity[slot] = .zero
         }
-        switch field.behavior {
+        respond(to: field.response, slot: slot, normal: unit, depth: height - floor, approach: approach)
+    }
+
+    mutating func applyCollisionSphere(_ field: WPEParityParticleCollision, slot: Int) {
+        let response = field.response
+        let center = response.flags & 1 != 0 ? controlPointTranslation(field.controlPoint) : field.vector
+        let offset = position[slot] - center
+        let lengthSquared = simd_length_squared(offset)
+        let distance = lengthSquared.squareRoot()
+        guard response.flags & 4 != 0 else {
+            guard lengthSquared < field.scalar * field.scalar else { return }
+            if response.flags & 2 != 0 {
+                angularVelocity[slot] = .zero
+            }
+            let normal = offset / distance
+            respond(to: response, slot: slot, normal: normal, depth: distance - field.scalar,
+                    approach: simd_dot(velocity[slot], normal))
+            return
+        }
+        let reach = abs(size[slot]) * 0.5 + abs(field.scalar)
+        var normal = offset / (distance == 0 ? 1 : distance)
+        if lengthSquared == 0 {
+            let speed = simd_length(velocity[slot])
+            normal = speed == 0 ? SIMD3(repeating: 1) : -velocity[slot] / speed
+        }
+        let approach = min(simd_dot(normal, velocity[slot]), 0)
+        guard lengthSquared < reach * reach || lengthSquared == reach * reach && approach < 0 else { return }
+        if response.flags & 2 != 0 {
+            angularVelocity[slot] = .zero
+        }
+        respond(to: response, slot: slot, normal: normal, depth: distance - reach, approach: approach)
+    }
+
+    mutating func applyCollisionQuad(_ field: WPEParityParticleCollisionQuad) {
+        var origin = field.origin, normal = field.normal, forward = field.forward, side = field.side
+        if field.response.flags & 1 != 0 {
+            let basis = controlPointBasis(field.controlPoint)
+            origin = controlPointTranslation(field.controlPoint)
+            normal = basis * normal
+            forward = basis * forward
+            side = basis * side
+        }
+        for slot in 0 ..< highWater where lifetime[slot] != 0 {
+            let offset = position[slot] - origin
+            let height = simd_dot(offset, normal)
+            guard height <= 0, simd_dot(previousPosition[slot] - origin, normal) > 0,
+                  abs(simd_dot(offset, forward)) < field.halfSize.y, abs(simd_dot(offset, side)) < field.halfSize.x
+            else { continue }
+            if field.response.flags & 2 != 0 {
+                angularVelocity[slot] = .zero
+            }
+            respond(to: field.response, slot: slot, normal: normal, depth: 1.05 * height,
+                    approach: simd_dot(velocity[slot], normal))
+        }
+    }
+
+    mutating func applyCollisionBounds(_ response: WPEParityParticleCollisionResponse) {
+        let scene = frameContext.sceneSize
+        let object = frameContext.worldSpace ? matrix_identity_float4x4 : frameContext.objectMatrix
+        guard response.flags & 4 == 0 else {
+            applySizedCollisionBounds(response, scene: scene, object: object)
+            return
+        }
+        let local = object.inverse
+        func turned(_ vector: SIMD4<Float>) -> SIMD3<Float> {
+            let column = local * vector
+            return SIMD3(column.x, column.y, column.z)
+        }
+        let normals = [SIMD4<Float>(1, 0, 0, 0), SIMD4(0, 1, 0, 0), SIMD4(-1, 0, 0, 0), SIMD4(0, -1, 0, 0)]
+            .map(turned)
+        let low = turned(SIMD4(0, 0, 0, 1)), high = turned(SIMD4(scene.x, scene.y, 0, 1))
+        let distances = [simd_dot(low, normals[0]), simd_dot(low, normals[1]),
+                         simd_dot(high, normals[2]), simd_dot(high, normals[3])]
+        for slot in 0 ..< highWater where lifetime[slot] != 0 {
+            var crossed: Int?
+            for edge in 0 ..< 4 where simd_dot(position[slot], normals[edge]) < distances[edge] {
+                crossed = edge
+            }
+            guard let crossed else { continue }
+            let normal = normals[crossed]
+            respond(to: response, slot: slot, normal: normal,
+                    depth: simd_dot(position[slot], normal) - distances[crossed],
+                    approach: simd_dot(velocity[slot], normal))
+        }
+    }
+
+    private mutating func applySizedCollisionBounds(
+        _ response: WPEParityParticleCollisionResponse, scene: SIMD2<Float>, object: simd_float4x4
+    ) {
+        func axis(_ column: SIMD4<Float>) -> SIMD3<Float> {
+            SIMD3(column.x, column.y, column.z)
+        }
+        let linear = simd_float3x3(axis(object.columns.0), axis(object.columns.1), axis(object.columns.2))
+        let determinant = linear.determinant
+        guard determinant != 0, determinant.isFinite else { return }
+        let inverse = linear.inverse
+        for dimension in 0 ..< 2 {
+            let row = SIMD3(linear[0][dimension], linear[1][dimension], linear[2][dimension])
+            let scale = simd_length(row), shift = object[3][dimension], direction = inverse[dimension]
+            let extent = scene[dimension], half = 0.5 * scene[dimension]
+            for slot in 0 ..< highWater where lifetime[slot] != 0 {
+                let radius = abs(size[slot]) * 0.5 * scale
+                let along = simd_dot(row, position[slot]) + shift
+                let inset = min(radius, half), far = extent - inset
+                let clamped = min(max(along, inset), far)
+                let speed = simd_dot(velocity[slot], row)
+                let hits = along <= inset && speed < 0 || far <= along && speed > 0
+                let oversized = half < radius
+                guard hits || oversized || clamped != along else { continue }
+                respond(to: response, slot: slot, normal: direction, depth: along - clamped,
+                        approach: hits ? speed : 0)
+                if oversized, response.behavior != .delete {
+                    velocity[slot] -= simd_dot(velocity[slot], row) * direction
+                }
+            }
+        }
+    }
+
+    mutating func respond(
+        to response: WPEParityParticleCollisionResponse, slot: Int, normal: SIMD3<Float>, depth: Float,
+        approach: Float
+    ) {
+        switch response.behavior {
         case .bounce:
-            position[slot] = p - (height - floor) * unit
-            velocity[slot] = field.bounce * approach * unit + v
+            position[slot] -= depth * normal
+            velocity[slot] += response.bounce * approach * normal
         case .slide:
-            position[slot] = p - (height - floor) * unit
-            velocity[slot] = v - approach * unit
+            position[slot] -= depth * normal
+            velocity[slot] -= approach * normal
         case .stop:
-            position[slot] = p - (height - floor) * unit
+            position[slot] -= depth * normal
             velocity[slot] = .zero
         case .delete:
             age[slot] = lifetime[slot]
         }
-    }
-
-    /// The sphere repels from outside: the plane rule on the tangent plane under the particle.
-    mutating func applyCollisionSphere(_ field: WPEParityParticleCollision, slot: Int, weight: Float) {
-        let center = field.flags & 1 != 0 ? controlPointTranslation(field.controlPoint) : field.vector
-        let offset = position[slot] - center
-        let distance = simd_length(offset)
-        guard distance > 0 else { return }
-        bounce(slot: slot, normal: offset / distance, height: distance, floor: field.scalar, field, weight)
-    }
-
-    private mutating func bounce(
-        slot: Int, normal: SIMD3<Float>, height: Float, floor: Float, _ field: WPEParityParticleCollision,
-        _ weight: Float
-    ) {
-        guard height < floor else { return }
-        position[slot] -= (height - floor) * normal * weight
-        velocity[slot] += field.bounce * simd_dot(velocity[slot], normal) * normal * weight
     }
 }

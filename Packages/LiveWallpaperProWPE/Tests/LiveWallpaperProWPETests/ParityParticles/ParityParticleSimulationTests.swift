@@ -180,10 +180,10 @@ final class ParityParticleSimulationTests: XCTestCase {
         let particles = system("""
         {"maxcount": 1,
          "initializer": [{"name": "remapinitialvalue"}, {"name": "inheritinitialvaluefromevent"}],
-         "operator": [{"name": "remapvalue"}, {"name": "inheritvaluefromevent"}, {"name": "collisionquad"},
-                      {"name": "collisionsphere", "collisionbehavior": "slide"}, {"name": "movement"}]}
+         "operator": [{"name": "remapvalue"}, {"name": "inheritvaluefromevent"},
+                      {"name": "collisionquad", "flags": 4}, {"name": "movement"}]}
         """)
-        for name in ["collisionquad", "collisionsphere (slide)"] {
+        for name in ["collisionquad (flags 4)"] {
             XCTAssertTrue(particles.diagnostics.contains { $0.contains(name) }, name)
         }
         for name in ["movement", "remapinitialvalue", "inheritinitialvaluefromevent", "remapvalue",
