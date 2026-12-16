@@ -248,7 +248,8 @@ private struct WPEParitySceneEmitter {
         let n = effects.count + effects.reduce(0) { $0 + $1.passes.count(where: \.compose) }
         let ownBit4 = object.requiresLayerComposite || scene.forcesLayerComposite
         let bit4 = object.hasLayerComposite(scene)
-        let clearsAlpha = if case let .text(text) = object.kind, n > 0, !text.object.opaqueBackground {
+        let clearsAlpha = if case let .text(text) = object.kind, n > 0, !text.object.opaqueBackground,
+                             text.object.pathTextTarget(effectCount: text.effectCount) == nil {
             true
         } else {
             false
@@ -582,6 +583,9 @@ private struct WPEParitySceneEmitter {
     /// 140257c30 then 140257d70: clearalpha over the snapshot (or an opaque Clear), then the glyph lists translucent.
     private mutating func fillTextComposite(_ object: WPEParitySceneObject, _ text: WPEParitySceneText,
                                             _ composite: WPEResourceID, clearCameraOwnerID: String?) {
+        if let name = text.object.pathTextTarget(effectCount: text.effectCount) {
+            return fillPathTextComposite(object, text, composite, target: WPEResourceID(name))
+        }
         let opaque = text.object.opaqueBackground
         let fill = opaque ? text.backgroundPass : WPEPassIdentity("\(object.id)/clearalpha")
         bind(fill, composite, depth: nil)
@@ -605,6 +609,37 @@ private struct WPEParitySceneEmitter {
                                     geometry: .textGlyphs(atlas), fillsComposite: true,
                                     logicalCompositeSize: SIMD2(width, height)))
         }
+    }
+
+    private mutating func fillPathTextComposite(_ object: WPEParitySceneObject, _ text: WPEParitySceneText,
+                                                _ composite: WPEResourceID, target: WPEResourceID) {
+        let size = text.layout.fboSize
+        register(target, size.x, size.y, format: compositeFormat)
+        let clear = WPEPassIdentity("\(object.id)/pathtext")
+        bind(clear, target, depth: nil)
+        let background = text.object.opaqueBackground ? SIMD4(text.background.x, text.background.y, text.background.z, 1)
+            : SIMD4<Float>.zero
+        emit(clear, .clearColor(WPETextureView(target),
+                                WPEClearColor(red: Double(background.x), green: Double(background.y),
+                                              blue: Double(background.z), alpha: Double(background.w))))
+        for atlas in text.layout.mesh?.drawnLists ?? [] {
+            let identity = Self.glyphPass(object, atlas)
+            bind(identity, target, depth: nil)
+            draw(WPEParitySceneDraw(pass: identity, objectID: object.id, shader: "font",
+                                    source: .textGlyphs(atlas, depth: text.depthMaterials, mode: text.layout.mesh?.glyphMode ?? .bitmap,
+                                                        combos: text.fieldParameters?.combos ?? [:]), reads: [],
+                                    target: target, blend: .translucent, writeMask: .rgba,
+                                    geometry: .textGlyphs(atlas), fillsComposite: true, logicalCompositeSize: size))
+        }
+        let identity = WPEPassIdentity("\(object.id)/pathtext/composite")
+        bind(identity, composite, depth: nil)
+        var source = text.object.compositeMaterial(effectCount: text.effectCount)
+        source.textures[0] = target.rawValue
+        let (width, height) = compositeExtent(object)
+        draw(WPEParitySceneDraw(pass: identity, objectID: object.id, shader: "passthrough", source: source,
+                                reads: [target], target: composite, blend: .normal, writeMask: .rgba,
+                                geometry: .fullscreenQuad, fillsComposite: true, colorRole: .compositeFill,
+                                logicalCompositeSize: SIMD2(width, height)))
     }
 
     private static func glyphPass(_ object: WPEParitySceneObject,
