@@ -71,6 +71,31 @@ struct WallpaperEngineWebPropertyBridgeTests {
         #expect(script.contains("\"image\":{\"value\":\"\"}"))
     }
 
+    @Test("Layout-only rows are never delivered to the page as properties")
+    func layoutRowsAreNotDelivered() throws {
+        let schema = try WallpaperEngineProjectPropertySchema.parse(data: Data("""
+        {
+          "general": {
+            "properties": {
+              "flag": { "type": "bool", "text": "Flag", "value": true },
+              "heading": { "type": "title", "text": "Heading", "value": "" },
+              "note": { "type": "text", "text": "Note", "value": "" },
+              "logo": { "type": "image", "image": "assets/logo.png", "value": "" },
+              "rule": { "type": "divider", "style": "fade", "value": "" },
+              "block": { "type": "group", "text": "Block", "value": "" },
+              "blockend": { "type": "groupend" }
+            }
+          }
+        }
+        """.utf8))
+
+        let script = try #require(WallpaperEngineWebPropertyBridge.bootstrapScript(schema: schema))
+        #expect(script.contains("{\"flag\":{\"value\":true}}"))
+        for key in ["heading", "note", "logo", "rule", "block", "blockend"] {
+            #expect(!script.contains("\"\(key)\""), "\(key) was delivered to the page as a property")
+        }
+    }
+
     /// A single hanging subresource keeps `load` from ever firing. Before delivery waited for
     /// load it always arrived at documentEnd, so the wait needs a bound or the wallpaper is
     /// permanently unconfigured.

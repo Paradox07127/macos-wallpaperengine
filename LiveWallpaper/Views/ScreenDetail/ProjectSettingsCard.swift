@@ -94,7 +94,7 @@ struct WPEProjectCustomSettingsCard: View {
 
     private func propertyList(for schema: WallpaperEngineProjectPropertySchema) -> some View {
         let values = schema.effectiveValues(overrides: projectOverrides)
-        let visibleProperties = schema.visibleProperties(values: values)
+        let visibleProperties = schema.visibleProperties(values: values).filter { $0.type != .groupEnd }
 
         return VStack(spacing: 8) {
             ForEach(visibleProperties) { property in
@@ -188,10 +188,10 @@ struct WPEProjectCustomSettingsCard: View {
         case .group:
             WPEProjectTextBlock(text: title, isHeader: true)
                 .wpeAuthorLabelHelp(titleHelp)
-        case .text:
-            WPEProjectTextBlock(text: title, isHeader: false)
+        case .text, .title, .image, .divider:
+            WPEProjectLayoutRow(property: property, text: title)
                 .wpeAuthorLabelHelp(titleHelp)
-        case .unsupported:
+        case .groupEnd, .unsupported:
             EmptyView()
         }
     }

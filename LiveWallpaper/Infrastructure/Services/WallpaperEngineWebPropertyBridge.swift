@@ -144,7 +144,7 @@ enum WallpaperEngineWebPropertyBridge {
         let values = schema.effectiveValues(overrides: overrides)
         var payload: [String: Any] = [:]
         for property in schema.properties {
-            if let allowedKeys, !allowedKeys.contains(property.key) {
+            if property.type.isLayout || allowedKeys?.contains(property.key) == false {
                 continue
             }
             let value: Any

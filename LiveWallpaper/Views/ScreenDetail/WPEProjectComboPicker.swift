@@ -14,7 +14,7 @@ enum WPEPropertyRowIcon {
         case .directory: "folder.badge.plus"
         case .sceneTexture: "photo.badge.plus"
         case .userShortcut: "bolt.circle"
-        case .group, .text, .unsupported: "questionmark"
+        case .group, .groupEnd, .text, .title, .image, .divider, .unsupported: "questionmark"
         }
     }
 }
@@ -61,12 +61,13 @@ struct WPEProjectTextBlock: View {
     let isHeader: Bool
 
     var body: some View {
-        Text(verbatim: text)
+        Text(WPEPropertyMarkdown.attributedString(text))
             .font(isHeader ? DesignTokens.Typography.sectionTitle : DesignTokens.Typography.body)
             .foregroundStyle(isHeader ? .primary : .secondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, isHeader ? 2 : 1)
+            .wpeConfirmedLinks()
     }
 }
 

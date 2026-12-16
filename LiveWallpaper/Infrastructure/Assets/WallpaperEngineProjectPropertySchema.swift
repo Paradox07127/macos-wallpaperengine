@@ -99,6 +99,37 @@ struct WallpaperEngineProjectPropertySchema: Equatable, Sendable {
         }
     }
 
+    private static let maximumLinkLength = 2000
+    private static let allowedLinkCharacters = CharacterSet(
+        charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:/?#[]@!$&'()*+,;=-._~%"
+    )
+
+    static func validatedLink(_ raw: String) -> URL? {
+        let candidate = raw.hasPrefix("www.") ? "https://" + raw : raw
+        guard !candidate.isEmpty, candidate.utf16.count <= maximumLinkLength,
+              candidate.unicodeScalars.allSatisfy(allowedLinkCharacters.contains),
+              candidate.range(of: "%(?![0-9A-Fa-f]{2})", options: .regularExpression) == nil,
+              let components = URLComponents(string: candidate), let url = components.url,
+              components.user == nil, components.password == nil else { return nil }
+        switch components.scheme?.lowercased() {
+        case "http", "https":
+            guard components.host?.isEmpty == false else { return nil }
+        case "mailto":
+            guard components.query == nil, components.fragment == nil,
+                  components.path.range(
+                      of: #"^[a-zA-Z0-9!$&'*+_=~-]+(?:\.[a-zA-Z0-9!$&'*+_=~-]+)*@[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)+$"#,
+                      options: .regularExpression
+                  ) != nil else { return nil }
+        case "steam", "steamchina":
+            let isCommunityPage = components.path.range(of: #"^/CommunityFilePage/[0-9]+/?$"#, options: .regularExpression) != nil
+            guard components.host == "url", components.port == nil, components.query == nil, components.fragment == nil,
+                  isCommunityPage || components.path == "/WorkshopEula/431960/" else { return nil }
+        default:
+            return nil
+        }
+        return url
+    }
+
     static func visiblePropertyConditionMatches(
         condition: String?,
         values: [String: WallpaperEngineProjectPropertyValue]
@@ -146,11 +177,16 @@ final class WallpaperEngineProjectPropertySchemaCache: @unchecked Sendable {
         guard let data = ResourceUtilities.boundedProjectManifestData(inFolder: folder) else {
             throw CocoaError(.fileReadCorruptFile, userInfo: [NSURLErrorKey: manifestURL])
         }
-        let parsed = try WallpaperEngineProjectPropertySchema.parse(
+        var parsed = try WallpaperEngineProjectPropertySchema.parse(
             data: data,
             preferredLanguages: preferredLanguages,
             includeSchemeColor: includeSchemeColor
         )
+        for index in parsed.properties.indices {
+            if let path = parsed.properties[index].image?.path {
+                parsed.properties[index].image?.data = try? Data(contentsOf: folder.appendingPathComponent(path), options: .mappedIfSafe)
+            }
+        }
         store(parsed, for: key)
         return parsed
     }
@@ -218,13 +254,35 @@ extension WallpaperEngineProjectPropertySchema {
         let fileType: String?
         /// True for promotional or external-link markup that does not bind to the render graph.
         let isPromotionalLink: Bool
+        let alertStyle: AlertStyle?
+        var image: LayoutImage?
+        let divider: LayoutDivider?
+        let opensByDefault: Bool
 
         fileprivate init?(key: String, dict: [String: Any], localization: Localization) {
             self.key = key
             type = PropertyType(rawValue: (dict["type"] as? String)?.lowercased() ?? "") ?? .unsupported
             let rawText = dict["text"] as? String
-            displayText = localization.displayText(for: rawText ?? key)
-            defaultValue = Self.value(from: dict["value"], type: type)
+            displayText = localization.displayText(for: rawText ?? key, keepingLineBreaks: type.isLayout)
+            defaultValue = type.isLayout ? nil : Self.value(from: dict["value"], type: type)
+            alertStyle = type == .text ? (dict["alerttype"] as? String).flatMap(AlertStyle.init(rawValue:)) : nil
+            image = if type == .image, let path = (dict["image"] as? String).flatMap(Self.validatedImagePath) {
+                LayoutImage(
+                    path: path,
+                    fitsWidth: dict["alignment"] as? String == "fit",
+                    link: (dict["url"] as? String).flatMap(WallpaperEngineProjectPropertySchema.validatedLink)
+                )
+            } else {
+                nil
+            }
+            divider = if type == .divider, let rawStyle = dict["style"] as? String, !rawStyle.isEmpty {
+                Self.layoutDivider(style: DividerStyle(rawValue: rawStyle) ?? .fade, dict: dict)
+            } else {
+                nil
+            }
+            opensByDefault = type == .group && (dict["open"] as? NSNumber).map {
+                CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue
+            } == true
             minimum = Self.double(from: dict["min"])
             maximum = Self.double(from: dict["max"])
             step = Self.double(from: dict["step"])
@@ -245,6 +303,31 @@ extension WallpaperEngineProjectPropertySchema {
                 rawText: rawText ?? "",
                 rawOptions: rawOptions,
                 localization: localization
+            )
+        }
+
+        private static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "bmp"]
+
+        private static func validatedImagePath(_ raw: String) -> String? {
+            let path = raw.replacingOccurrences(of: "\\", with: "/")
+            let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+            guard parts.count >= 2, parts[0] == "assets", !path.contains(":"),
+                  !parts.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }),
+                  imageExtensions.contains((path as NSString).pathExtension.lowercased()) else { return nil }
+            return path
+        }
+
+        private static func layoutDivider(style: DividerStyle, dict: [String: Any]) -> LayoutDivider {
+            let components = (dict["color"] as? String)?.split(whereSeparator: \.isWhitespace).compactMap { Double($0) }
+            let accent = components.flatMap { $0.count == 3 && $0.allSatisfy(\.isFinite) ? $0.map { min(max($0, 0), 1) } : nil }
+            var hueRotation = 0.0
+            if let defaultHue = style.defaultHue, let hue = (dict["hue"] as? NSNumber)?.doubleValue, hue.isFinite {
+                hueRotation = 360 * ((hue.truncatingRemainder(dividingBy: 1) + 1).truncatingRemainder(dividingBy: 1) - defaultHue)
+            }
+            return LayoutDivider(
+                style: style,
+                accent: style.usesAccentColor ? accent ?? [0.933333, 0.933333, 0.933333] : [],
+                hueRotation: hueRotation
             )
         }
 
@@ -332,6 +415,44 @@ extension WallpaperEngineProjectPropertySchema {
         }
     }
 
+    enum AlertStyle: String, Equatable, Sendable {
+        case success, info, warning, danger
+    }
+
+    struct LayoutImage: Equatable, Sendable {
+        let path: String
+        let fitsWidth: Bool
+        let link: URL?
+        var data: Data?
+    }
+
+    struct LayoutDivider: Equatable, Sendable {
+        let style: DividerStyle
+        let accent: [Double]
+        let hueRotation: Double
+    }
+
+    enum DividerStyle: String, CaseIterable, Equatable, Sendable {
+        case fade, groove, notch, dots, hatch, flow, shimmer, ants, pulse, wave, sonar, stream, warp, longhue
+        case blendshift, multiply, clusterslide, ripple, spread, phase, harmonicdrift, counter
+
+        var usesAccentColor: Bool {
+            [.shimmer, .pulse, .phase, .harmonicdrift, .counter].contains(self)
+        }
+
+        var defaultHue: Double? {
+            switch self {
+            case .wave: 198.571429 / 360
+            case .warp: 204 / 360
+            case .blendshift, .multiply: 187.941176 / 360
+            case .clusterslide: 330.285714 / 360
+            case .ripple: 174 / 360
+            case .spread: 75.584416 / 360
+            default: nil
+            }
+        }
+    }
+
     enum PropertyType: String, Equatable {
         case bool
         case slider
@@ -339,12 +460,23 @@ extension WallpaperEngineProjectPropertySchema {
         case color
         case textinput
         case text
+        case title
+        case image
+        case divider
         case file
         case directory
         case sceneTexture = "scenetexture"
         case userShortcut = "usershortcut"
         case group
+        case groupEnd = "groupend"
         case unsupported
+
+        var isLayout: Bool {
+            switch self {
+            case .text, .title, .image, .divider, .group, .groupEnd: true
+            default: false
+            }
+        }
 
         /// Rows whose "user has not chosen yet" state is an empty string. Omitting the key instead
         /// leaves a page on its own initializer, and the common `var custom = {}` is truthy in JS.
@@ -359,7 +491,7 @@ extension WallpaperEngineProjectPropertySchema {
             switch self {
             case .bool, .slider, .combo, .color, .textinput, .file, .directory:
                 return true
-            case .text, .sceneTexture, .userShortcut, .group, .unsupported:
+            case .text, .title, .image, .divider, .sceneTexture, .userShortcut, .group, .groupEnd, .unsupported:
                 return false
             }
         }
@@ -411,12 +543,24 @@ private struct Localization: Equatable {
         fallback = maps["en-us"] ?? maps["en"] ?? [:]
     }
 
-    func displayText(for raw: String) -> String {
+    func displayText(for raw: String, keepingLineBreaks: Bool = false) -> String {
         let cleaned = WPEPropertyLabelText.clean(raw)
-        if let localized = selected[cleaned] ?? fallback[cleaned] {
-            return WPEPropertyLabelText.clean(localized)
+        func clean(_ text: String) -> String {
+            keepingLineBreaks ? Self.cleanKeepingLineBreaks(text) : WPEPropertyLabelText.clean(text)
         }
-        return Self.resolveDisplayText(cleaned)
+        if let localized = selected[cleaned] ?? fallback[cleaned] {
+            return clean(localized)
+        }
+        let resolved = Self.resolveDisplayText(cleaned)
+        return resolved == cleaned ? clean(raw) : resolved
+    }
+
+    private static func cleanKeepingLineBreaks(_ raw: String) -> String {
+        raw.replacingOccurrences(of: #"<br\s*/?>|\r\n|\r"#, with: "\n", options: .regularExpression)
+            .components(separatedBy: "\n")
+            .map(WPEPropertyLabelText.clean)
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Raw + localized strings for promo-link detection (keep markup uncleaned).

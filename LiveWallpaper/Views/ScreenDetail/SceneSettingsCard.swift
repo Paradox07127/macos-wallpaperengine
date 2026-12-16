@@ -116,6 +116,7 @@ struct WPESceneCustomSettingsCard: View {
         @ObservationIgnored private var schema: WallpaperEngineProjectPropertySchema?
         @ObservationIgnored private var descriptor: SceneDescriptor?
         @ObservationIgnored private var excludedKeys: Set<String> = []
+        @ObservationIgnored private var seenSectionIDs: Set<String> = []
 
         func load(
             identity: SceneIdentity,
@@ -179,8 +180,9 @@ struct WPESceneCustomSettingsCard: View {
                 excludedKeys: excludedKeys
             )
             presentation = next
+            let newlyOpen = next.sections.filter { seenSectionIDs.insert($0.id).inserted && $0.opensByDefault }.map(\.id)
             expandedSections = WPEProjectSettingsPresentation.prunedSectionIDs(
-                expandedSections,
+                expandedSections.union(newlyOpen),
                 for: next.sections
             )
             refreshRows()
@@ -468,7 +470,7 @@ struct SceneSettingsRows: View {
             }
         case .property(let property):
             rowContainer(
-                showsDivider: showsDivider,
+                showsDivider: showsDivider && property.type != .divider,
                 showsSectionAffiliation: showsSectionAffiliation,
                 groupTint: groupTint
             ) {
@@ -516,7 +518,7 @@ struct SceneSettingsRows: View {
             editor.toggleSection(section.id)
         } label: {
             HStack(spacing: 8) {
-                Text(verbatim: translator.displayText(for: section.title))
+                Text(WPEPropertyMarkdown.attributedString(translator.displayText(for: section.title)))
                     .font(DesignTokens.Typography.bodyEmphasized)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -686,8 +688,8 @@ struct SceneSettingsRows: View {
                 title: title,
                 iconColor: rowIconColor
             )
-        case .text:
-            WPEProjectTextBlock(text: title, isHeader: false)
+        case .text, .title, .image, .divider:
+            WPEProjectLayoutRow(property: property, text: title)
                 .wpeAuthorLabelHelp(titleHelp)
         // The presentation drops file/directory/unsupported and turns `group` into a section boundary.
         default:

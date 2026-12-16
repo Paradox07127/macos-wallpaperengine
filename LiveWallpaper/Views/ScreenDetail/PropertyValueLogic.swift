@@ -23,7 +23,8 @@ enum PropertyValueLogic {
             return property.options.first?.value ?? .string("")
         case .color:
             return .string("1 1 1")
-        case .textinput, .file, .directory, .sceneTexture, .userShortcut, .text, .group, .unsupported:
+        case .textinput, .file, .directory, .sceneTexture, .userShortcut, .text, .title, .image, .divider, .group, .groupEnd,
+             .unsupported:
             return .string("")
         }
     }

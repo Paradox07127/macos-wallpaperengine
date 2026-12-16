@@ -7,6 +7,7 @@ struct WPEProjectSettingsPresentation: Equatable {
         let id: String
         let title: String
         let properties: [WallpaperEngineProjectPropertySchema.Property]
+        var opensByDefault = false
     }
 
     enum SettingsRow: Identifiable, Equatable {
@@ -38,6 +39,8 @@ struct WPEProjectSettingsPresentation: Equatable {
         var currentID: String?
         var currentTitle: String?
         var currentGroupIsVisible = false
+        var currentOpensByDefault = false
+        var nextUngroupedID = Self.ungroupedSectionID
         var currentProperties: [WallpaperEngineProjectPropertySchema.Property] = []
         var visibleKeys = Set<String>()
 
@@ -52,7 +55,8 @@ struct WPEProjectSettingsPresentation: Equatable {
             sections.append(Section(
                 id: currentID,
                 title: currentTitle,
-                properties: currentProperties
+                properties: currentProperties,
+                opensByDefault: currentOpensByDefault
             ))
             currentProperties.removeAll(keepingCapacity: true)
         }
@@ -62,22 +66,34 @@ struct WPEProjectSettingsPresentation: Equatable {
                 flushCurrentSection()
                 currentID = property.key
                 currentTitle = property.displayText
+                currentOpensByDefault = property.opensByDefault
                 currentGroupIsVisible = WallpaperEngineProjectPropertySchema.visiblePropertyConditionMatches(condition: property.condition, values: values)
                 continue
             }
+            if property.type == .groupEnd {
+                flushCurrentSection()
+                currentID = nil
+                nextUngroupedID = "\(Self.ungroupedSectionID):\(property.key)"
+                continue
+            }
 
-            let isAuthorText = property.type == .text
-                && !property.displayText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let isLayoutContent = switch property.type {
+            case .text, .title: !property.displayText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            case .image: property.image != nil
+            case .divider: true
+            default: false
+            }
             guard !excludedKeys.contains(property.key),
-                  isInteractive(property.type) || isAuthorText,
+                  isInteractive(property.type) || isLayoutContent,
                   !property.isPromotionalLink,
                   WallpaperEngineProjectPropertySchema.visiblePropertyConditionMatches(condition: property.condition, values: values) else {
                 continue
             }
 
             if currentID == nil {
-                currentID = Self.ungroupedSectionID
+                currentID = nextUngroupedID
                 currentTitle = "Settings"
+                currentOpensByDefault = true
                 currentGroupIsVisible = true
             }
 
@@ -86,7 +102,7 @@ struct WPEProjectSettingsPresentation: Equatable {
             }
 
             currentProperties.append(property)
-            if !isAuthorText {
+            if !isLayoutContent {
                 visibleKeys.insert(property.key)
             }
         }
@@ -100,7 +116,7 @@ struct WPEProjectSettingsPresentation: Equatable {
     static func isSceneInteractive(_ type: WallpaperEngineProjectPropertySchema.PropertyType) -> Bool {
         switch type {
         case .bool, .slider, .combo, .color, .textinput, .userShortcut, .sceneTexture: true
-        case .file, .directory, .group, .text, .unsupported: false
+        case .file, .directory, .group, .groupEnd, .text, .title, .image, .divider, .unsupported: false
         }
     }
 
