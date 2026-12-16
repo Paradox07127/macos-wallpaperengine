@@ -95,6 +95,57 @@ struct ParityPuppetIKTests {
         #expect(animator.boneWorld[1] == shoulder)
     }
 
+    @Test("A sampled target track moves the goal, and a track flagged 1 leaves the authored goal")
+    func targetTrackMovesTheGoal() {
+        var tracked = Self.animator(sections: 2, target: SIMD3(0, 50, 0), targetTrack: (0, SIMD3(12, 9, 0)))
+        tracked.advance(dt: 1.0 / 30)
+        #expect(simd_length(Self.position(tracked, 3) - SIMD3(12, 9, 0)) < 0.32)
+        var skipped = Self.animator(sections: 2, target: SIMD3(0, 50, 0), targetTrack: (1, SIMD3(12, 9, 0)))
+        skipped.advance(dt: 1.0 / 30)
+        #expect(simd_length(Self.position(skipped, 3) - SIMD3(0, 20, 0)) < 1e-3)
+    }
+
+    @Test("A constraint on the goal bone pulls the chain target toward its source before the solve", arguments: [UInt32(0), 1])
+    func goalConstraintMovesTheTarget(flags: UInt32) {
+        var animator = Self.animator(sections: 2, target: SIMD3(24, 18, 0), goalConstraint: (flags, 0.5))
+        animator.advance(dt: 1.0 / 30)
+        #expect(simd_length(Self.position(animator, 3) - SIMD3(12, 9, 0)) < 0.32)
+    }
+
+    @Test("A bone constraint lerps translation, scale and Euler angles toward its source by the sampled slot weight")
+    func boneConstraintFollowsItsSourceByWeight() {
+        func floats(_ matrix: simd_float4x4) -> [Float] {
+            [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
+        }
+        func animator(weight: Float?) -> WPEParityPuppetAnimator {
+            var source = simd_float4x4(simd_quatf(angle: .pi / 2, axis: SIMD3(0, 0, 1)))
+            source.columns.3 = SIMD4(10, 0, 0, 1)
+            let bones = [
+                WPEPuppetBone(index: 0, parentIndex: nil, rawMatrix: floats(source), name: "source"),
+                WPEPuppetBone(index: 1, parentIndex: nil, rawMatrix: floats(Self.translation(SIMD3(0, 5, 0))),
+                              name: "follower"),
+            ]
+            let constraint = WPEPuppetIK.Constraint(boneIndex: 1, weightIndex: 0, sourceBone: 0, flags: 0, parameter: 0,
+                                                    value: 0)
+            let ik = WPEPuppetIK(constraints: [constraint])
+            let curves = weight.map { [WPEPuppetAnimationCurve(reserved: 0, values: [$0, $0], sourceRange: 0 ..< 0)] } ?? []
+            let tail = WPEPuppetAnimationTail(mdlaVersion: 6, sourceRange: 0 ..< 0, blendCurves: nil, scalarCurves: nil,
+                                              unknownSegments: [], constraintCurves: curves)
+            let idle = WPEPuppetAnimation(id: 1, name: "idle", mode: "loop", fps: 30, frameCount: 1, channels: [], tail: tail)
+            return WPEParityPuppetAnimator(
+                model: WPEPuppetModel(version: 26, meshes: [], bones: bones, animations: [idle], ik: ik),
+                layers: [WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: 1)]
+            )
+        }
+        let half = animator(weight: 0.5)
+        #expect(simd_length(Self.position(half, 1) - SIMD3(5, 2.5, 0)) < 1e-5)
+        let axis = half.boneWorld[1].columns.0
+        #expect(abs(atan2(axis.y, axis.x) - .pi / 4) < 1e-5)
+        #expect(abs(simd_length(SIMD3(axis.x, axis.y, axis.z)) - 1) < 1e-5)
+        let unweighted = animator(weight: nil)
+        #expect(simd_almost_equal_elements(unweighted.boneWorld[1], Self.translation(SIMD3(0, 5, 0)), 1e-6))
+    }
+
     private static func bend(_ animator: WPEParityPuppetAnimator) -> Float {
         let upper = position(animator, 2) - position(animator, 1)
         let lower = position(animator, 3) - position(animator, 2)
@@ -119,7 +170,9 @@ struct ParityPuppetIKTests {
     }
 
     private static func animator(sections: Int, target: SIMD3<Float>, jointJSON: String = "", endJSON: String = "",
-                                 restTarget: SIMD3<Float>? = nil, animated: Bool = true) -> WPEParityPuppetAnimator {
+                                 restTarget: SIMD3<Float>? = nil, animated: Bool = true,
+                                 targetTrack: (flags: UInt32, translation: SIMD3<Float>)? = nil,
+                                 goalConstraint: (flags: UInt32, weight: Float)? = nil) -> WPEParityPuppetAnimator {
         func floats(_ matrix: simd_float4x4) -> [Float] {
             [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
         }
@@ -141,10 +194,22 @@ struct ParityPuppetIKTests {
                                          restMatrix: restTarget.map(translation))],
             lengths: [0, 0] + [Float](repeating: 10, count: sections),
             restDirections: (0 ... end).map { $0 >= 1 && $0 < end ? [$0 + 1: SIMD3(1, 0, 0)] : [:] },
-            chains: [WPEPuppetIK.Chain(boneIndex: 1, targets: [],
-                                       segments: [WPEPuppetIK.Segment(boneIndex: 1, links: [link])])]
+            chains: [WPEPuppetIK.Chain(boneIndex: 1, targets: goalConstraint == nil ? [] : [0],
+                                       segments: [WPEPuppetIK.Segment(boneIndex: 1, links: [link])])],
+            constraints: goalConstraint.map { [WPEPuppetIK.Constraint(boneIndex: end, weightIndex: 0, sourceBone: 0,
+                                                                      flags: $0.flags, parameter: 0, value: 0)] } ?? []
         )
-        let idle = WPEPuppetAnimation(id: 1, name: "idle", mode: "loop", fps: 30, frameCount: 1, channels: [])
+        let channels: [WPEPuppetAnimChannel] = targetTrack.map { track in
+            let key = WPEPuppetAnimKey(frame: 0, translation: track.translation, euler: .zero, scale: .one)
+            return [WPEPuppetAnimChannel(boneIndex: 0, keyframes: [key, key], flags: track.flags)]
+        } ?? []
+        let tail = WPEPuppetAnimationTail(mdlaVersion: 6, sourceRange: 0 ..< 0, blendCurves: nil, scalarCurves: nil,
+                                          unknownSegments: [], targetChannels: channels,
+                                          constraintCurves: goalConstraint.map {
+                                              [WPEPuppetAnimationCurve(reserved: 0, values: [$0.weight, $0.weight],
+                                                                       sourceRange: 0 ..< 0)]
+                                          } ?? [])
+        let idle = WPEPuppetAnimation(id: 1, name: "idle", mode: "loop", fps: 30, frameCount: 1, channels: [], tail: tail)
         return WPEParityPuppetAnimator(
             model: WPEPuppetModel(version: 26, meshes: [], bones: bones, animations: [idle], ik: ik),
             layers: animated ? [WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: 1)] : []

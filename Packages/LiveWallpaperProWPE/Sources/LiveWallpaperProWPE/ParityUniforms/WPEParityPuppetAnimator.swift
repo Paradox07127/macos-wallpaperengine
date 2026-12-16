@@ -232,7 +232,11 @@ public struct WPEParityPuppetAnimator: Sendable {
     private var previousScene: [simd_float4x4] = []
     private var sceneModel = matrix_identity_float4x4
     private let ik: WPEPuppetIK
-    private let ikTargets: [simd_float4x4]
+    private let targetRest: [Pose]
+    private var ikTargets: [simd_float4x4]
+    private let boneConstraints: [[WPEPuppetIK.Constraint]]
+    private let targetConstraints: [[WPEPuppetIK.Constraint]]
+    private var constraintWeights: [Float]
     private let bindWorld: [simd_float4x4]
     private let ikDriven: [Bool]
     private let chainAt: [Int?]
@@ -267,12 +271,25 @@ public struct WPEParityPuppetAnimator: Sendable {
         bindWorld = Self.world(locals: rawLocal, parents: parents)
         inverseBindWorld = bindWorld.map(\.inverse)
         ik = model.ik
-        ikTargets = model.ik.targets.map { target in
+        targetRest = model.ik.targets.map { target in
             var pose = Self.pose(of: target.restMatrix ?? target.matrix)
             pose.scale = .one
-            return pose.matrix
+            return pose
         }
+        ikTargets = targetRest.map(\.matrix)
         ikDriven = model.bones.map { $0.simulationType & 2 != 0 }
+        var boneConstraints = [[WPEPuppetIK.Constraint]](repeating: [], count: rawLocal.count)
+        var targetConstraints = [[WPEPuppetIK.Constraint]](repeating: [], count: model.ik.targets.count)
+        for constraint in model.ik.constraints {
+            if !ikDriven[constraint.boneIndex] {
+                boneConstraints[constraint.boneIndex].append(constraint)
+            } else if let target = model.ik.targets.firstIndex(where: { $0.boneIndex == constraint.boneIndex && $0.kind == 0 }) {
+                targetConstraints[target].append(constraint)
+            }
+        }
+        self.boneConstraints = boneConstraints
+        self.targetConstraints = targetConstraints
+        constraintWeights = [Float](repeating: 0, count: model.ik.constraints.count)
         var chainAt = [Int?](repeating: nil, count: rawLocal.count)
         for (index, chain) in model.ik.chains.enumerated() {
             chainAt[chain.boneIndex] = index
@@ -747,44 +764,63 @@ public struct WPEParityPuppetAnimator: Sendable {
         for target in morphWeights.indices {
             morphWeights[target] = 0
         }
-        var samples = [Pose?](repeating: nil, count: poses.count)
-        var totals = [Float](repeating: 0, count: poses.count)
+        for slot in constraintWeights.indices {
+            constraintWeights[slot] = 0
+        }
+        var targetPoses = [Pose?](repeating: nil, count: targetRest.count)
+        func accumulate(_ channels: [WPEPuppetAnimChannel], frame: (a: Int, b: Int, t: Float), weight: Float,
+                        into samples: inout [Pose?], totals: inout [Float]) {
+            for channel in channels where samples.indices.contains(channel.boneIndex) {
+                let index = channel.boneIndex
+                let sample = Self.interpolate(channel.keyframes[frame.a], channel.keyframes[frame.b], t: frame.t)
+                totals[index] += weight
+                samples[index] = samples[index].map { Self.blend(sample, over: $0, weight: weight / totals[index]) }
+                    ?? sample
+            }
+        }
+        func apply(_ samples: [Pose?], of layer: Layer, onto poses: inout [Pose?], rest: [Pose]) {
+            for index in poses.indices {
+                guard let sample = samples[index] else { continue }
+                if layer.additive {
+                    poses[index] = Self.add(sample, reference: rest[index], onto: poses[index] ?? rest[index],
+                                            weight: layer.weight)
+                } else if layer.weight == 1 {
+                    // FUN_1401f89a0 overwrites instead of blending when the weight is exactly 1.
+                    poses[index] = sample
+                } else {
+                    poses[index] = Self.blend(sample, over: poses[index] ?? rest[index], weight: layer.weight)
+                }
+            }
+        }
         var animated = false
         for layer in layers where layer.enabled {
             animated = true
-            for bone in samples.indices {
-                samples[bone] = nil
-                totals[bone] = 0
-            }
+            var samples = [Pose?](repeating: nil, count: poses.count)
+            var totals = [Float](repeating: 0, count: poses.count)
+            var targetSamples = [Pose?](repeating: nil, count: targetRest.count)
+            var targetTotals = [Float](repeating: 0, count: targetRest.count)
             for entry in motionEntries(layer) where entry.weight > 0 {
                 let full = Self.frame(time: entry.time, frameDuration: 1 / entry.animation.fps,
                                       frameCount: entry.animation.frameCount)
                 let frame = (a: full.a, b: min(full.b, entry.animation.keyframeCount - 1), t: full.t)
                 evaluateAlpha(entry.animation, frame: frame, weight: layer.weight * entry.weight, additive: layer.additive)
                 evaluateMorph(entry.animation, frame: frame, weight: layer.weight * entry.weight, additive: layer.additive)
-                for channel in entry.animation.channels where poses.indices.contains(channel.boneIndex) {
-                    let bone = channel.boneIndex
-                    let sample = Self.interpolate(channel.keyframes[frame.a], channel.keyframes[frame.b], t: frame.t)
-                    totals[bone] += entry.weight
-                    samples[bone] = samples[bone].map { Self.blend(sample, over: $0, weight: entry.weight / totals[bone]) }
-                        ?? sample
-                }
+                evaluateConstraintWeights(entry.animation, frame: frame, weight: layer.weight * entry.weight,
+                                          additive: layer.additive)
+                accumulate(entry.animation.channels, frame: frame, weight: entry.weight, into: &samples, totals: &totals)
+                accumulate((entry.animation.tail?.targetChannels ?? []).filter { $0.flags & 1 == 0 }, frame: frame,
+                           weight: entry.weight, into: &targetSamples, totals: &targetTotals)
             }
-            for bone in poses.indices {
-                guard let sample = samples[bone] else { continue }
-                if layer.additive {
-                    poses[bone] = Self.add(sample, reference: restPose[bone], onto: poses[bone] ?? restPose[bone],
-                                           weight: layer.weight)
-                } else if layer.weight == 1 {
-                    // FUN_1401f89a0 overwrites instead of blending when the weight is exactly 1.
-                    poses[bone] = sample
-                } else {
-                    poses[bone] = Self.blend(sample, over: poses[bone] ?? restPose[bone], weight: layer.weight)
-                }
-            }
+            apply(samples, of: layer, onto: &poses, rest: restPose)
+            apply(targetSamples, of: layer, onto: &targetPoses, rest: targetRest)
         }
         for bone in poses.indices {
             boneLocal[bone] = poses[bone]?.matrix ?? restLocal[bone]
+        }
+        for target in ikTargets.indices {
+            var pose = targetPoses[target] ?? targetRest[target]
+            pose.scale = .one
+            ikTargets[target] = pose.matrix
         }
         compose(step: physicsStates.isEmpty ? nil : step, animated: animated)
     }
@@ -802,6 +838,14 @@ public struct WPEParityPuppetAnimator: Sendable {
                 continue
             }
             var world = parents[bone].map { boneWorld[$0] * boneLocal[bone] } ?? boneLocal[bone]
+            if animated, !boneConstraints[bone].isEmpty {
+                boneWorld[bone] = world
+                for constraint in boneConstraints[bone] {
+                    boneWorld[bone] = Self.constrained(boneWorld[bone], toward: boneWorld[constraint.sourceBone],
+                                                       weight: constraintWeights[constraint.weightIndex])
+                }
+                world = boneWorld[bone]
+            }
             if !physicsStates.isEmpty {
                 if let step, let modelScale, !previousScene.isEmpty, let physics = bonePhysics[bone], physics.simulates {
                     physicsStates[bone].step(physics, scene: step.model * world, previous: previousScene[bone],
@@ -884,6 +928,16 @@ public struct WPEParityPuppetAnimator: Sendable {
             BonePhysicsState.arc(ik.restDirections[bone][child] ?? .zero, simd_normalize(position(child) - position(bone)))
         }
 
+        for target in chain.targets {
+            for constraint in targetConstraints[target] where constraint.flags & 0x10002 == 0 {
+                let source = boneWorld[constraint.sourceBone], weight = constraintWeights[constraint.weightIndex]
+                if constraint.flags & 1 == 0 {
+                    ikTargets[target] = Self.constrained(ikTargets[target], toward: source, weight: weight)
+                } else {
+                    ikTargets[target].columns.3 = ikTargets[target].columns.3 * (1 - weight) + source.columns.3 * weight
+                }
+            }
+        }
         let start = position(chain.boneIndex)
         let pinned = parents[chain.boneIndex] != nil
         for _ in 0 ..< 10 {
@@ -1077,6 +1131,48 @@ public struct WPEParityPuppetAnimator: Sendable {
                 morphWeights[target] = previous * (1 - weight) + sample * weight
             }
         }
+    }
+
+    private mutating func evaluateConstraintWeights(_ animation: WPEPuppetAnimation, frame: (a: Int, b: Int, t: Float),
+                                                    weight: Float, additive: Bool) {
+        guard let curves = animation.tail?.constraintCurves else { return }
+        for (slot, curve) in curves.enumerated() where constraintWeights.indices.contains(slot) && curve.reserved & 1 == 0 {
+            let sample = curve.values[frame.a] * (1 - frame.t) + curve.values[frame.b] * frame.t
+            if additive {
+                constraintWeights[slot] += sample * weight
+            } else if weight == 1 {
+                constraintWeights[slot] = sample
+            } else {
+                constraintWeights[slot] = constraintWeights[slot] * (1 - weight) + sample * weight
+            }
+        }
+    }
+
+    private static func constrained(_ own: simd_float4x4, toward source: simd_float4x4, weight: Float) -> simd_float4x4 {
+        func parts(_ matrix: simd_float4x4) -> (translation: SIMD3<Float>, scale: SIMD3<Float>, angles: SIMD3<Float>) {
+            let axes = [matrix.columns.0, matrix.columns.1, matrix.columns.2]
+            let yaw = atan2(axes[0].y, axes[0].x)
+            let pitch = atan2(-axes[0].z, (axes[1].z * axes[1].z + axes[2].z * axes[2].z).squareRoot())
+            let roll = atan2(sin(yaw) * axes[2].x - cos(yaw) * axes[2].y, cos(yaw) * axes[1].y - sin(yaw) * axes[1].x)
+            return (SIMD3(matrix.columns.3.x, matrix.columns.3.y, matrix.columns.3.z),
+                    SIMD3(axes.map { simd_length(SIMD3($0.x, $0.y, $0.z)) }),
+                    SIMD3(fmodf(roll, 2 * .pi), fmodf(pitch, 2 * .pi), fmodf(yaw, 2 * .pi)))
+        }
+        let from = parts(own)
+        var to = parts(source)
+        for axis in 0 ..< 3 where to.angles[axis] - from.angles[axis] > .pi {
+            to.angles[axis] -= .pi
+        }
+        let translation = from.translation * (1 - weight) + to.translation * weight
+        let scale = from.scale * (1 - weight) + to.scale * weight
+        let angles = from.angles * (1 - weight) + to.angles * weight
+        let (cr, sr) = (cos(angles.x), sin(angles.x))
+        let (cp, sp) = (cos(angles.y), sin(angles.y))
+        let (cy, sy) = (cos(angles.z), sin(angles.z))
+        return simd_float4x4(SIMD4(cp * cy, cp * sy, -sp, 0) * scale.x,
+                             SIMD4(sp * cy * sr - cr * sy, sp * sy * sr + cr * cy, sr * cp, 0) * scale.y,
+                             SIMD4(cr * cy * sp + sr * sy, cr * sy * sp - sr * cy, cr * cp, 0) * scale.z,
+                             SIMD4(translation, 1))
     }
 
     /// Lerp T and S, nlerp the rotation on the shorter arc (FUN_1401f9020 SoA inner loop).

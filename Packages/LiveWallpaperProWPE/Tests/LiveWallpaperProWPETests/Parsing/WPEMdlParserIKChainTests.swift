@@ -48,7 +48,32 @@ struct WPEMdlParserIKChainTests {
         #expect(model.ik.chains.isEmpty)
     }
 
-    private static func model(jointCount: UInt16, worldBinds: Bool = false) -> Data {
+    @Test("MDLA0006 and MDLA0002 clips read one track per IK target and one weight track per constraint before the tail",
+          arguments: [6, 2])
+    func clipsReadTargetAndConstraintTracks(mdlaVersion: Int) throws {
+        let model = try WPEMdlParser.parse(data: Self.model(jointCount: 3, mdlaVersion: mdlaVersion))
+
+        #expect(model.animations.count == 1)
+        #expect(model.animations.first?.tail?.events.map(\.payload) == ["after"])
+    }
+
+    @Test("Target tracks keep their flags and keys, constraint tracks their weights, and constraints their records")
+    func keepsTargetTracksAndConstraints() throws {
+        let model = try WPEMdlParser.parse(data: Self.model(jointCount: 3, mdlaVersion: 6))
+
+        let constraint = WPEPuppetIK.Constraint(boneIndex: 2, weightIndex: 0, sourceBone: 1, flags: 2, parameter: 7,
+                                                value: 0.25)
+        #expect(model.ik.constraints == [constraint])
+        let tail = try #require(model.animations.first?.tail)
+        #expect(tail.targetChannels.map(\.flags) == [1, 0])
+        #expect(tail.targetChannels.map(\.boneIndex) == [0, 1])
+        #expect(tail.targetChannels[0].keyframes.map(\.translation) == [SIMD3(12, 9, 0), SIMD3(4, 5, 6)])
+        #expect(tail.targetChannels[1].keyframes.map(\.scale) == [SIMD3(1, 1, 1), SIMD3(1, 1, 1)])
+        #expect(tail.constraintCurves.map(\.values) == [[0, 0.75]])
+        #expect(tail.constraintCurves.map(\.reserved) == [0])
+    }
+
+    private static func model(jointCount: UInt16, worldBinds: Bool = false, mdlaVersion: Int? = nil) -> Data {
         var data = Data()
         data.append(contentsOf: Array("MDLV0023".utf8))
         data.appendLE(UInt32(0x8000_0900))
@@ -142,6 +167,56 @@ struct WPEMdlParserIKChainTests {
             section.replaceSubrange(endField ..< endField + MemoryLayout<UInt32>.size, with: $0)
         }
         data.append(section)
+        guard let mdlaVersion else { return data }
+        func key(_ translation: SIMD3<Float>) -> [Float] {
+            [translation.x, translation.y, translation.z, 0, 0, 0, 1, 1, 1]
+        }
+        data.append(contentsOf: Array("MDLA000\(mdlaVersion)".utf8))
+        data.append(UInt8(0))
+        let animationEndField = data.count
+        data.appendLE(UInt32(0))
+        data.appendLE(UInt32(1))
+        data.appendLE(UInt32(1))
+        data.appendLE(UInt32(0))
+        data.appendCString("wave")
+        data.appendCString("loop")
+        data.appendLE(Float(30))
+        data.appendLE(UInt32(1))
+        data.appendLE(UInt32(0))
+        data.appendLE(UInt32(3))
+        for bone in 0 ..< 3 {
+            data.appendLE(UInt32(0))
+            data.appendLE(UInt32(72))
+            for value in key(.zero) + key(SIMD3(Float(bone), 0, 0)) { data.appendLE(value) }
+        }
+        for (flags, end) in [(UInt32(1), SIMD3<Float>(4, 5, 6)), (0, SIMD3(0, -5, 0))] {
+            data.appendLE(flags)
+            data.appendLE(UInt32(72))
+            for value in key(SIMD3(12, 9, 0)) + key(end) { data.appendLE(value) }
+        }
+        data.appendLE(UInt32(0))
+        data.appendLE(UInt32(8))
+        for value in [Float(0), 0.75] { data.appendLE(value) }
+        if mdlaVersion >= 3 {
+            data.appendLE(UInt32(0))
+            data.append(UInt8(0))
+        }
+        if mdlaVersion >= 4 {
+            data.append(UInt8(0))
+        }
+        if mdlaVersion >= 5 {
+            for _ in 0 ..< 6 { data.appendLE(Float(0)) }
+        }
+        if mdlaVersion >= 6 {
+            data.append(UInt8(0))
+        }
+        data.appendLE(UInt32(1))
+        data.appendLE(Float(0))
+        data.appendCString("after")
+        var sectionEnd = UInt32(data.count).littleEndian
+        Swift.withUnsafeBytes(of: &sectionEnd) {
+            data.replaceSubrange(animationEndField ..< animationEndField + MemoryLayout<UInt32>.size, with: $0)
+        }
         return data
     }
 }

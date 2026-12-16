@@ -456,17 +456,28 @@ public struct WPEPuppetIK: Equatable, Sendable {
         public let segments: [Segment]
     }
 
+    public struct Constraint: Equatable, Sendable {
+        public let boneIndex: Int
+        public let weightIndex: Int
+        public let sourceBone: Int
+        public let flags: UInt32
+        public let parameter: UInt32
+        public let value: Float
+    }
+
     public var targets: [Target]
     public var lengths: [Float]
     public var restDirections: [[Int: SIMD3<Float>]]
     public var chains: [Chain]
+    public var constraints: [Constraint]
 
     public init(targets: [Target] = [], lengths: [Float] = [], restDirections: [[Int: SIMD3<Float>]] = [],
-                chains: [Chain] = []) {
+                chains: [Chain] = [], constraints: [Constraint] = []) {
         self.targets = targets
         self.lengths = lengths
         self.restDirections = restDirections
         self.chains = chains
+        self.constraints = constraints
     }
 }
 
@@ -581,6 +592,8 @@ public struct WPEPuppetAnimationTail: Equatable, Sendable {
     public let blocks: [WPEPuppetAnimationBlock]
     public let events: [WPEPuppetAnimationEvent]
     public let syncEvents: [WPEPuppetAnimationEvent]
+    public let targetChannels: [WPEPuppetAnimChannel]
+    public let constraintCurves: [WPEPuppetAnimationCurve]
 
     public init(
         mdlaVersion: Int,
@@ -591,8 +604,12 @@ public struct WPEPuppetAnimationTail: Equatable, Sendable {
         morphTracks: [[WPEPuppetMorphTrack]] = [],
         blocks: [WPEPuppetAnimationBlock] = [],
         events: [WPEPuppetAnimationEvent] = [],
-        syncEvents: [WPEPuppetAnimationEvent] = []
+        syncEvents: [WPEPuppetAnimationEvent] = [],
+        targetChannels: [WPEPuppetAnimChannel] = [],
+        constraintCurves: [WPEPuppetAnimationCurve] = []
     ) {
+        self.targetChannels = targetChannels
+        self.constraintCurves = constraintCurves
         self.blocks = blocks
         self.events = events
         self.syncEvents = syncEvents
@@ -822,7 +839,8 @@ public enum WPEMdlParser {
         var animations: WPEMdlAnimationSection
         let animationAuditCheckpoint = auditRecorder?.checkpoint()
         do {
-            animations = try parseAnimationsIfPresent(meshCount: meshes.count, reader: &metadataReader,
+            animations = try parseAnimationsIfPresent(meshCount: meshes.count, targetCount: ik.targets.count,
+                                                      constraintCount: ik.constraints.count, reader: &metadataReader,
                                                       auditRecorder: auditRecorder)
         } catch {
             if let animationAuditCheckpoint {
@@ -1536,13 +1554,17 @@ public enum WPEMdlParser {
             let constraintCount = try Int(reader.readUInt32())
             for _ in 0 ..< constraintCount {
                 let bone = try index("MDLS constraint bone", below: bones.count)
-                _ = try index("MDLS constraint slot", below: constraintCount)
-                _ = try index("MDLS constraint source bone", below: bones.count)
+                let weightIndex = try index("MDLS constraint slot", below: constraintCount)
+                let source = try index("MDLS constraint source bone", below: bones.count)
                 let flags = skeletonVersion > 3 ? try reader.readUInt32() : 0
+                var parameter: UInt32 = 0
+                var value: Float = 0
                 if flags & 2 != 0 {
-                    _ = try reader.readUInt32()
-                    _ = try reader.readFloat()
+                    parameter = try reader.readUInt32()
+                    value = try max(reader.readFloat(), .ulpOfOne)
                 }
+                ik.constraints.append(WPEPuppetIK.Constraint(boneIndex: bone, weightIndex: weightIndex, sourceBone: source,
+                                                             flags: flags, parameter: parameter, value: value))
                 if bones[bone].simulationType & 2 != 0,
                    let target = ik.targets.firstIndex(where: { $0.boneIndex == bone && $0.kind == 0 }) {
                     constrainedTargets.insert(target)
@@ -1792,24 +1814,13 @@ public enum WPEMdlParser {
         )
     }
 
-    private static func skipAnimationFloatPayload(
-        byteCount: UInt32,
-        sectionEnd: Int,
-        reader: inout WPEMdlBinaryReader
-    ) throws {
-        guard byteCount % UInt32(MemoryLayout<Float>.size) == 0,
-              Int(byteCount) <= sectionEnd - reader.currentOffset else {
-            throw WPEMdlParserError.invalidAnimationTail(offset: reader.currentOffset)
+    private static func readAnimationKeys(count: Int, reader: inout WPEMdlBinaryReader) throws -> [WPEPuppetAnimKey] {
+        try (0 ..< count).map { frame in
+            try WPEPuppetAnimKey(frame: frame,
+                                 translation: SIMD3(reader.readFloat(), reader.readFloat(), reader.readFloat()),
+                                 euler: SIMD3(reader.readFloat(), reader.readFloat(), reader.readFloat()),
+                                 scale: SIMD3(reader.readFloat(), reader.readFloat(), reader.readFloat()))
         }
-        try reader.skip(byteCount: Int(byteCount))
-    }
-
-    private static func isAnimationMainTrackByteCount(_ byteCount: UInt32, frameCount: UInt32) -> Bool {
-        let sampleCount = UInt64(frameCount) + 1
-        return byteCount > 0 && (
-            UInt64(byteCount) == sampleCount * UInt64(animationKeyByteCount) ||
-                UInt64(byteCount) == sampleCount * UInt64(MemoryLayout<Float>.size)
-        )
     }
 
     private static func animationRawSegment(
@@ -1822,57 +1833,54 @@ public enum WPEMdlParser {
 
     private static func parseAnimationTail(
         mdlaVersion: Int,
-        frameCount: UInt32,
         keyframeCount: Int,
         boneCount: Int,
         meshCount: Int,
+        targetCount: Int,
+        constraintCount: Int,
         sectionEnd: Int,
         hasFollowingAnimation: Bool,
         reader: inout WPEMdlBinaryReader
     ) throws -> WPEPuppetAnimationTail {
         let features = WPEMdlaFeatures(version: mdlaVersion)
         let tailStart = reader.currentOffset
+        func trackByteCount(stride: Int) throws -> Int {
+            let byteCount = try Int(reader.readUInt32())
+            guard byteCount <= Int(Int32.max), byteCount <= sectionEnd - reader.currentOffset,
+                  byteCount / stride == keyframeCount else {
+                throw WPEMdlParserError.invalidAnimationTail(offset: reader.currentOffset - MemoryLayout<UInt32>.size)
+            }
+            return byteCount
+        }
+        func floatTrack() throws -> WPEPuppetAnimationCurve {
+            let start = reader.currentOffset
+            let flags = try reader.readUInt32()
+            let byteCount = try trackByteCount(stride: MemoryLayout<Float>.size)
+            let values = try (0 ..< keyframeCount).map { _ in try reader.readFloat() }
+            try reader.skip(byteCount: byteCount - keyframeCount * MemoryLayout<Float>.size)
+            return WPEPuppetAnimationCurve(reserved: flags, values: values, sourceRange: start ..< reader.currentOffset)
+        }
+        var targetChannels: [WPEPuppetAnimChannel] = []
+        var constraintCurves: [WPEPuppetAnimationCurve] = []
+        if mdlaVersion >= 2 {
+            for target in 0 ..< targetCount {
+                let flags = try reader.readUInt32()
+                let byteCount = try trackByteCount(stride: animationKeyByteCount)
+                let keyframes = try readAnimationKeys(count: keyframeCount, reader: &reader)
+                try reader.skip(byteCount: byteCount - keyframeCount * animationKeyByteCount)
+                targetChannels.append(WPEPuppetAnimChannel(boneIndex: target, keyframes: keyframes, flags: flags))
+            }
+            for _ in 0 ..< constraintCount {
+                try constraintCurves.append(floatTrack())
+            }
+        }
         if features.transBlock {
-            let transFlag = try reader.readUInt32()
-            switch transFlag {
-            case 0:
-                if let byteCount = reader.peekUInt32(),
-                   isAnimationMainTrackByteCount(byteCount, frameCount: frameCount) {
-                    _ = try reader.readUInt32()
-                    try skipAnimationFloatPayload(byteCount: byteCount, sectionEnd: sectionEnd, reader: &reader)
-                    while reader.peekUInt32() == 0,
-                          let tailByteCount = reader.peekUInt32(relativeOffset: MemoryLayout<UInt32>.size),
-                          isAnimationMainTrackByteCount(tailByteCount, frameCount: frameCount) {
-                        _ = try reader.readUInt32()
-                        _ = try reader.readUInt32()
-                        try skipAnimationFloatPayload(
-                            byteCount: tailByteCount,
-                            sectionEnd: sectionEnd,
-                            reader: &reader
-                        )
-                    }
-                }
-            case 1:
-                let extraByteCount = try reader.readUInt32()
-                try skipAnimationFloatPayload(
-                    byteCount: extraByteCount,
-                    sectionEnd: sectionEnd,
-                    reader: &reader
-                )
-                if extraByteCount > 0 {
-                    _ = try reader.readUInt32()
-                }
-                let mainByteCount = try reader.readUInt32()
-                try skipAnimationFloatPayload(
-                    byteCount: mainByteCount,
-                    sectionEnd: sectionEnd,
-                    reader: &reader
-                )
-                if extraByteCount > 0 {
-                    _ = try reader.readUInt32()
-                }
-            default:
-                throw WPEMdlParserError.invalidAnimationTail(offset: tailStart)
+            let scalarTrackCount = try reader.readUInt32()
+            guard scalarTrackCount <= 16 else {
+                throw WPEMdlParserError.invalidAnimationTail(offset: reader.currentOffset - MemoryLayout<UInt32>.size)
+            }
+            for _ in 0 ..< scalarTrackCount {
+                _ = try floatTrack()
             }
         }
 
@@ -1996,7 +2004,9 @@ public enum WPEMdlParser {
             morphTracks: morphTracks,
             blocks: blocks,
             events: events,
-            syncEvents: syncEvents
+            syncEvents: syncEvents,
+            targetChannels: targetChannels,
+            constraintCurves: constraintCurves
         )
     }
 
@@ -2004,6 +2014,8 @@ public enum WPEMdlParser {
     /// Each channel contains `frameCount + 1` nine-float keyframes and maps to MDLS bone order.
     private static func parseAnimationsIfPresent(
         meshCount: Int,
+        targetCount: Int,
+        constraintCount: Int,
         reader: inout WPEMdlBinaryReader,
         auditRecorder: WPEMdlParseAuditRecorder?
     ) throws -> WPEMdlAnimationSection {
@@ -2079,25 +2091,7 @@ public enum WPEMdlParser {
             var channels: [WPEPuppetAnimChannel] = []
             channels.reserveCapacity(channelCountInt)
             for channelIndex in 0..<channelCountInt {
-                var keyframes: [WPEPuppetAnimKey] = []
-                keyframes.reserveCapacity(keyframeCount)
-                for frame in 0..<keyframeCount {
-                    let translation = SIMD3<Float>(
-                        try reader.readFloat(), try reader.readFloat(), try reader.readFloat()
-                    )
-                    let euler = SIMD3<Float>(
-                        try reader.readFloat(), try reader.readFloat(), try reader.readFloat()
-                    )
-                    let scale = SIMD3<Float>(
-                        try reader.readFloat(), try reader.readFloat(), try reader.readFloat()
-                    )
-                    keyframes.append(WPEPuppetAnimKey(
-                        frame: frame,
-                        translation: translation,
-                        euler: euler,
-                        scale: scale
-                    ))
-                }
+                let keyframes = try readAnimationKeys(count: keyframeCount, reader: &reader)
                 channels.append(WPEPuppetAnimChannel(boneIndex: channelIndex, keyframes: keyframes, flags: channelFlags))
 
                 if channelIndex + 1 < channelCountInt {
@@ -2120,10 +2114,11 @@ public enum WPEMdlParser {
 
             let tail = try parseAnimationTail(
                 mdlaVersion: mdlaVersion,
-                frameCount: frameCount,
                 keyframeCount: keyframeCount,
                 boneCount: channelCountInt,
                 meshCount: meshCount,
+                targetCount: targetCount,
+                constraintCount: constraintCount,
                 sectionEnd: sectionEnd,
                 hasFollowingAnimation: animationIndex + 1 < animationCount,
                 reader: &reader
