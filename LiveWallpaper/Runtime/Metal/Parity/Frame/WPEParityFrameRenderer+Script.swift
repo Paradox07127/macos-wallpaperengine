@@ -250,6 +250,13 @@ extension WPEParityFrameRenderer {
     func selectCamera(dt: Float) {
         let active = instance.activeCameraID
         var selected = rootCamera
+        if let autoID = WPEParityCamera.autoLayer(plan.document)?.id {
+            if case let .vector(size)? = instance.state.scriptField("size", of: autoID) {
+                selected.size = SIMD2(size.x, size.y)
+            } else if let size = layers.layers[autoID]?.size {
+                selected.size = size
+            }
+        }
         if case let .vector(value)? = instance.state.scriptField("perspectiveoverridefov", of: "") {
             selected.perspectiveFOV = value.x
         }

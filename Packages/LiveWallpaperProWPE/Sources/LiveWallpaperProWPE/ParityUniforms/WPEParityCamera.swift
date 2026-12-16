@@ -206,10 +206,10 @@ public struct WPEParityCamera: Sendable, Equatable {
     }
 
     /// `"auto": true` sizes the canvas from the first image layer and centres that layer (14018b2c0.c:22-33).
-    static func autoLayer(_ document: WPESceneDocument) -> WPESceneImageObject? {
+    public static func autoLayer(_ document: WPESceneDocument) -> WPESceneImageObject? {
         let auto = document.sourceJSON["general"]?["orthogonalprojection"]?["auto"]
         guard WPEParityProgramScene.flag(auto) else { return nil }
-        return document.imageObjects.first { $0.size != nil }
+        return document.imageObjects.first
     }
 
     public var view: simd_float4x4 {

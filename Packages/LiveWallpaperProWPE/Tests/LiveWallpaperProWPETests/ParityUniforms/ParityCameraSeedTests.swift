@@ -155,4 +155,16 @@ final class ParityCameraSeedTests: XCTestCase {
                                 userValues: ["shake": .bool(true)])
         XCTAssertEqual(WPEParityCamera(document: user, renderTargetSize: target).shake, WPEParityCameraShake())
     }
+
+    func testAutomaticCanvasTakesTheFirstImageLayerEvenWithoutASize() throws {
+        let document = try document(general: ["orthogonalprojection": ["width": 200, "height": 100, "auto": true]],
+                                    objects: [["id": 1, "image": "models/a.json", "origin": "7 8 0"],
+                                              ["id": 2, "image": "models/b.json", "size": "640 480", "origin": "9 9 0"]])
+        XCTAssertEqual(WPEParityCamera.autoLayer(document)?.id, "1")
+        XCTAssertEqual(WPEParityCamera(document: document, renderTargetSize: target).size, SIMD2(200, 100),
+                       "the canvas took the size of a later image layer")
+        let layers = WPEParityLayerTransform.layers(document: document)
+        XCTAssertEqual(layers.first { $0.id == "1" }?.origin, SIMD3(100, 50, 0))
+        XCTAssertEqual(layers.first { $0.id == "2" }?.origin, SIMD3(9, 9, 0))
+    }
 }

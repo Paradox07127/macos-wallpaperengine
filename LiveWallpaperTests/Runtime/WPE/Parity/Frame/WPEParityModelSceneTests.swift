@@ -112,6 +112,79 @@ final class WPEParityModelSceneTests: XCTestCase {
     }
 
     func testDirectModelWithBonesDrawsItsAnimatedSkinAndHoldsItsPoseWhileHidden() async throws {
+        let (plan, renderer) = try await makeRig(bones: [(simulation: 0, parent: .max)], objects: 2)
+        let skinned = plan.frames[0].draws.values.compactMap { draw -> WPEParitySceneDraw? in
+            guard case let .scene(scene) = draw, scene.geometry == .modelMesh else { return nil }
+            return scene
+        }
+        XCTAssertEqual(skinned.map(\.source?.combos), [["SKINNING": 1, "BONECOUNT": 16], ["SKINNING": 1, "BONECOUNT": 16]])
+        XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
+        var held: Float = 0
+        for frame in 1 ... 12 {
+            if frame == 5 {
+                held = try XCTUnwrap(renderer.instance.puppets["3"]?.boneWorld[0].columns.3.x)
+                renderer.instance.state.set(.visible, of: "3", to: .zero)
+            }
+            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
+                return XCTFail("frame \(frame) was skipped")
+            }
+            await buffer.completed()
+            XCTAssertNil(buffer.error, "frame \(frame)")
+        }
+        let moved = try XCTUnwrap(renderer.instance.puppets["2"]?.boneWorld[0].columns.3.x)
+        XCTAssertGreaterThan(moved, 5)
+        XCTAssertGreaterThan(held, 0)
+        XCTAssertEqual(renderer.instance.puppets["3"]?.boneWorld[0].columns.3.x, held,
+                       "a hidden direct model advanced its animation")
+        let pixels = try readBack(renderer.backbuffer, device: renderer.device, queue: renderer.queue)
+        func lit(_ column: Int) -> Bool {
+            let offset = (32 * 64 + column) * 4
+            return pixels[offset ..< offset + 3].contains { $0 > 0 }
+        }
+        let row = (0 ..< 64).filter(lit)
+        XCTAssertTrue(lit(32 + Int(moved)), "the skinned model did not draw where its bone moved it: lit columns \(row)")
+        XCTAssertFalse(lit(29), "the model drew its bind pose while its skeleton played: lit columns \(row)")
+    }
+
+    func testDirectModelWithMoreBonesThanTheShaderDeclaresUploadsTheFirstOnes() async throws {
+        let bones = [(simulation: UInt32(0), parent: UInt32.max)] + Array(repeating: (simulation: 0, parent: 0), count: 129)
+        let (plan, renderer) = try await makeRig(bones: bones, objects: 1)
+        let draw = plan.frames[0].draws.values.compactMap { draw -> WPEParitySceneDraw? in
+            guard case let .scene(scene) = draw, scene.geometry == .modelMesh else { return nil }
+            return scene
+        }.first
+        XCTAssertEqual(draw?.source?.combos, ["SKINNING": 1, "BONECOUNT": 128])
+        XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
+        for frame in 1 ... 8 {
+            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
+                return XCTFail("frame \(frame) was skipped")
+            }
+            await buffer.completed()
+            XCTAssertNil(buffer.error, "frame \(frame)")
+        }
+        let moved = try XCTUnwrap(renderer.instance.puppets["2"]?.boneWorld[0].columns.3.x)
+        let pixels = try readBack(renderer.backbuffer, device: renderer.device, queue: renderer.queue)
+        let offset = (32 * 64 + 32 + Int(moved)) * 4
+        XCTAssertTrue(pixels[offset ..< offset + 3].contains { $0 > 0 },
+                      "the 130-bone model did not draw where its first bone moved it")
+    }
+
+    func testDirectModelComposesAnIKDrivenBoneFromItsParentInsteadOfHoldingIt() async throws {
+        let (_, renderer) = try await makeRig(bones: [(simulation: 0, parent: .max), (simulation: 2, parent: 0)], objects: 1)
+        for frame in 1 ... 8 {
+            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
+                return XCTFail("frame \(frame) was skipped")
+            }
+            await buffer.completed()
+        }
+        let worlds = try XCTUnwrap(renderer.instance.puppets["2"]?.boneWorld)
+        XCTAssertGreaterThan(worlds[0].columns.3.x, 1)
+        XCTAssertEqual(worlds[1].columns.3.x, worlds[0].columns.3.x, accuracy: 1e-4,
+                       "the direct model ran the puppet IK pass and held its IK-driven bone at rest")
+    }
+
+    private func makeRig(bones: [(simulation: UInt32, parent: UInt32)], objects: Int) async throws
+        -> (WPEParityFramePlan, WPEParityFrameRenderer) {
         let material: [String: Any] = ["passes": [[
             "shader": "generic4", "blending": "normal", "textures": ["util/white"], "cullmode": "nocull",
             "combos": ["LIGHTING": 0, "FOG": 0, "REFLECTION": 0],
@@ -135,6 +208,7 @@ final class WPEParityModelSceneTests: XCTestCase {
         func end(at offset: Int) {
             withUnsafeBytes(of: UInt32(mdl.count).littleEndian) { mdl.replaceSubrange(offset ..< offset + 4, with: $0) }
         }
+        let identity: [Float] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
         words([0x0F00])
         mdl.append(0)
         words([1, 1])
@@ -153,15 +227,19 @@ final class WPEParityModelSceneTests: XCTestCase {
         }
         string("MDLS0002")
         let skeletonEnd = mdl.count
-        words([0, 1])
-        string("root")
-        words([0, .max, 64])
-        floats([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
-        string("")
+        words([0, UInt32(bones.count)])
+        for (index, bone) in bones.enumerated() {
+            string("b\(index)")
+            words([bone.simulation, bone.parent, 64])
+            floats(identity)
+            string("")
+        }
         mdl.append(contentsOf: [0, 0, 0])
         words([0])
         mdl.append(contentsOf: [0, 0, 0, 0, 1])
-        floats([1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+        for _ in bones {
+            floats([1, 1, 1] + identity)
+        }
         end(at: skeletonEnd)
         string("MDLA0003")
         let animationEnd = mdl.count
@@ -187,56 +265,24 @@ final class WPEParityModelSceneTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: [
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": 64, "height": 64], "bloom": false, "clearcolor": "0 0 0"],
-            "objects": [
-                ["id": 2, "image": "models/rig.mdl", "origin": "32 32 0", "animationlayers": layers],
-                ["id": 3, "image": "models/rig.mdl", "origin": "32 32 0", "animationlayers": layers],
-            ],
+            "objects": (0 ..< objects).map { index in
+                ["id": 2 + index, "image": "models/rig.mdl", "origin": "32 32 0", "animationlayers": layers]
+            },
         ]), userValues: [:])
         let assets = try WPEParityProgramAssets(sources: [.directory(scratch),
                                                           .engine(.directory(WPEParityExternalFixtures.engineAssets()))])
         let plan = try WPEParityFramePlan(document: document, assets: assets, settings: .init(bloom: false), width: 64, height: 64)
-        let skinned = plan.frames[0].draws.values.compactMap { draw -> WPEParitySceneDraw? in
-            guard case let .scene(scene) = draw, scene.geometry == .modelMesh else { return nil }
-            return scene
-        }
-        XCTAssertEqual(skinned.map(\.source?.combos), [["SKINNING": 1, "BONECOUNT": 16], ["SKINNING": 1, "BONECOUNT": 16]])
         let compiler = try makeCompiler()
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
-        let queue = try XCTUnwrap(device.makeCommandQueue())
         let store = WPEParityShaderStore(compiler: compiler, diskCache: WPEParityShaderDiskCache(
             cachesURL: scratch.appending(path: "shader-cache", directoryHint: .isDirectory)
         ))
         let renderer = try await WPEParityFrameRenderer(
-            plan: plan, device: device, queue: queue,
+            plan: plan, device: device, queue: XCTUnwrap(device.makeCommandQueue()),
             shaders: WPEParityFrameShaderSource(store: store, compilerIdentity: compiler.compilerIdentity,
                                                 bindingABIVersion: 1)
         )
-        XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
-        var held: Float = 0
-        for frame in 1 ... 12 {
-            if frame == 5 {
-                held = try XCTUnwrap(renderer.instance.puppets["3"]?.boneWorld[0].columns.3.x)
-                renderer.instance.state.set(.visible, of: "3", to: .zero)
-            }
-            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
-                return XCTFail("frame \(frame) was skipped")
-            }
-            await buffer.completed()
-            XCTAssertNil(buffer.error, "frame \(frame)")
-        }
-        let moved = try XCTUnwrap(renderer.instance.puppets["2"]?.boneWorld[0].columns.3.x)
-        XCTAssertGreaterThan(moved, 5)
-        XCTAssertGreaterThan(held, 0)
-        XCTAssertEqual(renderer.instance.puppets["3"]?.boneWorld[0].columns.3.x, held,
-                       "a hidden direct model advanced its animation")
-        let pixels = try readBack(renderer.backbuffer, device: device, queue: queue)
-        func lit(_ column: Int) -> Bool {
-            let offset = (32 * 64 + column) * 4
-            return pixels[offset ..< offset + 3].contains { $0 > 0 }
-        }
-        let row = (0 ..< 64).filter(lit)
-        XCTAssertTrue(lit(32 + Int(moved)), "the skinned model did not draw where its bone moved it: lit columns \(row)")
-        XCTAssertFalse(lit(29), "the model drew its bind pose while its skeleton played: lit columns \(row)")
+        return (plan, renderer)
     }
 
     private func makeCompiler() throws -> WPEParityHelperShaderCompiler {

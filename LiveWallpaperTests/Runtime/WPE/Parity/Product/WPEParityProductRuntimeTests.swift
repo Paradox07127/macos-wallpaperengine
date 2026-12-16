@@ -250,6 +250,21 @@ final class WPEParityProductRuntimeTests: XCTestCase {
                           "the stream started at the previous frame's position \(before), not the moved one \(moved)")
     }
 
+    func testCameraFollowsAScriptResizeOfTheAutomaticCanvasLayer() async throws {
+        let script = "export function update(value){ thisLayer.size = new Vec2(1280, 720); return value; }"
+        let harness = try await makeHarness { json in
+            json["general"] = (json["general"] as? [String: Any] ?? [:]).merging(
+                ["orthogonalprojection": ["width": 3840, "height": 2160, "auto": true]]
+            ) { $1 }
+            Self.edit(&json) { $0["alpha"] = ["value": 1, "script": script] }
+        }
+        for _ in 1 ... 3 {
+            try await renderFrame(harness)
+        }
+        let size = await harness.actor.run { $0.parityDriverForTesting?.renderer?.instance.camera.size }
+        XCTAssertEqual(size, SIMD2(1280, 720), "the projection kept the canvas size from load")
+    }
+
     func testRendererStateCarriesParityDiagnostics() async throws {
         let harness = try await makeHarness()
         for _ in 1 ... 2 {

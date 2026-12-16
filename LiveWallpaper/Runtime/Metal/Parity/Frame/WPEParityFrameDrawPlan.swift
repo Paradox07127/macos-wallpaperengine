@@ -436,7 +436,13 @@ struct WPEParityFrameDrawPlan {
             stageConstants[stage] = constants[stage] ?? [:]
         }
         if let animator = puppetID.flatMap({ puppets[$0] }) {
-            stageConstants[.vertex, default: [:]].merge(animator.values) { $1 }
+            var values = animator.values
+            if case let .array(bones)? = values["g_Bones"],
+               let declared = pipeline.vertex.cbuffers.lazy.compactMap({ $0["g_Bones"] }).first?.elements,
+               bones.count > declared {
+                values["g_Bones"] = .array(Array(bones.prefix(declared)))
+            }
+            stageConstants[.vertex, default: [:]].merge(values) { $1 }
         }
         var boundTextures: [String: MTLTexture] = try textures[variant].mapValues { source in
             switch source {

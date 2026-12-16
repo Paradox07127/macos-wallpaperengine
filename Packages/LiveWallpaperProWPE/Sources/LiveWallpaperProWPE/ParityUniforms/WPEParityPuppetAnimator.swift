@@ -266,7 +266,8 @@ public struct WPEParityPuppetAnimator: Sendable {
     /// Disabled layers remain addressable; FUN_1401fdf90 skips their update/evaluation, not their identity.
     /// A layer naming an animation absent from the model still has no evaluable animation.
     public init(model: WPEPuppetModel, layers sceneLayers: [WPESceneAnimationLayer], shadowDepth: Float = 0,
-                size: SIMD2<Float> = .zero, rootMotion: Bool = false) {
+                size: SIMD2<Float> = .zero, rootMotion: Bool = false, solvesIK: Bool = true) {
+        let rig = solvesIK ? model.ik : WPEPuppetIK()
         appliesRootMotion = rootMotion
         animations = model.animations
         stateMachines = model.stateMachines
@@ -290,33 +291,33 @@ public struct WPEParityPuppetAnimator: Sendable {
         restPose = restLocal.map { Self.pose(of: $0) }
         bindWorld = Self.world(locals: rawLocal, parents: parents)
         inverseBindWorld = bindWorld.map(\.inverse)
-        ik = model.ik
-        targetRest = model.ik.targets.map { target in
+        ik = rig
+        targetRest = rig.targets.map { target in
             var pose = Self.pose(of: target.restMatrix ?? target.matrix)
             pose.scale = .one
             return pose
         }
         ikTargets = targetRest.map(\.matrix)
-        ikDriven = model.bones.map { $0.simulationType & 2 != 0 }
+        ikDriven = model.bones.map { solvesIK && $0.simulationType & 2 != 0 }
         var boneConstraints = [[WPEPuppetIK.Constraint]](repeating: [], count: rawLocal.count)
-        var targetConstraints = [[WPEPuppetIK.Constraint]](repeating: [], count: model.ik.targets.count)
-        for constraint in model.ik.constraints {
+        var targetConstraints = [[WPEPuppetIK.Constraint]](repeating: [], count: rig.targets.count)
+        for constraint in rig.constraints {
             if !ikDriven[constraint.boneIndex] {
                 boneConstraints[constraint.boneIndex].append(constraint)
-            } else if let target = model.ik.targets.firstIndex(where: { $0.boneIndex == constraint.boneIndex && $0.kind == 0 }) {
+            } else if let target = rig.targets.firstIndex(where: { $0.boneIndex == constraint.boneIndex && $0.kind == 0 }) {
                 targetConstraints[target].append(constraint)
             }
         }
         self.boneConstraints = boneConstraints
         self.targetConstraints = targetConstraints
-        constraintWeights = [Float](repeating: 0, count: model.ik.constraints.count)
+        constraintWeights = [Float](repeating: 0, count: rig.constraints.count)
         var chainAt = [Int?](repeating: nil, count: rawLocal.count)
-        for (index, chain) in model.ik.chains.enumerated() {
+        for (index, chain) in rig.chains.enumerated() {
             chainAt[chain.boneIndex] = index
         }
         self.chainAt = chainAt
         func targets(kind: UInt32) -> [Int: Int] {
-            Dictionary(model.ik.targets.enumerated().filter { $0.element.kind == kind }.map { ($0.element.boneIndex, $0.offset) },
+            Dictionary(rig.targets.enumerated().filter { $0.element.kind == kind }.map { ($0.element.boneIndex, $0.offset) },
                        uniquingKeysWith: { $1 })
         }
         ikGoals = targets(kind: 0)
@@ -332,7 +333,7 @@ public struct WPEParityPuppetAnimator: Sendable {
         morphModifiers = model.meshes.first.map { $0.flags & 0x2000 != 0 } ?? false
         morphWeights = [Float](repeating: 0, count: morph?.targets.count ?? 0)
         bonePhysics = model.bones.map(\.physics)
-        if bonePhysics.contains(where: { ($0?.flags ?? 0) & 3 != 0 }) || !model.ik.chains.isEmpty {
+        if bonePhysics.contains(where: { ($0?.flags ?? 0) & 3 != 0 }) || !rig.chains.isEmpty {
             physicsStates = [BonePhysicsState](repeating: BonePhysicsState(), count: restLocal.count)
         }
         layers = sceneLayers.enumerated().compactMap { index, scene in
