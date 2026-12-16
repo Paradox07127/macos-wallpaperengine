@@ -72,6 +72,19 @@ extension WPEParityFrameDrawPlanner {
         return texture
     }
 
+    mutating func shadowAtlasPlaceholder() throws(WPEParityFrameSkip) -> MTLTexture {
+        if let emptyShadowAtlas {
+            return emptyShadowAtlas
+        }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .depth32Float, width: 2, height: 2,
+                                                                  mipmapped: false)
+        descriptor.usage = .shaderRead
+        descriptor.storageMode = .private
+        guard let texture = device.makeTexture(descriptor: descriptor) else { throw .texture("empty shadow atlas") }
+        emptyShadowAtlas = texture
+        return texture
+    }
+
     mutating func assetImage(_ name: String) throws(WPEParityFrameSkip) -> Image {
         if let cached = assetImages[name] {
             return cached

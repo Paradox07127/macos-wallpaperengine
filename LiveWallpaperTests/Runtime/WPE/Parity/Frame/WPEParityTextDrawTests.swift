@@ -264,7 +264,7 @@ final class WPEParityTextDrawTests: XCTestCase {
             ["id": 100, "origin": "10 20 0"],
             ["id": 101, "camera": "camera", "origin": "0 0 0"],
             ["id": 102, "camera": "camera", "parent": 100, "origin": "70 -20 0", "visible": false],
-            ["id": 103, "light": "lpoint", "parent": 100, "origin": "1 2 3", "color": "0.25 0.5 1",
+            ["id": 103, "light": "lpoint", "parent": 100, "origin": "100 200 3", "color": "0.25 0.5 1",
              "intensity": 2, "radius": 9],
         ]
         json["objects"] = objects
@@ -298,22 +298,22 @@ final class WPEParityTextDrawTests: XCTestCase {
         }
         try await encode(renderer, label: "root-equivalent object camera")
         let original = try centroid()
-        XCTAssertEqual(try vector("g_LPoint_Origin"), [11, 22, 3, 2])
+        XCTAssertEqual(try vector("g_LCluster_Origin"), [110, 220, 3, 9])
         renderer.instance.state.set(.visible, of: "102", to: SIMD4(1, 0, 0, 0))
         renderer.instance.state.set(.color, of: "103", to: SIMD4(0.5, 0.25, 0.125, 0))
         renderer.instance.state.setScriptField("ambientcolor", of: "", to: .vector(SIMD4(0.1, 0.2, 0.3, 0)), invalidating: .lighting)
         try await encode(renderer, label: "last-visible camera and live light color")
         XCTAssertEqual(try centroid(), original - 80, accuracy: 0.05)
-        XCTAssertEqual(try vector("g_LPoint_Color"), [1, 0.5, 0.25, 9])
-        renderer.instance.state.set(.origin, of: "103", to: SIMD4(4, 5, 6, 0))
+        XCTAssertEqual(try vector("g_LCluster_Color"), [1, 0.5, 0.25, 2])
+        renderer.instance.state.set(.origin, of: "103", to: SIMD4(104, 205, 6, 0))
         try await encode(renderer, label: "moving light keeps ambient")
-        XCTAssertEqual(try vector("g_LPoint_Origin"), [14, 25, 6, 2])
+        XCTAssertEqual(try vector("g_LCluster_Origin"), [114, 225, 6, 9])
         XCTAssertEqual(try vector("g_LightAmbientColor"), [0.1, 0.2, 0.3])
         renderer.instance.state.set(.visible, of: "100", to: .zero)
         renderer.instance.state.set(.visible, of: "101", to: .zero)
         try await encode(renderer, label: "hidden camera ancestors restore authored root")
         XCTAssertEqual(try centroid(), original, accuracy: 0.05)
-        XCTAssertNil(try constants()["g_LPoint_Origin"], "a hidden light must not leave the previous frame's array")
+        XCTAssertNil(try constants()["g_LCluster_Origin"], "a hidden light must not leave the previous frame's array")
         XCTAssertEqual(try vector("g_LightAmbientColor"), [0.1, 0.2, 0.3])
     }
 

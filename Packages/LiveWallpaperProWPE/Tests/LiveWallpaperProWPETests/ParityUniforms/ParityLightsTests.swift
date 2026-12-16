@@ -28,8 +28,7 @@ final class ParityLightsTests: XCTestCase {
             for name in ["ambientcolor", "skylightcolor"] {
                 XCTAssertEqual(document.resolvedGeneralJSON[name], sample.resolved, "resolved \(name): \(sample.source)")
             }
-            let transforms = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(200, 100))
-            let lights = WPEParityUniformLights(document: document, transforms: transforms)
+            let lights = WPEParityUniformLights(document: document)
             var lit = frame
             lit.lights = lights
             let values = WPEParityUniformSet.values(frame: lit, draw: WPEParityUniformDraw(matrices: .effectPass))
@@ -58,27 +57,27 @@ final class ParityLightsTests: XCTestCase {
         XCTAssertEqual(document.lightObjects[0].type, .tube)
         var transforms = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(200, 100))
         var state = WPEParitySceneState(document: document, hdr: false)
-        var lights = WPEParityUniformLights(document: document, transforms: transforms, state: state)
-        assertEqual(lights.tubeColor, [SIMD4(4, 2, 1, 9), SIMD4(0, 0, 0, 1)])
-        assertEqual(lights.tubeOriginA, [SIMD4(12, 26, 42, 3), SIMD4(4, 5, 6, 2)])
-        assertEqual(lights.tubeOriginB, [SIMD4(16, 23, 44, 0), SIMD4(6, 5, 6, 0)])
-        guard case let .array(packed)? = lights.values["g_LTube_OriginB"] else {
+        var lights = WPEParityUniformLights(document: document, transforms: transforms, state: state, view: Self.wide)
+        assertEqual(lights.clusterColor, [SIMD4(4, 2, 1, 3), SIMD4(0, 0, 0, 2), SIMD4(0, 0, 0, 2)])
+        assertEqual(lights.clusterOrigin, [SIMD4(12, 26, 42, 9), SIMD4(4, 5, 6, 1), SIMD4(99, 99, 99, 1)])
+        assertEqual(lights.clusterDirection, [SIMD4(16, 23, 44, 0), SIMD4(6, 5, 6, 0), SIMD4(101, 99, 99, 0)])
+        guard case let .array(packed)? = lights.values["g_LCluster_Direction"] else {
             return XCTFail("missing tube endpoint array")
         }
-        XCTAssertEqual(packed.count, 2)
-        for (entry, expected) in zip(packed, [[Float](arrayLiteral: 16, 23, 44), [6, 5, 6]]) {
+        XCTAssertEqual(packed.count, 3)
+        for (entry, expected) in zip(packed, [[Float](arrayLiteral: 16, 23, 44, 0), [6, 5, 6, 0]]) {
             guard case let .vector(actual) = entry else { return XCTFail("malformed tube endpoint") }
             XCTAssertEqual(actual, expected)
         }
         state.setScriptField("controlpoint", of: "1", to: .vector(SIMD4(1, 2, 3, 0)), invalidating: .lighting)
         transforms.setTransform("10", origin: SIMD3(20, 30, 40), angles: .zero, scale: SIMD3(3, 4, 5))
         transforms.refreshWorlds()
-        lights = WPEParityUniformLights(document: document, transforms: transforms, state: state)
-        assertEqual(lights.tubeOriginA, [SIMD4(23, 38, 55, 3), SIMD4(4, 5, 6, 2)])
-        assertEqual(lights.tubeOriginB, [SIMD4(26, 46, 70, 0), SIMD4(6, 5, 6, 0)])
+        lights = WPEParityUniformLights(document: document, transforms: transforms, state: state, view: Self.wide)
+        assertEqual(Array(lights.clusterOrigin.prefix(2)), [SIMD4(23, 38, 55, 9), SIMD4(4, 5, 6, 1)])
+        assertEqual(Array(lights.clusterDirection.prefix(2)), [SIMD4(26, 46, 70, 0), SIMD4(6, 5, 6, 0)])
         state.set(.visible, of: "10", to: .zero)
-        lights = WPEParityUniformLights(document: document, transforms: transforms, state: state)
-        assertEqual(lights.tubeOriginA, [SIMD4(4, 5, 6, 2), SIMD4(99, 99, 99, 2)])
+        lights = WPEParityUniformLights(document: document, transforms: transforms, state: state, view: Self.wide)
+        assertEqual(lights.clusterOrigin, [SIMD4(4, 5, 6, 1), SIMD4(99, 99, 99, 1)])
     }
 
     func testPlainPointDoesNotAliasShaderLpoint() throws {
@@ -89,7 +88,8 @@ final class ParityLightsTests: XCTestCase {
         """)
         XCTAssertEqual(document.lightObjects[0].type, .unknown("point"))
         let transforms = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(200, 100))
-        XCTAssertTrue(WPEParityUniformLights(document: document, transforms: transforms).pointColor.isEmpty)
+        XCTAssertTrue(WPEParityUniformLights(document: document, transforms: transforms, state: nil, view: Self.wide)
+            .clusterColor.isEmpty)
     }
 
     func testLiveLightFieldsAncestorVisibilityAndAmbientAreOneSnapshot() throws {
@@ -104,8 +104,8 @@ final class ParityLightsTests: XCTestCase {
         """)
         var transforms = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(200, 100))
         var state = WPEParitySceneState(document: document, hdr: false)
-        var lights = WPEParityUniformLights(document: document, transforms: transforms, state: state)
-        XCTAssertTrue(lights.pointOrigin.isEmpty)
+        var lights = WPEParityUniformLights(document: document, transforms: transforms, state: state, view: Self.wide)
+        XCTAssertEqual(lights.clusterOrigin.count, 1)
         XCTAssertEqual(lights.ambient, .zero)
         XCTAssertEqual(lights.skylight, .zero)
         XCTAssertEqual(document.lightObjects[0].radius, 1)
@@ -120,17 +120,18 @@ final class ParityLightsTests: XCTestCase {
         state.setScriptField("ambientcolor", of: "", to: .vector(SIMD4(0.1, 0.2, 0.3, 0)), invalidating: .lighting)
         transforms.setTransform("10", origin: SIMD3(20, 30, 40), angles: .zero, scale: .one)
         transforms.refreshWorlds()
-        lights = WPEParityUniformLights(document: document, transforms: transforms, state: state)
-        assertEqual(lights.pointColor, [SIMD4(1, 2, 4, 9)])
-        assertEqual(lights.pointOrigin, [SIMD4(21, 32, 43, 3)])
+        lights = WPEParityUniformLights(document: document, transforms: transforms, state: state, view: Self.wide)
+        assertEqual(lights.clusterColor, [SIMD4(1, 2, 4, 3), SIMD4(0, 0, 0, 2)])
+        assertEqual(lights.clusterOrigin, [SIMD4(21, 32, 43, 9), SIMD4(4, 5, 6, 1)])
         XCTAssertEqual(lights.ambient, SIMD3(0.1, 0.2, 0.3))
-        XCTAssertEqual(lights.spotDirection[0].x, 2, "native light axes are not normalized")
-        XCTAssertEqual(lights.spotOrigin[0].w, cos(20 * Float.pi / 180), accuracy: 1e-6)
-        XCTAssertEqual(lights.spotDirection[0].w, cos(30 * Float.pi / 180), accuracy: 1e-6)
+        XCTAssertEqual(lights.clusterDirection[1].x, 1, "a spot axis is normalized")
+        let scale = 1 / (cos(20 * Float.pi / 180) - cos(30 * Float.pi / 180))
+        XCTAssertEqual(lights.clusterDirection[1].w, scale, accuracy: 1e-3)
+        XCTAssertEqual(lights.clusterExtra[1].x, -cos(30 * Float.pi / 180) * scale, accuracy: 1e-3)
         XCTAssertEqual(lights.directionalDirection, [SIMD3(-3, 0, 0)])
         state.set(.visible, of: "10", to: .zero)
-        lights = WPEParityUniformLights(document: document, transforms: transforms, state: state)
-        XCTAssertTrue(lights.pointColor.isEmpty)
+        lights = WPEParityUniformLights(document: document, transforms: transforms, state: state, view: Self.wide)
+        XCTAssertEqual(lights.clusterOrigin.count, 1)
         XCTAssertEqual(lights.ambient, SIMD3(0.1, 0.2, 0.3), "light visibility never restores a static ambient value")
     }
 
@@ -152,6 +153,10 @@ final class ParityLightsTests: XCTestCase {
      ]}
     """
 
+    private static let wide = WPEParityUniformLights.ClusterView(
+        viewProjection: simd_float4x4(diagonal: SIMD4(0.001, 0.001, 0, 1)), depthRange: nil, viewport: SIMD2(200, 100)
+    )
+
     private func assertEqual(_ lhs: [SIMD4<Float>], _ rhs: [SIMD4<Float>], file: StaticString = #filePath,
                              line: UInt = #line) {
         XCTAssertEqual(lhs.count, rhs.count, file: file, line: line)
@@ -164,59 +169,32 @@ final class ParityLightsTests: XCTestCase {
     func testDirectionalLightsOf3470948192() throws {
         let document = try ParityCameraFixture.document(json: Self.scene)
         let transforms = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(1920, 1080))
-        let lights = WPEParityUniformLights(document: document, transforms: transforms)
-        assertEqual(lights.directionalColor, [SIMD4(9.84, 9.10682, 8.79814, 1), SIMD4(8.95, 8.21297, 7.79178, 1)])
+        let lights = WPEParityUniformLights(document: document, transforms: transforms, state: nil, view: Self.wide)
+        assertEqual(lights.directionalColor, [SIMD4(9.84, 9.10682, 8.79814, 0), SIMD4(8.95, 8.21297, 7.79178, 0)])
         assertEqual(lights.directionalDirection.map { SIMD4($0, 0) }, [
             SIMD4(-0.33966608, -0.00478421, 0.09311494, 0), SIMD4(-0.32231531, 0.00229887, -0.12746679, 0),
         ])
         XCTAssertNotNil(lights.values["g_LDirectional_Direction"])
-        XCTAssertNil(lights.values["g_LPoint_Color"])
-    }
-
-    func testShadowQualityPutsCastingSpotsFirstAndAddsShadowArrays() throws {
-        let document = try ParityCameraFixture.document(json: """
-        {"camera":{"eye":"0 0 0","center":"0 0 -1","up":"0 1 0"},
-         "general":{"lightconfig":{"spot":2,"spotshadow":1}},
-         "objects":[
-          {"id":1,"light":"lspot","color":"1 0 0","intensity":1,"castshadow":false},
-          {"id":2,"light":"lspot","color":"0 1 0","intensity":1,"castshadow":true}]}
-        """)
-        let transforms = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(200, 100))
-        let state = WPEParitySceneState(document: document, hdr: false)
-        let shadows = WPEParityShadowLayout(document: document, transforms: transforms, state: state, quality: 2,
-                                            eye: .zero, forward: SIMD3(0, 0, -1), orthographic: false)
-        let shadowed = WPEParityUniformLights(document: document, transforms: transforms, state: state,
-                                              shadowQuality: 2, shadows: shadows)
-        assertEqual(shadowed.spotColor, [SIMD4(0, 1, 0, 1), SIMD4(1, 0, 0, 1)])
-        assertEqual(shadowed.shadowProjectionTransform, [SIMD4(0, 0, 1, 1)])
-        guard case let .array(matrices)? = shadowed.values["g_LFeature_ShadowProjection"] else {
-            return XCTFail("missing shadow projection array")
-        }
-        XCTAssertEqual(matrices.count, 1)
-        XCTAssertNotNil(shadowed.values["g_LFeature_ShadowProjectionTransform"])
-        let plain = WPEParityUniformLights(document: document, transforms: transforms, state: state)
-        assertEqual(plain.spotColor, [SIMD4(1, 0, 0, 1), SIMD4(0, 1, 0, 1)])
-        XCTAssertNil(plain.values["g_LFeature_ShadowProjection"])
+        XCTAssertNil(lights.values["g_LCluster_Color"])
     }
 
     func testLightConfigCountsAndMasks() throws {
         let general = try ParityCameraFixture.document(json: """
         {"camera": {"center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"},
-         "general": {"lightconfig": {"directional": 1, "directionalshadow": 1, "point": 17, "spotshadowcookie": 2,
-                                     "spotcookie": 1}}, "objects": []}
+         "general": {"lightconfig": {"directional": 17, "directionalshadow": 3}}, "objects": []}
         """).sourceJSON["general"]
         let config = WPEParityLightConfig(general: general)
-        XCTAssertEqual([config.point, config.directional, config.spotCookie, config.directionalShadow], [1, 1, 3, 0])
+        XCTAssertEqual([config.directional, config.directionalShadow], [15, 0])
         var flags = WPEEngineComboFlags()
         config.apply(to: &flags)
-        XCTAssertEqual(flags.directionalLights, 1)
+        XCTAssertEqual(flags.directionalLights, 15)
         XCTAssertEqual(WPEParityLightConfig(general: general, shadowQuality: 1).directionalShadow, 1)
 
         // 088760 gates the 085f70 reader: direct numeric UInt32 range and integral finite Doubles.
         // Keep the large real last so an old conversion trap retains the preceding assertion failures.
         let cases: [(source: String, value: WPESceneJSONValue, expected: [Int32])] = [
-            ("4294967295", .number(4_294_967_295), [15, 3]),
-            ("4294967295.0", .number(4_294_967_295), [15, 3]),
+            ("4294967295", .number(4_294_967_295), [15, 1]),
+            ("4294967295.0", .number(4_294_967_295), [15, 1]),
             ("4294967296", .number(4_294_967_296), [0, 0]),
             ("4294967297", .number(4_294_967_297), [0, 0]),
             ("-1", .number(-1), [0, 0]),
@@ -228,14 +206,14 @@ final class ParityLightsTests: XCTestCase {
         for sample in cases {
             let document = try ParityCameraFixture.document(json: """
             {"camera":{"eye":"0 0 0","center":"0 0 -1","up":"0 1 0"},
-             "general":{"lightconfig":{"point":\(sample.source),"spotcookie":\(sample.source)}},"objects":[]}
+             "general":{"lightconfig":{"directional":\(sample.source),"directionalshadow":\(sample.source)}},"objects":[]}
             """)
             let sourceGeneral = document.sourceJSON["general"]
-            for name in ["point", "spotcookie"] {
+            for name in ["directional", "directionalshadow"] {
                 XCTAssertEqual(sourceGeneral?["lightconfig"]?[name], sample.value, "source \(name): \(sample.source)")
             }
-            let counts = WPEParityLightConfig(general: sourceGeneral)
-            XCTAssertEqual([counts.point, counts.spotCookie], sample.expected, sample.source)
+            let counts = WPEParityLightConfig(general: sourceGeneral, shadowQuality: 1)
+            XCTAssertEqual([counts.directional, counts.directionalShadow], sample.expected, sample.source)
         }
     }
 }

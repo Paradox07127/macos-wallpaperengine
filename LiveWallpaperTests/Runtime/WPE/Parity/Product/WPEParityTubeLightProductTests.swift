@@ -92,21 +92,23 @@ extension WPEParitySceneDriverTests {
             XCTAssertGreaterThan(draw.indexCount + draw.vertexCount, 0)
             _ = try XCTUnwrap(draw.textures["g_Texture0"], "actual original white TEX must bind")
             let constants = try XCTUnwrap(draw.values(for: .fragment))
-            if frame == 3 {
-                XCTAssertNil(constants["g_LTube_Color"])
-                XCTAssertNil(constants["g_LTube_OriginA"])
-                XCTAssertNil(constants["g_LTube_OriginB"])
+            if frame == 1 || frame == 3 {
+                XCTAssertNil(constants["g_LCluster_Color"], "frame \(frame): an offscreen or hidden tube is not listed")
+                XCTAssertNil(constants["g_LCluster_Origin"])
+                XCTAssertNil(constants["g_LCluster_Direction"])
+                XCTAssertEqual(try tubeLightVectors(.array([XCTUnwrap(constants["g_LCluster_Counts"])])), [[0, 0, 0, 0]])
             } else {
-                XCTAssertEqual(try tubeLightVectors(constants["g_LTube_Color"]), [[1, 0, 0, 16]])
-                XCTAssertEqual(try tubeLightVectors(constants["g_LTube_OriginA"]), [[-64, 16, 16, 2]])
+                XCTAssertEqual(try tubeLightVectors(constants["g_LCluster_Color"]), [[1, 0, 0, 2]])
+                XCTAssertEqual(try tubeLightVectors(constants["g_LCluster_Origin"]), [[-64, 16, 16, 16]])
                 let endpoint = try XCTUnwrap(draw.pipeline.fragment.reflection.cbuffers.flatMap(\.variables)
-                    .first { $0.name == "g_LTube_OriginB" })
+                    .first { $0.name == "g_LCluster_Direction" })
                 XCTAssertEqual(endpoint.class, .vector)
                 XCTAssertEqual(endpoint.baseType, .float)
-                XCTAssertEqual(endpoint.columns, 3)
-                XCTAssertEqual(endpoint.elements, 1)
+                XCTAssertEqual(endpoint.columns, 4)
+                XCTAssertEqual(endpoint.elements, 256)
                 XCTAssertTrue(endpoint.used)
-                XCTAssertEqual(try tubeLightVectors(constants["g_LTube_OriginB"]), [[frame == 1 ? -64 : 16, 16, 16]])
+                XCTAssertEqual(try tubeLightVectors(constants["g_LCluster_Direction"]), [[16, 16, 16, 0]])
+                XCTAssertEqual(try tubeLightVectors(.array([XCTUnwrap(constants["g_LCluster_Counts"])])), [[0, 1, 0, 0]])
             }
             let texture = try XCTUnwrap(layer.lastTexture)
             let size = frame == 4 ? 64 : 32
@@ -144,11 +146,11 @@ extension WPEParitySceneDriverTests {
     }
 
     private func tubeLightInputs() throws -> (WPEParityProgramAssets, WPEParityHelperShaderCompiler) {
-        let original: WPEParityProgramAssets
-        do { (_, original) = try sceneInputs() } catch {
+        let engine: URL
+        do { engine = try WPEParityExternalFixtures.directory("WPE_ASSETS_DIR") } catch {
             throw TestScratch.requiredInputError(error, failure: NSError(
                 domain: "WPEParityTubeLightProductTests.RequiredInputs", code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "required captured scene and original WPE asset sources: \(error)"]
+                userInfo: [NSLocalizedDescriptionKey: "required Wallpaper Engine 2.9 asset sources: \(error)"]
             ))
         }
         let contents = Bundle.main.bundleURL.appending(path: "Contents")
@@ -160,11 +162,11 @@ extension WPEParitySceneDriverTests {
             "models/tube-test.json": ["material": "materials/tube-test.json"],
             "materials/tube-test.json": ["passes": [["shader": "genericimage3", "blending": "normal",
                                                      "textures": ["util/white"], "combos": ["LIGHTING": 1, "REFLECTION": 0, "NORMALMAP": 0,
-                                                                                            "PBRMASKS": 0, "SHADERVERSION": 62],
+                                                                                            "PBRMASKS": 0],
                                                      "constants": ["roughness": 1, "metallic": 0]]]],
         ]
         let json = try files.mapValues { try JSONSerialization.data(withJSONObject: $0) }
-        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { json[$0] }] + original.sources)
+        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { json[$0] }, .engine(.directory(engine))])
         return (assets, compiler)
     }
 }

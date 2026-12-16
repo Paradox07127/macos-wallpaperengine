@@ -104,8 +104,14 @@ extension WPEParitySceneDriverTests {
         ))
         let reflection = try JSONDecoder().decode(WPEStageReflection.self,
                                                   from: XCTUnwrap(receiverStages.stages[.fragment]).reflectionJSON)
-        XCTAssertTrue(reflection.resources.contains { $0.name == "g_Texture6" && $0.kind == .texture })
-        XCTAssertTrue(reflection.resources.contains { $0.name == "g_Texture6SamplerComparisonState" && $0.kind == .sampler })
+        XCTAssertTrue(reflection.resources.contains {
+            $0.name == "g_TextureShadowAtlas" && $0.kind == .texture && $0.register == 10
+        })
+        XCTAssertTrue(reflection.resources.contains {
+            $0.name == "g_TextureShadowAtlasSamplerComparisonState" && $0.kind == .sampler && $0.comparison == true
+        })
+        XCTAssertTrue(reflection.resources.contains { $0.name == "g_LClusterData" && $0.kind == .buffer && $0.register == 12 })
+        XCTAssertTrue(reflection.resources.contains { $0.name == "g_TextureLightCookie" && $0.register == 11 })
     }
 
     /// Each instance draws a full-viewport triangle at depth 0.25·(instance+1) into viewport `instance`
@@ -187,11 +193,11 @@ extension WPEParitySceneDriverTests {
     }
 
     func shadowInputs() throws -> (WPEParityProgramAssets, WPEParityHelperShaderCompiler) {
-        let original: WPEParityProgramAssets
-        do { (_, original) = try sceneInputs() } catch {
+        let engine: URL
+        do { engine = try WPEParityExternalFixtures.directory("WPE_ASSETS_DIR") } catch {
             throw TestScratch.requiredInputError(error, failure: NSError(
                 domain: "WPEParityShadowProductTests.RequiredInputs", code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "required captured scene and original WPE asset sources: \(error)"]
+                userInfo: [NSLocalizedDescriptionKey: "required Wallpaper Engine 2.9 asset sources: \(error)"]
             ))
         }
         let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath().standardizedFileURL
@@ -202,7 +208,7 @@ extension WPEParitySceneDriverTests {
         }
         let compiler = try WPEParityHelperShaderCompiler(helper: tools[0], dxcompiler: tools[1], metalIRConverter: tools[2],
                                                          workDirectory: scratch.appending(path: "shadow-shaderc"))
-        return (WPEParityProgramAssets(sources: [.directory(scratch)] + original.sources), compiler)
+        return (WPEParityProgramAssets(sources: [.directory(scratch), .engine(.directory(engine))]), compiler)
     }
 
     func testShadowPlannerPreparesCastersAndComparisonReceivers() async throws {
@@ -243,11 +249,11 @@ extension WPEParitySceneDriverTests {
             let receiver = try XCTUnwrap(floor, "quality \(quality): the floor has no scene draw")
             if quality == 0 {
                 XCTAssertEqual(casters, 0)
-                XCTAssertFalse(receiver.pipeline.fragment.reflection.resources.contains { $0.name == "g_Texture6" })
+                XCTAssertFalse(receiver.pipeline.fragment.reflection.resources.contains { $0.name == "g_TextureShadowAtlas" })
                 continue
             }
             XCTAssertEqual(casters, 2, "floor and blocker each cast one sub-mesh")
-            XCTAssertEqual(receiver.samplers["g_Texture6SamplerComparisonState"], .wpeComparison())
+            XCTAssertEqual(receiver.samplers["g_TextureShadowAtlasSamplerComparisonState"], .wpeComparison())
             for textures in receiver.textures {
                 XCTAssertNoThrow(try WPEParityDrawEncoder(factory: factory).prepare(
                     pipeline: receiver.pipeline, depthStencil: receiver.depthStencil,
@@ -418,10 +424,11 @@ extension WPEParitySceneDriverTests {
                            Self.floats(.array(batch.map { .wpeTransposed($0.viewProjection) })))
         }
         let receiver = try XCTUnwrap(floor, "the floor has no scene draw")
-        let bound = try XCTUnwrap(receiver.textures["g_Texture6"])
+        let bound = try XCTUnwrap(receiver.textures["g_TextureShadowAtlas"])
         XCTAssertTrue(bound === atlas, "the floor must sample the live atlas")
         let (width, height) = (Float(atlas.width), Float(atlas.height))
-        XCTAssertEqual(Self.floats(receiver.values(for: .fragment)["g_Texture6Texel"]), [1 / width, 1 / height, width, height])
+        XCTAssertEqual(Self.floats(receiver.values(for: .fragment)["g_TextureShadowAtlasTexel"]),
+                       [1 / width, 1 / height, width, height])
         // Viewports set by a caster stay on its encoder, so no other draw may share a render pass with the casters.
         for graph in renderer.compiledGraphs {
             for step in graph.steps {

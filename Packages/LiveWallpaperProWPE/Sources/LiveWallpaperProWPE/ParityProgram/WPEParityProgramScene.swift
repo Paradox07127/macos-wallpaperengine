@@ -346,10 +346,10 @@ public struct WPEParityProgramScene: Sendable {
                                           transparentSorting: Self.authoredBool(document, "transparentsorting")
                                               && !flags.orthographicProjection,
                                           forcesLayerComposite: flags.fogDistance || flags.fogHeight,
-                                          shadowAtlas: flags.shadowQuality != 0 && [
-                                              lightConfig.spotShadowCookie, lightConfig.spotShadow,
-                                              lightConfig.directionalShadow, lightConfig.pointShadow,
-                                          ].contains { $0 != 0 },
+                                          shadowAtlas: flags.shadowQuality != 0 && (lightConfig.directionalShadow != 0
+                                              || document.lightObjects.contains {
+                                                  $0.castShadow && [.point, .spot].contains($0.type)
+                                              }),
                                           objects: sceneObjects, diagnostics: diagnostics,
                                           offscreenScaleTier: settings.offscreenScaleTier)
         let cameraPaths = WPEParityCameraPaths(camera: document.sourceJSON["camera"], assets: assets)

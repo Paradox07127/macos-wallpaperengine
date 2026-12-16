@@ -1,39 +1,19 @@
 import simd
 
-/// General `lightconfig`: the per-type light slots every LIGHTING material compiles for (render context +0x121c,
-/// 140186c90.c:574-621); FUN_1401a5c40 turns them into the LIGHTS_* combos.
 public struct WPEParityLightConfig: Sendable, Equatable {
-    public var point: Int32 = 0
-    public var spot: Int32 = 0
-    public var tube: Int32 = 0
     public var directional: Int32 = 0
-    public var spotCookie: Int32 = 0
-    public var spotShadowCookie: Int32 = 0
-    public var spotShadow: Int32 = 0
     public var directionalShadow: Int32 = 0
-    public var pointShadow: Int32 = 0
 
-    /// With shadow quality 0 (render context +0x1ac) `spotshadowcookie` only adds cookies and the other shadow keys
-    /// are not read.
     public init(general: WPESceneJSONValue?, shadowQuality: Int32 = 0) {
         let config = general?["lightconfig"]
-        func count(_ key: String, _ mask: Int32) -> Int32 {
+        func count(_ key: String, _ limit: Int64) -> Int32 {
             guard case let .number(value)? = config?[key], value >= 0,
                   value <= Double(UInt32.max), value.rounded(.towardZero) == value else { return 0 }
-            return Int32(truncatingIfNeeded: Int64(value)) & mask
+            return Int32(min(Int64(value), limit))
         }
-        point = count("point", 0xF)
-        spot = count("spot", 0xF)
-        tube = count("tube", 0xF)
-        directional = count("directional", 0xF)
-        spotCookie = count("spotcookie", 3)
-        if shadowQuality == 0 {
-            spotCookie |= count("spotshadowcookie", 3)
-        } else {
-            spotShadowCookie = count("spotshadowcookie", 3)
-            spotShadow = count("spotshadow", 3)
-            directionalShadow = count("directionalshadow", 3)
-            pointShadow = count("pointshadow", 3)
+        directional = count("directional", 15)
+        if shadowQuality != 0 {
+            directionalShadow = count("directionalshadow", 1)
         }
     }
 
@@ -43,28 +23,57 @@ public struct WPEParityLightConfig: Sendable, Equatable {
     }
 }
 
-/// Ambient / skylight are general's raw colours (140186c90.c:682-686); the g_L* arrays hold the visible lights in
-/// file order, at most the `lightconfig` count per type (140190c80.c:593-1010).
 public struct WPEParityUniformLights: Sendable, Equatable {
+    public struct ClusterView: Sendable, Equatable {
+        public var viewProjection: simd_float4x4
+        public var depthRange: SIMD2<Float>?
+        public var viewport: SIMD2<Int>
+
+        public init(viewProjection: simd_float4x4, depthRange: SIMD2<Float>?, viewport: SIMD2<Int>) {
+            self.viewProjection = viewProjection
+            self.depthRange = depthRange
+            self.viewport = viewport
+        }
+
+        public init(camera: WPEParityCamera) {
+            self.init(viewProjection: camera.projection * camera.view,
+                      depthRange: camera.scenePerspective.map { SIMD2($0.near, $0.far) },
+                      viewport: SIMD2(Int(camera.renderTargetSize.x), Int(camera.renderTargetSize.y)))
+        }
+    }
+
+    public struct ShadowCaster: Sendable, Equatable {
+        public enum Kind: Sendable, Equatable {
+            case point, spot, directional
+        }
+
+        public var light: WPESceneLightObject
+        public var kind: Kind
+        public var slot: Int
+        public var index: Int
+    }
+
     public var ambient: SIMD3<Float>
     public var skylight: SIMD3<Float>
-    public var pointColor: [SIMD4<Float>] = []
-    public var pointOrigin: [SIMD4<Float>] = []
-    public var spotColor: [SIMD4<Float>] = []
-    public var spotOrigin: [SIMD4<Float>] = []
-    public var spotDirection: [SIMD4<Float>] = []
-    public var spotExponent: [SIMD4<Float>] = []
-    public var tubeColor: [SIMD4<Float>] = []
-    public var tubeOriginA: [SIMD4<Float>] = []
-    public var tubeOriginB: [SIMD4<Float>] = []
+    public var clusterOrigin: [SIMD4<Float>] = []
+    public var clusterColor: [SIMD4<Float>] = []
+    public var clusterDirection: [SIMD4<Float>] = []
+    public var clusterExtra: [SIMD4<Float>] = []
+    public var clusterProjection: [simd_float4x4] = []
+    public var clusterProjectionTransform: [SIMD4<Float>] = []
+    public var clusterPointProjection: [SIMD4<Float>] = []
+    public var counts: SIMD4<Float> = .zero
+    public var viewProjection = simd_float4x4()
+    public var gridParams: SIMD4<Float> = .zero
+    public var zParams: SIMD4<Float> = .zero
     public var directionalColor: [SIMD4<Float>] = []
-    /// float3 in the cbuffer (lightsCBuffer); WPE stages it as a float4 with w = 0.
     public var directionalDirection: [SIMD3<Float>] = []
-    /// Shadow view-projections (P · V) and atlas rects by projection slot; see WPEParityShadowLayout.
     public var shadowProjection: [simd_float4x4] = []
     public var shadowProjectionTransform: [SIMD4<Float>] = []
-    public var shadowPointProjection: [SIMD4<Float>] = []
-    public var shadowPointProjectionTransform: [SIMD4<Float>] = []
+    public var shadowParams: [SIMD4<Float>] = []
+    public var shadowAtlasTexel: SIMD4<Float>?
+    public var clusterData: [UInt32] = []
+    public var shadowCasters: [ShadowCaster] = []
 
     public init(ambient: SIMD3<Float>, skylight: SIMD3<Float>) {
         self.ambient = ambient
@@ -87,99 +96,241 @@ public struct WPEParityUniformLights: Sendable, Equatable {
         self.init(ambient: color("ambientcolor"), skylight: color("skylightcolor"))
     }
 
-    /// `transforms` gives each light's world matrix W. Colour is colour × intensity; point and spot origins are W's
-    /// translation, the spot direction W's first column and the directional direction its negation, all unnormalised.
-    public init(document: WPESceneDocument, transforms: WPEParityLayerTransformSet) {
-        self.init(document: document, transforms: transforms, state: nil)
-    }
-
     /// Rebuilds from one live state snapshot. Ancestor visibility, light fields and general colours are consumed
     /// together, so rebuilding moving lights cannot restore static ambient/skylight over a script write.
-    /// With `shadowQuality` ≠ 0 casting lights fill each type's leading shadow section (140190c80.c:536-580).
     public init(document: WPESceneDocument, transforms: WPEParityLayerTransformSet, state: WPEParitySceneState?,
-                shadowQuality: Int32 = 0, shadows: WPEParityShadowLayout? = nil) {
+                shadowQuality: Int32 = 0, view: ClusterView) {
         self.init(document: document)
         for (name, keyPath) in [("ambientcolor", \Self.ambient), ("skylightcolor", \Self.skylight)] {
             if case let .vector(value)? = state?.scriptField(name, of: "") {
                 self[keyPath: keyPath] = SIMD3(value.x, value.y, value.z)
             }
         }
-        if let shadows {
-            shadowProjection = shadows.projections
-            shadowProjectionTransform = shadows.projectionTransforms
-            shadowPointProjection = shadows.pointProjections
-            shadowPointProjectionTransform = shadows.pointProjectionTransforms
+        viewProjection = view.viewProjection
+        let (width, height) = (view.viewport.x, view.viewport.y)
+        let grid = width < height
+            ? SIMD2(min(max((height / 2 + width * 24) / height, 1), 24), 24)
+            : SIMD2(24, min(max((width / 2 + height * 24) / width, 1), 24))
+        let slices = view.depthRange == nil ? 1 : 8
+        gridParams = SIMD4(Float(grid.x), Float(grid.y), Float(width), Float(height))
+        var near: Float = 1e-6
+        if let range = view.depthRange {
+            near = max(range.x, 1e-6)
+            let far = near + near <= range.y ? range.y : near + near
+            let scale = Float(slices) / log(far / near)
+            zParams = SIMD4(scale, -log(near) * scale, 7, 0)
         }
-        let config = WPEParityLightConfig(general: document.resolvedGeneralJSON, shadowQuality: shadowQuality)
-        let degrees = Float.pi / 180
-        // Per type: lights left, next shadow slot, next plain slot. Spot cookie sections stay empty.
-        var point = (left: config.point, shadow: 0, plain: Int(config.pointShadow))
-        let spotShadowBase = Int(config.spotShadowCookie + config.spotCookie)
-        var spot = (left: config.spot, shadow: spotShadowBase,
-                    plain: shadowQuality == 0 ? 0 : spotShadowBase + Int(config.spotShadow))
-        var directional = (left: config.directional, shadow: 0, plain: Int(config.directionalShadow))
-        for light in document.lightObjects where state?.isVisible(light.id) ?? light.visible {
-            let casts = shadowQuality != 0 && light.castShadow
-            func slot(_ cursor: inout (left: Int32, shadow: Int, plain: Int)) -> Int {
-                cursor.left -= 1
-                if casts {
-                    cursor.shadow += 1
-                    return cursor.shadow - 1
-                }
-                cursor.plain += 1
-                return cursor.plain - 1
+        let rows = view.viewProjection.transpose
+        let axisX = simd_length(Self.xyz(rows.columns.0)), axisY = simd_length(Self.xyz(rows.columns.1))
+        let axisW = simd_length(Self.xyz(rows.columns.3))
+        if axisW == 0 {
+            near = 1e-6
+        }
+        func cells(_ center: SIMD3<Float>, _ radius: Float) -> (x: ClosedRange<Int>, y: ClosedRange<Int>, z: ClosedRange<Int>)? {
+            let position = SIMD4(center, 1)
+            let w = simd_dot(rows.columns.3, position)
+            guard near < radius * axisW + w else { return nil }
+            let wMin = max(w - radius * axisW, near), wMax = max(radius * axisW + w, near)
+            let clipX = simd_dot(rows.columns.0, position), clipY = simd_dot(rows.columns.1, position)
+            let uMin = min(clipX / wMin * 0.5 + 0.5 - radius * axisX / wMin * 0.5,
+                           clipX / wMax * 0.5 + 0.5 - radius * axisX / wMax * 0.5)
+            let uMax = max(clipX / wMax * 0.5 + 0.5 + radius * axisX / wMax * 0.5,
+                           clipX / wMin * 0.5 + 0.5 + radius * axisX / wMin * 0.5)
+            let vMin = min(clipY / wMin * -0.5 + 0.5 - radius * axisY / wMin * 0.5,
+                           clipY / wMax * -0.5 + 0.5 - radius * axisY / wMax * 0.5)
+            let vMax = max(clipY / wMax * -0.5 + 0.5 + radius * axisY / wMax * 0.5,
+                           clipY / wMin * -0.5 + 0.5 + radius * axisY / wMin * 0.5)
+            guard uMax >= 0, uMin <= 1, vMax >= 0, vMin <= 1 else { return nil }
+            func tile(_ value: Float, _ count: Int) -> Int {
+                Int(min(max(Float(count) * value, 0), Float(count) - 1))
             }
-            func scalar(_ name: String, _ fallback: Double) -> Float {
-                if case let .vector(value)? = state?.scriptField(name, of: light.id) {
-                    return value.x
-                }
-                return Float(fallback)
+            func slice(_ w: Float) -> Int {
+                min(max(Int(log(w) * zParams.x + zParams.y), 0), slices - 1)
             }
+            let z = slices == 1 ? 0 ... 0 : slice(wMin) ... slice(wMax)
+            return (tile(uMin, grid.x) ... tile(uMax, grid.x), tile(vMin, grid.y) ... tile(vMax, grid.y), z)
+        }
+
+        let visible = document.lightObjects.filter { state?.isVisible($0.id) ?? $0.visible }
+        func scalar(_ name: String, _ light: WPESceneLightObject, _ fallback: Double) -> Float {
+            if case let .vector(value)? = state?.scriptField(name, of: light.id) {
+                return value.x
+            }
+            return Float(fallback)
+        }
+        func penumbra(_ light: WPESceneLightObject) -> Float {
+            scalar("penumbra", light, light.penumbra) * 0.7 * (light.type == .point ? 0.5 : 1)
+        }
+        func color(_ light: WPESceneLightObject) -> SIMD3<Float> {
+            (state?.object(light.id)?.color ?? SIMD3<Float>(light.color)) * scalar("intensity", light, light.intensity)
+        }
+        let degrees: Float = 0.017453292
+        var bounds: [(x: ClosedRange<Int>, y: ClosedRange<Int>, z: ClosedRange<Int>)] = []
+        var budget = shadowQuality != 0 ? 3 : 0
+        var slots = 0
+        for light in visible where light.type == .point || light.type == .spot {
+            guard bounds.count < 256 else { break }
             let world = transforms.world(light.id)
-            let liveColor = state?.object(light.id)?.color ?? SIMD3<Float>(light.color)
-            let color = SIMD4(liveColor * scalar("intensity", light.intensity), scalar("radius", light.radius))
-            let origin = SIMD3(world.columns.3.x, world.columns.3.y, world.columns.3.z)
-            let axis = SIMD3(world.columns.0.x, world.columns.0.y, world.columns.0.z)
-            let exponent = scalar("exponent", light.exponent)
-            switch light.type {
-            case .point where point.left > 0:
-                let index = slot(&point), capacity = Int(config.point)
-                pointColor.setSlot(index, color, capacity: capacity, zero: .zero)
-                pointOrigin.setSlot(index, SIMD4(origin, exponent), capacity: capacity, zero: .zero)
-            case .spot where spot.left > 0:
-                let index = slot(&spot), capacity = Int(config.spot)
-                let inner = cos(scalar("innercone", light.innerConeDegrees) * degrees)
-                let outer = cos(scalar("outercone", light.outerConeDegrees) * degrees)
-                spotColor.setSlot(index, color, capacity: capacity, zero: .zero)
-                spotOrigin.setSlot(index, SIMD4(origin, inner), capacity: capacity, zero: .zero)
-                spotDirection.setSlot(index, SIMD4(axis, outer), capacity: capacity, zero: .zero)
-                spotExponent.setSlot(index, SIMD4(exponent, 0, 0, 0), capacity: capacity, zero: .zero)
-            case .tube where tubeColor.count < config.tube:
-                // 140190c80.c:832–893: the second endpoint is W · (controlpoint, 1), not an axis or direction.
-                let point: SIMD3<Float> = if case let .vector(value)? = state?.scriptField("controlpoint", of: light.id) {
-                    SIMD3(value.x, value.y, value.z)
-                } else if let values = light.fieldBindings["controlpoint"]?.resolvedValue?.vectorValue {
-                    SIMD3(values.indices.contains(0) ? Float(values[0]) : 0,
-                          values.indices.contains(1) ? Float(values[1]) : 0,
-                          values.indices.contains(2) ? Float(values[2]) : 0)
-                } else if let value = light.fieldBindings["controlpoint"]?.resolvedValue?.numberValue {
-                    SIMD3(repeating: Float(value))
+            let origin = Self.xyz(world.columns.3)
+            let radius = scalar("radius", light, light.radius)
+            let axis = simd_normalize(Self.xyz(world.columns.0))
+            let outer = scalar("outercone", light, light.outerConeDegrees)
+            var (center, extent) = (origin, radius)
+            if light.type == .spot, outer < 90 {
+                let angle = outer * degrees
+                if Float(bitPattern: 0x3F49_0FDB) <= angle {
+                    (center, extent) = (origin + axis * (cos(angle) * radius), sin(angle) * radius)
                 } else {
-                    SIMD3(2, 0, 0)
+                    let half = radius / (cos(angle) + cos(angle))
+                    (center, extent) = (origin + axis * half, half)
                 }
-                let first = world.columns.1 * point.y + world.columns.0 * point.x
-                let second = world.columns.3 + world.columns.2 * point.z
-                let end = second + first
-                tubeColor.append(color)
-                tubeOriginA.append(SIMD4(origin, exponent))
-                tubeOriginB.append(SIMD4(end.x, end.y, end.z, 0))
-            case .directional where directional.left > 0:
-                let index = slot(&directional), capacity = Int(config.directional)
-                directionalColor.setSlot(index, SIMD4(color.x, color.y, color.z, 1), capacity: capacity, zero: .zero)
-                directionalDirection.setSlot(index, -axis, capacity: capacity, zero: .zero)
-            default:
-                break
             }
+            guard let range = cells(center, extent) else { continue }
+            let index = bounds.count
+            bounds.append(range)
+            clusterColor.append(SIMD4(color(light), scalar("exponent", light, light.exponent)))
+            clusterOrigin.append(SIMD4(origin, radius))
+            let casts = budget > 0 && light.castShadow
+            let slot = casts && slots <= 15 ? slots : nil
+            var flags = 0
+            if light.type == .spot {
+                let cosine = cos(outer * degrees)
+                let cotangent = cosine / max(1 - cosine * cosine, 1e-6).squareRoot() / Float(bitPattern: 0x3FDD_B3D7)
+                let inner = cos(scalar("innercone", light, light.innerConeDegrees) * degrees)
+                let scale = 1 / max(inner - cosine, 0.001)
+                clusterDirection.append(SIMD4(axis, scale))
+                clusterExtra.append(SIMD4(-cosine * scale, 0, 0, min(max(cotangent, 0), 1) * penumbra(light)))
+                if let slot {
+                    flags = 5
+                    shadowCasters.append(ShadowCaster(light: light, kind: .spot, slot: slot, index: index))
+                }
+            } else {
+                clusterDirection.append(.zero)
+                clusterExtra.append(SIMD4(1, 0, 0, penumbra(light)))
+                if let slot {
+                    flags = 1
+                    shadowCasters.append(ShadowCaster(light: light, kind: .point, slot: slot, index: index))
+                }
+            }
+            if let slot {
+                budget -= 1
+                slots += 1
+                clusterExtra[index].z = Float(slot)
+            }
+            clusterExtra[index].y = Float(flags)
+        }
+        let pointSpot = bounds.count
+        for light in visible where light.type == .tube {
+            guard bounds.count < 256 else { break }
+            let world = transforms.world(light.id)
+            // 140190c80.c:832–893: the second endpoint is W · (controlpoint, 1), not an axis or direction.
+            let point: SIMD3<Float> = if case let .vector(value)? = state?.scriptField("controlpoint", of: light.id) {
+                SIMD3(value.x, value.y, value.z)
+            } else if let values = light.fieldBindings["controlpoint"]?.resolvedValue?.vectorValue {
+                SIMD3(values.indices.contains(0) ? Float(values[0]) : 0,
+                      values.indices.contains(1) ? Float(values[1]) : 0,
+                      values.indices.contains(2) ? Float(values[2]) : 0)
+            } else if let value = light.fieldBindings["controlpoint"]?.resolvedValue?.numberValue {
+                SIMD3(repeating: Float(value))
+            } else {
+                SIMD3(2, 0, 0)
+            }
+            let origin = Self.xyz(world.columns.3)
+            let end = Self.xyz(world * SIMD4(point, 1))
+            let radius = scalar("radius", light, light.radius)
+            guard let range = cells((end + origin) * 0.5, simd_length(end - origin) * 0.5 + radius) else { continue }
+            bounds.append(range)
+            clusterColor.append(SIMD4(color(light), scalar("exponent", light, light.exponent)))
+            clusterOrigin.append(SIMD4(origin, radius))
+            clusterDirection.append(SIMD4(end, 0))
+            clusterExtra.append(SIMD4(1, 0, 0, 0))
+        }
+        counts = SIMD4(Float(pointSpot), Float(bounds.count - pointSpot), Float(slots), 0)
+
+        let cellCount = grid.x * grid.y * slices
+        var cursors = [UInt32](repeating: 0, count: cellCount)
+        func forEachCell(_ range: (x: ClosedRange<Int>, y: ClosedRange<Int>, z: ClosedRange<Int>), _ body: (Int) -> Void) {
+            for z in range.z {
+                for y in range.y {
+                    for x in range.x {
+                        body(x + (z * grid.y + y) * grid.x)
+                    }
+                }
+            }
+        }
+        for (index, range) in bounds.enumerated() {
+            forEachCell(range) { cell in
+                if (cursors[cell] & 0xFF) + (cursors[cell] >> 8) < 16 {
+                    cursors[cell] += index < pointSpot ? 1 : 0x100
+                }
+            }
+        }
+        clusterData = [UInt32](repeating: 0, count: cellCount)
+        var offset = UInt32(cellCount)
+        for cell in 0 ..< cellCount {
+            let packed = cursors[cell]
+            clusterData[cell] = ((packed >> 8) << 6 | packed & 0xFF) << 20 | offset
+            cursors[cell] = offset
+            offset += (packed & 0xFF) + (packed >> 8)
+        }
+        clusterData += repeatElement(0, count: Int(offset) - cellCount)
+        for (index, range) in bounds.enumerated() {
+            forEachCell(range) { cell in
+                let header = clusterData[cell]
+                if cursors[cell] < (header >> 20 & 0x3F) + (header >> 26) + (header & 0xFFFFF) {
+                    clusterData[Int(cursors[cell])] = UInt32(index)
+                    cursors[cell] += 1
+                }
+            }
+        }
+
+        let config = WPEParityLightConfig(general: document.resolvedGeneralJSON, shadowQuality: shadowQuality)
+        let directional = Int(config.directional)
+        let directionalShadow = shadowQuality != 0 ? min(Int(config.directionalShadow), directional) : 0
+        directionalColor = Array(repeating: .zero, count: directional)
+        directionalDirection = Array(repeating: SIMD3(0, 1, 0), count: directional)
+        var shadowed = 0, plain = directionalShadow
+        for light in visible where light.type == .directional {
+            guard shadowed + plain - directionalShadow < directional else { break }
+            let casts = shadowQuality != 0 && light.castShadow && directionalShadow != 0
+            guard casts ? shadowed < directionalShadow : plain < directional else { continue }
+            let slot = casts ? shadowed : plain
+            directionalColor[slot] = SIMD4(color(light), 0)
+            directionalDirection[slot] = -Self.xyz(transforms.world(light.id).columns.0)
+            if casts {
+                let distances = SIMD3<Float>(light.cascadeDistances)
+                let ratios = [distances.y * 4 / distances.x, 4, max(distances.z * 1.5, distances.y * 4) / distances.z]
+                shadowParams += ratios.map { SIMD4(penumbra(light), $0, 0, 0) }
+                shadowCasters.append(ShadowCaster(light: light, kind: .directional, slot: shadowed, index: slot))
+                shadowed += 1
+            } else {
+                plain += 1
+            }
+        }
+    }
+
+    public mutating func apply(_ shadows: WPEParityShadowLayout) {
+        for entry in shadows.entries {
+            let projection = entry.projection
+            let depth = SIMD4(projection.columns.2.z, projection.columns.3.z, projection.columns.2.w, projection.columns.3.w)
+            switch entry.caster.kind {
+            case .point:
+                clusterDirection[entry.caster.index].x = projection.columns.0.x
+                clusterDirection[entry.caster.index].y = projection.columns.1.y
+                clusterPointProjection.setSlot(entry.slot, depth, capacity: 16, zero: .zero)
+                clusterProjectionTransform.setSlot(entry.slot, entry.rect, capacity: 16, zero: .zero)
+            case .spot:
+                clusterProjection.setSlot(entry.slot, entry.viewProjection, capacity: 16, zero: simd_float4x4())
+                clusterPointProjection.setSlot(entry.slot, depth, capacity: 16, zero: .zero)
+                clusterProjectionTransform.setSlot(entry.slot, entry.rect, capacity: 16, zero: .zero)
+            case .directional:
+                shadowProjection.setSlot(entry.slot, entry.viewProjection, capacity: 48, zero: simd_float4x4())
+                shadowProjectionTransform.setSlot(entry.slot, entry.rect, capacity: 48, zero: .zero)
+            }
+        }
+        if shadows.atlasSize != .zero {
+            let size = SIMD2<Float>(Float(shadows.atlasSize.x), Float(shadows.atlasSize.y))
+            shadowAtlasTexel = SIMD4(1 / size.x, 1 / size.y, size.x, size.y)
         }
     }
 
@@ -187,29 +338,35 @@ public struct WPEParityUniformLights: Sendable, Equatable {
         var values: [String: WPECBufferValue] = [
             "g_LightAmbientColor": .vector([ambient.x, ambient.y, ambient.z]),
             "g_LightSkylightColor": .vector([skylight.x, skylight.y, skylight.z]),
+            "g_LCluster_Counts": .vector([counts.x, counts.y, counts.z, counts.w]),
+            "g_LCluster_ViewProjection": .wpeTransposed(viewProjection),
+            "g_LCluster_GridParams": .vector([gridParams.x, gridParams.y, gridParams.z, gridParams.w]),
+            "g_LCluster_ZParams": .vector([zParams.x, zParams.y, zParams.z, zParams.w]),
         ]
         let arrays = [
-            ("g_LPoint_Color", pointColor), ("g_LPoint_Origin", pointOrigin), ("g_LSpot_Color", spotColor),
-            ("g_LSpot_Origin", spotOrigin), ("g_LSpot_Direction", spotDirection), ("g_LSpot_Exponent", spotExponent),
-            ("g_LTube_Color", tubeColor), ("g_LTube_OriginA", tubeOriginA),
-            ("g_LDirectional_Color", directionalColor),
-            ("g_LFeature_ShadowProjectionTransform", shadowProjectionTransform),
-            ("g_LFeature_ShadowPointProjection", shadowPointProjection),
-            ("g_LFeature_ShadowPointProjectionTransform", shadowPointProjectionTransform),
+            ("g_LCluster_Origin", clusterOrigin), ("g_LCluster_Color", clusterColor),
+            ("g_LCluster_Direction", clusterDirection), ("g_LCluster_Extra", clusterExtra),
+            ("g_LCluster_ProjectionTransform", clusterProjectionTransform),
+            ("g_LCluster_PointProjection", clusterPointProjection), ("g_LDirectional_Color", directionalColor),
+            ("g_LFeature_ShadowProjectionTransform", shadowProjectionTransform), ("g_LFeature_ShadowParams", shadowParams),
         ]
         for (name, array) in arrays where !array.isEmpty {
             values[name] = .array(array.map { .vector([$0.x, $0.y, $0.z, $0.w]) })
         }
-        if !shadowProjection.isEmpty {
-            values["g_LFeature_ShadowProjection"] = .array(shadowProjection.map { .wpeTransposed($0) })
-        }
-        // The shared HLSL lighting cbuffer stages endpoint B as float3, like directional direction.
-        if !tubeOriginB.isEmpty {
-            values["g_LTube_OriginB"] = .array(tubeOriginB.map { .vector([$0.x, $0.y, $0.z]) })
+        for (name, array) in [("g_LCluster_Projection", clusterProjection), ("g_LFeature_ShadowProjection", shadowProjection)]
+            where !array.isEmpty {
+            values[name] = .array(array.map { .wpeTransposed($0) })
         }
         if !directionalDirection.isEmpty {
             values["g_LDirectional_Direction"] = .array(directionalDirection.map { .vector([$0.x, $0.y, $0.z]) })
         }
+        if let texel = shadowAtlasTexel {
+            values["g_TextureShadowAtlasTexel"] = .vector([texel.x, texel.y, texel.z, texel.w])
+        }
         return values
+    }
+
+    private static func xyz(_ column: SIMD4<Float>) -> SIMD3<Float> {
+        SIMD3(column.x, column.y, column.z)
     }
 }

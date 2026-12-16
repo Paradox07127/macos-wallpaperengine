@@ -14,7 +14,7 @@ struct ParityProgramShadowTests {
         }
         let model = ShadowMDLFixture.data(materials: ["materials/generic4.json"])
         return try D.programScene(
-            layers, general: ["lightconfig": ["spot": 1, "spotshadow": 1]],
+            layers, general: ["lightconfig": ["directional": 1, "directionalshadow": 1]],
             files: ["materials/generic4.json": #"{"passes":[{"shader":"generic4"}]}"#],
             binaries: Dictionary(uniqueKeysWithValues: (1 ... 3).map { ("models/m\($0).mdl", model) }),
             settings: WPEParityProgramSettings(shadowQuality: shadowQuality)

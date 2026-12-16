@@ -542,7 +542,8 @@ private struct WPEParitySceneEmitter {
         for (index, mesh) in model.meshes.enumerated() {
             let identity = WPEParitySceneModel.pass(objectID: object.id, mesh: index)
             let state = mesh.materialState
-            let reads = frameReads(mesh.material.flatMap { object.materialFrameReads[$0.materialPath] } ?? [])
+            let reads = frameReads((mesh.material.flatMap { object.materialFrameReads[$0.materialPath] } ?? [])
+                + [Resource.shadowAtlas])
             bind(identity, destination.color, depth: destination.depth)
             draw(WPEParitySceneDraw(pass: identity, objectID: object.id, shader: mesh.shader, source: mesh.material,
                                     reads: reads, target: destination.color, blend: mesh.blend,
@@ -651,7 +652,7 @@ private struct WPEParitySceneEmitter {
         let image = Resource.layerImage(object.id)
         register(image, object.width, object.height, lifetime: .imported)
         let named = object.material.flatMap { object.materialFrameReads[$0.materialPath] } ?? []
-        return (object.materialShader, object.material, [image] + frameReads(named))
+        return (object.materialShader, object.material, [image] + frameReads(named + [Resource.shadowAtlas]))
     }
 
     /// FUN_14025faf0: no albedo, composite or children. The passes of the last effect draw into the bound target
@@ -755,7 +756,9 @@ private struct WPEParitySceneEmitter {
     /// Layer composites, known engine snapshots and the shadow atlas when the frame draws it. Post declares the mipmapped resource after actual shader
     /// preparation requests it; an active read without that declaration still fails downstream readiness.
     private mutating func frameReads(_ names: [WPEResourceID]) -> [WPEResourceID] {
-        names.filter { name in
+        var seen = Set<WPEResourceID>()
+        return names.filter { name in
+            guard seen.insert(name).inserted else { return false }
             if let owner = layerComposites[name] {
                 registerComposite(name, of: owner)
                 return true

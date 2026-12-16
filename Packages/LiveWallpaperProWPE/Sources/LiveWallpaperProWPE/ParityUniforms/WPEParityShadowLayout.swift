@@ -11,8 +11,6 @@ public enum WPEParityShadowQuality {
     }
 }
 
-/// One frame's shadow atlas: light order, slots and quotas from 140190c80.c:536-1343, packing and viewport
-/// passes from 140190c80.c:1385-2231. Spot cookies are not modelled.
 public struct WPEParityShadowLayout: Sendable, Equatable {
     public struct Viewport: Sendable, Equatable {
         public var x: Int
@@ -28,9 +26,7 @@ public struct WPEParityShadowLayout: Sendable, Equatable {
     }
 
     public struct Entry: Sendable, Equatable {
-        public var lightID: String
-        public var isPoint: Bool
-        /// Index into g_LFeature_ShadowPointProjection when `isPoint`, else into g_LFeature_ShadowProjection.
+        public var caster: WPEParityUniformLights.ShadowCaster
         public var slot: Int
         public var size: Int
         /// Top-left texel in the atlas.
@@ -48,31 +44,17 @@ public struct WPEParityShadowLayout: Sendable, Equatable {
     public var entries: [Entry] = []
     /// Viewport passes of at most six draws, in submission order.
     public var batches: [[Draw]] = []
-    public var projections: [simd_float4x4] = []
-    public var projectionTransforms: [SIMD4<Float>] = []
-    public var pointProjections: [SIMD4<Float>] = []
-    public var pointProjectionTransforms: [SIMD4<Float>] = []
 
     /// `forward` is render context +0x160 and `eye` +0x68; `previousAtlasSize` is last frame's `atlasSize`, since
     /// the atlas only grows (140190c80.c:1533-1549).
-    public init(document: WPESceneDocument, transforms: WPEParityLayerTransformSet, state: WPEParitySceneState?,
-                quality: Int32, eye: SIMD3<Float>, forward: SIMD3<Float>, orthographic: Bool,
-                previousAtlasSize: SIMD2<Int>? = nil) {
+    public init(casters: [WPEParityUniformLights.ShadowCaster], transforms: WPEParityLayerTransformSet,
+                state: WPEParitySceneState?, quality: Int32, eye: SIMD3<Float>, forward: SIMD3<Float>,
+                orthographic: Bool, previousAtlasSize: SIMD2<Int>? = nil) {
         atlasSize = previousAtlasSize ?? .zero
-        guard quality != 0 else { return }
-        let config = WPEParityLightConfig(general: document.resolvedGeneralJSON, shadowQuality: quality)
         let size = WPEParityShadowQuality.mapSize(quality)
         let radiansPerDegree: Float = 0.017453292
-        var left = (point: config.point, spot: config.spot, directional: config.directional)
-        var pointShadowsLeft = config.pointShadow
-        // Spot shadows and directional lights draw from one quota of projection slots, one per light.
-        var projectionsLeft = config.spotShadowCookie + config.spotCookie + config.spotShadow
-            + 3 * config.directionalShadow
-        let projectionCapacity = Int(projectionsLeft)
-        var spotSlot = Int(config.spotShadowCookie + config.spotCookie)
-        var cascadeSlot = spotSlot + Int(config.spotShadow)
-        var pointSlot = 0
-        for light in document.lightObjects where state?.isVisible(light.id) ?? light.visible {
+        for caster in casters {
+            let light = caster.light
             func scalar(_ name: String, _ fallback: Double) -> Float {
                 if case let .vector(value)? = state?.scriptField(name, of: light.id) {
                     return value.x
@@ -82,30 +64,20 @@ public struct WPEParityShadowLayout: Sendable, Equatable {
             let world = transforms.world(light.id)
             let radius = scalar("radius", light.radius)
             func entry(_ slot: Int, _ projection: simd_float4x4, _ view: simd_float4x4) -> Entry {
-                Entry(lightID: light.id, isPoint: false, slot: slot, size: size, origin: .zero,
+                Entry(caster: caster, slot: slot, size: size, origin: .zero,
                       projection: projection, viewProjection: projection * view, rect: .zero, draws: [])
             }
-            switch light.type {
-            case .point where left.point > 0:
-                left.point -= 1
-                guard light.castShadow, pointShadowsLeft > 0 else { continue }
-                pointShadowsLeft -= 1
+            switch caster.kind {
+            case .point:
                 // 14025d420.c:35-62.
                 let fov: Float = quality <= 2 ? 94 : quality == 3 ? 92 : 91.2
                 let near = orthographic ? 1 : max(0.05, Float(light.lightSourceSize))
                 let projection = WPEParityCamera.perspective(fovY: fov * radiansPerDegree, aspect: 1, near: near,
                                                              far: max(radius, near + 0.01))
-                pointProjections.setSlot(pointSlot, SIMD4(projection.columns.2.z, projection.columns.3.z,
-                                                          projection.columns.2.w, projection.columns.3.w),
-                                         capacity: Int(config.pointShadow), zero: .zero)
-                entries.append(Entry(lightID: light.id, isPoint: true, slot: pointSlot, size: size, origin: .zero,
+                entries.append(Entry(caster: caster, slot: caster.slot, size: size, origin: .zero,
                                      projection: projection, viewProjection: projection, rect: .zero,
                                      draws: Self.pointFaces(projection, origin: Self.xyz(world.columns.3))))
-                pointSlot += 1
-            case .spot where left.spot > 0:
-                left.spot -= 1
-                guard light.castShadow, projectionsLeft > 0 else { continue }
-                projectionsLeft -= 1
+            case .spot:
                 // 14025d420.c:64-210: a view down the light's x axis, fov twice the outer cone.
                 let unit = { (v: SIMD3<Float>) in
                     v * WPEParityUniformMatrices.fastInverseSquareRoot(simd_length_squared(v))
@@ -116,14 +88,8 @@ public struct WPEParityShadowLayout: Sendable, Equatable {
                 let outer = scalar("outercone", light.outerConeDegrees)
                 let projection = WPEParityCamera.perspective(fovY: (outer + outer) * radiansPerDegree, aspect: 1,
                                                              near: near, far: max(radius, near + 0.01))
-                let spot = entry(spotSlot, projection, view)
-                projections.setSlot(spotSlot, spot.viewProjection, capacity: projectionCapacity, zero: simd_float4x4())
-                entries.append(spot)
-                spotSlot += 1
-            case .directional where left.directional > 0:
-                left.directional -= 1
-                guard light.castShadow, projectionsLeft > 0 else { continue }
-                projectionsLeft -= 1
+                entries.append(entry(caster.slot, projection, view))
+            case .directional:
                 let axis = Self.xyz(world.columns.0), up = Self.xyz(world.columns.1)
                 let side = Self.xyz(world.columns.2)
                 let distances = SIMD3<Float>(light.cascadeDistances)
@@ -133,7 +99,7 @@ public struct WPEParityShadowLayout: Sendable, Equatable {
                     (distances.z, max(distances.z * 1.5, distances.y * 4)),
                 ]
                 let unitAxis = simd_normalize(axis)
-                for (extent, depth) in cascades {
+                for (cascade, (extent, depth)) in cascades.enumerated() {
                     let half = extent * 0.5
                     // 140190c80.c:938-967: the camera forward with half its light-axis component removed.
                     let bent = forward - unitAxis * (simd_dot(forward, unitAxis) * 0.5)
@@ -148,14 +114,8 @@ public struct WPEParityShadowLayout: Sendable, Equatable {
                                          origin: centre)
                     let projection = WPEParityCamera.ortho(left: -half, right: half, bottom: -half, top: half,
                                                            near: -depth / 2, far: depth / 2)
-                    let cascade = entry(cascadeSlot, projection, view)
-                    projections.setSlot(cascadeSlot, cascade.viewProjection, capacity: projectionCapacity,
-                                        zero: simd_float4x4())
-                    entries.append(cascade)
-                    cascadeSlot += 1
+                    entries.append(entry(3 * caster.slot + cascade, projection, view))
                 }
-            default:
-                break
             }
         }
         guard !entries.isEmpty else { return }
@@ -171,8 +131,7 @@ public struct WPEParityShadowLayout: Sendable, Equatable {
             let rect = SIMD4(Float(entry.origin.x) / Float(atlasSize.x), Float(entry.origin.y) / Float(atlasSize.y),
                              Float(entry.size) / Float(atlasSize.x), Float(entry.size) / Float(atlasSize.y))
             entries[index].rect = rect
-            if entry.isPoint {
-                pointProjectionTransforms.setSlot(entry.slot, rect, capacity: Int(config.pointShadow), zero: .zero)
+            if entry.caster.kind == .point {
                 let half = entry.size / 2, third = entry.size / 3
                 for face in entries[index].draws.indices {
                     entries[index].draws[face].viewport = Viewport(x: entry.origin.x + face % 2 * half,
@@ -183,7 +142,6 @@ public struct WPEParityShadowLayout: Sendable, Equatable {
                 // The six faces overwrite the staging slots without flushing what was staged (140190c80.c:2183-2225).
                 staged = Array(entries[index].draws.prefix(staged.count))
             } else {
-                projectionTransforms.setSlot(entry.slot, rect, capacity: projectionCapacity, zero: .zero)
                 var biased = entry.viewProjection
                 biased.columns.3.z -= 0.0005
                 let draw = Draw(viewport: Viewport(x: entry.origin.x, y: entry.origin.y, width: entry.size,

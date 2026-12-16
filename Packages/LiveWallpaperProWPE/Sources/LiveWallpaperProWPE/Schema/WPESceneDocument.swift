@@ -324,6 +324,7 @@ public struct WPESceneLightObject: Equatable, Sendable, Identifiable {
     public let density: Double
     public let volumetricsExponent: Double
     public let lightSourceSize: Double
+    public let penumbra: Double
     public let minimumDistance: Double
     public let cascadeDistances: SIMD3<Double>
     public let lockTransforms: Bool
@@ -362,6 +363,7 @@ public struct WPESceneLightObject: Equatable, Sendable, Identifiable {
         density: Double = 1,
         volumetricsExponent: Double = 1,
         lightSourceSize: Double = 0,
+        penumbra: Double = 1,
         minimumDistance: Double = 0,
         cascadeDistances: SIMD3<Double> = .zero,
         lockTransforms: Bool = false,
@@ -399,6 +401,7 @@ public struct WPESceneLightObject: Equatable, Sendable, Identifiable {
         self.density = density
         self.volumetricsExponent = volumetricsExponent
         self.lightSourceSize = lightSourceSize
+        self.penumbra = penumbra
         self.minimumDistance = minimumDistance
         self.cascadeDistances = cascadeDistances
         self.lockTransforms = lockTransforms

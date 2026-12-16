@@ -432,13 +432,16 @@ extension WPEParityFrameRenderer {
         let quality = plan.scene.engineFlags.shadowQuality
         let atlasID = WPEParitySceneResource.shadowAtlas
         let shadows = quality != 0 && targets[atlasID] != nil
+        let view = WPEParityUniformLights.ClusterView(camera: camera)
         guard shadows || instance.seenScriptLighting != instance.state.generation(.lighting)
             || seenLightTransforms != instance.state.transformGeneration || seenLightVisibility != instance.state.visibilityGeneration
-            || layers.hasAttachments else { return }
+            || layers.hasAttachments || lights.viewProjection != view.viewProjection else { return }
+        var lights = WPEParityUniformLights(document: plan.document, transforms: layers, state: instance.state,
+                                            shadowQuality: quality, view: view)
         if shadows {
             let layout = WPEParityShadowLayout(
-                document: plan.document, transforms: layers, state: instance.state, quality: quality, eye: camera.eyePosition,
-                forward: WPEParityUniformParallax.viewVectors(view: camera.view).forward,
+                casters: lights.shadowCasters, transforms: layers, state: instance.state, quality: quality,
+                eye: camera.eyePosition, forward: WPEParityUniformParallax.viewVectors(view: camera.view).forward,
                 orthographic: plan.scene.engineFlags.orthographicProjection, previousAtlasSize: shadowLayout?.atlasSize
             )
             let batches = shadowLayout?.batches.count
@@ -455,9 +458,9 @@ extension WPEParityFrameRenderer {
                 )
                 retiredTextures.append(atlas)
             }
+            lights.apply(layout)
         }
-        lights = WPEParityUniformLights(document: plan.document, transforms: layers, state: instance.state,
-                                        shadowQuality: quality, shadows: shadowLayout)
+        self.lights = lights
         instance.seenScriptLighting = instance.state.generation(.lighting)
         seenLightTransforms = instance.state.transformGeneration
         seenLightVisibility = instance.state.visibilityGeneration

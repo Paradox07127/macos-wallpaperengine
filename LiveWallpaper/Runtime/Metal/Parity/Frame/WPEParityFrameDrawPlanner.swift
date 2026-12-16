@@ -57,6 +57,7 @@ struct WPEParityFrameDrawPlanner {
     var layerImages: [WPEResourceID: MTLTexture] = [:]
     var layerImageAssets: [WPEResourceID: Image] = [:]
     var transparent: MTLTexture?
+    var emptyShadowAtlas: MTLTexture?
     /// Each morphing puppet layer's R16G16B16A16_SNORM target texture, built once.
     var morphTextures: [String: MTLTexture] = [:]
     /// Video .tex files the planned draws sample, filled as draws are planned.
@@ -108,7 +109,7 @@ struct WPEParityFrameDrawPlanner {
                                         alignment: plan.alignment,
                                         orthoWithoutPaths: plan.scene.engineFlags.orthographicProjection
                                             && plan.scene.cameraPaths.paths.isEmpty)
-        lights = WPEParityUniformLights(document: plan.document, transforms: layers)
+        lights = WPEParityUniformLights(document: plan.document)
         textAtlases = WPEParityTextAtlasTextures(atlases: plan.scene.textAtlases)
         textAtlases.upload(device: device)
         for object in plan.scene.scene.objects {
@@ -448,13 +449,26 @@ struct WPEParityFrameDrawPlanner {
         } else {
             nil
         }
+        let atlas = WPEParitySceneResource.shadowAtlas
         for name in names.sorted() {
-            guard name.hasPrefix("g_Texture"), let slot = Int32(name.dropFirst("g_Texture".count)) else {
+            let slot = Int32(name.dropFirst("g_Texture".count))
+            guard name.hasPrefix("g_Texture"), slot != nil
+                || ["g_TextureShadowAtlas", "g_TextureShadowAtlasRaw", "g_TextureLightCookie"].contains(name) else {
                 throw .texture("\(shader) declares \(name)")
             }
             for (variant, binding) in bindings.enumerated() {
                 guard case let .draw(operation) = layout.frames[variant].operations[index].kind else {
                     throw .pipeline("operation \(index) is not a draw in frame variant \(variant)")
+                }
+                guard let slot else {
+                    textures[variant][name] = if name == "g_TextureLightCookie" {
+                        try .image(transparentTexture())
+                    } else if operation.reads.contains(where: { $0.resource == atlas }) {
+                        .resource(atlas)
+                    } else {
+                        try .image(shadowAtlasPlaceholder())
+                    }
+                    continue
                 }
                 // A re-laid layer's font or size may have moved it to another atlas.
                 var source = binding.textures[slot]
@@ -484,7 +498,7 @@ struct WPEParityFrameDrawPlanner {
             } else {
                 samplers[name + "SamplerState"] = try sampler(source)
             }
-            if slot < uniformTextures.count {
+            if let slot, slot < uniformTextures.count {
                 uniformTextures[Int(slot)] = uniformTexture(source)
                 sprites[Int(slot)] = self.sprites(source)
             }

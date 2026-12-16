@@ -258,7 +258,8 @@ extension WPEParityFrameRenderer {
                 return total + entry.value.pipeline.argumentBytes * casts
             }
         }.max() ?? 0
-        return bytes + bytes / 4 + (1 << 16)
+        let clusters = layout.draws.values.contains { $0.pipeline.fragment.reflection.resources.contains { $0.kind == .buffer } }
+        return bytes + bytes / 4 + (1 << 16) + (clusters ? 0x4C800 : 0)
     }
 
     /// Existing non-text callers use the same preparation and publication, with unchanged clear policy.

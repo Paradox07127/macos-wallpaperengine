@@ -21,6 +21,7 @@ final class WPEParityFrameArena {
         let buffer: MTLBuffer
         private var cursor = 0
         private var samplers: [ObjectIdentifier: any MTLSamplerState] = [:]
+        private var clusterUpload: (allocation: Allocation, length: Int)?
 
         fileprivate init(buffer: MTLBuffer) {
             self.buffer = buffer
@@ -38,6 +39,17 @@ final class WPEParityFrameArena {
             guard canAllocate(length: length) else { return nil }
             cursor = offset + length
             return Allocation(buffer: buffer, offset: offset)
+        }
+
+        func upload(clusterData: [UInt32]) -> (allocation: Allocation, length: Int)? {
+            if let clusterUpload {
+                return clusterUpload
+            }
+            let length = clusterData.count * MemoryLayout<UInt32>.size
+            guard let allocation = allocate(length: length) else { return nil }
+            allocation.contents.copyMemory(from: clusterData, byteCount: length)
+            clusterUpload = (allocation, length)
+            return clusterUpload
         }
 
         /// MSC argument tables contain a raw sampler GPU ID, which does not retain its Metal object.

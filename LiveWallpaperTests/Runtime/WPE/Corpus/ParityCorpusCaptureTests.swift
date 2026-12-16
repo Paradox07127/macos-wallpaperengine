@@ -472,6 +472,8 @@ private struct ParityTraceExport {
                     let state = try XCTUnwrap(draw.samplers[resource.name], "\(resource.name) was encoded unbound")
                     samplers.append(["slot": resource.register, "name": resource.name, "stage": stageName,
                                      "descriptor": Self.descriptor(state)])
+                case .buffer:
+                    break
                 }
             }
         }

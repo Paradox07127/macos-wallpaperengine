@@ -263,6 +263,7 @@ public enum WPESceneDocumentParser {
             density: parseDouble(dict["density"]) ?? 2,
             volumetricsExponent: parseDouble(dict["volumetricsexponent"]) ?? 1,
             lightSourceSize: parseDouble(dict["lightsourcesize"]) ?? 0,
+            penumbra: parseDouble(dict["penumbra"]) ?? 1,
             minimumDistance: parseDouble(dict["mindistance"]) ?? 0,
             cascadeDistances: SIMD3<Double>(
                 parseDouble(dict["cascadedistance0"]) ?? 3,

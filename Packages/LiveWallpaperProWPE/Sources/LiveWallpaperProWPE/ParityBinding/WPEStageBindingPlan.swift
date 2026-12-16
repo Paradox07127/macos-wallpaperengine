@@ -47,11 +47,11 @@ public struct WPEStageBindingPlan: Sendable {
                   resource.register <= Int.max - (resource.count - 1) else {
                 throw WPEParityBindingError.invalidBinding(resource.name)
             }
-            let kind: WPEStageReflection.ArgumentEntry.Kind = resource.kind == .texture ? .srv : .sampler
+            let kind: WPEStageReflection.ArgumentEntry.Kind = resource.kind == .sampler ? .sampler : .srv
             let locations = (0 ..< resource.count).map {
                 offsets[Binding(kind: kind, register: resource.register + $0, space: resource.space)]
             }
-            if resource.kind == .texture {
+            if resource.kind != .sampler {
                 guard textureOffsets[resource.name] == nil else {
                     throw WPEParityBindingError.invalidBinding(resource.name)
                 }

@@ -89,6 +89,8 @@ struct WPEParityDrawEncoder {
                         throw WPEParityExecutionError.missingSampler(resource.name)
                     }
                     _ = try factory.samplerState(sampler)
+                case .buffer:
+                    break
                 }
             }
         }
@@ -219,8 +221,8 @@ struct WPEParityDrawEncoder {
         }
 
         for resource in stage.reflection.resources {
-            let offset = resource.kind == .texture
-                ? plan.textureOffset(named: resource.name) : plan.samplerOffset(named: resource.name)
+            let offset = resource.kind == .sampler
+                ? plan.samplerOffset(named: resource.name) : plan.textureOffset(named: resource.name)
             guard let offset else { continue }
             guard resource.count == 1 else { throw WPEParityExecutionError.resourceArrayUnsupported(resource.name) }
             switch resource.kind {
@@ -243,6 +245,15 @@ struct WPEParityDrawEncoder {
                 // Sampler metadata is the LOD bias; it stays 0 because the sampler descriptor already carries it.
                 try plan.writeEntry(at: offset, gpuAddress: sampler.gpuResourceID._impl,
                                     resourceID: 0, metadata: 0, into: &table)
+            case .buffer:
+                guard let lights = draw.uniforms?.frame.lights else {
+                    throw WPEParityExecutionError.missingTexture(resource.name)
+                }
+                guard let upload = frame.upload(clusterData: lights.clusterData) else {
+                    throw WPEParityExecutionError.arenaExhausted
+                }
+                try plan.writeEntry(at: offset, gpuAddress: upload.allocation.gpuAddress, resourceID: 0,
+                                    metadata: UInt64(UInt32(upload.length)), into: &table)
             }
         }
         return try allocate(frame, table).offset

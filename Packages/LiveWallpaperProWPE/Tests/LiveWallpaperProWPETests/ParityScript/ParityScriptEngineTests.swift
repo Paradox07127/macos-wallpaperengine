@@ -722,15 +722,17 @@ final class ParityScriptEngineTests: XCTestCase {
         ))
         try engine.start(state: &state)
         XCTAssertEqual(state.scriptField("controlpoint", of: "1"), .vector(SIMD4(4, 5, 6, 0)))
-        var lights = WPEParityUniformLights(document: document, transforms: transforms, state: state)
-        XCTAssertEqual(lights.tubeOriginB, [SIMD4(18, 35, 54, 0)])
+        let camera = WPEParityCamera(document: document, renderTargetSize: SIMD2(200, 100))
+        let view = WPEParityUniformLights.ClusterView(camera: camera)
+        var lights = WPEParityUniformLights(document: document, transforms: transforms, state: state, view: view)
+        XCTAssertEqual(lights.clusterDirection, [SIMD4(18, 35, 54, 0)])
         let generation = state.generation(.lighting)
         engine.tick(dt: 0.25, state: &state)
         XCTAssertGreaterThan(state.generation(.lighting), generation)
-        lights = WPEParityUniformLights(document: document, transforms: transforms, state: state)
-        guard case let .array(packed)? = lights.values["g_LTube_OriginB"], packed.count == 1,
+        lights = WPEParityUniformLights(document: document, transforms: transforms, state: state, view: view)
+        guard case let .array(packed)? = lights.values["g_LCluster_Direction"], packed.count == 1,
               case let .vector(actual) = packed[0] else { return XCTFail("malformed tube endpoint array") }
-        XCTAssertEqual(actual, [24, 44, 66])
+        XCTAssertEqual(actual, [24, 44, 66, 0])
         XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
     }
 

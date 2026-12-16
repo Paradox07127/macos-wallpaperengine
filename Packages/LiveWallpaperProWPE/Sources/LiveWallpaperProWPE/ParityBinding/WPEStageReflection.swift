@@ -56,7 +56,7 @@ public struct WPEStageReflection: Decodable, Sendable {
 
     public struct Resource: Decodable, Sendable {
         public enum Kind: String, Decodable, Sendable {
-            case texture, sampler
+            case texture, sampler, buffer
         }
 
         public enum Dimension: String, Decodable, Sendable {

@@ -183,6 +183,7 @@ const char* variableClass(D3D_SHADER_VARIABLE_CLASS type) {
 const char* dimension(D3D_SRV_DIMENSION value) {
     switch (value) {
         case D3D_SRV_DIMENSION_UNKNOWN: case D3D_SRV_DIMENSION_BUFFER: return "none";
+        case D3D_SRV_DIMENSION_BUFFEREX: return "none";
         case D3D_SRV_DIMENSION_TEXTURE2D: return "2d";
         case D3D_SRV_DIMENSION_TEXTURE2DMS: return "2dms";
         case D3D_SRV_DIMENSION_TEXTURE3D: return "3d";
@@ -216,6 +217,7 @@ void reflectDXC(ID3D12ShaderReflection* shader, Reflection& reflection) {
         auto* buffer = shader->GetConstantBufferByIndex(i);
         D3D12_SHADER_BUFFER_DESC bufferDesc{};
         check(buffer->GetDesc(&bufferDesc), "Cbuffer GetDesc");
+        if (bufferDesc.Type != D3D_CT_CBUFFER) continue;
         D3D12_SHADER_INPUT_BIND_DESC binding{};
         check(shader->GetResourceBindingDescByName(bufferDesc.Name, &binding), "Cbuffer binding");
         std::vector<std::string> variables;
@@ -243,6 +245,8 @@ void reflectDXC(ID3D12ShaderReflection* shader, Reflection& reflection) {
         switch (b.Type) {
             case D3D_SIT_TEXTURE: kind = "texture"; break;
             case D3D_SIT_SAMPLER: kind = "sampler"; break;
+            case D3D_SIT_STRUCTURED: kind = "buffer"; break;
+            case D3D_SIT_BYTEADDRESS: kind = "buffer"; break;
             default: throw std::runtime_error("Unsupported resource kind: " + std::to_string(b.Type));
         }
         resources.push_back("{\"name\":" + quote(b.Name) + ",\"kind\":" + quote(kind)
