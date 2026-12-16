@@ -891,7 +891,7 @@ final class WPEParityParticleSceneTests: XCTestCase {
             await buffer.completed()
             XCTAssertNil(buffer.error, "frame \(frame)")
         }
-        let model = try XCTUnwrap(renderer.instance.particles.collisionModels(of: "23", layers: renderer.layers)[0])
+        let model = try XCTUnwrap(renderer.instance.particles.collisionModels(of: "23", layers: renderer.layers, puppets: renderer.instance.puppets)[0])
         let expected = try WPEParityParticleCollisionModel(model: XCTUnwrap(plan.scene.models["24"]))
         XCTAssertEqual(model.minimum, expected.minimum)
         XCTAssertEqual(model.maximum, expected.maximum)
@@ -947,7 +947,7 @@ final class WPEParityParticleSceneTests: XCTestCase {
         let (_, renderer, _) = try await makeRenderer(plan: plan)
         let model = try XCTUnwrap(renderer.instance.particles.staticCollisionModels(of: "23", layers: renderer.layers)[0])
         XCTAssertEqual(model.world, renderer.layers.world("24"))
-        XCTAssertTrue(renderer.instance.particles.collisionModels(of: "23", layers: renderer.layers).isEmpty)
+        XCTAssertTrue(renderer.instance.particles.collisionModels(of: "23", layers: renderer.layers, puppets: renderer.instance.puppets).isEmpty)
         let live = try XCTUnwrap(renderer.particleLiveCount("23"))
         XCTAssertGreaterThan(live, 0)
         XCTAssertLessThan(live, 500, "prewarm births fell through the bound mesh for their whole lifetime")

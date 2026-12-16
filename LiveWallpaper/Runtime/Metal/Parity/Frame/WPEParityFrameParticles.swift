@@ -21,6 +21,7 @@ struct WPEParityParticleFrame {
     private let collisionBindings: [WPEParityParticleCollisionModelBinding]
     private let collisionSources: [String: WPEParityParticleCollisionModel]
     private let staticCollisionSources: [String: WPEParityParticleStaticCollisionModel]
+    private let imageModels: [String: WPEPuppetModel]
 
     init(plan: WPEParityFramePlan, seed: UInt32, prewarm: [String: WPEParityParticleFrameContext],
          layers: WPEParityLayerTransformSet, rng: WPEParityMT19937, budget: Int) {
@@ -28,6 +29,7 @@ struct WPEParityParticleFrame {
         imageBindings = WPEParityParticleImageBinding.all(in: plan.document)
         collisionBindings = WPEParityParticleCollisionModelBinding.all(in: plan.document)
         let models = plan.scene.models.merging(plan.scene.puppetModels) { model, _ in model }
+        imageModels = imageBindings.reduce(into: [:]) { $0[$1.layerID] = plan.scene.puppetModels[$1.layerID] }
         collisionSources = collisionBindings.filter { !$0.isStatic }.reduce(into: [:]) { sources, binding in
             sources[binding.modelID] = models[binding.modelID].map { WPEParityParticleCollisionModel(model: $0) }
         }
@@ -50,11 +52,15 @@ struct WPEParityParticleFrame {
                                        engineFlags: plan.scene.engineFlags, seed: seed, frames: frames, rng: rng)
     }
 
-    func collisionModels(of objectID: String, layers: WPEParityLayerTransformSet) -> [Int: WPEParityParticleCollisionModel] {
+    func collisionModels(of objectID: String, layers: WPEParityLayerTransformSet,
+                         puppets: [String: WPEParityPuppetAnimator]) -> [Int: WPEParityParticleCollisionModel] {
         collisionBindings.reduce(into: [:]) { models, binding in
             guard binding.objectID == objectID, !binding.isStatic, var model = collisionSources[binding.modelID]
             else { return }
             model.world = layers.world(binding.modelID)
+            if let bones = puppets[binding.modelID]?.boneWorld {
+                model.bones = bones
+            }
             models[binding.index] = model
         }
     }
@@ -83,8 +89,11 @@ struct WPEParityParticleFrame {
             switch readback.commandBuffer.status {
             case .completed:
                 let bytes = [UInt8](UnsafeRawBufferPointer(start: readback.buffer.contents(), count: readback.buffer.length))
-                imagePoints[binding] = WPEParityParticleImage.points(rgba: bytes, size: readback.size,
-                                                                     scale: readback.scale, layer: readback.layer)
+                let points = WPEParityParticleImage.points(rgba: bytes, size: readback.size,
+                                                           scale: readback.scale, layer: readback.layer)
+                imagePoints[binding] = imageModels[binding.layerID].map {
+                    WPEParityParticleImage.assigningBones(to: points, model: $0)
+                } ?? points
                 imageReadbacks[binding] = nil
             case .error:
                 imageReadbacks[binding] = nil
@@ -94,10 +103,15 @@ struct WPEParityParticleFrame {
         }
     }
 
-    func images(of objectID: String, layers: WPEParityLayerTransformSet) -> [Int: WPEParityParticleImage] {
+    func images(of objectID: String, layers: WPEParityLayerTransformSet,
+                puppets: [String: WPEParityPuppetAnimator]) -> [Int: WPEParityParticleImage] {
         imageBindings.reduce(into: [:]) { images, binding in
             guard binding.objectID == objectID, let points = imagePoints[binding] else { return }
-            images[binding.emitter] = WPEParityParticleImage(points: points, world: layers.world(binding.layerID))
+            var bones: [simd_float4x4] = []
+            if let model = imageModels[binding.layerID], let puppet = puppets[binding.layerID] {
+                bones = WPEParityParticleImage.skinning(of: model, boneWorld: puppet.boneWorld)
+            }
+            images[binding.emitter] = WPEParityParticleImage(points: points, world: layers.world(binding.layerID), bones: bones)
         }
     }
 
