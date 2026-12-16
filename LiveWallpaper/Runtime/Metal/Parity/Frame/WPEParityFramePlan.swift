@@ -53,6 +53,7 @@ struct WPEParityFrameLayout {
     let skipped: [Int: WPEParityFrameSkip]
     /// A projection of canonical State shapes onto this frame's existing draw operations, never another model owner.
     var modelDataShapes: [Int: WPEParitySceneModelData.Shape] = [:]
+    let volumetricLights: [WPEParitySceneVolumetricLight]
 }
 
 /// What fixes a draw's program: a scene draw's material, or a post-process draw's material file and shader. Effect
@@ -206,6 +207,15 @@ struct WPEParityFramePlan {
             _ = Self.programs(frame, scene: scene, cache: &cache)
             constantBindings += WPEParityProgramBuilder.bindings(frame: frame, scene: scene).values
         }
+        var cookiesFlipped = Self.loaded(scene.scene(logicalViewport: SIMD2(width, height)))
+        cookiesFlipped.volumetricLights = scene.volumetricLights { $0.combos["COOKIE"] != 1 }
+        if cookiesFlipped.volumetricLights != scene.scene.volumetricLights {
+            let frame = try WPEParityFrameComposer.compose(
+                scene: cookiesFlipped, post: post, physicalBackbufferSize: physicalBackbufferSize,
+                physicalCanvasSize: physicalCanvasSize, pixelScale: pixelScale
+            )
+            _ = Self.programs(frame, scene: scene, cache: &cache)
+        }
 
         // Empty text and later colour/depth/background changes still use programs compiled once at load.
         for object in scene.scene.objects {
@@ -351,6 +361,7 @@ struct WPEParityFramePlan {
         var description = scene.scene(effectVisible: {
             visible[.init(objectID: $0, effectID: $1)] ?? true
         }, textSizes: texts.mapValues { $0.layout.fboSize }, logicalViewport: SIMD2(width, height))
+        description.volumetricLights = scene.volumetricLights(state: state)
         // A destroyed template still lends its loaded description to the clones it already made.
         let loadedObjects = description.objects
         description.objects.removeAll { !state.isAlive($0.id) }
@@ -614,7 +625,7 @@ struct WPEParityFramePlan {
         let (programs, skipped) = Self.programs(frame, scene: scene, cache: &cache)
         return WPEParityFrameLayout(post: post, frames: [frame], programs: programs,
                                     bindings: [WPEParityProgramBuilder.bindings(frame: frame, scene: scene, description: description)],
-                                    skipped: skipped)
+                                    skipped: skipped, volumetricLights: description.volumetricLights)
     }
 
     private static func programs(_ frame: WPEParityFrame, scene: WPEParityProgramScene,

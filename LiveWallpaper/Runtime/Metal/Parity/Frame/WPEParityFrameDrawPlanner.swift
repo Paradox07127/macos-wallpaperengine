@@ -493,9 +493,9 @@ struct WPEParityFrameDrawPlanner {
             }
             guard let source = textures[0][name] else { continue }
             if name == "g_TextureLightCookie" {
-                for (light, cookie) in plan.scene.lightCookies {
-                    let texture = try assetImage(cookie).texture
-                    lightCookies[light] = try (texture, sampler(.image(texture)))
+                for light in plan.document.lightObjects where light.type == .spot {
+                    let texture = try assetImage(plan.scene.lightCookies[light.id] ?? "error").texture
+                    lightCookies[light.id] = try (texture, sampler(.image(texture)))
                 }
             }
             // The rewriter declares this only for the shadow atlas, whose texFlags 0x08000000 pick it (140190c80.c:1533-1541).

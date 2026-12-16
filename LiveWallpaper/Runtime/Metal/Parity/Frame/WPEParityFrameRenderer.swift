@@ -1164,7 +1164,7 @@ final class WPEParityFrameRenderer {
         uniforms.depth = WPEParityUniformDepth(projection: renderCamera.projection, ssaoSize: ssaoGrid?.size,
                                                ssaoStride: ssaoGrid?.stride ?? .zero)
         let ssaoRenderVars = uniforms.depth?.ssaoRenderVars ?? [:]
-        let volumetricLights = plan.scene.scene.volumetricLights
+        let volumetricLights = graphs.layout.planned.volumetricLights
         let volumetrics = volumetricLights.isEmpty ? nil
             : WPEParityVolumetrics.frame(lights: volumetricLights, document: plan.document,
                                          groups: graphs.layout.frames[variant].volumetricGroups, transforms: layers,

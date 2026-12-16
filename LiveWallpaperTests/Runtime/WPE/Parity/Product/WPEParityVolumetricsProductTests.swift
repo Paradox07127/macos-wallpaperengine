@@ -63,27 +63,13 @@ final class WPEParityVolumetricsProductTests: XCTestCase {
     }
 
     func testCookieSpotBeamTakesItsCookieInsideAndOutsideTheBox() async throws {
-        func objects(cookie: String?) -> [[String: Any]] {
-            var spot: [String: Any] = ["id": 3, "name": "spot", "light": "lspot", "origin": "0 0 30", "angles": "0 1.5708 0",
-                                       "radius": 120, "intensity": 16, "color": "1 1 1", "innercone": 20, "outercone": 30,
-                                       "castvolumetrics": true]
-            if let cookie {
-                spot["usecookie"] = true
-                spot["cookie"] = cookie
-            }
-            return [["id": 1, "name": "backdrop", "image": "models/backdrop.mdl", "origin": "0 0 -60"], spot]
-        }
         for (eye, inside) in [("0 0 100", false), ("0 0 20", true)] {
-            let off = try await render(volumetricsQuality: 0, eye: eye, objects: objects(cookie: nil))
-            let white = try await render(volumetricsQuality: 2, eye: eye, objects: objects(cookie: "util/white"))
-            let black = try await render(volumetricsQuality: 2, eye: eye, objects: objects(cookie: "util/black"))
+            let off = try await render(volumetricsQuality: 0, eye: eye, objects: cookieSpot(cookie: nil))
+            let white = try await render(volumetricsQuality: 2, eye: eye, objects: cookieSpot(cookie: "util/white"))
+            let black = try await render(volumetricsQuality: 2, eye: eye, objects: cookieSpot(cookie: "util/black"))
             XCTAssertGreaterThan(white.centre, off.centre + 8, "eye \(eye): white cookie \(white.centre), off \(off.centre)")
             XCTAssertLessThanOrEqual(black.centre, off.centre + 1, "eye \(eye): black cookie \(black.centre), off \(off.centre)")
-            let frame = try XCTUnwrap(white.renderer.frames.first)
-            let drawn = white.renderer.lastFrameDraws.compactMap { operation, _ -> WPEParitySceneDraw? in
-                guard case let .scene(description)? = frame.draws[operation] else { return nil }
-                return description
-            }
+            let drawn = try drawnScene(white.renderer)
             let passes = drawn.map(\.pass.rawValue)
             XCTAssertEqual(drawn.first { $0.pass.rawValue == "volumetrics/3/back" }?.geometry, .lightVolume(.box, back: true))
             XCTAssertEqual(passes.contains("volumetrics/3/fullscreen"), inside, "eye \(eye): \(passes)")
@@ -91,8 +77,53 @@ final class WPEParityVolumetricsProductTests: XCTestCase {
         }
     }
 
-    private func render(volumetricsQuality: Int32, eye: String, objects: [[String: Any]]? = nil) async throws
-        -> (renderer: WPEParityFrameRenderer, centre: Double, pixels: [UInt8]) {
+    func testAScriptClearingUseCookieDrawsTheConeWithoutTheCookieInThatFrame() async throws {
+        let script: [String: Any] = ["value": 16,
+                                     "script": "export function update(v) { thisObject.usecookie = false; return v; }"]
+        let off = try await render(volumetricsQuality: 0, eye: "0 0 100", objects: cookieSpot(cookie: nil), frames: 1)
+        let cleared = try await render(volumetricsQuality: 2, eye: "0 0 100",
+                                       objects: cookieSpot(cookie: "util/black", intensity: script), frames: 1)
+        let drawn = try drawnScene(cleared.renderer)
+        XCTAssertEqual(drawn.first { $0.pass.rawValue == "volumetrics/3/back" }?.geometry, .lightVolume(.cone, back: true))
+        let front = try XCTUnwrap(drawn.first { $0.pass.rawValue == "volumetrics/3/front" })
+        XCTAssertNil(front.source?.combos["COOKIE"])
+        XCTAssertNil(front.source?.textures[2])
+        XCTAssertGreaterThan(cleared.centre, off.centre + 8, "cleared cookie \(cleared.centre), off \(off.centre)")
+    }
+
+    func testAScriptSettingUseCookieDrawsTheBoxWithTheErrorCookieInThatFrame() async throws {
+        let script: [String: Any] = ["value": 16,
+                                     "script": "export function update(v) { thisObject.usecookie = true; return v; }"]
+        let set = try await render(volumetricsQuality: 2, eye: "0 0 100",
+                                   objects: cookieSpot(cookie: nil, intensity: script), frames: 1)
+        let drawn = try drawnScene(set.renderer)
+        XCTAssertEqual(drawn.first { $0.pass.rawValue == "volumetrics/3/back" }?.geometry, .lightVolume(.box, back: true))
+        let front = try XCTUnwrap(drawn.first { $0.pass.rawValue == "volumetrics/3/front" })
+        XCTAssertEqual(front.source?.combos["COOKIE"], 1)
+        XCTAssertEqual(front.source?.textures[2], "error")
+    }
+
+    private func cookieSpot(cookie: String?, intensity: Any = 16) -> [[String: Any]] {
+        var spot: [String: Any] = ["id": 3, "name": "spot", "light": "lspot", "origin": "0 0 30", "angles": "0 1.5708 0",
+                                   "radius": 120, "intensity": intensity, "color": "1 1 1", "innercone": 20,
+                                   "outercone": 30, "castvolumetrics": true]
+        if let cookie {
+            spot["usecookie"] = true
+            spot["cookie"] = cookie
+        }
+        return [["id": 1, "name": "backdrop", "image": "models/backdrop.mdl", "origin": "0 0 -60"], spot]
+    }
+
+    private func drawnScene(_ renderer: WPEParityFrameRenderer) throws -> [WPEParitySceneDraw] {
+        let frame = try XCTUnwrap(renderer.frames.first)
+        return renderer.lastFrameDraws.compactMap { operation, _ -> WPEParitySceneDraw? in
+            guard case let .scene(description)? = frame.draws[operation] else { return nil }
+            return description
+        }
+    }
+
+    private func render(volumetricsQuality: Int32, eye: String, objects: [[String: Any]]? = nil, frames: Int = 2)
+        async throws -> (renderer: WPEParityFrameRenderer, centre: Double, pixels: [UInt8]) {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice(), "required product GPU")
         let engine = try WPEParityExternalFixtures.directory("WPE_ASSETS_DIR")
         let contents = Bundle.main.bundleURL.appending(path: "Contents").resolvingSymlinksInPath().standardizedFileURL
@@ -126,7 +157,7 @@ final class WPEParityVolumetricsProductTests: XCTestCase {
         layer.pixelFormat = .rgba8Unorm
         layer.framebufferOnly = false
         layer.drawableSize = CGSize(width: 128, height: 128)
-        for frame in 1 ... 2 {
+        for frame in 1 ... frames {
             timestamp += 1.0 / 60
             let commandBuffer = try XCTUnwrap(driver.renderAndPresentFrame(layer: layer, timestamp: timestamp,
                                                                            pointer: SIMD2(0.5, 0.5)), "frame \(frame)")

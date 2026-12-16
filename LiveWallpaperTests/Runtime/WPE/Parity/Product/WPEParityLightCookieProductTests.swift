@@ -40,8 +40,18 @@ extension WPEParitySceneDriverTests {
         XCTAssertTrue(probes.bound.allSatisfy { $0 === flashlight }, "a missing cookie must fall back to cookie/flashlight1")
     }
 
-    private func renderCookieProbes(cookie: String, castsShadow: Bool, extraObjects: [[String: Any]] = []) async throws
-        -> (inside: Int, open: Int, bound: [MTLTexture], flashlight: MTLTexture?) {
+    func testAScriptEnabledCookieWithoutAnAuthoredOneBindsTheErrorTexture() async throws {
+        let script: [String: Any] = ["value": 6,
+                                     "script": "export function update(v) { thisObject.usecookie = true; return v; }"]
+        let probes = try await renderCookieProbes(cookie: nil, castsShadow: false, intensity: script)
+        let error = try XCTUnwrap(probes.error, "the error texture was never loaded")
+        XCTAssertFalse(probes.bound.isEmpty)
+        XCTAssertTrue(probes.bound.allSatisfy { $0 === error }, "a cookie no load resolved must bind the error texture")
+    }
+
+    private func renderCookieProbes(cookie: String?, castsShadow: Bool, intensity: Any = 6,
+                                    extraObjects: [[String: Any]] = []) async throws
+        -> (inside: Int, open: Int, bound: [MTLTexture], flashlight: MTLTexture?, error: MTLTexture?) {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice(), "required product GPU")
         let (assets, compiler) = try shadowInputs()
         _ = try writeShadowScene()
@@ -54,8 +64,8 @@ extension WPEParitySceneDriverTests {
                 ["id": 1, "name": "floor", "image": "models/floor.mdl", "origin": "32 32 0"],
                 ["id": 2, "name": "blocker", "image": "models/blocker.mdl", "origin": "32 36 10", "castshadow": 1],
                 ["id": 3, "light": "lspot", "origin": "8 32 30", "angles": "0 0.695 0", "color": "1 1 1",
-                 "intensity": 6, "radius": 200, "innercone": 30, "outercone": 45, "castshadow": castsShadow,
-                 "usecookie": true, "cookie": cookie],
+                 "intensity": intensity, "radius": 200, "innercone": 30, "outercone": 45, "castshadow": castsShadow,
+                 "usecookie": cookie != nil, "cookie": cookie ?? ""],
             ] + extraObjects,
         ]
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: scene), userValues: [:])
@@ -83,7 +93,7 @@ extension WPEParitySceneDriverTests {
         layer.framebufferOnly = false
         layer.drawableSize = CGSize(width: 64, height: 64)
         for frame in 1 ... 2 {
-            try await present(driver, layer: layer, label: "cookie \(cookie) frame \(frame)")
+            try await present(driver, layer: layer, label: "cookie \(cookie ?? "-") frame \(frame)")
         }
         let renderer = try XCTUnwrap(driver.renderer)
         XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
@@ -93,7 +103,8 @@ extension WPEParitySceneDriverTests {
         }
         return (inside: red(44.25, 40.25), open: red(44.25, 23.75),
                 bound: renderer.lastFrameDraws.compactMap { $0.draw.textures["g_TextureLightCookie"] },
-                flashlight: renderer.planner.assetImages["cookie/flashlight1"]?.texture)
+                flashlight: renderer.planner.assetImages["cookie/flashlight1"]?.texture,
+                error: renderer.planner.assetImages["error"]?.texture)
     }
 }
 #endif

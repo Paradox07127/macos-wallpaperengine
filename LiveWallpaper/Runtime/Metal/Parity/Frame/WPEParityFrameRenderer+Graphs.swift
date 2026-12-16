@@ -65,15 +65,17 @@ extension WPEParityFrameRenderer {
             seenModelData = instance.state.modelDataGeneration
             repackBloom()
         }
+        let volumetricLights = plan.scene.volumetricLights(state: instance.state)
         guard instance.state.visibilityGeneration != seenVisibility || instance.state.effectVisibilityGeneration != seenEffects
-            || !matchesPost(graphs.layout.post) else {
+            || !matchesPost(graphs.layout.post) || volumetricLights != graphs.layout.planned.volumetricLights else {
             return true
         }
         let hidden = instance.state.objects.indices.map { !instance.state.isVisible(at: $0) }
         let effects = instance.state.effectVisibility
-        if hidden != graphs.hidden || effects != graphs.layout.effects || !matchesPost(graphs.layout.post) {
+        if hidden != graphs.hidden || effects != graphs.layout.effects || !matchesPost(graphs.layout.post)
+            || volumetricLights != graphs.layout.planned.volumetricLights {
             if let previous = previousGraphs, previous.hidden == hidden, previous.layout.effects == effects,
-               matchesPost(previous.layout.post),
+               matchesPost(previous.layout.post), previous.layout.planned.volumetricLights == volumetricLights,
                previous.executors.allSatisfy({ executor in
                    executor.graph.resources.values.allSatisfy { resource in
                        resource.lifetime == .imported || executor.transientTextures[resource.id] != nil
@@ -89,7 +91,7 @@ extension WPEParityFrameRenderer {
             } else {
                 var candidatePlanner = planner
                 var layout = graphs.layout
-                if effects != layout.effects || !matchesPost(layout.post) {
+                if effects != layout.effects || !matchesPost(layout.post) || volumetricLights != layout.planned.volumetricLights {
                     layout = try Self.makeLayout(plan.layout(effects: instance.state, texts: planner.texts,
                                                              mipMappedFrameBufferRequested: mipMappedFrameBufferRequested), effects: effects,
                                                  artifacts: artifacts, planner: &candidatePlanner, encoder: drawEncoder,

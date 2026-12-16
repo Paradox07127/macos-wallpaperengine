@@ -501,6 +501,24 @@ public struct WPEParityProgramScene: Sendable {
         return description
     }
 
+    public func volumetricLights(state: WPEParitySceneState) -> [WPEParitySceneVolumetricLight] {
+        volumetricLights { light in
+            guard case let .vector(value)? = state.scriptField("usecookie", of: light.id) else { return nil }
+            return value.x != 0
+        }
+    }
+
+    public func volumetricLights(useCookie: (WPEParitySceneVolumetricLight) -> Bool?) -> [WPEParitySceneVolumetricLight] {
+        scene.volumetricLights.map { light in
+            guard let shape = light.shape, let enabled = useCookie(light) else { return light }
+            var light = light
+            light.shape = shape == .sphere ? .sphere : enabled ? .box : .cone
+            light.combos["COOKIE"] = enabled ? 1 : nil
+            light.cookie = enabled ? lightCookies[light.id] ?? "error" : nil
+            return light
+        }
+    }
+
     /// Each text layer's FBO size, the size its transform draws the final composite with.
     public var textSizes: [String: SIMD2<Float>] {
         var sizes: [String: SIMD2<Float>] = [:]

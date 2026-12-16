@@ -168,6 +168,28 @@ struct ParityVolumetricCookieTests {
         #expect(lights[3].combos == ["QUALITY": 2, "COOKIE": 1, "SHADOW": 1])
     }
 
+    @Test func aScriptWrittenUseCookieReshapesTheVolumetricLights() throws {
+        let document = try ParityCameraFixture.document(json: """
+        {"camera":{"eye":"0 0 0","center":"0 0 -1","up":"0 1 0"},"general":{},"objects":[
+         {"id":1,"light":"lspot","castvolumetrics":true,"usecookie":true,"cookie":"cookie/flashlight2"},
+         {"id":2,"light":"lpoint","castvolumetrics":true},
+         {"id":3,"light":"lspot","castvolumetrics":true},
+         {"id":4,"light":"lspot","castvolumetrics":true}]}
+        """)
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let scene = WPEParityProgramScene(document: document, assets: WPEParityProgramAssets(sceneDirectory: root, assetRoots: []),
+                                          settings: WPEParityProgramSettings(volumetricsQuality: 2))
+        var state = WPEParitySceneState(document: document, hdr: false)
+        #expect(scene.volumetricLights(state: state) == scene.scene.volumetricLights)
+        for (id, enabled) in [("1", false), ("2", true), ("3", true)] {
+            state.setScriptField("usecookie", of: id, to: .vector(SIMD4(enabled ? 1 : 0, 0, 0, 0)), invalidating: .lighting)
+        }
+        let lights = scene.volumetricLights(state: state)
+        #expect(lights.map(\.shape) == [.cone, .sphere, .box, .cone])
+        #expect(lights.map(\.cookie) == [nil, "error", "error", nil])
+        #expect(lights.map { $0.combos["COOKIE"] } == [nil, 1, 1, nil])
+    }
+
     @Test func anUnresolvableCookieFallsBackToTheFlashlightForClustersAndVolumetrics() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: root) }
