@@ -12,10 +12,7 @@ final class WPEShaderFrontendAssetTests: XCTestCase {
     }
 
     func testEngineLightingShadersRewriteWithTheClusteredGenerator() throws {
-        guard let path = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"], !path.isEmpty else {
-            throw XCTSkip("set WPE_ASSETS_DIR to a WPE 2.9.50 assets directory")
-        }
-        let sources = DirectorySources(root: URL(fileURLWithPath: path))
+        let sources = try DirectorySources(root: CorpusFixtures.url("WPE_ASSETS_DIR"))
         let rewriter = WPEHLSLRewriter(sources: sources)
         for shader in ["genericimage4", "genericparticle", "generic4", "chroma4"] {
             let geometry = "shaders/\(shader).geom"
