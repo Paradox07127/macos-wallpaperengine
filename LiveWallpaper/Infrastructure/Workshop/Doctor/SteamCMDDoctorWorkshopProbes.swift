@@ -94,7 +94,24 @@ extension SteamCMDDoctorService {
             ))
             return
         }
-        if library.hasOutdatedAssets {
+        switch library.releaseHealth {
+        case .unreadable:
+            setProbe(.sceneResources, status: .red(
+                message: String(
+                    localized: "The Wallpaper Engine assets can't be read. Check the folder's permissions or link it again.",
+                    bundle: .appLanguage, comment: "Scene resources diagnostic when the linked assets folder or one of its required files can't be read."
+                ),
+                command: nil
+            ))
+        case .incomplete:
+            setProbe(.sceneResources, status: .yellow(
+                message: String(
+                    localized: "The Wallpaper Engine assets are missing files that version 2.9 needs. Download them again or verify Wallpaper Engine's files in Steam.",
+                    bundle: .appLanguage, comment: "Scene resources diagnostic when the linked assets lack files required by Wallpaper Engine 2.9."
+                ),
+                command: nil
+            ))
+        case .obsolete:
             setProbe(.sceneResources, status: .yellow(
                 message: String(
                     localized: "The linked Wallpaper Engine assets predate version 2.9. Update Wallpaper Engine so scenes render as intended.",
@@ -102,12 +119,12 @@ extension SteamCMDDoctorService {
                 ),
                 command: nil
             ))
-            return
+        case .current:
+            setProbe(.sceneResources, status: .green(detail: redacted(String(
+                localized: "Shared assets are readable.",
+                bundle: .appLanguage, comment: "Scene resources diagnostic detail when the assets folder is reachable."
+            ))))
         }
-        setProbe(.sceneResources, status: .green(detail: redacted(String(
-            localized: "Shared assets are readable.",
-            bundle: .appLanguage, comment: "Scene resources diagnostic detail when the assets folder is reachable."
-        ))))
     }
 
     // MARK: - Connector

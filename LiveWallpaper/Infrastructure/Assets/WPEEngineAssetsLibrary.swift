@@ -12,7 +12,8 @@ final class WPEEngineAssetsLibrary {
     private(set) var isAuthorized: Bool
     private(set) var lastError: String?
     private(set) var engineRootDisplayName: String?
-    private(set) var hasOutdatedAssets = false
+    private(set) var releaseHealth = ReleaseHealth.current
+    var hasOutdatedAssets: Bool { releaseHealth != .current }
 
     init() {
         self.isAuthorized = false
@@ -60,7 +61,7 @@ final class WPEEngineAssetsLibrary {
             SettingsManager.shared.saveWPEEngineAssetsBookmark(bookmarkData)
             isAuthorized = true
             engineRootDisplayName = engineRoot.lastPathComponent
-            hasOutdatedAssets = !Self.isCurrentEngineRelease(engineRoot)
+            releaseHealth = Self.releaseHealth(engineRoot)
             lastError = nil
             return true
         } catch {
@@ -78,7 +79,8 @@ final class WPEEngineAssetsLibrary {
         if let managed = Self.managedInstallRoot() {
             isAuthorized = true
             engineRootDisplayName = Self.managedDisplayName
-            hasOutdatedAssets = !SecurityScopedBookmarkResolver.withScopedAccess(managed) { _ in Self.isCurrentEngineRelease(managed) }
+            let buildID = SettingsManager.shared.wpeEngineAssetsManagedBuildID
+            releaseHealth = SecurityScopedBookmarkResolver.withScopedAccess(managed) { _ in Self.releaseHealth(managed, managedBuildID: buildID) }
             lastError = nil
             return managed
         }
@@ -110,7 +112,8 @@ final class WPEEngineAssetsLibrary {
         if let managed = Self.managedInstallRoot() {
             isAuthorized = true
             engineRootDisplayName = Self.managedDisplayName
-            hasOutdatedAssets = !SecurityScopedBookmarkResolver.withScopedAccess(managed) { _ in Self.isCurrentEngineRelease(managed) }
+            let buildID = SettingsManager.shared.wpeEngineAssetsManagedBuildID
+            releaseHealth = SecurityScopedBookmarkResolver.withScopedAccess(managed) { _ in Self.releaseHealth(managed, managedBuildID: buildID) }
             lastError = nil
             return RootAccess(root: managed, scopedURL: managed)
         }
@@ -132,7 +135,7 @@ final class WPEEngineAssetsLibrary {
         SettingsManager.shared.clearWPEEngineAssetsBookmark()
         isAuthorized = false
         engineRootDisplayName = nil
-        hasOutdatedAssets = false
+        releaseHealth = .current
         lastError = nil
     }
 }
@@ -238,9 +241,9 @@ extension WPEEngineAssetsLibrary {
                 // The fileExists probes need the scope open — outside the container a
                 // valid grant otherwise reads as "no assets" (managed path already
                 // holds it in managedInstallRoot).
-            let (validatedRoot, isCurrentRelease) = SecurityScopedBookmarkResolver.withScopedAccess(resolution.url) { _ in
+            let (validatedRoot, health) = SecurityScopedBookmarkResolver.withScopedAccess(resolution.url) { _ in
                 let root = Self.validatedEngineRoot(from: resolution.url)
-                return (root, root.map { Self.isCurrentEngineRelease($0) } ?? false)
+                return (root, root.map { Self.releaseHealth($0) } ?? .unreadable)
             }
             // No assets/ → unauthorized for resolution; keep bookmark (may be transient).
                 guard let rootURL = validatedRoot else {
@@ -268,7 +271,7 @@ extension WPEEngineAssetsLibrary {
 
             isAuthorized = true
             engineRootDisplayName = rootURL.lastPathComponent
-            hasOutdatedAssets = !isCurrentRelease
+            releaseHealth = health
             lastError = nil
             return (rootURL, resolution.url)
         } catch {
@@ -336,10 +339,50 @@ extension WPEEngineAssetsLibrary {
         return nil
     }
 
-    nonisolated static func isCurrentEngineRelease(_ rootURL: URL, fileManager: FileManager = .default) -> Bool {
+    enum ReleaseHealth: Equatable {
+        case current
+        case unreadable
+        case incomplete
+        case obsolete
+    }
+
+    nonisolated static let requiredReleaseFiles = [
+        "scripts/jsclasses/baseclasses.js",
+        "materials/util/depthresolve.json",
+        "materials/util/ssao.json",
+        "materials/util/volumetrics_directional.json",
+        "shaders/common_depth.h",
+        "shaders/common_volumetrics.h",
+        "shaders/depthresolve.frag",
+        "shaders/depthresolve.vert",
+        "shaders/ssao.frag",
+        "shaders/ssao.vert",
+        "shaders/volumetricsdirectional.frag",
+        "shaders/volumetricsdirectional.vert",
+    ]
+
+    nonisolated static let lastPre29SteamBuildID = 27_098_361
+
+    nonisolated static func releaseHealth(
+        _ rootURL: URL,
+        managedBuildID: String? = nil,
+        fileManager: FileManager = .default
+    ) -> ReleaseHealth {
         let assets = rootURL.appendingPathComponent("assets", isDirectory: true)
-        return DirectoryBookmarks.directoryExists(assets.appendingPathComponent("datasets", isDirectory: true), fileManager: fileManager)
-            && DirectoryBookmarks.directoryExists(assets.appendingPathComponent("quickeffects", isDirectory: true), fileManager: fileManager)
+        guard fileManager.isReadableFile(atPath: assets.path(percentEncoded: false)) else { return .unreadable }
+        if let managedBuildID, managedBuildID != unknownManagedBuildMarker, let buildNumber = Int(managedBuildID) {
+            if buildNumber <= lastPre29SteamBuildID { return .obsolete }
+        } else if !DirectoryBookmarks.directoryExists(assets.appendingPathComponent("datasets", isDirectory: true), fileManager: fileManager),
+                  !DirectoryBookmarks.directoryExists(assets.appendingPathComponent("quickeffects", isDirectory: true), fileManager: fileManager) {
+            return .obsolete
+        }
+        for relativePath in requiredReleaseFiles {
+            let path = assets.appendingPathComponent(relativePath).path(percentEncoded: false)
+            var isDirectory: ObjCBool = false
+            guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory), !isDirectory.boolValue else { return .incomplete }
+            guard fileManager.isReadableFile(atPath: path) else { return .unreadable }
+        }
+        return .current
     }
 
     nonisolated static func hasAssetsSubdirectory(_ rootURL: URL, fileManager: FileManager = .default) -> Bool {

@@ -63,9 +63,8 @@ struct EngineAssetsBanner: View {
                     InlineNoticeBanner(
                         tint: DesignTokens.Colors.Status.warning,
                         symbol: "exclamationmark.arrow.triangle.2.circlepath",
-                        title: Text("Wallpaper Engine assets are out of date"),
-                        message: setupController.engineAssetsError.map { Text(verbatim: $0) }
-                            ?? Text("Scenes follow Wallpaper Engine 2.9. Update the downloaded assets so scenes render as intended."),
+                        title: attentionTitle,
+                        message: setupController.engineAssetsError.map { Text(verbatim: $0) } ?? downloadAttentionMessage,
                         surface: .content
                     ) {
                         Button {
@@ -82,8 +81,8 @@ struct EngineAssetsBanner: View {
                     InlineNoticeBanner(
                         tint: DesignTokens.Colors.Status.warning,
                         symbol: "exclamationmark.arrow.triangle.2.circlepath",
-                        title: Text("Wallpaper Engine assets are out of date"),
-                        message: Text("Scenes follow Wallpaper Engine 2.9. Update Wallpaper Engine in Steam to refresh the linked assets."),
+                        title: attentionTitle,
+                        message: linkedAttentionMessage,
                         surface: .content
                     ) {
                         Button(action: openAssetsSettings) {
@@ -100,6 +99,29 @@ struct EngineAssetsBanner: View {
             .task {
                 engineInstaller.refreshManagedInstallState()
             }
+        }
+    }
+
+    private var attentionTitle: Text {
+        switch engineAssets.releaseHealth {
+        case .unreadable: Text("Wallpaper Engine assets can't be read")
+        case .incomplete: Text("Wallpaper Engine assets are incomplete")
+        case .current, .obsolete: Text("Wallpaper Engine assets are out of date")
+        }
+    }
+
+    private var downloadAttentionMessage: Text {
+        switch engineAssets.releaseHealth {
+        case .unreadable, .incomplete: Text("Some files Wallpaper Engine 2.9 needs are missing or unreadable. Download the assets again so scenes render as intended.")
+        case .current, .obsolete: Text("Scenes follow Wallpaper Engine 2.9. Update the downloaded assets so scenes render as intended.")
+        }
+    }
+
+    private var linkedAttentionMessage: Text {
+        switch engineAssets.releaseHealth {
+        case .unreadable: Text("Check the linked folder's permissions, or link it again.")
+        case .incomplete: Text("Some files Wallpaper Engine 2.9 needs are missing. Verify Wallpaper Engine's files in Steam to restore them.")
+        case .current, .obsolete: Text("Scenes follow Wallpaper Engine 2.9. Update Wallpaper Engine in Steam to refresh the linked assets.")
         }
     }
 

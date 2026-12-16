@@ -257,20 +257,40 @@ struct WorkshopEngineAssetsSection: View {
             return EngineAssetsStatusLine(message: error, tint: DesignTokens.Colors.Status.danger)
         }
         if engineInstaller.hasManagedInstall {
-            if engineAssets.hasOutdatedAssets {
+            switch engineAssets.releaseHealth {
+            case .unreadable, .incomplete:
+                return EngineAssetsStatusLine(
+                    message: String(localized: "Some files Wallpaper Engine 2.9 needs are missing or unreadable. Choose Update to download the assets again.", bundle: .appLanguage, comment: "Engine-assets settings status when the downloaded assets lack or can't read files required by Wallpaper Engine 2.9."),
+                    tint: DesignTokens.Colors.Status.warning
+                )
+            case .obsolete:
                 return EngineAssetsStatusLine(
                     message: String(localized: "These Wallpaper Engine assets predate version 2.9. Choose Update to download the current version.", bundle: .appLanguage, comment: "Engine-assets settings status when the downloaded assets are older than Wallpaper Engine 2.9."),
                     tint: DesignTokens.Colors.Status.warning
                 )
+            case .current:
+                return managedEngineAssetsStatusLine
             }
-            return managedEngineAssetsStatusLine
         }
         if engineAssets.isAuthorized {
-            if engineAssets.hasOutdatedAssets {
+            switch engineAssets.releaseHealth {
+            case .unreadable:
+                return EngineAssetsStatusLine(
+                    message: String(localized: "The linked Wallpaper Engine folder can't be read. Check its permissions, or link it again.", bundle: .appLanguage, comment: "Engine-assets settings status when the linked folder or one of its required files can't be read."),
+                    tint: DesignTokens.Colors.Status.danger
+                )
+            case .incomplete:
+                return EngineAssetsStatusLine(
+                    message: String(localized: "The linked folder is missing files Wallpaper Engine 2.9 needs. Verify Wallpaper Engine's files in Steam to restore them.", bundle: .appLanguage, comment: "Engine-assets settings status when the linked Steam folder lacks files required by Wallpaper Engine 2.9."),
+                    tint: DesignTokens.Colors.Status.warning
+                )
+            case .obsolete:
                 return EngineAssetsStatusLine(
                     message: String(localized: "These Wallpaper Engine assets predate version 2.9. Update Wallpaper Engine in Steam to refresh them.", bundle: .appLanguage, comment: "Engine-assets settings status when the linked Steam folder holds assets older than Wallpaper Engine 2.9."),
                     tint: DesignTokens.Colors.Status.warning
                 )
+            case .current:
+                break
             }
             let name = engineAssets.engineRootDisplayName ?? String(
                 localized: "selected folder",

@@ -23592,6 +23592,65 @@
         }
       }
     },
+    "Check the linked folder's permissions, or link it again." : {
+      "comment" : "Banner message on the display page when the linked Wallpaper Engine folder or one of its required files can't be read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen Sie die Berechtigungen des verknüpften Ordners oder verknüpfen Sie ihn erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the linked folder's permissions, or link it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compruebe los permisos de la carpeta vinculada o vuelva a vincularla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez les autorisations du dossier lié ou liez-le à nouveau."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンク済みフォルダのアクセス権を確認するか、もう一度リンクしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연결된 폴더의 권한을 확인하거나 다시 연결하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique as permissões da pasta vinculada ou vincule-a novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请检查已关联文件夹的权限，或重新关联。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請檢查已連結檔案夾的權限，或重新連結。"
+          }
+        }
+      }
+    },
     "Checking Steam for the latest Wallpaper Engine build." : {
       "comment" : "Engine-assets settings status while checking for updates.",
       "localizations" : {
@@ -110849,6 +110908,183 @@
         }
       }
     },
+    "Some files Wallpaper Engine 2.9 needs are missing or unreadable. Choose Update to download the assets again." : {
+      "comment" : "Engine-assets settings status when the downloaded assets lack or can't read files required by Wallpaper Engine 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Dateien, die Wallpaper Engine 2.9 benötigt, fehlen oder sind nicht lesbar. Wählen Sie „Aktualisieren“, um die Ressourcen erneut zu laden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some files Wallpaper Engine 2.9 needs are missing or unreadable. Choose Update to download the assets again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltan algunos archivos que necesita Wallpaper Engine 2.9 o no se pueden leer. Elija Actualizar para volver a descargar los recursos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains fichiers requis par Wallpaper Engine 2.9 sont manquants ou illisibles. Choisissez Mettre à jour pour télécharger à nouveau les ressources."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9 に必要な一部のファイルが見つからないか、読み込めません。「アップデート」を選択してアセットをもう一度ダウンロードしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9에 필요한 일부 파일이 없거나 읽을 수 없습니다. 업데이트를 선택하여 리소스를 다시 다운로드하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns arquivos necessários para o Wallpaper Engine 2.9 estão ausentes ou ilegíveis. Escolha Atualizar para baixar os recursos novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9 所需的部分文件缺失或无法读取。请选择“更新”以重新下载共享资源。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9 所需的部分檔案遺失或無法讀取。請選擇「更新」以重新下載共用資源。"
+          }
+        }
+      }
+    },
+    "Some files Wallpaper Engine 2.9 needs are missing or unreadable. Download the assets again so scenes render as intended." : {
+      "comment" : "Banner message on the display page when the downloaded Wallpaper Engine assets lack or can't read files required by version 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Dateien, die Wallpaper Engine 2.9 benötigt, fehlen oder sind nicht lesbar. Laden Sie die Ressourcen erneut, damit Szenen wie vorgesehen dargestellt werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some files Wallpaper Engine 2.9 needs are missing or unreadable. Download the assets again so scenes render as intended."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltan algunos archivos que necesita Wallpaper Engine 2.9 o no se pueden leer. Vuelva a descargar los recursos para que las escenas se muestren como está previsto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains fichiers requis par Wallpaper Engine 2.9 sont manquants ou illisibles. Téléchargez à nouveau les ressources pour que les scènes s'affichent comme prévu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9 に必要な一部のファイルが見つからないか、読み込めません。シーンを正しく表示するには、アセットをもう一度ダウンロードしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9에 필요한 일부 파일이 없거나 읽을 수 없습니다. 장면이 의도대로 표시되도록 리소스를 다시 다운로드하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns arquivos necessários para o Wallpaper Engine 2.9 estão ausentes ou ilegíveis. Baixe os recursos novamente para que as cenas sejam exibidas como previsto."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9 所需的部分文件缺失或无法读取。请重新下载共享资源，以确保场景正确显示。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9 所需的部分檔案遺失或無法讀取。請重新下載共用資源，以確保場景正確顯示。"
+          }
+        }
+      }
+    },
+    "Some files Wallpaper Engine 2.9 needs are missing. Verify Wallpaper Engine's files in Steam to restore them." : {
+      "comment" : "Banner message on the display page when the linked Steam folder lacks files required by Wallpaper Engine 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Dateien, die Wallpaper Engine 2.9 benötigt, fehlen. Überprüfen Sie die Dateien von Wallpaper Engine in Steam, um sie wiederherzustellen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some files Wallpaper Engine 2.9 needs are missing. Verify Wallpaper Engine's files in Steam to restore them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltan algunos archivos que necesita Wallpaper Engine 2.9. Verifique los archivos de Wallpaper Engine en Steam para restaurarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains fichiers requis par Wallpaper Engine 2.9 sont manquants. Vérifiez les fichiers de Wallpaper Engine dans Steam pour les restaurer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9 に必要な一部のファイルが見つかりません。Steam で Wallpaper Engine のファイルを検証して復元してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9에 필요한 일부 파일이 없습니다. Steam에서 Wallpaper Engine 파일을 검사하여 복원하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns arquivos necessários para o Wallpaper Engine 2.9 estão ausentes. Verifique os arquivos do Wallpaper Engine no Steam para restaurá-los."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9 所需的部分文件缺失。请在 Steam 中验证 Wallpaper Engine 文件的完整性以恢复这些文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 2.9 所需的部分檔案遺失。請在 Steam 中驗證 Wallpaper Engine 檔案的完整性以還原這些檔案。"
+          }
+        }
+      }
+    },
     "Some files could not be deleted: %@" : {
       "comment" : "Error after clearing the System Wallpaper library. Placeholder is a file name list.",
       "extractionState" : "manual",
@@ -120207,6 +120443,124 @@
         }
       }
     },
+    "The Wallpaper Engine assets are missing files that version 2.9 needs. Download them again or verify Wallpaper Engine's files in Steam." : {
+      "comment" : "Scene resources diagnostic when the linked assets lack files required by Wallpaper Engine 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den Wallpaper Engine-Ressourcen fehlen Dateien, die Version 2.9 benötigt. Laden Sie sie erneut oder überprüfen Sie die Dateien von Wallpaper Engine in Steam."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Wallpaper Engine assets are missing files that version 2.9 needs. Download them again or verify Wallpaper Engine's files in Steam."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A los recursos de Wallpaper Engine les faltan archivos que necesita la versión 2.9. Vuelva a descargarlos o verifique los archivos de Wallpaper Engine en Steam."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il manque aux ressources de Wallpaper Engine des fichiers requis par la version 2.9. Téléchargez-les à nouveau ou vérifiez les fichiers de Wallpaper Engine dans Steam."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine アセットに、バージョン 2.9 に必要なファイルがありません。もう一度ダウンロードするか、Steam で Wallpaper Engine のファイルを検証してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 리소스에 버전 2.9에 필요한 파일이 없습니다. 다시 다운로드하거나 Steam에서 Wallpaper Engine 파일을 검사하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltam nos recursos do Wallpaper Engine arquivos necessários para a versão 2.9. Baixe-os novamente ou verifique os arquivos do Wallpaper Engine no Steam."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 共享资源缺少 2.9 版所需的文件。请重新下载，或在 Steam 中验证 Wallpaper Engine 文件的完整性。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 共用資源缺少 2.9 版所需的檔案。請重新下載，或在 Steam 中驗證 Wallpaper Engine 檔案的完整性。"
+          }
+        }
+      }
+    },
+    "The Wallpaper Engine assets can't be read. Check the folder's permissions or link it again." : {
+      "comment" : "Scene resources diagnostic when the linked assets folder or one of its required files can't be read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wallpaper Engine-Ressourcen können nicht gelesen werden. Prüfen Sie die Berechtigungen des Ordners oder verknüpfen Sie ihn erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Wallpaper Engine assets can't be read. Check the folder's permissions or link it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pueden leer los recursos de Wallpaper Engine. Compruebe los permisos de la carpeta o vuelva a vincularla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les ressources de Wallpaper Engine. Vérifiez les autorisations du dossier ou liez-le à nouveau."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine アセットを読み込めません。フォルダのアクセス権を確認するか、もう一度リンクしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 리소스를 읽을 수 없습니다. 폴더 권한을 확인하거나 다시 연결하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler os recursos do Wallpaper Engine. Verifique as permissões da pasta ou vincule-a novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取 Wallpaper Engine 共享资源。请检查该文件夹的权限，或重新关联。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取 Wallpaper Engine 共用資源。請檢查該檔案夾的權限，或重新連結。"
+          }
+        }
+      }
+    },
     "The linked Wallpaper Engine assets predate version 2.9. Update Wallpaper Engine so scenes render as intended." : {
       "comment" : "Scene resources diagnostic when the linked assets are older than Wallpaper Engine 2.9.",
       "localizations" : {
@@ -120262,6 +120616,124 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已連結的 Wallpaper Engine 共用資源早於 2.9 版。請更新 Wallpaper Engine，以確保場景正確顯示。"
+          }
+        }
+      }
+    },
+    "The linked Wallpaper Engine folder can't be read. Check its permissions, or link it again." : {
+      "comment" : "Engine-assets settings status when the linked folder or one of its required files can't be read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der verknüpfte Wallpaper Engine-Ordner kann nicht gelesen werden. Prüfen Sie seine Berechtigungen oder verknüpfen Sie ihn erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The linked Wallpaper Engine folder can't be read. Check its permissions, or link it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer la carpeta vinculada de Wallpaper Engine. Compruebe sus permisos o vuelva a vincularla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dossier Wallpaper Engine lié. Vérifiez ses autorisations ou liez-le à nouveau."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンク済みの Wallpaper Engine フォルダを読み込めません。アクセス権を確認するか、もう一度リンクしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연결된 Wallpaper Engine 폴더를 읽을 수 없습니다. 권한을 확인하거나 다시 연결하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler a pasta vinculada do Wallpaper Engine. Verifique as permissões ou vincule-a novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取已关联的 Wallpaper Engine 文件夹。请检查其权限，或重新关联。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取已連結的 Wallpaper Engine 檔案夾。請檢查其權限，或重新連結。"
+          }
+        }
+      }
+    },
+    "The linked folder is missing files Wallpaper Engine 2.9 needs. Verify Wallpaper Engine's files in Steam to restore them." : {
+      "comment" : "Engine-assets settings status when the linked Steam folder lacks files required by Wallpaper Engine 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im verknüpften Ordner fehlen Dateien, die Wallpaper Engine 2.9 benötigt. Überprüfen Sie die Dateien von Wallpaper Engine in Steam, um sie wiederherzustellen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The linked folder is missing files Wallpaper Engine 2.9 needs. Verify Wallpaper Engine's files in Steam to restore them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A la carpeta vinculada le faltan archivos que necesita Wallpaper Engine 2.9. Verifique los archivos de Wallpaper Engine en Steam para restaurarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il manque au dossier lié des fichiers requis par Wallpaper Engine 2.9. Vérifiez les fichiers de Wallpaper Engine dans Steam pour les restaurer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンク済みフォルダに、Wallpaper Engine 2.9 に必要なファイルがありません。Steam で Wallpaper Engine のファイルを検証して復元してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연결된 폴더에 Wallpaper Engine 2.9에 필요한 파일이 없습니다. Steam에서 Wallpaper Engine 파일을 검사하여 복원하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltam na pasta vinculada arquivos necessários para o Wallpaper Engine 2.9. Verifique os arquivos do Wallpaper Engine no Steam para restaurá-los."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已关联的文件夹缺少 Wallpaper Engine 2.9 所需的文件。请在 Steam 中验证 Wallpaper Engine 文件的完整性以恢复这些文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已連結的檔案夾缺少 Wallpaper Engine 2.9 所需的檔案。請在 Steam 中驗證 Wallpaper Engine 檔案的完整性以還原這些檔案。"
           }
         }
       }
@@ -140353,6 +140825,65 @@
         }
       }
     },
+    "Wallpaper Engine assets are incomplete" : {
+      "comment" : "Banner title on the display page when the Wallpaper Engine assets lack files required by version 2.9.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine-Ressourcen sind unvollständig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine assets are incomplete"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los recursos de Wallpaper Engine están incompletos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les ressources de Wallpaper Engine sont incomplètes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine アセットが不完全です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 리소스가 불완전함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os recursos do Wallpaper Engine estão incompletos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 共享资源不完整"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 共用資源不完整"
+          }
+        }
+      }
+    },
     "Wallpaper Engine assets are linked and up to date." : {
       "comment" : "Engine-assets settings status when downloaded assets are current.",
       "localizations" : {
@@ -140700,6 +141231,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚未準備 Wallpaper Engine 共用資源"
+          }
+        }
+      }
+    },
+    "Wallpaper Engine assets can't be read" : {
+      "comment" : "Banner title on the display page when the Wallpaper Engine assets folder or one of its required files can't be read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine-Ressourcen können nicht gelesen werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine assets can't be read"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pueden leer los recursos de Wallpaper Engine"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les ressources de Wallpaper Engine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine アセットを読み込めません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wallpaper Engine 리소스를 읽을 수 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler os recursos do Wallpaper Engine"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取 Wallpaper Engine 共享资源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取 Wallpaper Engine 共用資源"
           }
         }
       }
