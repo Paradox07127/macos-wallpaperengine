@@ -145,11 +145,12 @@ extension WPEParitySceneDriverTests {
     var ordinaryErrors = 0;
     var propertyStage = 0;
     var lastCurrent;
+    var currentAtProperties;
     function own(object, key) { return Object.prototype.hasOwnProperty.call(object, key); }
+    function hasMediaKey(object) { return own(object, '$mediaThumbnail') || own(object, '$mediaPreviousThumbnail'); }
     export function applyUserProperties(properties) {
-        if (own(properties, '$mediaThumbnail') || own(properties, '$mediaPreviousThumbnail')) payloadErrors += 1;
-        var current = engine.userProperties['$mediaThumbnail'];
-        if (typeof current === 'string' && scriptProperties.currentName !== current) observerErrors += 1;
+        if (hasMediaKey(properties) || hasMediaKey(engine.userProperties)) payloadErrors += 1;
+        currentAtProperties = scriptProperties.currentName;
         if (own(properties, 'ordinary')) {
             if (properties.ordinary === 0.75) {
                 ordinaryCalls += 1;
@@ -160,13 +161,13 @@ extension WPEParitySceneDriverTests {
         propertyStage = 1;
     }
     export function mediaThumbnailChanged(event) {
-        var current = engine.userProperties['$mediaThumbnail'];
-        var previous = engine.userProperties['$mediaPreviousThumbnail'];
-        if (typeof current !== 'string' || current.length === 0) identityErrors += 1;
+        var current = scriptProperties.currentName;
+        var previous = scriptProperties.previousName;
+        if (hasMediaKey(engine.userProperties)) identityErrors += 1;
+        if (typeof current !== 'string' || current.length === 0 || current === 'unseeded-current') identityErrors += 1;
         if (mediaCalls > 0 && (current === lastCurrent || previous !== lastCurrent)) identityErrors += 1;
-        if (mediaCalls === 0 && previous !== undefined && previous !== '') identityErrors += 1;
-        if (propertyStage !== 1 || scriptProperties.currentName !== current) observerErrors += 1;
-        if (mediaCalls > 0 && scriptProperties.previousName !== previous) observerErrors += 1;
+        if (mediaCalls === 0 && previous !== 'unseeded-previous') identityErrors += 1;
+        if (propertyStage !== 1 || currentAtProperties !== current) observerErrors += 1;
         lastCurrent = current;
         mediaCalls += 1;
         propertyStage = 2;
