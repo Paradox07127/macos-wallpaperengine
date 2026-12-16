@@ -459,13 +459,7 @@ final class WPEParityScriptWiringTests: XCTestCase {
         guard let root = TestScratch.externalFixtureURL(pathKey: "WPE_HLSL_CAPTURE_DIR") else {
             throw XCTSkip("Set LIVEWALLPAPER_EXTERNAL_FIXTURES=1 and WPE_HLSL_CAPTURE_DIR=<hlsl-capture directory>")
         }
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let install = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let wpeAssets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: wpeAssets.appending(path: "scripts/jsclasses/baseclasses.js").path)
-        else {
-            throw XCTSkip("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (scripts/jsclasses)")
-        }
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let sceneDirectory = root.appending(path: "scene-sources/\(sceneID)")
         var json = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: sceneDirectory.appending(path: "scene.json"))
@@ -474,21 +468,16 @@ final class WPEParityScriptWiringTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(
             data: JSONSerialization.data(withJSONObject: json), userValues: [:]
         )
-        let assets = WPEParityProgramAssets(sceneDirectory: sceneDirectory,
-                                            assetRoots: [root.appending(path: "wpeassets"), wpeAssets])
+        let assets = WPEParityProgramAssets(sceneDirectory: sceneDirectory, assetRoots: [wpeAssets])
         let plan = try WPEParityFramePlan(document: document, assets: assets, settings: Self.settings,
                                           width: Self.width, height: Self.height)
-        let geometryCompiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
-        let store = try WPEParityShaderStore(
-            compiler: WPEParityFixtureShaderCompiler(directory: root, programs: plan.loadPrograms,
-                                                     geometryCompiler: geometryCompiler,
-                                                     uncapturedUtilityPrograms: WPEParityFixtureShaderCompiler.utilityPrograms(in: plan)),
-            diskCache: WPEParityShaderDiskCache(cachesURL: scratch.appending(path: "cache"))
-        )
+        let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
+        let store = WPEParityShaderStore(compiler: compiler,
+                                         diskCache: WPEParityShaderDiskCache(cachesURL: scratch.appending(path: "cache")))
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let renderer = try await WPEParityFrameRenderer(
             plan: plan, device: device, queue: XCTUnwrap(device.makeCommandQueue()),
-            shaders: WPEParityFrameShaderSource(store: store, compilerIdentity: "hlsl-capture-2026-10-12",
+            shaders: WPEParityFrameShaderSource(store: store, compilerIdentity: compiler.compilerIdentity,
                                                 bindingABIVersion: 1),
             particleSeed: 1
         )

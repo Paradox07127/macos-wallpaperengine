@@ -142,12 +142,7 @@ final class WPEParityEffectToggleTests: XCTestCase {
     /// A 32x32 solid layer whose first effect draws `firstwriter` into its own FBO and then passes that FBO through;
     /// a second effect keeps the first one out of the passes that draw with the layer's matrices.
     private func makeFirstWriterDriver(discards: Bool) async throws -> DriverHarness {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let install = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let wpeAssets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: wpeAssets.appending(path: "materials/util").path) else {
-            throw XCTSkip("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (materials/util)")
-        }
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let compiler: WPEParityHelperShaderCompiler
         switch WPEParityShaderToolchain.makeCompiler() {
         case let .success(found): compiler = found
@@ -227,12 +222,7 @@ final class WPEParityEffectToggleTests: XCTestCase {
     /// A 64x16 scene over the installed WPE assets whose `toggle` model, material and effect sample `texture`.
     private func makeSyntheticDriver(texture: Data, objects: [[String: Any]],
                                      userPropertiesJSON: String = "{}") async throws -> DriverHarness {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let install = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let wpeAssets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: wpeAssets.appending(path: "materials/util").path) else {
-            throw XCTSkip("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (materials/util)")
-        }
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let compiler: WPEParityHelperShaderCompiler
         switch WPEParityShaderToolchain.makeCompiler() {
         case let .success(found): compiler = found
@@ -343,12 +333,7 @@ final class WPEParityEffectToggleTests: XCTestCase {
         guard let root = TestScratch.externalFixtureURL(pathKey: "WPE_HLSL_CAPTURE_DIR") else {
             throw XCTSkip("Set LIVEWALLPAPER_EXTERNAL_FIXTURES=1 and WPE_HLSL_CAPTURE_DIR=<hlsl-capture directory>")
         }
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let install = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let wpeAssets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: wpeAssets.appending(path: "materials/util").path) else {
-            throw XCTSkip("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (materials/util)")
-        }
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         return (root, wpeAssets)
     }
 
@@ -361,10 +346,9 @@ final class WPEParityEffectToggleTests: XCTestCase {
 
     private func assets(_ root: URL, _ wpeAssets: URL) -> WPEParityProgramAssets {
         WPEParityProgramAssets(sceneDirectory: root.appending(path: "scene-sources/\(Self.sceneID)"),
-                               assetRoots: [root.appending(path: "wpeassets"), wpeAssets])
+                               assetRoots: [wpeAssets])
     }
 
-    /// The capture scene with its JSON edited by `edit`, compiled from the capture's stages.
     private func makeFixtureRenderer(aliasing: Bool = false,
                                      edit: (inout [String: Any]) -> Void = { _ in }) async throws -> Fixture {
         let (root, wpeAssets) = try paths()
@@ -375,15 +359,14 @@ final class WPEParityEffectToggleTests: XCTestCase {
         settings.renderTargetAliasing = aliasing
         let plan = try WPEParityFramePlan(document: document, assets: assets(root, wpeAssets),
                                           settings: settings, width: Self.width, height: Self.height)
-        let store = try WPEParityShaderStore(
-            compiler: WPEParityFixtureShaderCompiler(directory: root, programs: plan.loadPrograms),
-            diskCache: WPEParityShaderDiskCache(cachesURL: scratch.appending(path: "cache"))
-        )
+        let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
+        let store = WPEParityShaderStore(compiler: compiler,
+                                         diskCache: WPEParityShaderDiskCache(cachesURL: scratch.appending(path: "cache")))
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let queue = try XCTUnwrap(device.makeCommandQueue())
         let renderer = try await WPEParityFrameRenderer(
             plan: plan, device: device, queue: queue,
-            shaders: WPEParityFrameShaderSource(store: store, compilerIdentity: "hlsl-capture-2026-10-12",
+            shaders: WPEParityFrameShaderSource(store: store, compilerIdentity: compiler.compilerIdentity,
                                                 bindingABIVersion: 1),
             particleSeed: 1
         )

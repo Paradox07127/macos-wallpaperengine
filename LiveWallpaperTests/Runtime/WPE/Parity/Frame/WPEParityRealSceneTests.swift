@@ -350,13 +350,7 @@ final class WPEParityRealSceneTests: XCTestCase {
         guard let root = TestScratch.externalFixtureURL(pathKey: "WPE_HLSL_CAPTURE_DIR") else {
             throw XCTSkip("Set LIVEWALLPAPER_EXTERNAL_FIXTURES=1 and WPE_HLSL_CAPTURE_DIR=<hlsl-capture directory>")
         }
-        // The sandboxed test host's home is its container; the WPE install lives in the account's real home.
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let install = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let wpeAssets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: wpeAssets.appending(path: "materials/util").path) else {
-            throw XCTSkip("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (materials/util)")
-        }
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let sceneDirectory = root.appending(path: "scene-sources/\(sceneID)")
         var json = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: sceneDirectory.appending(path: "scene.json"))

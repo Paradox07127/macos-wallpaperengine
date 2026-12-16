@@ -147,7 +147,7 @@ extension WPEParitySceneDriverTests {
 
     private func tubeLightInputs() throws -> (WPEParityProgramAssets, WPEParityHelperShaderCompiler) {
         let engine: URL
-        do { engine = try WPEParityExternalFixtures.directory("WPE_ASSETS_DIR") } catch {
+        do { engine = try WPEParityExternalFixtures.engineAssets() } catch {
             throw TestScratch.requiredInputError(error, failure: NSError(
                 domain: "WPEParityTubeLightProductTests.RequiredInputs", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "required Wallpaper Engine 2.9 asset sources: \(error)"]

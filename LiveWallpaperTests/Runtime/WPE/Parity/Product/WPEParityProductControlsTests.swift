@@ -182,7 +182,7 @@ final class WPEParityProductControlsTests: XCTestCase {
         let particle = Data(#"{"maxcount":8,"renderer":[],"controlpoint":[{"id":0,"flags":1}],"emitter":[{"name":"sphererandom","controlpoint":0,"rate":1000,"flags":2,"distancemax":0}],"initializer":[{"name":"lifetimerandom","min":10,"max":10}]}"#.utf8)
         let assets = WPEParityProgramAssets(sources: [
             .lookup(scratch) { $0 == "particles/follow.json" ? particle : nil },
-            .engine(.directory(fixture.root.appending(path: "wpeassets"))), .engine(.directory(fixture.wpeAssets)),
+            .engine(.directory(fixture.wpeAssets)),
         ])
         let document = try WPESceneDocumentParser.parse(data: Data(#"""
         {"camera":{"center":"0 0 -1","eye":"0 0 0","up":"0 1 0"},
@@ -330,14 +330,7 @@ final class WPEParityProductControlsTests: XCTestCase {
         case let .success(found): compiler = found
         case let .failure(reason): throw XCTSkip("\(reason)")
         }
-        // The sandboxed test host's home is its container; the WPE install lives in the account's real home.
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let install = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let wpeAssets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: wpeAssets.appending(path: "materials/util").path) else {
-            throw XCTSkip("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (materials/util)")
-        }
-        return Fixture(root: root, wpeAssets: wpeAssets, compiler: compiler)
+        return try Fixture(root: root, wpeAssets: WPEParityExternalFixtures.engineAssets(), compiler: compiler)
     }
 
     private func sceneInputs(_ sceneID: String, fixture: Fixture) throws -> (WPESceneDocument, WPEParityProgramAssets) {
@@ -345,9 +338,7 @@ final class WPEParityProductControlsTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(
             data: Data(contentsOf: sceneDirectory.appending(path: "scene.json")), userValues: [:]
         )
-        return (document, WPEParityProgramAssets(sceneDirectory: sceneDirectory,
-                                                 assetRoots: [fixture.root.appending(path: "wpeassets"),
-                                                              fixture.wpeAssets]))
+        return (document, WPEParityProgramAssets(sceneDirectory: sceneDirectory, assetRoots: [fixture.wpeAssets]))
     }
 
     /// The fixture scene installed as an extracted `.cache` scene in `directoryName` and adopted by a fresh actor.
@@ -377,8 +368,7 @@ final class WPEParityProductControlsTests: XCTestCase {
                                         propertyOverrides: propertyOverrides),
             entryResolver: SceneResourceResolver(cacheRootURL: sceneDirectory),
             projectRoot: sceneDirectory,
-            assets: WPEParityProgramAssets(sceneDirectory: sceneDirectory,
-                                           assetRoots: [root.appending(path: "wpeassets"), wpeAssets]),
+            assets: WPEParityProgramAssets(sceneDirectory: sceneDirectory, assetRoots: [wpeAssets]),
             settings: WPEParityProgramSettings(),
             compiler: compiler,
             device: device,

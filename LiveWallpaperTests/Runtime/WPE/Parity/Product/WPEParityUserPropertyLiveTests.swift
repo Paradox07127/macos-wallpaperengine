@@ -376,12 +376,7 @@ final class WPEParityUserPropertyLiveTests: XCTestCase {
         case let .success(found): compiler = found
         case let .failure(reason): throw XCTSkip("\(reason)")
         }
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let install = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let wpeAssets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: wpeAssets.appending(path: "materials/util").path) else {
-            throw XCTSkip("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (materials/util)")
-        }
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         return Fixture(root: root, wpeAssets: wpeAssets, compiler: compiler)
     }
 
@@ -448,8 +443,7 @@ final class WPEParityUserPropertyLiveTests: XCTestCase {
         let sceneJSON = try JSONSerialization.data(withJSONObject: json)
         try sceneJSON.write(to: sceneURL)
 
-        let assets = WPEParityProgramAssets(sceneDirectory: sceneDirectory,
-                                            assetRoots: [fixture.root.appending(path: "wpeassets"), fixture.wpeAssets])
+        let assets = WPEParityProgramAssets(sceneDirectory: sceneDirectory, assetRoots: [fixture.wpeAssets])
         let document = try WPESceneDocumentParser.parse(data: sceneJSON, userValues: [:])
         let plan = try WPEParityFramePlan(document: document, assets: assets, settings: WPEParityProgramSettings(),
                                           width: Int(Self.size.width), height: Int(Self.size.height))

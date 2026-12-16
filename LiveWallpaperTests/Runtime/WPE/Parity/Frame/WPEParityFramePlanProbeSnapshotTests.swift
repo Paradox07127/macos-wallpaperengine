@@ -18,13 +18,13 @@ final class WPEParityFramePlanProbeSnapshotTests: XCTestCase {
 
     func testScene2955378002ProbesTheSameFramesAndMipRequest() async throws {
         try await assertWorkshop("2955378002", Snapshot(
-            probes: 28, mipRequested: false, digest: "d2e48266d587d2c7301b4804f01a267e50b3f08df37bf9c9ff52844ca9663a24"
+            probes: 28, mipRequested: false, digest: "6102bad40949ded0721d59985980e708109c26faeabaa769aa725443460a49bd"
         ))
     }
 
     func testCaptureScene3815666789ProbesTheSameFramesAndMipRequest() async throws {
         try await assertCapture("3815666789", Snapshot(
-            probes: 8, mipRequested: false, digest: "e3be672e34a796f8f7e6d81f71e07321040712340f4dae73568aa6802c9e6573"
+            probes: 8, mipRequested: false, digest: "4deff00b0964d5ec125c3ab15041ea51d7a1e207b3d601a4328a294c5ab84d8b"
         ))
     }
 
@@ -35,18 +35,16 @@ final class WPEParityFramePlanProbeSnapshotTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(
             data: Data(contentsOf: directory.appending(path: "scene.json")), userValues: [:]
         )
-        let assets = WPEParityProgramAssets(sceneDirectory: directory,
-                                            assetRoots: [root.appending(path: "wpeassets"), wpeAssets])
+        let assets = WPEParityProgramAssets(sceneDirectory: directory, assetRoots: [wpeAssets])
         let plan = try WPEParityFramePlan(document: document, assets: assets,
                                           settings: WPEParityProgramSettings(bloom: true, hdrPostProcessing: true, msaaSampleCount: 2),
                                           width: 1920, height: 1080)
         let scratch = FileManager.default.temporaryDirectory.appending(path: "probe-snapshot-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
-        let store = try WPEParityShaderStore(
-            compiler: WPEParityFixtureShaderCompiler(directory: root, programs: plan.loadPrograms),
-            diskCache: WPEParityShaderDiskCache(cachesURL: scratch)
-        )
-        let shaders = WPEParityFrameShaderSource(store: store, compilerIdentity: "hlsl-capture-2026-10-12",
+        let compiler = try WPEParityExternalFixtures.compiler(at: scratch.appending(path: "shaderc"))
+        let store = WPEParityShaderStore(compiler: compiler,
+                                         diskCache: WPEParityShaderDiskCache(cachesURL: scratch.appending(path: "shaders")))
+        let shaders = WPEParityFrameShaderSource(store: store, compilerIdentity: compiler.compilerIdentity,
                                                  bindingABIVersion: 1)
         let actual = try await Self.snapshot(plan, shaders: shaders)
         XCTAssertEqual(actual, expected, "capture scene \(id)")

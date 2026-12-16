@@ -2065,23 +2065,19 @@ final class WPEParityTextDrawTests: XCTestCase {
         json["general"] = general
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: json),
                                                         userValues: [:])
-        let assets = WPEParityProgramAssets(sceneDirectory: sceneDirectory,
-                                            assetRoots: [root.appending(path: "wpeassets"), wpeAssets])
+        let assets = WPEParityProgramAssets(sceneDirectory: sceneDirectory, assetRoots: [wpeAssets])
         let plan = try WPEParityFramePlan(document: document, assets: assets,
                                           settings: WPEParityProgramSettings(bloom: true, hdrPostProcessing: true,
                                                                              msaaSampleCount: 2),
                                           width: 1920, height: 1080)
-        let geometryCompiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
-        let store = try WPEParityShaderStore(
-            compiler: WPEParityFixtureShaderCompiler(directory: root, programs: plan.loadPrograms,
-                                                     geometryCompiler: geometryCompiler),
-            diskCache: WPEParityShaderDiskCache(cachesURL: scratch.appending(path: "cache"))
-        )
+        let compiler = try WPEParityHelperShaderCompiler.local(workDirectory: scratch.appending(path: "shaderc"))
+        let store = WPEParityShaderStore(compiler: compiler,
+                                         diskCache: WPEParityShaderDiskCache(cachesURL: scratch.appending(path: "cache")))
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
         let queue = try XCTUnwrap(device.makeCommandQueue())
         let renderer = try await WPEParityFrameRenderer(
             plan: plan, device: device, queue: queue,
-            shaders: WPEParityFrameShaderSource(store: store, compilerIdentity: "hlsl-capture-2026-10-12",
+            shaders: WPEParityFrameShaderSource(store: store, compilerIdentity: compiler.compilerIdentity,
                                                 bindingABIVersion: 1),
             particleSeed: 1
         )

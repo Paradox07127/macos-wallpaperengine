@@ -147,23 +147,9 @@ final class WPEParityFrameCostTests: XCTestCase {
         XCTAssertNil(commandBuffer.error, label)
     }
 
-    private func home() throws -> URL {
-        // The sandboxed test host's home is its container; the WPE install lives in the account's real home.
-        try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-    }
-
-    private func wpeAssets(requiring path: String) throws -> URL {
-        let install = try home().appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let assets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: assets.appending(path: path).path) else {
-            throw XCTSkip("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (\(path))")
-        }
-        return assets
-    }
-
     /// A white 64 pt clock text and a blue solid layer in a black orthographic scene without bloom.
     private func syntheticTextRenderer() async throws -> (WPEParityFrameRenderer, WPEParityFramePlan) {
-        let wpeAssets = try wpeAssets(requiring: "fonts/NotoSans-Regular.ttf")
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let (width, height) = (1024, 512)
         let scene: [String: Any] = [
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
@@ -200,7 +186,7 @@ final class WPEParityFrameCostTests: XCTestCase {
         guard let root = TestScratch.externalFixtureURL(pathKey: "WPE_HLSL_CAPTURE_DIR") else {
             throw XCTSkip("Set LIVEWALLPAPER_EXTERNAL_FIXTURES=1 and WPE_HLSL_CAPTURE_DIR=<hlsl-capture directory>")
         }
-        let wpeAssets = try wpeAssets(requiring: "materials/util")
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let sceneDirectory = root.appending(path: "scene-sources/\(sceneID)")
         var json = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: sceneDirectory.appending(path: "scene.json"))

@@ -437,9 +437,7 @@ final class WPEParitySceneDriverTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(
             data: Data(contentsOf: sceneDirectory.appending(path: "scene.json")), userValues: [:]
         )
-        // The capture's wpeassets/ holds only shaders; util materials come from the WPE install.
-        return (document, WPEParityProgramAssets(sceneDirectory: sceneDirectory,
-                                                 assetRoots: [root.appending(path: "wpeassets"), wpeAssets]))
+        return (document, WPEParityProgramAssets(sceneDirectory: sceneDirectory, assetRoots: [wpeAssets]))
     }
 
     func readBack(_ texture: MTLTexture, device: MTLDevice) throws -> [UInt8] {

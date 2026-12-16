@@ -34,13 +34,13 @@ enum WPEParityExternalFixtures {
     static func engineAssets() throws -> URL {
         let engine = try directory("WPE_ASSETS_DIR")
         for (path, expected) in [
-            ("shaders/genericimage2.vert", "97370dbb18746d61629edf77ee2c30afe07605f5270f8a29a406b414932368bb"),
-            ("shaders/genericparticle.geom", "b0047bfbbff1da70654681a06885ea4893ca7ccd7b7647bbbe6b04ec7fd4ba13"),
+            ("shaders/genericimage2.vert", "353fa89ab1a186d714610b636409935c885e9f6dc4bee395404c6cd39f287fb3"),
+            ("shaders/genericparticle.geom", "6df52ef81c49fc28b891579ae80774343594373a9a0c9f45384a323b2e8af0b9"),
             ("materials/util/white.tex", "ac8a6c0726bf5744e816300278cf42bbe660ea885088e77bbbfb136725a26bdd"),
         ] where try SHA256.hash(data: Data(contentsOf: engine.appending(path: path)))
             .map({ String(format: "%02x", $0) }).joined() != expected {
             throw NSError(domain: "WPEParityExternalFixtures.EngineAssets", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "WPE_ASSETS_DIR is not a Wallpaper Engine 2.8.42 assets root: \(path) differs",
+                NSLocalizedDescriptionKey: "WPE_ASSETS_DIR is not a Wallpaper Engine 2.9.50 assets root: \(path) differs",
             ])
         }
         return engine

@@ -429,13 +429,7 @@ final class WPEParitySpanTests: XCTestCase {
         case let .success(found): compiler = found
         case let .failure(reason): throw missingInput("\(reason)", required: requiredInputs)
         }
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let install = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        let wpeAssets = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) } ?? install
-        guard FileManager.default.fileExists(atPath: wpeAssets.appending(path: "materials/util").path) else {
-            throw missingInput("Set WPE_ASSETS_DIR to a WPE 2.8.42 assets directory (materials/util)",
-                               required: requiredInputs)
-        }
+        let wpeAssets = try WPEParityExternalFixtures.engineAssets()
         let relativePath = "wpe-cache/\(UUID().uuidString)"
         let sceneDirectory = scratch.appending(path: relativePath, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: sceneDirectory.deletingLastPathComponent(),
@@ -485,8 +479,7 @@ final class WPEParitySpanTests: XCTestCase {
                                         entryFile: "scene.json", capabilityTier: .degraded),
             entryResolver: SceneResourceResolver(cacheRootURL: sceneDirectory),
             projectRoot: sceneDirectory,
-            assets: WPEParityProgramAssets(sceneDirectory: sceneDirectory,
-                                           assetRoots: [root.appending(path: "wpeassets"), wpeAssets]),
+            assets: WPEParityProgramAssets(sceneDirectory: sceneDirectory, assetRoots: [wpeAssets]),
             settings: WPEParityProgramSettings(),
             compiler: compiler,
             device: device,
