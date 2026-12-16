@@ -533,6 +533,10 @@ extension WPEParityFrameRenderer {
             defaults[.init(objectID: text.object.id, name: "size")] =
                 .vector(SIMD4(lowHalf: text.scriptSize, highHalf: .zero))
         }
+        for image in plan.document.imageObjects {
+            guard let size = layers.layers[image.id]?.size else { continue }
+            defaults[.init(objectID: image.id, name: "size")] = .vector(SIMD4(lowHalf: size, highHalf: .zero))
+        }
         defaults.merge(videos.scriptFieldDefaults) { _, actual in actual }
         // Root zoom starts at 1 (140186c90.c:136); the root pose is the scene's root camera.
         defaults[.init(objectID: "", name: "cameraTransforms.eye")] = .vector(SIMD4(rootCamera.eye, 0))

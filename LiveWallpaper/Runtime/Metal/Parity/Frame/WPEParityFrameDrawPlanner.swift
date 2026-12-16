@@ -200,6 +200,10 @@ struct WPEParityFrameDrawPlanner {
         return true
     }
 
+    mutating func setImageSize(_ id: String, size: SIMD2<Float>) {
+        layers.setSize(id, size: size)
+    }
+
     /// A parameter-only field update keeps the admitted mesh/PSO and supplies new actual glyph RV writes.
     func refreshTextParameters(_ draw: inout WPEParityFrameDrawPlan, operation: Int) {
         guard case let .scene(description)? = frame.draws[operation], case .textGlyphs = description.geometry else { return }

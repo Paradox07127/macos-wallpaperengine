@@ -1625,6 +1625,45 @@ final class WPEParityTextDrawTests: XCTestCase {
         XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
     }
 
+    func testScriptImageSizeResizesTheDrawnQuadAroundItsAlignment() async throws {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Self.syntheticScene(effect: false)) as? [String: Any])
+        var objects = try XCTUnwrap(json["objects"] as? [[String: Any]])
+        let script = """
+        let frame = 0;
+        export function update(value) {
+            frame += 1;
+            if (frame === 1) thisLayer.size = new Vec2(400, 60);
+            return value;
+        }
+        """
+        objects.insert(["id": 2, "image": "models/util/solidlayer.json", "size": "200 100", "alignment": "topleft",
+                        "origin": "50 230 0", "color": "0 0 1", "alpha": ["value": 1, "script": script]], at: 0)
+        json["objects"] = objects
+        let fixture = try await makeSyntheticRenderer(effect: false, scene: JSONSerialization.data(withJSONObject: json),
+                                                      scripted: true)
+        let renderer = fixture.renderer
+        try await encode(renderer, label: "size write")
+        try await encode(renderer, label: "resized")
+        let pixels = try readBack(renderer.backbuffer, fixture)
+        var low = SIMD2(Int.max, Int.max)
+        var high = SIMD2(Int.min, Int.min)
+        for y in 0 ..< Self.height {
+            for x in 0 ..< Self.width {
+                let offset = (y * Self.width + x) * 4
+                guard pixels[offset] == 0, pixels[offset + 2] > 0 else { continue }
+                low = simd_min(low, SIMD2(x, y))
+                high = simd_max(high, SIMD2(x, y))
+            }
+        }
+        XCTAssertEqual(low, SIMD2(50, 282), "blue box \(low)...\(high)")
+        XCTAssertEqual(high, SIMD2(449, 341), "blue box \(low)...\(high)")
+        let corners = try XCTUnwrap(renderer.cursorQuad("2", camera: renderer.pathCamera))
+        XCTAssertLessThan(simd_distance(corners.0, SIMD2(50, 342)), 0.01, "cursor corner \(corners.0)")
+        XCTAssertLessThan(simd_distance(corners.2, SIMD2(450, 282)), 0.01, "cursor corner \(corners.2)")
+        let engine = try XCTUnwrap(renderer.instance.script).engine
+        XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
+    }
+
     /// Native background color is scaled only in HDR, then flat/translucent blends RGB by the existing alpha.
     /// Read combine_srgb's real rgba16Float input so gamma conversion cannot hide incorrect linear values.
     func testScriptBackgroundBrightnessConsumesLiveHDRColorWithoutRebuildingText() async throws {

@@ -183,6 +183,7 @@ final class WPEParityFrameRenderer {
     var seenLightTransforms = -1
     var seenLightVisibility = -1
     var seenLayerFields = -1
+    var seenImageSizeFields = -1
     var seenAnimationLayerFields = -1
     /// Each puppet animation layer's field keys; `seed` is the scene JSON value a key compares with before any push.
     struct AnimationLayerFields {
@@ -1121,6 +1122,7 @@ final class WPEParityFrameRenderer {
         centerAutomaticCanvasLayer()
         applyTransforms()
         applyLayerFields()
+        try applyScriptImageSizes()
         applyScriptBloom()
         try applyScriptLighting(camera: renderCamera)
         frameUniforms.lights = lights

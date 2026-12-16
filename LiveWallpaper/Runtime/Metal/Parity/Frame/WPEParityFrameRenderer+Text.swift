@@ -271,6 +271,49 @@ extension WPEParityFrameRenderer {
         return true
     }
 
+    func applyScriptImageSizes() throws {
+        guard pendingVideoAdmission == nil, seenImageSizeFields != instance.state.scriptFieldsGeneration else { return }
+        var candidateLayers = layers
+        var candidatePlanner = planner
+        var resized: Set<String> = []
+        for image in plan.document.imageObjects {
+            guard case let .vector(value)? = instance.state.scriptField("size", of: image.id),
+                  layers.layers[image.id]?.size != SIMD2(value.x, value.y) else { continue }
+            candidateLayers.setSize(image.id, size: SIMD2(value.x, value.y))
+            candidatePlanner.setImageSize(image.id, size: SIMD2(value.x, value.y))
+            resized.insert(image.id)
+        }
+        guard !resized.isEmpty else {
+            seenImageSizeFields = instance.state.scriptFieldsGeneration
+            return
+        }
+        let current = graphs.layout
+        var kept = current.draws
+        for (index, description) in current.frames[0].draws {
+            if case let .scene(draw) = description, resized.contains(draw.objectID) {
+                kept[index] = nil
+            }
+        }
+        let layout = Self.replanDraws(of: resized, in: current, keeping: kept, artifacts: artifacts,
+                                      planner: &candidatePlanner, encoder: drawEncoder, state: instance.state)
+        let gpu: PreparedGraphs = if Set(layout.draws.keys) != Set(current.draws.keys) {
+            try prepareGraphs(layout)
+        } else {
+            PreparedGraphs(graphs: Graphs(layout: layout, hidden: graphs.hidden, executors: graphs.executors,
+                                          operations: graphs.operations, particleDraws: graphs.particleDraws,
+                                          particleSnapshotSkips: graphs.particleSnapshotSkips),
+                           targets: targets, samplers: targetSamplers, initialization: nil)
+        }
+        planner = candidatePlanner
+        layers = candidateLayers
+        layersMoved = true
+        publishGraphs(gpu, cachePrevious: false)
+        for index in layout.draws.keys where kept[index] == nil {
+            packedConstants[index] = nil
+        }
+        seenImageSizeFields = instance.state.scriptFieldsGeneration
+    }
+
     /// A speculative text layout discovered a new video. Its token is already discarded; only committed
     /// text/atlas values may survive the async boundary. A non-video candidate must not be published here.
     func requestTextVideoAdmission() throws {
