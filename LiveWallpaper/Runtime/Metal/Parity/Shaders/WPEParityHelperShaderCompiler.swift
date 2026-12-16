@@ -7,9 +7,15 @@ import os
 
 /// Compiles each stage by running the `wpe-shaderc` helper, which loads DXC and Metal Shader Converter itself.
 struct WPEParityHelperShaderCompiler: WPEParityShaderCompiling {
-    enum Failure: Error, CustomStringConvertible {
+    enum Failure: WPEParityShaderStageFailure {
         case helperFailed(stage: WPEParityShaderKey.Stage, status: Int32, stderr: String)
         case helperTimedOut(stage: WPEParityShaderKey.Stage, seconds: TimeInterval)
+
+        var stage: WPEParityShaderKey.Stage {
+            switch self {
+            case let .helperFailed(stage, _, _), let .helperTimedOut(stage, _): stage
+            }
+        }
 
         var description: String {
             switch self {

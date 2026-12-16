@@ -244,6 +244,7 @@ final class WPEParitySceneDriver {
     private(set) var loadDiagnostics: SceneLoadDiagnostic?
     /// Draws whose program did not resolve, compile or link.
     private(set) var shaderErrorSummary: (count: Int, entries: [(shader: String, reason: String)]) = (0, [])
+    private(set) var shaderFallbacks: [(shader: String, reason: String)] = []
     /// The scene's sound layers under WPE's rules; started by `load`, stopped by `cleanup()`.
     private(set) var soundRuntime: WPESoundRuntime?
     /// Kept so mute and volume set before the runtime exists apply once it starts.
@@ -422,6 +423,7 @@ final class WPEParitySceneDriver {
         runtimeFailure = nil
         submittedSceneBuffer = nil
         shaderErrorSummary = (0, [])
+        shaderFallbacks = []
         #if DEBUG
         (encodeSeconds, encodeCount) = (0, 0)
         #endif
@@ -447,7 +449,13 @@ final class WPEParitySceneDriver {
             guard let identity, !identity.isEmpty else {
                 throw WPEParityFrameRenderError.requiredShaderUnavailable("Compiler identity is missing")
             }
-            let store = WPEParityShaderStore(compiler: compiler, diskCache: diskCache, policy: shaderPolicy, inFlight: .shared)
+            let fallback = assets.engineData("shaders/HLSL/dx11fallback.vert").flatMap { vertex in
+                assets.engineData("shaders/HLSL/dx11fallback.frag").map {
+                    WPEHLSLProgram(vertex: Array(vertex), fragment: Array($0))
+                }
+            }
+            let store = WPEParityShaderStore(compiler: compiler, diskCache: diskCache, policy: shaderPolicy,
+                                             inFlight: .shared, fallback: fallback)
             let shaders = WPEParityFrameShaderSource(store: store, compilerIdentity: identity,
                                                      bindingABIVersion: bindingABIVersion, options: shaderOptions,
                                                      requireAllPrograms: requireCompleteShaders || shaderPolicy == .precompiledOnly)
@@ -496,6 +504,10 @@ final class WPEParitySceneDriver {
                 }
             }
             shaderErrorSummary = (shaderErrors.count, shaderErrors)
+            let fallbacks = store.fallbacks
+            shaderFallbacks = plan.programs.sorted { $0.key < $1.key }.compactMap { _, program in
+                fallbacks[program.hlsl].map { (shader: program.shader, reason: $0) }
+            }
             shaderRequiresAudio = Self.readsAudio(plan)
             planSource = PlanSource(document: document, scene: plan.scene,
                                     preparedScene: plan.scene,
@@ -1257,6 +1269,7 @@ final class WPEParitySceneDriver {
         lastTimestamp = nil
         loadDiagnostics = nil
         shaderErrorSummary = (0, [])
+        shaderFallbacks = []
         edgeButtonDown = false
         scriptPointer = nil
         pointerOverPicture = true

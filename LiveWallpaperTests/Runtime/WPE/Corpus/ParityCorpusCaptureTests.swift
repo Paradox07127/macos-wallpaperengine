@@ -255,6 +255,7 @@ final class ParityCorpusCaptureTests: XCTestCase {
                               workshopID: descriptor.workshopID, scriptHost: scriptHost, particleSeed: seed)
         record["skippedDraws"] = driver.diagnostics?.skippedDraws ?? [:]
         record["skippedPrograms"] = driver.shaderErrorSummary.entries.map { ["shader": $0.shader, "reason": $0.reason] }
+        record["shaderFallbacks"] = driver.shaderFallbacks.map { ["shader": $0.shader, "reason": $0.reason] }
         record["loadDiagnostics"] = driver.loadDiagnostics.map { String(describing: $0) as Any } ?? NSNull()
         let renderer = try XCTUnwrap(driver.renderer)
         // The driver steps the first frame by zero, which the clock raises to `minimumStep`; warm-up frames then carry

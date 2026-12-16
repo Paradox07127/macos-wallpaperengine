@@ -39,8 +39,31 @@ actor WPEParityShaderDiskCache {
     }
 
     func read(_ key: WPEParityShaderKey, readOnly requestedReadOnly: Bool = false) -> WPEParityCompiledStages? {
+        read(rawKey: key.rawValue, readOnly: requestedReadOnly)
+    }
+
+    func writeFallback(_ substitute: WPEParityShaderKey, for key: WPEParityShaderKey) {
+        guard !readOnly, !usesSharedInFlight else { return }
+        try? Data(substitute.rawValue.utf8).write(to: fallbackURL(key.rawValue), options: .atomic)
+    }
+
+    func readFallback(for key: WPEParityShaderKey) -> WPEParityCompiledStages? {
+        var rawKey = key.rawValue
+        for _ in 0 ..< 2 {
+            guard let data = try? Data(contentsOf: fallbackURL(rawKey)),
+                  let substitute = String(data: data, encoding: .utf8),
+                  substitute.count == 64, substitute.allSatisfy(\.isHexDigit) else { return nil }
+            if let compiled = read(rawKey: substitute, readOnly: true) {
+                return compiled
+            }
+            rawKey = substitute
+        }
+        return nil
+    }
+
+    private func read(rawKey: String, readOnly requestedReadOnly: Bool) -> WPEParityCompiledStages? {
         let canMutate = !readOnly && !requestedReadOnly
-        let directory = entryURL(key)
+        let directory = rootURL.appendingPathComponent(rawKey, isDirectory: true)
         do {
             let manifest = try JSONDecoder().decode(WPEParityShaderCacheManifest.self,
                                                     from: Data(contentsOf: directory.appendingPathComponent("manifest.json")))
@@ -49,10 +72,10 @@ actor WPEParityShaderDiskCache {
             if stages.contains(.geometry) {
                 names.insert(Self.stageInName)
             }
-            guard manifest.key == key.rawValue, !stages.isEmpty,
+            guard manifest.key == rawKey, !stages.isEmpty,
                   stages.count == manifest.stages.count, Set(manifest.files.keys) == names else {
                 if canMutate {
-                    remove(key)
+                    remove(rawKey: rawKey)
                 }
                 return nil
             }
@@ -61,7 +84,7 @@ actor WPEParityShaderDiskCache {
                 let data = try Data(contentsOf: directory.appendingPathComponent(name))
                 guard manifest.files[name]?.byteCount == data.count else {
                     if canMutate {
-                        remove(key)
+                        remove(rawKey: rawKey)
                     }
                     return nil
                 }
@@ -77,12 +100,12 @@ actor WPEParityShaderDiskCache {
             // Directory mtime records last access; creation time lives in the manifest.
             if canMutate {
                 try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: directory.path)
-                index?[key.rawValue]?.accessedAt = Date()
+                index?[rawKey]?.accessedAt = Date()
             }
             return WPEParityCompiledStages(stages: compiled)
         } catch {
             if canMutate {
-                remove(key)
+                remove(rawKey: rawKey)
             }
             return nil
         }
@@ -125,9 +148,13 @@ actor WPEParityShaderDiskCache {
     }
 
     func remove(_ key: WPEParityShaderKey) {
+        remove(rawKey: key.rawValue)
+    }
+
+    private func remove(rawKey: String) {
         guard !readOnly else { return }
-        try? FileManager.default.removeItem(at: entryURL(key))
-        if let removed = index?.removeValue(forKey: key.rawValue) {
+        try? FileManager.default.removeItem(at: rootURL.appendingPathComponent(rawKey, isDirectory: true))
+        if let removed = index?.removeValue(forKey: rawKey) {
             indexedBytes -= removed.bytes
         }
     }
@@ -146,6 +173,10 @@ actor WPEParityShaderDiskCache {
 
     private func entryURL(_ key: WPEParityShaderKey) -> URL {
         rootURL.appendingPathComponent(key.rawValue, isDirectory: true)
+    }
+
+    private func fallbackURL(_ rawKey: String) -> URL {
+        rootURL.appendingPathComponent("\(rawKey).fallback", isDirectory: false)
     }
 
     private func loadIndexIfNeeded() {

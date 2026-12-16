@@ -141,6 +141,114 @@ final class WPEParityHelperShaderCompilerTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: workDirectory.path), [])
     }
 
+    func testFailedVertexStageDrawsTheDX11FallbackColor() async throws {
+        let compiler = try makeCompiler(binaries())
+        let store = try WPEParityShaderStore(compiler: compiler, diskCache: WPEParityShaderDiskCache(
+            cachesURL: workDirectory.appending(path: "cache")
+        ), fallback: dx11Fallback())
+        let program = WPEHLSLProgram(vertex: Array("""
+        struct VS_OUTPUT { float4 position : SV_POSITION; float2 uv : TEXCOORD0; };
+        VS_OUTPUT main(float3 position : POSITION) {
+            VS_OUTPUT o;
+            o.position = float4(position, 1);
+            o.uv = undeclared;
+            return o;
+        }
+        """.utf8), fragment: Array("""
+        float4 main(float4 position : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET { return float4(uv, 1, 1); }
+        """.utf8))
+        let artifact = try await store.artifact(for: WPEParityShaderCompileRequest(
+            program: program, compilerIdentity: compiler.compilerIdentity, bindingABIVersion: 1
+        ))
+        XCTAssertTrue(try XCTUnwrap(store.fallbacks[program]).contains("undeclared"), "\(store.fallbacks)")
+        XCTAssertEqual(artifact.vertex.reflection.cbuffers.map(\.register), [1])
+
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let queue = try XCTUnwrap(device.makeCommandQueue())
+        let factory = WPEParityPipelineFactory(device: device)
+        let pipeline = try factory.makePipeline(artifact: artifact, blend: .wpe(.normal, modifiers: .writeAlpha),
+                                                colorPixelFormat: .rgba8Unorm)
+        let targetDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 4,
+                                                                        height: 1, mipmapped: false)
+        targetDescriptor.usage = .renderTarget
+        targetDescriptor.storageMode = .shared
+        let target = try XCTUnwrap(device.makeTexture(descriptor: targetDescriptor))
+        let arena = try XCTUnwrap(WPEParityFrameArena(device: device, capacity: 65536))
+        let command = try XCTUnwrap(queue.makeCommandBuffer())
+        let frame = try XCTUnwrap(arena.beginFrame(for: command))
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 1, 1)
+        pass.colorAttachments[0].storeAction = .store
+        let encoder = try XCTUnwrap(command.makeRenderCommandEncoder(descriptor: pass))
+        let positions: [Float] = [-1, -1, 0, 3, -1, 0, -1, 3, 0]
+        var draw = try WPEParityDraw(
+            pipeline: pipeline, depthStencil: .wpe(depthTest: false, depthWrite: false),
+            rasterizer: .wpe(flipFrontFace: false, cullingDisabled: true, slopeDepthBias: false, multisample: false),
+            vertexBuffer: XCTUnwrap(device.makeBuffer(bytes: positions, length: positions.count * 4,
+                                                      options: .storageModeShared)),
+            primitiveType: .triangle, vertexCount: 3
+        )
+        let identity = WPEFloatMatrix(columns: (0 ..< 4).map { column in (0 ..< 4).map { $0 == column ? 1 : 0 } })
+        draw.constants = [.vertex: ["g_ModelViewProjectionMatrix": .matrix(identity)]]
+        try WPEParityDrawEncoder(factory: factory).encode(draw, frame: frame, hasDepthAttachment: false, on: encoder)
+        encoder.endEncoding()
+        command.commit()
+        await command.completed()
+        XCTAssertNil(command.error)
+        var output = [UInt8](repeating: 0, count: 16)
+        target.getBytes(&output, bytesPerRow: 16, from: MTLRegionMake2D(0, 0, 4, 1), mipmapLevel: 0)
+        for pixel in stride(from: 0, to: 16, by: 4) {
+            XCTAssertEqual(Array(output[pixel + 1 ..< pixel + 4]), [0, 0, 255], "\(output)")
+            XCTAssertTrue((127 ... 128).contains(output[pixel]), "\(output)")
+        }
+    }
+
+    func testFailedFragmentStageKeepsTheCompiledVertexStage() async throws {
+        let compiler = try makeCompiler(binaries())
+        let fallback = try dx11Fallback()
+        let store = WPEParityShaderStore(compiler: compiler, diskCache: WPEParityShaderDiskCache(
+            cachesURL: workDirectory.appending(path: "cache")
+        ), fallback: fallback)
+        let vertex = Array("""
+        struct VS_OUTPUT { float4 position : SV_POSITION; float2 uv : TEXCOORD0; };
+        VS_OUTPUT main(float3 position : POSITION) {
+            VS_OUTPUT o;
+            o.position = float4(position, 1);
+            o.uv = position.xy;
+            return o;
+        }
+        """.utf8)
+        let program = WPEHLSLProgram(vertex: vertex, fragment: Array("""
+        float4 main(float4 position : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET { return undeclared; }
+        """.utf8))
+        let request = WPEParityShaderCompileRequest(program: program, compilerIdentity: compiler.compilerIdentity,
+                                                    bindingABIVersion: 1)
+        let artifact = try await store.artifact(for: request)
+        XCTAssertNotNil(store.fallbacks[program])
+        XCTAssertEqual(artifact.vertex.reflection.cbuffers.count, 0)
+
+        let substitute = WPEParityShaderCompileRequest(
+            program: WPEHLSLProgram(vertex: vertex, fragment: fallback.fragment),
+            compilerIdentity: compiler.compilerIdentity, bindingABIVersion: 1
+        )
+        let cache = WPEParityShaderDiskCache(cachesURL: workDirectory.appending(path: "cache"))
+        let original = await cache.read(request.key)
+        let substituted = await cache.read(substitute.key)
+        XCTAssertNil(original)
+        XCTAssertNotNil(substituted)
+    }
+
+    private func dx11Fallback() throws -> WPEHLSLProgram {
+        guard let assets = TestScratch.externalFixtureURL(pathKey: "WPE_ASSETS_DIR") else {
+            throw XCTSkip("Set LIVEWALLPAPER_EXTERNAL_FIXTURES=1 and WPE_ASSETS_DIR=<WPE 2.9.50 assets directory>")
+        }
+        let shaders = assets.appending(path: "shaders/HLSL")
+        return try WPEHLSLProgram(vertex: Array(Data(contentsOf: shaders.appending(path: "dx11fallback.vert"))),
+                                  fragment: Array(Data(contentsOf: shaders.appending(path: "dx11fallback.frag"))))
+    }
+
     /// WPE's FXC expands macro arguments before `##`: `texSample2D(GRADIENT_SAMPLER, …)` pastes g_Texture4SamplerState.
     func testSamplerMacroArgumentExpandsBeforeTokenPaste() async throws {
         let compiler = try WPEParityShaderToolchain.makeCompiler().get()

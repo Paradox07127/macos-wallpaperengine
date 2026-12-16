@@ -1,5 +1,6 @@
 #if !LITE_BUILD
 import Foundation
+import LiveWallpaperCore
 import LiveWallpaperProWPE
 import os
 
@@ -117,18 +118,26 @@ actor WPEParityShaderStore {
     private let diskCache: WPEParityShaderDiskCache
     private let limiter: WPEParityShaderCompileLimiter
     private let inFlight: WPEParityShaderInFlightTable
+    private let fallback: WPEHLSLProgram?
     private var memory: [WPEParityShaderKey: WPEParityShaderArtifact] = [:]
     private nonisolated let counts = OSAllocatedUnfairLock(initialState: Statistics())
+    private nonisolated let fallbackReasons = OSAllocatedUnfairLock(initialState: [WPEHLSLProgram: String]())
 
     nonisolated var statistics: Statistics {
         counts.withLock { $0 }
     }
 
+    nonisolated var fallbacks: [WPEHLSLProgram: String] {
+        fallbackReasons.withLock { $0 }
+    }
+
     init(compiler: (any WPEParityShaderCompiling)?, diskCache: WPEParityShaderDiskCache,
          policy: WPEParityShaderPolicy = .compileAllowed,
          limiter: WPEParityShaderCompileLimiter = .shared,
-         inFlight: WPEParityShaderInFlightTable = WPEParityShaderInFlightTable()) {
+         inFlight: WPEParityShaderInFlightTable = WPEParityShaderInFlightTable(),
+         fallback: WPEHLSLProgram? = nil) {
         self.compiler = compiler
+        self.fallback = fallback
         self.policy = policy
         self.diskCache = diskCache
         self.limiter = limiter
@@ -136,6 +145,31 @@ actor WPEParityShaderStore {
     }
 
     func artifact(for request: WPEParityShaderCompileRequest) async throws -> WPEParityShaderArtifact {
+        do {
+            return try await storedArtifact(for: request)
+        } catch let failure as any WPEParityShaderStageFailure {
+            guard let fallback, failure.stage != .geometry else { throw failure }
+            var program = request.program
+            program.fragment = fallback.fragment
+            if failure.stage == .vertex {
+                program.vertex = fallback.vertex
+            }
+            guard program != request.program else { throw failure }
+            Logger.warning("WPE parity \(failure.stage.rawValue) stage compiles dx11fallback instead: \(failure)",
+                           category: .wpeRender)
+            fallbackReasons.withLock { $0[request.program] = failure.description }
+            let substitute = WPEParityShaderCompileRequest(
+                program: program, compilerIdentity: request.compilerIdentity, options: request.options,
+                bindingABIVersion: request.bindingABIVersion
+            )
+            let artifact = try await artifact(for: substitute)
+            await diskCache.writeFallback(substitute.key, for: request.key)
+            memory[request.key] = artifact
+            return artifact
+        }
+    }
+
+    private func storedArtifact(for request: WPEParityShaderCompileRequest) async throws -> WPEParityShaderArtifact {
         count(\.requests)
         if let artifact = memory[request.key] {
             count(\.memoryHits)
@@ -144,7 +178,11 @@ actor WPEParityShaderStore {
         // Published capsules are immutable. Do not join an app's shared compile, touch LRU timestamps,
         // repair a damaged entry, or request a permit when an extension has only precompiled access.
         if policy == .precompiledOnly {
-            guard let compiled = await diskCache.read(request.key, readOnly: true),
+            var stored = await diskCache.read(request.key, readOnly: true)
+            if stored == nil {
+                stored = await diskCache.readFallback(for: request.key)
+            }
+            guard let compiled = stored,
                   let artifact = try? Self.decode(compiled, for: request) else {
                 throw ArtifactError.precompiledUnavailable(request.key.rawValue)
             }

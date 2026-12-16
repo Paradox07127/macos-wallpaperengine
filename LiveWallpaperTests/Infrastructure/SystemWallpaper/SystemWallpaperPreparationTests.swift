@@ -96,6 +96,53 @@ struct SystemWallpaperPreparationTests {
         #expect(throws: CocoaError.self) { try SystemWallpaperSceneSource.published(at: bundle) }
     }
 
+    @Test("A capsule whose fragment shader fails to compile loads its dx11fallback program precompiled")
+    func capsuleLoadsFallbackProgram() async throws {
+        guard #available(macOS 26.0, *) else { return }
+        let fixture = try filledScene()
+        defer { fixture.cleanup() }
+        try Data("void main() {\n    gl_FragColor = undeclared;\n}\n".utf8)
+            .write(to: fixture.root.appendingPathComponent("shaders/preparation.frag"))
+        let fallback = fixture.engineRoot.appendingPathComponent("assets/shaders/HLSL", isDirectory: true)
+        try FileManager.default.createDirectory(at: fallback, withIntermediateDirectories: true)
+        try Data("""
+        struct VS_INPUT { float3 a_Position : POSITION; };
+        struct VS_OUTPUT { float4 gl_Position : SV_POSITION; };
+        cbuffer g_bufDynamic:register(b1) { const float4x4 g_ModelViewProjectionMatrix; }
+        VS_OUTPUT main(VS_INPUT IN) {
+            VS_OUTPUT OUT;
+            OUT.gl_Position = mul(float4(IN.a_Position, 1.0), g_ModelViewProjectionMatrix);
+            return OUT;
+        }
+        """.utf8).write(to: fallback.appendingPathComponent("dx11fallback.vert"))
+        try Data("""
+        struct PS_OUTPUT { float4 gl_FragColor : SV_TARGET; };
+        struct VS_OUTPUT { float4 gl_Position : SV_POSITION; };
+        PS_OUTPUT main(VS_OUTPUT IN) {
+            PS_OUTPUT OUT;
+            OUT.gl_FragColor = float4(0.5, 0, 0, 1);
+            return OUT;
+        }
+        """.utf8).write(to: fallback.appendingPathComponent("dx11fallback.frag"))
+        let directory = try scratch()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let bundle = directory.appendingPathComponent("fallback.scene", isDirectory: true)
+        let size = CGSize(width: 64, height: 64)
+        let source = try SystemWallpaperSceneBundle.freezeParity(source: SystemWallpaperSceneSource(
+            descriptor: fixture.descriptor, provider: WPEDirectorySceneAssetProvider(rootURL: fixture.root),
+            projectRoot: fixture.root, mounts: [], engineRoot: fixture.engineRoot
+        ))
+        try SystemWallpaperSceneBundle.stage(source: source, at: bundle, framesPerSecond: 15, renderSize: size)
+        try await SystemWallpaperScenePreparation.prepare(
+            source: SystemWallpaperSceneSource.published(at: bundle, shaderPolicy: .compileAllowed),
+            size: size, hidingClockCalendar: false
+        )
+        let shaders = try FileManager.default.contentsOfDirectory(atPath: bundle.appendingPathComponent("Shaders").path)
+        #expect(shaders.filter { $0.hasSuffix(".fallback") }.count == 1, "\(shaders)")
+        try await SystemWallpaperScenePreparation.prepare(source: SystemWallpaperSceneSource.published(at: bundle),
+                                                          size: size, hidingClockCalendar: false)
+    }
+
     @Test("Capsule recovery preserves identity and attempts each content once", .timeLimit(.minutes(1)),
           arguments: [false, true], ["legacy", "translator", "keyFormat", "heartbeat"])
     func legacyCapsuleRepreparation(failShader: Bool, reason: String) async throws {
