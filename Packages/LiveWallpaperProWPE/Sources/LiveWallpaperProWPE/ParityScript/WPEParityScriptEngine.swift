@@ -824,4 +824,5 @@ public final class WPEParityScriptEngine {
     var effectSlots: [Int: [(id: String, slot: Int)]] = [:]
     /// Each image layer's first animation-layer field slot, by `animationlayers` index.
     var animationLayerBases: [Int: [Int]] = [:]
+    var pathItems: [Int: [(base: Int, record: WPESceneJSONValue)]] = [:]
 }

@@ -179,6 +179,36 @@ final class ParityCameraQueueTests: XCTestCase {
         XCTAssertEqual(queue.selectedTime, 0.05)
     }
 
+    func testScriptWrittenPathVisibilityAndRateDriveSelectionAndClock() throws {
+        let (queue, document) = try fixture(mode: "sequential", visible: [true, true]) { _, _ in 0 }
+        var state = WPEParitySceneState(document: document, hdr: false)
+        let identity = matrix_identity_float4x4
+        state.setScriptField("paths.0.visible", of: "1", to: .vector(.zero), invalidating: .none)
+        state.setScriptField("paths.1.rate", of: "1", to: .vector(SIMD4(2, 0, 0, 0)), invalidating: .none)
+        _ = queue.advance(dt: 0.025, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
+        XCTAssertEqual(queue.selectedIndex, 1, "a path hidden by its script is not selectable")
+        XCTAssertEqual(queue.selectedTime, 0.05, "the item clock advances by dt times the live path rate")
+        state.setScriptField("paths.1.visible", of: "1", to: .vector(.zero), invalidating: .none)
+        state.setScriptField("paths.0.visible", of: "1", to: .vector(SIMD4(1, 0, 0, 0)), invalidating: .none)
+        _ = queue.advance(dt: 0.025, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
+        XCTAssertEqual(queue.selectedIndex, 0, "hiding the playing path releases it and restarts selection")
+        XCTAssertEqual(queue.firedEvents.map(\.type), ["pathstarted"])
+        state.setScriptField("paths.0.visible", of: "1", to: .vector(.zero), invalidating: .none)
+        XCTAssertNil(queue.advance(dt: 0.025, daytime: 0, world: identity, orthographic: true, active: true, state: &state))
+        XCTAssertFalse(queue.hasEligibleItems)
+    }
+
+    func testPathItemScriptsDoNotPreventTheQueue() throws {
+        var record: [String: Any] = ["options": ["fps": 10, "length": 1, "mode": "single"], "name": "scripted", "id": 1,
+                                     "eye": ["c0": [["frame": 0, "value": 3]]]]
+        record["rate"] = ["value": 1, "script": "export function update(value) { return value; }"]
+        let (queue, document) = try queue(records: [record], mode: "sequential", flags: [:]) { _, _ in 0 }
+        var state = WPEParitySceneState(document: document, hdr: false)
+        let output = try XCTUnwrap(queue.advance(dt: 0.025, daytime: 0, world: matrix_identity_float4x4, orthographic: true,
+                                                 active: true, state: &state))
+        XCTAssertEqual(output.origin.x, 3)
+    }
+
     private func ramp(mode: String, rate: Double? = nil) throws -> (WPEParityCameraQueue, WPESceneDocument) {
         var options: [String: Any] = ["fps": 10, "length": 2, "mode": mode]
         options["rate"] = rate

@@ -1,11 +1,6 @@
 import Foundation
 import simd
 
-public enum WPEParityCameraQueueError: Error, Equatable {
-    /// Item-owned bindings require the existing SceneScript manager's item lifetime and load boundary.
-    case itemScripts(path: String)
-}
-
 /// One camera object's `path` resource and queue (1401f2030/1401f2ad0). Root `camera.paths` has a separate clock.
 /// Confined to the frame owner, like WPEParityPropertyAnimation and the scene's shared random stream.
 public final class WPEParityCameraQueue {
@@ -59,7 +54,7 @@ public final class WPEParityCameraQueue {
     public private(set) var firedEvents: [Event] = []
 
     private var items: [Item]
-    private let eligible: [Int]
+    private var eligible: [Int]
     private var remaining: [Int]
     private var previousRandom: Int?
     private let authoredMode: String
@@ -70,22 +65,26 @@ public final class WPEParityCameraQueue {
     /// Original 140077e10 takes an inclusive range and the scene's existing Main+1cd0 MT19937.
     private let randomInteger: (Int32, Int32) -> Int32
 
-    /// A missing/nonstring path, unreadable JSON or non-array `paths` produces no queue, as in 1401f2030.
-    /// Item scripts remain an explicit preparation error until their original manager consumer is connected.
-    public init?(header: WPESceneObjectHeader, assets: WPEParityProgramAssets,
-                 randomInteger: @escaping (Int32, Int32) -> Int32) throws {
-        guard let objectID = header.id,
-              let path = header.path, let file = assets.json(path),
-              case let .array(records)? = file["paths"] else { return nil }
-        var items: [Item] = []
-        for record in records {
-            guard case .object = record, case let .object(authoredOptions)? = record["options"] else { continue }
-            guard !Self.hasScript(record) else { throw WPEParityCameraQueueError.itemScripts(path: path) }
+    public static func items(path: String, assets: WPEParityProgramAssets)
+        -> [(record: WPESceneJSONValue, options: [String: WPESceneJSONValue], clock: WPEParityPropertyAnimation)]? {
+        guard let file = assets.json(path), case let .array(records)? = file["paths"] else { return nil }
+        return records.compactMap { record in
+            guard case .object = record, case let .object(authoredOptions)? = record["options"] else { return nil }
             // Camera items use a standalone native clock. Property-animation parent metadata is not read here.
             var options = authoredOptions
             options.removeValue(forKey: "parent")
             let clockProperty = WPESceneJSONValue.object(["animation": .object(["options": .object(options)])])
-            guard let clock = WPEParityPropertyAnimation(property: clockProperty, valueType: .float) else { continue }
+            return WPEParityPropertyAnimation(property: clockProperty, valueType: .float).map { (record, options, $0) }
+        }
+    }
+
+    /// A missing/nonstring path, unreadable JSON or non-array `paths` produces no queue, as in 1401f2030.
+    public init?(header: WPESceneObjectHeader, assets: WPEParityProgramAssets,
+                 randomInteger: @escaping (Int32, Int32) -> Int32) {
+        guard let objectID = header.id, let path = header.path,
+              let records = Self.items(path: path, assets: assets) else { return nil }
+        var items: [Item] = []
+        for (record, options, clock) in records {
             if case let .number(rate)? = options["rate"], Float(rate).isFinite {
                 clock.rate = Float(rate)
             }
@@ -129,6 +128,24 @@ public final class WPEParityCameraQueue {
     public func advance(dt: Float, daytime: Float, world: simd_float4x4, orthographic: Bool, active: Bool,
                         state: inout WPEParitySceneState) -> Output? {
         firedEvents.removeAll(keepingCapacity: true)
+        for index in items.indices {
+            let visible = if case let .vector(value)? = state.scriptField("paths.\(index).visible", of: objectID) {
+                value.x != 0
+            } else {
+                items[index].visible
+            }
+            guard visible != eligible.contains(index) else { continue }
+            if visible {
+                eligible.append(index)
+                remaining.append(index)
+            } else {
+                eligible.removeAll { $0 == index }
+                remaining.removeAll { $0 == index }
+                if selectedIndex == index, !sequenceFinished {
+                    selectedIndex = nil
+                }
+            }
+        }
         guard state.isAlive(objectID), state.isVisible(objectID), !eligible.isEmpty, playsInBackground || active,
               !sequenceFinished else { return nil }
         var started = false
@@ -162,6 +179,9 @@ public final class WPEParityCameraQueue {
         }
         let item = items[index]
         let wasFinished = item.clock.finished
+        if case let .vector(rate)? = state.scriptField("paths.\(index).rate", of: objectID) {
+            item.clock.rate = rate.x
+        }
         item.clock.advance(dt: dt, daytime: daytime, collectEvents: false)
         let length = item.clock.frameCount
         let frame = min(max(item.clock.frame, 0), Float(length))
@@ -210,7 +230,7 @@ public final class WPEParityCameraQueue {
         let sequential = mode == .string("sequential")
         for attempt in 0 ..< (sequential ? items.count : items.count * 2) {
             let index = sequential ? ((selectedIndex ?? -1) + 1 + attempt) % items.count : draw()
-            if items[index].visible, repeatsSequence || !items[index].played {
+            if eligible.contains(index), repeatsSequence || !items[index].played {
                 return index
             }
         }
@@ -232,13 +252,5 @@ public final class WPEParityCameraQueue {
         let index = remaining.remove(at: position)
         previousRandom = index
         return index
-    }
-
-    private static func hasScript(_ value: WPESceneJSONValue) -> Bool {
-        switch value {
-        case let .object(fields): fields["script"] != nil || fields.values.contains(where: hasScript)
-        case let .array(values): values.contains(where: hasScript)
-        default: false
-        }
     }
 }

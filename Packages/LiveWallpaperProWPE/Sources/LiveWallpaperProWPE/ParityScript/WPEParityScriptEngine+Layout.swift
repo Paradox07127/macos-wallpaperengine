@@ -104,6 +104,21 @@ extension WPEParityScriptEngine {
                 }
             }
         }
+        if kind == .camera, let path = WPEParityProgramScene.string(config["path"]),
+           let items = WPEParityCameraQueue.items(path: path, assets: configuration.assets) {
+            for (item, entry) in items.enumerated() {
+                pathItems[Int(layerIndex), default: []].append((slots.count, entry.record))
+                for descriptor in WPEParityScriptProperty.cameraPath(item: item) {
+                    let slot = slots.count
+                    slots.append(Slot(layer: layerIndex, descriptor: index(of: descriptor)))
+                    refresh.append(.field(slot: slot, objectID: id, name: descriptor.fieldName))
+                    let authored = Self.parse(entry.record[descriptor.name], descriptor)
+                        ?? (descriptor.name == "rate" ? Self.parse(entry.options["rate"], descriptor) : nil)
+                    let fallback: WPEParitySceneState.ScriptValue = descriptor.type == .string ? .string("") : .vector(SIMD4(1, 0, 0, 0))
+                    initialValues.append((slot, authored ?? fallback))
+                }
+            }
+        }
         guard let state else { return Int(layerIndex) }
         for effect in WPEParityProgramScene.array(config["effects"]) {
             guard let effectID = WPEParitySceneAnimations.id(effect) else { continue }

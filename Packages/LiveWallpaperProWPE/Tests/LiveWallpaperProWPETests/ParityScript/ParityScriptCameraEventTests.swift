@@ -1,5 +1,6 @@
 import Foundation
 @testable import LiveWallpaperProWPE
+import simd
 import XCTest
 
 final class ParityScriptCameraEventTests: XCTestCase {
@@ -77,6 +78,80 @@ final class ParityScriptCameraEventTests: XCTestCase {
             ["camera": "A", "type": "pathstarted", "path": "orbit", "pathid": "7"],
             ["camera": "B", "type": "allpathscompleted"],
         ])
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
+
+    private func pathScene(_ paths: [[String: Any]], log: MessageLog,
+                           assets: WPEParityProgramAssets? = nil) throws -> ParityScriptTestScene {
+        let assets = try assets ?? ParityScriptTestScene.fixedAssets(files: ["cameras/a.json": ["paths": paths]])
+        return try ParityScriptTestScene([
+            ["id": 1, "name": "L1", "image": "models/a.json", "size": "64 64",
+             "alpha": ["value": 1, "script": "export function cameraEvent(e) { console.log('L ' + e.type); }"]],
+            ["id": 2, "name": "CamA", "camera": "a", "path": "cameras/a.json",
+             "fov": ["value": 50, "script": "export function cameraEvent(e) { console.log('A ' + e.type + ' ' + e.path); }"]],
+            ["id": 3, "name": "CamB", "camera": "b",
+             "fov": ["value": 50, "script": "export function cameraEvent(e) { console.log('B ' + e.type); }"]],
+        ], assets: assets) { configuration in
+            configuration.log = { _, message in log.messages.append(message) }
+        }
+    }
+
+    private static var pathOptions: [String: Any] {
+        ["fps": 10, "length": 1, "mode": "single"]
+    }
+
+    func testCameraEventReachesTheCameraAndItsPathItemScriptsButNotOtherLayers() throws {
+        let log = MessageLog()
+        let item = """
+        console.log('this ' + thisObject.name + ' ' + thisLayer.name);
+        export function cameraEvent(e) { console.log('P ' + e.type + ' ' + e.path); }
+        """
+        var scene = try pathScene([["options": Self.pathOptions, "name": "orbit", "id": 7,
+                                    "visible": ["value": true, "script": item]]], log: log)
+        try scene.engine.start(state: &scene.state)
+        scene.engine.cameraEvent("pathstarted", camera: "2", path: (name: "orbit", id: "7"), state: &scene.state)
+        scene.engine.cameraEvent("cameraactivated", camera: "3", state: &scene.state)
+        XCTAssertEqual(log.messages, ["this orbit CamA", "A pathstarted orbit", "P pathstarted orbit", "B cameraactivated"])
+        XCTAssertEqual(scene.engine.bindings.map(\.objectID), ["1", "2", "2", "3"])
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
+
+    func testPathItemScriptsWriteTheirItemFieldsOnTheCamera() throws {
+        let log = MessageLog()
+        var scene = try pathScene([
+            ["options": Self.pathOptions, "name": "first",
+             "rate": ["value": 1, "script": "export function update(value) { return value + 1; }"]],
+            ["options": Self.pathOptions, "name": "second",
+             "visible": ["value": true, "script": "export function update(value) { thisObject.name = 'renamed'; return false; }"]],
+        ], log: log)
+        try scene.engine.start(state: &scene.state)
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        XCTAssertEqual(scene.state.scriptField("paths.0.rate", of: "2"), .vector(SIMD4(2, 0, 0, 0)))
+        XCTAssertEqual(scene.state.scriptField("paths.0.visible", of: "2"), .vector(SIMD4(1, 0, 0, 0)))
+        XCTAssertEqual(scene.state.scriptField("paths.1.visible", of: "2"), .vector(.zero))
+        XCTAssertEqual(scene.state.scriptField("paths.1.name", of: "2"), .string("renamed"))
+        XCTAssertEqual(scene.state.scriptField("paths.1.rate", of: "2"), .vector(SIMD4(1, 0, 0, 0)))
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
+
+    func testPathItemScriptWritesDriveTheCameraQueue() throws {
+        func item(_ x: Int, _ extra: [String: Any]) -> [String: Any] {
+            ["options": Self.pathOptions, "eye": ["c0": [["frame": 0, "value": x]]]].merging(extra) { _, new in new }
+        }
+        let paths = [
+            item(10, ["visible": ["value": true, "script": "export function update(value) { return false; }"]]),
+            item(20, ["rate": ["value": 1, "script": "export function update(value) { return 2; }"]]),
+        ]
+        let assets = try ParityScriptTestScene.fixedAssets(files: ["cameras/a.json": ["paths": paths]])
+        var scene = try pathScene(paths, log: MessageLog(), assets: assets)
+        let header = try XCTUnwrap(scene.document.paritySeeds.objects.first { $0.id == "2" })
+        let queue = try XCTUnwrap(WPEParityCameraQueue(header: header, assets: assets) { _, _ in 0 })
+        try scene.engine.start(state: &scene.state)
+        scene.engine.tick(dt: 0.025, state: &scene.state)
+        let output = try XCTUnwrap(queue.advance(dt: 0.025, daytime: 0, world: matrix_identity_float4x4, orthographic: true,
+                                                 active: true, state: &scene.state))
+        XCTAssertEqual(output.origin.x, 20, "the path its script hid must not be selected")
+        XCTAssertEqual(queue.selectedTime, 0.05, "the scripted path rate scales the item clock")
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
     }
 }

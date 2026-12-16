@@ -41,7 +41,7 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
     }
 
     /// The object class that registers the descriptor.
-    public enum Owner: Sendable {
+    public enum Owner: Hashable, Sendable {
         /// Every object (1401e0530).
         case object
         case image
@@ -59,6 +59,7 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
         /// One puppet `animationlayers[i]` entry (IAnimationLayer, 1401730d0.c:21-51).
         case animationLayer
         case path
+        case cameraPath(item: Int)
     }
 
     public enum Target: Hashable, Sendable {
@@ -260,6 +261,14 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
     public static let effectVisible = WPEParityScriptProperty(name: "visible", owner: .effect, type: .flagBool,
                                                               target: .effectVisible, invalidation: .effectPasses)
 
+    public static func cameraPath(item: Int) -> [WPEParityScriptProperty] {
+        [
+            WPEParityScriptProperty(name: "visible", owner: .cameraPath(item: item), type: .flagBool),
+            WPEParityScriptProperty(name: "name", owner: .cameraPath(item: item), type: .string),
+            WPEParityScriptProperty(name: "rate", owner: .cameraPath(item: item), type: .float),
+        ]
+    }
+
     /// Particle instance fields (14024d940): all but `rate` set instance+0x1b0.
     public static let particleInstance: [WPEParityScriptProperty] = {
         var fields = ["alpha", "size", "count", "speed", "lifetime", "brightness"].map {
@@ -421,6 +430,7 @@ public struct WPEParityScriptProperty: Hashable, Sendable {
         switch owner {
         case .particleInstance: "instance.\(name)"
         case .video: "video.\(name)"
+        case let .cameraPath(item): "paths.\(item).\(name)"
         default: name
         }
     }

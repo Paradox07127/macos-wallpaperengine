@@ -526,6 +526,13 @@ enum WPEParityScriptPrelude {
       Object.defineProperty(general, f.name, accessor(() => host.sceneBase, f));
       owners[host.sceneBase + f.rel] = general;
     }
+    host.addPathItem = function (base, fields) {
+      const item = hidden({}, { __base: base });
+      for (const f of fields) {
+        Object.defineProperty(item, f.name, accessor(o => o.__base, f));
+        owners[base + f.rel] = item;
+      }
+    };
     function storageScope(location) { return location === 'global' ? 0 : 1; }
     function storageKey(key) { if (typeof key !== 'string') throw new TypeError('localStorage key must be a string'); return key; }
     function storagePhase() { if (!current) throw new SyntaxError('localStorage cannot be called from global scope.'); }

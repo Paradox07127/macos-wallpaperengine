@@ -83,6 +83,16 @@ extension WPEParityScriptEngine {
             addBinding(layerIndex: layerIndex, path: "instance/constantshadervalues/\(name)", slot: slot,
                        descriptor: descriptors[Int(slots[slot].descriptor)], className: "material", source: source)
         }
+        for (item, entry) in (pathItems[layerIndex] ?? []).enumerated() {
+            let fields = WPEParityScriptProperty.cameraPath(item: item)
+            invokeHost("addPathItem", withArguments: [entry.base, fields.enumerated().map { rel, field in
+                ["name": field.name, "type": field.type.rawValue, "rel": rel]
+            }])
+            for (rel, descriptor) in fields.enumerated().sorted(by: { $0.element.name < $1.element.name }) {
+                addBinding(layerIndex: layerIndex, path: descriptor.name, slot: entry.base + rel, descriptor: descriptor,
+                           className: "path", source: entry.record, root: entry.record)
+            }
+        }
     }
 
     private func addBinding(layerIndex: Int, path: String, slot: Int, descriptor: WPEParityScriptProperty,
