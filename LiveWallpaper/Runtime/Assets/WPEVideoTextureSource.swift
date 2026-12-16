@@ -944,7 +944,12 @@ final class WPEVideoTextureSource {
         let landing = scriptLoop && duration > 0 ? seconds.truncatingRemainder(dividingBy: duration) : min(seconds, duration)
         let target = CMTime(seconds: max(0, landing), preferredTimescale: 600)
         let finished = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { continuation.resume(returning: $0) }
+            let pending = OSAllocatedUnfairLock<CheckedContinuation<Bool, Never>?>(initialState: continuation)
+            let resume: @Sendable (Bool) -> Void = { value in
+                pending.withLock { state in defer { state = nil }; return state }?.resume(returning: value)
+            }
+            player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { resume($0) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 5) { resume(false) }
         }
         guard finished else { return false }
         // A frame decoded before the seek is older than one frame interval (≥ 10 fps) and must not be staged.
