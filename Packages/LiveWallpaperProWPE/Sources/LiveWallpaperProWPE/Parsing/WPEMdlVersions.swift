@@ -23,6 +23,7 @@ public struct WPEMdlvFeatures: Equatable, Sendable {
     public let clipGroups: Bool
     /// Index buffers may use 32-bit elements; below this they are always 16-bit.
     public let wideIndices: Bool
+    public let meshGroups: Bool
 
     public static let sampled: ClosedRange<Int> = 4 ... 23
 
@@ -32,6 +33,7 @@ public struct WPEMdlvFeatures: Equatable, Sendable {
         partTable = version >= 21
         clipGroups = version >= 22
         wideIndices = version >= 23
+        meshGroups = version >= 26
     }
 }
 
@@ -80,6 +82,7 @@ public struct WPEMdlaFeatures: Equatable, Sendable {
     public let boundingBox: Bool
     /// A second curve block after the AABB.
     public let scalarCurves: Bool
+    public let stateMachines: Bool
 
     public static let sampled: ClosedRange<Int> = 1 ... 6
 
@@ -88,5 +91,6 @@ public struct WPEMdlaFeatures: Equatable, Sendable {
         v4Events = version >= 4
         boundingBox = version >= 5
         scalarCurves = version >= 6
+        stateMachines = version >= 7
     }
 }

@@ -131,7 +131,10 @@ extension WPEParityFrameDrawPlanner {
                     for lane in 0 ..< input.columns {
                         var word: UInt32 = lane == 3
                             ? (attribute.componentType == .float32 ? Float(1).bitPattern : 1) : 0
-                        if lane < attribute.componentCount {
+                        if lane < attribute.componentCount, attribute.componentType == .unorm8 {
+                            let byte = bytes[vertex * stream.layout.stride + attribute.byteOffset + lane]
+                            word = (Float(byte) / 255).bitPattern
+                        } else if lane < attribute.componentCount {
                             let offset = vertex * stream.layout.stride + attribute.byteOffset + lane * 4
                             word = UInt32(littleEndian: bytes.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
                             if input.scalesUV, lane < 2, uvMax[lane] != 1 {

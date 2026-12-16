@@ -116,6 +116,41 @@ final class WPEParityPuppetDrawTests: XCTestCase {
         XCTAssertEqual(pixel, [16_777_217, Float(2).bitPattern, Float(0.75).bitPattern, nan])
     }
 
+    func testPuppetShadowDataAndPackedColorReachTheirReflectedInputs() throws {
+        let layout = WPEPuppetVertexLayout(format: 0x1 | 0x4000000 | 0x8000000)
+        XCTAssertEqual(layout.stride, 24)
+        var native = Data()
+        for value in [Float(1), 2, 3, 0.5, 7] {
+            withUnsafeBytes(of: value.bitPattern.littleEndian) { native.append(contentsOf: $0) }
+        }
+        native.append(contentsOf: [255, 0, 51, 102])
+        let stream = WPEPuppetVertexStream(data: native, layout: layout)
+        let attributes: [[String: Any]] = [
+            ["name": "position0", "index": 0, "elementType": "float", "columns": 3],
+            ["name": "texcoord6", "index": 1, "elementType": "float", "columns": 2],
+            ["name": "color0", "index": 2, "elementType": "float", "columns": 4],
+        ]
+        let inputs = try JSONDecoder().decode([WPEStageReflection.StageAttribute].self,
+                                              from: JSONSerialization.data(withJSONObject: attributes))
+        var words = [UInt32](repeating: 0, count: 9)
+        try words.withUnsafeMutableBufferPointer {
+            try WPEParityFrameDrawPlanner.writeRawVertexWords(stream, inputs: inputs, to: $0)
+        }
+        XCTAssertEqual(words, [Float(1), 2, 3, 0.5, 7, 1, 0, 0.2, 0.4].map(\.bitPattern))
+    }
+
+    func testMorphingPuppetDrawBindsTheLinearMorphBuffer() throws {
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        var plan = try makePlan(device: device, puppetID: "P")
+        let lanes: [Int16] = [0, 0, 0, .max, -28174, 16728, 0, .max]
+        plan.buffers["g_MorphBuffer"] = try XCTUnwrap(device.makeBuffer(bytes: lanes, length: 16,
+                                                                        options: .storageModeShared))
+        let draw = try makeDraw(plan, clock: WPEParityClock(), puppets: ["P": Self.animator()])
+        let buffer = try XCTUnwrap(draw.buffers["g_MorphBuffer"])
+        XCTAssertEqual(Array(UnsafeBufferPointer(start: buffer.contents().assumingMemoryBound(to: Int16.self), count: 8)),
+                       lanes)
+    }
+
     func testNativeStreamRejectsSyntheticPositionAndUnknownFormatBits() {
         for format: UInt32 in [0, 0x8000_0001] {
             let layout = WPEPuppetVertexLayout(format: format)

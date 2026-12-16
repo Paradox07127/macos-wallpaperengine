@@ -9,19 +9,34 @@ public struct WPEPuppetModel: Equatable, Sendable {
     public let animations: [WPEPuppetAnimation]
     /// MDAT anchors mapping a named scene attachment to a bone and bind transform.
     public let attachments: [WPEPuppetAttachment]
+    public let modelFlags: UInt32
+    public let meshGroups: [WPEPuppetMeshGroup]
+    public let stateMachines: [WPEPuppetStateMachine]
+    public let blendParameters: [WPEPuppetBlendParameter]
+    public let blendAnimations: [WPEPuppetBlendAnimation]
 
     public init(
         version: Int,
         meshes: [WPEPuppetMesh],
         bones: [WPEPuppetBone] = [],
         animations: [WPEPuppetAnimation] = [],
-        attachments: [WPEPuppetAttachment] = []
+        attachments: [WPEPuppetAttachment] = [],
+        modelFlags: UInt32 = 0,
+        meshGroups: [WPEPuppetMeshGroup] = [],
+        stateMachines: [WPEPuppetStateMachine] = [],
+        blendParameters: [WPEPuppetBlendParameter] = [],
+        blendAnimations: [WPEPuppetBlendAnimation] = []
     ) {
         self.version = version
         self.meshes = meshes
         self.bones = bones
         self.animations = animations
         self.attachments = attachments
+        self.modelFlags = modelFlags
+        self.meshGroups = meshGroups
+        self.stateMachines = stateMachines
+        self.blendParameters = blendParameters
+        self.blendAnimations = blendAnimations
     }
 }
 
@@ -283,6 +298,11 @@ public struct WPEPuppetAnimation: Equatable, Sendable {
     public let channels: [WPEPuppetAnimChannel]
     public let sourceRange: Range<Int>?
     public let tail: WPEPuppetAnimationTail?
+    public let flags: UInt32
+
+    public var keyframeCount: Int {
+        frameCount + (flags & 0xC == 0 ? 1 : 0)
+    }
 
     public init(
         id: Int,
@@ -292,7 +312,8 @@ public struct WPEPuppetAnimation: Equatable, Sendable {
         frameCount: Int,
         channels: [WPEPuppetAnimChannel],
         sourceRange: Range<Int>? = nil,
-        tail: WPEPuppetAnimationTail? = nil
+        tail: WPEPuppetAnimationTail? = nil,
+        flags: UInt32 = 0
     ) {
         self.id = id
         self.name = name
@@ -302,6 +323,7 @@ public struct WPEPuppetAnimation: Equatable, Sendable {
         self.channels = channels
         self.sourceRange = sourceRange
         self.tail = tail
+        self.flags = flags
     }
 }
 
@@ -350,6 +372,7 @@ public struct WPEPuppetAnimationTail: Equatable, Sendable {
     public let unknownSegments: [WPEPuppetAnimationRawSegment]
     /// Per MDLV mesh (clip+0x138); empty when the clip has no morph block.
     public let morphTracks: [[WPEPuppetMorphTrack]]
+    public let blocks: [WPEPuppetAnimationBlock]
 
     public init(
         mdlaVersion: Int,
@@ -357,8 +380,10 @@ public struct WPEPuppetAnimationTail: Equatable, Sendable {
         blendCurves: WPEPuppetAnimationCurveBlock?,
         scalarCurves: WPEPuppetAnimationCurveBlock?,
         unknownSegments: [WPEPuppetAnimationRawSegment],
-        morphTracks: [[WPEPuppetMorphTrack]] = []
+        morphTracks: [[WPEPuppetMorphTrack]] = [],
+        blocks: [WPEPuppetAnimationBlock] = []
     ) {
+        self.blocks = blocks
         self.mdlaVersion = mdlaVersion
         self.sourceRange = sourceRange
         self.blendCurves = blendCurves
@@ -538,6 +563,9 @@ public enum WPEMdlParser {
                 reader: &reader
             ))
         }
+        let (modelFlags, meshGroups) = features.meshGroups
+            ? try parseMeshGroups(meshes: meshes, auditRecorder: auditRecorder, reader: &reader)
+            : (0, [])
 
         // Optional skeleton or animation metadata must not invalidate already parsed static mesh geometry.
         var metadataReader = reader
@@ -574,7 +602,7 @@ public enum WPEMdlParser {
             attachments = []
         }
 
-        let animations: [WPEPuppetAnimation]
+        var animations: WPEMdlAnimationSection
         let animationAuditCheckpoint = auditRecorder?.checkpoint()
         do {
             animations = try parseAnimationsIfPresent(meshCount: meshes.count, reader: &metadataReader,
@@ -587,7 +615,7 @@ public enum WPEMdlParser {
                 "WPE puppet MDL animation parse failed; rendering the static mesh without animations: \(error)",
                 category: .wpeRender
             )
-            animations = []
+            animations = WPEMdlAnimationSection()
         }
 
         parseMorphSectionIfPresent(meshes: &meshes, boneCount: bones.count, reader: &metadataReader,
@@ -616,9 +644,70 @@ public enum WPEMdlParser {
             version: version,
             meshes: meshes,
             bones: resolvedBones,
-            animations: animations,
-            attachments: attachments
+            animations: animations.animations,
+            attachments: attachments,
+            modelFlags: modelFlags,
+            meshGroups: meshGroups,
+            stateMachines: animations.stateMachines,
+            blendParameters: animations.blendParameters,
+            blendAnimations: animations.blendAnimations
         )
+    }
+
+    private static func parseMeshGroups(
+        meshes: [WPEPuppetMesh],
+        auditRecorder: WPEMdlParseAuditRecorder?,
+        reader: inout WPEMdlBinaryReader
+    ) throws -> (UInt32, [WPEPuppetMeshGroup]) {
+        let start = reader.currentOffset
+        auditRecorder?.beginSection(kind: .mdlvHeader, label: "MDLV mesh groups", start: start)
+        let modelFlags = try reader.readUInt32()
+        let groupCount = try reader.readUInt32()
+        guard Int(groupCount) <= reader.dataCount - reader.currentOffset else {
+            throw WPEMdlParserError.invalidHeader
+        }
+        var groups: [WPEPuppetMeshGroup] = []
+        for _ in 0 ..< groupCount {
+            let selection = try reader.readUInt16()
+            let setCount = try reader.readUInt32()
+            guard setCount > 0, Int(setCount) <= reader.dataCount - reader.currentOffset,
+                  selection == 0xFFFF || UInt32(selection) < setCount else {
+                throw WPEMdlParserError.invalidHeader
+            }
+            var sets: [[Int]] = []
+            for _ in 0 ..< setCount {
+                let count = try reader.readUInt32()
+                guard count > 0, Int(count) <= (reader.dataCount - reader.currentOffset) / 4 else {
+                    throw WPEMdlParserError.invalidHeader
+                }
+                var set: [Int] = []
+                for _ in 0 ..< count {
+                    let mesh = try Int(reader.readUInt32())
+                    guard mesh < meshes.count else { throw WPEMdlParserError.invalidHeader }
+                    set.append(mesh)
+                }
+                sets.append(set)
+            }
+            groups.append(WPEPuppetMeshGroup(selection: selection, meshSets: sets))
+        }
+        let flaggedMeshes = meshes.filter { $0.flags & 0x10 != 0 }.count
+        guard (modelFlags & 4 != 0) == (meshes.last.map { $0.flags & 0x10 != 0 } ?? false) else {
+            throw WPEMdlParserError.invalidHeader
+        }
+        if modelFlags & 4 != 0 {
+            let recordsStart = reader.currentOffset
+            guard try reader.readUInt32() == UInt32(flaggedMeshes) else {
+                throw WPEMdlParserError.invalidHeader
+            }
+            try reader.skip(byteCount: flaggedMeshes * 0x8C)
+            auditRecorder?.recordKnownSkip(label: "MDLV model flag 0x4 records", range: recordsStart ..< reader.currentOffset)
+        }
+        if modelFlags & 8 != 0 {
+            Logger.warning("WPE MDLV model flag 0x8 block has no known layout; locating MDLS by its tag",
+                           category: .wpeRender)
+        }
+        auditRecorder?.endSection(at: reader.currentOffset)
+        return (modelFlags, groups)
     }
 
     /// Morph targets per MDLV mesh. A record the reader cannot follow leaves every mesh without targets and
@@ -833,6 +922,10 @@ public enum WPEMdlParser {
             bounds = nil
         }
         let meshFlags = features.perMeshFlags ? try reader.readUInt32() : headerMeshFlags
+        guard (flagA & 0x10 != 0) == (meshFlags & 0x2000000 != 0),
+              flagA & 0x10 == 0 || features.meshGroups && flagA & WPEMdlMeshFlags.flagPayload == 0 else {
+            throw WPEMdlParserError.invalidHeader
+        }
         let vertexByteCount = try reader.readUInt32()
         let vertexLayout = WPEPuppetVertexLayout(format: meshFlags)
         let vertexStride = vertexLayout.stride
@@ -1412,6 +1505,7 @@ public enum WPEMdlParser {
     private static func parseAnimationTail(
         mdlaVersion: Int,
         frameCount: UInt32,
+        keyframeCount: Int,
         boneCount: Int,
         meshCount: Int,
         sectionEnd: Int,
@@ -1491,10 +1585,10 @@ public enum WPEMdlParser {
                             let targetIndex = try Int(reader.readUInt16())
                             let byteCount = try reader.readUInt32()
                             // A track other than frameCount + 1 floats is a native fast-fail (:2645-2654).
-                            guard UInt64(byteCount) == (UInt64(frameCount) + 1) * UInt64(MemoryLayout<Float>.size) else {
+                            guard UInt64(byteCount) == UInt64(keyframeCount) * UInt64(MemoryLayout<Float>.size) else {
                                 throw WPEMdlParserError.invalidAnimationTail(offset: reader.currentOffset - 4)
                             }
-                            let values = try (0 ... frameCount).map { _ in try reader.readFloat() }
+                            let values = try (0 ..< keyframeCount).map { _ in try reader.readFloat() }
                             tracks.append(WPEPuppetMorphTrack(targetIndex: targetIndex, values: values))
                         }
                     }
@@ -1521,6 +1615,26 @@ public enum WPEMdlParser {
         for _ in 0..<eventCount {
             _ = try reader.readUInt32()
             _ = try reader.readCString(sectionEnd: sectionEnd)
+        }
+        var blocks: [WPEPuppetAnimationBlock] = []
+        if features.stateMachines {
+            let blockCount = try reader.readUInt32()
+            guard Int(blockCount) <= (sectionEnd - reader.currentOffset) / 12 else {
+                throw WPEMdlParserError.invalidAnimationTail(offset: reader.currentOffset - 4)
+            }
+            for _ in 0 ..< blockCount {
+                let type = try reader.readUInt32()
+                let argument = try reader.readUInt32()
+                let byteCount = try reader.readUInt32()
+                guard Int(byteCount) <= sectionEnd - reader.currentOffset,
+                      !blocks.contains(where: { $0.type == type }) else {
+                    throw WPEMdlParserError.invalidAnimationTail(offset: reader.currentOffset - 12)
+                }
+                let start = reader.currentOffset
+                try reader.skip(byteCount: Int(byteCount))
+                blocks.append(WPEPuppetAnimationBlock(type: type, argument: argument,
+                                                      data: reader.bytes(in: start ..< reader.currentOffset)))
+            }
         }
 
         if hasFollowingAnimation,
@@ -1550,7 +1664,8 @@ public enum WPEMdlParser {
             blendCurves: blendCurves,
             scalarCurves: scalarCurves,
             unknownSegments: unknownSegments,
-            morphTracks: morphTracks
+            morphTracks: morphTracks,
+            blocks: blocks
         )
     }
 
@@ -1560,15 +1675,16 @@ public enum WPEMdlParser {
         meshCount: Int,
         reader: inout WPEMdlBinaryReader,
         auditRecorder: WPEMdlParseAuditRecorder?
-    ) throws -> [WPEPuppetAnimation] {
+    ) throws -> WPEMdlAnimationSection {
         guard let animationOffset = reader.findTag("MDLA", from: reader.currentOffset) else {
-            return []
+            return WPEMdlAnimationSection()
         }
         try reader.seek(to: animationOffset)
 
         let animationTag = try reader.readFixedString(byteCount: 8)
         guard animationTag.hasPrefix("MDLA"),
-              let mdlaVersion = Int(animationTag.suffix(4)), mdlaVersion > 0 else { return [] }
+              let mdlaVersion = Int(animationTag.suffix(4)), mdlaVersion > 0 else { return WPEMdlAnimationSection() }
+        let features = WPEMdlaFeatures(version: mdlaVersion)
         warnIfUnsampled(tag: animationTag, version: mdlaVersion, sampled: WPEMdlaFeatures.sampled)
         auditRecorder?.beginSection(kind: .mdla, label: animationTag, start: animationOffset)
         try readIgnoredUInt8(reader: &reader, auditRecorder: auditRecorder, label: "MDLA section flag")
@@ -1593,13 +1709,16 @@ public enum WPEMdlParser {
             let mode = try reader.readCString(sectionEnd: sectionEnd)
             let fps = try reader.readFloat()
             let signedFrameCount = try reader.readInt32()
-            let reserved0 = try reader.readUInt32()
+            var flags = try reader.readUInt32()
+            if !features.stateMachines {
+                flags &= ~0xC
+            }
             let channelCount = try reader.readUInt32()
             // Leading word of the first bone track's `(unk, byteCount)` header, not a reserved zero.
             var channelFlags = try reader.readUInt32()
             let channelByteCount = try reader.readUInt32()
 
-            guard reservedID == 0, reserved0 == 0,
+            guard reservedID == 0, flags & 0x14000 == 0, flags & 0xC != 0xC,
                   fps.isFinite, fps > 0,
                   signedFrameCount > 0, signedFrameCount < 10_000,
                   channelCount > 0, channelCount < 10_000 else {
@@ -1607,7 +1726,8 @@ public enum WPEMdlParser {
             }
             let frameCount = UInt32(signedFrameCount)
 
-            let expectedChannelByteCount = (UInt64(frameCount) + 1) * UInt64(animationKeyByteCount)
+            let keyframeCount = Int(frameCount) + (flags & 0xC == 0 ? 1 : 0)
+            let expectedChannelByteCount = UInt64(keyframeCount) * UInt64(animationKeyByteCount)
             guard expectedChannelByteCount <= UInt64(UInt32.max),
                   channelByteCount == UInt32(expectedChannelByteCount) else {
                 throw WPEMdlParserError.invalidAnimationChannelByteCount(
@@ -1618,7 +1738,6 @@ public enum WPEMdlParser {
                 )
             }
 
-            let keyframeCount = Int(channelByteCount) / animationKeyByteCount
             let channelCountInt = Int(channelCount)
             let minimumDataByteCount = UInt64(channelCount) * UInt64(channelByteCount)
                 + UInt64(max(channelCountInt - 1, 0) * 2 * MemoryLayout<UInt32>.size)
@@ -1671,6 +1790,7 @@ public enum WPEMdlParser {
             let tail = try parseAnimationTail(
                 mdlaVersion: mdlaVersion,
                 frameCount: frameCount,
+                keyframeCount: keyframeCount,
                 boneCount: channelCountInt,
                 meshCount: meshCount,
                 sectionEnd: sectionEnd,
@@ -1685,8 +1805,13 @@ public enum WPEMdlParser {
                 frameCount: Int(frameCount),
                 channels: channels,
                 sourceRange: animationStart..<reader.currentOffset,
-                tail: tail
+                tail: tail,
+                flags: flags & ~2
             ))
+        }
+        var section = WPEMdlAnimationSection(animations: animations)
+        if features.stateMachines {
+            try parseStateMachineTables(into: &section, sectionEnd: sectionEnd, reader: &reader)
         }
 
         if reader.currentOffset + MemoryLayout<UInt32>.size == sectionEnd {
@@ -1704,8 +1829,161 @@ public enum WPEMdlParser {
             throw WPEMdlParserError.invalidAnimationTail(offset: reader.currentOffset)
         }
         auditRecorder?.endSection(at: reader.currentOffset)
-        return animations
+        return section
     }
+
+    private static func parseStateMachineTables(into section: inout WPEMdlAnimationSection, sectionEnd: Int,
+                                                reader: inout WPEMdlBinaryReader) throws {
+        func fail() -> WPEMdlParserError {
+            .invalidAnimationTail(offset: reader.currentOffset)
+        }
+        func count(_ minimumBytes: Int) throws -> Int {
+            let value = try Int(reader.readUInt32())
+            guard value <= (sectionEnd - reader.currentOffset) / minimumBytes else { throw fail() }
+            return value
+        }
+        func readUInt64() throws -> UInt64 {
+            try UInt64(reader.readUInt32()) | UInt64(reader.readUInt32()) << 32
+        }
+        let animationCount = section.animations.count
+        var blendMotions: [Int] = []
+        for _ in try 0 ..< count(23) {
+            let id = try readUInt64()
+            let name = try reader.readCString(sectionEnd: sectionEnd)
+            let initialTarget = try Int(reader.readUInt32())
+            let targetCount = try Int(reader.readUInt32())
+            let stateCount = try Int(reader.readUInt32())
+            let transitionCount = try Int(reader.readUInt16())
+            guard targetCount <= sectionEnd - reader.currentOffset, stateCount <= sectionEnd - reader.currentOffset,
+                  initialTarget < targetCount else { throw fail() }
+            var targets: [WPEPuppetStateMachine.Target] = []
+            for _ in 0 ..< targetCount {
+                let target = try WPEPuppetStateMachine.Target(id: readUInt64(), name: reader.readCString(sectionEnd: sectionEnd),
+                                                              state: Int(reader.readUInt32()))
+                guard target.state < stateCount else { throw fail() }
+                targets.append(target)
+            }
+            var states: [(state: WPEPuppetStateMachine.State, events: Range<Int>, enter: Int)] = []
+            for _ in 0 ..< stateCount {
+                let id = try readUInt64()
+                let name = try reader.readCString(sectionEnd: sectionEnd)
+                let motion = try Int(reader.readUInt32())
+                let speed = try reader.readFloat()
+                let first = try reader.readUInt32()
+                let last = try reader.readUInt32()
+                let flags = try reader.readUInt32()
+                let transitionStart = try Int(reader.readUInt16())
+                let stateTransitions = try Int(reader.readUInt16())
+                let eventStart = try Int(reader.readUInt16())
+                let enterCount = try Int(reader.readUInt8())
+                let exitCount = try Int(reader.readUInt8())
+                guard speed > 0, last >= first, transitionStart + stateTransitions <= transitionCount,
+                      flags & 2 != 0 || motion < animationCount else { throw fail() }
+                if flags & 2 != 0 {
+                    blendMotions.append(motion)
+                }
+                states.append((WPEPuppetStateMachine.State(
+                    id: id, name: name, motion: motion, speed: speed, loops: first ... last, flags: flags,
+                    transitions: transitionStart ..< transitionStart + stateTransitions
+                ), eventStart ..< eventStart + enterCount + exitCount, enterCount))
+            }
+            var transitions: [WPEPuppetStateMachine.Transition] = []
+            for _ in 0 ..< transitionCount {
+                let transition = try WPEPuppetStateMachine.Transition(
+                    id: readUInt64(), target: Int(Int32(bitPattern: reader.readUInt32())),
+                    destination: Int(reader.readUInt32()), blend: reader.readFloat(), weight: reader.readFloat(),
+                    flags: reader.readUInt32(), exitTime: reader.readFloat(), exitPoint: reader.readFloat(),
+                    eventName: reader.readCString(sectionEnd: sectionEnd)
+                )
+                guard transition.destination < stateCount, transition.blend >= 0, transition.weight > 0,
+                      (-1 ..< targetCount).contains(transition.target) else { throw fail() }
+                transitions.append(transition)
+            }
+            let eventCount = states.reduce(0) { $0 + $1.events.count }
+            let events = try (0 ..< eventCount).map { _ in try reader.readCString(sectionEnd: sectionEnd) }
+            try section.stateMachines.append(WPEPuppetStateMachine(
+                id: id, name: name, initialTarget: initialTarget, targets: targets,
+                states: states.map { entry in
+                    guard entry.events.upperBound <= events.count else { throw fail() }
+                    let state = entry.state
+                    let split = entry.events.lowerBound + entry.enter
+                    return WPEPuppetStateMachine.State(
+                        id: state.id, name: state.name, motion: state.motion, speed: state.speed, loops: state.loops,
+                        flags: state.flags, transitions: state.transitions,
+                        enterEvents: Array(events[entry.events.lowerBound ..< split]),
+                        exitEvents: Array(events[split ..< entry.events.upperBound])
+                    )
+                },
+                transitions: transitions
+            ))
+        }
+        for _ in try 0 ..< count(21) {
+            let parameter = try WPEPuppetBlendParameter(
+                id: readUInt64(), name: reader.readCString(sectionEnd: sectionEnd), defaultValue: reader.readFloat(),
+                minimum: reader.readFloat(), maximum: reader.readFloat()
+            )
+            guard parameter.minimum <= parameter.defaultValue, parameter.defaultValue <= parameter.maximum,
+                  parameter.maximum > parameter.minimum else { throw fail() }
+            section.blendParameters.append(parameter)
+        }
+        let parameters = section.blendParameters
+        for _ in try 0 ..< count(37) {
+            let id = try readUInt64()
+            let name = try reader.readCString(sectionEnd: sectionEnd)
+            let type = try reader.readUInt32()
+            let parameterX = try Int(reader.readUInt32())
+            let parameterY = try reader.readUInt32()
+            let sampleCount = try Int(reader.readUInt32())
+            let referenceSample = try Int(reader.readUInt32())
+            let triangleCount = try Int(reader.readUInt32())
+            let edgeCount = try Int(reader.readUInt32())
+            guard type <= 1, parameterX < parameters.count, referenceSample < sampleCount,
+                  sampleCount <= (sectionEnd - reader.currentOffset) / 12,
+                  triangleCount <= (sectionEnd - reader.currentOffset) / 12,
+                  edgeCount <= (sectionEnd - reader.currentOffset) / 8 else { throw fail() }
+            let x = parameters[parameterX]
+            let y: WPEPuppetBlendParameter? = if type == 1 {
+                Int(parameterY) < parameters.count && Int(parameterY) != parameterX ? parameters[Int(parameterY)] : nil
+            } else {
+                nil
+            }
+            guard type == 0 ? parameterY == UInt32.max : y != nil else { throw fail() }
+            var samples: [WPEPuppetBlendAnimation.Sample] = []
+            for _ in 0 ..< sampleCount {
+                let animation = try Int(reader.readUInt32())
+                let position = try SIMD2(reader.readFloat(), reader.readFloat())
+                guard animation < animationCount, type == 1 || position.y == 0 else { throw fail() }
+                samples.append(WPEPuppetBlendAnimation.Sample(
+                    animation: animation,
+                    position: SIMD2((position.x - x.minimum) / (x.maximum - x.minimum),
+                                    y.map { (position.y - $0.minimum) / ($0.maximum - $0.minimum) } ?? 0)
+                ))
+            }
+            guard type == 1 || zip(samples, samples.dropFirst()).allSatisfy({ $0.position.x < $1.position.x }) else {
+                throw fail()
+            }
+            let triangles = try (0 ..< triangleCount).map { _ in
+                try SIMD3(Int(reader.readUInt32()), Int(reader.readUInt32()), Int(reader.readUInt32()))
+            }
+            let edges = try (0 ..< edgeCount).map { _ in try SIMD2(Int(reader.readUInt32()), Int(reader.readUInt32())) }
+            let indices = triangles.flatMap { [$0.x, $0.y, $0.z] } + edges.flatMap { [$0.x, $0.y] }
+            guard indices.allSatisfy({ $0 < sampleCount }),
+                  type == 0 ? triangleCount == 0 && edgeCount == 0
+                  : sampleCount >= 3 && triangleCount >= 1 && edgeCount >= 3 else { throw fail() }
+            section.blendAnimations.append(WPEPuppetBlendAnimation(
+                id: id, name: name, parameterX: parameterX, parameterY: y == nil ? nil : Int(parameterY),
+                samples: samples, referenceSample: referenceSample, triangles: triangles, edges: edges
+            ))
+        }
+        guard blendMotions.allSatisfy({ $0 < section.blendAnimations.count }) else { throw fail() }
+    }
+}
+
+private struct WPEMdlAnimationSection {
+    var animations: [WPEPuppetAnimation] = []
+    var stateMachines: [WPEPuppetStateMachine] = []
+    var blendParameters: [WPEPuppetBlendParameter] = []
+    var blendAnimations: [WPEPuppetBlendAnimation] = []
 }
 
 private enum WPEMdlMeshFlags {

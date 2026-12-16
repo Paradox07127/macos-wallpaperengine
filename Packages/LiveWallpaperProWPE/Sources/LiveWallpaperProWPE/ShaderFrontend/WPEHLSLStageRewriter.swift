@@ -71,9 +71,10 @@ enum WPEHLSLStageRewriter {
         for slice in lines {
             let line = Array(slice)
             if line.starts(with: "attribute".utf8) {
-                if let index = attributeIndex(line) {
-                    collected.attributes.append(index)
+                guard let index = attributeIndex(line) else {
+                    throw WPEHLSLRewriteError.unknownAttribute(Latin1.string(line))
                 }
+                collected.attributes.append(index)
             } else if line.starts(with: "varying".utf8) || line.starts(with: "in".utf8) || line.starts(with: "out".utf8) {
                 if let decl = try parseDecl(line, combos: combos) {
                     if let value = WPEHLSLTables.systemValue(decl.name) {

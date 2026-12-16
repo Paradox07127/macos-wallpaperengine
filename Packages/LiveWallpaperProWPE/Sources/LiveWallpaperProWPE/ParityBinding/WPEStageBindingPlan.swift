@@ -11,6 +11,7 @@ public struct WPEStageBindingPlan: Sendable {
     private let offsets: [Binding: Int]
     private let textureOffsets: [String: [Int?]]
     private let samplerOffsets: [String: [Int?]]
+    private let bufferOffsets: [String: Int?]
 
     public init(_ reflection: WPEStageReflection) throws {
         guard reflection.schema == 1 else {
@@ -42,6 +43,7 @@ public struct WPEStageBindingPlan: Sendable {
         }
         var textureOffsets: [String: [Int?]] = [:]
         var samplerOffsets: [String: [Int?]] = [:]
+        var bufferOffsets: [String: Int?] = [:]
         for resource in reflection.resources {
             guard resource.register >= 0, resource.space >= 0, resource.count > 0,
                   resource.register <= Int.max - (resource.count - 1) else {
@@ -51,7 +53,12 @@ public struct WPEStageBindingPlan: Sendable {
             let locations = (0 ..< resource.count).map {
                 offsets[Binding(kind: kind, register: resource.register + $0, space: resource.space)]
             }
-            if resource.kind != .sampler {
+            if resource.kind == .buffer {
+                guard resource.count == 1, bufferOffsets[resource.name] == nil else {
+                    throw WPEParityBindingError.invalidBinding(resource.name)
+                }
+                bufferOffsets[resource.name] = locations[0]
+            } else if resource.kind == .texture {
                 guard textureOffsets[resource.name] == nil else {
                     throw WPEParityBindingError.invalidBinding(resource.name)
                 }
@@ -69,6 +76,7 @@ public struct WPEStageBindingPlan: Sendable {
         self.offsets = offsets
         self.textureOffsets = textureOffsets
         self.samplerOffsets = samplerOffsets
+        self.bufferOffsets = bufferOffsets
     }
 
     public func offset(kind: WPEStageReflection.ArgumentEntry.Kind, register: Int, space: Int = 0) -> Int? {
@@ -87,6 +95,10 @@ public struct WPEStageBindingPlan: Sendable {
     public func samplerOffset(named name: String, element: Int = 0) -> Int? {
         guard let locations = samplerOffsets[name], locations.indices.contains(element) else { return nil }
         return locations[element]
+    }
+
+    public func bufferOffset(named name: String) -> Int? {
+        bufferOffsets[name] ?? nil
     }
 
     /// Fields match IRDescriptorTableEntry; metadata is already encoded by the caller.

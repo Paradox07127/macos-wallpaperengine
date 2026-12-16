@@ -22,6 +22,7 @@ struct WPEParityDraw {
     var constants: [WPEHLSLStage: [String: WPECBufferValue]] = [:]
     var uniforms: WPEParityDrawUniforms?
     var textures: [String: MTLTexture] = [:]
+    var buffers: [String: MTLBuffer] = [:]
     var samplers: [String: WPEParitySamplerState] = [:]
     var vertexBuffer: MTLBuffer
     var vertexBufferOffset = 0
@@ -71,7 +72,8 @@ struct WPEParityDrawEncoder {
     /// Called once when a draw plan is built, before the graph promises its writes. Sampler and depth creation
     /// can fail too; discovering that on the first encoded frame is too late for load/store and alias decisions.
     func prepare(pipeline: WPEParityPipeline, depthStencil: WPEParityDepthStencilState,
-                 textureNames: Set<String>, samplers: [String: WPEParitySamplerState]) throws {
+                 textureNames: Set<String>, bufferNames: Set<String> = [],
+                 samplers: [String: WPEParitySamplerState]) throws {
         _ = try factory.depthStencilState(depthStencil)
         _ = try factory.depthStencilState(.wpe(depthTest: false, depthWrite: false))
         for stage in [pipeline.vertex, pipeline.geometry?.geometry, pipeline.fragment].compactMap(\.self) {
@@ -84,13 +86,15 @@ struct WPEParityDrawEncoder {
                     guard textureNames.contains(resource.name) else {
                         throw WPEParityExecutionError.missingTexture(resource.name)
                     }
+                case .buffer:
+                    guard bufferNames.contains(resource.name) || resource.name == "g_LClusterData" else {
+                        throw WPEParityExecutionError.missingBuffer(resource.name)
+                    }
                 case .sampler:
                     guard let sampler = samplers[resource.name] else {
                         throw WPEParityExecutionError.missingSampler(resource.name)
                     }
                     _ = try factory.samplerState(sampler)
-                case .buffer:
-                    break
                 }
             }
         }
@@ -162,6 +166,9 @@ struct WPEParityDrawEncoder {
         for (texture, stages) in textureStages.values {
             encoder.useResource(texture, usage: .read, stages: stages)
         }
+        for buffer in draw.buffers.values {
+            encoder.useResource(buffer, usage: .read, stages: .vertex)
+        }
 
         if let emulation {
             emulation.drawPoints(on: encoder, vertexBuffer: draw.vertexBuffer, offset: draw.vertexBufferOffset,
@@ -221,8 +228,11 @@ struct WPEParityDrawEncoder {
         }
 
         for resource in stage.reflection.resources {
-            let offset = resource.kind == .sampler
-                ? plan.samplerOffset(named: resource.name) : plan.textureOffset(named: resource.name)
+            let offset = switch resource.kind {
+            case .texture: plan.textureOffset(named: resource.name)
+            case .sampler: plan.samplerOffset(named: resource.name)
+            case .buffer: plan.bufferOffset(named: resource.name)
+            }
             guard let offset else { continue }
             guard resource.count == 1 else { throw WPEParityExecutionError.resourceArrayUnsupported(resource.name) }
             switch resource.kind {
@@ -236,6 +246,23 @@ struct WPEParityDrawEncoder {
                                     metadata: 0, into: &table)
                 let key = ObjectIdentifier(texture)
                 textureStages[key] = (texture, (textureStages[key]?.1 ?? []).union(stages))
+            case .buffer:
+                if resource.name == "g_LClusterData" {
+                    guard let lights = draw.uniforms?.frame.lights else {
+                        throw WPEParityExecutionError.missingBuffer(resource.name)
+                    }
+                    guard let upload = frame.upload(clusterData: lights.clusterData) else {
+                        throw WPEParityExecutionError.arenaExhausted
+                    }
+                    try plan.writeEntry(at: offset, gpuAddress: upload.allocation.gpuAddress, resourceID: 0,
+                                        metadata: UInt64(UInt32(upload.length)), into: &table)
+                    continue
+                }
+                guard let buffer = draw.buffers[resource.name] else {
+                    throw WPEParityExecutionError.missingBuffer(resource.name)
+                }
+                try plan.writeEntry(at: offset, gpuAddress: buffer.gpuAddress, resourceID: 0,
+                                    metadata: UInt64(UInt32(buffer.length)), into: &table)
             case .sampler:
                 guard let state = draw.samplers[resource.name] else {
                     throw WPEParityExecutionError.missingSampler(resource.name)
@@ -245,15 +272,6 @@ struct WPEParityDrawEncoder {
                 // Sampler metadata is the LOD bias; it stays 0 because the sampler descriptor already carries it.
                 try plan.writeEntry(at: offset, gpuAddress: sampler.gpuResourceID._impl,
                                     resourceID: 0, metadata: 0, into: &table)
-            case .buffer:
-                guard let lights = draw.uniforms?.frame.lights else {
-                    throw WPEParityExecutionError.missingTexture(resource.name)
-                }
-                guard let upload = frame.upload(clusterData: lights.clusterData) else {
-                    throw WPEParityExecutionError.arenaExhausted
-                }
-                try plan.writeEntry(at: offset, gpuAddress: upload.allocation.gpuAddress, resourceID: 0,
-                                    metadata: UInt64(UInt32(upload.length)), into: &table)
             }
         }
         return try allocate(frame, table).offset

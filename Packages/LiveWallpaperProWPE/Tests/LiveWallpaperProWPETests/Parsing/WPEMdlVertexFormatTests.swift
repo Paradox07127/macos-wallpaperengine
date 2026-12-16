@@ -68,7 +68,14 @@ struct WPEMdlVertexFormatTests {
         vertex.le([0xFFFF_FFFF, 0x8000_0000, 12345, 0] as [UInt32])
         vertex.le([0.1, 0.2, 0.3, 0.4, 21, 22, 23, 24, 31, 32, 33, 41, 42,
                    51, 52, 53, 54, 61, 62, 71, 72, 73, 81, 82, 83, 84] as [Float])
-        let mesh = try #require(WPEMdlParser.parse(data: mdl(format: format, flags: 0, vertex: vertex)).meshes.first)
+        var tail = Data([0, 0])
+        tail.le([0, 4, 0, 1] as [UInt32])
+        tail.append(Data(repeating: 0, count: 0x8C))
+        #expect(throws: WPEMdlParserError.invalidHeader) {
+            try WPEMdlParser.parse(data: mdl(format: format, flags: 0, vertex: vertex))
+        }
+        let mesh = try #require(WPEMdlParser.parse(data: mdl(format: format, flags: 0x10, vertex: vertex, version: 26,
+                                                             tail: tail)).meshes.first)
         let stream = try #require(mesh.vertexStream)
         #expect(stream.data == vertex + vertex + vertex)
         #expect(stream.vertexCount == 3)

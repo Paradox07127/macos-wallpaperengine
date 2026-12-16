@@ -151,11 +151,11 @@ final class ParityScriptBoneTests: XCTestCase {
         }
         """
         var scene = try Self.scene(puppetScript: script)
-        XCTAssertEqual(Self.morphWeights(scene.animator.value), [1, 0.25, 0, 0])
+        XCTAssertEqual(Self.morphWeights(scene.animator.value), [0.25, 0, 0, 0])
         try scene.start()
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
         XCTAssertEqual(try scene.result()["smile"] as? Double, 0.75)
-        XCTAssertEqual(Self.morphWeights(scene.animator.value), [1, 0.75, 0, 0])
+        XCTAssertEqual(Self.morphWeights(scene.animator.value), [0.75, 0, 0, 0])
     }
 
     func testPhysicsCallsAreAcceptedAndLeaveThePoseAlone() throws {

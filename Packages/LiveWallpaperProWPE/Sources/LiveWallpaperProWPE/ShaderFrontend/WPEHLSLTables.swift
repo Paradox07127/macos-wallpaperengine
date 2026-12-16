@@ -33,17 +33,16 @@ enum WPEHLSLTables {
         let semanticIndex: Int
     }
 
-    /// Attribute table @0x140484a90 with records @0x140482fa0; the first whole-word hit in this order wins.
     static let attributes: [Attribute] = ([
         ("a_Position", 2, 0, 0), ("a_PositionVec4", 3, 0, 0), ("a_PositionC1", 2, 0, 1),
         ("a_Normal", 2, 1, 0), ("a_Tangent4", 3, 2, 0), ("a_BlendIndices", 14, 5, 0),
-        ("a_BlendWeights", 3, 6, 0), ("a_TexCoord", 1, 3, 0), ("a_TexCoordVec3", 2, 3, 0),
+        ("a_BlendWeights", 3, 6, 0), ("a_PuppetShadowData", 1, 3, 6), ("a_TexCoord", 1, 3, 0), ("a_TexCoordVec3", 2, 3, 0),
         ("a_TexCoordVec4", 3, 3, 0), ("a_TexCoordC1", 1, 3, 1), ("a_TexCoordVec3C1", 2, 3, 1),
         ("a_TexCoordVec4C1", 3, 3, 1), ("a_TexCoordC2", 1, 3, 2), ("a_TexCoordVec3C2", 2, 3, 2),
         ("a_TexCoordVec4C2", 3, 3, 2), ("a_TexCoordC3", 1, 3, 3), ("a_TexCoordVec3C3", 2, 3, 3),
         ("a_TexCoordVec4C3", 3, 3, 3), ("a_TexCoordC4", 1, 3, 4), ("a_TexCoordVec3C4", 2, 3, 4),
         ("a_TexCoordVec4C4", 3, 3, 4), ("a_TexCoordC5", 1, 3, 5), ("a_TexCoordVec3C5", 2, 3, 5),
-        ("a_TexCoordVec4C5", 3, 3, 5), ("a_Color", 3, 4, 0),
+        ("a_TexCoordVec4C5", 3, 3, 5), ("a_Color", 3, 4, 0), ("a_Color4u", 3, 4, 0),
     ] as [(String, Int, Int, Int)]).map { Attribute(name: Latin1.bytes($0.0), hlslType: $0.1, semantic: $0.2, semanticIndex: $0.3) }
 
     static let uniformNames: [String] = {

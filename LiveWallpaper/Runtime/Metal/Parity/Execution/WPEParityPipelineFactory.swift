@@ -28,6 +28,7 @@ enum WPEParityExecutionError: Error, Equatable {
     case pipelineObjectUnavailable
     case samplerUnsupported
     case missingTexture(String)
+    case missingBuffer(String)
     case missingSampler(String)
     case resourceArrayUnsupported(String)
     case textureDimensionMismatch(String, expected: String, actual: UInt)

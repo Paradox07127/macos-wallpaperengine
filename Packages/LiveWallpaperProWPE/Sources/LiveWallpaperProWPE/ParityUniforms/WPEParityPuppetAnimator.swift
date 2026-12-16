@@ -20,7 +20,7 @@ public struct WPEParityPuppetAnimator: Sendable {
         public let id: Int
         /// Index in the authored scene layer table; retained even when another layer names a missing animation.
         public let sceneIndex: Int
-        public let animation: WPEPuppetAnimation
+        public fileprivate(set) var animation: WPEPuppetAnimation
         public let mode: Mode
         public let playsOnce: Bool
         public fileprivate(set) var name: String
@@ -44,6 +44,9 @@ public struct WPEParityPuppetAnimator: Sendable {
         public private(set) var paused = false
         public private(set) var weight: Float = 0
         private var frameAssigned = false
+        public fileprivate(set) var blendAnimation: WPEPuppetBlendAnimation?
+        public fileprivate(set) var machine: WPEParityPuppetStateMachinePlayer?
+        public fileprivate(set) var parameters: [Float] = []
 
         public var frame: Float {
             time / frameDuration
@@ -77,6 +80,15 @@ public struct WPEParityPuppetAnimator: Sendable {
                 time = frameDuration * frame
                 frameAssigned = true
             }
+        }
+
+        fileprivate mutating func advanceMachine(_ delta: Float) {
+            guard var player = machine else { return }
+            player.advance(delta)
+            animation = player.clip(of: player.state)
+            time = player.time
+            machine = player
+            updateWeight()
         }
 
         /// The object update qualifies the ended notification using the flags from before the step. Seeking
@@ -174,6 +186,12 @@ public struct WPEParityPuppetAnimator: Sendable {
     public private(set) var endedLayers: [Int] = []
     public let attachments: [WPEPuppetAttachment]
     private let animations: [WPEPuppetAnimation]
+    private let stateMachines: [WPEPuppetStateMachine]
+    private let blendAnimations: [WPEPuppetBlendAnimation]
+    private let blendParameters: [WPEPuppetBlendParameter]
+    public private(set) var rootMotion: SIMD4<Float> = .zero
+    private let shadowHeightScale: Float
+    private let bonesShadowHeight: [Float]
     private var nextSceneIndex: Int
     private let parents: [Int?]
     private let boneNames: [String]
@@ -184,22 +202,24 @@ public struct WPEParityPuppetAnimator: Sendable {
     private var poses: [Pose?] = []
     /// Mesh0's MDMP record; nil when it has no targets.
     private let morph: WPEPuppetMorph?
-    /// puppet+0x398: bit `index & 63` marks target `index` as weighted this frame.
-    private var morphMask: UInt64 = 0
-    /// puppet+0x3a0, one weight per mesh0 target.
     private var morphWeights: [Float] = []
 
     /// Disabled layers remain addressable; FUN_1401fdf90 skips their update/evaluation, not their identity.
     /// A layer naming an animation absent from the model still has no evaluable animation.
-    public init(model: WPEPuppetModel, layers sceneLayers: [WPESceneAnimationLayer]) {
-        layers = sceneLayers.enumerated().compactMap { index, scene in
-            Self.layer(scene, sceneIndex: index, animations: model.animations, once: false)
-        }
+    public init(model: WPEPuppetModel, layers sceneLayers: [WPESceneAnimationLayer], shadowDepth: Float = 0,
+                size: SIMD2<Float> = .zero) {
         animations = model.animations
+        stateMachines = model.stateMachines
+        blendAnimations = model.blendAnimations
+        blendParameters = model.blendParameters
+        layers = []
+        shadowHeightScale = min(max(shadowDepth, 0), 1) * min(abs(size.x), abs(size.y))
         attachments = model.attachments
         nextSceneIndex = sceneLayers.count
         // The MDLS parser keeps a parent only when it precedes the bone, so one forward pass composes worlds.
         parents = model.bones.enumerated().map { index, bone in bone.parentIndex.flatMap { $0 < index ? $0 : nil } }
+        bonesShadowHeight = Self.shadowHeights(parents: parents, orders: [Int32](repeating: 0, count: parents.count),
+                                               offsets: nil)
         boneNames = model.bones.map(\.name)
         let rawLocal = model.bones.map {
             WPEMdlParser.matrix(fromColumnMajorFloats: $0.rawMatrix) ?? matrix_identity_float4x4
@@ -218,12 +238,32 @@ public struct WPEParityPuppetAnimator: Sendable {
         poses = [Pose?](repeating: nil, count: restLocal.count)
         morph = model.meshes.first?.morph.flatMap { $0.targets.isEmpty ? nil : $0 }
         morphWeights = [Float](repeating: 0, count: morph?.targets.count ?? 0)
+        layers = sceneLayers.enumerated().compactMap { index, scene in
+            layer(scene, sceneIndex: index, once: false)
+        }
         evaluate()
     }
 
-    private static func layer(_ scene: WPESceneAnimationLayer, sceneIndex: Int, animations: [WPEPuppetAnimation],
-                              once: Bool) -> Layer? {
-        guard let animation = animations.first(where: { $0.id == scene.animation }) else {
+    private func layer(_ scene: WPESceneAnimationLayer, sceneIndex: Int, once: Bool) -> Layer? {
+        var machine: WPEParityPuppetStateMachinePlayer?
+        var blend: WPEPuppetBlendAnimation?
+        let clip: WPEPuppetAnimation?
+        if let id = scene.stateMachine {
+            guard let definition = stateMachines.first(where: { $0.id == UInt64(truncatingIfNeeded: id) }) else { return nil }
+            var player = WPEParityPuppetStateMachinePlayer(machine: definition, clips: animations, blends: blendAnimations)
+            if let target = scene.targetIndex.flatMap({ definition.targets.indices.contains($0) ? $0 : nil })
+                ?? scene.targetName.flatMap({ name in definition.targets.firstIndex { $0.name == name } }) {
+                player.request(target: target, force: true, blend: 0)
+            }
+            machine = player
+            clip = player.clip(of: player.state)
+        } else if let id = scene.blendAnimation {
+            blend = blendAnimations.first { $0.id == UInt64(truncatingIfNeeded: id) }
+            clip = blend.map { animations[$0.samples[$0.referenceSample].animation] }
+        } else {
+            clip = animations.first { $0.id == scene.animation }
+        }
+        guard let animation = clip else {
             return nil
         }
         let frameDuration = 1 / animation.fps
@@ -233,19 +273,92 @@ public struct WPEParityPuppetAnimator: Sendable {
                           blend: Float(scene.blend), additive: scene.additive, blendOut: mode == .single && scene.blendOut,
                           blendTime: Float(scene.blendTime), frameDuration: frameDuration,
                           duration: Float(animation.frameCount) * frameDuration, blendIn: scene.blendIn)
+        layer.machine = machine
+        layer.blendAnimation = blend
+        layer.parameters = blendParameters.map { parameter in
+            scene.parameters[Int(truncatingIfNeeded: parameter.id)].map { Float($0) } ?? parameter.defaultValue
+        }
         layer.updateWeight()
         return layer
     }
 
     public mutating func advance(dt: Double) {
         endedLayers.removeAll(keepingCapacity: true)
+        rootMotion = .zero
         for index in layers.indices where layers[index].enabled {
-            if layers[index].advance(Float(dt) * layers[index].rate) {
+            let before = (layers[index].animation, layers[index].time)
+            if layers[index].machine != nil {
+                layers[index].advanceMachine(Float(dt) * layers[index].rate)
+            } else if layers[index].advance(Float(dt) * layers[index].rate) {
                 endedLayers.append(layers[index].sceneIndex)
             }
+            let layer = layers[index]
+            guard layer.animation.flags & 0xB800 != 0, layer.animation.id == before.0.id,
+                  let root = layer.animation.channels.first else { continue }
+            func sample(_ time: Float) -> Pose {
+                let frame = Self.frame(time: time, frameDuration: layer.frameDuration, frameCount: layer.animation.frameCount)
+                return Self.interpolate(root.keyframes[frame.a], root.keyframes[min(frame.b, root.keyframes.count - 1)],
+                                        t: frame.t)
+            }
+            func yaw(_ pose: Pose) -> Float {
+                let forward = pose.rotation.act(SIMD3(0, 0, 1))
+                return atan2(forward.x, forward.z)
+            }
+            let start = sample(before.1), end = sample(layer.time)
+            var delta = SIMD4(end.translation - start.translation, yaw(end) - yaw(start))
+            if layer.time < before.1, layer.mode == .loop, let firstKey = root.keyframes.first,
+               let lastKey = root.keyframes.last {
+                let first = Self.interpolate(firstKey, firstKey, t: 0), last = Self.interpolate(lastKey, lastKey, t: 0)
+                delta += SIMD4(last.translation - first.translation, yaw(last) - yaw(first))
+            }
+            let flags = layer.animation.flags
+            let mask = SIMD4<Float>(flags & 0x800 != 0 ? 1 : 0, flags & 0x1000 != 0 ? 1 : 0, flags & 0x2000 != 0 ? 1 : 0,
+                                    flags & 0x8000 != 0 ? 1 : 0)
+            rootMotion += delta * mask * layer.weight
         }
         layers.removeAll { $0.playsOnce && $0.finished }
         evaluate()
+    }
+
+    @discardableResult
+    public mutating func requestTarget(at sceneIndex: Int, named name: String, force: Bool, blend: Float) -> Bool {
+        guard let index = layers.firstIndex(where: { $0.sceneIndex == sceneIndex }),
+              var player = layers[index].machine, blend.isFinite || blend == -1,
+              let target = player.machine.targets.firstIndex(where: { $0.name == name }) else { return false }
+        let accepted = player.request(target: target, force: force, blend: blend)
+        layers[index].machine = player
+        layers[index].advanceMachine(0)
+        return accepted
+    }
+
+    public func stateName(at sceneIndex: Int) -> String? {
+        layers.first { $0.sceneIndex == sceneIndex }?.machine.map { $0.machine.states[$0.state].name }
+    }
+
+    @discardableResult
+    public mutating func setBlendParameter(_ value: Float, named name: String, at sceneIndex: Int) -> Bool {
+        guard value.isFinite, let index = layers.firstIndex(where: { $0.sceneIndex == sceneIndex }),
+              let parameter = blendParameters.firstIndex(where: { $0.name == name }) else { return false }
+        let definition = blendParameters[parameter]
+        layers[index].parameters[parameter] = min(max(value, definition.minimum), definition.maximum)
+        return true
+    }
+
+    static func shadowHeights(parents: [Int?], orders: [Int32], offsets: [Float]?) -> [Float] {
+        var heights = [Float](repeating: 0, count: parents.count)
+        var carried = [Float](repeating: 0, count: parents.count)
+        for bone in parents.indices {
+            let offset = (offsets.map { bone < $0.count ? $0[bone] : 0 } ?? 0) / 100
+            if let parent = parents[bone] {
+                carried[bone] = offset + carried[parent]
+                heights[bone] = heights[parent] - carried[parent] + (orders[bone] < orders[parent] ? -1 : 1)
+                    + carried[bone]
+            } else {
+                carried[bone] = offset
+                heights[bone] = Float(orders[bone]) / 100 + offset
+            }
+        }
+        return heights
     }
 
     public func animationID(named name: String) -> Int? {
@@ -253,7 +366,7 @@ public struct WPEParityPuppetAnimator: Sendable {
     }
 
     public mutating func addLayer(_ scene: WPESceneAnimationLayer, once: Bool, autosort: Bool) -> Int? {
-        guard let layer = Self.layer(scene, sceneIndex: nextSceneIndex, animations: animations, once: once) else {
+        guard let layer = layer(scene, sceneIndex: nextSceneIndex, once: once) else {
             return nil
         }
         nextSceneIndex += 1
@@ -344,15 +457,8 @@ public struct WPEParityPuppetAnimator: Sendable {
         morphWeights[index]
     }
 
-    /// 1402105c0.c:46-58: a weight below FLT_EPSILON clears the target's bit, `1 << (index & 31)` sign-extended.
     public mutating func setBlendShapeWeight(_ weight: Float, at index: Int) {
         morphWeights[index] = weight
-        let bit = UInt64(bitPattern: Int64(Int32(bitPattern: UInt32(1) << UInt32(index & 31))))
-        if abs(weight) < .ulpOfOne {
-            morphMask &= ~bit
-        } else {
-            morphMask |= bit
-        }
     }
 
     /// 14020fa10.c:36-57: X, Y, Z radians of the Z·Y·X rotation in the 3×3, read without removing scale.
@@ -390,46 +496,57 @@ public struct WPEParityPuppetAnimator: Sendable {
                 })
             })
         }
+        result["g_PuppetShadowHeightScale"] = .float(shadowHeightScale)
+        if !bonesShadowHeight.isEmpty {
+            result["g_BonesShadowHeight"] = .array(stride(from: 0, to: bonesShadowHeight.count, by: 4).map { start in
+                .vector((0 ..< 4).map { lane in
+                    start + lane < bonesShadowHeight.count ? bonesShadowHeight[start + lane] : 0
+                })
+            })
+        }
         if let morph {
-            // 14020cff0.c:50-160: lane 0 holds the count and the scale, then up to 11 set targets in index order.
-            var offsets = [UInt32](repeating: 0, count: 12)
-            var weights = [Float](repeating: 0, count: 12)
-            weights[0] = morph.scale
-            var count = 0
-            for index in morphWeights.indices where count < 11 && morphMask >> UInt64(index & 63) & 1 != 0 {
-                count += 1
-                offsets[count] = UInt32(index * morph.vertexCount)
-                weights[count] = morphWeights[index]
+            var offsets = [UInt32](repeating: 0, count: 16)
+            var weights = [Float](repeating: 0, count: 16)
+            let selected = Self.morphTargets(morphWeights)
+            for (slot, pick) in selected.enumerated() {
+                offsets[slot] = UInt32(pick.target * morph.vertexCount)
+                weights[slot] = pick.weight
             }
-            offsets[0] = UInt32(count)
-            result["g_MorphOffsets"] = .array(stride(from: 0, to: 12, by: 4).map { .uintVector(Array(offsets[$0 ..< $0 + 4])) })
-            result["g_MorphWeights"] = .array(stride(from: 0, to: 12, by: 4).map { .vector(Array(weights[$0 ..< $0 + 4])) })
+            result["g_MorphTargetCount"] = .uint(UInt32(selected.count))
+            result["g_MorphPositionScale"] = .float(morph.scale)
+            result["g_MorphOffsets"] = .array(stride(from: 0, to: 16, by: 4).map { .uintVector(Array(offsets[$0 ..< $0 + 4])) })
+            result["g_MorphWeights"] = .array(stride(from: 0, to: 16, by: 4).map { .vector(Array(weights[$0 ..< $0 + 4])) })
         }
         return result
     }
 
-    /// The R16G16B16A16_SNORM morph texture (1401fbae0.c:246-321): texel 0 is (0, 0, 0, 1), texel 1 + t·vc + v
-    /// holds target t's vertex v; nil when mesh0 has no targets.
-    public static func morphTexels(_ mesh: WPEPuppetMesh) -> (side: Int, texels: [Int16])? {
-        guard let morph = mesh.morph, !morph.targets.isEmpty else { return nil }
-        let count = morph.targets.count * morph.vertexCount + 1
-        var side = Int(Double(count).squareRoot())
-        if side * side < count {
-            side += 1
+    public static func morphTargets(_ weights: [Float]) -> [(target: Int, weight: Float)] {
+        var selected: [(target: Int, weight: Float)] = []
+        for (target, weight) in weights.enumerated() where abs(weight) >= .ulpOfOne {
+            guard selected.count < 16 || selected[15].weight < weight else { continue }
+            let slot = selected.firstIndex { $0.weight < weight } ?? selected.count
+            selected.insert((target, weight), at: slot)
+            if selected.count > 16 {
+                selected.removeLast()
+            }
         }
-        var texels = [Int16](repeating: 0, count: side * side * 4)
-        texels[3] = .max
-        // :286: only a mesh with the alpha blob writes the target texels.
-        guard mesh.flags & 0x1000 != 0 else { return (side, texels) }
+        return selected
+    }
+
+    public static func morphBuffer(_ mesh: WPEPuppetMesh) -> [Int16]? {
+        guard let morph = mesh.morph, !morph.targets.isEmpty else { return nil }
+        var lanes = [Int16](repeating: 0, count: (morph.targets.count * morph.vertexCount + 1) * 4)
+        lanes[3] = .max
+        guard mesh.flags & 0x1000 != 0 else { return lanes }
         for (targetIndex, target) in morph.targets.enumerated() {
             guard let alpha = target.alpha else { continue }
             for vertex in 0 ..< morph.vertexCount {
-                let texel = (1 + targetIndex * morph.vertexCount + vertex) * 4
-                texels.replaceSubrange(texel ..< texel + 3, with: target.positions[vertex * 3 ..< vertex * 3 + 3])
-                texels[texel + 3] = alpha[vertex]
+                let entry = (1 + targetIndex * morph.vertexCount + vertex) * 4
+                lanes.replaceSubrange(entry ..< entry + 3, with: target.positions[vertex * 3 ..< vertex * 3 + 3])
+                lanes[entry + 3] = alpha[vertex]
             }
         }
-        return (side, texels)
+        return lanes
     }
 
     static func packedRows(_ palette: [simd_float4x4]) -> [SIMD4<Float>] {
@@ -465,18 +582,32 @@ public struct WPEParityPuppetAnimator: Sendable {
         for bone in bonesAlpha.indices {
             bonesAlpha[bone] = 1
         }
-        morphMask = 0
         for target in morphWeights.indices {
             morphWeights[target] = 0
         }
+        var samples = [Pose?](repeating: nil, count: poses.count)
+        var totals = [Float](repeating: 0, count: poses.count)
         for layer in layers where layer.enabled {
-            let frame = Self.frame(time: layer.time, frameDuration: layer.frameDuration,
-                                   frameCount: layer.animation.frameCount)
-            evaluateAlpha(layer, frame: frame)
-            evaluateMorph(layer, frame: frame)
-            for channel in layer.animation.channels where poses.indices.contains(channel.boneIndex) {
-                let bone = channel.boneIndex
-                let sample = Self.interpolate(channel.keyframes[frame.a], channel.keyframes[frame.b], t: frame.t)
+            for bone in samples.indices {
+                samples[bone] = nil
+                totals[bone] = 0
+            }
+            for entry in motionEntries(layer) where entry.weight > 0 {
+                let full = Self.frame(time: entry.time, frameDuration: 1 / entry.animation.fps,
+                                      frameCount: entry.animation.frameCount)
+                let frame = (a: full.a, b: min(full.b, entry.animation.keyframeCount - 1), t: full.t)
+                evaluateAlpha(entry.animation, frame: frame, weight: layer.weight * entry.weight, additive: layer.additive)
+                evaluateMorph(entry.animation, frame: frame, weight: layer.weight * entry.weight, additive: layer.additive)
+                for channel in entry.animation.channels where poses.indices.contains(channel.boneIndex) {
+                    let bone = channel.boneIndex
+                    let sample = Self.interpolate(channel.keyframes[frame.a], channel.keyframes[frame.b], t: frame.t)
+                    totals[bone] += entry.weight
+                    samples[bone] = samples[bone].map { Self.blend(sample, over: $0, weight: entry.weight / totals[bone]) }
+                        ?? sample
+                }
+            }
+            for bone in poses.indices {
+                guard let sample = samples[bone] else { continue }
                 if layer.additive {
                     poses[bone] = Self.add(sample, reference: restPose[bone], onto: poses[bone] ?? restPose[bone],
                                            weight: layer.weight)
@@ -502,54 +633,68 @@ public struct WPEParityPuppetAnimator: Sendable {
         }
     }
 
-    private mutating func evaluateAlpha(_ layer: Layer, frame: (a: Int, b: Int, t: Float)) {
-        guard !bonesAlpha.isEmpty, let block = layer.animation.tail?.blendCurves, block.hasCurves else { return }
+    private func motionEntries(_ layer: Layer) -> [(animation: WPEPuppetAnimation, time: Float, weight: Float)] {
+        func blended(_ blend: WPEPuppetBlendAnimation, phase: Float, weight: Float)
+            -> [(animation: WPEPuppetAnimation, time: Float, weight: Float)] {
+            WPEParityPuppetBlendTree.weights(blend, parameters: blendParameters, values: layer.parameters).map { pick in
+                let clip = animations[blend.samples[pick.sample].animation]
+                return (clip, phase * Float(clip.frameCount) / clip.fps, pick.weight * weight)
+            }
+        }
+        func motion(_ player: WPEParityPuppetStateMachinePlayer, state: Int, time: Float, weight: Float)
+            -> [(animation: WPEPuppetAnimation, time: Float, weight: Float)] {
+            let entry = player.machine.states[state]
+            guard entry.playsBlendAnimation else { return [(animations[entry.motion], time, weight)] }
+            let length = player.length(of: state)
+            return blended(blendAnimations[entry.motion], phase: length > 0 ? time / length : 0, weight: weight)
+        }
+        if let player = layer.machine {
+            let fade = player.fadeWeight
+            let current = motion(player, state: player.state, time: player.time, weight: fade)
+            guard let previous = player.previous else { return current }
+            return motion(player, state: previous.state, time: previous.time, weight: 1 - fade) + current
+        }
+        if let blend = layer.blendAnimation {
+            return blended(blend, phase: layer.duration > 0 ? layer.time / layer.duration : 0, weight: 1)
+        }
+        return [(layer.animation, layer.time, 1)]
+    }
+
+    private mutating func evaluateAlpha(_ animation: WPEPuppetAnimation, frame: (a: Int, b: Int, t: Float),
+                                        weight: Float, additive: Bool) {
+        guard !bonesAlpha.isEmpty, let block = animation.tail?.blendCurves, block.hasCurves else { return }
         for (bone, curve) in block.curves.enumerated() where bonesAlpha.indices.contains(bone) {
-            guard layer.animation.channels.indices.contains(bone), layer.animation.channels[bone].flags & 3 != 1,
+            guard animation.channels.indices.contains(bone), animation.channels[bone].flags & 3 != 1,
                   curve.values.indices.contains(frame.a), curve.values.indices.contains(frame.b) else { continue }
             let sample = curve.values[frame.a] * (1 - frame.t) + curve.values[frame.b] * frame.t
             let previous = bonesAlpha[bone]
-            if layer.additive {
+            if additive {
                 // 1401ffcb1..fff35: add the delta from one, bounded by the previous value and sampled value.
-                bonesAlpha[bone] = min(max(previous + (sample - 1) * layer.weight, min(previous, sample)),
+                bonesAlpha[bone] = min(max(previous + (sample - 1) * weight, min(previous, sample)),
                                        max(previous, sample))
-            } else if layer.weight == 1 {
+            } else if weight == 1 {
                 bonesAlpha[bone] = sample
             } else {
-                bonesAlpha[bone] = previous * (1 - layer.weight) + sample * layer.weight
+                bonesAlpha[bone] = previous * (1 - weight) + sample * weight
             }
         }
     }
 
-    /// Mesh0's tracks of the layer's clip; a sample below FLT_EPSILON leaves its target's bit unset.
-    private mutating func evaluateMorph(_ layer: Layer, frame: (a: Int, b: Int, t: Float)) {
-        guard let tracks = layer.animation.tail?.morphTracks.first else { return }
+    private mutating func evaluateMorph(_ animation: WPEPuppetAnimation, frame: (a: Int, b: Int, t: Float),
+                                        weight: Float, additive: Bool) {
+        guard let tracks = animation.tail?.morphTracks.first else { return }
         for track in tracks where morphWeights.indices.contains(track.targetIndex) {
             let target = track.targetIndex
             let sample = track.values[frame.a] * (1 - frame.t) + track.values[frame.b] * frame.t
-            let bit = UInt64(1) << UInt64(target & 63)
-            let weighted = abs(sample) >= .ulpOfOne
             let previous = morphWeights[target]
-            if layer.additive {
-                // 1401fdf90.c:1087-1155: add sample · weight, bounded by the previous value and that addend.
-                guard weighted else { continue }
-                let added = sample * layer.weight
-                morphMask |= bit
+            if additive {
+                guard abs(sample) >= .ulpOfOne else { continue }
+                let added = sample * weight
                 morphWeights[target] = min(max(previous + added, min(previous, added)), max(previous, added))
-            } else if layer.weight == 1 {
-                // :1345-1366 overwrites and clears the bit of a negligible sample.
-                if weighted {
-                    morphMask |= bit
-                    morphWeights[target] = sample
-                } else {
-                    morphMask &= ~bit
-                }
+            } else if weight == 1 {
+                morphWeights[target] = sample
             } else {
-                // :988-1006
-                if weighted {
-                    morphMask |= bit
-                }
-                morphWeights[target] = previous * (1 - layer.weight) + sample * layer.weight
+                morphWeights[target] = previous * (1 - weight) + sample * weight
             }
         }
     }

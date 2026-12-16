@@ -47,6 +47,7 @@ struct WPEParityFrameDrawPlan {
     let puppetID: String?
     /// One table per frame variant: on odd frames each FBO swap pair binds its other side.
     var textures: [[String: TextureSource]]
+    var buffers: [String: MTLBuffer] = [:]
     /// System declarations eligible to replace an authored image, never a graph-owned RT or glyph atlas.
     /// `aspect` is the slot width / height the image is centre-cropped to; nil binds it whole (keepaspect).
     var mediaSlots: [Int: (kind: WPEMediaSystemTexture, aspect: Float?)] = [:]
@@ -209,7 +210,7 @@ struct WPEParityFrameDrawPlan {
         }
         return WPEParityDraw(pipeline: pipeline, depthStencil: depthStencil, rasterizer: rasterizer,
                              constants: state.constants, uniforms: state.uniforms, textures: state.textures,
-                             samplers: samplers, vertexBuffer: vertices, primitiveType: .triangle,
+                             buffers: buffers, samplers: samplers, vertexBuffer: vertices, primitiveType: .triangle,
                              vertexCount: vertexCount, indexBuffer: indices, indexCount: indexCount,
                              indexType: indexType)
     }

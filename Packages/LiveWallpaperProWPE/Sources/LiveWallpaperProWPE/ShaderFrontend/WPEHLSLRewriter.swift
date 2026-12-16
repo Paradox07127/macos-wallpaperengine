@@ -91,6 +91,7 @@ public enum WPEHLSLRewriteError: Error, Equatable, Sendable {
     case nonIntegerDefine(name: String, value: String)
     /// An array length outside `0...65535`; `name` is the declared variable.
     case arraySizeOutOfRange(name: String, size: Int)
+    case unknownAttribute(String)
 }
 
 public struct WPEHLSLRewriter: Sendable {

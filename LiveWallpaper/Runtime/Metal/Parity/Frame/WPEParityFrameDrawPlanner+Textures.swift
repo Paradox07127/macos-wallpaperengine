@@ -26,25 +26,23 @@ extension WPEParityFrameDrawPlanner {
                 throw .texture("\(shader) slot \(slot) samples text atlas \(key) \(atlas), which has no texture")
             }
             return .image(texture)
-        case let .morph(objectID)?:
-            if let texture = morphTextures[objectID] {
-                return .image(texture)
-            }
-            guard let mesh = plan.scene.puppetModels[objectID]?.meshes.first,
-                  let morph = WPEParityPuppetAnimator.morphTexels(mesh) else {
-                throw .texture("\(shader) slot \(slot) samples the morph texture of \(objectID), which has no targets")
-            }
-            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Snorm, width: morph.side,
-                                                                      height: morph.side, mipmapped: false)
-            descriptor.usage = .shaderRead
-            guard let texture = device.makeTexture(descriptor: descriptor) else {
-                throw .texture("morph texture of \(objectID)")
-            }
-            texture.replace(region: MTLRegionMake2D(0, 0, morph.side, morph.side), mipmapLevel: 0,
-                            withBytes: morph.texels, bytesPerRow: morph.side * 4 * MemoryLayout<Int16>.size)
-            morphTextures[objectID] = texture
-            return .image(texture)
         }
+    }
+
+    mutating func morphBuffer(_ objectID: String?, shader: String) throws(WPEParityFrameSkip) -> MTLBuffer {
+        if let objectID, let buffer = morphBuffers[objectID] {
+            return buffer
+        }
+        guard let objectID, let mesh = plan.scene.puppetModels[objectID]?.meshes.first,
+              let lanes = WPEParityPuppetAnimator.morphBuffer(mesh) else {
+            throw .texture("\(shader) reads g_MorphBuffer of \(objectID ?? "no puppet"), which has no targets")
+        }
+        guard let buffer = device.makeBuffer(bytes: lanes, length: lanes.count * MemoryLayout<Int16>.stride,
+                                             options: .storageModeShared) else {
+            throw .texture("g_MorphBuffer of \(objectID)")
+        }
+        morphBuffers[objectID] = buffer
+        return buffer
     }
 
     mutating func loadLayerImage(_ id: WPEResourceID, name: String?) throws(WPEParityFrameSkip) {

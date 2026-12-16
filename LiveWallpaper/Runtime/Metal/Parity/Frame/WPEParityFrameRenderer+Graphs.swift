@@ -479,7 +479,8 @@ extension WPEParityFrameRenderer {
         do {
             for textures in draw.textures {
                 try encoder.prepare(pipeline: draw.pipeline, depthStencil: draw.depthStencil,
-                                    textureNames: Set(textures.keys), samplers: draw.samplers)
+                                    textureNames: Set(textures.keys), bufferNames: Set(draw.buffers.keys),
+                                    samplers: draw.samplers)
             }
         } catch {
             throw .pipeline(String(describing: error))

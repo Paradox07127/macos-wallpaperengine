@@ -468,6 +468,8 @@ private struct ParityTraceExport {
                         "resource": textureID(texture), "format": "\(texture.pixelFormat.rawValue)",
                         "width": texture.width, "height": texture.height, "fallback": fallbacks.contains(resource.name),
                     ])
+                case .buffer:
+                    _ = try XCTUnwrap(draw.buffers[resource.name], "\(resource.name) was encoded unbound")
                 case .sampler:
                     let state = try XCTUnwrap(draw.samplers[resource.name], "\(resource.name) was encoded unbound")
                     samplers.append(["slot": resource.register, "name": resource.name, "stage": stageName,

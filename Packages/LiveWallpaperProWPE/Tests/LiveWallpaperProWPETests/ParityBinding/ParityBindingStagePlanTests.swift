@@ -42,6 +42,22 @@ final class ParityBindingStagePlanTests: XCTestCase {
         XCTAssertEqual(try WPEStageBindingPlan(reflection([])).totalSize, 0)
     }
 
+    func testMorphByteAddressBufferTakesTheSRVEntryOfT10() throws {
+        let plan = try WPEStageBindingPlan(reflection([
+            .init(kind: .srv, register: 10, space: 0, offset: 24, size: 24),
+            .init(kind: .cbv, register: 0, space: 0, offset: 0, size: 24),
+        ], resources: [
+            .init(name: "g_MorphBuffer", kind: .buffer, register: 10, space: 0, dimension: .none, count: 1),
+        ]))
+        XCTAssertEqual(plan.bufferOffset(named: "g_MorphBuffer"), 24)
+        XCTAssertNil(plan.textureOffset(named: "g_MorphBuffer"))
+        XCTAssertNil(plan.bufferOffset(named: "missing"))
+        let decoded = try JSONDecoder().decode(WPEStageReflection.Resource.self, from: Data("""
+        {"name":"g_MorphBuffer","kind":"buffer","register":10,"space":0,"dimension":"none","count":1}
+        """.utf8))
+        XCTAssertEqual(decoded.kind, .buffer)
+    }
+
     func testResourceArrayOffsets() throws {
         let plan = try WPEStageBindingPlan(reflection([
             .init(kind: .srv, register: 4, space: 0, offset: 16, size: 72),

@@ -456,36 +456,52 @@ final class ParityPuppetAnimatorTests: XCTestCase {
         }
     }
 
-    /// 1401fdf90.c:1087-1155 and 14020cff0.c:50-160: the set target lands in g_MorphOffsets[1] at index · vc.
+    private let zeroLanes: [[Float]] = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
+
     func testAdditiveMorphTrackFillsTheMorphUniforms() {
         let values = morphAnimator(track: [0, 1], blend: 1, additive: true).values
         guard case let .array(offsets)? = values["g_MorphOffsets"], case .uintVector = offsets.first else {
             return XCTFail("g_MorphOffsets must be uint4 groups")
         }
-        XCTAssertEqual(lanes(values["g_MorphOffsets"]), [[1, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]])
-        XCTAssertEqual(lanes(values["g_MorphWeights"]), [[10.269853, 0.5, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]])
+        guard case .uint(1)? = values["g_MorphTargetCount"], case .float(10.269853)? = values["g_MorphPositionScale"] else {
+            return XCTFail("count \(String(describing: values["g_MorphTargetCount"])), scale \(String(describing: values["g_MorphPositionScale"]))")
+        }
+        XCTAssertEqual(lanes(values["g_MorphOffsets"]), zeroLanes)
+        XCTAssertEqual(lanes(values["g_MorphWeights"]), [[0.5, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]])
     }
 
-    /// 1401fdf90.c:988-1006: a blended layer lerps from the previous weight by the layer weight.
     func testBlendedMorphTrackLerpsByTheLayerWeight() {
         let values = morphAnimator(track: [0, 1], blend: 0.5, additive: false).values
-        XCTAssertEqual(lanes(values["g_MorphOffsets"]).first, [1, 0, 0, 0])
-        XCTAssertEqual(lanes(values["g_MorphWeights"]).first, [10.269853, 0.25, 0, 0])
+        XCTAssertEqual(lanes(values["g_MorphWeights"]).first, [0.25, 0, 0, 0])
     }
 
     func testZeroMorphTrackSetsNoTarget() {
         let values = morphAnimator(track: [0, 0], blend: 1, additive: false).values
-        XCTAssertEqual(lanes(values["g_MorphOffsets"]).first, [0, 0, 0, 0])
-        XCTAssertEqual(lanes(values["g_MorphWeights"]).first, [10.269853, 0, 0, 0])
+        guard case .uint(0)? = values["g_MorphTargetCount"] else {
+            return XCTFail("g_MorphTargetCount \(String(describing: values["g_MorphTargetCount"]))")
+        }
+        XCTAssertEqual(lanes(values["g_MorphWeights"]), zeroLanes)
     }
 
-    /// 1401fbae0.c:246-321: texel 0 is (0, 0, 0, 0x7fff), then one texel per target vertex.
-    func testMorphTexelsLayOutTargetsAfterTheRestTexel() throws {
-        let texture = try XCTUnwrap(WPEParityPuppetAnimator.morphTexels(morphMesh()))
-        XCTAssertEqual(texture.side, 2)
-        XCTAssertEqual(texture.texels, [0, 0, 0, 32767, -28174, 16728, 0, 32767] + [Int16](repeating: 0, count: 8))
-        let plain = try XCTUnwrap(WPEParityPuppetAnimator.morphTexels(morphMesh(flags: 0)))
-        XCTAssertEqual(plain.side, 2)
-        XCTAssertEqual(plain.texels, [0, 0, 0, 32767] + [Int16](repeating: 0, count: 12))
+    func testMorphTargetSelectionKeepsTheSixteenLargestSignedWeights() {
+        var weights = [Float](repeating: 0, count: 20)
+        weights[0] = -0.75
+        weights[1] = .ulpOfOne / 2
+        weights[2] = 0.25
+        weights[3] = 0.5
+        weights[4] = 0.25
+        XCTAssertEqual(WPEParityPuppetAnimator.morphTargets(weights).map(\.target), [3, 2, 4, 0])
+        XCTAssertEqual(WPEParityPuppetAnimator.morphTargets(weights).map(\.weight), [0.5, 0.25, 0.25, -0.75])
+        let many = (0 ..< 20).map { Float($0 + 1) / 32 }
+        let picked = WPEParityPuppetAnimator.morphTargets(many)
+        XCTAssertEqual(picked.map(\.target), Array((4 ..< 20).reversed()))
+        let tied = WPEParityPuppetAnimator.morphTargets([Float](repeating: 1, count: 18))
+        XCTAssertEqual(tied.map(\.target), Array(0 ..< 16))
+    }
+
+    func testMorphBufferLaysOutTargetsAfterTheRestEntry() throws {
+        let buffer = try XCTUnwrap(WPEParityPuppetAnimator.morphBuffer(morphMesh()))
+        XCTAssertEqual(buffer, [0, 0, 0, 32767, -28174, 16728, 0, 32767])
+        XCTAssertEqual(WPEParityPuppetAnimator.morphBuffer(morphMesh(flags: 0)), [0, 0, 0, 32767, 0, 0, 0, 0])
     }
 }

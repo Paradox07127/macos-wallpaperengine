@@ -58,8 +58,7 @@ struct WPEParityFrameDrawPlanner {
     var layerImageAssets: [WPEResourceID: Image] = [:]
     var transparent: MTLTexture?
     var emptyShadowAtlas: MTLTexture?
-    /// Each morphing puppet layer's R16G16B16A16_SNORM target texture, built once.
-    var morphTextures: [String: MTLTexture] = [:]
+    var morphBuffers: [String: MTLBuffer] = [:]
     /// Video .tex files the planned draws sample, filled as draws are planned.
     var videos: [WPEParityVideoTextures.Stream] = []
 
@@ -177,7 +176,7 @@ struct WPEParityFrameDrawPlanner {
                 case let .asset(name): names.contains(name)
                 case let .imported(id, name): imported.contains(id) || name.map(names.contains) == true
                 case let .resource(id): imported.contains(id)
-                case .textAtlas, .morph: false
+                case .textAtlas: false
                 }
             }) {
                 affected.insert(operation)
@@ -687,6 +686,11 @@ struct WPEParityFrameDrawPlanner {
             guard case let .vector(components)? = value else { return nil }
             return SIMD4((components + [0, 0, 0, 0]).prefix(4))
         }
+        var buffers: [String: MTLBuffer] = [:]
+        for resource in reflections.flatMap(\.1.resources) where resource.kind == .buffer {
+            guard resource.name == "g_MorphBuffer" else { throw .pipeline("\(shader) declares buffer \(resource.name)") }
+            buffers[resource.name] = try morphBuffer(puppetID, shader: shader)
+        }
         let castsShadow = if case let .scene(draw) = description {
             draw.target == WPEParitySceneResource.shadowAtlas
         } else {
@@ -701,6 +705,7 @@ struct WPEParityFrameDrawPlanner {
             geometry: geometry,
             puppetID: puppetID,
             textures: textures,
+            buffers: buffers,
             mediaSlots: mediaSlots,
             userImageSlots: userImageSlots,
             mediaGeometry: mediaGeometry,

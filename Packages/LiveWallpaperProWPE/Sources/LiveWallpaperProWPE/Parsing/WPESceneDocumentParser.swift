@@ -1495,7 +1495,8 @@ public enum WPESceneDocumentParser {
             parallaxDepthScript: parallaxDepthScript,
             scriptProperties: visibleScriptProperties,
             shapePoints: shapePoints,
-            isShapeQuad: isShapeQuad
+            isShapeQuad: isShapeQuad,
+            puppetShadowDepth: parseDouble(dict["puppetshadowdepth"]) ?? 0
         )
     }
 
@@ -1744,20 +1745,33 @@ public enum WPESceneDocumentParser {
         guard let array = raw as? [Any] else { return [] }
         var layers: [WPESceneAnimationLayer] = []
         for entry in array {
-            guard let dict = entry as? [String: Any],
-                  let id = parseInt(dict["id"]),
-                  let animation = parseInt(dict["animation"]) else { continue }
+            guard let dict = entry as? [String: Any], let id = parseInt(dict["id"]) else { continue }
+            let animation = parseInt(dict["animation"])
+            let blendAnimation = parseInt(dict["blendanimation"])
+            let stateMachine = parseInt(dict["statemachine"])
+            guard [animation, blendAnimation, stateMachine].compactMap(\.self).count == 1 else { continue }
+            var parameters: [Int: Double] = [:]
+            for parameter in dict["parameters"] as? [Any] ?? [] {
+                guard let parameter = parameter as? [String: Any], let key = parseInt(parameter["id"]),
+                      let value = parseDouble(parameter["value"]) else { continue }
+                parameters[key] = value
+            }
             layers.append(WPESceneAnimationLayer(
                 id: id,
                 rate: parseDouble(dict["rate"]) ?? 1,
                 visible: parseBool(dict["visible"]) ?? true,
                 blend: parseDouble(dict["blend"]) ?? 1,
-                animation: animation,
+                animation: animation ?? -1,
                 additive: parseBool(dict["additive"]) ?? false,
                 blendIn: parseBool(dict["blendin"]) ?? false,
                 blendOut: parseBool(dict["blendout"]) ?? false,
                 blendTime: parseDouble(dict["blendtime"]) ?? 0.5,
-                name: dict["name"] as? String ?? ""
+                name: dict["name"] as? String ?? "",
+                blendAnimation: blendAnimation,
+                stateMachine: stateMachine,
+                targetIndex: parseInt(dict["target"]),
+                targetName: dict["target"] as? String,
+                parameters: parameters
             ))
         }
         return layers

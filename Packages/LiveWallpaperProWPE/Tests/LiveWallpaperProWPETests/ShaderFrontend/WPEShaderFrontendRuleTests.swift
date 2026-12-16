@@ -272,6 +272,27 @@ final class WPEShaderFrontendRuleTests: XCTestCase {
         + "#define MapTexCoordToFrameBuffer(u) (u)\n#define MapNDCToFrameBuffer(n) ((n) * float2(0.5, -0.5) + 0.5)\n"
         + "#define MapEffectSpaceToFrameBuffer MapNDCToFrameBuffer\n"
 
+    func testPuppetShadowDataAndColor4uTakeTheirNativeSemantics() throws {
+        let files = [
+            "shaders/p.vert": "attribute vec3 a_Position;\nattribute vec2 a_PuppetShadowData;\nattribute vec4 a_Color4u;\n"
+                + "void main() {\n\tgl_Position = vec4(a_Position + a_Color4u.xyz, a_PuppetShadowData.x);\n}\n",
+            "shaders/p.frag": "void main() {\n\tgl_FragColor = vec4(1.0);\n}\n",
+        ]
+        let vs = try text(rewrite(files, .init(vertex: "shaders/p.vert", fragment: "shaders/p.frag")).vertex)
+        XCTAssertTrue(vs.contains("float3 a_Position : POSITION0;\nfloat2 a_PuppetShadowData : TEXCOORD6;\n"
+                + "float4 a_Color4u : COLOR0;\n"), vs)
+    }
+
+    func testUnknownAttributeIsARewriteError() {
+        let files = [
+            "shaders/u.vert": "attribute vec3 a_Position;\nattribute vec4 a_Unknown;\nvoid main() {\n}\n",
+            "shaders/u.frag": "void main() {\n\tgl_FragColor = vec4(1.0);\n}\n",
+        ]
+        XCTAssertThrowsError(try rewrite(files, .init(vertex: "shaders/u.vert", fragment: "shaders/u.frag"))) {
+            XCTAssertEqual($0 as? WPEHLSLRewriteError, .unknownAttribute("attribute vec4 a_Unknown;"))
+        }
+    }
+
     func testPreludeAddsTheMorphBufferRegisterOnlyToStagesThatNameIt() throws {
         let files = [
             "shaders/m.vert": "ByteAddressBuffer g_MorphBuffer : register(MORPH_BUFFER_REGISTER);\nvoid main() {\n}\n",

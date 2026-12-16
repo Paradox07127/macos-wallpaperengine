@@ -899,8 +899,11 @@ final class WPEParityFrameRenderer {
         var puppets: [String: WPEParityPuppetAnimator] = [:]
         for object in skinned {
             guard let model = plan.scene.puppetModels[object.id] else { continue }
-            let layers = plan.document.imageObjects.first { $0.id == object.id }?.animationLayers ?? []
-            puppets[object.id] = WPEParityPuppetAnimator(model: model, layers: layers)
+            let image = plan.document.imageObjects.first { $0.id == object.id }
+            puppets[object.id] = WPEParityPuppetAnimator(
+                model: model, layers: image?.animationLayers ?? [], shadowDepth: Float(image?.puppetShadowDepth ?? 0),
+                size: image?.size.map { SIMD2(Float($0.width), Float($0.height)) } ?? .zero
+            )
         }
         instance = WPEParitySceneInstance(
             clock: WPEParityClock(), pointer: WPEParityUniformPointer(), parallax: WPEParityUniformParallax(),

@@ -935,6 +935,7 @@ public struct WPESceneImageObject: Equatable, Sendable, Identifiable {
     public let shapePoints: [SIMD2<Double>]?
     /// Bare `shape: quad` draws its effect directly in scene geometry.
     public let isShapeQuad: Bool
+    public let puppetShadowDepth: Double
 
     public init(
         id: String,
@@ -982,7 +983,8 @@ public struct WPESceneImageObject: Equatable, Sendable, Identifiable {
         parallaxDepthScript: WPESceneTransformScript? = nil,
         scriptProperties: [String: WPESceneScriptPropertyValue] = [:],
         shapePoints: [SIMD2<Double>]? = nil,
-        isShapeQuad: Bool = false
+        isShapeQuad: Bool = false,
+        puppetShadowDepth: Double = 0
     ) {
         self.id = id
         self.name = name
@@ -1030,6 +1032,7 @@ public struct WPESceneImageObject: Equatable, Sendable, Identifiable {
         self.scriptProperties = scriptProperties
         self.shapePoints = shapePoints
         self.isShapeQuad = isShapeQuad
+        self.puppetShadowDepth = puppetShadowDepth
     }
 }
 
@@ -1353,9 +1356,21 @@ public struct WPESceneAnimationLayer: Equatable, Sendable, Identifiable {
     public let blendOut: Bool
     /// Seconds; each ramp lasts min(duration × 0.5, blendTime) (FUN_14026c8b0).
     public let blendTime: Double
+    public let blendAnimation: Int?
+    public let stateMachine: Int?
+    public let targetIndex: Int?
+    public let targetName: String?
+    public let parameters: [Int: Double]
 
     public init(id: Int, rate: Double, visible: Bool, blend: Double, animation: Int, additive: Bool = false,
-                blendIn: Bool = false, blendOut: Bool = false, blendTime: Double = 0.5, name: String = "") {
+                blendIn: Bool = false, blendOut: Bool = false, blendTime: Double = 0.5, name: String = "",
+                blendAnimation: Int? = nil, stateMachine: Int? = nil, targetIndex: Int? = nil,
+                targetName: String? = nil, parameters: [Int: Double] = [:]) {
+        self.blendAnimation = blendAnimation
+        self.stateMachine = stateMachine
+        self.targetIndex = targetIndex
+        self.targetName = targetName
+        self.parameters = parameters
         self.id = id
         self.name = name
         self.rate = rate
