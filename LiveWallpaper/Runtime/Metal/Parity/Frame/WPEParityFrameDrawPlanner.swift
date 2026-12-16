@@ -459,7 +459,12 @@ struct WPEParityFrameDrawPlanner {
                 guard let slot else {
                     let ssao = WPEParitySceneResource.ssao
                     textures[variant][name] = if name == "g_TextureLightCookie" {
-                        try .image(transparentTexture())
+                        if let cookie = plan.document.lightObjects.last(where: { $0.type == .spot && $0.useCookie })?
+                            .cookieTexture {
+                            try .image(assetImage(cookie).texture)
+                        } else {
+                            try .image(transparentTexture())
+                        }
                     } else if name == "g_TextureSSAO" {
                         operation.reads.contains { $0.resource == ssao } ? .resource(ssao) : try .image(transparentTexture())
                     } else if operation.reads.contains(where: { $0.resource == atlas }) {

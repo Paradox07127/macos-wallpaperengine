@@ -564,12 +564,15 @@ public struct WPEParitySceneVolumetricLight: Hashable, Sendable {
     public var sortKey: Int
     public var shape: WPEParityVolumetrics.Shape?
     public var combos: [String: Int]
+    public var cookie: String?
 
-    public init(id: String, sortKey: Int, shape: WPEParityVolumetrics.Shape?, combos: [String: Int]) {
+    public init(id: String, sortKey: Int, shape: WPEParityVolumetrics.Shape?, combos: [String: Int],
+                cookie: String? = nil) {
         self.id = id
         self.sortKey = sortKey
         self.shape = shape
         self.combos = combos
+        self.cookie = cookie
     }
 
     public var castsShadow: Bool {

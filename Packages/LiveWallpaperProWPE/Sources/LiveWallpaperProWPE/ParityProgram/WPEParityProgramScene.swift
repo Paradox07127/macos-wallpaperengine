@@ -405,18 +405,22 @@ public struct WPEParityProgramScene: Sendable {
                                                   combos["POINTLIGHT"] = 1
                                                   combos["LIGHTS_SHADOW_MAPPING_QUALITY"] = Int(flags.shadowQuality)
                                               case .spot:
-                                                  shape = .cone
+                                                  shape = light.useCookie ? .box : .cone
                                               case .directional:
                                                   shape = nil
                                               default:
                                                   return nil
+                                              }
+                                              let cookie = shape == nil ? nil : light.cookieTexture
+                                              if cookie != nil {
+                                                  combos["COOKIE"] = 1
                                               }
                                               if shadow, shape != nil || lightConfig.directionalShadow != 0 {
                                                   combos["SHADOW"] = 1
                                               }
                                               return WPEParitySceneVolumetricLight(
                                                   id: light.id, sortKey: document.objectPaintOrder[light.id] ?? 0,
-                                                  shape: shape, combos: combos
+                                                  shape: shape, combos: combos, cookie: cookie
                                               )
                                           })
         let cameraPaths = WPEParityCameraPaths(camera: document.sourceJSON["camera"], assets: assets)

@@ -266,6 +266,8 @@ public enum WPESceneDocumentParser {
             ledSource: parseBool(dict["ledsource"]) ?? false,
             castShadow: parseBool(dict["castshadow"]) ?? false,
             castVolumetrics: parseBool(dict["castvolumetrics"]) ?? false,
+            useCookie: parseBool(dict["usecookie"]) ?? false,
+            cookie: (dict["cookie"] as? String).flatMap { $0.isEmpty ? nil : $0 },
             innerConeDegrees: parseDouble(dict["innercone"]) ?? 20,
             outerConeDegrees: parseDouble(dict["outercone"]) ?? 30,
             attenuation: parseDouble(dict["attenuation"]) ?? 0,

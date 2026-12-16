@@ -343,6 +343,9 @@ private struct WPEParitySceneEmitter {
             reads.append(Resource.shadowAtlas)
             textures[0] = Resource.shadowAtlas.rawValue
         }
+        if let cookie = light.cookie {
+            textures[2] = cookie
+        }
         if let shape = light.shape {
             let single = Resource.volumetricsSingle
             register(single, size.x, size.y, format: Resource.depthFormat, physical: true)

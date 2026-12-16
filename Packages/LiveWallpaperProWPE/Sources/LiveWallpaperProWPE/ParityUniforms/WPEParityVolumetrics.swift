@@ -107,7 +107,7 @@ public enum WPEParityVolumetrics {
             return along > 0 && along <= radius && along / radius * farRadius >= across
         case .box:
             let clip = lightViewProjection * SIMD4(eye + forward * Float(bitPattern: 0x3DCC_CCCD), 1)
-            return [clip.w + clip.x, clip.w - clip.x, clip.w + clip.y, clip.w - clip.y, clip.z, clip.w - clip.z]
+            return [clip.w + clip.x, clip.w - clip.x, clip.w + clip.y, clip.w - clip.y, clip.w + clip.z, clip.w - clip.z]
                 .allSatisfy { $0 >= 0 }
         }
     }

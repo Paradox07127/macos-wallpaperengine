@@ -328,6 +328,8 @@ public struct WPESceneLightObject: Equatable, Sendable, Identifiable {
     public let ledSource: Bool
     public let castShadow: Bool
     public let castVolumetrics: Bool
+    public let useCookie: Bool
+    public let cookie: String?
     public let innerConeDegrees: Double
     public let outerConeDegrees: Double
     public let attenuation: Double
@@ -369,6 +371,8 @@ public struct WPESceneLightObject: Equatable, Sendable, Identifiable {
         ledSource: Bool = false,
         castShadow: Bool = false,
         castVolumetrics: Bool = false,
+        useCookie: Bool = false,
+        cookie: String? = nil,
         innerConeDegrees: Double = 0,
         outerConeDegrees: Double = 0,
         attenuation: Double = 0,
@@ -409,6 +413,8 @@ public struct WPESceneLightObject: Equatable, Sendable, Identifiable {
         self.ledSource = ledSource
         self.castShadow = castShadow
         self.castVolumetrics = castVolumetrics
+        self.useCookie = useCookie
+        self.cookie = cookie
         self.innerConeDegrees = innerConeDegrees
         self.outerConeDegrees = outerConeDegrees
         self.attenuation = attenuation
@@ -428,6 +434,10 @@ public struct WPESceneLightObject: Equatable, Sendable, Identifiable {
         self.solid = solid
         self.dependencies = dependencies
         self.fieldBindings = fieldBindings
+    }
+
+    public var cookieTexture: String? {
+        useCookie ? cookie ?? "cookie/flashlight1" : nil
     }
 }
 

@@ -259,18 +259,30 @@ public struct WPEParityUniformLights: Sendable, Equatable {
             clusterColor.append(SIMD4(color(light), scalar("exponent", light, light.exponent)))
             clusterOrigin.append(SIMD4(origin, radius))
             let casts = budget > 0 && light.castShadow
-            let slot = casts && slots <= 15 ? slots : nil
+            let cookie = light.type == .spot && light.useCookie
+            let slot = (casts || cookie) && slots <= 15 ? slots : nil
             var flags = 0
             if light.type == .spot {
                 let cosine = cos(outer * degrees)
                 let cotangent = cosine / max(1 - cosine * cosine, 1e-6).squareRoot() / Float(bitPattern: 0x3FDD_B3D7)
-                let inner = cos(scalar("innercone", light, light.innerConeDegrees) * degrees)
-                let scale = 1 / max(inner - cosine, 0.001)
-                clusterDirection.append(SIMD4(axis, scale))
-                clusterExtra.append(SIMD4(-cosine * scale, 0, 0, min(max(cotangent, 0), 1) * penumbra(light)))
+                let spread = min(max(cotangent, 0), 1) * penumbra(light)
                 if let slot {
-                    flags = 5
-                    shadowCasters.append(ShadowCaster(light: light, kind: .spot, slot: slot, index: index))
+                    let spot = WPEParityShadowLayout.spotProjection(world: world, radius: radius, outerCone: outer,
+                                                                    orthographic: view.depthRange == nil)
+                    clusterProjection.setSlot(slot, spot.projection * spot.view, capacity: 16, zero: simd_float4x4())
+                    flags = 4 | (cookie ? 2 : 0) | (casts ? 1 : 0)
+                    if casts {
+                        shadowCasters.append(ShadowCaster(light: light, kind: .spot, slot: slot, index: index))
+                    }
+                }
+                if slot != nil, cookie {
+                    clusterDirection.append(SIMD4(axis, 0))
+                    clusterExtra.append(SIMD4(1, 0, 0, spread))
+                } else {
+                    let inner = cos(scalar("innercone", light, light.innerConeDegrees) * degrees)
+                    let scale = 1 / max(inner - cosine, 0.001)
+                    clusterDirection.append(SIMD4(axis, scale))
+                    clusterExtra.append(SIMD4(-cosine * scale, 0, 0, spread))
                 }
             } else {
                 clusterDirection.append(.zero)
@@ -281,7 +293,7 @@ public struct WPEParityUniformLights: Sendable, Equatable {
                 }
             }
             if let slot {
-                budget -= 1
+                budget -= casts ? 1 : 0
                 slots += 1
                 clusterExtra[index].z = Float(slot)
             }
