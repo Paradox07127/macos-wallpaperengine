@@ -231,6 +231,7 @@ public struct WPEParityScenePuppet: Hashable, Sendable {
     public var skinned: Bool
     /// Mesh0 flag bit 2 enables the native g_BonesAlpha path, independently of MORPHING.
     public var skinningAlpha: Bool
+    public var morphModifiers: Bool
     /// Mesh0's float4 position (format 0x10000), whose w is the 1-based morph texel index.
     public var morphing: Bool {
         vertexStream.map { $0.layout.format & 0x10000 != 0 } ?? false
@@ -250,7 +251,7 @@ public struct WPEParityScenePuppet: Hashable, Sendable {
     public init(vertices: [WPEPuppetVertex], indices: [UInt16], boneCount: Int, skinned: Bool,
                 blendMeshIndex: Int? = nil, parts: [WPEPuppetMeshPart] = [],
                 clipGroups: [WPEParityPuppetClipGroup] = [], vertexStream: WPEPuppetVertexStream? = nil,
-                skinningAlpha: Bool = false) {
+                skinningAlpha: Bool = false, morphModifiers: Bool = false) {
         self.vertices = vertices
         self.vertexStream = vertexStream
         self.indices = indices
@@ -258,6 +259,7 @@ public struct WPEParityScenePuppet: Hashable, Sendable {
         self.boneCount = boneCount
         self.skinned = skinned
         self.skinningAlpha = skinningAlpha
+        self.morphModifiers = morphModifiers
         self.blendMeshIndex = blendMeshIndex
         self.clipGroups = clipGroups
         (clipIndices, clipSegments, clipOperations) = Self.clipPlan(parts: parts, groups: clipGroups, indices: indices)
@@ -433,6 +435,9 @@ public struct WPEParityScenePuppet: Hashable, Sendable {
         }
         if morphing {
             combos["MORPHING"] = 1
+            if morphModifiers {
+                combos["MORPHING_MODIFIERS"] = 1
+            }
         }
         return combos
     }

@@ -126,7 +126,7 @@ public struct WPEParityPuppetStateMachinePlayer: Sendable {
         }
         request = Request(target: target, blend: blend)
         chosen = nil
-        return step(phase: finished ? 2 : 0) != 2
+        return step(phase: finished ? (loops == 0 ? 2 : 1) : 0) != 2
     }
 
     public mutating func advance(_ dt: Float) {

@@ -1325,6 +1325,32 @@ final class ParityScriptEngineTests: XCTestCase {
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
     }
 
+    func testImageLayerReadsRootMotionDeltasFedByTheHostAndIgnoresAuthoredValues() throws {
+        var scene = try ParityScriptTestScene([
+            Self.layer(1, "A", ["rootMotionDeltaYaw": 7, "alpha": Self.scripted(1, """
+            export function init(value) {
+                const t = thisLayer.rootMotionDeltaTranslation;
+                thisLayer.color = new Vec3(thisLayer.rootMotionDeltaYaw, t.x, t.z);
+                return value;
+            }
+            """)]),
+            Self.layer(2, "B", ["rootMotionDeltaYaw": 7, "alpha": Self.scripted(1, """
+            export function init(value) {
+                const t = thisLayer.rootMotionDeltaTranslation;
+                thisLayer.color = new Vec3(thisLayer.rootMotionDeltaYaw, t.x, t.y);
+                return value;
+            }
+            """)]),
+        ], assets: ParityScriptTestScene.fixedAssets())
+        scene.state.setScriptField("rootMotionDeltaYaw", of: "1", to: .vector(SIMD4(90, 0, 0, 0)), invalidating: .none)
+        scene.state.setScriptField("rootMotionDeltaTranslation", of: "1", to: .vector(SIMD4(2, 3, 4, 0)),
+                                   invalidating: .none)
+        try scene.engine.start(state: &scene.state)
+        XCTAssertEqual(scene.state.object("1")?.color, SIMD3(90, 2, 4))
+        XCTAssertEqual(scene.state.object("2")?.color, .zero)
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
+
     func testVideoTextureCommandsReachTheHandlerAndRejectBorrowedReceivers() throws {
         var calls: [String] = []
         var diagnostics: [String] = []

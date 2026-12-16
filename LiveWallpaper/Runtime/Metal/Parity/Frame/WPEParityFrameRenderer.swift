@@ -1019,6 +1019,15 @@ final class WPEParityFrameRenderer {
             instance.state.set(.origin, of: id, to: SIMD4(moved.origin, 0))
             instance.state.set(.angles, of: id, to: SIMD4(moved.angles, 0))
         }
+        for (id, puppet) in instance.puppets {
+            let delta = puppet.rootMotion
+            let translation = layers.world(id) * SIMD4(delta.x, delta.y, delta.z, 0)
+            let fields = [("rootMotionDeltaTranslation", SIMD4(translation.x, translation.y, translation.z, 0)),
+                          ("rootMotionDeltaYaw", SIMD4(delta.w * 57.29578, 0, 0, 0))]
+            for (name, value) in fields where instance.state.scriptField(name, of: id) != .vector(value) {
+                instance.state.setScriptField(name, of: id, to: .vector(value), invalidating: .none)
+            }
+        }
         for id in instance.textureAnimations.keys {
             instance.textureAnimations[id]?.step(dt: instance.clock.frametime, durations: planner.layerSprites(id).map { Float($0.duration) })
         }
