@@ -920,6 +920,7 @@ final class WPEParityFrameRenderer {
             mediaTextures: nil, userShortcutIcons: nil, seenScriptSound: 0,
             seenSoundBoundsFields: -1, seenScriptLighting: -1, seenScriptBloom: 0, bloom: plan.post.bloomSettings
         )
+        centerAutomaticCanvasLayer()
     }
 
     /// WPE's HLSL declares only the engine uniforms its combos leave live, so a mention is a read.
@@ -1117,6 +1118,7 @@ final class WPEParityFrameRenderer {
         // 18aac0 reads the post-tick Bool/amount with the smoother already advanced by 1891a0 above.
         let renderCamera = pathCamera
         videos.applyScriptFields(state: &instance.state)
+        centerAutomaticCanvasLayer()
         applyTransforms()
         applyLayerFields()
         applyScriptBloom()

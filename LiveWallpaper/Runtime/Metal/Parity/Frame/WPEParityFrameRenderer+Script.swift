@@ -250,12 +250,8 @@ extension WPEParityFrameRenderer {
     func selectCamera(dt: Float) {
         let active = instance.activeCameraID
         var selected = rootCamera
-        if let autoID = WPEParityCamera.autoLayer(plan.document)?.id {
-            if case let .vector(size)? = instance.state.scriptField("size", of: autoID) {
-                selected.size = SIMD2(size.x, size.y)
-            } else if let size = layers.layers[autoID]?.size {
-                selected.size = size
-            }
+        if let canvas = automaticCanvas {
+            selected.size = canvas.size
         }
         if case let .vector(value)? = instance.state.scriptField("perspectiveoverridefov", of: "") {
             selected.perspectiveFOV = value.x
@@ -312,6 +308,19 @@ extension WPEParityFrameRenderer {
             layersMoved = true
         }
         instance.camera = selected
+    }
+
+    var automaticCanvas: (id: String, size: SIMD2<Float>)? {
+        guard let autoID = WPEParityCamera.autoLayer(plan.document)?.id else { return nil }
+        if case let .vector(size)? = instance.state.scriptField("size", of: autoID) {
+            return (autoID, SIMD2(size.x, size.y))
+        }
+        return layers.layers[autoID].map { (autoID, $0.size) }
+    }
+
+    func centerAutomaticCanvasLayer() {
+        guard let canvas = automaticCanvas else { return }
+        instance.state.set(.origin, of: canvas.id, to: SIMD4(lowHalf: canvas.size / 2, highHalf: .zero))
     }
 
     /// One common-scene sweep shares the native scene RNG across particle and camera queue consumers.

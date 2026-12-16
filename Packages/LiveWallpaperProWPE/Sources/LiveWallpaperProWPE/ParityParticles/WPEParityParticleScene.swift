@@ -20,14 +20,16 @@ public struct WPEParityParticleScene {
     /// overrides. Each object prewarms with `frames[id]` (default context when absent) before the next is created.
     /// A supplied scene generator continues its stream; `seed` is used only when no generator was supplied.
     public init(document: WPESceneDocument, assets: WPEParityProgramAssets, engineFlags: WPEEngineComboFlags,
-                seed: UInt32, frames: [String: WPEParityParticleFrameContext] = [:], rng suppliedRNG: WPEParityMT19937? = nil) {
+                seed: UInt32, frames: [String: WPEParityParticleFrameContext] = [:], rng suppliedRNG: WPEParityMT19937? = nil,
+                imageSizes: [String: SIMD2<Float>] = [:]) {
         let rng = suppliedRNG ?? WPEParityMT19937(seed: seed)
         let crt = WPEParityCRTRandom()
         let is3D = !engineFlags.orthographicProjection
         let projection = document.general.orthogonalProjection
         let autoLayer = WPEParityCamera.autoLayer(document)
         autoCanvasID = autoLayer?.id
-        let canvas = autoLayer?.size.map { (width: Double($0.width), height: Double($0.height)) }
+        let canvas = autoLayer.flatMap { imageSizes[$0.id] }.map { (width: Double($0.x), height: Double($0.y)) }
+            ?? autoLayer?.size.map { (width: Double($0.width), height: Double($0.height)) }
             ?? (width: projection.width, height: projection.height)
         sceneSize = SIMD2(Float(WPEAuthoredInteger.truncated(canvas.width, as: Int32.self) ?? 0),
                           Float(WPEAuthoredInteger.truncated(canvas.height, as: Int32.self) ?? 0))

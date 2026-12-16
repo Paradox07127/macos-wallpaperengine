@@ -24,7 +24,8 @@ final class ParityParticleSceneTests: XCTestCase {
     private static func scene(_ objects: [[String: Any]], particles: [String: String], seed: UInt32 = 7,
                               flags: WPEEngineComboFlags = WPEEngineComboFlags(),
                               version: Int? = nil,
-                              projection: [String: Any] = ["width": 1920, "height": 1080]) throws
+                              projection: [String: Any] = ["width": 1920, "height": 1080],
+                              imageSizes: [String: SIMD2<Float>] = [:]) throws
         -> WPEParityParticleScene {
         var texture = Array("TEXV0005\0TEXI0001\0".utf8)
         // RG88 spritesheet, 64×64 texture holding a 48×48 image.
@@ -49,7 +50,8 @@ final class ParityParticleSceneTests: XCTestCase {
                                                         userValues: [:])
         let snapshot = files
         let assets = WPEParityProgramAssets(sources: [.lookup(URL(fileURLWithPath: "/")) { snapshot[$0] }])
-        return WPEParityParticleScene(document: document, assets: assets, engineFlags: flags, seed: seed)
+        return WPEParityParticleScene(document: document, assets: assets, engineFlags: flags, seed: seed,
+                                      imageSizes: imageSizes)
     }
 
     static func root(_ scene: WPEParityParticleScene, _ id: String = "5") -> WPEParityParticleSystem? {
@@ -243,6 +245,18 @@ final class ParityParticleSceneTests: XCTestCase {
             let root = try XCTUnwrap(Self.root(scene))
             XCTAssertEqual(root.age[0] == root.lifetime[0], deleted, "auto \(auto)")
         }
+    }
+
+    func testCollisionBoundsUseTheAutosizedTextureSizeOfTheAutomaticCanvasLayer() throws {
+        let edge = Self.burst(1, origin: "900 300 0", extra: #", "operator": [{"name": "collisionbounds", "#
+            + #""collisionbehavior": "delete"}]"#)
+        let objects: [[String: Any]] = [["id": 1, "image": "models/a.json", "size": "1920 1080"]] + Self.five
+        var scene = try Self.scene(objects, particles: ["particles/fx.json": edge],
+                                   projection: ["width": 1920, "height": 1080, "auto": true],
+                                   imageSizes: ["1": SIMD2(800, 600)])
+        scene.advance(dt: 0.1, frames: ["5": WPEParityParticleFrameContext()])
+        let root = try XCTUnwrap(Self.root(scene))
+        XCTAssertEqual(root.age[0], root.lifetime[0], "the bounds kept the authored size over the autosized one")
     }
 
     func testCollisionBoundsFollowAScriptResizeOfTheAutomaticCanvasLayer() throws {

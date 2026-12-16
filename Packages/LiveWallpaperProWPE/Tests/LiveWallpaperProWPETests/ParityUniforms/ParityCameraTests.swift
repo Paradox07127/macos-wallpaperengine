@@ -244,6 +244,16 @@ final class ParityCameraTests: XCTestCase {
         XCTAssertEqual(layers.layers["1"]?.origin, SIMD3(500, 250, 0))
     }
 
+    func testAutoProjectionLayerLoadsAtZeroDepth() throws {
+        let document = try ParityCameraFixture.document(json: """
+        {"camera": {"center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"},
+         "general": {"orthogonalprojection": {"auto": true}},
+         "objects": [{"id": 1, "image": "models/a.json", "origin": "7 9 40", "size": "1000 500"}]}
+        """)
+        let layers = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(1000, 500))
+        XCTAssertEqual(layers.layers["1"]?.origin, SIMD3(500, 250, 0), "the authored depth survived the centring")
+    }
+
     func testAuthoredSizeWithoutAutoKeepsLayerOrigin() throws {
         let document = try ParityCameraFixture.document(json: """
         {"camera": {"center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"},

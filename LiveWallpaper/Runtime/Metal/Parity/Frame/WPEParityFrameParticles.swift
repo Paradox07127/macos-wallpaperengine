@@ -52,7 +52,8 @@ struct WPEParityParticleFrame {
             }
         }
         scene = WPEParityParticleScene(document: plan.document, assets: plan.scene.assets,
-                                       engineFlags: plan.scene.engineFlags, seed: seed, frames: frames, rng: rng)
+                                       engineFlags: plan.scene.engineFlags, seed: seed, frames: frames, rng: rng,
+                                       imageSizes: plan.scene.imageSizes)
     }
 
     func collisionModels(of objectID: String, layers: WPEParityLayerTransformSet,

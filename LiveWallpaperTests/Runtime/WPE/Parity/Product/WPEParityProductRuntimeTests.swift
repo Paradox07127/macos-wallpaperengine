@@ -265,6 +265,29 @@ final class WPEParityProductRuntimeTests: XCTestCase {
         XCTAssertEqual(size, SIMD2(1280, 720), "the projection kept the canvas size from load")
     }
 
+    func testAutomaticCanvasLayerReturnsToTheCanvasCentreAfterAScriptMove() async throws {
+        let script = """
+        export function update(value){
+          thisLayer.origin = new Vec3(10, 20, 30); thisLayer.size = new Vec2(1280, 720); return value;
+        }
+        """
+        let harness = try await makeHarness { json in
+            json["general"] = (json["general"] as? [String: Any] ?? [:]).merging(
+                ["orthogonalprojection": ["width": 3840, "height": 2160, "auto": true]]
+            ) { $1 }
+            Self.edit(&json) { $0["alpha"] = ["value": 1, "script": script] }
+        }
+        for _ in 1 ... 3 {
+            try await renderFrame(harness)
+        }
+        let origins = await harness.actor.run { actor -> (layer: SIMD3<Float>?, state: SIMD3<Float>?) in
+            let renderer = actor.parityDriverForTesting?.renderer
+            return (renderer?.layers.layers["17"]?.origin, renderer?.instance.state.object("17")?.origin)
+        }
+        XCTAssertEqual(origins.layer, SIMD3(640, 360, 0), "the drawn layer kept the script's origin")
+        XCTAssertEqual(origins.state, SIMD3(640, 360, 0), "scripts read back their own origin, not the centred one")
+    }
+
     func testRendererStateCarriesParityDiagnostics() async throws {
         let harness = try await makeHarness()
         for _ in 1 ... 2 {

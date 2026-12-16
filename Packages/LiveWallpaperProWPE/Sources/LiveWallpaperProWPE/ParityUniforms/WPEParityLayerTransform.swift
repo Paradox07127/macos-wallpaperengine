@@ -79,7 +79,7 @@ public struct WPEParityLayerTransform: Sendable, Equatable {
             let size = imageSizes[image.id] ?? image.size.map { SIMD2(Float($0.width), Float($0.height)) } ?? canvas
             var origin = SIMD3<Float>(image.localOrigin)
             if image.id == autoID {
-                origin = SIMD3(size / 2, origin.z)
+                origin = SIMD3(size / 2, 0)
             }
             // Authored parent: the parser lifts images out of an attached group for the legacy renderer (1401850a0.c:49-67).
             return Self(id: image.id, parentID: document.objectParentByID[image.id] ?? image.parentObjectID, origin: origin,
