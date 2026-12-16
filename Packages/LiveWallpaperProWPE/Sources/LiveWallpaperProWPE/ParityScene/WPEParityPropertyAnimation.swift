@@ -51,13 +51,15 @@ public final class WPEParityPropertyAnimation {
 
     /// The sampled components, or nil when the authored channels cannot override the property.
     public var value: SIMD4<Float>? {
-        guard samples.count == valueType.rawValue else { return nil }
         let time = time
         // WPE divides by a stored 1/fps for both; t·fps rounds differently near frame boundaries.
         let frameDuration = 1 / framesPerSecond
         let frame = min(length - 1, max(0, Self.truncate(time / frameDuration)))
-        let next = min(frame + 1, length)
-        let fraction = fmodf(time, frameDuration) / frameDuration
+        return value(frame: frame, next: min(frame + 1, length), fraction: fmodf(time, frameDuration) / frameDuration)
+    }
+
+    func value(frame: Int, next: Int, fraction: Float) -> SIMD4<Float>? {
+        guard samples.count == valueType.rawValue else { return nil }
         var result = SIMD4<Float>.zero
         for channel in samples.indices {
             result[channel] = samples[channel][frame] * (1 - fraction) + samples[channel][next] * fraction

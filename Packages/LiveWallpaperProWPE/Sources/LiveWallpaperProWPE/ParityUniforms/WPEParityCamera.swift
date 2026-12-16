@@ -343,6 +343,25 @@ public struct WPEParityCamera: Sendable, Equatable {
         return (pushed, perspective)
     }
 
+    public func perspectiveCanvas() throws -> (eye: SIMD3<Float>, bottomLeft: SIMD3<Float>, bottomRight: SIMD3<Float>,
+                                               topLeft: SIMD3<Float>, distance: Float)? {
+        guard size.x > 0, size.y > 0 else { return nil }
+        let canvas = projection * view
+        let pushed = try pushPerspective(view: view, projection: projection)
+        let inverseView = pushed.view.inverse
+        let inverseProjection = pushed.projection.inverse
+        let distance = -pushed.view.columns.3.z
+        func corner(_ x: Float, _ y: Float) -> SIMD3<Float> {
+            let clip = canvas * SIMD4(x, y, 0, 1)
+            let ray = inverseProjection * SIMD4(clip.x / clip.w, clip.y / clip.w, 0.5, 1)
+            let depth = -distance / ray.z
+            let world = inverseView * SIMD4(ray.x * depth, ray.y * depth, ray.z * depth, 1)
+            return SIMD3(world.x, world.y, world.z)
+        }
+        let eye = inverseView.columns.3
+        return (SIMD3(eye.x, eye.y, eye.z), corner(0, 0), corner(size.x, 0), corner(0, size.y), distance)
+    }
+
     /// FUN_14009a630: z in [near, far] maps to [0, 1].
     public static func ortho(left: Float, right: Float, bottom: Float, top: Float, near: Float, far: Float)
         -> simd_float4x4 {

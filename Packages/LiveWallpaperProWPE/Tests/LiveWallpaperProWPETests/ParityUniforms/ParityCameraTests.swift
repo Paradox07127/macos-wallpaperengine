@@ -205,6 +205,23 @@ final class ParityCameraTests: XCTestCase {
         }
     }
 
+    func testPerspectiveCanvasPlacesTheOrthoCanvasCornersInFrontOfThePushedEye() throws {
+        let camera = WPEParityCamera(eye: .zero, center: SIMD3(0, 0, -1), up: SIMD3(0, 1, 0), size: SIMD2(16, 16),
+                                     renderTargetSize: SIMD2(16, 16), perspectiveFOV: 90)
+        let canvas = try XCTUnwrap(camera.perspectiveCanvas())
+        func near(_ value: SIMD3<Float>, _ expected: SIMD3<Float>, line: UInt = #line) {
+            XCTAssertLessThan(simd_distance(value, expected), 1e-3, "\(value)", line: line)
+        }
+        XCTAssertEqual(canvas.distance, 8, accuracy: 1e-3)
+        near(canvas.eye, SIMD3(8, 8, 8))
+        near(canvas.bottomLeft, .zero)
+        near(canvas.bottomRight, SIMD3(16, 0, 0))
+        near(canvas.topLeft, SIMD3(0, 16, 0))
+        var empty = camera
+        empty.size = SIMD2(16, 0)
+        XCTAssertNil(try empty.perspectiveCanvas())
+    }
+
     /// 3509243656 has `"orthogonalprojection": null`: lookAt V and FUN_14009a360's reversed-depth perspective.
 
     func testPerspectiveDepthIsReversed() {

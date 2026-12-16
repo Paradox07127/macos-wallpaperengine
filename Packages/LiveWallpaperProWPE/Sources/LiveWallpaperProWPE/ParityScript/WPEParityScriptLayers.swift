@@ -762,12 +762,7 @@ enum WPEParityScriptLayers {
           camera = typeof key === 'string' ? order.find(layer => layer.name === key) : liveLayer(key) ? key : undefined;
           if (!camera) return false;
         }
-        const previous = host.activeCamera(), index = camera ? camera.__index : -1;
-        if (!host.setActiveCamera(index)) return false;
-        if (previous === index) return true;
-        if (previous >= 0) host.dispatch(20, previous, JSON.stringify({ type: 'cameradeactivated' }));
-        if (index >= 0) host.dispatch(20, index, JSON.stringify({ type: 'cameraactivated' }));
-        return true;
+        return host.setActiveCamera(camera ? camera.__index : -1);
       },
       getPerspectiveCanvas() {
         if (!current) throw new SyntaxError('getPerspectiveCanvas cannot be called from global scope.');

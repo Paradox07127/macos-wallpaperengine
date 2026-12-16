@@ -18,12 +18,22 @@ public struct WPESceneObjectHeader: Equatable, Sendable {
     public let path: String?
     /// `queuemode` with one `value` envelope unwrapped is "sequential"; every other value is a random queue.
     public let sequentialQueue: Bool
+    public let repeatSequence: Bool
+    public let disableAfterCompletion: Bool
+    public let backgroundPlay: Bool
 
     init(_ object: WPESceneJSONValue) {
         id = WPEParitySceneAnimations.id(object)
         effects = object["effects"]
         path = WPEParityProgramScene.string(object["path"])
         sequentialQueue = (object["queuemode"]?["value"] ?? object["queuemode"]) == .string("sequential")
+        func bool(_ name: String, _ fallback: Bool) -> Bool {
+            guard case let .bool(value)? = object[name]?["value"] ?? object[name] else { return fallback }
+            return value
+        }
+        repeatSequence = bool("repeatsequence", true)
+        disableAfterCompletion = bool("disableaftercompletion", false)
+        backgroundPlay = bool("backgroundplay", true)
         if case .string? = object["camera"] {
             isCamera = true
         } else {

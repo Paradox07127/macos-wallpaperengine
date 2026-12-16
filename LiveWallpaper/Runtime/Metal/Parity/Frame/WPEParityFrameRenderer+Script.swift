@@ -90,6 +90,10 @@ extension WPEParityFrameRenderer {
             animations.animation(objectID: $0, pass: $1, name: $2)
         }
         engine.modelDataAdmissionHandler = scriptModelDataAdmission
+        engine.perspectiveCanvasHandler = { [weak self] _ in
+            guard let self, plan.scene.engineFlags.orthographicProjection else { return nil }
+            return try? instance.camera.perspectiveCanvas()
+        }
     }
 
     var scriptModelDataProvider: WPEParityScriptModelDataProvider {
@@ -223,10 +227,24 @@ extension WPEParityFrameRenderer {
         instance.script = nil
     }
 
+    func activateCamera() {
+        let chosen = instance.script?.engine.activeCameraID.flatMap { instance.state.isVisible($0) ? $0 : nil }
+        let active = chosen ?? WPEParityCamera.activeObjectID(document: plan.document, state: instance.state)
+        guard active != instance.activeCameraID else { return }
+        layersMoved = true
+        if let previous = instance.activeCameraID {
+            instance.script?.engine.cameraEvent("cameradeactivated", camera: previous, state: &instance.state)
+        }
+        instance.activeCameraID = active
+        if let active {
+            instance.script?.engine.cameraEvent("cameraactivated", camera: active, state: &instance.state)
+        }
+    }
+
     /// Object updates precede camera selection; scripts/animations of this frame affect the next selection.
     /// The last effectively visible camera owns the world pose. Root paths hold while an object is active.
     func selectCamera(dt: Float) {
-        let active = WPEParityCamera.activeObjectID(document: plan.document, state: instance.state)
+        let active = instance.activeCameraID
         var selected = rootCamera
         if case let .vector(value)? = instance.state.scriptField("perspectiveoverridefov", of: "") {
             selected.perspectiveFOV = value.x
@@ -279,11 +297,10 @@ extension WPEParityFrameRenderer {
         }
         selected.shake = cameraShake
         selected = selected.shaken(time: instance.clock.timeUniform)
-        if instance.camera != selected || instance.activeCameraID != active {
+        if instance.camera != selected {
             layersMoved = true
         }
         instance.camera = selected
-        instance.activeCameraID = active
     }
 
     /// One common-scene sweep shares the native scene RNG across particle and camera queue consumers.
@@ -294,12 +311,18 @@ extension WPEParityFrameRenderer {
         // `audio` advances later in the frame, so particles read the previous frame's spectrum.
         let spectrum = instance.audio.bands16
         for id in instance.state.commonOrder {
-            if let queue = instance.cameraQueues[id],
-               let output = queue.advance(dt: instance.clock.frametime, world: layers.world(id),
-                                          orthographic: plan.scene.engineFlags.orthographicProjection, state: instance.state) {
-                instance.state.set(.origin, of: id, to: SIMD4(output.origin, 0))
-                instance.state.set(.angles, of: id, to: SIMD4(output.angles, 0))
-                applyTransforms()
+            if let queue = instance.cameraQueues[id] {
+                if let output = queue.advance(dt: instance.clock.frametime, daytime: timeOfDay, world: layers.world(id),
+                                              orthographic: plan.scene.engineFlags.orthographicProjection,
+                                              active: instance.activeCameraID == id, state: &instance.state) {
+                    instance.state.set(.origin, of: id, to: SIMD4(output.origin, 0))
+                    instance.state.set(.angles, of: id, to: SIMD4(output.angles, 0))
+                    applyTransforms()
+                }
+                for event in queue.firedEvents {
+                    instance.script?.engine.cameraEvent(event.type, camera: id, path: event.path.map { ($0.name, $0.id) },
+                                                        state: &instance.state)
+                }
             } else if instance.particles.scene.liveCount(id) != nil {
                 let frame = instance.state.isVisible(id)
                     ? WPEParityParticleFrameContext(time: instance.clock.timeUniform, cursor: particleCursor,

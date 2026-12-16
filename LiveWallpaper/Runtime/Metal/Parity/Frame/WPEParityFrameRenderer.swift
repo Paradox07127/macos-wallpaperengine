@@ -1012,6 +1012,7 @@ final class WPEParityFrameRenderer {
         let particleCursor = input.cursorOverPicture ? instance.pointer.position : SIMD2<Float>(-1000, -1000)
         applyTransforms()
         applyLayerFields()
+        activateCamera()
         updateSceneObjects(camera: objectCamera, timeOfDay: daytime, particleCursor: particleCursor)
         selectCamera(dt: instance.clock.frametime)
         // A cleared camerafade flag hides the fade each frame; setting it back cannot add a fade that never loaded.

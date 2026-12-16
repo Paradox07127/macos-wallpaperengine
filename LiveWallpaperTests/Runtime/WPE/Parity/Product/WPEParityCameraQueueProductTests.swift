@@ -172,7 +172,7 @@ extension WPEParitySceneDriverTests {
         }
         func item(_ x: Float, length: Int, zoom: Float) -> [String: Any] {
             let key: (Float) -> [[String: Any]] = { [["frame": 0, "value": $0], ["frame": length, "value": $0]] }
-            return ["options": ["fps": 4, "length": length, "mode": "single"],
+            return ["options": ["fps": 10, "length": length, "mode": "single"],
                     "eye": ["c0": key(x), "c1": key(0), "c2": key(0)],
                     "center": ["c0": key(x), "c1": key(0), "c2": key(-5)], "zoom": key(zoom)]
         }
@@ -243,6 +243,85 @@ extension WPEParitySceneDriverTests {
             XCTAssertLessThanOrEqual(pixels[offset + 1], 1)
             XCTAssertLessThanOrEqual(pixels[offset + 2], 1)
         }
+    }
+
+    func testScriptActiveCameraDrivesTheRenderedCameraAndCameraEvents() async throws {
+        let original: WPEParityProgramAssets
+        do { original = try sceneInputs().1 } catch { throw TestScratch.requiredInputError(error, failure: NSError(domain: "ActiveCamera.RequiredOriginal", code: 1)) }
+        let compiler = try makeCompiler()
+        let path: [String: Any] = ["paths": [[
+            "options": ["fps": 10, "length": 1, "mode": "single"], "name": "orbit", "id": 9,
+            "eye": ["c0": [["frame": 0, "value": 8]]], "center": ["c0": [["frame": 0, "value": 8]]],
+        ]]]
+        let pathData = try JSONSerialization.data(withJSONObject: path)
+        let assets = WPEParityProgramAssets(sources: [.lookup(scratch) { $0 == "cameras/a.json" ? pathData : nil }] + original.sources)
+        let recorderA = """
+        const codes = { cameraactivated: 1, cameradeactivated: 2, pathstarted: 5, pathcompleted: 6, allpathscompleted: 7 };
+        export function cameraEvent(e) {
+          const ok = e.type.startsWith('path') ? e.path === 'orbit' && e.pathid === '9' : e.path === undefined;
+          shared.seq = (shared.seq || 0) * 10 + (ok ? codes[e.type] : 9);
+        }
+        export function update(value) {
+          const canvas = thisScene.getPerspectiveCanvas();
+          return canvas === null ? -1 : canvas.distance;
+        }
+        """
+        let recorderB = """
+        const codes = { cameraactivated: 3, cameradeactivated: 4 };
+        let ticks = 0;
+        export function cameraEvent(e) { shared.seq = (shared.seq || 0) * 10 + codes[e.type]; }
+        export function update(value) {
+          if (++ticks === 2) thisScene.setActiveCamera('CamA');
+          const seq = shared.seq || 0;
+          shared.seq = 0;
+          return seq;
+        }
+        """
+        let json: [String: Any] = [
+            "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
+            "general": ["orthogonalprojection": ["width": 16, "height": 16], "clearcolor": "0 0 0"],
+            "objects": [
+                ["id": 2, "name": "CamA", "camera": "a", "origin": "0 0 0", "path": "cameras/a.json",
+                 "queuemode": "sequential", "repeatsequence": false, "disableaftercompletion": true,
+                 "backgroundplay": false, "fov": ["value": 50, "script": recorderA]],
+                ["id": 3, "name": "CamB", "camera": "b", "origin": "4 0 0", "fov": ["value": 50, "script": recorderB]],
+            ],
+        ]
+        let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: json), userValues: [:])
+        let device = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let driver = try WPEParitySceneDriver(device: device)
+        defer { driver.cleanup() }
+        try await driver.load(document: document, assets: assets, settings: .init(bloom: false, hdrPostProcessing: false),
+                              drawableSize: CGSize(width: 16, height: 16), pixelFormat: .bgra8Unorm_srgb,
+                              compiler: compiler, diskCache: .init(cachesURL: scratch.appending(path: "active-camera-cache")))
+        let layer = RecordingLayer()
+        layer.device = device
+        layer.pixelFormat = .bgra8Unorm_srgb
+        layer.drawableSize = CGSize(width: 16, height: 16)
+        layer.framebufferOnly = false
+        let expected: [(eye: Float, events: Float, active: String)] = [
+            (4, 3, "3"), (4, 0, "3"), (8, 4156, "2"), (8, 7, "2"), (4, 23, "3"),
+        ]
+        for (frame, step) in expected.enumerated() {
+            let command = try XCTUnwrap(driver.renderAndPresentFrame(layer: layer, timestamp: 100 + Double(frame) * 0.25,
+                                                                     pointer: SIMD2(0.5, 0.5)))
+            await command.completed()
+            try await settle(driver, label: "active camera frame \(frame)")
+            let renderer = try XCTUnwrap(driver.renderer)
+            XCTAssertEqual(renderer.instance.activeCameraID, step.active, "frame \(frame)")
+            XCTAssertEqual(renderer.pathCamera.eye.x, step.eye, accuracy: 1e-5, "frame \(frame)")
+            XCTAssertEqual(renderer.instance.state.scriptField("fov", of: "3"), .vector(SIMD4(step.events, 0, 0, 0)),
+                           "frame \(frame)")
+            if frame == 0 {
+                guard case let .vector(distance)? = renderer.instance.state.scriptField("fov", of: "2") else {
+                    return XCTFail("getPerspectiveCanvas must return a canvas in an orthographic scene")
+                }
+                XCTAssertEqual(distance.x, 8 / tan(47.5 * Float.pi / 180), accuracy: 1e-3)
+            }
+        }
+        let renderer = try XCTUnwrap(driver.renderer)
+        XCTAssertFalse(renderer.instance.state.isVisible("2"), "disableaftercompletion hides the finished camera")
+        XCTAssertEqual(renderer.instance.script?.engine.exceptionCount, 0)
     }
 
     func cameraWitnessTexture(_ pixel: [UInt8]) -> Data {

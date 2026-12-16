@@ -21,7 +21,7 @@ final class ParityScriptCameraEventTests: XCTestCase {
         }
     }
 
-    func testSwitchingCamerasDeactivatesTheOldOneBeforeActivatingTheNew() throws {
+    func testSettingTheActiveCameraLeavesItsEventsToTheRenderer() throws {
         let script = """
         try { thisScene.getActiveCamera(); } catch (e) { console.log(e.name + ': ' + e.message); }
         try { thisScene.setActiveCamera(null); } catch (e) { console.log(e.name + ': ' + e.message); }
@@ -47,11 +47,11 @@ final class ParityScriptCameraEventTests: XCTestCase {
             "SyntaxError: getActiveCamera cannot be called from global scope.",
             "SyntaxError: setActiveCamera cannot be called from global scope.",
             "active CamB",
-            #"B {"type":"cameradeactivated"}"#, #"A {"type":"cameraactivated"}"#, "by name true CamA",
-            #"A {"type":"cameradeactivated"}"#, #"B {"type":"cameraactivated"}"#, "by layer true CamB",
+            "by name true CamA",
+            "by layer true CamB",
             "same true",
             "image false number false missing false CamB",
-            #"B {"type":"cameradeactivated"}"#, "null true none",
+            "null true none",
         ])
         XCTAssertNil(scene.engine.activeCameraID)
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))

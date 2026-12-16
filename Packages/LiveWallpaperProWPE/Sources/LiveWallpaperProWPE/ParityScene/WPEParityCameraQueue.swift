@@ -15,17 +15,30 @@ public final class WPEParityCameraQueue {
         public let angles: SIMD3<Float>
     }
 
+    public struct PathLabel: Sendable, Equatable {
+        public let name: String
+        public let id: String
+    }
+
+    public struct Event: Sendable, Equatable {
+        public let type: String
+        public let path: PathLabel?
+    }
+
     private struct Item {
         let visible: Bool
+        let label: PathLabel
         let clock: WPEParityPropertyAnimation
         /// center xyz, eye xyz, up xyz, zoom, fov. Missing channels keep the current world-derived default.
         let channels: [WPEParityPropertyAnimation?]
         var zoom: Float = 1
         var fov: Float = 50
+        var played = false
     }
 
     public let objectID: String
     public let path: String
+    public let disablesAfterCompletion: Bool
     public var hasEligibleItems: Bool {
         !eligible.isEmpty
     }
@@ -43,11 +56,17 @@ public final class WPEParityCameraQueue {
         selectedIndex.map { items[$0].clock.time }
     }
 
+    public private(set) var firedEvents: [Event] = []
+
     private var items: [Item]
     private let eligible: [Int]
     private var remaining: [Int]
     private var previousRandom: Int?
     private let authoredMode: String
+    private let repeatsSequence: Bool
+    private let playsInBackground: Bool
+    private var sequenceStarted = false
+    private var sequenceFinished = false
     /// Original 140077e10 takes an inclusive range and the scene's existing Main+1cd0 MT19937.
     private let randomInteger: (Int32, Int32) -> Int32
 
@@ -67,6 +86,9 @@ public final class WPEParityCameraQueue {
             options.removeValue(forKey: "parent")
             let clockProperty = WPESceneJSONValue.object(["animation": .object(["options": .object(options)])])
             guard let clock = WPEParityPropertyAnimation(property: clockProperty, valueType: .float) else { continue }
+            if case let .number(rate)? = options["rate"], Float(rate).isFinite {
+                clock.rate = Float(rate)
+            }
             var channels: [WPEParityPropertyAnimation?] = []
             for name in ["center", "eye", "up", "zoom", "fov"] {
                 let count = name == "zoom" || name == "fov" ? 1 : 3
@@ -83,7 +105,14 @@ public final class WPEParityCameraQueue {
                 }
             }
             let visible = record["visible"]?["value"] ?? record["visible"]
-            items.append(Item(visible: visible != .bool(false), clock: clock, channels: channels))
+            let id = if case let .number(number)? = record["id"] {
+                WPEAuthoredInteger.exact(number, as: Int.self).map(String.init) ?? ""
+            } else {
+                ""
+            }
+            items.append(Item(visible: visible != .bool(false),
+                              label: PathLabel(name: WPEParityProgramScene.string(record["name"]) ?? "", id: id),
+                              clock: clock, channels: channels))
         }
         self.objectID = objectID
         self.path = path
@@ -91,61 +120,104 @@ public final class WPEParityCameraQueue {
         eligible = items.indices.filter { items[$0].visible }
         remaining = eligible
         authoredMode = header.sequentialQueue ? "sequential" : "random"
+        repeatsSequence = header.repeatSequence
+        disablesAfterCompletion = header.disableAfterCompletion
+        playsInBackground = header.backgroundPlay
         self.randomInteger = randomInteger
     }
 
-    /// Called in the existing object-update sweep, before active-camera selection. Hidden self/ancestor freezes
-    /// the clock. An item finishes on this step, and the following update resets it and selects the next item.
-    public func advance(dt: Float, world: simd_float4x4, orthographic: Bool,
-                        state: WPEParitySceneState) -> Output? {
-        guard state.isAlive(objectID), state.isVisible(objectID), !eligible.isEmpty else { return nil }
+    public func advance(dt: Float, daytime: Float, world: simd_float4x4, orthographic: Bool, active: Bool,
+                        state: inout WPEParitySceneState) -> Output? {
+        firedEvents.removeAll(keepingCapacity: true)
+        guard state.isAlive(objectID), state.isVisible(objectID), !eligible.isEmpty, playsInBackground || active,
+              !sequenceFinished else { return nil }
+        var started = false
         if let index = selectedIndex, items[index].clock.finished {
-            items[index].clock.resetFinished()
-            select(state: state)
+            if repeatsSequence {
+                items[index].clock.resetFinished()
+            }
+            guard let next = select(state: state) else {
+                if !repeatsSequence, sequenceStarted {
+                    sequenceFinished = true
+                    firedEvents.append(Event(type: "allpathscompleted", path: nil))
+                    if disablesAfterCompletion {
+                        state.set(.visible, of: objectID, to: .zero)
+                    }
+                } else {
+                    selectedIndex = nil
+                }
+                return nil
+            }
+            selectedIndex = next
+            started = true
         } else if selectedIndex == nil {
-            select(state: state)
+            guard let next = select(state: state) else { return nil }
+            selectedIndex = next
+            started = true
         }
         guard let index = selectedIndex else { return nil }
+        if started, !repeatsSequence {
+            items[index].played = true
+            sequenceStarted = true
+        }
         let item = items[index]
-        // Native passes no event-dispatch context to 1401a9f60 here; item clock events are not dispatched.
-        item.clock.advance(dt: dt, collectEvents: false)
+        let wasFinished = item.clock.finished
+        item.clock.advance(dt: dt, daytime: daytime, collectEvents: false)
+        let length = item.clock.frameCount
+        let frame = min(max(item.clock.frame, 0), Float(length))
+        let lower = min(max(Int(frame), 0), length - 1)
+        let fraction = frame - Float(lower)
         let eye = SIMD3(world.columns.3.x, world.columns.3.y, world.columns.3.z)
         func normalized(_ vector: SIMD4<Float>) -> SIMD3<Float> {
             let length = sqrt((vector.y * vector.y + vector.x * vector.x) + vector.z * vector.z)
             let inverse: Float = 1 / length
             return SIMD3(vector.x * inverse, vector.y * inverse, vector.z * inverse)
         }
+        func sample(_ channel: Int) -> Float? {
+            item.channels[channel]?.value(frame: lower, next: lower + 1, fraction: fraction)?.x
+        }
         var center = eye - normalized(world.columns.2) * 5
         var origin = eye
         var up = normalized(world.columns.1)
         for axis in 0 ..< 3 {
-            if let value = item.channels[axis]?.value {
-                center[axis] = value.x
+            if let value = sample(axis) {
+                center[axis] = value
             }
-            if let value = item.channels[3 + axis]?.value {
-                origin[axis] = value.x
+            if let value = sample(3 + axis) {
+                origin[axis] = value
             }
-            if let value = item.channels[6 + axis]?.value {
-                up[axis] = value.x
+            if let value = sample(6 + axis) {
+                up[axis] = value
             }
         }
         if orthographic {
-            items[index].zoom = item.channels[9]?.value?.x ?? 1
+            items[index].zoom = sample(9) ?? 1
         } else {
-            items[index].fov = item.channels[10]?.value?.x ?? 50
+            items[index].fov = sample(10) ?? 50
+        }
+        if started {
+            firedEvents.append(Event(type: "pathstarted", path: item.label))
+        }
+        if !wasFinished, item.clock.finished {
+            firedEvents.append(Event(type: "pathcompleted", path: item.label))
         }
         let angles = WPEParityLayerTransform.angles(fromLookAt: WPEParityCamera.lookAt(eye: origin, center: center, up: up))
         return Output(origin: origin, angles: angles)
     }
 
-    private func select(state: WPEParitySceneState) {
+    private func select(state: WPEParitySceneState) -> Int? {
         let mode = state.scriptField("queuemode", of: objectID) ?? .string(authoredMode)
-        if mode == .string("sequential") {
-            let start = (selectedIndex ?? -1) + 1
-            selectedIndex = (0 ..< items.count).lazy.map { (start + $0) % self.items.count }
-                .first { self.items[$0].visible }
-            return
+        let sequential = mode == .string("sequential")
+        for attempt in 0 ..< (sequential ? items.count : items.count * 2) {
+            let index = sequential ? ((selectedIndex ?? -1) + 1 + attempt) % items.count : draw()
+            if items[index].visible, repeatsSequence || !items[index].played {
+                return index
+            }
         }
+        return nil
+    }
+
+    private func draw() -> Int {
         if remaining.isEmpty {
             remaining = eligible
         }
@@ -157,8 +229,9 @@ public final class WPEParityCameraQueue {
                 position = (position + 1) % remaining.count
             }
         }
-        selectedIndex = remaining.remove(at: position)
-        previousRandom = selectedIndex
+        let index = remaining.remove(at: position)
+        previousRandom = index
+        return index
     }
 
     private static func hasScript(_ value: WPESceneJSONValue) -> Bool {
