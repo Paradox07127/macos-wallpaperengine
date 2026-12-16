@@ -85,9 +85,15 @@ extension WPEParityScriptEngine {
         }
         for (item, entry) in (pathItems[layerIndex] ?? []).enumerated() {
             let fields = WPEParityScriptProperty.cameraPath(item: item)
+            let id = if case let .number(number)? = entry.record["id"] {
+                WPEAuthoredInteger.exact(number, as: Int.self).map(String.init) ?? ""
+            } else {
+                ""
+            }
+            let clockSource = entry.record["options"]?["mode"] == .string("timeofday") ? "timeofday" : "local"
             invokeHost("addPathItem", withArguments: [entry.base, fields.enumerated().map { rel, field in
                 ["name": field.name, "type": field.type.rawValue, "rel": rel]
-            }])
+            }, layerIndex, item, id, clockSource])
             for (rel, descriptor) in fields.enumerated().sorted(by: { $0.element.name < $1.element.name }) {
                 addBinding(layerIndex: layerIndex, path: descriptor.name, slot: entry.base + rel, descriptor: descriptor,
                            className: "path", source: entry.record, root: entry.record)

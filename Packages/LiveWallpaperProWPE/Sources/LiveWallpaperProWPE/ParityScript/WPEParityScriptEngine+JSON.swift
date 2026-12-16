@@ -31,6 +31,8 @@ extension WPEParityScriptEngine {
             case "volume": return .vector(SIMD4(Float(sound.volume), 0, 0, 0))
             case "mintime": return .vector(SIMD4(Float(sound.minTime), 0, 0, 0))
             case "maxtime": return .vector(SIMD4(Float(sound.maxTime), 0, 0, 0))
+            case "attenuation": return .vector(SIMD4(Float(sound.attenuation), 0, 0, 0))
+            case "mindistance": return .vector(SIMD4(Float(sound.minDistance), 0, 0, 0))
             default: break
             }
         }

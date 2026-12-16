@@ -7,6 +7,7 @@ import LiveWallpaperProWPE
 import Metal
 import os
 import QuartzCore
+import simd
 
 /// Opt-in CPU submission intervals. GPU completion and presentation remain separate evidence.
 enum WPEParityFrameTrace {
@@ -999,6 +1000,24 @@ final class WPEParitySceneDriver {
                     soundRuntime.setRandomDelay(minTime: minimum, maxTime: maximum, forSoundID: id)
                 }
                 renderer.takeSoundVisibility { id, visible in soundRuntime.setVisible(visible, forSoundID: id) }
+                let document = renderer.plan.document
+                let state = renderer.instance.state
+                for sound in document.soundObjects where sound.spatial {
+                    guard let origin = state.value(.origin, of: sound.id) else { continue }
+                    let parent = document.objectParentByID[sound.id].map(renderer.layers.world) ?? matrix_identity_float4x4
+                    let world = parent * SIMD4(origin.x, origin.y, origin.z, 1)
+                    soundRuntime.setSpatialPosition(
+                        WPESoundRuntime.listenerPosition(source: SIMD3(world.x, world.y, world.z),
+                                                         camera: renderer.instance.camera),
+                        forSoundID: sound.id
+                    )
+                    func scalar(_ name: String, _ authored: Double) -> Float {
+                        guard case let .vector(value)? = state.scriptField(name, of: sound.id) else { return Float(authored) }
+                        return value.x
+                    }
+                    soundRuntime.setDistance(attenuation: scalar("attenuation", sound.attenuation),
+                                             minDistance: scalar("mindistance", sound.minDistance), forSoundID: sound.id)
+                }
             }
             guard case let .committed(commandBuffer) = submission else { return false }
             submittedSceneBuffer = commandBuffer
@@ -1053,6 +1072,7 @@ final class WPEParitySceneDriver {
         return try engine.withSoundConsumers(volume: { _, _ in }, command: {
             soundRuntime?.setRandomDelay(minTime: $2.minTime.map(Double.init), maxTime: $2.maxTime.map(Double.init),
                                          forSoundID: $0)
+            soundRuntime?.setDistance(attenuation: $2.attenuation, minDistance: $2.minDistance, forSoundID: $0)
             return soundRuntime?.applyScriptSoundCommand($1, forSoundID: $0, volume: $2.volume) ?? false
         }, body: body)
     }

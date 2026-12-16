@@ -648,7 +648,11 @@ public enum WPESceneDocumentParser {
             volumeField: volumeField,
             visibleField: visibleField,
             minTime: parseDouble(dict["mintime"]) ?? 0,
-            maxTime: parseDouble(dict["maxtime"]) ?? 0
+            maxTime: parseDouble(dict["maxtime"]) ?? 0,
+            spatial: parseBool(dict["spatialization"]) ?? false,
+            attenuation: parseDouble(dict["attenuation"]) ?? 1,
+            minDistance: parseDouble(dict["mindistance"]) ?? 1,
+            localOrigin: localTransform(in: dict).origin
         )
     }
 

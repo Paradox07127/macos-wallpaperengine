@@ -154,4 +154,121 @@ final class ParityScriptCameraEventTests: XCTestCase {
         XCTAssertEqual(queue.selectedTime, 0.05, "the scripted path rate scales the item clock")
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
     }
+
+    private func queueScene(_ paths: [[String: Any]], log: MessageLog,
+                            scripts: (image: String, camera: String) = ("", ""))
+        throws -> (scene: ParityScriptTestScene, queue: WPEParityCameraQueue) {
+        let assets = try ParityScriptTestScene.fixedAssets(files: ["cameras/a.json": ["paths": paths]])
+        let scene = try ParityScriptTestScene([
+            ["id": 1, "name": "L1", "image": "models/a.json", "size": "64 64",
+             "alpha": ["value": 1, "script": scripts.image + "\nexport function init(v) { return v; }"]],
+            ["id": 2, "name": "CamA", "camera": "a", "path": "cameras/a.json",
+             "fov": ["value": 50, "script": scripts.camera + "\nexport function init(v) { return v; }"]],
+        ], assets: assets) { configuration in
+            configuration.log = { _, message in log.messages.append(message) }
+        }
+        let header = try XCTUnwrap(scene.document.paritySeeds.objects.first { $0.id == "2" })
+        let queue = try XCTUnwrap(WPEParityCameraQueue(header: header, assets: assets) { _, _ in 0 })
+        scene.engine.pathHandler = { _, item, command, value, visible, cameraVisible in
+            queue.command(command, item: item, value: value, visible: visible, cameraVisible: cameraVisible)
+        }
+        return (scene, queue)
+    }
+
+    private static func eyePath(_ x: Int, _ extra: [String: Any] = [:]) -> [String: Any] {
+        ["options": ["fps": 10, "length": 10, "mode": "single"], "eye": ["c0": [["frame": 0, "value": x]]]]
+            .merging(extra) { _, new in new }
+    }
+
+    func testPathItemMethodsAndReadOnlyFieldsDriveItsQueueItem() throws {
+        let item = """
+        let n = 0;
+        export function update(value) {
+          n++;
+          const o = thisObject;
+          if (n === 1) {
+            console.log(['ro', o.id, o.clockSource, o.fps, o.frameCount, o.duration, o.isPlaying()].join(' '));
+            o.play();
+          } else if (n === 2) {
+            console.log('playing ' + o.isPlaying() + ' ' + o.getFrame());
+            o.pause();
+          } else if (n === 3) {
+            console.log('paused ' + o.isPlaying() + ' ' + o.getFrame());
+            o.setFrame(5);
+            console.log('set ' + o.getFrame());
+            o.stop();
+            console.log('stopped ' + o.getFrame() + ' ' + o.isPlaying());
+          }
+          return value;
+        }
+        """
+        let log = MessageLog()
+        var (scene, queue) = try queueScene([
+            Self.eyePath(10),
+            Self.eyePath(20, ["id": 8, "visible": ["value": true, "script": item]]),
+        ], log: log)
+        try scene.engine.start(state: &scene.state)
+        func advance() throws -> WPEParityCameraQueue.Output? {
+            queue.advance(dt: 0.1, daytime: 0, world: matrix_identity_float4x4, orthographic: true, active: true,
+                          state: &scene.state)
+        }
+        XCTAssertEqual(try advance()?.origin.x, 10)
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        XCTAssertEqual(try advance()?.origin.x, 20, "play() switches the queue to the path")
+        XCTAssertEqual(queue.firedEvents.map(\.type), ["pathstarted"])
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        _ = try advance()
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        XCTAssertEqual(log.messages, ["ro 8 local 10 10 1 false", "playing true 1", "paused false 1", "set 5",
+                                      "stopped 0 false"])
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
+
+    func testPathItemRateSeedsFromItsOptionsNotTheRecord() throws {
+        let log = MessageLog()
+        let script = "export function update(value) { console.log('rate ' + thisObject.rate); return value; }"
+        var (scene, _) = try queueScene([
+            Self.eyePath(10, ["options": ["fps": 10, "length": 10, "mode": "single", "rate": 2], "rate": 3,
+                              "visible": ["value": true, "script": script]]),
+            Self.eyePath(20, ["rate": 3, "visible": ["value": true, "script": script]]),
+        ], log: log)
+        try scene.engine.start(state: &scene.state)
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        XCTAssertEqual(log.messages, ["rate 2", "rate 1"])
+    }
+
+    func testPathEventsCarryTheScriptWrittenName() throws {
+        var (scene, queue) = try queueScene([
+            Self.eyePath(10, ["id": 4,
+                              "name": ["value": "orbit", "script": "export function update(v) { return 'renamed'; }"]]),
+        ], log: MessageLog())
+        try scene.engine.start(state: &scene.state)
+        scene.engine.tick(dt: 0.1, state: &scene.state)
+        _ = queue.advance(dt: 0.1, daytime: 0, world: matrix_identity_float4x4, orthographic: true, active: true,
+                          state: &scene.state)
+        XCTAssertEqual(queue.firedEvents.first?.path, WPEParityCameraQueue.PathLabel(name: "renamed", id: "4"))
+    }
+
+    func testPathAnimationEventsReachTheCameraAndItsPathScriptsOnly() throws {
+        let log = MessageLog()
+        let listener = { (label: String) in
+            "export function animationEvent(e, v) { console.log('\(label) ' + e.name); return v; }"
+        }
+        var (scene, queue) = try queueScene([
+            Self.eyePath(10, ["options": ["fps": 10, "length": 10, "mode": "single",
+                                          "events": [["frame": 1, "name": "hit"]]],
+                              "visible": ["value": true, "script": listener("P")]]),
+        ], log: log, scripts: (listener("L"), listener("C")))
+        try scene.engine.start(state: &scene.state)
+        _ = queue.advance(dt: 0.15, daytime: 0, world: matrix_identity_float4x4, orthographic: true, active: true,
+                          state: &scene.state)
+        XCTAssertEqual(queue.firedEvents.map(\.type), ["pathstarted", "animationEvent"])
+        for event in queue.firedEvents {
+            if let payload = event.payloadJSON {
+                scene.engine.pathAnimationEvent(camera: "2", payloadJSON: payload, state: &scene.state)
+            }
+        }
+        XCTAssertEqual(log.messages, ["C hit", "P hit"])
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
 }

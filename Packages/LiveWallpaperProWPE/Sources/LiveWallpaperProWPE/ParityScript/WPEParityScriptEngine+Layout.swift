@@ -112,8 +112,8 @@ extension WPEParityScriptEngine {
                     let slot = slots.count
                     slots.append(Slot(layer: layerIndex, descriptor: index(of: descriptor)))
                     refresh.append(.field(slot: slot, objectID: id, name: descriptor.fieldName))
-                    let authored = Self.parse(entry.record[descriptor.name], descriptor)
-                        ?? (descriptor.name == "rate" ? Self.parse(entry.options["rate"], descriptor) : nil)
+                    let authored = descriptor.name == "rate" ? Self.parse(entry.options["rate"], descriptor)
+                        : Self.parse(entry.record[descriptor.name], descriptor)
                     let fallback: WPEParitySceneState.ScriptValue = descriptor.type == .string ? .string("") : .vector(SIMD4(1, 0, 0, 0))
                     initialValues.append((slot, authored ?? fallback))
                 }

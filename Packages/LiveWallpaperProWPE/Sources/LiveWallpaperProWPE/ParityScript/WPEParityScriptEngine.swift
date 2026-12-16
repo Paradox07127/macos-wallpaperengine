@@ -66,16 +66,25 @@ public final class WPEParityScriptEngine {
         case play, pause, stop, isPlaying, emitParticles
     }
 
+    public enum PathCommand: Int, Sendable {
+        case play, pause, stop, reset, restart, isPlaying, getFrame, setFrame, fps, frameCount, duration
+    }
+
     /// A snapshot of the existing typed fields at this synchronous native-call boundary.
     public struct SoundFields: Sendable {
         public let volume: Float
         public let minTime: Float?
         public let maxTime: Float?
+        public let attenuation: Float?
+        public let minDistance: Float?
 
-        public init(volume: Float, minTime: Float?, maxTime: Float?) {
+        public init(volume: Float, minTime: Float?, maxTime: Float?, attenuation: Float? = nil,
+                    minDistance: Float? = nil) {
             self.volume = volume
             self.minTime = minTime
             self.maxTime = maxTime
+            self.attenuation = attenuation
+            self.minDistance = minDistance
         }
     }
 
@@ -324,6 +333,7 @@ public final class WPEParityScriptEngine {
     /// Rebound like materialFunctionHandler. Arguments: particle layer ID, command, emitParticles count (else 0).
     /// Returns 1/0 for isPlaying, 0 otherwise; nil = no loaded particle system for the layer.
     public var particleSystemHandler: ((String, ParticleCommand, Int32) -> Double?)?
+    public var pathHandler: ((String, Int, PathCommand, Float, Bool, Bool) -> Float?)?
     /// Rebound like materialFunctionHandler. Arguments: owner layer ID, material pass (nil = the layer), name.
     public var propertyAnimationLookup: ((String?, WPEParityMaterialPassKey?, String) -> WPEParityPropertyAnimation?)?
     /// Rebound like materialFunctionHandler. Arguments: layer ID, kind, the callback's flushed state; returns the
@@ -719,6 +729,14 @@ public final class WPEParityScriptEngine {
             payload["pathid"] = .string(path.id)
         }
         dispatch(.cameraEvent, payloadJSON: Self.jsonText(.object(payload)), target: camera, state: &state)
+    }
+
+    public func pathAnimationEvent(camera: String, payloadJSON: String, state: inout WPEParitySceneState) {
+        guard let index = layers.firstIndex(where: { $0.id == camera }) else { return }
+        run(state: &state) {
+            count(.animationEvent)
+            invokeHost("dispatch", withArguments: [WPEParityScriptEvent.animationEvent.rawValue, index, payloadJSON, true])
+        }
     }
 
     /// Runs the addEndedCallback callbacks of each video owner whose player reached its end once this frame.

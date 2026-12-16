@@ -4,6 +4,7 @@ import Foundation
 import LiveWallpaperCore
 import LiveWallpaperProWPE
 import os
+import simd
 
 /// Unknown authored values fall back to `loop` at the consumption boundary.
 enum WPESoundPlaybackMode: String, Equatable, Sendable {
@@ -93,10 +94,18 @@ struct WPESoundRuntimeDebugTrackSnapshot: Equatable, Sendable {
     let playerVolume: Float
     /// Seconds left before a WPE random-mode track plays again; nil when it is not waiting.
     let pendingDelay: Double?
+    let spatialPosition: SIMD3<Float>?
+    let appliedDistance: SIMD2<Float>?
 }
 #endif
 
 final class WPESoundRuntime: Sendable {
+    private struct Spatial {
+        let environment: AVAudioEnvironmentNode
+        var attenuation: Float
+        var minDistance: Float
+    }
+
     private struct Track {
         let token: UInt64
         let id: String
@@ -119,6 +128,7 @@ final class WPESoundRuntime: Sendable {
         var delayRemaining: Double?
         /// Paused by SceneScript: the next play resumes the queued file instead of picking a new one.
         var scriptPaused = false
+        var spatial: Spatial?
 
         var waitsBetweenPlays: Bool {
             scheduler.mode == .random
@@ -154,6 +164,9 @@ final class WPESoundRuntime: Sendable {
         let startSilent: Bool
         let visible: Bool
         let randomDelay: (minTime: Double, maxTime: Double)
+        let spatial: Bool
+        let attenuation: Float
+        let minDistance: Float
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -186,7 +199,10 @@ final class WPESoundRuntime: Sendable {
                 playbackMode: sound.playbackMode,
                 startSilent: sound.startSilent,
                 visible: sound.visible,
-                randomDelay: (minTime: sound.minTime, maxTime: sound.maxTime)
+                randomDelay: (minTime: sound.minTime, maxTime: sound.maxTime),
+                spatial: sound.spatial,
+                attenuation: Float(sound.attenuation),
+                minDistance: Float(sound.minDistance)
             )
         }
 
@@ -197,9 +213,17 @@ final class WPESoundRuntime: Sendable {
             for (soundIndex, sound) in resolvedSounds.enumerated() {
                 let player = AVAudioPlayerNode()
                 state.engine.attach(player)
-                // A nil format lets AVAudioEngine accept authored files with
-                // differing sample rates/channel layouts on one player node.
-                state.engine.connect(player, to: mainMixer, format: nil)
+                var spatial: Spatial?
+                if sound.spatial {
+                    let environment = AVAudioEnvironmentNode()
+                    Self.connectSpatial(player, through: environment, engine: state.engine)
+                    spatial = Spatial(environment: environment, attenuation: sound.attenuation,
+                                      minDistance: sound.minDistance)
+                } else {
+                    // A nil format lets AVAudioEngine accept authored files with
+                    // differing sample rates/channel layouts on one player node.
+                    state.engine.connect(player, to: mainMixer, format: nil)
+                }
 
                 let token = state.nextToken
                 state.nextToken &+= 1
@@ -225,7 +249,8 @@ final class WPESoundRuntime: Sendable {
                     epoch: 0,
                     randomDelay: sound.randomDelay,
                     scheduledRandomDelay: nil,
-                    delayRemaining: nil
+                    delayRemaining: nil,
+                    spatial: spatial
                 ))
 
                 let index = state.tracks.count - 1
@@ -233,6 +258,9 @@ final class WPESoundRuntime: Sendable {
                     let failedTrack = state.tracks.removeLast()
                     failedTrack.player.stop()
                     state.engine.detach(failedTrack.player)
+                    if let environment = failedTrack.spatial?.environment {
+                        state.engine.detach(environment)
+                    }
                     continue
                 }
             }
@@ -341,6 +369,51 @@ final class WPESoundRuntime: Sendable {
         }
     }
 
+    func setSpatialPosition(_ position: SIMD3<Float>, forSoundID id: String) {
+        state.withLock { state in
+            guard let track = state.tracks.first(where: { $0.id == id }), track.spatial != nil else { return }
+            track.player.position = AVAudio3DPoint(x: position.x, y: position.y, z: position.z)
+        }
+    }
+
+    func setDistance(attenuation: Float?, minDistance: Float?, forSoundID id: String) {
+        state.withLock { state in
+            guard let index = state.tracks.firstIndex(where: { $0.id == id }) else { return }
+            if let attenuation {
+                state.tracks[index].spatial?.attenuation = attenuation
+            }
+            if let minDistance {
+                state.tracks[index].spatial?.minDistance = minDistance
+            }
+        }
+    }
+
+    static func applyDistance(to environment: AVAudioEnvironmentNode, attenuation: Float, minDistance: Float) {
+        let parameters = environment.distanceAttenuationParameters
+        parameters.distanceAttenuationModel = .inverse
+        parameters.referenceDistance = minDistance
+        parameters.rolloffFactor = attenuation
+        parameters.maximumDistance = .greatestFiniteMagnitude
+    }
+
+    static func connectSpatial(_ player: AVAudioPlayerNode, through environment: AVAudioEnvironmentNode,
+                               engine: AVAudioEngine) {
+        engine.attach(environment)
+        engine.connect(environment, to: engine.mainMixerNode, format: nil)
+        engine.connect(player, to: environment, format: nil)
+        player.sourceMode = .pointSource
+        player.renderingAlgorithm = .equalPowerPanning
+    }
+
+    static func listenerPosition(source: SIMD3<Float>, camera: WPEParityCamera) -> SIMD3<Float> {
+        let axes = WPEParityUniformParallax.viewVectors(view: camera.view)
+        let offset = source - camera.eyePosition
+        let position = SIMD3(simd_dot(offset, axes.right), -simd_dot(offset, axes.up), simd_dot(offset, axes.forward))
+        guard camera.scenePerspective == nil else { return position }
+        let span = (camera.size.x.rounded(.towardZero) + camera.size.y.rounded(.towardZero)) * 0.25
+        return position * (1 / simd_length(position)) * (max(span - source.z, 0) / span)
+    }
+
     /// Performance suspend: pause engine, retain scheduled files for resume.
     func pause() {
         state.withLock { state in
@@ -405,18 +478,22 @@ final class WPESoundRuntime: Sendable {
     #if DEBUG
     func debugTrackSnapshots() -> [WPESoundRuntimeDebugTrackSnapshot] {
         state.withLock { state in
-            state.tracks.map {
-                WPESoundRuntimeDebugTrackSnapshot(
-                    id: $0.id,
-                    availablePathCount: $0.urls.count,
-                    lastScheduledPathIndex: $0.lastScheduledPathIndex,
-                    hasOpenFile: !$0.scheduledFiles.isEmpty,
-                    scheduledSegmentCount: $0.scheduledFiles.count,
-                    isEnabled: $0.enabled,
-                    isVisible: $0.visible,
-                    sceneVolume: $0.sceneVolume,
-                    playerVolume: $0.player.volume,
-                    pendingDelay: $0.delayRemaining
+            state.tracks.map { track in
+                let position = track.player.position
+                let parameters = track.spatial?.environment.distanceAttenuationParameters
+                return WPESoundRuntimeDebugTrackSnapshot(
+                    id: track.id,
+                    availablePathCount: track.urls.count,
+                    lastScheduledPathIndex: track.lastScheduledPathIndex,
+                    hasOpenFile: !track.scheduledFiles.isEmpty,
+                    scheduledSegmentCount: track.scheduledFiles.count,
+                    isEnabled: track.enabled,
+                    isVisible: track.visible,
+                    sceneVolume: track.sceneVolume,
+                    playerVolume: track.player.volume,
+                    pendingDelay: track.delayRemaining,
+                    spatialPosition: track.spatial == nil ? nil : SIMD3(position.x, position.y, position.z),
+                    appliedDistance: parameters.map { SIMD2($0.referenceDistance, $0.rolloffFactor) }
                 )
             }
         }
@@ -542,6 +619,10 @@ final class WPESoundRuntime: Sendable {
             state.tracks[trackIndex].scheduledFiles.append(file)
             state.tracks[trackIndex].lastScheduledPathIndex = pathIndex
             state.tracks[trackIndex].needsReschedule = false
+            if let spatial = state.tracks[trackIndex].spatial {
+                Self.applyDistance(to: spatial.environment, attenuation: spatial.attenuation,
+                                   minDistance: spatial.minDistance)
+            }
             if state.engine.isRunning, player.isPlaying {
                 captureRandomDelay(in: &state, trackIndex: trackIndex)
             }
@@ -617,6 +698,9 @@ final class WPESoundRuntime: Sendable {
         for track in state.tracks {
             track.player.stop()
             state.engine.detach(track.player)
+            if let environment = track.spatial?.environment {
+                state.engine.detach(environment)
+            }
         }
         state.engine.stop()
         state.tracks.removeAll(keepingCapacity: false)

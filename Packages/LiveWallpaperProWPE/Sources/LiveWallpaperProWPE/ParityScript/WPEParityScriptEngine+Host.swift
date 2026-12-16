@@ -449,6 +449,18 @@ extension WPEParityScriptEngine {
             }
             return NSNumber(value: result)
         }
+        let pathCommand: @convention(block) (Double, Double, Double, Double) -> NSNumber? = { [weak self] layer, item, raw, value in
+            guard let self, let layer = Self.checkedLayerIndex(layer, count: layers.count), let item = Int(exactly: item),
+                  let entries = pathItems[layer], entries.indices.contains(item),
+                  let raw = Int(exactly: raw), let command = PathCommand(rawValue: raw) else { return nil }
+            guard let handler = pathHandler else {
+                configuration.log(1, "IPath methods are unsupported without a product camera queue consumer")
+                return nil
+            }
+            let cameraVisible = activeState?.pointee.isVisible(layers[layer].id) ?? false
+            return handler(layers[layer].id, item, command, Float(value), floats[entries[item].base * 4] != 0,
+                           cameraVisible).map { NSNumber(value: $0) }
+        }
         let executeMaterialFunction: @convention(block) (Double, String) -> Void = { [weak self] slot, name in
             guard let self, let slot = Self.checkedLayerIndex(slot, count: slots.count),
                   let effect = Self.checkedLayerIndex(Double(slots[slot].effect), count: effectKeys.count) else { return }
@@ -685,6 +697,7 @@ extension WPEParityScriptEngine {
         set("textureAnimationCommand", textureAnimationCommand)
         set("animationLayerCommand", animationLayerCommand)
         set("particleCommand", particleCommand)
+        set("pathCommand", pathCommand)
         set("particleKind", WPEParityScriptLayerKind.particle.rawValue)
         set("executeMaterialFunction", executeMaterialFunction)
         set("findAnimation", findAnimation)

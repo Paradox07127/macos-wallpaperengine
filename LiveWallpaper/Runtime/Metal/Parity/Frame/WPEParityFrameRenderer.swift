@@ -881,7 +881,7 @@ final class WPEParityFrameRenderer {
             var queues: [String: WPEParityCameraQueue] = [:]
             for object in plan.document.paritySeeds.objects {
                 guard object.isCamera,
-                      let queue = try WPEParityCameraQueue(header: object, assets: plan.scene.assets,
+                      let queue = WPEParityCameraQueue(header: object, assets: plan.scene.assets,
                                                            randomInteger: { sceneRNG.integer($0, $1) })
                 else { continue }
                 queues[queue.objectID] = queue

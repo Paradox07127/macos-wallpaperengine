@@ -432,10 +432,13 @@ public struct WPEParitySceneState: Sendable {
             }
             add(layer.id, object)
         }
+        let soundOrigins = Dictionary(document.soundObjects.map { ($0.id, SIMD3<Float>($0.localOrigin)) }) { first, _ in
+            first
+        }
         for id in Set(document.ownVisibilityByID.keys).union(document.objectParentByID.keys)
             .union(document.objectParentByID.values).sorted() {
-            add(id, Object(origin: .zero, scale: .one, angles: .zero, alpha: 1, color: .one, brightness: 1,
-                           visible: document.ownVisibilityByID[id] ?? true))
+            add(id, Object(origin: soundOrigins[id] ?? .zero, scale: .one, angles: .zero, alpha: 1, color: .one,
+                           brightness: 1, visible: document.ownVisibilityByID[id] ?? true))
         }
         self.ids = ids
         self.objects = objects

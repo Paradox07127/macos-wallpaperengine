@@ -18,12 +18,20 @@ public final class WPEParityCameraQueue {
     public struct Event: Sendable, Equatable {
         public let type: String
         public let path: PathLabel?
+        public let payloadJSON: String?
+
+        init(type: String, path: PathLabel?, payloadJSON: String? = nil) {
+            self.type = type
+            self.path = path
+            self.payloadJSON = payloadJSON
+        }
     }
 
     private struct Item {
         let visible: Bool
         let label: PathLabel
         let clock: WPEParityPropertyAnimation
+        let timeOfDay: Bool
         /// center xyz, eye xyz, up xyz, zoom, fov. Missing channels keep the current world-derived default.
         let channels: [WPEParityPropertyAnimation?]
         var zoom: Float = 1
@@ -62,6 +70,9 @@ public final class WPEParityCameraQueue {
     private let playsInBackground: Bool
     private var sequenceStarted = false
     private var sequenceFinished = false
+    private var requested: Int?
+    private var refreshesPose = false
+    private var active = false
     /// Original 140077e10 takes an inclusive range and the scene's existing Main+1cd0 MT19937.
     private let randomInteger: (Int32, Int32) -> Int32
 
@@ -111,7 +122,7 @@ public final class WPEParityCameraQueue {
             }
             items.append(Item(visible: visible != .bool(false),
                               label: PathLabel(name: WPEParityProgramScene.string(record["name"]) ?? "", id: id),
-                              clock: clock, channels: channels))
+                              clock: clock, timeOfDay: options["mode"] == .string("timeofday"), channels: channels))
         }
         self.objectID = objectID
         self.path = path
@@ -146,10 +157,23 @@ public final class WPEParityCameraQueue {
                 }
             }
         }
-        guard state.isAlive(objectID), state.isVisible(objectID), !eligible.isEmpty, playsInBackground || active,
-              !sequenceFinished else { return nil }
+        self.active = active
+        guard state.isAlive(objectID), state.isVisible(objectID), !eligible.isEmpty, playsInBackground || active
+        else { return nil }
+        guard !sequenceFinished else {
+            guard refreshesPose, let index = selectedIndex else { return nil }
+            refreshesPose = false
+            return pose(index, world: world, orthographic: orthographic)
+        }
         var started = false
-        if let index = selectedIndex, items[index].clock.finished {
+        if let request = requested {
+            requested = nil
+            if let next = eligible.contains(request) ? request : select(state: state) {
+                selectedIndex = next
+                started = true
+            }
+        }
+        if !started, let index = selectedIndex, items[index].clock.finished {
             if repeatsSequence {
                 items[index].clock.resetFinished()
             }
@@ -167,7 +191,7 @@ public final class WPEParityCameraQueue {
             }
             selectedIndex = next
             started = true
-        } else if selectedIndex == nil {
+        } else if !started, selectedIndex == nil {
             guard let next = select(state: state) else { return nil }
             selectedIndex = next
             started = true
@@ -182,7 +206,89 @@ public final class WPEParityCameraQueue {
         if case let .vector(rate)? = state.scriptField("paths.\(index).rate", of: objectID) {
             item.clock.rate = rate.x
         }
-        item.clock.advance(dt: dt, daytime: daytime, collectEvents: false)
+        item.clock.advance(dt: dt, daytime: daytime)
+        let output = pose(index, world: world, orthographic: orthographic)
+        let label = if case let .string(name)? = state.scriptField("paths.\(index).name", of: objectID) {
+            PathLabel(name: name, id: item.label.id)
+        } else {
+            item.label
+        }
+        if started {
+            firedEvents.append(Event(type: "pathstarted", path: label))
+        }
+        for event in item.clock.firedEvents {
+            firedEvents.append(Event(type: "animationEvent", path: label, payloadJSON: event.payloadJSON))
+        }
+        if !wasFinished, item.clock.finished {
+            firedEvents.append(Event(type: "pathcompleted", path: label))
+        }
+        return output
+    }
+
+    public func command(_ command: WPEParityScriptEngine.PathCommand, item index: Int, value: Float, visible: Bool,
+                        cameraVisible: Bool) -> Float? {
+        guard items.indices.contains(index) else { return nil }
+        let clock = items[index].clock
+        let timeOfDay = items[index].timeOfDay
+        switch command {
+        case .play, .restart:
+            guard visible else { return 0 }
+            var switches = command == .restart || sequenceFinished || selectedIndex != index || requested == index
+            if !timeOfDay {
+                if command == .restart || clock.finished {
+                    switches = true
+                    clock.stop()
+                }
+                clock.play()
+            }
+            sequenceFinished = false
+            refreshesPose = false
+            requested = switches ? index : nil
+            return 1
+        case .pause:
+            if !timeOfDay {
+                clock.pause()
+            }
+        case .stop, .reset, .setFrame:
+            guard !timeOfDay else { return 0 }
+            switch command {
+            case .stop:
+                clock.stop()
+            case .reset:
+                let resumes = clock.isPlaying
+                clock.stop()
+                if resumes {
+                    clock.play()
+                }
+            default:
+                if clock.finished {
+                    clock.play()
+                    clock.pause()
+                }
+                clock.frame = max(min(value, Float(clock.frameCount)), 0)
+            }
+            if sequenceFinished, selectedIndex == index {
+                refreshesPose = true
+            }
+        case .isPlaying:
+            guard !timeOfDay else { return 1 }
+            let playing = selectedIndex == index && cameraVisible && visible && !sequenceFinished
+                && (active || playsInBackground) && clock.isPlaying
+            return playing ? 1 : 0
+        case .getFrame:
+            return clock.frame
+        case .fps:
+            return clock.fps
+        case .frameCount:
+            return Float(clock.frameCount)
+        case .duration:
+            return clock.duration
+        }
+        return 0
+    }
+
+    private func pose(_ index: Int, world: simd_float4x4, orthographic: Bool) -> Output {
+        let item = items[index]
         let length = item.clock.frameCount
         let frame = min(max(item.clock.frame, 0), Float(length))
         let lower = min(max(Int(frame), 0), length - 1)
@@ -214,12 +320,6 @@ public final class WPEParityCameraQueue {
             items[index].zoom = sample(9) ?? 1
         } else {
             items[index].fov = sample(10) ?? 50
-        }
-        if started {
-            firedEvents.append(Event(type: "pathstarted", path: item.label))
-        }
-        if !wasFinished, item.clock.finished {
-            firedEvents.append(Event(type: "pathcompleted", path: item.label))
         }
         let angles = WPEParityLayerTransform.angles(fromLookAt: WPEParityCamera.lookAt(eye: origin, center: center, up: up))
         return Output(origin: origin, angles: angles)

@@ -248,6 +248,10 @@ public struct WPESceneSoundObject: Equatable, Sendable, Identifiable {
     /// Random-mode wait bounds in seconds, after user-property resolution.
     public let minTime: Double
     public let maxTime: Double
+    public let spatial: Bool
+    public let attenuation: Double
+    public let minDistance: Double
+    public let localOrigin: SIMD3<Double>
 
     public init(
         id: String,
@@ -260,7 +264,11 @@ public struct WPESceneSoundObject: Equatable, Sendable, Identifiable {
         volumeField: WPESceneAuthoredField<Double>? = nil,
         visibleField: WPESceneAuthoredField<Bool>? = nil,
         minTime: Double = 0,
-        maxTime: Double = 0
+        maxTime: Double = 0,
+        spatial: Bool = false,
+        attenuation: Double = 1,
+        minDistance: Double = 1,
+        localOrigin: SIMD3<Double> = .zero
     ) {
         self.id = id
         self.name = name
@@ -273,6 +281,10 @@ public struct WPESceneSoundObject: Equatable, Sendable, Identifiable {
         self.visibleField = visibleField ?? .init(seed: visible, resolvedValue: visible)
         self.minTime = minTime
         self.maxTime = maxTime
+        self.spatial = spatial
+        self.attenuation = attenuation
+        self.minDistance = minDistance
+        self.localOrigin = localOrigin
     }
 }
 

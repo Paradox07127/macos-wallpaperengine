@@ -161,6 +161,46 @@ final class ParitySoundConsumerTests: XCTestCase {
             }
         }
     }
+
+    func testPlayCarriesAuthoredAndWrittenDistanceFields() throws {
+        let script = #"""
+        export function update(value) {
+          thisObject.play();
+          thisObject.attenuation = 3;
+          thisObject.play();
+          return value;
+        }
+        """#
+        let json: [String: Any] = [
+            "camera": ["eye": "0 0 0", "center": "0 0 -1", "up": "0 1 0"],
+            "general": ["orthogonalprojection": ["width": 200, "height": 100]],
+            "objects": [
+                ["id": 1, "sound": ["tone.wav"], "volume": ["value": 1, "script": script], "spatialization": true,
+                 "mindistance": 40],
+            ],
+        ]
+        let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: json),
+                                                        userValues: [:])
+        var state = WPEParitySceneState(document: document, hdr: false)
+        var commands: [WPEParityScriptEngine.SoundFields] = []
+        let engine = try WPEParityScriptEngine.prepare(document: document, state: &state, configuration: .init(
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(200, 100),
+            screenResolution: SIMD2(200, 100)
+        ), volume: { _, _ in }, command: { _, _, fields in
+            commands.append(fields)
+            return false
+        })
+        try engine.withSoundConsumers(volume: { _, _ in }, command: { _, _, fields in
+            commands.append(fields)
+            return false
+        }, body: {
+            try engine.start(state: &state)
+            engine.tick(dt: 0, state: &state)
+        })
+        XCTAssertEqual(commands.map(\.attenuation), [1, 3])
+        XCTAssertEqual(commands.map(\.minDistance), [40, 40])
+        XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
+    }
 }
 
 private enum ScopeExit: Error { case forced }

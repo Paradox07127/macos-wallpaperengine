@@ -405,7 +405,8 @@ extension WPEParityScriptEngine {
             return floats[(layer.base + relative) * 4]
         }
         guard let volume = value("volume") else { return nil }
-        return SoundFields(volume: volume, minTime: value("mintime"), maxTime: value("maxtime"))
+        return SoundFields(volume: volume, minTime: value("mintime"), maxTime: value("maxtime"),
+                           attenuation: value("attenuation"), minDistance: value("mindistance"))
     }
 
     func soundVolumeWritten(slot value: Double) {

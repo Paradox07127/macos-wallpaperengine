@@ -1,9 +1,10 @@
 import AVFoundation
 import CoreAudio
 import Foundation
-import LiveWallpaperProWPE
-import Testing
 @testable import LiveWallpaper
+import LiveWallpaperProWPE
+import simd
+import Testing
 
 struct WPESoundRuntimeTests {
 
@@ -656,9 +657,113 @@ struct WPESoundRuntimeTests {
         #expect(snapshot.scheduledSegmentCount == 0)
     }
 
+    @Test("Spatial track applies authored distance at stream start and later writes at the next stream")
+    func spatialDistanceAppliesPerStream() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WPESoundSpatial-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Self.writeTinyWAV(to: root.appendingPathComponent("tone.wav"))
+        let runtime = WPESoundRuntime(resolver: WPEMultiRootResourceResolver(primaryRootURL: root, dependencyMounts: []))
+        defer { runtime.stop() }
+        let spatial = WPESceneSoundObject(id: "spatial", name: "Spatial", soundRelativePaths: ["tone.wav"], volume: 1,
+                                          playbackMode: "loop", startSilent: true, spatial: true, attenuation: 2,
+                                          minDistance: 40)
+        let flat = WPESceneSoundObject(id: "flat", name: "Flat", soundRelativePaths: ["tone.wav"], volume: 1,
+                                       playbackMode: "loop", startSilent: true)
+
+        #expect(runtime.prepare(sounds: [spatial, flat]) == 2)
+        runtime.setSpatialPosition(SIMD3(3, 4, 5), forSoundID: "spatial")
+        runtime.setSpatialPosition(SIMD3(3, 4, 5), forSoundID: "flat")
+        runtime.setDistance(attenuation: 3, minDistance: 5, forSoundID: "spatial")
+        var tracks = Dictionary(runtime.debugTrackSnapshots().map { ($0.id, $0) }) { first, _ in first }
+        #expect(tracks["spatial"]?.spatialPosition == SIMD3(3, 4, 5))
+        #expect(tracks["spatial"]?.appliedDistance == SIMD2(40, 2))
+        #expect(tracks["flat"]?.spatialPosition == nil)
+        #expect(tracks["flat"]?.appliedDistance == nil)
+
+        _ = runtime.applyScriptSoundCommand(.stop, forSoundID: "spatial", volume: 1)
+        _ = runtime.applyScriptSoundCommand(.play, forSoundID: "spatial", volume: 1)
+        tracks = Dictionary(runtime.debugTrackSnapshots().map { ($0.id, $0) }) { first, _ in first }
+        #expect(tracks["spatial"]?.appliedDistance == SIMD2(5, 3))
+    }
+
+    @Test("Spatial gain follows the clamped inverse model: ref / (ref + rolloff · (max(d, ref) − ref))")
+    func spatialGainFollowsInverseClampedDistance() throws {
+        func level(distance: Float) throws -> Float {
+            let engine = AVAudioEngine()
+            let output = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2))
+            try engine.enableManualRenderingMode(.offline, format: output, maximumFrameCount: 4096)
+            let player = AVAudioPlayerNode()
+            let environment = AVAudioEnvironmentNode()
+            engine.attach(player)
+            WPESoundRuntime.connectSpatial(player, through: environment, engine: engine)
+            WPESoundRuntime.applyDistance(to: environment, attenuation: 1.5, minDistance: 2)
+            player.position = AVAudio3DPoint(x: 0, y: 0, z: -distance)
+            let input = player.outputFormat(forBus: 0)
+            #expect(input.channelCount == 2, "a stereo stream must be attenuated as well")
+            let tone = try #require(AVAudioPCMBuffer(pcmFormat: input, frameCapacity: 4800))
+            tone.frameLength = 4800
+            for channel in 0 ..< Int(input.channelCount) {
+                for index in 0 ..< 4800 {
+                    tone.floatChannelData?[channel][index] = 0.5 * sin(Float(index) * 2 * .pi * 400 / Float(input.sampleRate))
+                }
+            }
+            try engine.start()
+            defer { engine.stop() }
+            player.scheduleBuffer(tone, at: nil, options: .loops)
+            player.play()
+            let rendered = try #require(AVAudioPCMBuffer(pcmFormat: output, frameCapacity: 4096))
+            var sum: Float = 0
+            for pass in 0 ..< 4 {
+                #expect(try engine.renderOffline(4096, to: rendered) == .success)
+                guard pass == 3 else { continue }
+                for channel in 0 ..< 2 {
+                    for index in 0 ..< Int(rendered.frameLength) {
+                        let sample = rendered.floatChannelData?[channel][index] ?? 0
+                        sum += sample * sample
+                    }
+                }
+            }
+            return sqrt(sum / Float(rendered.frameLength * 2))
+        }
+        func gain(_ distance: Float) -> Float {
+            2 / (2 + 1.5 * (max(distance, 2) - 2))
+        }
+        let near = try level(distance: 1)
+        let reference = try level(distance: 2)
+        let mid = try level(distance: 4)
+        let far = try level(distance: 10)
+        #expect(reference > 0)
+        #expect(abs(near / reference - 1) < 0.02)
+        #expect(abs(mid / reference - gain(4)) < 0.02)
+        #expect(abs(far / reference - gain(10)) < 0.02)
+    }
+
+    @Test("Orthographic listener position is a unit direction, so default distances do not attenuate")
+    func orthographicListenerPositionIsUnitLength() {
+        let camera = WPEParityCamera(eye: .zero, center: SIMD3(0, 0, -1), up: SIMD3(0, 1, 0), size: SIMD2(1920, 1080),
+                                     renderTargetSize: SIMD2(1920, 1080))
+        let left = WPESoundRuntime.listenerPosition(source: SIMD3(100, 200, 0), camera: camera)
+        #expect(abs(simd_length(left) - 1) < 1e-5)
+        #expect(left.x < 0)
+        #expect(left.y > 0)
+        #expect(left.z > 0)
+        let lifted = WPESoundRuntime.listenerPosition(source: SIMD3(960, 540, 375), camera: camera)
+        #expect(abs(simd_length(lifted) - 0.5) < 1e-5)
+    }
+
+    @Test("Perspective listener position is the raw offset on the camera axes")
+    func perspectiveListenerPositionIsRawOffset() {
+        var camera = WPEParityCamera(eye: SIMD3(0, 0, 10), center: .zero, up: SIMD3(0, 1, 0), size: SIMD2(1920, 1080),
+                                     renderTargetSize: SIMD2(1920, 1080))
+        camera.scenePerspective = WPEParityScenePerspective()
+        #expect(WPESoundRuntime.listenerPosition(source: SIMD3(3, 2, 0), camera: camera) == SIMD3(3, -2, 10))
+    }
+
     private static func writeTinyWAV(to url: URL, frameLength: AVAudioFrameCount = 80) throws {
         let format = try #require(AVAudioFormat(
-            standardFormatWithSampleRate: 8_000,
+            standardFormatWithSampleRate: 8000,
             channels: 1
         ))
         let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameLength))

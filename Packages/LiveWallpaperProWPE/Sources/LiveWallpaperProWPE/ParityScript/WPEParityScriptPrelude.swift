@@ -192,12 +192,12 @@ enum WPEParityScriptPrelude {
       return [p];
     }
     // `target` -1 reaches every binding; a layer index reaches that layer's bindings and those without a layer.
-    host.dispatch = function (id, target, json) {
+    host.dispatch = function (id, target, json, exclusive) {
       const args = payload(id, json);
       for (let i = 0; i < bindings.length; i++) {
         const b = bindings[i];
         if (!b.fns[id] || b.dead || (b.disabled & (1 << id))) continue;
-        if (target >= 0 && (b.targetLayer !== null || id === 20) && b.targetLayer !== table[target]) continue;
+        if (target >= 0 && (b.targetLayer !== null || id === 20 || exclusive) && b.targetLayer !== table[target]) continue;
         const result = call(b, id, id === 6 ? [args[0], read(b.slot, b.type, b.angle)] : args);
         if (id === 6 && !b.readonly && result !== undefined) write(b.slot, b.type, b.angle, result, b.soundVolume);
       }
@@ -526,12 +526,24 @@ enum WPEParityScriptPrelude {
       Object.defineProperty(general, f.name, accessor(() => host.sceneBase, f));
       owners[host.sceneBase + f.rel] = general;
     }
-    host.addPathItem = function (base, fields) {
-      const item = hidden({}, { __base: base });
+    host.addPathItem = function (base, fields, layer, index, id, clockSource) {
+      const op = (code, value = 0) => host.pathCommand(layer, index, code, value);
+      const item = hidden({}, {
+        __base: base,
+        play() { op(0); }, pause() { op(1); }, stop() { op(2); }, reset() { op(3); }, restart() { op(4); },
+        isPlaying() { const r = op(5); return r == null ? undefined : r === 1; },
+        getFrame() { const r = op(6); return r == null ? undefined : r; },
+        setFrame(frame) { if (typeof frame === 'number' && Number.isFinite(frame)) op(7, frame); }
+      });
       for (const f of fields) {
         Object.defineProperty(item, f.name, accessor(o => o.__base, f));
         owners[base + f.rel] = item;
       }
+      Object.defineProperty(item, 'id', { get: () => id, enumerable: true });
+      Object.defineProperty(item, 'clockSource', { get: () => clockSource, enumerable: true });
+      Object.defineProperty(item, 'fps', { get() { const r = op(8); return r == null ? undefined : r; }, enumerable: true });
+      Object.defineProperty(item, 'frameCount', { get() { const r = op(9); return r == null ? undefined : r; }, enumerable: true });
+      Object.defineProperty(item, 'duration', { get() { const r = op(10); return r == null ? undefined : r; }, enumerable: true });
     };
     function storageScope(location) { return location === 'global' ? 0 : 1; }
     function storageKey(key) { if (typeof key !== 'string') throw new TypeError('localStorage key must be a string'); return key; }

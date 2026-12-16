@@ -86,6 +86,10 @@ extension WPEParityFrameRenderer {
         engine.animationLayerHandler = scriptAnimationLayer
         engine.puppetHandler = scriptPuppet
         engine.particleSystemHandler = scriptParticleSystem
+        engine.pathHandler = { [weak self] id, item, command, value, visible, cameraVisible in
+            self?.instance.cameraQueues[id]?.command(command, item: item, value: value, visible: visible,
+                                                     cameraVisible: cameraVisible)
+        }
         engine.propertyAnimationLookup = { [animations = instance.animations] in
             animations.animation(objectID: $0, pass: $1, name: $2)
         }
@@ -322,8 +326,13 @@ extension WPEParityFrameRenderer {
                     applyTransforms()
                 }
                 for event in queue.firedEvents {
-                    instance.script?.engine.cameraEvent(event.type, camera: id, path: event.path.map { ($0.name, $0.id) },
-                                                        state: &instance.state)
+                    if let payload = event.payloadJSON {
+                        instance.script?.engine.pathAnimationEvent(camera: id, payloadJSON: payload, state: &instance.state)
+                    } else {
+                        instance.script?.engine.cameraEvent(event.type, camera: id,
+                                                            path: event.path.map { ($0.name, $0.id) },
+                                                            state: &instance.state)
+                    }
                 }
             } else if instance.particles.scene.liveCount(id) != nil {
                 let frame = instance.state.isVisible(id)
