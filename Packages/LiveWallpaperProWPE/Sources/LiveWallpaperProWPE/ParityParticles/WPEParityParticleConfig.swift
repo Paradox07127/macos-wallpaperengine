@@ -130,6 +130,7 @@ struct WPEParityParticleOperator: Equatable, Sendable {
         case collisionBox
         case collisionBounds(WPEParityParticleCollisionResponse)
         case collisionQuad(WPEParityParticleCollisionQuad)
+        case collisionModel(WPEParityParticleCollisionModelOperator)
         case remap(WPEParityParticleRemap)
         case inherit(WPEParityParticleInherit)
         case movementPath(WPEParityParticleMovementPath)
@@ -621,6 +622,13 @@ struct WPEParityParticleConfig: Equatable, Sendable {
                 return
             }
             kind = .collisionQuad(quad)
+        case "collisionmodel":
+            let index = operators.filter {
+                if case .collisionModel = $0.kind { true } else { false }
+            }.count
+            kind = .collisionModel(WPEParityParticleCollisionModelOperator(
+                index: index, response: WPEParityParticleCollisionResponse(fields)
+            ))
         case "remapvalue":
             kind = .remap(WPEParityParticleRemap(fields, defaultInput: .lifetimeFraction))
         case "inheritvaluefromevent":
@@ -638,8 +646,8 @@ struct WPEParityParticleConfig: Equatable, Sendable {
             outStart: number("blendoutstart", 1), outEnd: number("blendoutend", 1)
         )
         switch kind {
-        case .collisionPlane, .collisionSphere, .collisionBox, .collisionBounds, .collisionQuad, .movementPath,
-             .forcePath:
+        case .collisionPlane, .collisionSphere, .collisionBox, .collisionBounds, .collisionQuad, .collisionModel,
+             .movementPath, .forcePath:
             // 1cf5f7→1cc446 goes directly to iteration/clone; these compiler branches never call 1c2a40.
             blend = nil
         default: break

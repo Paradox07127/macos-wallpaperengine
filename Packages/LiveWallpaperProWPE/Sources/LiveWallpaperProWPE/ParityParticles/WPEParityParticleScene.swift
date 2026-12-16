@@ -155,6 +155,12 @@ public struct WPEParityParticleScene {
         return objects[index].system.drawBatches(objectID: key.objectID, matching: key).map(\.vertices)
     }
 
+    public mutating func takeStaleImages(objectID: String) -> Set<Int> {
+        guard let index = indexByID[objectID] else { return [] }
+        defer { objects[index].system.staleImages.removeAll() }
+        return objects[index].system.staleImages
+    }
+
     /// Live particles of the object's systems, children included; nil for an unknown object.
     public func liveCount(_ objectID: String) -> Int? {
         indexByID[objectID].map { objects[$0].system.totalLiveCount }

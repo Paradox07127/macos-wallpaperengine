@@ -342,8 +342,11 @@ extension WPEParityFrameRenderer {
                                                     frametime: instance.clock.frametime,
                                                     spectrumLeft: spectrum.left, spectrumRight: spectrum.right,
                                                     cameraEye: camera.eyePosition, paths: paths,
-                                                    images: instance.particles.images(of: id, layers: layers)) : nil
+                                                    images: instance.particles.images(of: id, layers: layers),
+                                                    collisionModels: instance.particles.collisionModels(of: id, layers: layers))
+                    : nil
                 instance.particles.scene.advance(objectID: id, dt: instance.clock.frametime, frame: frame)
+                instance.particles.markStaleImages(of: id)
             }
         }
     }

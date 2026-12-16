@@ -876,7 +876,9 @@ final class WPEParityFrameRenderer {
                 scene: WPEParityParticleScene(document: plan.document, assets: plan.scene.assets,
                                               engineFlags: plan.scene.engineFlags, seed: particleSeed,
                                               frames: prewarm, rng: sceneRNG), budget: particleBytes,
-                imageBindings: WPEParityParticleImageBinding.all(in: plan.document)
+                imageBindings: WPEParityParticleImageBinding.all(in: plan.document),
+                collisionBindings: WPEParityParticleCollisionModelBinding.all(in: plan.document),
+                models: plan.scene.models.merging(plan.scene.puppetModels) { model, _ in model }
             )
             var queues: [String: WPEParityCameraQueue] = [:]
             for object in plan.document.paritySeeds.objects {

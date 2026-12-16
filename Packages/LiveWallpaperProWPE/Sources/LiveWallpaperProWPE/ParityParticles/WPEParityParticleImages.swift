@@ -3,6 +3,7 @@ import simd
 
 struct WPEParityParticleLayerImage: Equatable, Sendable {
     static let multipliesColor = 0x10000
+    static let resamplesEverySecond = 0x20000
     static let followsLayerMotion = 0x40000
     static let randomOffset = 0x80000
 

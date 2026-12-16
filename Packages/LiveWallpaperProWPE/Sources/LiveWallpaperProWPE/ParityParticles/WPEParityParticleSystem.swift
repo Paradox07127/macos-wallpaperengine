@@ -60,6 +60,7 @@ public struct WPEParityParticleSystem {
         var pathSequence: Double = 0
         var pathStep: Float = 1
         var imageWorld: simd_float4x4?
+        var imageResampleTimer: Float = 0
     }
 
     struct PendingEvent {
@@ -128,6 +129,7 @@ public struct WPEParityParticleSystem {
     var finishedEventChildren: [[WPEParityParticleSystem]] = []
 
     var emitterStates: [EmitterState]
+    var staleImages: Set<Int> = []
     var childGroup: [Int] = []
     var pendingEvents: [PendingEvent] = []
     /// Native system byte +0x41 & 0xc: births record spawn/follow events; starttime prewarm clears it (2378a0:1796).
@@ -1066,6 +1068,9 @@ public struct WPEParityParticleSystem {
             case let .collisionQuad(field):
                 applyCollisionQuad(field)
                 continue
+            case let .collisionModel(field):
+                applyCollisionModel(field)
+                continue
             case let .remap(field):
                 if let blend = entry.blend {
                     for slot in 0 ..< highWater where lifetime[slot] != 0 {
@@ -1155,7 +1160,7 @@ public struct WPEParityParticleSystem {
         case let .vortexRing(field):
             applyVortexRing(field, slot: slot, weight: weight, dt: dt)
         case .boids, .movementPath, .forcePath, .restorePathVelocity, .addPathVelocity, .collisionBounds,
-             .collisionQuad:
+             .collisionQuad, .collisionModel:
             break
         case let .maintainDistance(controlPoint, distance, variableStrength):
             applyMaintainDistance(

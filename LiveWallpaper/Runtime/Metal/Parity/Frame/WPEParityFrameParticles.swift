@@ -16,12 +16,37 @@ struct WPEParityParticleFrame {
     let imageBindings: [WPEParityParticleImageBinding]
     private var imageReadbacks: [WPEParityParticleImageBinding: WPEParityParticleImageReadback] = [:]
     private var imagePoints: [WPEParityParticleImageBinding: [WPEParityParticleImagePoint]] = [:]
+    private var staleImages: Set<WPEParityParticleImageBinding> = []
     private var imagePipeline: (state: MTLRenderPipelineState, sampler: MTLSamplerState)?
+    private let collisionBindings: [WPEParityParticleCollisionModelBinding]
+    private let collisionSources: [String: WPEParityParticleCollisionModel]
 
-    init(scene: WPEParityParticleScene, budget: Int, imageBindings: [WPEParityParticleImageBinding] = []) {
+    init(scene: WPEParityParticleScene, budget: Int, imageBindings: [WPEParityParticleImageBinding] = [],
+         collisionBindings: [WPEParityParticleCollisionModelBinding] = [], models: [String: WPEPuppetModel] = [:]) {
         self.scene = scene
         self.budget = budget
         self.imageBindings = imageBindings
+        self.collisionBindings = collisionBindings
+        collisionSources = collisionBindings.reduce(into: [:]) { sources, binding in
+            sources[binding.modelID] = models[binding.modelID].map { WPEParityParticleCollisionModel(model: $0) }
+        }
+    }
+
+    func collisionModels(of objectID: String, layers: WPEParityLayerTransformSet) -> [Int: WPEParityParticleCollisionModel] {
+        collisionBindings.reduce(into: [:]) { models, binding in
+            guard binding.objectID == objectID, var model = collisionSources[binding.modelID] else { return }
+            model.world = layers.world(binding.modelID)
+            models[binding.index] = model
+        }
+    }
+
+    mutating func markStaleImages(of objectID: String) {
+        let emitters = scene.takeStaleImages(objectID: objectID)
+        guard !emitters.isEmpty else { return }
+        for binding in imageBindings where binding.objectID == objectID && emitters.contains(binding.emitter)
+            && imageReadbacks[binding] == nil {
+            staleImages.insert(binding)
+        }
     }
 
     mutating func collectImages() {
@@ -49,7 +74,8 @@ struct WPEParityParticleFrame {
 
     mutating func requestImages(composite: (String) -> (texture: MTLTexture, logicalSize: SIMD2<Int>)?,
                                 mask: (String) -> MTLTexture?, queue: MTLCommandQueue) throws {
-        for binding in imageBindings where imagePoints[binding] == nil && imageReadbacks[binding] == nil {
+        for binding in imageBindings where (imagePoints[binding] == nil || staleImages.contains(binding))
+            && imageReadbacks[binding] == nil {
             guard let source = composite(binding.layerID) else { continue }
             let pipeline = try imagePipeline ?? Self.makeImagePipeline(device: queue.device)
             imagePipeline = pipeline
@@ -86,6 +112,7 @@ struct WPEParityParticleFrame {
                       destinationBytesPerRow: size.x * 4, destinationBytesPerImage: size.x * size.y * 4)
             blit.endEncoding()
             commandBuffer.commit()
+            staleImages.remove(binding)
             imageReadbacks[binding] = WPEParityParticleImageReadback(commandBuffer: commandBuffer, buffer: buffer, size: size,
                                                                      scale: scale, layer: source.logicalSize)
         }

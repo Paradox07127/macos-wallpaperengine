@@ -876,6 +876,30 @@ final class WPEParityParticleSceneTests: XCTestCase {
         XCTAssertGreaterThan(renderer.particleLiveCount("105") ?? 0, 0, "the layerimage emitter never received its point table")
     }
 
+    func testCollisionModelDependencyFeedsTheModelBoundsAndWorldToItsParticleSystem() async throws {
+        let engine = try WPEParityExternalFixtures.engineAssets()
+        let folder = engine.appending(path: "scenes/particleelementpreviews/collisionmodel", directoryHint: .isDirectory)
+        let assets = WPEParityProgramAssets(sources: [.directory(folder), .engine(.directory(engine))])
+        let document = try WPESceneDocumentParser.parse(data: XCTUnwrap(assets.data("scene.json")), userValues: [:])
+        let plan = try WPEParityFramePlan(document: document, assets: assets, settings: WPEParityProgramSettings(),
+                                          width: 256, height: 256)
+        let (_, renderer, _) = try await makeRenderer(plan: plan)
+        for frame in 1 ... 10 {
+            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
+                return XCTFail("frame \(frame) was skipped")
+            }
+            await buffer.completed()
+            XCTAssertNil(buffer.error, "frame \(frame)")
+        }
+        let model = try XCTUnwrap(renderer.instance.particles.collisionModels(of: "23", layers: renderer.layers)[0])
+        let expected = try WPEParityParticleCollisionModel(model: XCTUnwrap(plan.scene.models["24"]))
+        XCTAssertEqual(model.minimum, expected.minimum)
+        XCTAssertEqual(model.maximum, expected.maximum)
+        XCTAssertGreaterThan(model.minimum.x, -131_072)
+        XCTAssertEqual(model.world, renderer.layers.world("24"))
+        XCTAssertGreaterThan(renderer.particleLiveCount("23") ?? 0, 0)
+    }
+
     private func makeRenderer(plan suppliedPlan: WPEParityFramePlan? = nil, particleArenaBytes: Int? = nil,
                               eventChildFixture: Bool = false, showMeteors: Bool = false) async throws
         -> (WPEParityFramePlan, WPEParityFrameRenderer, MTLDevice) {

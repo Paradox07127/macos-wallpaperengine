@@ -118,6 +118,32 @@ final class ParityParticleImageTests: XCTestCase {
         XCTAssertEqual(particles.velocity[1], SIMD3(80, 16, 0))
     }
 
+    func testResampleFlagMarksTheImageStaleOncePerSecondOfEmittingFrames() {
+        func emitter(rate: Int, flags: Int) -> WPEParityParticleSystem {
+            WPEParityParticleSystem(json: ParityParticleTestSupport.json("""
+            {"maxcount":64,"emitter":[{"name":"layerimage","rate":\(rate),"flags":\(flags)}],
+             "initializer":[{"name":"lifetimerandom","min":10,"max":10}]}
+            """), rng: WPEParityMT19937(seed: 3))
+        }
+        let frame = WPEParityParticleFrameContext(images: Self.image([Self.redPoint]))
+        var particles = emitter(rate: 10, flags: 0x20000)
+        var stale: [Set<Int>] = []
+        for _ in 0 ..< 6 {
+            particles.advance(dt: 0.375, frame: frame)
+            stale.append(particles.staleImages)
+            particles.staleImages.removeAll()
+        }
+        XCTAssertEqual(stale, [[], [], [0], [], [], [0]])
+        var plain = emitter(rate: 10, flags: 0)
+        var idle = emitter(rate: 0, flags: 0x20000)
+        for _ in 0 ..< 6 {
+            plain.advance(dt: 0.375, frame: frame)
+            idle.advance(dt: 0.375, frame: frame)
+        }
+        XCTAssertEqual(plain.staleImages, [])
+        XCTAssertEqual(idle.staleImages, [])
+    }
+
     func testPointIndexDrawsFromTheSceneGeneratorWithoutBias() {
         let points = (0 ..< 3).map { WPEParityParticleImagePoint(color: SIMD3(255, 255, 255), position: SIMD2(Int16($0), 0)) }
         var particles = Self.system("", count: 6)

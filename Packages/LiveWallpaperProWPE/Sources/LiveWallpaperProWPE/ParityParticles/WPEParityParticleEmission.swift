@@ -55,6 +55,13 @@ extension WPEParityParticleSystem {
                     }
                 }
             } else if let image = emitter.image {
+                if births > 0, image.flags & WPEParityParticleLayerImage.resamplesEverySecond != 0 {
+                    state.imageResampleTimer += dt
+                    if state.imageResampleTimer > 1 {
+                        state.imageResampleTimer = state.imageResampleTimer.truncatingRemainder(dividingBy: 1)
+                        staleImages.insert(index)
+                    }
+                }
                 if births > 0, let source = frameContext.images[index], !source.points.isEmpty {
                     emitFromImage(emitter, image, source: source, births: births, dt: dt,
                                   previousWorld: state.imageWorld)
