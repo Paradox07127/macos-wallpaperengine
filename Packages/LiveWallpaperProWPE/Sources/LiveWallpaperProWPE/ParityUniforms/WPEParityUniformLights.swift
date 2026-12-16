@@ -133,6 +133,7 @@ public struct WPEParityUniformLights: Sendable, Equatable {
     public var shadowAtlasTexel: SIMD4<Float>?
     public var clusterData = ClusterData()
     public var shadowCasters: [ShadowCaster] = []
+    public var cookieLight: String?
 
     public init(ambient: SIMD3<Float>, skylight: SIMD3<Float>) {
         self.ambient = ambient
@@ -259,7 +260,14 @@ public struct WPEParityUniformLights: Sendable, Equatable {
             clusterColor.append(SIMD4(color(light), scalar("exponent", light, light.exponent)))
             clusterOrigin.append(SIMD4(origin, radius))
             let casts = budget > 0 && light.castShadow
-            let cookie = light.type == .spot && light.useCookie
+            let cookie = if case let .vector(value)? = state?.scriptField("usecookie", of: light.id) {
+                light.type == .spot && value.x != 0
+            } else {
+                light.type == .spot && light.useCookie
+            }
+            if cookie {
+                cookieLight = light.id
+            }
             let slot = (casts || cookie) && slots <= 15 ? slots : nil
             var flags = 0
             if light.type == .spot {

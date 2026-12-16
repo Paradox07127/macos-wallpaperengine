@@ -327,6 +327,7 @@ struct ParitySceneVolumetricFrameTests {
         #expect(frame.operations.contains { $0.pass == "volumetrics/group1/depth" })
         #expect(frame.volumetricGroups["volumetrics/group1/depth"] == ["L"])
         #expect(frame.volumetricGroups["volumetrics/group0/depth"] == nil)
+        #expect(frame.volumetricGroups["scene.depth"] == ["P"])
     }
 
     @Test func aLaterGroupTakesItsOwnDepthWhileTheSoftBlendSnapshotStays() throws {
@@ -346,6 +347,7 @@ struct ParitySceneVolumetricFrameTests {
         #expect(frame.draws["volumetrics/group1/combine"]?.reads == [R.volumetricsLightBuffer, volumetricsBack])
         #expect(frame.draws["S/mesh0"]?.reads.contains(R.fullDepthBuffer) == true)
         #expect(frame.resources.first { $0.id == volumetricsBack }?.format == R.depthFormat)
+        #expect(frame.volumetricGroups["scene.depth"] == nil)
         _ = try WPERenderGraphCompiler.compile(resources: frame.resources, operations: frame.operations)
     }
 
@@ -365,7 +367,7 @@ struct ParitySceneVolumetricFrameTests {
         #expect(frame.volumetricGroups == [
             "volumetrics/group0/blur_h": ["P", "Q"], "volumetrics/group0/blur_v": ["P", "Q"],
             "volumetrics/group0/combine": ["P", "Q"], "volumetrics/group1/blur_h": ["L"],
-            "volumetrics/group1/blur_v": ["L"], "volumetrics/group1/combine": ["L"],
+            "volumetrics/group1/blur_v": ["L"], "volumetrics/group1/combine": ["L"], "scene.depth": ["P", "Q"],
         ])
     }
 

@@ -520,6 +520,50 @@ final class WPEParityGraphExecutionTests: XCTestCase {
         XCTAssertEqual(WPEParityGraphExecutor.droppedOperations(composed, skipping: [hidden]), [1, 2, 4])
     }
 
+    func testASkippedDrawSharingAnEncoderWithAKeptDrawIsNotVisited() throws {
+        let harness = try makeHarness()
+        let hidden: WPEPassIdentity = "volumetrics/1/front"
+        let graph = try WPERenderGraphCompiler.compile(
+            resources: [resource("P", .persistent)],
+            operations: [bind("P"), WPERenderOperation(pass: hidden, .draw(WPEDrawOperation(reads: [], readsDestination: true))),
+                         draw(readsDestination: true)]
+        )
+        XCTAssertEqual(graph.steps.count, 1)
+        let executor = try WPEParityGraphExecutor(graph: graph, device: harness.device, drawEncoder: harness.encoder,
+                                                  arena: harness.arena, pixelFormats: Self.formats)
+        var visited: [Int] = []
+        guard case let .committed(buffer) = try executor.encodeFrame(on: harness.queue, textures: ["P": makeTexture(harness)],
+                                                                     skipping: [hidden], visit: { operation, _, _, _ in
+                                                                         visited.append(operation)
+                                                                     }) else {
+            return XCTFail("frame was skipped")
+        }
+        buffer.waitUntilCompleted()
+        XCTAssertEqual(visited, [2])
+    }
+
+    func testASkippedCoveringDrawLeavesTheNextBlendedDrawItsHistory() throws {
+        let harness = try makeHarness()
+        let hidden: WPEPassIdentity = "volumetrics/1/front"
+        let target = try makeTexture(harness)
+        try execute(harness, WPERenderGraphCompiler.compile(resources: [resource("P", .persistent)], operations: [
+            clear("P", .init(red: 0.4, green: 0.2, blue: 0.6, alpha: 1)),
+        ]), external: ["P": target], draws: [:])
+        let graph = try WPERenderGraphCompiler.compile(
+            resources: [resource("P", .persistent)],
+            operations: [bind("P"), WPERenderOperation(pass: hidden, .draw(WPEDrawOperation(reads: [], overwritesTargets: true))),
+                         draw(readsDestination: true)]
+        )
+        XCTAssertEqual(graph.encoders.first?.attachment("P")?.load, .dontCare)
+        let additive = try harness.factory.makePipeline(
+            artifact: loadProgram("shaders/flat"), blend: .wpe(.additive), colorPixelFormat: .rgba8Unorm
+        )
+        try execute(harness, graph, external: ["P": target],
+                    draws: [2: flatDraw(harness, pipeline: additive, color: SIMD3(0.2, 0.2, 0.2), alpha: 1)],
+                    skipping: [hidden])
+        try assertEvery(readBack(harness, target), equals: [153, 102, 204, 255])
+    }
+
     func testAliasedTransientsDoNotLeakIntoEachOther() throws {
         let harness = try makeHarness()
         let blue = WPEClearColor(red: 0, green: 0, blue: 1, alpha: 1)

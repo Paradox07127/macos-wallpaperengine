@@ -458,8 +458,13 @@ final class WPEParityGraphExecutor {
                 else { return nil }
                 return destination
             })
+            let uncovered = Set(step.operations.filter(dropped.contains).flatMap { graph.accesses[$0].writes.map(\.subresource) })
+                .filter { textures[$0.resource]?.storageMode != .memoryless }
             for (slot, action) in group.colorAttachments.enumerated() {
                 Self.configure(pass.colorAttachments[slot], action, textures, unresolved: unresolved)
+                if case .dontCare = action.load, uncovered.contains(action.subresource) {
+                    pass.colorAttachments[slot].loadAction = .load
+                }
                 if case .clear(.color) = action.load,
                    let operation = step.operations.reversed().first(where: { operation in
                        guard case let .clearColor(view, _) = graph.operations[operation].kind else { return false }
@@ -473,6 +478,9 @@ final class WPEParityGraphExecutor {
             }
             if let depth = group.depthAttachment, let texture = textures[depth.subresource.resource] {
                 Self.configure(pass.depthAttachment, depth, textures, unresolved: unresolved)
+                if case .dontCare = depth.load, uncovered.contains(depth.subresource) {
+                    pass.depthAttachment.loadAction = .load
+                }
                 if [.depth32Float_stencil8, .depth24Unorm_stencil8].contains(texture.pixelFormat) {
                     // D3D clears depth only; stencil keeps its contents unless it has no memory to keep them in.
                     let keeps = texture.storageMode != .memoryless
@@ -498,7 +506,7 @@ final class WPEParityGraphExecutor {
             encoder.waitForFence(waitFence, before: .vertex)
         }
         for operation in step.operations {
-            guard case .draw = graph.operations[operation].kind else { continue }
+            guard case .draw = graph.operations[operation].kind, !dropped.contains(operation) else { continue }
             try visit(operation, textures, frame) { provided in
                 do {
                     try drawEncoder.encode(provided, frame: frame,

@@ -83,6 +83,7 @@ public struct WPEParityProgramScene: Sendable {
     public let resolvedMaterialFunctions: [WPEParitySceneState.EffectKey: WPEParityMaterialFunctions]
     /// See `WPEParityProgramSettings.renderTargetAliasing`.
     public let renderTargetAliasing: Bool
+    public let lightCookies: [String: String]
     let materials: [MaterialKey: WPEParityProgramMaterial]
     /// Index of each effect material among its effect's scene `passes` overrides; albedo materials are absent.
     let overridePasses: [MaterialKey: Int]
@@ -112,6 +113,10 @@ public struct WPEParityProgramScene: Sendable {
         flags.pcss = settings.pcss
         let lightConfig = WPEParityLightConfig(general: general, shadowQuality: flags.shadowQuality)
         lightConfig.apply(to: &flags)
+        let lightCookies = Dictionary(document.lightObjects.compactMap { light in
+            light.cookieTexture.map { (light.id, assets.data("materials/\($0).tex") == nil ? "cookie/flashlight1" : $0) }
+        }) { first, _ in first }
+        self.lightCookies = lightCookies
         // e0 starts at 0x26 (bloom on) and only keys present in the JSON change it (140186c90.c:130).
         let sceneBloom = WPEParityScriptProperty.sceneBoolValue(fromJSON: bloomGeneral["bloom"]) ?? true
         // 14010df40.c:299-335, 365, 519-552
@@ -411,7 +416,7 @@ public struct WPEParityProgramScene: Sendable {
                                               default:
                                                   return nil
                                               }
-                                              let cookie = shape == nil ? nil : light.cookieTexture
+                                              let cookie = shape == nil ? nil : lightCookies[light.id]
                                               if cookie != nil {
                                                   combos["COOKIE"] = 1
                                               }

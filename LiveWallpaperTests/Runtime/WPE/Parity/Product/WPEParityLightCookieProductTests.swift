@@ -24,7 +24,24 @@ extension WPEParitySceneDriverTests {
         XCTAssertLessThanOrEqual(max(black.inside, black.open), 2, "a black cookie must block the light \(black)")
     }
 
-    private func renderCookieProbes(cookie: String, castsShadow: Bool) async throws -> (inside: Int, open: Int) {
+    func testAHiddenLaterCookieSpotDoesNotReplaceTheVisibleSpotsCookie() async throws {
+        let hidden: [String: Any] = [
+            "id": 4, "light": "lspot", "origin": "8 32 30", "angles": "0 0.695 0", "color": "1 1 1", "intensity": 6,
+            "radius": 200, "innercone": 30, "outercone": 45, "usecookie": true, "cookie": "util/black", "visible": false,
+        ]
+        let probes = try await renderCookieProbes(cookie: "util/white", castsShadow: false, extraObjects: [hidden])
+        XCTAssertGreaterThan(probes.open, 64, "the hidden spot's black cookie must not mask the visible spot \(probes)")
+    }
+
+    func testAnUnresolvableCookieProjectsTheDefaultFlashlight() async throws {
+        let probes = try await renderCookieProbes(cookie: "util/no_such_cookie", castsShadow: false)
+        let flashlight = try XCTUnwrap(probes.flashlight, "the default flashlight cookie was never loaded")
+        XCTAssertFalse(probes.bound.isEmpty)
+        XCTAssertTrue(probes.bound.allSatisfy { $0 === flashlight }, "a missing cookie must fall back to cookie/flashlight1")
+    }
+
+    private func renderCookieProbes(cookie: String, castsShadow: Bool, extraObjects: [[String: Any]] = []) async throws
+        -> (inside: Int, open: Int, bound: [MTLTexture], flashlight: MTLTexture?) {
         let device = try XCTUnwrap(MTLCreateSystemDefaultDevice(), "required product GPU")
         let (assets, compiler) = try shadowInputs()
         _ = try writeShadowScene()
@@ -39,7 +56,7 @@ extension WPEParitySceneDriverTests {
                 ["id": 3, "light": "lspot", "origin": "8 32 30", "angles": "0 0.695 0", "color": "1 1 1",
                  "intensity": 6, "radius": 200, "innercone": 30, "outercone": 45, "castshadow": castsShadow,
                  "usecookie": true, "cookie": cookie],
-            ],
+            ] + extraObjects,
         ]
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: scene), userValues: [:])
         let defaults = UserDefaults.appScoped()
@@ -74,7 +91,9 @@ extension WPEParitySceneDriverTests {
         func red(_ x: Double, _ y: Double) -> Int {
             Int(pixels[(Int(64 - y) * 64 + Int(x)) * 4])
         }
-        return (inside: red(44.25, 40.25), open: red(44.25, 23.75))
+        return (inside: red(44.25, 40.25), open: red(44.25, 23.75),
+                bound: renderer.lastFrameDraws.compactMap { $0.draw.textures["g_TextureLightCookie"] },
+                flashlight: renderer.planner.assetImages["cookie/flashlight1"]?.texture)
     }
 }
 #endif

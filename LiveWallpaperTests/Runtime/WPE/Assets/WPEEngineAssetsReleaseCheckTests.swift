@@ -112,6 +112,97 @@ struct WPEEngineAssetsReleaseCheckTests {
         #expect(WPEEngineAssetsLibrary.releaseHealth(root) == .unreadable)
     }
 
+    @Test("A folder that can be listed but not entered is unreadable, not incomplete or obsolete")
+    func untraversableFoldersAreUnreadable() throws {
+        let fileManager = FileManager.default
+        let root = try makeRoot(datasets: .directory, quickeffects: .directory, requiredFiles: Self.allRequired)
+        let assets = root.appendingPathComponent("assets", isDirectory: true)
+        let shaders = assets.appendingPathComponent("shaders", isDirectory: true)
+        defer {
+            try? fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: assets.path(percentEncoded: false))
+            try? fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shaders.path(percentEncoded: false))
+            try? fileManager.removeItem(at: root)
+        }
+
+        try fileManager.setAttributes([.posixPermissions: 0o644], ofItemAtPath: shaders.path(percentEncoded: false))
+        #expect(WPEEngineAssetsLibrary.releaseHealth(root) == .unreadable)
+
+        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: shaders.path(percentEncoded: false))
+        try fileManager.setAttributes([.posixPermissions: 0o644], ofItemAtPath: assets.path(percentEncoded: false))
+        #expect(WPEEngineAssetsLibrary.releaseHealth(root) == .unreadable)
+    }
+
+    @Test("An empty or non-regular required file leaves the install incomplete")
+    func emptyRequiredFilesAreIncomplete() throws {
+        let fileManager = FileManager.default
+        let root = try makeRoot(datasets: .directory, quickeffects: .directory, requiredFiles: Self.allRequired)
+        defer { try? fileManager.removeItem(at: root) }
+        let script = root.appendingPathComponent("assets", isDirectory: true).appendingPathComponent(Self.allRequired[0])
+
+        try Data().write(to: script)
+        #expect(WPEEngineAssetsLibrary.releaseHealth(root) == .incomplete)
+
+        try fileManager.removeItem(at: script)
+        #expect(mkfifo(script.path(percentEncoded: false), 0o644) == 0)
+        #expect(WPEEngineAssetsLibrary.releaseHealth(root) == .incomplete)
+    }
+
+    @Test("A failed resolve replaces the previous health, and no link resets it")
+    func failedResolutionDoesNotKeepThePreviousHealth() throws {
+        let incompleteRoot = try makeRoot(datasets: .directory, quickeffects: .directory)
+        let bareRoot = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: bareRoot, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: incompleteRoot)
+            try? FileManager.default.removeItem(at: bareRoot)
+        }
+        struct Unresolvable: Error {}
+
+        withSavedBookmarkState {
+            SettingsManager.shared.saveWPEEngineAssetsBookmark(Data([0x01]))
+            let library = WPEEngineAssetsLibrary()
+            let incomplete: WPEEngineAssetsLibrary.DirectoryBookmarkResolver = { _ in
+                DirectoryBookmarkResolution(url: incompleteRoot, isStale: false)
+            }
+
+            _ = library.resolveAuthorizedRoot(using: incomplete)
+            #expect(library.releaseHealth == .incomplete)
+            _ = library.resolveAuthorizedRoot(using: { _ in DirectoryBookmarkResolution(url: bareRoot, isStale: false) })
+            #expect(!library.isAuthorized)
+            #expect(library.releaseHealth == .unreadable)
+
+            _ = library.resolveAuthorizedRoot(using: incomplete)
+            _ = library.resolveAuthorizedRoot(using: { _ in throw Unresolvable() })
+            #expect(!library.isAuthorized)
+            #expect(library.releaseHealth == .unreadable)
+
+            SettingsManager.shared.clearWPEEngineAssetsBookmark()
+            _ = library.resolveAuthorizedRoot(using: incomplete)
+            #expect(library.releaseHealth == .current)
+        }
+    }
+
+    @Test("The scene resources probe reports a link that stopped resolving as broken, not as missing")
+    func sceneResourcesProbeReportsABrokenLink() throws {
+        let root = try makeRoot(datasets: .directory, quickeffects: .directory, requiredFiles: Self.allRequired)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let scratch = try TestScratch.defaultsSuite(prefix: "scene-resources-broken-link")
+        defer { scratch.defaults.removePersistentDomain(forName: scratch.name) }
+        let doctor = SteamCMDDoctorService(defaults: scratch.defaults)
+
+        try withSavedBookmarkState {
+            try SettingsManager.shared.saveWPEEngineAssetsBookmark(DirectoryBookmarks.createReadOnlyBookmark(for: root))
+            try FileManager.default.removeItem(at: root)
+            WPEEngineAssetsLibrary.shared.refresh()
+            #expect(!WPEEngineAssetsLibrary.shared.isAuthorized)
+            doctor.runSceneResourcesProbe()
+            guard case .red = doctor.probes[.sceneResources]?.status else {
+                Issue.record("Expected a broken-link error, got \(String(describing: doctor.probes[.sceneResources]?.status))")
+                return
+            }
+        }
+    }
+
     @Test("The 2.9.50 engine assets pass the release check")
     func shippedReleaseIsCurrent() throws {
         let assets = try WPEParityExternalFixtures.engineAssets()

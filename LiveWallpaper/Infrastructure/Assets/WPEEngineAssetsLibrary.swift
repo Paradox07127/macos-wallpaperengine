@@ -233,6 +233,7 @@ extension WPEEngineAssetsLibrary {
         guard let bookmarkData = SettingsManager.shared.loadWPEEngineAssetsBookmark() else {
             isAuthorized = false
             engineRootDisplayName = nil
+            releaseHealth = .current
             return nil
         }
 
@@ -253,6 +254,7 @@ extension WPEEngineAssetsLibrary {
                 )
                 isAuthorized = false
                 engineRootDisplayName = nil
+                releaseHealth = health
                 return nil
             }
 
@@ -279,6 +281,7 @@ extension WPEEngineAssetsLibrary {
             Logger.error(message, category: .fileAccess)
             isAuthorized = false
             engineRootDisplayName = nil
+            releaseHealth = .unreadable
             lastError = String(
                 localized: "Couldn't access the linked Wallpaper Engine assets. Choose the folder again to restore access.",
                 bundle: .appLanguage, comment: "Engine-assets bookmark resolution failed; technical details are logged separately."
@@ -368,19 +371,34 @@ extension WPEEngineAssetsLibrary {
         managedBuildID: String? = nil,
         fileManager: FileManager = .default
     ) -> ReleaseHealth {
+        enum Entry: Equatable {
+            case missing, unreadable, directory, file(size: off_t), other
+        }
+        func entry(_ path: String) -> Entry {
+            var info = stat()
+            guard stat(path, &info) == 0 else { return [ENOENT, ENOTDIR].contains(errno) ? .missing : .unreadable }
+            switch info.st_mode & S_IFMT {
+            case S_IFDIR: return .directory
+            case S_IFREG: return .file(size: info.st_size)
+            default: return .other
+            }
+        }
         let assets = rootURL.appendingPathComponent("assets", isDirectory: true)
         guard fileManager.isReadableFile(atPath: assets.path(percentEncoded: false)) else { return .unreadable }
         if let managedBuildID, managedBuildID != unknownManagedBuildMarker, let buildNumber = Int(managedBuildID) {
             if buildNumber <= lastPre29SteamBuildID { return .obsolete }
-        } else if !DirectoryBookmarks.directoryExists(assets.appendingPathComponent("datasets", isDirectory: true), fileManager: fileManager),
-                  !DirectoryBookmarks.directoryExists(assets.appendingPathComponent("quickeffects", isDirectory: true), fileManager: fileManager) {
-            return .obsolete
+        } else {
+            let markers = ["datasets", "quickeffects"].map { entry(assets.appendingPathComponent($0).path(percentEncoded: false)) }
+            if !markers.contains(.directory) { return markers.contains(.unreadable) ? .unreadable : .obsolete }
         }
         for relativePath in requiredReleaseFiles {
             let path = assets.appendingPathComponent(relativePath).path(percentEncoded: false)
-            var isDirectory: ObjCBool = false
-            guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory), !isDirectory.boolValue else { return .incomplete }
-            guard fileManager.isReadableFile(atPath: path) else { return .unreadable }
+            switch entry(path) {
+            case .unreadable: return .unreadable
+            case let .file(size) where size > 0:
+                guard fileManager.isReadableFile(atPath: path) else { return .unreadable }
+            default: return .incomplete
+            }
         }
         return .current
     }

@@ -79,6 +79,49 @@ struct ParityLightCookieTests {
         #expect(lights.counts.z == 0)
     }
 
+    @Test func theBoundCookieIsTheLastCookieSpotTheClustersKeep() throws {
+        let spot = #"{"id":1,"light":"lspot","origin":"0 0 100","outercone":30,"radius":200,"usecookie":true}"#
+        func second(_ keys: String) throws -> String? {
+            try Self.lights(spot + #",{"id":2,"light":"lspot","radius":200,"usecookie":true\#(keys)}"#, quality: 0)
+                .lights.cookieLight
+        }
+        #expect(try second(#","origin":"0 0 100""#) == "2")
+        #expect(try second(#","origin":"0 0 100","visible":false"#) == "1")
+        #expect(try second(#","origin":"100000 0 100""#) == "1")
+        #expect(try Self.lights(#"{"id":1,"light":"lspot","origin":"0 0 100","radius":200}"#, quality: 0)
+            .lights.cookieLight == nil)
+    }
+
+    @Test func aScriptTogglesTheSpotCookieInTheClusters() throws {
+        let json = """
+        {"camera":{"eye":"0 0 0","center":"0 0 -1","up":"0 1 0"},
+         "general":{"orthogonalprojection":{"width":64,"height":64}},"objects":[
+         {"id":1,"light":"lspot","origin":"0 0 100","outercone":30,"radius":200,"usecookie":true,
+          "intensity":{"script":"export function update(v) { thisObject.usecookie = false; return v; }"}},
+         {"id":2,"light":"lspot","origin":"0 0 100","outercone":30,"radius":200,
+          "intensity":{"script":"export function update(v) { thisObject.usecookie = true; return v; }"}}]}
+        """
+        let document = try WPESceneDocumentParser.parse(data: Data(json.utf8), userValues: [:])
+        var state = WPEParitySceneState(document: document, hdr: false)
+        let transforms = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(64, 64))
+        let view = WPEParityUniformLights.ClusterView(viewProjection: simd_float4x4(diagonal: SIMD4(0.001, 0.001, 0, 1)),
+                                                      depthRange: nil, viewport: SIMD2(64, 64))
+        let engine = try WPEParityScriptEngine(document: document, state: state, configuration: .init(
+            assets: ParityScriptTestScene.fixedAssets(), canvasSize: SIMD2(64, 64), screenResolution: SIMD2(64, 64)
+        ))
+        try engine.start(state: &state)
+        var lights = WPEParityUniformLights(document: document, transforms: transforms, state: state, view: view)
+        #expect(lights.clusterExtra.map(\.y) == [6, 0])
+        #expect(lights.cookieLight == "1")
+        let generation = state.generation(.lighting)
+        engine.tick(dt: 0.25, state: &state)
+        #expect(engine.exceptionCount == 0, "\(engine.exceptions)")
+        #expect(state.generation(.lighting) > generation)
+        lights = WPEParityUniformLights(document: document, transforms: transforms, state: state, view: view)
+        #expect(lights.clusterExtra.map(\.y) == [0, 6])
+        #expect(lights.cookieLight == "2")
+    }
+
     @Test func theLightReadsUseCookieAndItsTextureName() throws {
         func light(_ keys: String) throws -> WPESceneLightObject {
             try #require(ParityCameraFixture.document(json: """
@@ -105,9 +148,13 @@ struct ParityVolumetricCookieTests {
          {"id":3,"light":"lspot","castvolumetrics":true},
          {"id":4,"light":"lspot","castvolumetrics":true,"castshadow":true,"usecookie":true}]}
         """)
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cookies = root.appending(path: "materials/cookie", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: cookies, withIntermediateDirectories: true)
+        try Data([1]).write(to: cookies.appending(path: "flashlight2.tex"))
         return WPEParityProgramScene(document: document,
-                                     assets: WPEParityProgramAssets(sceneDirectory: URL(fileURLWithPath: "/nonexistent"),
-                                                                    assetRoots: []),
+                                     assets: WPEParityProgramAssets(sceneDirectory: root, assetRoots: []),
                                      settings: WPEParityProgramSettings(shadowQuality: 2, volumetricsQuality: 2)).scene
     }
 
@@ -119,6 +166,25 @@ struct ParityVolumetricCookieTests {
         #expect(lights[1].combos == ["QUALITY": 2, "POINTLIGHT": 1, "LIGHTS_SHADOW_MAPPING_QUALITY": 2, "COOKIE": 1])
         #expect(lights[2].combos == ["QUALITY": 2])
         #expect(lights[3].combos == ["QUALITY": 2, "COOKIE": 1, "SHADOW": 1])
+    }
+
+    @Test func anUnresolvableCookieFallsBackToTheFlashlightForClustersAndVolumetrics() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cookies = root.appending(path: "materials/cookie", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: cookies, withIntermediateDirectories: true)
+        try Data([1]).write(to: cookies.appending(path: "flashlight3.tex"))
+        let document = try ParityCameraFixture.document(json: """
+        {"camera":{"eye":"0 0 0","center":"0 0 -1","up":"0 1 0"},"general":{},"objects":[
+         {"id":1,"light":"lspot","castvolumetrics":true,"usecookie":true,"cookie":"cookie/flashlight3"},
+         {"id":2,"light":"lspot","castvolumetrics":true,"usecookie":true,"cookie":"cookie/missing"},
+         {"id":3,"light":"lspot","castvolumetrics":true}]}
+        """)
+        let scene = WPEParityProgramScene(document: document,
+                                          assets: WPEParityProgramAssets(sceneDirectory: root, assetRoots: []),
+                                          settings: WPEParityProgramSettings(shadowQuality: 2, volumetricsQuality: 2))
+        #expect(scene.lightCookies == ["1": "cookie/flashlight3", "2": "cookie/flashlight1"])
+        #expect(scene.scene.volumetricLights.map(\.cookie) == ["cookie/flashlight3", "cookie/flashlight1", nil])
     }
 
     @Test func theFrontAndFullscreenDrawsBindTheCookieInSlotTwo() throws {

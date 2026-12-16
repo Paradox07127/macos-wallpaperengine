@@ -432,6 +432,7 @@ struct WPEParityFrameDrawPlanner {
         var uniformTextures = [WPEParityUniformTexture?](repeating: nil, count: WPEParityUniformTextures.slotCount)
         var sprites: [Int: [WPEParityFrameDrawPlan.SpriteStep]] = [:]
         var fallbackTextures: [String] = []
+        var lightCookies: [String: (texture: MTLTexture, sampler: WPEParitySamplerState)] = [:]
         let reflections = [(WPEHLSLStage.vertex, artifact.vertex), (.geometry, artifact.geometry),
                            (.fragment, artifact.fragment)].compactMap { stage, artifact in
             artifact.map { (stage, $0.reflection) }
@@ -459,12 +460,7 @@ struct WPEParityFrameDrawPlanner {
                 guard let slot else {
                     let ssao = WPEParitySceneResource.ssao
                     textures[variant][name] = if name == "g_TextureLightCookie" {
-                        if let cookie = plan.document.lightObjects.last(where: { $0.type == .spot && $0.useCookie })?
-                            .cookieTexture {
-                            try .image(assetImage(cookie).texture)
-                        } else {
-                            try .image(transparentTexture())
-                        }
+                        try .image(transparentTexture())
                     } else if name == "g_TextureSSAO" {
                         operation.reads.contains { $0.resource == ssao } ? .resource(ssao) : try .image(transparentTexture())
                     } else if operation.reads.contains(where: { $0.resource == atlas }) {
@@ -496,6 +492,12 @@ struct WPEParityFrameDrawPlanner {
                 }
             }
             guard let source = textures[0][name] else { continue }
+            if name == "g_TextureLightCookie" {
+                for (light, cookie) in plan.scene.lightCookies {
+                    let texture = try assetImage(cookie).texture
+                    lightCookies[light] = try (texture, sampler(.image(texture)))
+                }
+            }
             // The rewriter declares this only for the shadow atlas, whose texFlags 0x08000000 pick it (140190c80.c:1533-1541).
             if samplerNames.contains(name + "SamplerComparisonState") {
                 samplers[name + "SamplerComparisonState"] = .wpeComparison()
@@ -746,6 +748,7 @@ struct WPEParityFrameDrawPlanner {
             userImageSlots: userImageSlots,
             mediaGeometry: mediaGeometry,
             mediaFormatFailures: mediaFormatFailures,
+            lightCookies: lightCookies,
             samplers: samplers,
             uniforms: uniforms,
             placement: placement,

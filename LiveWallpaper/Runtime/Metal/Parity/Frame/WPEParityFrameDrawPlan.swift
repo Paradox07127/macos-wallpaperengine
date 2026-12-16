@@ -98,6 +98,7 @@ struct WPEParityFrameDrawPlan {
     var mediaGeometry: Geometry?
     /// A compiled authored-format conversion that cannot consume an RGBA8 media image unchanged.
     var mediaFormatFailures: [Int: String] = [:]
+    var lightCookies: [String: (texture: MTLTexture, sampler: WPEParitySamplerState)] = [:]
     let samplers: [String: WPEParitySamplerState]
     let uniforms: WPEParityUniformDraw
     /// Where a scene layer draw sits; nil for post-process and particle draws.
@@ -263,7 +264,7 @@ struct WPEParityFrameDrawPlan {
         }
         return WPEParityDraw(pipeline: pipeline, depthStencil: depthStencil, rasterizer: rasterizer,
                              constants: state.constants, uniforms: state.uniforms, textures: state.textures,
-                             buffers: buffers, samplers: samplers, vertexBuffer: vertices, primitiveType: .triangle,
+                             buffers: buffers, samplers: state.samplers, vertexBuffer: vertices, primitiveType: .triangle,
                              vertexCount: vertexCount, indexBuffer: indices, indexCount: indexCount,
                              indexType: indexType)
     }
@@ -341,7 +342,7 @@ struct WPEParityFrameDrawPlan {
         ]
         return WPEParityDraw(pipeline: pipeline, depthStencil: depthStencil, rasterizer: rasterizer,
                              constants: state.constants.mapValues { $0.merging(values) { $1 } },
-                             uniforms: state.uniforms, textures: state.textures, samplers: samplers,
+                             uniforms: state.uniforms, textures: state.textures, samplers: state.samplers,
                              vertexBuffer: allocation.buffer, vertexBufferOffset: allocation.offset,
                              primitiveType: .point, vertexCount: vertices.count, dropsWhenArenaIsFull: true)
     }
@@ -367,7 +368,7 @@ struct WPEParityFrameDrawPlan {
                            engineExtras: [String: WPECBufferValue] = [:],
                            replacementTextures: [Int: MTLTexture])
         throws -> (constants: [WPEHLSLStage: [String: WPECBufferValue]], uniforms: WPEParityDrawUniforms,
-                   textures: [String: MTLTexture]) {
+                   textures: [String: MTLTexture], samplers: [String: WPEParitySamplerState]) {
         for (slot, failure) in mediaFormatFailures where replacementTextures[slot] != nil {
             throw WPEParityFrameSkip.program(failure)
         }
@@ -448,7 +449,12 @@ struct WPEParityFrameDrawPlan {
         }
         boundTextures.merge(spriteTextures) { $1 }
         boundTextures.merge(systemTextures) { $1 }
-        return (stageConstants, WPEParityDrawUniforms(frame: frame, draw: uniforms, extras: extras), boundTextures)
+        var samplers = samplers
+        if let cookie = frame.lights?.cookieLight.flatMap({ lightCookies[$0] }) {
+            boundTextures["g_TextureLightCookie"] = cookie.texture
+            samplers["g_TextureLightCookieSamplerState"] = cookie.sampler
+        }
+        return (stageConstants, WPEParityDrawUniforms(frame: frame, draw: uniforms, extras: extras), boundTextures, samplers)
     }
 
     private static let meshStages: [WPEHLSLStage] = [.vertex, .fragment]

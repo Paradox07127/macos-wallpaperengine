@@ -62,7 +62,7 @@ extension SteamCMDDoctorService {
     /// Whether the Wallpaper Engine shared assets are actually reachable. A bookmark that no longer resolves is the failure worth catching: scenes still render, they just quietly drop every layer that referenced the shared assets, so nothing else in the app reports it.
     func runSceneResourcesProbe() {
         let library = WPEEngineAssetsLibrary.shared
-        guard library.isAuthorized || WPEEngineAssetsLibrary.managedInstallRoot() != nil else {
+        guard SettingsManager.shared.loadWPEEngineAssetsBookmark() != nil else {
             setProbe(.sceneResources, status: .yellow(
                 message: String(
                     localized: "Not linked. Scenes render, but layers that need Wallpaper Engine's shared assets are skipped.",
@@ -72,7 +72,7 @@ extension SteamCMDDoctorService {
             ))
             return
         }
-        guard let root = library.resolveAuthorizedRoot() else {
+        guard let access = library.beginAuthorizedRootAccess() else {
             setProbe(.sceneResources, status: .red(
                 message: String(
                     localized: "The linked Wallpaper Engine folder can no longer be opened. Link it again.",
@@ -82,9 +82,8 @@ extension SteamCMDDoctorService {
             ))
             return
         }
-        let didStart = root.startAccessingSecurityScopedResource()
-        defer { if didStart { root.stopAccessingSecurityScopedResource() } }
-        guard fileManager.fileExists(atPath: root.path(percentEncoded: false)) else {
+        defer { access.end() }
+        guard fileManager.fileExists(atPath: access.root.appendingPathComponent("assets", isDirectory: true).path(percentEncoded: false)) else {
             setProbe(.sceneResources, status: .red(
                 message: redacted(String(
                     localized: "The linked Wallpaper Engine folder is missing.",

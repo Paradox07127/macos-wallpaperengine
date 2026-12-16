@@ -324,6 +324,9 @@ private struct WPEParitySceneEmitter {
                      physical: true)
         }
         if !volumetricsPending {
+            if !sceneDepthResolved {
+                volumetricGroups["scene.depth"] = []
+            }
             resolveSceneDepth()
             if sceneDepthWritten {
                 sceneDepthWritten = false
@@ -395,6 +398,9 @@ private struct WPEParitySceneEmitter {
         let depthCopy = WPEPassIdentity("\(prefix)/depth")
         if volumetricGroups[depthCopy] != nil {
             volumetricGroups[depthCopy] = members
+        }
+        if volumetricGroups["scene.depth"] == [] {
+            volumetricGroups["scene.depth"] = members
         }
         var result = buffer
         func blur(_ name: String, _ material: String, from source: [WPEResourceID], into target: WPEResourceID) {
