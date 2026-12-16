@@ -452,6 +452,45 @@ extension WPEParityScriptEngine {
             ) else { return nil }
             return [NSNumber(value: angles.x), NSNumber(value: angles.y), NSNumber(value: angles.z)] as NSArray
         }
+        let turnAngles: @convention(block) (Double, Double, Double, Double, Double, Double,
+                                            Double, Double) -> NSArray = { x, y, z, tx, ty, tz, speed, dt in
+            func rotation(_ angles: SIMD3<Float>) -> simd_quatf {
+                simd_quatf(WPEParityLayerTransform(id: "", origin: .zero, angles: angles).local)
+            }
+            let target = SIMD3(Float(tx), Float(ty), Float(tz))
+            let from = rotation(SIMD3(Float(x), Float(y), Float(z))), to = rotation(target)
+            let half = acos(min(abs(simd_dot(from.vector, to.vector)), 1))
+            let step = Float(speed) * WPEParityScriptProperty.degreesToRadians * Float(dt)
+            let angles = step < half + half
+                ? WPEParityPuppetAnimator.angles(of: simd_float4x4(simd_normalize(simd_slerp(from, to, step / (half + half)))))
+                : target
+            return [NSNumber(value: angles.x), NSNumber(value: angles.y), NSNumber(value: angles.z)] as NSArray
+        }
+        let activeCamera: @convention(block) () -> Double = { [weak self] in
+            Double(self?.activeCameraIndex ?? -1)
+        }
+        let setActiveCamera: @convention(block) (Double) -> Bool = { [weak self] index in
+            guard let self else { return false }
+            if index == -1 {
+                activeCameraIndex = -1
+                return true
+            }
+            guard let index = Self.checkedLayerIndex(index, count: layers.count), layers[index].kind == .camera else {
+                return false
+            }
+            activeCameraIndex = index
+            return true
+        }
+        let perspectiveCanvas: @convention(block) () -> NSArray? = { [weak self] in
+            guard let self, let state = activeState else { return nil }
+            flushWrites(to: &state.pointee)
+            guard let canvas = perspectiveCanvasHandler?(state.pointee) else {
+                configuration.log(1, "getPerspectiveCanvas is unsupported without a product perspective camera owner")
+                return nil
+            }
+            let values = [canvas.eye, canvas.bottomLeft, canvas.bottomRight, canvas.topLeft].flatMap { [$0.x, $0.y, $0.z] }
+            return (values + [canvas.distance]).map { NSNumber(value: $0) } as NSArray
+        }
         let transformMatrix: @convention(block) (Double) -> NSArray? = { [weak self] index in
             guard let self, let index = Self.checkedLayerIndex(index, count: layers.count) else { return nil }
             let layer = layers[index]
@@ -562,6 +601,10 @@ extension WPEParityScriptEngine {
         set("animationCommand", animationCommand)
         set("animationName", animationName)
         set("lookAtAngles", lookAtAngles)
+        set("turnAngles", turnAngles)
+        set("activeCamera", activeCamera)
+        set("setActiveCamera", setActiveCamera)
+        set("perspectiveCanvas", perspectiveCanvas)
         set("transformMatrix", transformMatrix)
         set("puppetCommand", puppetCommand)
         set("cameraTransforms", cameraTransforms)

@@ -43,7 +43,7 @@ final class ParityScriptCreateLayerDispatchTests: XCTestCase {
             ["color": "1 0 0", "image": solid],
             ["color": "1 0 0", "image": "models/e.json"],
             ["image": solid],
-            ["image": solid],
+            ["image": "models/a.json"],
             ["color": "0 1 0", "image": solid],
         ]
         XCTAssertEqual(received.count, expected.count, "\(received)")

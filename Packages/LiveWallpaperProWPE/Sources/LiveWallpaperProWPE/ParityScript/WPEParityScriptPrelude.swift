@@ -9,7 +9,7 @@ enum WPEParityScriptPrelude {
     const assetSlice = Function.prototype.call.bind(String.prototype.slice);
     const assetWellFormed = Function.prototype.call.bind(String.prototype.toWellFormed);
     let F = host.floats, I = host.integers, D = host.dirtyFlags, L = host.dirty;
-    const G = host.globals, S = [];
+    const G = host.globals, S = [], nativeFields = new WeakMap();
     const TO_RADIANS = Math.fround(0.017453292), TO_DEGREES = Math.fround(57.29578);
     host.rebind = function (f, i, d, l) { F = f; I = i; D = d; L = l; };
     function mark(s) { if (D[s] === 0) { D[s] = 1; L[++L[0]] = s; } }
@@ -85,6 +85,7 @@ enum WPEParityScriptPrelude {
       if (!f.readonly) descriptor.set = function (v) {
         if (!receiverAllowed || receiverAllowed(this)) write(slotOf(this) + f.rel, f.type, f.angle, v, f.soundVolume);
       };
+      nativeFields.set(descriptor.get, f);
       return descriptor;
     }
     function hidden(object, values) {
@@ -171,7 +172,9 @@ enum WPEParityScriptPrelude {
     };
     host.tick = function () {
       runTimers(G[0]);
+      stepAnimations(G[0]);
       for (let i = 0; i < bindings.length; i++) { const b = bindings[i]; if (b.fns[1] && !b.dead && !(b.disabled & 2)) valueEvent(b, 1); }
+      for (const a of engineAnimations) a.fresh = false;
       if (pending.size) flushDestroys();
     };
     function payload(id, json) {
@@ -194,7 +197,7 @@ enum WPEParityScriptPrelude {
       for (let i = 0; i < bindings.length; i++) {
         const b = bindings[i];
         if (!b.fns[id] || b.dead || (b.disabled & (1 << id))) continue;
-        if (target >= 0 && b.targetLayer !== null && b.targetLayer !== table[target]) continue;
+        if (target >= 0 && (b.targetLayer !== null || id === 20) && b.targetLayer !== table[target]) continue;
         const result = call(b, id, id === 6 ? [args[0], read(b.slot, b.type, b.angle)] : args);
         if (id === 6 && !b.readonly && result !== undefined) write(b.slot, b.type, b.angle, result, b.soundVolume);
       }
@@ -261,6 +264,216 @@ enum WPEParityScriptPrelude {
     const setInterval = (callback, delay) => addTimer(callback, delay, true);
     const clearTimeout = () => { requireScope('clearTimeout'); return false; };
 
+    const VECTOR_KEYS = ['x', 'y', 'z', 'w'], EASINGS = ['linear', 'easeIn', 'easeOut', 'easeInOut'];
+    const FIELD_COMPONENTS = { 0: 1, 4: 1, 1: 2, 2: 3, 3: 4 };
+    let engineAnimations = [], animationCallbacksPending = false;
+    function animationValue(v) {
+      if (typeof v === 'number') {
+        if (!Number.isFinite(v)) throw new TypeError('Animation values must be finite.');
+        return [v];
+      }
+      const proto = v !== null && (typeof v === 'object' || typeof v === 'function') ? Object.getPrototypeOf(v) : null;
+      const count = proto === Vec2.prototype ? 2 : proto === Vec3.prototype ? 3 : proto === Vec4.prototype ? 4 : 0;
+      if (count === 0) throw new TypeError('Animation values must be numbers or Vec2, Vec3 or Vec4 objects.');
+      const values = [];
+      for (let i = 0; i < count; i++) {
+        const c = v[VECTOR_KEYS[i]];
+        if (typeof c !== 'number' || !Number.isFinite(c)) throw new TypeError('Animation vector components must be finite numbers.');
+        values.push(c);
+      }
+      return values;
+    }
+    function animationSeconds(options, keys, message) {
+      for (let i = 0; i < keys.length; i++) {
+        const v = options[keys[i]];
+        if (v === undefined) continue;
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new TypeError(message);
+        return i === 1 ? v : v / 1000;
+      }
+      return -1;
+    }
+    function animationCallback(options, key) {
+      const f = options[key];
+      if (f !== undefined && typeof f !== 'function') throw new TypeError('Animation callbacks must be functions.');
+      return f === undefined ? null : f;
+    }
+    function animationDescriptor(target, prop) {
+      for (let o = target; o !== null; o = Object.getPrototypeOf(o)) {
+        const d = Object.getOwnPropertyDescriptor(o, prop);
+        if (d) return d;
+      }
+      return undefined;
+    }
+    function finishAnimation(a, completed, notify) {
+      if (!a.alive && notify) return;
+      a.alive = false;
+      a.fromKnown = false;
+      a.completed = completed && notify;
+      a.pending = notify && (a.completed ? a.onComplete !== null || a.thens.length > 0 : a.onCancelled !== null);
+      a.state = notify ? (completed ? 1 : 2) : 3;
+      if (!completed || !a.pending) a.released = true;
+      if (!a.completed) { a.onComplete = null; a.thens = []; } else a.onCancelled = null;
+      if (a.pending) animationCallbacksPending = true;
+      else a.onCancelled = null;
+    }
+    function writeAnimation(a, t) {
+      const values = a.to.map((to, i) => t > 0 ? (t < 1 ? to * t + (1 - t) * a.from[i] : to) : a.from[i]);
+      let v = values[0];
+      if (values.length > 1) {
+        v = Object.create(values.length === 2 ? Vec2.prototype : values.length === 3 ? Vec3.prototype : Vec4.prototype);
+        values.forEach((n, i) => { v[VECTOR_KEYS[i]] = n; });
+      }
+      if (a.setter) a.setter.call(undefined, v);
+      else if (a.field) a.target[a.prop] = v;
+      else if (!Reflect.set(a.target, a.prop, v)) throw new TypeError('The animation property is not writable.');
+    }
+    function stepAnimation(a, t, readFrom) {
+      if (a.layer && !liveLayer(a.layer)) { finishAnimation(a, false, true); return false; }
+      const b = a.owner, previous = current;
+      current = b;
+      const previousAliases = b.aliases ? b.aliases(b.layer, b.owner, true) : null;
+      try {
+        if (readFrom && !a.fromKnown) {
+          const from = animationValue(a.getter ? a.getter.call(undefined) : a.target[a.prop]);
+          if (from.length !== a.to.length) throw new TypeError('Animation endpoints must have the same numeric or vector type.');
+          a.from = from;
+        }
+        writeAnimation(a, t);
+        return true;
+      } catch (e) { finishAnimation(a, false, true); report(b, e); return false; }
+      finally {
+        if (previousAliases) b.aliases(previousAliases[0], previousAliases[1], false);
+        current = previous;
+      }
+    }
+    function runAnimationCallbacks() {
+      if (!animationCallbacksPending) return;
+      animationCallbacksPending = false;
+      const count = engineAnimations.length;
+      for (let i = 0; i < count; i++) {
+        const a = engineAnimations[i];
+        if (!a.pending) continue;
+        a.pending = false;
+        if (a.owner.dead) { finishAnimation(a, false, false); continue; }
+        if (a.completed) {
+          const callbacks = (a.onComplete ? [a.onComplete] : []).concat(a.thens);
+          a.onComplete = null;
+          a.thens = [];
+          for (const callback of callbacks) runEndedCallback({ owner: a.owner, callback });
+        } else {
+          const callback = a.onCancelled;
+          a.onCancelled = null;
+          runEndedCallback({ owner: a.owner, callback });
+        }
+        if (a.pending) animationCallbacksPending = true;
+        else a.released = true;
+      }
+    }
+    function stepAnimations(dt) {
+      const count = engineAnimations.length, stepping = dt > 0 && dt < Infinity;
+      for (let i = 0; i < count; i++) {
+        const a = engineAnimations[i];
+        if (!a.alive || (a.fresh && (a.fromKnown || a.duration > 0 || a.delay > 0))) continue;
+        if (a.owner.dead) { finishAnimation(a, false, false); continue; }
+        if (a.delay > 0) {
+          if (!stepping) continue;
+          a.delay = Math.max(a.delay - dt, 0);
+          if (a.delay > 0) continue;
+          const t = !a.fromKnown && a.duration === 0 ? 1 : 0;
+          if (stepAnimation(a, t, true) && a.alive && t === 1) finishAnimation(a, true, true);
+          continue;
+        }
+        a.fromKnown = false;
+        if (a.duration > 0 && !stepping) continue;
+        a.elapsed = Math.min(a.elapsed + (dt >= 0 ? dt : 0), a.duration);
+        const t = a.duration > 0 ? a.elapsed / a.duration : 1, u = 1 - t;
+        const eased = a.easing === 1 ? t * t : a.easing === 2 ? (2 - t) * t
+          : a.easing === 3 ? (t < 0.5 ? (t + t) * t : 1 - (u + u) * u) : t;
+        if (stepAnimation(a, eased, false) && a.alive && t >= 1) finishAnimation(a, true, true);
+      }
+      runAnimationCallbacks();
+      engineAnimations = engineAnimations.filter(a => a.alive || a.pending);
+    }
+    function animate(...args) {
+      if (!current) throw new TypeError('engine.animate must be called from a running script event or callback.');
+      const argc = args.length, options = args[argc - 1];
+      if ((argc !== 4 && argc !== 5) || options === null || (typeof options !== 'object' && typeof options !== 'function')) {
+        throw new TypeError('engine.animate requires a target and property, or getter and setter, followed by [from,] to and options.');
+      }
+      const a = { owner: current, target: undefined, prop: undefined, getter: null, setter: null, field: null, layer: null,
+        from: null, to: null, duration: 0, delay: 0, elapsed: 0, easing: 0, onComplete: null, onCancelled: null, thens: [],
+        alive: true, completed: false, pending: false, released: false, state: 0, fromKnown: argc === 5, fresh: true };
+      const [first, second] = args;
+      if (typeof first === 'function' && typeof second === 'function') {
+        a.getter = first;
+        a.setter = second;
+      } else {
+        if (first === null || (typeof first !== 'object' && typeof first !== 'function') || typeof second !== 'string') {
+          throw new TypeError('engine.animate requires an object and property name, or getter and setter functions.');
+        }
+        a.target = first;
+        a.prop = second;
+        const d = animationDescriptor(first, second);
+        a.field = d && d.get ? nativeFields.get(d.get) || null : null;
+        if (LayerProto.isPrototypeOf(first)) {
+          if (!liveLayer(first)) throw new TypeError('The animation target no longer exists.');
+          a.layer = first;
+        }
+        if ((a.layer || a.field) && (!a.field || a.field.readonly || !(a.field.type in FIELD_COMPONENTS))) {
+          throw new TypeError('The animation target must be a writable property.');
+        }
+        if (d && ('value' in d ? !d.writable : d.set === undefined)) throw new TypeError('The animation property is not writable.');
+      }
+      a.duration = animationSeconds(options, ['milliseconds', 'seconds', 'duration'],
+        'Animation duration must be a finite, nonnegative number.');
+      if (a.duration < 0) throw new TypeError('Animation options require milliseconds, seconds or duration.');
+      a.delay = Math.max(animationSeconds(options, ['delaymilliseconds', 'delayseconds', 'delay'],
+        'Animation delay must be a finite, nonnegative number.'), 0);
+      a.onComplete = animationCallback(options, 'onComplete');
+      a.onCancelled = animationCallback(options, 'onCancelled');
+      const easing = options.easing;
+      if (easing !== undefined) {
+        a.easing = typeof easing === 'string' ? EASINGS.indexOf(easing) : -1;
+        if (a.easing < 0) throw new TypeError('Animation easing must be linear, easeIn, easeOut or easeInOut.');
+      }
+      a.to = animationValue(args[argc - 2]);
+      if (argc === 5 || a.delay === 0) {
+        a.from = animationValue(argc === 5 ? args[2] : a.getter ? a.getter.call(undefined) : first[second]);
+        if (a.from.length !== a.to.length) throw new TypeError('Animation endpoints must have the same numeric or vector type.');
+      }
+      if (a.field && FIELD_COMPONENTS[a.field.type] !== a.to.length) {
+        throw new TypeError("Animation endpoints must match the target property's numeric or vector type.");
+      }
+      const handle = function () {
+        if (!current) throw new TypeError('Animations can only be cancelled from a running script event or callback.');
+        if (a.released) return false;
+        const running = a.alive;
+        finishAnimation(a, false, true);
+        return running;
+      };
+      handle.then = function (callback) {
+        if (!current) throw new TypeError('Animation completion callbacks must be registered from a running script event or callback.');
+        if (arguments.length !== 1 || typeof callback !== 'function') throw new TypeError('Animation then requires one callback function.');
+        if (a.state === 2 || a.state === 3) return handle;
+        if (a.released) {
+          if (a.state === 1) callback();
+          return handle;
+        }
+        a.thens.push(callback);
+        if (a.completed) { a.pending = true; animationCallbacksPending = true; }
+        return handle;
+      };
+      for (const other of engineAnimations) {
+        if (other.alive && ((a.target !== undefined && other.target === a.target && other.prop === a.prop)
+            || (a.getter !== null && other.getter === a.getter && other.setter === a.setter))) finishAnimation(other, false, true);
+      }
+      engineAnimations.push(a);
+      if (a.fromKnown && a.delay === 0) {
+        try { writeAnimation(a, 0); } catch (e) { finishAnimation(a, false, true); throw e; }
+      }
+      return handle;
+    }
+
     // Host objects.
     const audio = host.audio;
     const engine = {
@@ -298,7 +511,7 @@ enum WPEParityScriptPrelude {
         if (status === 3) throw new SyntaxError('Cannot execute more than one user command per cursor click.');
         return status === 1;
       },
-      setTimeout, setInterval, clearTimeout
+      setTimeout, setInterval, clearTimeout, animate
     };
     const input = {
       get cursorScreenPosition() { return new Vec2(G[7], G[8]); },

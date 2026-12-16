@@ -329,6 +329,14 @@ public final class WPEParityScriptEngine {
     public var worldMatrixHandler: ((String, WPEParitySceneState) -> simd_float4x4?)?
     /// Rebound like materialFunctionHandler. Runs the body on the image layer's puppet; false = the layer has none.
     public var puppetHandler: ((String, (inout WPEParityPuppetAnimator) -> Void) -> Bool)?
+    public var perspectiveCanvasHandler: ((WPEParitySceneState) -> (eye: SIMD3<Float>, bottomLeft: SIMD3<Float>,
+                                                                    bottomRight: SIMD3<Float>, topLeft: SIMD3<Float>,
+                                                                    distance: Float)?)?
+    public var activeCameraID: String? {
+        activeCameraIndex >= 0 ? layers[activeCameraIndex].id : nil
+    }
+
+    var activeCameraIndex = -1
 
     /// Rebound with the current renderer's prepared artifacts before init and when a renderer takes over.
     public var modelDataAdmissionHandler: ((WPEParitySceneModelData.Shape, WPEParityModelDataMutation) throws
@@ -607,6 +615,7 @@ public final class WPEParityScriptEngine {
         }
         guard !started else { return }
         started = true
+        activeCameraIndex = layers.lastIndex { $0.kind == .camera && state.isVisible($0.id) } ?? -1
         seedMissingFields(state: &state)
         run(state: &state, operation: .initialize) {
             count(.initialize)
@@ -695,6 +704,17 @@ public final class WPEParityScriptEngine {
             count(event)
             invokeHost("dispatch", withArguments: [event.rawValue, index, payloadJSON ?? NSNull()])
         }
+    }
+
+    public func cameraEvent(_ type: String, camera: String, path: (name: String, id: String)? = nil,
+                            state: inout WPEParitySceneState) {
+        guard layers.contains(where: { $0.id == camera }) else { return }
+        var payload: [String: WPESceneJSONValue] = ["type": .string(type)]
+        if let path {
+            payload["path"] = .string(path.name)
+            payload["pathid"] = .string(path.id)
+        }
+        dispatch(.cameraEvent, payloadJSON: Self.jsonText(.object(payload)), target: camera, state: &state)
     }
 
     /// Runs the addEndedCallback callbacks of each video owner whose player reached its end once this frame.

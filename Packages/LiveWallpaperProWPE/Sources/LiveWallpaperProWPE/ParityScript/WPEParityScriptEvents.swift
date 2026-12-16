@@ -20,6 +20,8 @@ public enum WPEParityScriptEvent: Int, Sendable, CaseIterable {
     case mediaPropertiesChanged
     case mediaThumbnailChanged
     case mediaTimelineChanged
+    case editorDraw
+    case cameraEvent
 
     /// The exported function's name; nil for the id the exe never sends.
     public var functionName: String? {
@@ -43,6 +45,8 @@ public enum WPEParityScriptEvent: Int, Sendable, CaseIterable {
         case .mediaPropertiesChanged: "mediaPropertiesChanged"
         case .mediaThumbnailChanged: "mediaThumbnailChanged"
         case .mediaTimelineChanged: "mediaTimelineChanged"
+        case .editorDraw: "editorDraw"
+        case .cameraEvent: "cameraEvent"
         }
     }
 

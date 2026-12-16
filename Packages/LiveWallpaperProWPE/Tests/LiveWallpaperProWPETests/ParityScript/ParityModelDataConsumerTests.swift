@@ -56,7 +56,7 @@ final class ParityModelDataConsumerTests: XCTestCase {
         export function update(v) {
           let blocked = false;
           try { model.replaceData({}); }
-          catch(e) { blocked = e.message === 'IModelData.replace cannot be called in update.'; }
+          catch(e) { blocked = e.message === 'IModelData.replaceData cannot be called in update.'; }
           return blocked ? 2 : 99;
         }
         export function resizeScreen() {

@@ -83,7 +83,7 @@ enum WPEParityScriptModels {
       replaceData: { value: function(config) {
         const token = modelOwners.get(this);
         if (token === undefined || arguments.length === 0) return;
-        if (currentEvent === 1) throw new Error('IModelData.replace cannot be called in update.');
+        if (currentEvent === 1) throw new Error('IModelData.replaceData cannot be called in update.');
         modelResult(host.updateModelData(token, config, true, assetBinding()));
       }, writable: true, configurable: true }
     });

@@ -420,18 +420,27 @@ enum WPEParityScriptLayers {
       return host.videoTextureCommand(index, command, value);
     }
     // 1401e0530 registers void methods with two native Vec3 (0x20) parameters. They use current local slots.
-    function orientLayer(layer, originField, anglesField, camera, target, up, yawOnly) {
+    function orientLayer(layer, originField, anglesField, camera, target, up, yawOnly, smooth, turnSpeed) {
       if (!liveLayer(layer)) return;
       const t = argument(target, 0x20), u = argument(up, 0x20);
       if (!t) { host.log(1, 'lookAt and lookAtYaw are unsupported without a native Vec3 target'); return; }
       if (!originField || !anglesField || originField.type !== 2 || anglesField.type !== 2) {
         host.log(1, 'lookAt and lookAtYaw are unsupported without native local transform fields'); return;
       }
+      const s = turnSpeed === undefined ? { value: 360 } : argument(turnSpeed, 4);
+      const speed = s ? s.value : NaN;
+      if (smooth && !(speed >= 0 && speed < Infinity)) throw new Error('Turn speed must be a finite non-negative number.');
       const origin = read(layer.__base + originField.rel, 2, false), point = t.value;
       const axis = u ? u.value : new Vec3(0, 1, 0);
-      const angles = host.lookAtAngles(origin.x, origin.y, origin.z, point.x, point.y, point.z,
+      let angles = host.lookAtAngles(origin.x, origin.y, origin.z, point.x, point.y, point.z,
         axis.x, axis.y, axis.z, camera ? 1 : 0, yawOnly ? 1 : 0);
-      if (angles) write(layer.__base + anglesField.rel, 2, false, new Vec3(angles[0], angles[1], angles[2]));
+      if (!angles) return;
+      if (smooth) {
+        if (!(speed > 0 && G[0] > 0)) return;
+        const c = read(layer.__base + anglesField.rel, 2, false);
+        angles = host.turnAngles(c.x, c.y, c.z, angles[0], angles[1], angles[2], speed, G[0]);
+      }
+      write(layer.__base + anglesField.rel, 2, false, new Vec3(angles[0], angles[1], angles[2]));
     }
     // IImageLayer bones and blend shapes (140211070.c:332-777). Op numbers are WPEParityScriptEngine.PuppetCommand
     // raw values; the host answers null without a puppet or for an unresolved key, which reads as undefined.
@@ -529,6 +538,12 @@ enum WPEParityScriptLayers {
       }
       proto.lookAt = function (target, up) { orientLayer(this, origin, angles, kind === host.cameraKind, target, up, false); };
       proto.lookAtYaw = function (target, up) { orientLayer(this, origin, angles, kind === host.cameraKind, target, up, true); };
+      proto.lookAtSmooth = function (target, turnSpeed, up) {
+        orientLayer(this, origin, angles, kind === host.cameraKind, target, up, false, true, turnSpeed);
+      };
+      proto.lookAtYawSmooth = function (target, turnSpeed, up) {
+        orientLayer(this, origin, angles, kind === host.cameraKind, target, up, true, true, turnSpeed);
+      };
       for (const f of fields) {
         const target = f.owner === 'instance' ? instance : f.owner === 'video' ? video : proto;
         const receiverAllowed = f.owner === 'instance' || f.owner === 'video' ? undefined : liveLayer;
@@ -631,7 +646,7 @@ enum WPEParityScriptLayers {
     }
     function createLayerConfig(args) {
       // 181633290.c:771-780
-      if (args.length !== 1) return JSON.stringify({ image: solidLayer });
+      if (args.length === 0) return JSON.stringify({ image: solidLayer });
       let config = args[0];
       if (modelOwners.has(config)) config = { model: config };
       let text;
@@ -706,10 +721,60 @@ enum WPEParityScriptLayers {
         sceneScope('createLayer');
         // 14018ba00.c:25-27: null once the common scene holds 2048 objects, including pending.
         if (order.length > 2047) return null;
+        let position = -1;
+        const place = args[1];
+        if (typeof place === 'number') {
+          position = place >= 0 && place < 4294967296 ? Math.floor(place) : -1;
+        } else if (place === 'before' || place === 'after') {
+          const own = current.targetLayer ? order.indexOf(current.targetLayer) : -1;
+          if (own < 0) return null;
+          position = own + (place === 'after' ? 1 : 0);
+        } else if (place !== undefined) {
+          return null;
+        }
         const text = createLayerConfig(args);
         if (text === null) return null;
         const index = host.createLayer(text);
+        if (index < 0) return null;
+        const layer = table[index];
+        if (position >= 0 && host.sortLayer(index, position)) {
+          order.splice(order.indexOf(layer), 1);
+          order.splice(Math.min(position, order.length), 0, layer);
+        }
+        return layer;
+      },
+      duplicateLayer(key) {
+        if (!current) throw new SyntaxError('duplicateLayer cannot be called from global scope.');
+        const layer = resolveLayer(key);
+        const json = layer ? host.initialConfig(layer.__index) : null;
+        const index = json == null ? -1 : host.createLayer(json);
         return index < 0 ? null : table[index];
+      },
+      getActiveCamera() {
+        if (!current) throw new SyntaxError('getActiveCamera cannot be called from global scope.');
+        const camera = table[host.activeCamera()];
+        return liveLayer(camera) ? camera : undefined;
+      },
+      setActiveCamera(key) {
+        if (!current) throw new SyntaxError('setActiveCamera cannot be called from global scope.');
+        let camera = null;
+        if (key !== null) {
+          camera = typeof key === 'string' ? order.find(layer => layer.name === key) : liveLayer(key) ? key : undefined;
+          if (!camera) return false;
+        }
+        const previous = host.activeCamera(), index = camera ? camera.__index : -1;
+        if (!host.setActiveCamera(index)) return false;
+        if (previous === index) return true;
+        if (previous >= 0) host.dispatch(20, previous, JSON.stringify({ type: 'cameradeactivated' }));
+        if (index >= 0) host.dispatch(20, index, JSON.stringify({ type: 'cameraactivated' }));
+        return true;
+      },
+      getPerspectiveCanvas() {
+        if (!current) throw new SyntaxError('getPerspectiveCanvas cannot be called from global scope.');
+        const c = host.perspectiveCanvas();
+        if (!c) return null;
+        return { eye: new Vec3(c[0], c[1], c[2]), bottomLeft: new Vec3(c[3], c[4], c[5]),
+          bottomRight: new Vec3(c[6], c[7], c[8]), topLeft: new Vec3(c[9], c[10], c[11]), distance: c[12] };
       },
       destroyLayer(key) {
         sceneScope('destroyLayer');
