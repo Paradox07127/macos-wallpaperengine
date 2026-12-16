@@ -255,35 +255,40 @@ final class WPEParityRealSceneTests: XCTestCase {
         layer.pixelFormat = .bgra8Unorm_srgb
         layer.drawableSize = CGSize(width: Self.width, height: Self.height)
         var timestamp = 100.0
-        func bones(pointer: SIMD2<Double>, buttonDown: Bool) async throws -> [Float]? {
+        func flattened(_ value: WPECBufferValue?) -> [Float] {
+            guard case let .array(matrices)? = value else { return [] }
+            return matrices.flatMap { value -> [Float] in
+                guard case let .matrix(matrix) = value else { return [] }
+                return matrix.columns.flatMap(\.self)
+            }
+        }
+        func scriptOffset(pointer: SIMD2<Double>, buttonDown: Bool) async throws -> Float {
             timestamp += 1.0 / 60
+            var stepped = try XCTUnwrap(renderer.instance.puppets["562"])
             let command = try XCTUnwrap(driver.renderAndPresentFrame(layer: layer, timestamp: timestamp, pointer: pointer,
                                                                      buttonDown: buttonDown))
             await command.completed()
             XCTAssertNil(command.error)
-            return renderer.lastFrameDraws.lazy.compactMap { operation, draw -> [Float]? in
+            stepped.advance(dt: Double(renderer.instance.clock.frametime), model: renderer.layers.model("562"))
+            let uploaded = try XCTUnwrap(renderer.lastFrameDraws.lazy.compactMap { operation, draw -> [Float]? in
                 guard case let .scene(scene)? = renderer.frames[0].draws[operation], scene.objectID == "562",
-                      case let .array(matrices)? = draw.constants[.vertex]?["g_Bones"] else { return nil }
-                return matrices.flatMap { value -> [Float] in
-                    guard case let .matrix(matrix) = value else { return [] }
-                    return matrix.columns.flatMap(\.self)
-                }
-            }.first
+                      let bones = draw.constants[.vertex]?["g_Bones"] else { return nil }
+                return flattened(bones)
+            }.first, "objects[16] uploads no g_Bones")
+            return zip(uploaded, flattened(stepped.values["g_Bones"])).map { abs($0 - $1) }.max() ?? 0
         }
-        let first = try await bones(pointer: SIMD2(0.02, 0.02), buttonDown: false)
-        let idle = try await bones(pointer: SIMD2(0.02, 0.02), buttonDown: false)
+        let first = try await scriptOffset(pointer: SIMD2(0.02, 0.02), buttonDown: false)
+        let idle = try await scriptOffset(pointer: SIMD2(0.02, 0.02), buttonDown: false)
         let quad = try XCTUnwrap(renderer.cursorQuad("562", camera: renderer.pathCamera))
         let center = (quad.0 + quad.1 + quad.2 + quad.3) / 4 / renderer.logicalSize
         let press = SIMD2<Double>(Double(center.x), Double(center.y))
-        let held = try await bones(pointer: press, buttonDown: true)
-        let dragged = try await bones(pointer: press + SIMD2(30, 0) / SIMD2(Double(Self.width), Double(Self.height)),
-                                      buttonDown: true)
+        _ = try await scriptOffset(pointer: press, buttonDown: true)
+        let dragged = try await scriptOffset(pointer: press + SIMD2(30, 0) / SIMD2(Double(Self.width), Double(Self.height)),
+                                             buttonDown: true)
         let engine = try XCTUnwrap(renderer.instance.script?.engine)
         XCTAssertFalse(engine.exceptions.contains { $0.contains("TypeError") }, engine.exceptions.joined(separator: "\n"))
-        XCTAssertNotNil(idle, "objects[16] uploads no g_Bones")
-        let drift = try zip(XCTUnwrap(first), XCTUnwrap(idle)).map { abs($0 - $1) }.max() ?? 0
-        XCTAssertLessThan(drift, 0.01, "bones moved further than the attached layer's own motion carries them")
-        XCTAssertNotEqual(held, dragged, "the dragged bone did not reach g_Bones")
+        XCTAssertLessThan(max(first, idle), 0.01, "idle bones left the animator's own step with the frame's layer matrix")
+        XCTAssertGreaterThan(dragged, 0.01, "the dragged bone did not reach g_Bones")
     }
 
     /// Workshop 1979606285: the crystal material samples `_rt_Reflection`, which the scene never creates; WPE loads it
