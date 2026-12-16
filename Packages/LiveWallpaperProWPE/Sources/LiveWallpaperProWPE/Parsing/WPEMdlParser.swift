@@ -376,7 +376,12 @@ public struct WPEPuppetBonePhysics: Equatable, Sendable {
             }
         } else if flags & 0x4000 != 0 {
             translationFriction = min(max(translationFriction / 100 * (translationFriction / 100), 0), 1)
-            ikDepth = number("ikd").map { $0 < 2 ? 1 : Int($0) } ?? ikDepth
+            if let depth = root["ikd"] as? NSNumber, CFGetTypeID(depth) != CFBooleanGetTypeID() {
+                let native = CFNumberIsFloatType(depth)
+                    ? Int32(truncatingIfNeeded: depth.doubleValue.bitPattern)
+                    : Int32(truncatingIfNeeded: depth.int64Value)
+                ikDepth = native < 2 ? 1 : Int(native)
+            }
             flags |= [("ikg", 0x20), ("ikse", 0x80), ("ikfe", 0x100)]
                 .reduce(0) { boolean($1.0) == true ? $0 | UInt32($1.1) : $0 }
             if boolean("ikr") == true {
@@ -1433,6 +1438,8 @@ public enum WPEMdlParser {
         let skeletonSectionEnd = declaredSectionEnd > reader.currentOffset
             ? min(declaredSectionEnd, reader.dataCount)
             : reader.dataCount
+        reader.end = skeletonSectionEnd
+        defer { reader.end = reader.dataCount }
 
         guard boneCount <= maxBoneCount else {
             throw WPEMdlParserError.implausibleCount(
@@ -2347,6 +2354,7 @@ public enum WPEMdlParserError: Error, Equatable, Sendable {
 private struct WPEMdlBinaryReader {
     private let data: Data
     private var offset: Int = 0
+    var end: Int
 
     var currentOffset: Int {
         offset
@@ -2358,6 +2366,7 @@ private struct WPEMdlBinaryReader {
 
     init(data: Data) {
         self.data = data
+        end = data.count
     }
 
     func bytes(in range: Range<Int>) -> Data {
@@ -2365,8 +2374,8 @@ private struct WPEMdlBinaryReader {
     }
 
     mutating func readUInt8() throws -> UInt8 {
-        guard offset < data.count else {
-            throw WPEMdlParserError.truncated(offset: offset, requested: 1, available: data.count)
+        guard offset < end else {
+            throw WPEMdlParserError.truncated(offset: offset, requested: 1, available: end)
         }
         defer { offset += 1 }
         return data[offset]
@@ -2420,7 +2429,7 @@ private struct WPEMdlBinaryReader {
     /// Section-bounded `readCString`. A terminator past `sectionEnd` fails on `unterminatedString` instead of scanning (and UTF-8 decoding) the rest of the file.
     mutating func readCString(sectionEnd: Int) throws -> String {
         let start = offset
-        let limit = min(sectionEnd, data.count)
+        let limit = min(sectionEnd, end)
         while offset < limit, data[offset] != 0 {
             offset += 1
         }
@@ -2480,11 +2489,11 @@ private struct WPEMdlBinaryReader {
     }
 
     private func ensureAvailable(byteCount: Int) throws {
-        guard byteCount >= 0, offset + byteCount <= data.count else {
+        guard byteCount >= 0, offset + byteCount <= end else {
             throw WPEMdlParserError.truncated(
                 offset: offset,
                 requested: byteCount,
-                available: data.count
+                available: end
             )
         }
     }

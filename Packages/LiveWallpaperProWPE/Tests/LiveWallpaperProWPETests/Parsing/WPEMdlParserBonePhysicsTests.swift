@@ -65,6 +65,10 @@ struct WPEMdlParserBonePhysicsTests {
         #expect(shallow.ikRangeDistance == 50)
         let defaults = try #require(WPEPuppetBonePhysics(json: #"{"ik":true}"#, mdlvVersion: 26))
         #expect(defaults.ikDepth == 2)
+        let huge = try #require(WPEPuppetBonePhysics(json: #"{"ik":true,"ikd":1e30}"#, mdlvVersion: 26))
+        #expect(huge.ikDepth == 966_823_146)
+        let wide = try #require(WPEPuppetBonePhysics(json: #"{"ik":true,"ikd":4294967299}"#, mdlvVersion: 26))
+        #expect(wide.ikDepth == 3)
         #expect(defaults.translationFriction == 0)
     }
 

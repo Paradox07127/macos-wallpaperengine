@@ -27,7 +27,15 @@ struct WPEMdlParserBoneShapeTests {
         #expect(legacy.boneShapes.isEmpty)
     }
 
-    private static func model(mdlsVersion: Int, shapes: Bool) -> Data {
+    @Test("A section that ends right after the shape flag drops the skeleton instead of reading the next section")
+    func shapeTableBeyondSectionEnd() throws {
+        let model = try WPEMdlParser.parse(data: Self.model(mdlsVersion: 4, shapes: true, sectionEndsAfterShapeFlag: true))
+        #expect(model.bones.isEmpty)
+        #expect(model.boneShapes.isEmpty)
+        #expect(model.meshes.count == 1)
+    }
+
+    private static func model(mdlsVersion: Int, shapes: Bool, sectionEndsAfterShapeFlag: Bool = false) -> Data {
         var data = Data()
         data.append(contentsOf: Array("MDLV0023".utf8))
         data.appendLE(UInt32(0x8000_0900))
@@ -56,6 +64,7 @@ struct WPEMdlParserBoneShapeTests {
         data.appendLE(UInt32(3))
 
         let start = data.count
+        var declaredLength: Int?
         var section = Data()
         section.append(contentsOf: Array(String(format: "MDLS%04d", mdlsVersion).utf8))
         section.append(UInt8(0))
@@ -78,6 +87,9 @@ struct WPEMdlParserBoneShapeTests {
             section.appendLE(UInt16(0))
             section.appendLE(UInt16(0))
             section.append(UInt8(shapes ? 1 : 0))
+            if sectionEndsAfterShapeFlag {
+                declaredLength = section.count
+            }
             if shapes {
                 for (size, translation) in [(SIMD3<Float>(1, 4, 0.5), SIMD3<Float>(0, 2, 0)),
                                             (SIMD3(2, 0.25, 3), SIMD3(5, -1, 0))] {
@@ -91,7 +103,7 @@ struct WPEMdlParserBoneShapeTests {
             }
         }
 
-        var end = UInt32(start + section.count).littleEndian
+        var end = UInt32(start + (declaredLength ?? section.count)).littleEndian
         Swift.withUnsafeBytes(of: &end) {
             section.replaceSubrange(endField ..< endField + MemoryLayout<UInt32>.size, with: $0)
         }
