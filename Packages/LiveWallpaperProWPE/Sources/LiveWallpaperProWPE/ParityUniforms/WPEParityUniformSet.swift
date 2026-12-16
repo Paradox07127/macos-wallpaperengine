@@ -157,6 +157,8 @@ public enum WPEParityUniformSet {
         case .normalModel:
             let rows = matrices.normalModel.transpose
             try WPECBufferWriter.writeTransposed(size: 3, to: variable, at: base) { rows[$0][$1] }
+        case .particleNearFadePlane:
+            try WPECBufferWriter.write(.vector(matrices.particleNearFadePlane), to: variable, at: base)
         case .effectModel: try effect(\.effectModel)
         case .effectModelViewProjection: try effect(\.effectModelViewProjection)
         case .effectModelViewProjectionInverse: try effect { $0.effectModelViewProjection.inverse }
@@ -192,6 +194,7 @@ public enum WPEParityEngineUniform: Sendable, Equatable {
     /// Looked up by name in the frame's light, then shared, values.
     case frame
     case model, modelInverse, viewProjection, modelViewProjection, modelViewProjectionInverse, normalModel
+    case particleNearFadePlane
     case effectModel, effectModelViewProjection, effectModelViewProjectionInverse
     case effectTextureProjection, effectTextureProjectionInverse, layerModel
     case textureResolution(Int), textureTexel(Int), textureMipMapInfo(Int), textureRotation(Int), textureTranslation(Int)
@@ -209,7 +212,7 @@ public enum WPEParityEngineUniform: Sendable, Equatable {
             "g_EffectModelViewProjectionMatrixInverse": .effectModelViewProjectionInverse,
             "g_EffectTextureProjectionMatrix": .effectTextureProjection,
             "g_EffectTextureProjectionMatrixInverse": .effectTextureProjectionInverse,
-            "g_LayerModelMatrix": .layerModel,
+            "g_LayerModelMatrix": .layerModel, "g_ParticleNearFadePlane": .particleNearFadePlane,
         ]
         for slot in 0 ..< WPEParityUniformTextures.slotCount {
             names["g_Texture\(slot)Resolution"] = .textureResolution(slot)

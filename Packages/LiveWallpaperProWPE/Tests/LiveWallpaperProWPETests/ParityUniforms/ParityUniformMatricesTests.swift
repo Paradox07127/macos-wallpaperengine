@@ -43,7 +43,7 @@ final class ParityUniformMatricesTests: XCTestCase {
         assertEqual(effect.viewProjection, ortho)
         assertEqual(effect.modelViewProjection, ortho)
         assertEqual(effect.model, matrix_identity_float4x4)
-        XCTAssertEqual(effect.values.count, 6)
+        XCTAssertEqual(effect.values.count, 7)
     }
 
     func testEffectOrthoMapsDepthToZeroOne() {
@@ -72,5 +72,33 @@ final class ParityUniformMatricesTests: XCTestCase {
             "g_EffectTextureProjectionMatrix", "g_EffectTextureProjectionMatrixInverse", "g_LayerModelMatrix",
         ])
         assertEqual(pass.effectModelViewProjection.inverse * pass.effectModelViewProjection, matrix_identity_float4x4)
+    }
+
+    private func nearFadePlane(_ matrices: WPEParityUniformMatrices) -> SIMD4<Float>? {
+        guard case let .vector(plane)? = matrices.values["g_ParticleNearFadePlane"], plane.count == 4 else {
+            return nil
+        }
+        return SIMD4(plane[0], plane[1], plane[2], plane[3])
+    }
+
+    func testParticleNearFadePlaneLeavesOrthographicParticlesOpaque() throws {
+        let plane = try XCTUnwrap(nearFadePlane(.effectPass))
+        XCTAssertEqual(plane, SIMD4(0, 0, 1 / Float(1e-6), 0))
+        let clip = WPEParityUniformMatrices.effectPass.projection * SIMD4<Float>(0, 0, 0, 1)
+        XCTAssertGreaterThan(simd_dot(clip, plane), 1)
+    }
+
+    func testParticleNearFadePlaneRampsOverFiveCentimetresPastThePerspectiveNearPlane() throws {
+        let near: Float = 0.1
+        let projection = WPEParityCamera.perspective(fovY: 50, aspect: 16.0 / 9, near: near, far: 10000)
+        let matrices = WPEParityUniformMatrices(model: matrix_identity_float4x4, view: matrix_identity_float4x4,
+                                                projection: projection)
+        let plane = try XCTUnwrap(nearFadePlane(matrices))
+        func fade(atDistance distance: Float) -> Float {
+            simd_dot(projection * SIMD4(0, 0, -distance, 1), plane)
+        }
+        XCTAssertEqual(fade(atDistance: near), 0, accuracy: 1e-3)
+        XCTAssertEqual(fade(atDistance: near + 0.05), 1, accuracy: 1e-3)
+        XCTAssertGreaterThan(fade(atDistance: 10), 1)
     }
 }

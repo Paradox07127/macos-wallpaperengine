@@ -62,7 +62,16 @@ public struct WPEParityUniformMatrices: Sendable {
             "g_ModelViewProjectionMatrix": .wpeTransposed(mvp),
             "g_ModelViewProjectionMatrixInverse": .wpeTransposed(mvp.inverse),
             "g_NormalModelMatrix": .wpeTransposed(normalModel),
+            "g_ParticleNearFadePlane": .vector(particleNearFadePlane),
         ]
+    }
+
+    var particleNearFadePlane: [Float] {
+        let step = projection * SIMD4<Float>(0, 0, -0.05, 0)
+        let reversed = projection.columns.2.w != 0
+        let (z, w): (Float, Float) = reversed ? (-1, 1) : (1, 0)
+        let scale = max(Float(1e-6), z * step.z + w * step.w)
+        return [0, 0, z / scale, w / scale]
     }
 
     static func fastInverseSquareRoot(_ value: Float) -> Float {
