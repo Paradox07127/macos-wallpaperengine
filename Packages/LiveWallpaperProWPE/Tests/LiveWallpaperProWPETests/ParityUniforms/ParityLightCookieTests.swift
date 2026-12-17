@@ -70,6 +70,22 @@ struct ParityLightCookieTests {
         #expect(lights.counts.z == 16)
     }
 
+    @Test func aZeroViewportBuildsNoClustersInsteadOfDividingByZero() throws {
+        let document = try ParityCameraFixture.document(json: """
+        {"camera":{"eye":"0 0 0","center":"0 0 -1","up":"0 1 0"},
+         "general":{"orthogonalprojection":{"width":64,"height":64},"ambientcolor":"0.5 0.5 0.5"},"objects":[
+         {"id":1,"light":"lspot","origin":"0 0 100","outercone":30,"radius":200,"usecookie":true}]}
+        """)
+        let lights = WPEParityUniformLights(
+            document: document, transforms: WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(64, 64)),
+            state: WPEParitySceneState(document: document, hdr: false),
+            view: .init(viewProjection: simd_float4x4(diagonal: SIMD4(0.001, 0.001, 0, 1)), depthRange: nil, viewport: .zero)
+        )
+        #expect(lights.counts == .zero)
+        #expect(lights.clusterExtra.isEmpty)
+        #expect(lights.ambient == SIMD3(repeating: 0.5))
+    }
+
     @Test func aPointLightIgnoresItsCookie() throws {
         let (lights, _) = try Self.lights("""
         {"id":1,"light":"lpoint","origin":"0 0 100","radius":200,"usecookie":true}

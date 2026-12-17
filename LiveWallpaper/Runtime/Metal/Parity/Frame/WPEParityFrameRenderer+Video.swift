@@ -141,7 +141,9 @@ extension WPEParityFrameRenderer {
 
     /// Resolved at frame submission, after every graph replacement path has also updated the planner's images.
     func bindVideoSources() -> [Int: Set<Int>] {
-        let sources = Self.videoSources(of: graphs.layout.draws.mapValues(\.textures), videos: videos.textures,
+        let sources = Self.videoSources(of: graphs.layout.draws.mapValues { draw in
+            draw.textures + [draw.lightCookies.mapValues { .image($0.texture) }]
+        }, videos: videos.textures,
                                         layerImages: planner.layerImages)
         drawVideoSources = sources
         videos.setBoundSources(Set(sources.values.joined()))

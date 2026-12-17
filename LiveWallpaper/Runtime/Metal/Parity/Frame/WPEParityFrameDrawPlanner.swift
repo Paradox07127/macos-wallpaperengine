@@ -59,6 +59,7 @@ struct WPEParityFrameDrawPlanner {
     var transparent: MTLTexture?
     var emptyShadowAtlas: MTLTexture?
     var morphBuffers: [String: [Int: MTLBuffer]] = [:]
+    var cookieAssets: [Int: Set<String>] = [:]
     /// Video .tex files the planned draws sample, filled as draws are planned.
     var videos: [WPEParityVideoTextures.Stream] = []
 
@@ -184,6 +185,9 @@ struct WPEParityFrameDrawPlanner {
             }) {
                 affected.insert(operation)
             }
+        }
+        for (operation, cookies) in cookieAssets where !cookies.isDisjoint(with: names) {
+            affected.insert(operation)
         }
         return (candidate, affected)
     }
@@ -497,10 +501,26 @@ struct WPEParityFrameDrawPlanner {
             }
             guard let source = textures[0][name] else { continue }
             if name == "g_TextureLightCookie" {
+                let resource = reflections.flatMap(\.1.resources).first { $0.kind == .texture && $0.name == name }
+                var used: Set<String> = []
                 for light in plan.document.lightObjects where light.type == .spot {
-                    let texture = try assetImage(plan.scene.lightCookies[light.id] ?? "error").texture
-                    lightCookies[light.id] = try (texture, sampler(.image(texture)))
+                    let cookie = plan.scene.lightCookies[light.id] ?? "error"
+                    used.insert(cookie)
+                    do {
+                        let texture = try assetImage(cookie).texture
+                        if let resource {
+                            try WPEParityDrawEncoder.validateDimension(resource, textureType: texture.textureType)
+                        }
+                        lightCookies[light.id] = try (texture, sampler(.image(texture)))
+                    } catch {
+                        Logger.warning("Parity light cookie \(cookie) is unusable (\(error)); projecting cookie/flashlight1",
+                                       category: .wpeRender)
+                        used.insert("cookie/flashlight1")
+                        let texture = try assetImage("cookie/flashlight1").texture
+                        lightCookies[light.id] = try (texture, sampler(.image(texture)))
+                    }
                 }
+                cookieAssets[index] = used
             }
             // The rewriter declares this only for the shadow atlas, whose texFlags 0x08000000 pick it (140190c80.c:1533-1541).
             if samplerNames.contains(name + "SamplerComparisonState") {
@@ -636,6 +656,26 @@ struct WPEParityFrameDrawPlanner {
             geometry = .particles(particles)
             // A live batch supplies its final native D and current V/P in makeParticleDraw.
         } else if let modelMesh {
+            if let declared = pipeline.vertex.cbuffers.lazy.compactMap({ $0["g_Bones"] }).first?.elements,
+               artifact.vertex.reflection.vertexInputs.contains(where: { $0.name.uppercased().hasPrefix("BLENDINDICES") }) {
+                let mesh = modelMesh.mesh
+                let highest: UInt32 = if let stream = mesh.vertexStream,
+                                         let lanes = stream.layout.attributes(semantic: "BLENDINDICES", index: 0).first {
+                    stream.data.withUnsafeBytes { raw in
+                        (0 ..< stream.vertexCount).lazy.flatMap { vertex in
+                            (0 ..< 4).lazy.map { lane in
+                                raw.loadUnaligned(fromByteOffset: vertex * stream.layout.stride + lanes.byteOffset + lane * 4,
+                                                  as: UInt32.self)
+                            }
+                        }.max() ?? 0
+                    }
+                } else {
+                    mesh.vertices.lazy.map { SIMD4<UInt32>(truncatingIfNeeded: $0.skinBlendIndices).max() }.max() ?? 0
+                }
+                guard Int(highest) < declared else {
+                    throw .pipeline("\(shader): blend index \(highest) is outside g_Bones[\(declared)]")
+                }
+            }
             guard let buffers = try Self.modelGeometry(modelMesh.mesh, inputs: artifact.vertex.reflection.vertexInputs,
                                                        device: device)
             else { throw .pipeline("vertex or index buffer allocation failed") }

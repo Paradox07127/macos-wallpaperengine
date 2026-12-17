@@ -271,17 +271,25 @@ extension WPEParityFrameRenderer {
         return true
     }
 
+    func scriptImageSizes(_ state: WPEParitySceneState) -> [(id: String, size: SIMD2<Float>)] {
+        let created = state.commonOrder.filter { id in
+            state.object(id).map { $0.templateID != nil || $0.createdImage != nil } ?? false
+        }
+        return (plan.document.imageObjects.map(\.id) + created).compactMap { id in
+            guard case let .vector(value)? = state.scriptField("size", of: id) else { return nil }
+            return (id, SIMD2(value.x, value.y))
+        }
+    }
+
     func applyScriptImageSizes() throws {
         guard pendingVideoAdmission == nil, seenImageSizeFields != instance.state.scriptFieldsGeneration else { return }
         var candidateLayers = layers
         var candidatePlanner = planner
         var resized: Set<String> = []
-        for image in plan.document.imageObjects {
-            guard case let .vector(value)? = instance.state.scriptField("size", of: image.id),
-                  layers.layers[image.id]?.size != SIMD2(value.x, value.y) else { continue }
-            candidateLayers.setSize(image.id, size: SIMD2(value.x, value.y))
-            candidatePlanner.setImageSize(image.id, size: SIMD2(value.x, value.y))
-            resized.insert(image.id)
+        for (id, size) in scriptImageSizes(instance.state) where layers.layers[id]?.size != size {
+            candidateLayers.setSize(id, size: size)
+            candidatePlanner.setImageSize(id, size: size)
+            resized.insert(id)
         }
         guard !resized.isEmpty else {
             seenImageSizeFields = instance.state.scriptFieldsGeneration
@@ -296,6 +304,9 @@ extension WPEParityFrameRenderer {
         }
         let layout = Self.replanDraws(of: resized, in: current, keeping: kept, artifacts: artifacts,
                                       planner: &candidatePlanner, encoder: drawEncoder, state: instance.state)
+        for index in current.draws.keys where kept[index] == nil && layout.draws[index] == nil {
+            throw layout.skipped[index] ?? WPEParityFrameSkip.noMaterial
+        }
         guard candidatePlanner.videos.count == planner.videos.count else {
             _ = try installVideoReadyLayout(layout, planner: candidatePlanner, cachePrevious: false)
             return

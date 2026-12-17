@@ -1664,6 +1664,36 @@ final class WPEParityTextDrawTests: XCTestCase {
         XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
     }
 
+    func testScriptTransformMatrixReadsTheSizeWrittenEarlierInTheSameCallback() async throws {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Self.syntheticScene(effect: false)) as? [String: Any])
+        var objects = try XCTUnwrap(json["objects"] as? [[String: Any]])
+        let script = """
+        let frame = 0, resized;
+        export function update(value) {
+            frame += 1;
+            if (frame === 1) {
+                const before = thisLayer.getTransformMatrix().m[12];
+                thisLayer.size = new Vec2(400, 60);
+                resized = thisLayer.getTransformMatrix().m[12];
+                if (resized === before) throw Error(`size write left the aligned translation at ${before}`);
+            } else if (frame === 2) {
+                const settled = thisLayer.getTransformMatrix().m[12];
+                if (settled !== resized) throw Error(`same callback read ${resized}, next frame ${settled}`);
+            }
+            return value;
+        }
+        """
+        objects.insert(["id": 2, "image": "models/util/solidlayer.json", "size": "200 100", "alignment": "topleft",
+                        "origin": "50 230 0", "color": "0 0 1", "alpha": ["value": 1, "script": script]], at: 0)
+        json["objects"] = objects
+        let fixture = try await makeSyntheticRenderer(effect: false, scene: JSONSerialization.data(withJSONObject: json),
+                                                      scripted: true)
+        try await encode(fixture.renderer, label: "size write")
+        try await encode(fixture.renderer, label: "settled")
+        let engine = try XCTUnwrap(fixture.renderer.instance.script).engine
+        XCTAssertEqual(engine.exceptionCount, 0, engine.exceptions.joined(separator: "\n"))
+    }
+
     /// Native background color is scaled only in HDR, then flat/translucent blends RGB by the existing alpha.
     /// Read combine_srgb's real rgba16Float input so gamma conversion cannot hide incorrect linear values.
     func testScriptBackgroundBrightnessConsumesLiveHDRColorWithoutRebuildingText() async throws {

@@ -183,7 +183,65 @@ final class WPEParityModelSceneTests: XCTestCase {
                        "the direct model ran the puppet IK pass and held its IK-driven bone at rest")
     }
 
-    private func makeRig(bones: [(simulation: UInt32, parent: UInt32)], objects: Int) async throws
+    func testAHiddenGroupHoldsItsDirectModelsPose() async throws {
+        let (_, renderer) = try await makeRig(bones: [(simulation: 0, parent: .max)], objects: 2,
+                                              extraObjects: [["id": 9, "origin": "0 0 0"]], modelFields: [3: ["parent": 9]])
+        var held: Float = 0
+        for frame in 1 ... 12 {
+            if frame == 5 {
+                held = try XCTUnwrap(renderer.instance.puppets["3"]?.boneWorld[0].columns.3.x)
+                renderer.instance.state.set(.visible, of: "9", to: .zero)
+            }
+            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
+                return XCTFail("frame \(frame) was skipped")
+            }
+            await buffer.completed()
+        }
+        XCTAssertGreaterThan(held, 0)
+        XCTAssertGreaterThan(try XCTUnwrap(renderer.instance.puppets["2"]?.boneWorld[0].columns.3.x), held)
+        XCTAssertEqual(renderer.instance.puppets["3"]?.boneWorld[0].columns.3.x, held,
+                       "a direct model under a hidden group advanced its animation")
+    }
+
+    func testAHiddenDirectModelStopsApplyingItsLastRootMotion() async throws {
+        let (_, renderer) = try await makeRig(bones: [(simulation: 0, parent: .max)], objects: 1, animationFlags: 0x800,
+                                              modelFields: [2: ["rootmotion": true]])
+        var held: SIMD4<Float>?
+        for frame in 1 ... 8 {
+            if frame == 5 {
+                held = renderer.instance.state.value(.origin, of: "2")
+                renderer.instance.state.set(.visible, of: "2", to: .zero)
+            }
+            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
+                return XCTFail("frame \(frame) was skipped")
+            }
+            await buffer.completed()
+        }
+        let moved = try XCTUnwrap(held)
+        XCTAssertGreaterThan(moved.x, 32, "root motion never moved the visible model")
+        XCTAssertEqual(renderer.instance.state.value(.origin, of: "2"), moved,
+                       "a hidden direct model kept applying the root motion of its last visible frame")
+    }
+
+    func testADirectModelBlendIndexPastItsDeclaredBonesSkipsTheDraw() async throws {
+        let (plan, renderer) = try await makeRig(bones: [(simulation: 0, parent: .max)], objects: 1, blendIndex: 200)
+        let index = try XCTUnwrap(plan.frames[0].draws.first { _, draw in
+            guard case let .scene(scene) = draw else { return false }
+            return scene.geometry == .modelMesh
+        }?.key)
+        XCTAssertNotNil(renderer.skipped[index], "the model drew with a blend index past g_Bones[16]")
+    }
+
+    func testASkinnedSingleMaterialModelWatchesItsUserConstantIncrementally() async throws {
+        let (plan, _) = try await makeRig(bones: [(simulation: 0, parent: .max)], objects: 1,
+                                          passFields: ["constantshadervalues": ["alpha": ["user": "fade", "value": 1]]])
+        XCTAssertEqual(WPEParityUserProperties.bindings(scene: plan.scene)["fade"]?.map(\.action), [.incremental],
+                       "the model's one material was counted twice and its watch reloads the scene")
+    }
+
+    private func makeRig(bones: [(simulation: UInt32, parent: UInt32)], objects: Int, animationFlags: UInt32 = 0,
+                         blendIndex: UInt32 = 0, extraObjects: [[String: Any]] = [],
+                         modelFields: [Int: [String: Any]] = [:], passFields: [String: Any] = [:]) async throws
         -> (WPEParityFramePlan, WPEParityFrameRenderer) {
         var mdl = Data("MDLV0016".utf8)
         func words(_ values: [UInt32]) {
@@ -211,7 +269,7 @@ final class WPEParityModelSceneTests: XCTestCase {
         words([UInt32(corners.count * 20 * 4)])
         for (x, y, u, v) in corners {
             floats([x, y, 0, 0, 0, 1, 1, 0, 0, 1])
-            words([0, 0, 0, 0])
+            words([blendIndex, 0, 0, 0])
             floats([1, 0, 0, 0, u, v])
         }
         words([12])
@@ -241,7 +299,7 @@ final class WPEParityModelSceneTests: XCTestCase {
         string("a7")
         string("loop")
         floats([2])
-        words([1, 0, 1])
+        words([1, animationFlags, 1])
         words([0, 72])
         for x: Float in [0, 8] {
             floats([x, 0, 0, 0, 0, 0, 1, 1, 1])
@@ -252,7 +310,8 @@ final class WPEParityModelSceneTests: XCTestCase {
         floats([1, 1])
         words([0])
         end(at: animationEnd)
-        return try await makeRenderer(mdl: mdl, objects: objects)
+        return try await makeRenderer(mdl: mdl, objects: objects, extraObjects: extraObjects, modelFields: modelFields,
+                                      passFields: passFields)
     }
 
     func testDirectModelMorphsEachMeshByItsOwnAnimatedWeight() async throws {
@@ -374,11 +433,14 @@ final class WPEParityModelSceneTests: XCTestCase {
         XCTAssertEqual(lit(40), Array(36 ..< 44), "mesh 1 did not move by its own half-weight target")
     }
 
-    private func makeRenderer(mdl: Data, objects: Int) async throws -> (WPEParityFramePlan, WPEParityFrameRenderer) {
-        let material: [String: Any] = ["passes": [[
+    private func makeRenderer(mdl: Data, objects: Int, extraObjects: [[String: Any]] = [],
+                              modelFields: [Int: [String: Any]] = [:],
+                              passFields: [String: Any] = [:]) async throws -> (WPEParityFramePlan, WPEParityFrameRenderer) {
+        let pass: [String: Any] = [
             "shader": "generic4", "blending": "normal", "textures": ["util/white"], "cullmode": "nocull",
             "combos": ["LIGHTING": 0, "FOG": 0, "REFLECTION": 0],
-        ]]]
+        ]
+        let material: [String: Any] = ["passes": [pass.merging(passFields) { $1 }]]
         let url = scratch.appending(path: "materials/rig.json")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONSerialization.data(withJSONObject: material).write(to: url)
@@ -388,8 +450,9 @@ final class WPEParityModelSceneTests: XCTestCase {
         let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: [
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": 64, "height": 64], "bloom": false, "clearcolor": "0 0 0"],
-            "objects": (0 ..< objects).map { index in
+            "objects": extraObjects + (0 ..< objects).map { index in
                 ["id": 2 + index, "image": "models/rig.mdl", "origin": "32 32 0", "animationlayers": layers]
+                    .merging(modelFields[2 + index] ?? [:]) { $1 }
             },
         ]), userValues: [:])
         let assets = try WPEParityProgramAssets(sources: [.directory(scratch),

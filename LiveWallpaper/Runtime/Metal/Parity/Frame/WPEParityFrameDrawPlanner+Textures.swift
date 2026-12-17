@@ -35,6 +35,15 @@ extension WPEParityFrameDrawPlanner {
         if let objectID, let buffer = morphBuffers[objectID]?[meshIndex] {
             return buffer
         }
+        if let modelMesh, let targets = modelMesh.mesh.morph?.targets.count {
+            let width = modelMesh.mesh.flags & 0x400 != 0 ? 6 : 4
+            let vertices = modelMesh.mesh.vertexStream?.vertexCount ?? modelMesh.mesh.vertices.count
+            let lanes = vertices.multipliedReportingOverflow(by: targets * width)
+            let bytes = lanes.partialValue.multipliedReportingOverflow(by: MemoryLayout<Int16>.stride)
+            guard !lanes.overflow, !bytes.overflow, bytes.partialValue <= device.maxBufferLength else {
+                throw .texture("g_MorphBuffer of \(objectID ?? "no puppet") mesh \(meshIndex) exceeds the device buffer limit")
+            }
+        }
         let lanes = if let modelMesh {
             WPEParityPuppetAnimator.modelMorphBuffer(modelMesh.mesh)
         } else {

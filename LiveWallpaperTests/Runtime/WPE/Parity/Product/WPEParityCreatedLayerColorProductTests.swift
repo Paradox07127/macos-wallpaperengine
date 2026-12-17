@@ -75,6 +75,41 @@ extension WPEParitySceneDriverTests {
         XCTAssertEqual(try XCTUnwrap(driver.renderer).instance.state.object("20")?.alpha, 1)
     }
 
+    @objc func testCreatedLayerSizeWriteResizesItsDrawnQuad() async throws {
+        let source = """
+        let frame = 0, clone;
+        export function update(value) {
+          frame += 1;
+          if (frame === 2) {
+            clone = thisScene.createLayer(thisScene.getInitialLayerConfig(thisScene.getLayer('template')));
+            if (!clone) throw Error('clone admission');
+            clone.origin = new Vec3(136, 48, 0);
+          } else if (frame === 3) {
+            clone.size = new Vec2(24, 12);
+          }
+          return value;
+        }
+        """
+        let objects: [[String: Any]] = [
+            ["id": 101, "name": "controller", "image": "models/util/solidlayer.json", "origin": "24 48 0",
+             "size": "12 12", "color": "0 0 1", "alpha": ["value": 1, "script": source]],
+            ["id": 20, "name": "template", "image": "models/util/solidlayer.json", "origin": "80 48 0",
+             "size": "12 12", "color": "0 1 0", "alpha": 1],
+        ]
+        let (driver, layer) = try await createdColorDriver(objects: objects)
+        defer { driver.cleanup() }
+        _ = try await createdColorFrame(driver, layer: layer, label: "before create")
+        var pixels = try await createdColorFrame(driver, layer: layer, label: "create frame")
+        createdColorPixel(pixels, x: 136, rgb: [0, 255, 0], tolerance: 1)
+        createdColorPixel(pixels, x: 126, rgb: [0, 0, 0], tolerance: 1)
+        pixels = try await createdColorFrame(driver, layer: layer, label: "resize frame")
+        createdColorPixel(pixels, x: 126, rgb: [0, 255, 0], tolerance: 1)
+        createdColorPixel(pixels, x: 145, rgb: [0, 255, 0], tolerance: 1)
+        createdColorPixel(pixels, x: 120, rgb: [0, 0, 0], tolerance: 1)
+        createdColorPixel(pixels, x: 74, rgb: [0, 255, 0], tolerance: 1)
+        createdColorPixel(pixels, x: 70, rgb: [0, 0, 0], tolerance: 1)
+    }
+
     /// Script writes to a clone's effect constants reach only the clone's effect pass (1401e7170.c:441-464).
     @objc func testCreatedEffectCloneConstantWriteReachesOnlyItsEffectPass() async throws {
         let source = """

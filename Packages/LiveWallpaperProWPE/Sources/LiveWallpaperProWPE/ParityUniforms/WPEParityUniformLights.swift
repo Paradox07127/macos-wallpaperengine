@@ -168,6 +168,7 @@ public struct WPEParityUniformLights: Sendable, Equatable {
         }
         viewProjection = view.viewProjection
         let (width, height) = (view.viewport.x, view.viewport.y)
+        guard max(width, height) > 0 else { return }
         let grid = width < height
             ? SIMD2(min(max((height / 2 + width * 24) / height, 1), 24), 24)
             : SIMD2(24, min(max((width / 2 + height * 24) / width, 1), 24))

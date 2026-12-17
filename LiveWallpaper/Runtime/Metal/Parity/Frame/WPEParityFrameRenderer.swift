@@ -557,6 +557,9 @@ final class WPEParityFrameRenderer {
             let object = state.objects[index]
             transforms.setTransform(objectID, origin: object.origin, angles: object.angles, scale: object.scale)
         }
+        for (id, size) in scriptImageSizes(state) {
+            transforms.setSize(id, size: size)
+        }
         transforms.refreshWorlds { self.instance.puppets[$0]?.boneWorld }
         return transforms
     }
@@ -1009,10 +1012,11 @@ final class WPEParityFrameRenderer {
         applyAnimationLayerFields()
         applyTransforms()
         let forces = sceneForces
-        for id in instance.puppets.keys where plan.scene.models[id] == nil || instance.state.object(id)?.visible != false {
+        let advancedPuppets = Set(instance.puppets.keys.filter { plan.scene.models[$0] == nil || instance.state.isVisible($0) })
+        for id in advancedPuppets {
             instance.puppets[id]?.advance(dt: Double(instance.clock.frametime), model: layers.model(id), forces: forces)
         }
-        for (id, puppet) in instance.puppets where puppet.rootMotion != .zero {
+        for (id, puppet) in instance.puppets where advancedPuppets.contains(id) && puppet.rootMotion != .zero {
             let enabled = if case let .vector(value)? = instance.state.scriptField("rootmotion", of: id) {
                 value.x != 0
             } else {
@@ -1077,7 +1081,7 @@ final class WPEParityFrameRenderer {
         }
         consumeMediaInputs()
         if let script = instance.script {
-            for id in instance.state.commonOrder {
+            for id in instance.state.commonOrder where advancedPuppets.contains(id) {
                 for event in instance.puppets[id]?.events ?? [] {
                     var payload = event.payload
                     if (try? JSONSerialization.jsonObject(with: Data(payload.utf8), options: .fragmentsAllowed)) == nil,
@@ -1091,7 +1095,7 @@ final class WPEParityFrameRenderer {
                 script.engine.dispatch(.animationEvent, payloadJSON: event.payloadJSON, target: event.objectID, state: &instance.state)
             }
             script.engine.videoEnded(ownerIDs: videos.takeEndedOwnerIDs(), state: &instance.state)
-            let endedLayers = instance.state.commonOrder.flatMap { id in
+            let endedLayers = instance.state.commonOrder.filter(advancedPuppets.contains).flatMap { id in
                 (instance.puppets[id]?.endedLayers ?? []).map { (objectID: id, index: $0) }
             }
             script.engine.animationLayersEnded(endedLayers, state: &instance.state)

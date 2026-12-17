@@ -242,7 +242,8 @@ public struct WPEParityProgramScene: Sendable {
                     let meshMaterial = meshIndex == 0 ? material
                         : WPEParityProgramMaterial(path: mesh.materialPath, assets: assets)
                     if let meshMaterial {
-                        materials[MaterialKey(objectID: image.id, effectID: nil, source: source)] = meshMaterial
+                        materials[MaterialKey(objectID: image.id, effectID: nil,
+                                              source: WPEParitySceneMaterialSource(materialPath: mesh.materialPath))] = meshMaterial
                         frameReads[mesh.materialPath] = Self.frameReads(meshMaterial, engineFlags: flags, assets: assets)
                     }
                     meshes.append(WPEParitySceneModelMesh(
