@@ -331,7 +331,8 @@ public struct WPEParityPuppetAnimator: Sendable {
         }
         poses = [Pose?](repeating: nil, count: restLocal.count)
         morphs = (directModel ? model.meshes : Array(model.meshes.prefix(1))).map { mesh in
-            mesh.morph.flatMap { $0.targets.isEmpty ? nil : ($0, directModel ? Self.vertexCount(of: mesh) : $0.vertexCount) }
+            directModel ? Self.modelMorphLayout(mesh).map { ($0.morph, $0.stride) }
+                : mesh.morph.flatMap { $0.targets.isEmpty ? nil : ($0, $0.vertexCount) }
         }
         morphModifiers = !directModel && model.meshes.first.map { $0.flags & 0x2000 != 0 } ?? false
         morphWeights = morphs.map { [Float](repeating: 0, count: $0?.morph.targets.count ?? 0) }
@@ -406,11 +407,12 @@ public struct WPEParityPuppetAnimator: Sendable {
             }
             let layer = layers[index]
             guard layer.animation.flags & 0xB800 != 0, layer.animation.id == before.0.id,
-                  let root = layer.animation.channels.first else { continue }
+                  let root = layer.animation.channels.first,
+                  root.keyframes.count >= layer.animation.keyframeCount else { continue }
             func sample(_ time: Float) -> Pose {
-                let frame = Self.frame(time: time, frameDuration: layer.frameDuration, frameCount: layer.animation.frameCount)
-                return Self.interpolate(root.keyframes[frame.a], root.keyframes[min(frame.b, root.keyframes.count - 1)],
-                                        t: frame.t)
+                let frame = Self.frame(time: time, frameDuration: layer.frameDuration, frameCount: layer.animation.frameCount,
+                                       flags: layer.animation.flags)
+                return Self.interpolate(root.keyframes[frame.a], root.keyframes[frame.b], t: frame.t)
             }
             func yaw(_ pose: Pose) -> Float {
                 let forward = pose.rotation.act(SIMD3(0, 0, 1))
@@ -761,20 +763,31 @@ public struct WPEParityPuppetAnimator: Sendable {
     }
 
     public static func modelMorphBuffer(_ mesh: WPEPuppetMesh) -> [Int16]? {
-        guard let morph = mesh.morph, !morph.targets.isEmpty else { return nil }
-        let stride = vertexCount(of: mesh)
-        let width = mesh.flags & 0x400 != 0 ? 6 : 4
+        guard let layout = modelMorphLayout(mesh) else { return nil }
+        let (morph, stride, width) = layout
+        let count = min(morph.vertexCount, stride)
+        guard morph.targets.allSatisfy({ target in
+            target.positions.count >= count * 3 && (width == 4 || (target.normals?.count ?? count * 3) >= count * 3)
+        }) else { return nil }
         var lanes = [Int16](repeating: 0, count: width * morph.targets.count * stride)
         for (targetIndex, target) in morph.targets.enumerated() {
-            for vertex in 0 ..< min(morph.vertexCount, stride) {
+            for vertex in 0 ..< count {
                 let entry = (targetIndex * stride + vertex) * width
                 lanes.replaceSubrange(entry ..< entry + 3, with: target.positions[vertex * 3 ..< vertex * 3 + 3])
-                if let normals = target.normals {
+                if width == 6, let normals = target.normals {
                     lanes.replaceSubrange(entry + 3 ..< entry + 6, with: normals[vertex * 3 ..< vertex * 3 + 3])
                 }
             }
         }
         return lanes
+    }
+
+    private static func modelMorphLayout(_ mesh: WPEPuppetMesh) -> (morph: WPEPuppetMorph, stride: Int, width: Int)? {
+        guard let morph = mesh.morph, (1 ... 256).contains(morph.targets.count) else { return nil }
+        let stride = vertexCount(of: mesh)
+        let width = mesh.flags & 0x400 != 0 ? 6 : 4
+        guard stride * width * MemoryLayout<Int16>.size * morph.targets.count <= Int(Int32.max) else { return nil }
+        return (morph, stride, width)
     }
 
     private static func vertexCount(of mesh: WPEPuppetMesh) -> Int {
@@ -788,12 +801,13 @@ public struct WPEParityPuppetAnimator: Sendable {
         }
     }
 
-    /// FUN_140170580 truncates the Float quotient to Int32 with CVTTSS2SI before clamping A. Its masked-invalid
-    /// result is Int32.min, including NaN, infinity and finite overflow; the interpolation factor stays unchanged.
-    static func frame(time: Float, frameDuration: Float, frameCount: Int) -> (a: Int, b: Int, t: Float) {
-        let index = Int32(exactly: (time / frameDuration).rounded(.towardZero)) ?? Int32.min
-        let a = min(max(Int(index), 0), max(frameCount - 1, 0))
-        return (a, min(a + 1, frameCount), time.truncatingRemainder(dividingBy: frameDuration) / frameDuration)
+    static func frame(time: Float, frameDuration: Float, frameCount: Int, flags: UInt32) -> (a: Int, b: Int, t: Float) {
+        let quotient = time / frameDuration
+        let upper = Float(frameCount) > quotient ? quotient : Float(frameCount)
+        let position = upper < 0 ? 0 : upper
+        let a = max(min(Int(position), frameCount - 1), 0)
+        guard a + 1 >= frameCount else { return (a, a + 1, position - Float(a)) }
+        return (a, flags & 4 != 0 ? 0 : flags & 8 != 0 ? a : frameCount, position - Float(a))
     }
 
     private static func world(locals: [simd_float4x4], parents: [Int?]) -> [simd_float4x4] {
@@ -825,7 +839,8 @@ public struct WPEParityPuppetAnimator: Sendable {
         var targetPoses = [Pose?](repeating: nil, count: targetRest.count)
         func accumulate(_ channels: [WPEPuppetAnimChannel], frame: (a: Int, b: Int, t: Float), weight: Float,
                         into samples: inout [Pose?], totals: inout [Float]) {
-            for channel in channels where samples.indices.contains(channel.boneIndex) {
+            for channel in channels where channel.flags & 1 == 0 && samples.indices.contains(channel.boneIndex)
+                && channel.keyframes.count > max(frame.a, frame.b) {
                 let index = channel.boneIndex
                 let sample = Self.interpolate(channel.keyframes[frame.a], channel.keyframes[frame.b], t: frame.t)
                 totals[index] += weight
@@ -848,17 +863,27 @@ public struct WPEParityPuppetAnimator: Sendable {
             }
         }
         var animated = false
+        var samples = [Pose?](repeating: nil, count: poses.count)
+        var totals = [Float](repeating: 0, count: poses.count)
+        var targetSamples = [Pose?](repeating: nil, count: targetRest.count)
+        var targetTotals = [Float](repeating: 0, count: targetRest.count)
         for layer in layers where layer.enabled {
             animated = true
-            var samples = [Pose?](repeating: nil, count: poses.count)
-            var totals = [Float](repeating: 0, count: poses.count)
-            var targetSamples = [Pose?](repeating: nil, count: targetRest.count)
-            var targetTotals = [Float](repeating: 0, count: targetRest.count)
-            let entries = motionEntries(layer).map { entry in
-                let full = Self.frame(time: entry.time, frameDuration: 1 / entry.animation.fps,
-                                      frameCount: entry.animation.frameCount)
-                return (animation: entry.animation, weight: entry.weight,
-                        frame: (a: full.a, b: min(full.b, entry.animation.keyframeCount - 1), t: full.t))
+            for index in samples.indices {
+                samples[index] = nil
+                totals[index] = 0
+            }
+            for index in targetSamples.indices {
+                targetSamples[index] = nil
+                targetTotals[index] = 0
+            }
+            let motion = motionEntries(layer)
+            let records = directModel
+                ? motion : motion.prefix(1).map { (animation: $0.animation, time: $0.time, weight: Float(1)) }
+            let entries = records.map { entry in
+                (animation: entry.animation, weight: entry.weight,
+                 frame: Self.frame(time: entry.time, frameDuration: 1 / entry.animation.fps,
+                                   frameCount: entry.animation.frameCount, flags: entry.animation.flags))
             }
             if directModel {
                 evaluateModelMorph(entries, weight: layer.weight, additive: layer.additive)
@@ -873,8 +898,8 @@ public struct WPEParityPuppetAnimator: Sendable {
                 evaluateConstraintWeights(entry.animation, frame: frame, weight: layer.weight * entry.weight,
                                           additive: layer.additive)
                 accumulate(entry.animation.channels, frame: frame, weight: entry.weight, into: &samples, totals: &totals)
-                accumulate((entry.animation.tail?.targetChannels ?? []).filter { $0.flags & 1 == 0 }, frame: frame,
-                           weight: entry.weight, into: &targetSamples, totals: &targetTotals)
+                accumulate(entry.animation.tail?.targetChannels ?? [], frame: frame, weight: entry.weight,
+                           into: &targetSamples, totals: &targetTotals)
             }
             apply(samples, of: layer, onto: &poses, rest: restPose)
             apply(targetSamples, of: layer, onto: &targetPoses, rest: targetRest)
@@ -1325,7 +1350,8 @@ public struct WPEParityPuppetAnimator: Sendable {
     private mutating func evaluateMorph(_ animation: WPEPuppetAnimation, frame: (a: Int, b: Int, t: Float),
                                         weight: Float, additive: Bool) {
         guard let tracks = animation.tail?.morphTracks.first, !morphWeights.isEmpty else { return }
-        for track in tracks where morphWeights[0].indices.contains(track.targetIndex) {
+        for track in tracks where morphWeights[0].indices.contains(track.targetIndex)
+            && track.values.count > max(frame.a, frame.b) {
             let target = track.targetIndex
             let sample = track.values[frame.a] * (1 - frame.t) + track.values[frame.b] * frame.t
             let previous = morphWeights[0][target]
@@ -1350,23 +1376,37 @@ public struct WPEParityPuppetAnimator: Sendable {
             let blocks = entries.map { entry in
                 entry.animation.tail.flatMap { $0.morphTracks.indices.contains(mesh) ? $0.morphTracks[mesh] : nil } ?? []
             }
-            for target in Set(blocks.joined().map(\.targetIndex)) where morphWeights[mesh].indices.contains(target) {
-                let previous = morphWeights[mesh][target]
-                let samples = zip(entries, blocks).map { entry, block in
-                    block.first { $0.targetIndex == target }.map {
-                        $0.values[entry.frame.a] * (1 - entry.frame.t) + $0.values[entry.frame.b] * entry.frame.t
-                    }
+            var cursors = [Int](repeating: 0, count: blocks.count)
+            while true {
+                var next: Int?
+                for (block, cursor) in zip(blocks, cursors) where cursor < block.count {
+                    next = min(next ?? block[cursor].targetIndex, block[cursor].targetIndex)
                 }
-                let sample: Float
-                if entries.count == 1, let only = samples[0] {
+                guard let target = next else { break }
+                let inRange = morphWeights[mesh].indices.contains(target)
+                let previous = inRange ? morphWeights[mesh][target] : 0
+                var sample: Float = 0
+                var only: Float?
+                for (index, entry) in entries.enumerated() {
+                    var value: Float?
+                    if cursors[index] < blocks[index].count, blocks[index][cursors[index]].targetIndex == target {
+                        let values = blocks[index][cursors[index]].values
+                        cursors[index] += 1
+                        if values.count > max(entry.frame.a, entry.frame.b) {
+                            value = values[entry.frame.a] * (1 - entry.frame.t) + values[entry.frame.b] * entry.frame.t
+                        }
+                    }
+                    only = value
+                    sample += entry.weight * (value ?? (additive ? 0 : previous))
+                }
+                guard inRange else { continue }
+                if entries.count == 1 {
+                    guard let only, !additive || abs(only) >= .ulpOfOne else { continue }
                     sample = only
-                    guard !additive || abs(sample) >= .ulpOfOne else { continue }
                     if !additive, weight == 1 {
                         morphWeights[mesh][target] = sample
                         continue
                     }
-                } else {
-                    sample = zip(entries, samples).reduce(0) { $0 + $1.0.weight * ($1.1 ?? (additive ? 0 : previous)) }
                 }
                 if additive {
                     let added = sample * weight
@@ -1381,7 +1421,8 @@ public struct WPEParityPuppetAnimator: Sendable {
     private mutating func evaluateConstraintWeights(_ animation: WPEPuppetAnimation, frame: (a: Int, b: Int, t: Float),
                                                     weight: Float, additive: Bool) {
         guard let curves = animation.tail?.constraintCurves else { return }
-        for (slot, curve) in curves.enumerated() where constraintWeights.indices.contains(slot) && curve.reserved & 1 == 0 {
+        for (slot, curve) in curves.enumerated() where constraintWeights.indices.contains(slot) && curve.reserved & 1 == 0
+            && curve.values.count > max(frame.a, frame.b) {
             let sample = curve.values[frame.a] * (1 - frame.t) + curve.values[frame.b] * frame.t
             if additive {
                 constraintWeights[slot] += sample * weight

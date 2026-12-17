@@ -35,10 +35,10 @@ final class ParityPuppetStateMachineTests: XCTestCase {
         )
     }
 
-    private func animator(_ machine: WPEPuppetStateMachine) -> WPEParityPuppetAnimator {
+    private func animator(_ machine: WPEPuppetStateMachine, directModel: Bool = false) -> WPEParityPuppetAnimator {
         WPEParityPuppetAnimator(model: model(machine: machine), layers: [
             WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: -1, stateMachine: 5),
-        ])
+        ], directModel: directModel)
     }
 
     private func rootX(_ animator: WPEParityPuppetAnimator) -> Float {
@@ -68,12 +68,22 @@ final class ParityPuppetStateMachineTests: XCTestCase {
     }
 
     func testCrossfadeEasesFromThePreviousStateOverTheBlendTime() {
-        var animator = animator(machine(.init(id: 20, target: 1, destination: 1, blend: 0.4, flags: 0x20)))
+        var animator = animator(machine(.init(id: 20, target: 1, destination: 1, blend: 0.4, flags: 0x20)),
+                                directModel: true)
         XCTAssertTrue(animator.requestTarget(at: 0, named: "run", force: false, blend: -1))
         animator.advance(dt: 0.2)
         XCTAssertEqual(rootX(animator), 8 * 0.25, accuracy: 1e-4)
         animator.advance(dt: 0.2)
         XCTAssertEqual(rootX(animator), 8, accuracy: 1e-4)
+    }
+
+    func testPuppetCrossfadeShowsOnlyTheFirstMotionRecord() {
+        var puppet = animator(machine(.init(id: 20, target: 1, destination: 1, blend: 0.4, flags: 0x20)))
+        XCTAssertTrue(puppet.requestTarget(at: 0, named: "run", force: false, blend: -1))
+        puppet.advance(dt: 0.2)
+        XCTAssertEqual(rootX(puppet), 0, accuracy: 1e-4)
+        puppet.advance(dt: 0.2)
+        XCTAssertEqual(rootX(puppet), 8, accuracy: 1e-4)
     }
 
     func testForcedRequestSkipsTheTransitionAndTheFade() {
@@ -169,15 +179,23 @@ final class ParityPuppetStateMachineTests: XCTestCase {
         let blend = WPEPuppetBlendAnimation(id: 4, name: "move", parameterX: 0, parameterY: nil, samples: [
             .init(animation: 0, position: SIMD2(0, 0)), .init(animation: 1, position: SIMD2(1, 0)),
         ], referenceSample: 0)
-        var animator = WPEParityPuppetAnimator(model: model(blends: [blend]), layers: [
-            WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: -1, blendAnimation: 4,
-                                   parameters: [3: 1]),
-        ])
-        XCTAssertEqual(rootX(animator), 2, accuracy: 1e-4)
-        XCTAssertTrue(animator.setBlendParameter(9, named: "speed", at: 0))
-        animator.advance(dt: 0)
-        XCTAssertEqual(rootX(animator), 8, accuracy: 1e-4)
-        XCTAssertFalse(animator.setBlendParameter(.nan, named: "speed", at: 0))
+        func animator(directModel: Bool) -> WPEParityPuppetAnimator {
+            WPEParityPuppetAnimator(model: model(blends: [blend]), layers: [
+                WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: -1, blendAnimation: 4,
+                                       parameters: [3: 1]),
+            ], directModel: directModel)
+        }
+        var direct = animator(directModel: true)
+        XCTAssertEqual(rootX(direct), 2, accuracy: 1e-4)
+        XCTAssertTrue(direct.setBlendParameter(9, named: "speed", at: 0))
+        direct.advance(dt: 0)
+        XCTAssertEqual(rootX(direct), 8, accuracy: 1e-4)
+        XCTAssertFalse(direct.setBlendParameter(.nan, named: "speed", at: 0))
+        var puppet = animator(directModel: false)
+        XCTAssertEqual(rootX(puppet), 0, accuracy: 1e-4)
+        XCTAssertTrue(puppet.setBlendParameter(9, named: "speed", at: 0))
+        puppet.advance(dt: 0)
+        XCTAssertEqual(rootX(puppet), 8, accuracy: 1e-4)
     }
 
     func testRootMotionExtractsOnlyTheFlaggedAxes() {

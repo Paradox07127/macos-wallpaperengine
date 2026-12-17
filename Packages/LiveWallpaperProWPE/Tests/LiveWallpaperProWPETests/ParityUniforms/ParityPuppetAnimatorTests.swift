@@ -203,60 +203,49 @@ final class ParityPuppetAnimatorTests: XCTestCase {
         XCTAssertTrue(animator.layers[0].finished)
         animator.advance(dt: 0.25)
         XCTAssertEqual(animator.layers[0].time, 0.5)
-        let frame = WPEParityPuppetAnimator.frame(time: 0.5, frameDuration: 0.25, frameCount: 2)
+        let frame = WPEParityPuppetAnimator.frame(time: 0.5, frameDuration: 0.25, frameCount: 2, flags: 0)
         XCTAssertEqual([frame.a, frame.b], [1, 2])
+        XCTAssertEqual(frame.t, 1)
     }
 
     func testFrameIndicesFollowWPE() {
-        let mid = WPEParityPuppetAnimator.frame(time: 0.3125, frameDuration: 0.25, frameCount: 4)
+        let mid = WPEParityPuppetAnimator.frame(time: 0.3125, frameDuration: 0.25, frameCount: 4, flags: 0)
         XCTAssertEqual([mid.a, mid.b], [1, 2])
         XCTAssertEqual(mid.t, 0.25, accuracy: 1e-6)
-        let start = WPEParityPuppetAnimator.frame(time: 0, frameDuration: 0.25, frameCount: 4)
+        let start = WPEParityPuppetAnimator.frame(time: 0, frameDuration: 0.25, frameCount: 4, flags: 0)
         XCTAssertEqual([start.a, start.b], [0, 1])
+        let wrapped = WPEParityPuppetAnimator.frame(time: 3.5, frameDuration: 1, frameCount: 4, flags: 4)
+        XCTAssertEqual([wrapped.a, wrapped.b], [3, 0])
+        let held = WPEParityPuppetAnimator.frame(time: 3.5, frameDuration: 1, frameCount: 4, flags: 8)
+        XCTAssertEqual([held.a, held.b], [3, 3])
     }
 
-    func testNativeInt32FrameConversionHandlesInvalidAndBoundaryQuotients() {
-        // 1401705be is CVTTSS2SI ecx: invalid returns 0x80000000, then 1401705cb..5d8 selects A=0.
-        // Float immediately below +2^31 is valid; +2^31 itself is invalid, rather than clamped to the last frame.
-        let cases: [(time: Float, duration: Float, indices: [Int])] = [
-            (33.25, 1, [3, 4]), (-0.75, 1, [0, 1]),
-            (Float(bitPattern: 0x4EFF_FFFF), 1, [3, 4]),
-            (Float(bitPattern: 0x4F00_0000), 1, [0, 1]),
-            (Float(bitPattern: 0x4F00_0001), 1, [0, 1]),
-            (Float(bitPattern: 0xCEFF_FFFF), 1, [0, 1]),
-            (Float(bitPattern: 0xCF00_0000), 1, [0, 1]),
-            (Float(bitPattern: 0xCF00_0001), 1, [0, 1]),
-            (.greatestFiniteMagnitude, 1, [0, 1]), (-.greatestFiniteMagnitude, 1, [0, 1]),
-            (1_073_741_824, 0.5, [0, 1]), (100, .leastNormalMagnitude, [0, 1]),
-            (.nan, 1, [0, 1]), (.infinity, 1, [0, 1]), (-.infinity, 1, [0, 1]),
+    func testFramePositionClampsToTheClipBeforeSelectingKeys() {
+        let cases: [(time: Float, duration: Float, indices: [Int], t: Float)] = [
+            (33.25, 1, [3, 4], 1), (-0.75, 1, [0, 1], 0), (2, 1, [2, 3], 0), (4, 1, [3, 4], 1),
+            (Float(bitPattern: 0x4F00_0000), 1, [3, 4], 1), (Float(bitPattern: 0xCF00_0000), 1, [0, 1], 0),
+            (.greatestFiniteMagnitude, 1, [3, 4], 1), (-.greatestFiniteMagnitude, 1, [0, 1], 0),
+            (100, .leastNormalMagnitude, [3, 4], 1),
+            (.nan, 1, [3, 4], 1), (.infinity, 1, [3, 4], 1), (-.infinity, 1, [0, 1], 0),
         ]
         for value in cases {
-            let frame = WPEParityPuppetAnimator.frame(time: value.time, frameDuration: value.duration, frameCount: 4)
+            let frame = WPEParityPuppetAnimator.frame(time: value.time, frameDuration: value.duration, frameCount: 4,
+                                                      flags: 0)
             XCTAssertEqual([frame.a, frame.b], value.indices, "time=\(value.time), duration=\(value.duration)")
-            if !value.time.isFinite {
-                XCTAssertTrue(frame.t.isNaN, "the native remainder stays NaN")
-            }
+            XCTAssertEqual(frame.t, value.t, "time=\(value.time), duration=\(value.duration)")
         }
-        let negative = WPEParityPuppetAnimator.frame(time: -0.75, frameDuration: 1, frameCount: 4)
-        XCTAssertEqual(negative.t, -0.75, "index qualification does not clamp the native interpolation factor")
 
-        // Drive the same conversion through the newly exposed host control and the real pose evaluation.
         var animator = WPEParityPuppetAnimator(model: rotatingChild(frames: 2), layers: [layer(7)])
         XCTAssertTrue(animator.controlLayer(at: 0, action: .pause))
-        XCTAssertTrue(animator.controlLayer(at: 0, action: .setFrame(Float(bitPattern: 0x4EFF_FFFF))))
-        animator.advance(dt: 0)
-        let last = translation(SIMD3(1, 2, 0)) * simd_float4x4(rotationZ(.pi / 2))
-            * translation(SIMD3(-1, -2, 0))
-        assertEqual(animator.palette[1], last)
-        XCTAssertTrue(animator.controlLayer(at: 0, action: .setFrame(Float(bitPattern: 0x4F00_0000))))
-        animator.advance(dt: 0)
-        assertEqual(animator.palette[1], matrix_identity_float4x4)
-        for frame: Float in [.nan, .infinity, -.infinity] {
+        let last = translation(SIMD3(1, 2, 0)) * simd_float4x4(rotationZ(.pi)) * translation(SIMD3(-1, -2, 0))
+        for frame: Float in [.nan, .infinity, Float(bitPattern: 0x4F00_0000)] {
             XCTAssertTrue(animator.controlLayer(at: 0, action: .setFrame(frame)))
             animator.advance(dt: 0)
-            XCTAssertTrue(animator.palette[1].columns.0.x.isNaN,
-                          "the native nonfinite sample remains nonfinite without an integer-conversion trap")
+            assertEqual(animator.palette[1], last)
         }
+        XCTAssertTrue(animator.controlLayer(at: 0, action: .setFrame(-.infinity)))
+        animator.advance(dt: 0)
+        assertEqual(animator.palette[1], matrix_identity_float4x4)
     }
 
     func testRateScalesAdvance() {
@@ -562,5 +551,130 @@ final class ParityPuppetAnimatorTests: XCTestCase {
         let normalMesh = modelMorphMesh(vertices: 2, flags: 0x400, targets: normal, morphVertices: 1)
         let withNormals = try XCTUnwrap(WPEParityPuppetAnimator.modelMorphBuffer(normalMesh))
         XCTAssertEqual(withNormals, [1, 2, 3, 4, 5, 6, 0, 0, 0, 0, 0, 0])
+    }
+
+    func testFinishedSingleSamplesItsEndpointKey() {
+        var animator = WPEParityPuppetAnimator(model: rotatingChild(mode: "single", frames: 2), layers: [layer(7)])
+        animator.advance(dt: 0.625)
+        let endpoint = translation(SIMD3(1, 2, 0)) * simd_float4x4(rotationZ(.pi)) * translation(SIMD3(-1, -2, 0))
+        assertEqual(animator.palette[1], endpoint)
+    }
+
+    func testLastIntervalWrapsToTheFirstKeyOnlyForWrappingClips() {
+        func clip(flags: UInt32) -> WPEPuppetAnimation {
+            let root = [key(0, SIMD3(1, 0, 0)), key(1, SIMD3(1, 0, 0))]
+            let child = [key(0, SIMD3(0, 2, 0)), key(1, SIMD3(0, 2, 0), rotationZ: .pi / 2)]
+            return WPEPuppetAnimation(id: 7, name: "edge", mode: "loop", fps: 4, frameCount: 2,
+                                      channels: [WPEPuppetAnimChannel(boneIndex: 0, keyframes: root),
+                                                 WPEPuppetAnimChannel(boneIndex: 1, keyframes: child)], flags: flags)
+        }
+        func palette(flags: UInt32) -> simd_float4x4 {
+            var animator = WPEParityPuppetAnimator(model: chain([clip(flags: flags)]), layers: [layer(7)])
+            animator.advance(dt: 0.375)
+            return animator.palette[1]
+        }
+        let pivot = (translation(SIMD3(1, 2, 0)), translation(SIMD3(-1, -2, 0)))
+        assertEqual(palette(flags: 4), pivot.0 * simd_float4x4(rotationZ(.pi / 4)) * pivot.1)
+        assertEqual(palette(flags: 8), pivot.0 * simd_float4x4(rotationZ(.pi / 2)) * pivot.1)
+    }
+
+    func testDisabledBoneChannelLeavesItsBoneAtRest() {
+        let root = (0 ... 1).map { key($0, SIMD3(1, 0, 0)) }
+        let placeholder = (0 ... 1).map { key($0, SIMD3(5, 5, 5), rotationZ: 1) }
+        let clip = WPEPuppetAnimation(id: 7, name: "masked", mode: "loop", fps: 4, frameCount: 1,
+                                      channels: [WPEPuppetAnimChannel(boneIndex: 0, keyframes: root),
+                                                 WPEPuppetAnimChannel(boneIndex: 1, keyframes: placeholder, flags: 1)])
+        for direct in [false, true] {
+            var animator = WPEParityPuppetAnimator(model: chain([clip]), layers: [layer(7)], directModel: direct)
+            animator.advance(dt: 0.125)
+            assertEqual(animator.palette[1], matrix_identity_float4x4)
+        }
+    }
+
+    func testTracksShorterThanTheClipAreNotSampledPastTheirEnd() {
+        let short = [key(0, SIMD3(1, 0, 0))]
+        let tail = WPEPuppetAnimationTail(
+            mdlaVersion: 6, sourceRange: 0 ..< 0, blendCurves: nil, scalarCurves: nil, unknownSegments: [],
+            morphTracks: [[WPEPuppetMorphTrack(targetIndex: 0, values: [1])]],
+            targetChannels: [WPEPuppetAnimChannel(boneIndex: 0, keyframes: short)],
+            constraintCurves: [WPEPuppetAnimationCurve(reserved: 0, values: [1], sourceRange: 0 ..< 0)]
+        )
+        let clip = WPEPuppetAnimation(id: 7, name: "short", mode: "loop", fps: 4, frameCount: 2,
+                                      channels: [WPEPuppetAnimChannel(boneIndex: 0, keyframes: short)], tail: tail)
+        let ik = WPEPuppetIK(
+            targets: [WPEPuppetIK.Target(name: "goal", boneIndex: 1, kind: 0, matrix: matrix_identity_float4x4)],
+            constraints: [WPEPuppetIK.Constraint(boneIndex: 1, weightIndex: 0, sourceBone: 0, flags: 0, parameter: 0,
+                                                 value: 0)]
+        )
+        let target = WPEPuppetMorph.Target(name: "t", positions: [1, 2, 3], normals: nil, alpha: nil)
+        let model = WPEPuppetModel(version: 26, meshes: [modelMorphMesh(vertices: 1, targets: [target], morphVertices: 1)],
+                                   bones: chain([]).bones, animations: [clip], ik: ik)
+        for direct in [false, true] {
+            var animator = WPEParityPuppetAnimator(model: model, layers: [layer(7)], directModel: direct)
+            animator.advance(dt: 0.3)
+            assertEqual(animator.palette[0], matrix_identity_float4x4)
+            assertEqual(animator.palette[1], matrix_identity_float4x4)
+            XCTAssertEqual(lanes(animator.values(mesh: 0)["g_MorphWeights"]).first, [0, 0, 0, 0])
+        }
+    }
+
+    func testModelMorphBufferRejectsMoreTargetsThanTheNativeLoaderAccepts() {
+        let target = WPEPuppetMorph.Target(name: "t", positions: [1, 2, 3], normals: nil, alpha: nil)
+        let accepted = modelMorphMesh(vertices: 1, targets: Array(repeating: target, count: 256), morphVertices: 1)
+        XCTAssertEqual(WPEParityPuppetAnimator.modelMorphBuffer(accepted)?.count, 256 * 4)
+        let rejected = modelMorphMesh(vertices: 1, targets: Array(repeating: target, count: 257), morphVertices: 1)
+        XCTAssertNil(WPEParityPuppetAnimator.modelMorphBuffer(rejected))
+        let oversized = modelMorphMesh(vertices: 699_051, flags: 0x400, targets: Array(repeating: target, count: 256),
+                                       morphVertices: 1)
+        XCTAssertNil(WPEParityPuppetAnimator.modelMorphBuffer(oversized))
+        let animator = WPEParityPuppetAnimator(model: WPEPuppetModel(version: 23, meshes: [rejected]), layers: [],
+                                               directModel: true)
+        XCTAssertNil(animator.values(mesh: 0)["g_MorphTargetCount"])
+    }
+
+    func testModelMorphBufferPacksOnlyTheDeclaredLanesAndRejectsShortSources() {
+        let stray = [WPEPuppetMorph.Target(name: "p", positions: [1, 2, 3], normals: [4, 5, 6], alpha: nil)]
+        XCTAssertEqual(WPEParityPuppetAnimator.modelMorphBuffer(modelMorphMesh(vertices: 1, targets: stray,
+                                                                               morphVertices: 1)), [1, 2, 3, 0])
+        let short = [WPEPuppetMorph.Target(name: "s", positions: [1, 2, 3, 4, 5, 6], normals: [4], alpha: nil)]
+        XCTAssertNil(WPEParityPuppetAnimator.modelMorphBuffer(modelMorphMesh(vertices: 2, flags: 0x400, targets: short,
+                                                                             morphVertices: 2)))
+        XCTAssertNil(WPEParityPuppetAnimator.modelMorphBuffer(modelMorphMesh(vertices: 3, targets: short,
+                                                                             morphVertices: 3)))
+    }
+
+    func testDirectModelMorphAppliesRepeatedTargetTracksInOrder() {
+        let model = morphModel(tracks: [[WPEPuppetMorphTrack(targetIndex: 1, values: [0.2, 0.2]),
+                                         WPEPuppetMorphTrack(targetIndex: 1, values: [0.8, 0.8])], []])
+        var full = WPEParityPuppetAnimator(model: model, layers: [layer(3)], directModel: true)
+        full.advance(dt: 0)
+        XCTAssertEqual(lanes(full.values(mesh: 0)["g_MorphWeights"]).first, [0.8, 0, 0, 0])
+        var half = WPEParityPuppetAnimator(model: model, layers: [layer(3, blend: 0.5)], directModel: true)
+        half.advance(dt: 0)
+        XCTAssertEqual(lanes(half.values(mesh: 0)["g_MorphWeights"]).first?[0] ?? 0, 0.45, accuracy: 1e-6)
+    }
+
+    func testBlendedDirectModelMorphMergesEachMotionsTracksInRecordOrder() {
+        func clip(_ id: Int, _ tracks: [WPEPuppetMorphTrack]) -> WPEPuppetAnimation {
+            WPEPuppetAnimation(id: id, name: "m\(id)", mode: "loop", fps: 4, frameCount: 1, channels: [],
+                               tail: WPEPuppetAnimationTail(mdlaVersion: 4, sourceRange: 0 ..< 0, blendCurves: nil,
+                                                            scalarCurves: nil, unknownSegments: [], morphTracks: [tracks]))
+        }
+        let target = WPEPuppetMorph.Target(name: "t", positions: [1, 2, 3], normals: nil, alpha: nil)
+        let blend = WPEPuppetBlendAnimation(id: 9, name: "mix", parameterX: 0, parameterY: nil, samples: [
+            .init(animation: 0, position: SIMD2(0, 0)), .init(animation: 1, position: SIMD2(1, 0)),
+        ], referenceSample: 0)
+        let model = WPEPuppetModel(
+            version: 23, meshes: [modelMorphMesh(vertices: 1, targets: [target, target], morphVertices: 1)],
+            animations: [clip(3, [WPEPuppetMorphTrack(targetIndex: 1, values: [0.2, 0.2])]),
+                         clip(4, [WPEPuppetMorphTrack(targetIndex: 1, values: [0.6, 0.6]),
+                                  WPEPuppetMorphTrack(targetIndex: 1, values: [1, 1])])],
+            blendParameters: [WPEPuppetBlendParameter(id: 3, name: "mix", defaultValue: 0.5, minimum: 0, maximum: 1)],
+            blendAnimations: [blend]
+        )
+        let animator = WPEParityPuppetAnimator(model: model, layers: [
+            WPESceneAnimationLayer(id: 1, rate: 1, visible: true, blend: 1, animation: -1, blendAnimation: 9),
+        ], directModel: true)
+        XCTAssertEqual(lanes(animator.values(mesh: 0)["g_MorphWeights"]).first?[0] ?? 0, 0.7, accuracy: 1e-6)
     }
 }
