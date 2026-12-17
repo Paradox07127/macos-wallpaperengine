@@ -304,6 +304,9 @@ final class WPEParityModelSceneTests: XCTestCase {
         for x: Float in [0, 8] {
             floats([x, 0, 0, 0, 0, 0, 1, 1, 1])
         }
+        if animationFlags & 0x1F800 != 0 {
+            words([0])
+        }
         words([0])
         mdl.append(1)
         words([0, 8])
