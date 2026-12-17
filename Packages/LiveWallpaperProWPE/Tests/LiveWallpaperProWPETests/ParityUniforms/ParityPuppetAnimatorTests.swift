@@ -401,6 +401,22 @@ final class ParityPuppetAnimatorTests: XCTestCase {
         assertEqual(animator.palette[0], translation(SIMD3(-100, 50, 0)))
     }
 
+    func testDirectModelRestsAtItsRawBoneMatrices() {
+        let animator = WPEParityPuppetAnimator(model: sheetBone([]), layers: [], directModel: true)
+        assertEqual(animator.boneWorld[0], translation(SIMD3(100, 0, 0)))
+        assertEqual(animator.palette[0], matrix_identity_float4x4)
+    }
+
+    func testRestPoseSplitsAReflectedMatrixIntoPositiveScalesAndTheNativeQuaternion() {
+        var reflected = simd_float4x4(diagonal: SIMD4(-1, 1, 1, 1))
+        reflected.columns.3 = SIMD4(3, 4, 5, 1)
+        let pose = WPEParityPuppetAnimator.pose(of: reflected)
+        XCTAssertEqual(pose.translation, SIMD3(3, 4, 5))
+        XCTAssertEqual(pose.scale, SIMD3(1, 1, 1))
+        XCTAssertEqual(pose.rotation.real, Float(2).squareRoot() * 0.5)
+        XCTAssertEqual(pose.rotation.imag, .zero)
+    }
+
     func testBoneWorldComposesAlongParents() {
         var animator = WPEParityPuppetAnimator(model: rotatingChild(), layers: [layer(7)])
         animator.advance(dt: 0.1)

@@ -216,6 +216,74 @@ struct ParityPuppetIKTests {
         #expect(simd_length(Self.position(animator, 2) - expected) < 1e-2)
     }
 
+    @Test("A rope joint integrates gravity over the whole frame delta, not the 1/15 s bone spring cap")
+    func ropeIntegratesTheUncappedDelta() {
+        var forces = WPEParityPuppetAnimator.SceneForces()
+        forces.gravityDirection = SIMD3(0, 0, -1)
+        forces.gravityStrength = 3
+        var animator = Self.animator(sections: 2, target: SIMD3(12, 9, 0), endJSON: #"{"ik":true,"ge":true,"m":2}"#,
+                                     linkFlags: 4)
+        animator.advance(dt: 0.1, forces: forces)
+        #expect(simd_length(Self.position(animator, 2) - SIMD3(10, 0, -6 * 0.01)) < 1e-6)
+    }
+
+    @Test("A held zero-delta update keeps a moving rope in place and does not change how it resumes")
+    func heldUpdateFreezesTheRope() {
+        var forces = WPEParityPuppetAnimator.SceneForces()
+        forces.gravityDirection = SIMD3(0, 0, -1)
+        forces.gravityStrength = 3
+        func animator() -> WPEParityPuppetAnimator {
+            var animator = Self.animator(sections: 2, target: SIMD3(12, 9, 0),
+                                         endJSON: #"{"ik":true,"ge":true,"m":2}"#, linkFlags: 4)
+            animator.advance(dt: 1.0 / 30, forces: forces)
+            animator.advance(dt: 1.0 / 30, forces: forces)
+            return animator
+        }
+        var held = animator(), unheld = animator()
+        let moving = Self.position(held, 2)
+        held.advance(dt: 0, forces: forces)
+        held.advance(dt: 0, forces: forces)
+        #expect(simd_length(Self.position(held, 2) - moving) < 1e-6)
+        held.advance(dt: 1.0 / 30, forces: forces)
+        unheld.advance(dt: 1.0 / 30, forces: forces)
+        #expect(held.boneWorld == unheld.boneWorld)
+    }
+
+    @Test("On the first pass a reach constraint reflects a joint bent toward the source axis onto the other side")
+    func reachConstraintReflectsTheBend() {
+        var animator = Self.animator(sections: 2, target: SIMD3(5, 12, 0), goalConstraint: (0x10000, 1),
+                                     constraintSource: SIMD3(0, 12, 0))
+        animator.advance(dt: 1.0 / 30)
+        let shoulder = Self.position(animator, 1), elbow = Self.position(animator, 2), hand = Self.position(animator, 3)
+        #expect(simd_length(hand - SIMD3(5, 12, 0)) < 0.32)
+        #expect(simd_cross(hand - shoulder, elbow - shoulder).z > 1)
+    }
+
+    @Test("A flag-2 goal already on the source axis stays finite and in place")
+    func axisGoalOnTheAxisStaysFinite() {
+        var animator = Self.animator(sections: 2, target: SIMD3(12, 0, 0), goalConstraint: (2, 0.5))
+        animator.advance(dt: 1.0 / 30)
+        #expect(Self.finite(animator))
+    }
+
+    @Test("A goal on the chain root stays finite with a minimum distance or with zero-length sections")
+    func degenerateChainsStayFinite() {
+        var rooted = Self.animator(sections: 2, target: .zero, minimum: 5)
+        rooted.advance(dt: 1.0 / 30)
+        #expect(Self.finite(rooted))
+        var folded = Self.animator(sections: 2, target: .zero, sectionLength: 0)
+        folded.advance(dt: 1.0 / 30)
+        #expect(Self.finite(folded))
+    }
+
+    private static func finite(_ animator: WPEParityPuppetAnimator) -> Bool {
+        (animator.boneWorld + animator.palette).allSatisfy { matrix in
+            [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3].allSatisfy {
+                $0.x.isFinite && $0.y.isFinite && $0.z.isFinite && $0.w.isFinite
+            }
+        }
+    }
+
     private static func bend(_ animator: WPEParityPuppetAnimator) -> Float {
         let upper = position(animator, 2) - position(animator, 1)
         let lower = position(animator, 3) - position(animator, 2)
@@ -243,6 +311,7 @@ struct ParityPuppetIKTests {
                                  restTarget: SIMD3<Float>? = nil, animated: Bool = true,
                                  targetTrack: (flags: UInt32, translation: SIMD3<Float>)? = nil,
                                  goalConstraint: (flags: UInt32, weight: Float)? = nil,
+                                 constraintSource: SIMD3<Float>? = nil, sectionLength: Float = 10, minimum: Float = 0,
                                  linkFlags: UInt32 = 1) -> WPEParityPuppetAnimator {
         func floats(_ matrix: simd_float4x4) -> [Float] {
             [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
@@ -254,21 +323,28 @@ struct ParityPuppetIKTests {
         ]
         for index in 2 ... end {
             let json = index == end ? endJSON : jointJSON
-            bones.append(WPEPuppetBone(index: index, parentIndex: index - 1, rawMatrix: floats(translation(SIMD3(10, 0, 0))),
+            bones.append(WPEPuppetBone(index: index, parentIndex: index - 1,
+                                       rawMatrix: floats(translation(SIMD3(sectionLength, 0, 0))),
                                        name: "joint\(index)", simulationType: 2, simulationJSON: json,
                                        physics: WPEPuppetBonePhysics(json: json, mdlvVersion: 26)))
         }
-        let link = WPEPuppetIK.Link(boneIndex: end, flags: linkFlags, reach: Float(10 * sections), minimum: 0,
-                                    bones: Array(1 ... end))
+        if let constraintSource {
+            bones.append(WPEPuppetBone(index: end + 1, parentIndex: nil, rawMatrix: floats(translation(constraintSource)),
+                                       name: "source"))
+        }
+        let link = WPEPuppetIK.Link(boneIndex: end, flags: linkFlags, reach: sectionLength * Float(sections),
+                                    minimum: minimum, bones: Array(1 ... end))
         let ik = WPEPuppetIK(
             targets: [WPEPuppetIK.Target(name: "goal", boneIndex: end, kind: 0, matrix: translation(target),
                                          restMatrix: restTarget.map(translation))],
-            lengths: [0, 0] + [Float](repeating: 10, count: sections),
+            lengths: [0, 0] + [Float](repeating: sectionLength, count: sections),
             restDirections: (0 ... end).map { $0 >= 1 && $0 < end ? [$0 + 1: SIMD3(1, 0, 0)] : [:] },
             chains: [WPEPuppetIK.Chain(boneIndex: 1, targets: goalConstraint == nil ? [] : [0],
                                        segments: [WPEPuppetIK.Segment(boneIndex: 1, links: [link])])],
-            constraints: goalConstraint.map { [WPEPuppetIK.Constraint(boneIndex: end, weightIndex: 0, sourceBone: 0,
-                                                                      flags: $0.flags, parameter: 0, value: 0)] } ?? []
+            constraints: goalConstraint.map {
+                [WPEPuppetIK.Constraint(boneIndex: end, weightIndex: 0, sourceBone: constraintSource == nil ? 0 : end + 1,
+                                        flags: $0.flags, parameter: 0, value: 0)]
+            } ?? []
         )
         let channels: [WPEPuppetAnimChannel] = targetTrack.map { track in
             let key = WPEPuppetAnimKey(frame: 0, translation: track.translation, euler: .zero, scale: .one)

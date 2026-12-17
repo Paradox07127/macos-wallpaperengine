@@ -288,7 +288,7 @@ public struct WPEParityPuppetAnimator: Sendable {
         }
         // 1401fdf90.c:583-593: the extras replace the rest pose only; 1401fbae0.c:356-464 binds from raw.
         let extras = model.bones.compactMap { $0.restMatrix.flatMap(WPEMdlParser.matrix(fromColumnMajorFloats:)) }
-        restLocal = extras.count == rawLocal.count ? extras : rawLocal
+        restLocal = !directModel && extras.count == rawLocal.count ? extras : rawLocal
         restPose = restLocal.map { Self.pose(of: $0) }
         bindWorld = Self.world(locals: rawLocal, parents: parents)
         inverseBindWorld = bindWorld.map(\.inverse)
@@ -431,7 +431,7 @@ public struct WPEParityPuppetAnimator: Sendable {
             rootMotion += delta * mask * layer.weight
         }
         layers.removeAll { $0.playsOnce && $0.finished }
-        evaluate(step: (min(Float(dt), 1 / 15), model, forces))
+        evaluate(step: (Float(dt), model, forces))
     }
 
     @discardableResult
@@ -939,7 +939,7 @@ public struct WPEParityPuppetAnimator: Sendable {
             if !physicsStates.isEmpty {
                 if let step, let modelScale, !previousScene.isEmpty, let physics = bonePhysics[bone], physics.simulates {
                     physicsStates[bone].step(physics, scene: step.model * world, previous: previousScene[bone],
-                                             dt: step.dt, modelScale: modelScale)
+                                             dt: min(step.dt, 1 / 15), modelScale: modelScale)
                 }
                 world *= physicsStates[bone].matrix
                 if let step {
@@ -1021,8 +1021,11 @@ public struct WPEParityPuppetAnimator: Sendable {
             let result = matrix * SIMD4(point, 1)
             return SIMD3(result.x, result.y, result.z)
         }
+        func unit(_ vector: SIMD3<Float>, or fallback: SIMD3<Float>) -> SIMD3<Float> {
+            simd_length_squared(vector) > 0 ? simd_normalize(vector) : fallback
+        }
+        let inverse = step.map(\.model.inverse) ?? matrix_identity_float4x4
         func stretch(_ link: WPEPuppetIK.Link, forward: Bool, model: simd_float4x4) {
-            let inverse = model.inverse
             let joints = link.bones
             let span = simd_distance(physicsStates[link.boneIndex].rope, physicsStates[joints[0]].rope)
             let scale = link.reach < span && flags(link.boneIndex) & 0x80 != 0 ? span / link.reach : 1
@@ -1059,52 +1062,56 @@ public struct WPEParityPuppetAnimator: Sendable {
             for constraint in targetConstraints[target] {
                 let source = boneWorld[constraint.sourceBone], weight = constraintWeights[constraint.weightIndex]
                 if constraint.flags & 0x10000 != 0 {
-                    for link in chain.segments.flatMap(\.links) where link.boneIndex == ik.targets[target].boneIndex {
-                        let axis = SIMD3(source.columns.0.x, source.columns.0.y, source.columns.0.z)
-                            / simd_length(source.columns.0)
-                        let origin = SIMD3(source.columns.3.x, source.columns.3.y, source.columns.3.z)
-                        let column = ikTargets[target].columns.3
-                        var along = simd_dot(SIMD3(column.x, column.y, column.z) - origin, axis)
-                        let rooted = simd_distance(origin, position(link.bones[0]))
-                        guard rooted < link.reach, along >= 0 else {
-                            var toward = ikTargets[target]
-                            toward.columns.3 = SIMD4(origin, 1)
-                            ikTargets[target] = Self.constrained(ikTargets[target], toward: toward, weight: weight)
-                            continue
-                        }
-                        var reach = min(link.reach - rooted, along)
-                        var projected = source
-                        projected.columns.3 = SIMD4(axis * reach + origin, 1)
-                        ikTargets[target] = Self.constrained(ikTargets[target], toward: projected, weight: weight)
-                        for index in stride(from: link.bones.count - 2, to: 0, by: -1) {
-                            let length = ik.lengths[link.bones[index + 1]]
-                            along -= length
-                            guard along >= 0 else { break }
-                            let ratio = max(along - Float(bitPattern: constraint.parameter), 0) / constraint.value
-                            let factor = ratio < 1 ? ratio : 1
-                            guard factor > 0 else { break }
-                            reach -= length
-                            guard reach >= 0 else { break }
+                    for segment in chain.segments {
+                        for link in segment.links where link.boneIndex == ik.targets[target].boneIndex {
+                            let axis = SIMD3(source.columns.0.x, source.columns.0.y, source.columns.0.z)
+                                / simd_length(source.columns.0)
+                            let origin = SIMD3(source.columns.3.x, source.columns.3.y, source.columns.3.z)
+                            let column = ikTargets[target].columns.3
+                            var along = simd_dot(SIMD3(column.x, column.y, column.z) - origin, axis)
+                            let rooted = simd_distance(origin, position(link.bones[0]))
+                            guard rooted < link.reach, along >= 0 else {
+                                var toward = ikTargets[target]
+                                toward.columns.3 = SIMD4(origin, 1)
+                                ikTargets[target] = Self.constrained(ikTargets[target], toward: toward, weight: weight)
+                                continue
+                            }
+                            var reach = min(link.reach - rooted, along)
+                            var projected = source
                             projected.columns.3 = SIMD4(axis * reach + origin, 1)
-                            boneWorld[link.bones[index]] = Self.constrained(boneWorld[link.bones[index]], toward: projected,
-                                                                            weight: factor * weight)
+                            ikTargets[target] = Self.constrained(ikTargets[target], toward: projected, weight: weight)
+                            for index in stride(from: link.bones.count - 2, to: 0, by: -1) {
+                                let length = ik.lengths[link.bones[index + 1]]
+                                along -= length
+                                guard along >= 0 else { break }
+                                let ratio = max(along - Float(bitPattern: constraint.parameter), 0) / constraint.value
+                                let factor = ratio < 1 ? ratio : 1
+                                guard factor > 0 else { break }
+                                reach -= length
+                                guard reach >= 0 else { break }
+                                projected.columns.3 = SIMD4(axis * reach + origin, 1)
+                                boneWorld[link.bones[index]] = Self.constrained(boneWorld[link.bones[index]],
+                                                                                toward: projected, weight: factor * weight)
+                            }
                         }
                     }
                 } else if constraint.flags & 2 != 0 {
-                    for link in chain.segments.flatMap(\.links) where link.boneIndex == ik.targets[target].boneIndex {
-                        let axis = SIMD3(source.columns.0.x, source.columns.0.y, source.columns.0.z)
-                            / simd_length(source.columns.0)
-                        let origin = SIMD3(source.columns.3.x, source.columns.3.y, source.columns.3.z)
-                        let column = ikTargets[target].columns.3
-                        let offset = SIMD3(column.x, column.y, column.z) - origin
-                        let normal = simd_normalize(offset - simd_dot(offset, axis) * axis)
-                        let (a, b, c) = (simd_dot(normal, normal), simd_dot(normal, axis), simd_dot(axis, axis))
-                        let denominator = a * c - b * b
-                        guard denominator != 0 else { continue }
-                        let along = (simd_dot(axis, offset) * a - simd_dot(normal, offset) * b) / denominator
-                        var projected = ikTargets[target]
-                        projected.columns.3 = SIMD4(axis * along + origin, 1)
-                        ikTargets[target] = Self.constrained(ikTargets[target], toward: projected, weight: weight)
+                    for segment in chain.segments {
+                        for link in segment.links where link.boneIndex == ik.targets[target].boneIndex {
+                            let axis = SIMD3(source.columns.0.x, source.columns.0.y, source.columns.0.z)
+                                / simd_length(source.columns.0)
+                            let origin = SIMD3(source.columns.3.x, source.columns.3.y, source.columns.3.z)
+                            let column = ikTargets[target].columns.3
+                            let offset = SIMD3(column.x, column.y, column.z) - origin
+                            let normal = simd_normalize(offset - simd_dot(offset, axis) * axis)
+                            let (a, b, c) = (simd_dot(normal, normal), simd_dot(normal, axis), simd_dot(axis, axis))
+                            let denominator = a * c - b * b
+                            guard denominator.isFinite, denominator != 0 else { continue }
+                            let along = (simd_dot(axis, offset) * a - simd_dot(normal, offset) * b) / denominator
+                            var projected = ikTargets[target]
+                            projected.columns.3 = SIMD4(axis * along + origin, 1)
+                            ikTargets[target] = Self.constrained(ikTargets[target], toward: projected, weight: weight)
+                        }
                     }
                 } else if constraint.flags & 1 == 0 {
                     ikTargets[target] = Self.constrained(ikTargets[target], toward: source, weight: weight)
@@ -1114,7 +1121,6 @@ public struct WPEParityPuppetAnimator: Sendable {
             }
         }
         if let step {
-            let inverse = step.model.inverse
             let squared = step.dt * step.dt
             for segment in chain.segments.reversed() {
                 for link in segment.links where link.flags & 4 != 0 {
@@ -1145,36 +1151,39 @@ public struct WPEParityPuppetAnimator: Sendable {
                             ? physics.mass * (step.forces.gravityDirection * step.forces.gravityStrength) : .zero
                     } ?? .zero
                     for joint in link.bones[1 ..< count] {
-                        let current = physicsStates[joint].rope, previous = physicsStates[joint].ropePrevious
-                        var next = current + current - previous
-                        if squared > Float(bitPattern: 0x3400_0000), friction > 0.01,
-                           simd_length_squared(previous - current) > 1e-4 {
-                            next += (previous - current) * squared * (1 / squared) * friction
+                        if step.dt > 0 {
+                            let current = physicsStates[joint].rope, previous = physicsStates[joint].ropePrevious
+                            var next = current + current - previous
+                            if squared > Float(bitPattern: 0x3400_0000), friction > 0.01,
+                               simd_length_squared(previous - current) > 1e-4 {
+                                next += (previous - current) * squared * (1 / squared) * friction
+                            }
+                            next += (gravity + step.forces.wind(at: next)) * squared
+                            physicsStates[joint].ropePrevious = current
+                            physicsStates[joint].rope = next
                         }
-                        next += (gravity + step.forces.wind(at: next)) * squared
-                        physicsStates[joint].ropePrevious = current
-                        physicsStates[joint].rope = next
-                        place(joint, at: mapped(next, by: inverse))
+                        place(joint, at: mapped(physicsStates[joint].rope, by: inverse))
                     }
                 }
             }
         }
         let start = position(chain.boneIndex)
         let pinned = parents[chain.boneIndex] != nil
-        for _ in 0 ..< 10 {
+        for iteration in 0 ..< 10 {
             for segment in chain.segments.reversed() {
                 var sum = SIMD3<Float>.zero
                 var count: Float = 0
                 for link in segment.links.reversed() {
                     guard link.flags & 4 == 0 else {
-                        if let step {
+                        if let step, step.dt > 0 {
                             stretch(link, forward: false, model: step.model)
                         }
                         continue
                     }
                     var target = link.flags & 1 != 0 ? goal(link.boneIndex) : position(link.boneIndex)
                     var distance = simd_distance(target, position(segment.boneIndex))
-                    let direction = (target - position(segment.boneIndex)) / distance
+                    let direction = distance > 0 ? (target - position(segment.boneIndex)) / distance
+                        : ik.restDirections[link.bones[0]][link.bones[1]] ?? SIMD3(1, 0, 0)
                     if link.minimum > 0, distance < link.minimum {
                         target += (link.minimum - distance) * direction
                         distance = link.minimum
@@ -1194,7 +1203,7 @@ public struct WPEParityPuppetAnimator: Sendable {
                             let anchor = position(joints[joint])
                             var toward = position(joints[joint - 1]) - anchor
                             if joint >= 2, flags(joints[joint - 1]) & 0x8000 != 0 {
-                                toward = -simd_normalize(toward)
+                                toward = -unit(toward, or: -direction)
                                 limit(&toward, at: joints[joint - 1])
                                 toward = -toward
                             }
@@ -1209,7 +1218,7 @@ public struct WPEParityPuppetAnimator: Sendable {
                                     toward -= side * (pole + pole)
                                 }
                             }
-                            place(joints[joint - 1], at: anchor + simd_normalize(toward) * length)
+                            place(joints[joint - 1], at: anchor + unit(toward, or: -direction) * length)
                             travelled += length
                         }
                     } else {
@@ -1224,11 +1233,49 @@ public struct WPEParityPuppetAnimator: Sendable {
                     place(segment.boneIndex, at: sum / count)
                 }
             }
+            if iteration == 0 {
+                for target in chain.targets {
+                    for constraint in targetConstraints[target] where constraint.flags & 0x10000 != 0 {
+                        let source = boneWorld[constraint.sourceBone]
+                        let axis = SIMD3(source.columns.0.x, source.columns.0.y, source.columns.0.z)
+                            * (1 / simd_length(source.columns.0))
+                        let origin = SIMD3(source.columns.3.x, source.columns.3.y, source.columns.3.z)
+                        for segment in chain.segments {
+                            for link in segment.links where link.boneIndex == ik.targets[target].boneIndex {
+                                let joints = link.bones
+                                let rooted = simd_distance(origin, position(joints[0]))
+                                var budget = rooted, joint = 1, checks = 32
+                                while checks > 0, joint + 1 < joints.count {
+                                    budget -= ik.lengths[joints[joint]]
+                                    if budget < 0 {
+                                        break
+                                    }
+                                    let previous = position(joints[joint - 1])
+                                    let span = position(joints[joint + 1]) - previous
+                                    let normal = simd_cross(simd_cross(span, axis), span)
+                                    if simd_length_squared(normal) >= 0.01 {
+                                        let outward = normal * (1 / simd_length(normal))
+                                        let side = simd_dot(outward, position(joints[joint]) - previous)
+                                        if side > Float(bitPattern: 0x3400_0000) {
+                                            let push = outward * side
+                                            place(joints[joint], at: position(joints[joint]) - (push + push))
+                                            joint = 1
+                                            budget = rooted
+                                        }
+                                    }
+                                    checks -= 1
+                                    joint += 1
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             var converged = true
             for segment in chain.segments {
                 for link in segment.links {
                     guard link.flags & 4 == 0 else {
-                        if let step {
+                        if let step, step.dt > 0 {
                             stretch(link, forward: true, model: step.model)
                         }
                         continue
@@ -1238,7 +1285,8 @@ public struct WPEParityPuppetAnimator: Sendable {
                     let joints = link.bones
                     for joint in 0 ..< joints.count - 1 {
                         let anchor = position(joints[joint])
-                        var toward = simd_normalize(position(joints[joint + 1]) - anchor)
+                        var toward = unit(position(joints[joint + 1]) - anchor,
+                                          or: ik.restDirections[joints[joint]][joints[joint + 1]] ?? SIMD3(1, 0, 0))
                         if joint > 0, flags(joints[joint]) & 0x8000 != 0 {
                             limit(&toward, at: joints[joint])
                         }
@@ -1496,16 +1544,37 @@ public struct WPEParityPuppetAnimator: Sendable {
             * simd_quatf(angle: euler.x, axis: SIMD3(1, 0, 0)))
     }
 
-    /// The MDLS local split into T, R, S (1401fdf90.c:587-676); the negative-determinant flip.
-    private static func pose(of matrix: simd_float4x4) -> Pose {
-        let axes = [matrix.columns.0, matrix.columns.1, matrix.columns.2].map { SIMD3($0.x, $0.y, $0.z) }
-        var scale = SIMD3(simd_length(axes[0]), simd_length(axes[1]), simd_length(axes[2]))
-        if simd_determinant(matrix) < 0 {
-            scale.x = -scale.x
+    static func pose(of matrix: simd_float4x4) -> Pose {
+        let columns = [matrix.columns.0, matrix.columns.1, matrix.columns.2]
+        let scale = SIMD3(columns.map { simd_length($0) })
+        let m = (0 ..< 3).map { index in
+            let unit = scale[index] == 0 ? columns[index] : columns[index] / scale[index]
+            return SIMD3(unit.x, unit.y, unit.z)
         }
-        let basis = (0 ..< 3).map { scale[$0] == 0 ? axes[$0] : axes[$0] / scale[$0] }
+        let candidates = [m[0].x + m[1].y + m[2].z, m[0].x - m[1].y - m[2].z, m[1].y - m[0].x - m[2].z,
+                          m[2].z - m[0].x - m[1].y]
+        var largest = 0
+        for index in 1 ..< 4 where candidates[largest] < candidates[index] {
+            largest = index
+        }
+        let biggest = (candidates[largest] + 1).squareRoot() * 0.5
+        let factor = 0.25 / biggest
+        let rotation = switch largest {
+        case 0:
+            simd_quatf(ix: (m[1].z - m[2].y) * factor, iy: (m[2].x - m[0].z) * factor, iz: (m[0].y - m[1].x) * factor,
+                       r: biggest)
+        case 1:
+            simd_quatf(ix: biggest, iy: (m[1].x + m[0].y) * factor, iz: (m[2].x + m[0].z) * factor,
+                       r: (m[1].z - m[2].y) * factor)
+        case 2:
+            simd_quatf(ix: (m[1].x + m[0].y) * factor, iy: biggest, iz: (m[2].y + m[1].z) * factor,
+                       r: (m[2].x - m[0].z) * factor)
+        default:
+            simd_quatf(ix: (m[2].x + m[0].z) * factor, iy: (m[2].y + m[1].z) * factor, iz: biggest,
+                       r: (m[0].y - m[1].x) * factor)
+        }
         return Pose(translation: SIMD3(matrix.columns.3.x, matrix.columns.3.y, matrix.columns.3.z),
-                    rotation: simd_quatf(simd_float3x3(basis)), scale: scale)
+                    rotation: rotation, scale: scale)
     }
 
     struct BonePhysicsState {
