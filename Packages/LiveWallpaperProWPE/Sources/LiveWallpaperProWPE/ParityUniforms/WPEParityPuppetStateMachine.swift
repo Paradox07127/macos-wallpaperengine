@@ -4,6 +4,14 @@ import simd
 public enum WPEParityPuppetBlendTree {
     public static func weights(_ blend: WPEPuppetBlendAnimation, parameters: [WPEPuppetBlendParameter],
                                values: [Float]) -> [(sample: Int, weight: Float)] {
+        let picks = Array(selection(blend, parameters: parameters, values: values).enumerated().filter { $0.element.weight > 1e-6 })
+        let total = picks.reduce(0) { $0 + $1.element.weight }
+        return picks.sorted { ($0.element.weight, $0.offset) > ($1.element.weight, $1.offset) }
+            .map { ($0.element.sample, $0.element.weight / total) }
+    }
+
+    private static func selection(_ blend: WPEPuppetBlendAnimation, parameters: [WPEPuppetBlendParameter],
+                                  values: [Float]) -> [(sample: Int, weight: Float)] {
         func normalized(_ index: Int) -> Float {
             let parameter = parameters[index]
             return (values[index] - parameter.minimum) / (parameter.maximum - parameter.minimum)

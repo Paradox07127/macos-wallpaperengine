@@ -175,6 +175,26 @@ final class ParityPuppetStateMachineTests: XCTestCase {
         XCTAssertEqual(weights(4, 4), [0, 0.5, 0.5])
     }
 
+    func testBlendSamplesDropNegligibleWeightsAndPutTheHeaviestFirst() {
+        let line = WPEPuppetBlendAnimation(id: 4, name: "move", parameterX: 0, parameterY: nil, samples: [
+            .init(animation: 0, position: SIMD2(0, 0)), .init(animation: 1, position: SIMD2(0.5, 0)),
+            .init(animation: 2, position: SIMD2(1, 0)),
+        ], referenceSample: 0)
+        let picks = WPEParityPuppetBlendTree.weights(line, parameters: [speed], values: [3.6])
+        XCTAssertEqual(picks.map(\.sample), [2, 1], "the puppet shows record 0, which must be the heaviest sample")
+        XCTAssertEqual(picks.map(\.weight)[0], 0.8, accuracy: 1e-5)
+        let plane = WPEPuppetBlendAnimation(
+            id: 4, name: "aim", parameterX: 0, parameterY: 1,
+            samples: [.init(animation: 0, position: SIMD2(0, 0)), .init(animation: 1, position: SIMD2(1, 0)),
+                      .init(animation: 2, position: SIMD2(0, 1))],
+            referenceSample: 0, triangles: [SIMD3(0, 1, 2)], edges: [SIMD2(0, 1), SIMD2(1, 2), SIMD2(2, 0)]
+        )
+        let parameters = [speed, WPEPuppetBlendParameter(id: 6, name: "aim", defaultValue: 0, minimum: 0, maximum: 4)]
+        XCTAssertEqual(WPEParityPuppetBlendTree.weights(plane, parameters: parameters, values: [0, 0]).map(\.sample), [0])
+        XCTAssertEqual(WPEParityPuppetBlendTree.weights(plane, parameters: parameters, values: [4, 4]).map(\.sample), [2, 1],
+                       "equal weights keep the later pick first")
+    }
+
     func testBlendAnimationLayerFollowsItsParameter() {
         let blend = WPEPuppetBlendAnimation(id: 4, name: "move", parameterX: 0, parameterY: nil, samples: [
             .init(animation: 0, position: SIMD2(0, 0)), .init(animation: 1, position: SIMD2(1, 0)),
