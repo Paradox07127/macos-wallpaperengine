@@ -409,6 +409,23 @@ struct ScreenManagerCoordinationTests {
         }
     }
 
+    @Test("Toggling interaction from a command leaves a web page off until the first-use notice was confirmed")
+    func toggleInteractionWaitsForWebAcknowledgment() async throws {
+        let defaults = UserDefaults.appScoped()
+        let original = defaults.object(forKey: webInteractionAcknowledgedKey)
+        defer { defaults.set(original, forKey: webInteractionAcknowledgedKey) }
+        try await Self.runWithHTMLConfiguration { manager, screen in
+            screen.installRuntimeSession(TestRuntimeSession(wallpaperType: .html))
+            defaults.set(false, forKey: webInteractionAcknowledgedKey)
+            manager.toggleMouseInteraction(on: [screen])
+            #expect(manager.getConfiguration(for: screen)?.htmlConfig?.allowMouseInteraction == false)
+
+            defaults.set(true, forKey: webInteractionAcknowledgedKey)
+            manager.toggleMouseInteraction(on: [screen])
+            #expect(manager.getConfiguration(for: screen)?.htmlConfig?.allowMouseInteraction == true)
+        }
+    }
+
     @Test("Revoking an origin reloads every display configured for it, live page or not, and no other display")
     func revokingOriginReloadsEveryDisplayShowingIt() throws {
         let display = try #require(NSScreen.screens.first)

@@ -151,7 +151,8 @@ extension ScreenManager {
             case .scene:
                 updateSceneMouseInteraction(newEnabled, for: screen)
             case .html:
-                if var html = config.htmlConfig {
+                if var html = config.htmlConfig,
+                   !newEnabled || UserDefaults.appScoped().bool(forKey: webInteractionAcknowledgedKey) {
                     html.allowMouseInteraction = newEnabled
                     updateHTMLConfig(html, for: screen)
                 }
