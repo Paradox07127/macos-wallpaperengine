@@ -35,5 +35,41 @@
       ]]></description>
       <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.1.2/Loomscreen-1.1.2.dmg" type="application/octet-stream" sparkle:edSignature="KqlL8TmwqICaAE8mLibLNUZltGynNb72N+q5Aa9XOvZng51kSt5PMXd927unPb40/3iG+9ONrP6ky++MkGhVDw==" length="17495814" />
     </item>
+    <item>
+      <title>Version 1.1.3b1</title>
+      <sparkle:channel>beta</sparkle:channel>
+      <pubDate>Thu, 17 Dec 2026 05:20:01 +0000</pubDate>
+      <sparkle:version>1.1.3b1</sparkle:version>
+      <sparkle:shortVersionString>1.1.3b1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
+      <description sparkle:descriptionFormat="html"><![CDATA[
+<p><strong>What's New</strong></p>
+<ul>
+<li>Scenes follow Wallpaper Engine 2.9: quality presets, shadows, volumetric light, ambient occlusion, light cookies, spatial sound, puppet state machines, IK, model morphs, particle collisions, paths and the automatic canvas (Pro).</li>
+<li>Scenes use all 16 Wallpaper Engine 2.9 blend modes and the new SceneScript animation, camera and path APIs (Pro).</li>
+<li>Scene and web settings show the Wallpaper Engine 2.9 layout properties (Pro).</li>
+<li>A Wallpaper Control overlay widget shows the current wallpaper on the desktop and plays, pauses, steps and opens that display's settings.</li>
+<li>Shortcuts actions pause, resume or step wallpapers, change the playback order, toggle mute and interaction, and show or hide all wallpapers.</li>
+<li>Appearance settings can turn Liquid Glass off across the app (macOS 26 and later).</li>
+</ul>
+<p><strong>Improvements</strong></p>
+<ul>
+<li>The menu bar window uses separate round buttons and a narrower layout with fixed-width hardware readings.</li>
+<li>In its large size, the wallpaper properties panel lists scene groups in a sidebar, keeps a fixed height and puts the search field in its title row.</li>
+<li>The wallpaper preview uses the display's own aspect ratio.</li>
+<li>Loading galleries fill the visible grid with shimmering placeholders.</li>
+<li>Wallpapers pause when macOS 27 asks apps to save resources.</li>
+</ul>
+<p><strong>Bug Fixes</strong></p>
+<ul>
+<li>Wallpaper Engine assets older than 2.9 show a prompt to update Wallpaper Engine in Steam (Pro).</li>
+<li>Particle rope trails and child systems are capped, so a malformed Workshop particle cannot exhaust memory (Pro).</li>
+<li>Text layers release fonts and glyph atlases they no longer use (Pro).</li>
+<li>Steam calls release their handlers when they finish (Pro).</li>
+</ul>
+<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.3b1">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.3b1">完整发布说明</a></small></p>
+      ]]></description>
+      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.1.3b1/Loomscreen-1.1.3b1.dmg" type="application/octet-stream" sparkle:edSignature="76aS9lmdOX2VnZ/YKP3M0mYcgKIKtXP3DBTne8P4g2Gbpi8WYliT+QfShpXanSibaIJHnL67H+8S8eZ1A9uABA==" length="17704963" />
+    </item>
   </channel>
 </rss>
