@@ -228,7 +228,7 @@ final class WPEParityProductRuntimeTests: XCTestCase {
             "startsilent": true, "spatialization": true, "origin": "100 100 0",
             "volume": ["value": 1, "script": script],
         ]
-        let harness = try await makeHarness(withSound: true) { json in
+        let harness = try await makeHarness(withSound: true, muted: false) { json in
             json["objects"] = (json["objects"] as? [[String: Any]] ?? []) + [sound]
         }
         func track() async -> WPESoundRuntimeDebugTrackSnapshot? {
@@ -381,7 +381,7 @@ final class WPEParityProductRuntimeTests: XCTestCase {
         let activity: ActivityRecorder
     }
 
-    private func makeHarness(withSound: Bool = false,
+    private func makeHarness(withSound: Bool = false, muted: Bool = true,
                              edit: ((inout [String: Any]) -> Void)? = nil) async throws -> Harness {
         guard let root = TestScratch.externalFixtureURL(pathKey: "WPE_HLSL_CAPTURE_DIR") else {
             throw XCTSkip("Set LIVEWALLPAPER_EXTERNAL_FIXTURES=1 and WPE_HLSL_CAPTURE_DIR=<hlsl-capture directory>")
@@ -459,7 +459,7 @@ final class WPEParityProductRuntimeTests: XCTestCase {
         let actor = WPEDisplayRenderActor()
         actors.append(actor)
         try await actor.adoptParity(inputs)
-        await actor.setAudioMuted(true)
+        await actor.setAudioMuted(muted)
         try await actor.load()
         return Harness(actor: actor, device: device, layer: layer, surface: surface, activity: activity)
     }
