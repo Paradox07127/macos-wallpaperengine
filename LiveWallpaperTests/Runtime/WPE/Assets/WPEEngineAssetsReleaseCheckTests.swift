@@ -203,7 +203,7 @@ struct WPEEngineAssetsReleaseCheckTests {
         }
     }
 
-    @Test("The 2.9.50 engine assets pass the release check")
+    @Test("The 2.9.50 engine assets pass the release check", .enabled(if: WPEParityExternalFixtures.isEnabled))
     func shippedReleaseIsCurrent() throws {
         let assets = try WPEParityExternalFixtures.engineAssets()
         #expect(WPEEngineAssetsLibrary.releaseHealth(assets.deletingLastPathComponent()) == .current)

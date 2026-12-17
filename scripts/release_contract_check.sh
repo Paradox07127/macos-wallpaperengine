@@ -329,4 +329,19 @@ if [[ -n "$login_item_writes" ]]; then
   exit 1
 fi
 
+python3 - <<'PYFIXTURE' || exit 1
+import pathlib, re, sys
+bad = []
+for path in sorted(pathlib.Path("LiveWallpaperTests").rglob("*.swift")):
+    chunks = re.split(r"(?=@Test\b)", path.read_text())[1:]
+    for chunk in chunks:
+        attribute, _, body = chunk.partition("func ")
+        if "WPEParityExternalFixtures." in body and ".enabled(if:" not in attribute:
+            bad.append(f"{path}: {body.split('(', 1)[0]}")
+if bad:
+    print("ERROR: Swift Testing tests read external fixtures without .enabled(if: WPEParityExternalFixtures.isEnabled):", file=sys.stderr)
+    print("\n".join(bad), file=sys.stderr)
+    sys.exit(1)
+PYFIXTURE
+
 echo "Release tooling contract passed for Lite and Pro."
