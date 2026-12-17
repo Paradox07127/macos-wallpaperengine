@@ -187,6 +187,32 @@ struct WPEProjectLayoutPropertyTests {
         #expect(byKey["gone"]?.image?.data == nil)
     }
 
+    @Test("A layout image that links outside the project or is too large is not read")
+    func layoutImageStaysInsideTheProjectAndUnderTheCap() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WPEProjectLayoutPropertyTests-\(UUID().uuidString)", isDirectory: true)
+        let outside = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WPEProjectLayoutPropertyTests-outside-\(UUID().uuidString).png")
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("assets"), withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: outside)
+        }
+        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: outside)
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("assets/escape.png"),
+                                                   withDestinationURL: outside)
+        try Data(count: 16 * 1024 * 1024 + 1).write(to: folder.appendingPathComponent("assets/huge.png"))
+        try Data(#"{"general":{"properties":{"escape":{"type":"image","image":"assets/escape.png"},"huge":{"type":"image","image":"assets/huge.png"}}}}"#.utf8)
+            .write(to: folder.appendingPathComponent("project.json"))
+
+        let schema = try WallpaperEngineProjectPropertySchemaCache().schema(from: folder)
+        let byKey = Dictionary(uniqueKeysWithValues: schema.properties.map { ($0.key, $0) })
+        #expect(byKey["escape"]?.image != nil)
+        #expect(byKey["escape"]?.image?.data == nil)
+        #expect(byKey["huge"]?.image != nil)
+        #expect(byKey["huge"]?.image?.data == nil)
+    }
+
     private func parse(_ properties: String) throws -> Schema {
         try Schema.parse(
             data: Data(#"{"general":{"properties":\#(properties)}}"#.utf8),

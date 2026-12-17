@@ -183,8 +183,10 @@ final class WallpaperEngineProjectPropertySchemaCache: @unchecked Sendable {
             includeSchemeColor: includeSchemeColor
         )
         for index in parsed.properties.indices {
-            if let path = parsed.properties[index].image?.path {
-                parsed.properties[index].image?.data = try? Data(contentsOf: folder.appendingPathComponent(path), options: .mappedIfSafe)
+            if let path = parsed.properties[index].image?.path,
+               let url = ResourceUtilities.containedRegularFileURL(relativePath: path, inside: folder),
+               let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 16 * 1024 * 1024 {
+                parsed.properties[index].image?.data = try? Data(contentsOf: url, options: .mappedIfSafe)
             }
         }
         store(parsed, for: key)
