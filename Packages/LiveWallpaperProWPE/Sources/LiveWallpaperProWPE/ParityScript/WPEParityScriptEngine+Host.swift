@@ -762,6 +762,10 @@ extension WPEParityScriptEngine {
         activeState.flatMap { worldMatrixHandler?(id, $0.pointee) }
     }
 
+    public func publishTimeOfDay(_ timeOfDay: Float) {
+        globals[2] = timeOfDay
+    }
+
     private func worldMatrix(_ id: String, state: WPEParitySceneState) -> simd_float4x4? {
         guard let matrix = worldMatrixHandler?(id, state) else {
             configuration.log(1, "adjustTransforms and attachment matrices are unsupported without a product transform owner")

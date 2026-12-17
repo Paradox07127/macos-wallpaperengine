@@ -288,6 +288,59 @@ final class WPEParityProductRuntimeTests: XCTestCase {
         XCTAssertEqual(origins.state, SIMD3(640, 360, 0), "scripts read back their own origin, not the centred one")
     }
 
+    func testAutomaticCanvasSizesTheCameraBeforeTheFirstFrame() async throws {
+        let harness = try await makeHarness { json in
+            json["general"] = (json["general"] as? [String: Any] ?? [:]).merging(
+                ["orthogonalprojection": ["width": 3840, "height": 2160, "auto": true]]
+            ) { $1 }
+            Self.edit(&json) { $0["size"] = "640 480" }
+        }
+        let sizes = await harness.actor.run { actor -> (camera: SIMD2<Float>?, canvas: SIMD2<Float>?) in
+            let renderer = actor.parityDriverForTesting?.renderer
+            return (renderer?.instance.camera.size, renderer?.automaticCanvas?.size)
+        }
+        let canvas = try XCTUnwrap(sizes.canvas)
+        XCTAssertNotEqual(canvas, SIMD2(640, 480), "the autosize layer kept its authored size")
+        XCTAssertEqual(sizes.camera, canvas, "scripts start from the authored size of the automatic canvas layer")
+    }
+
+    func testFrameUsesTheAutomaticCanvasSizeItsScriptWrote() async throws {
+        let script = "export function update(value){ thisLayer.size = new Vec2(1280, 720); return value; }"
+        let harness = try await makeHarness { json in
+            json["general"] = (json["general"] as? [String: Any] ?? [:]).merging(
+                ["orthogonalprojection": ["width": 3840, "height": 2160, "auto": true]]
+            ) { $1 }
+            Self.edit(&json) { $0["alpha"] = ["value": 1, "script": script] }
+        }
+        for frame in 1 ... 3 {
+            try await renderFrame(harness)
+            let sizes = await harness.actor.run { actor -> (camera: SIMD2<Float>?, canvas: SIMD2<Float>?) in
+                let renderer = actor.parityDriverForTesting?.renderer
+                return (renderer?.instance.camera.size, renderer?.automaticCanvas?.size)
+            }
+            XCTAssertEqual(sizes.camera, sizes.canvas, "frame \(frame) drew the new layer size through the old projection")
+            if frame == 3 {
+                XCTAssertEqual(sizes.canvas, SIMD2(1280, 720))
+            }
+        }
+    }
+
+    func testWindSamplesTheAutomaticCanvasWidth() async throws {
+        let harness = try await makeHarness { json in
+            json["general"] = (json["general"] as? [String: Any] ?? [:]).merging(
+                ["orthogonalprojection": ["width": 3840, "height": 2160, "auto": true], "windenabled": true]
+            ) { $1 }
+        }
+        try await renderFrame(harness)
+        let widths = await harness.actor.run { actor -> (wind: Float?, canvas: Float?) in
+            let renderer = actor.parityDriverForTesting?.renderer
+            return (renderer?.sceneForces.orthogonalWidth, renderer?.automaticCanvas?.size.x)
+        }
+        let canvas = try XCTUnwrap(widths.canvas)
+        XCTAssertGreaterThan(canvas, 0)
+        XCTAssertEqual(widths.wind, canvas, "wind divides its sample position by a zero canvas width")
+    }
+
     func testRendererStateCarriesParityDiagnostics() async throws {
         let harness = try await makeHarness()
         for _ in 1 ... 2 {

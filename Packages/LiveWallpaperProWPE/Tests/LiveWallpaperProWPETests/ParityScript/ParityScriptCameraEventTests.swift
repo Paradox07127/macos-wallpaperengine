@@ -387,6 +387,24 @@ final class ParityScriptCameraEventTests: XCTestCase {
         XCTAssertNil(scene.engine.activeCameraID, "the hidden camera stayed selected after its completion disable")
     }
 
+    func testTimeOfDayPathStartedHandlerReadsTheTimeOfDayPublishedBeforeThePathAdvanced() throws {
+        let log = MessageLog()
+        let item = "export function cameraEvent(e) { console.log(e.type + ' ' + thisObject.getFrame()); }"
+        var (scene, queue) = try queueScene([
+            ["options": ["fps": 10, "length": 10, "mode": "timeofday"], "eye": ["c0": [["frame": 0, "value": 1]]],
+             "visible": ["value": true, "script": item]],
+        ], log: log)
+        try scene.engine.start(state: &scene.state)
+        scene.engine.publishTimeOfDay(0.5)
+        _ = queue.advance(dt: 0.1, daytime: 0.5, world: matrix_identity_float4x4, orthographic: true, active: true,
+                          state: &scene.state)
+        for event in queue.firedEvents {
+            scene.engine.cameraEvent(event.type, camera: "2", path: event.path.map { ($0.name, $0.id) }, state: &scene.state)
+        }
+        XCTAssertEqual(log.messages, ["pathstarted 5"], "the handler read the previous frame's time of day")
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
+
     func testPathAnimationEventsReachTheCameraAndItsPathScriptsOnly() throws {
         let log = MessageLog()
         let listener = { (label: String) in

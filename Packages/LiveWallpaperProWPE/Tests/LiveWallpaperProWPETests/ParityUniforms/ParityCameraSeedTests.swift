@@ -167,4 +167,47 @@ final class ParityCameraSeedTests: XCTestCase {
         XCTAssertEqual(layers.first { $0.id == "1" }?.origin, SIMD3(100, 50, 0))
         XCTAssertEqual(layers.first { $0.id == "2" }?.origin, SIMD3(9, 9, 0))
     }
+
+    func testAutomaticCanvasSkipsADirectModelBeforeTheFirstImageLayer() throws {
+        let document = try document(general: ["orthogonalprojection": ["width": 200, "height": 100, "auto": true]],
+                                    objects: [["id": 1, "model": "models/m.mdl", "origin": "7 8 0"],
+                                              ["id": 2, "image": "models/b.json", "size": "640 480", "origin": "9 9 0"]])
+        XCTAssertEqual(WPEParityCamera.autoLayer(document)?.id, "2", "the direct model became the automatic canvas")
+        XCTAssertEqual(WPEParityCamera(document: document, renderTargetSize: target).size, SIMD2(640, 480))
+        let layers = WPEParityLayerTransform.layers(document: document)
+        XCTAssertEqual(layers.first { $0.id == "1" }?.origin, SIMD3(7, 8, 0))
+        XCTAssertEqual(layers.first { $0.id == "2" }?.origin, SIMD3(320, 240, 0))
+    }
+
+    func testAutomaticProjectionRequiresALiteralTrue() throws {
+        let objects: [[String: Any]] = [["id": 1, "image": "models/a.json", "size": "640 480"]]
+        for auto: Any in [1, ["value": true], "true"] {
+            let document = try document(general: ["orthogonalprojection": ["width": 200, "height": 100, "auto": auto]],
+                                        objects: objects)
+            XCTAssertNil(WPEParityCamera.autoLayer(document), "auto \(auto) selected an automatic canvas")
+            XCTAssertEqual(WPEParityCamera(document: document, renderTargetSize: target).size, SIMD2(200, 100))
+        }
+    }
+
+    func testAutomaticCanvasFollowsTheLiveImageMembership() throws {
+        let document = try document(general: ["orthogonalprojection": ["width": 200, "height": 100, "auto": true]],
+                                    objects: [["id": 1, "model": "models/m.mdl"],
+                                              ["id": 2, "image": "models/a.json", "size": "640 480"],
+                                              ["id": 3, "image": "models/b.json", "size": "320 240"]])
+        var state = WPEParitySceneState(document: document, hdr: false)
+        XCTAssertEqual(WPEParityCamera.autoLayerID(document, state: state), "2")
+        XCTAssertTrue(state.sortObject("3", to: 0))
+        XCTAssertEqual(WPEParityCamera.autoLayerID(document, state: state), "3", "the canvas kept the load-order image")
+        XCTAssertTrue(state.removeObject("3"))
+        XCTAssertEqual(WPEParityCamera.autoLayerID(document, state: state), "2", "a removed image stayed the canvas")
+        XCTAssertTrue(state.removeObject("2"))
+        XCTAssertNil(WPEParityCamera.autoLayerID(document, state: state), "the direct model became the canvas")
+        let created = try state.appendImageLayer(WPEParitySceneState.CreatedImage(model: "models/c.json", size: nil,
+                                                                                  perspective: false),
+                                                 id: nil, transparent: false, fullscreen: false) { _ in }
+        XCTAssertEqual(WPEParityCamera.autoLayerID(document, state: state), String(created))
+        let plain = try self.document(general: ["orthogonalprojection": ["width": 200, "height": 100]],
+                                      objects: [["id": 2, "image": "models/a.json"]])
+        XCTAssertNil(WPEParityCamera.autoLayerID(plain, state: WPEParitySceneState(document: plain, hdr: false)))
+    }
 }

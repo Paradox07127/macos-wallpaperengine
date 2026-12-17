@@ -14,7 +14,6 @@ public struct WPEParityParticleScene {
     private var pathDependencies: [String: String] = [:]
     private var seenScriptFieldsGeneration = 0
     private var sceneSize = SIMD2<Float>.zero
-    private var autoCanvasID: String?
 
     /// `engineFlags` supplies the 2D defaults (orthographic projection) and the HDR bit for brightness
     /// overrides. Each object prewarms with `frames[id]` (default context when absent) before the next is created.
@@ -27,7 +26,6 @@ public struct WPEParityParticleScene {
         let is3D = !engineFlags.orthographicProjection
         let projection = document.general.orthogonalProjection
         let autoLayer = WPEParityCamera.autoLayer(document)
-        autoCanvasID = autoLayer?.id
         let canvas = autoLayer.flatMap { imageSizes[$0.id] }.map { (width: Double($0.x), height: Double($0.y)) }
             ?? autoLayer?.size.map { (width: Double($0.width), height: Double($0.height)) }
             ?? (width: projection.width, height: projection.height)
@@ -80,14 +78,15 @@ public struct WPEParityParticleScene {
     /// no native dirty hook; unchanged fields therefore require no object walk or parameter work.
     public mutating func applyScriptInstanceFields(state: WPEParitySceneState) {
         guard seenScriptFieldsGeneration != state.scriptFieldsGeneration else { return }
-        if let autoCanvasID, case let .vector(size)? = state.scriptField("size", of: autoCanvasID) {
-            sceneSize = SIMD2(Float(WPEAuthoredInteger.truncated(Double(size.x), as: Int32.self) ?? 0),
-                              Float(WPEAuthoredInteger.truncated(Double(size.y), as: Int32.self) ?? 0))
-        }
         for index in objects.indices {
             objects[index].system.applyScriptInstanceFields(state: state, objectID: objects[index].id)
         }
         seenScriptFieldsGeneration = state.scriptFieldsGeneration
+    }
+
+    public mutating func resizeAutomaticCanvas(_ size: SIMD2<Float>) {
+        sceneSize = SIMD2(Float(WPEAuthoredInteger.truncated(Double(size.x), as: Int32.self) ?? 0),
+                          Float(WPEAuthoredInteger.truncated(Double(size.y), as: Int32.self) ?? 0))
     }
 
     /// Steps every object in `objects` order. An object without a context is hidden: it is not stepped, and while its

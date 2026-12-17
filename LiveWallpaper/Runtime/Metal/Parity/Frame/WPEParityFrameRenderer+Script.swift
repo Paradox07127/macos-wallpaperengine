@@ -311,16 +311,42 @@ extension WPEParityFrameRenderer {
     }
 
     var automaticCanvas: (id: String, size: SIMD2<Float>)? {
-        guard let autoID = WPEParityCamera.autoLayer(plan.document)?.id else { return nil }
+        guard let autoID = WPEParityCamera.autoLayerID(plan.document, state: instance.state) else { return nil }
         if case let .vector(size)? = instance.state.scriptField("size", of: autoID) {
             return (autoID, SIMD2(size.x, size.y))
         }
         return layers.layers[autoID].map { (autoID, $0.size) }
     }
 
-    func centerAutomaticCanvasLayer() {
+    func applyAutomaticCanvas() {
         guard let canvas = automaticCanvas else { return }
         instance.state.set(.origin, of: canvas.id, to: SIMD4(lowHalf: canvas.size / 2, highHalf: .zero))
+        if instance.camera.size != canvas.size {
+            instance.camera.size = canvas.size
+            layersMoved = true
+        }
+    }
+
+    var sceneForces: WPEParityPuppetAnimator.SceneForces {
+        var forces = plan.document.paritySeeds.forces
+        forces.time = instance.clock.timeUniform
+        if let canvas = automaticCanvas {
+            forces.orthogonalWidth = canvas.size.x
+        }
+        func field(_ name: String) -> SIMD4<Float>? {
+            guard case let .vector(value)? = instance.state.scriptField(name, of: "") else { return nil }
+            return value
+        }
+        if let value = field("gravitydirection") {
+            forces.gravityDirection = SIMD3(value.x, value.y, value.z)
+        }
+        if let value = field("winddirection") {
+            forces.windDirection = SIMD3(value.x, value.y, value.z)
+        }
+        forces.gravityStrength = field("gravitystrength")?.x ?? forces.gravityStrength
+        forces.windStrength = field("windstrength")?.x ?? forces.windStrength
+        forces.windEnabled = field("windenabled").map { $0.x != 0 } ?? forces.windEnabled
+        return forces
     }
 
     /// One common-scene sweep shares the native scene RNG across particle and camera queue consumers.
@@ -328,6 +354,9 @@ extension WPEParityFrameRenderer {
         instance.particles.beginFrame()
         instance.particles.collectImages()
         instance.particles.scene.applyScriptInstanceFields(state: instance.state)
+        if let canvas = automaticCanvas {
+            instance.particles.scene.resizeAutomaticCanvas(canvas.size)
+        }
         let viewProjection = camera.projection * camera.view
         // `audio` advances later in the frame, so particles read the previous frame's spectrum.
         let spectrum = instance.audio.bands16

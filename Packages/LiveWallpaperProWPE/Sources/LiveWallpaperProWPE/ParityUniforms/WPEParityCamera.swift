@@ -205,11 +205,21 @@ public struct WPEParityCamera: Sendable, Equatable {
         return camera
     }
 
-    /// `"auto": true` sizes the canvas from the first image layer and centres that layer (14018b2c0.c:22-33).
     public static func autoLayer(_ document: WPESceneDocument) -> WPESceneImageObject? {
-        let auto = document.sourceJSON["general"]?["orthogonalprojection"]?["auto"]
-        guard WPEParityProgramScene.flag(auto) else { return nil }
-        return document.imageObjects.first
+        automaticCanvasImages(document)?.first
+    }
+
+    public static func autoLayerID(_ document: WPESceneDocument, state: WPEParitySceneState) -> String? {
+        guard let images = automaticCanvasImages(document).map({ Set($0.map(\.id)) }) else { return nil }
+        return state.commonOrder.first { id in
+            guard let object = state.object(id) else { return false }
+            return object.createdImage != nil || images.contains(object.templateID ?? id)
+        }
+    }
+
+    private static func automaticCanvasImages(_ document: WPESceneDocument) -> [WPESceneImageObject]? {
+        guard document.sourceJSON["general"]?["orthogonalprojection"]?["auto"] == .bool(true) else { return nil }
+        return document.imageObjects.filter { !$0.imageRelativePath.lowercased().hasSuffix(".mdl") }
     }
 
     public var view: simd_float4x4 {

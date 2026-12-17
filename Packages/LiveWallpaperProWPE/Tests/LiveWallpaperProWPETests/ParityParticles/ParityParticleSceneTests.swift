@@ -259,23 +259,16 @@ final class ParityParticleSceneTests: XCTestCase {
         XCTAssertEqual(root.age[0], root.lifetime[0], "the bounds kept the authored size over the autosized one")
     }
 
-    func testCollisionBoundsFollowAScriptResizeOfTheAutomaticCanvasLayer() throws {
+    func testCollisionBoundsFollowTheResolvedAutomaticCanvasSize() throws {
         let edge = Self.burst(1, origin: "900 300 0", extra: #", "operator": [{"name": "collisionbounds", "#
             + #""collisionbehavior": "delete"}]"#)
         let objects: [[String: Any]] = [["id": 1, "image": "models/a.json", "size": "1920 1080"]] + Self.five
         let projection: [String: Any] = ["width": 1920, "height": 1080, "auto": true]
         var scene = try Self.scene(objects, particles: ["particles/fx.json": edge], projection: projection)
-        var state = try WPEParitySceneState(document: WPESceneDocumentParser.parse(
-            data: JSONSerialization.data(withJSONObject: ["camera": ["center": "0 0 0"],
-                                                          "general": ["orthogonalprojection": projection],
-                                                          "objects": objects]),
-            userValues: [:]
-        ), hdr: false)
         scene.advance(dt: 0.1, frames: ["5": WPEParityParticleFrameContext()])
         let before = try XCTUnwrap(Self.root(scene))
         XCTAssertNotEqual(before.age[0], before.lifetime[0])
-        state.setScriptField("size", of: "1", to: .vector(SIMD4(800, 600, 0, 0)), invalidating: .none)
-        scene.applyScriptInstanceFields(state: state)
+        scene.resizeAutomaticCanvas(SIMD2(800.9, 600.9))
         scene.advance(dt: 0.1, frames: ["5": WPEParityParticleFrameContext()])
         let root = try XCTUnwrap(Self.root(scene))
         XCTAssertEqual(root.age[0], root.lifetime[0], "the bounds would keep the canvas size from load")

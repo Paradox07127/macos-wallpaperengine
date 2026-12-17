@@ -921,7 +921,7 @@ final class WPEParityFrameRenderer {
             mediaTextures: nil, userShortcutIcons: nil, seenScriptSound: 0,
             seenSoundBoundsFields: -1, seenScriptLighting: -1, seenScriptBloom: 0, bloom: plan.post.bloomSettings
         )
-        centerAutomaticCanvasLayer()
+        applyAutomaticCanvas()
     }
 
     /// WPE's HLSL declares only the engine uniforms its combos leave live, so a mention is a read.
@@ -1008,22 +1008,7 @@ final class WPEParityFrameRenderer {
         instance.animations.advance(dt: instance.clock.frametime, daytime: daytime, state: &instance.state)
         applyAnimationLayerFields()
         applyTransforms()
-        // Scene time, so a paused clock holds the pose.
-        var forces = plan.document.paritySeeds.forces
-        forces.time = instance.clock.timeUniform
-        func field(_ name: String) -> SIMD4<Float>? {
-            guard case let .vector(value)? = instance.state.scriptField(name, of: "") else { return nil }
-            return value
-        }
-        if let value = field("gravitydirection") {
-            forces.gravityDirection = SIMD3(value.x, value.y, value.z)
-        }
-        if let value = field("winddirection") {
-            forces.windDirection = SIMD3(value.x, value.y, value.z)
-        }
-        forces.gravityStrength = field("gravitystrength")?.x ?? forces.gravityStrength
-        forces.windStrength = field("windstrength")?.x ?? forces.windStrength
-        forces.windEnabled = field("windenabled").map { $0.x != 0 } ?? forces.windEnabled
+        let forces = sceneForces
         for id in instance.puppets.keys where plan.scene.models[id] == nil || instance.state.object(id)?.visible != false {
             instance.puppets[id]?.advance(dt: Double(instance.clock.frametime), model: layers.model(id), forces: forces)
         }
@@ -1059,6 +1044,7 @@ final class WPEParityFrameRenderer {
         let particleCursor = input.cursorOverPicture ? instance.pointer.position : SIMD2<Float>(-1000, -1000)
         applyTransforms()
         applyLayerFields()
+        instance.script?.engine.publishTimeOfDay(daytime)
         activateCamera()
         updateSceneObjects(camera: objectCamera, timeOfDay: daytime, particleCursor: particleCursor)
         selectCamera(dt: instance.clock.frametime)
@@ -1116,10 +1102,10 @@ final class WPEParityFrameRenderer {
         if let failure = instance.script?.engine.executionFailure {
             throw failure
         }
+        videos.applyScriptFields(state: &instance.state)
+        applyAutomaticCanvas()
         // 18aac0 reads the post-tick Bool/amount with the smoother already advanced by 1891a0 above.
         let renderCamera = pathCamera
-        videos.applyScriptFields(state: &instance.state)
-        centerAutomaticCanvasLayer()
         applyTransforms()
         applyLayerFields()
         try applyScriptImageSizes()
