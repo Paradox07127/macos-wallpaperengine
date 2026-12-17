@@ -910,7 +910,7 @@ final class WPEParityFrameRenderer {
         for (id, model) in plan.scene.models where !model.bones.isEmpty {
             let object = plan.document.imageObjects.first { $0.id == id }
             puppets[id] = WPEParityPuppetAnimator(model: model, layers: object?.animationLayers ?? [],
-                                                  rootMotion: rootMotionLayers.contains(id), solvesIK: false)
+                                                  rootMotion: rootMotionLayers.contains(id), directModel: true)
         }
         instance = WPEParitySceneInstance(
             clock: WPEParityClock(), pointer: WPEParityUniformPointer(), parallax: WPEParityUniformParallax(),

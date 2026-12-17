@@ -504,4 +504,63 @@ final class ParityPuppetAnimatorTests: XCTestCase {
         XCTAssertEqual(buffer, [0, 0, 0, 32767, -28174, 16728, 0, 32767])
         XCTAssertEqual(WPEParityPuppetAnimator.morphBuffer(morphMesh(flags: 0)), [0, 0, 0, 32767, 0, 0, 0, 0])
     }
+
+    private func modelMorphMesh(vertices: Int, flags: UInt32 = 0, scale: Float = 1,
+                                targets: [WPEPuppetMorph.Target], morphVertices: Int) -> WPEPuppetMesh {
+        let layout = WPEPuppetVertexLayout(format: 1)
+        return WPEPuppetMesh(materialPath: "", vertices: [], indices: [], parts: [], flags: flags,
+                             vertexStream: WPEPuppetVertexStream(data: Data(count: vertices * layout.stride), layout: layout),
+                             morph: WPEPuppetMorph(scale: scale, vertexCount: morphVertices, targets: targets))
+    }
+
+    private func morphModel(tracks: [[WPEPuppetMorphTrack]]) -> WPEPuppetModel {
+        let target = { (name: String) in
+            WPEPuppetMorph.Target(name: name, positions: [1, 2, 3, 4, 5, 6, 7, 8, 9], normals: nil, alpha: nil)
+        }
+        let tail = WPEPuppetAnimationTail(mdlaVersion: 4, sourceRange: 0 ..< 0, blendCurves: nil, scalarCurves: nil,
+                                          unknownSegments: [], morphTracks: tracks)
+        let clip = WPEPuppetAnimation(id: 3, name: "morph", mode: "loop", fps: 4, frameCount: 1, channels: [], tail: tail)
+        return WPEPuppetModel(version: 23, meshes: [
+            modelMorphMesh(vertices: 3, flags: 0x2000, scale: 2, targets: [target("a"), target("b")], morphVertices: 3),
+            modelMorphMesh(vertices: 5, scale: 7, targets: [target("c")], morphVertices: 3),
+        ], animations: [clip])
+    }
+
+    func testDirectModelMorphReadsEachMeshsOwnTrackAndClampsABlendedLayer() {
+        let model = morphModel(tracks: [[WPEPuppetMorphTrack(targetIndex: 1, values: [0, 6])],
+                                        [WPEPuppetMorphTrack(targetIndex: 0, values: [0, 0.5])]])
+        var blended = WPEParityPuppetAnimator(model: model, layers: [layer(3, blend: 0.5)], directModel: true)
+        blended.advance(dt: 0.125)
+        let first = blended.values(mesh: 0)
+        XCTAssertEqual(lanes(first["g_MorphOffsets"]).first, [3, 0, 0, 0])
+        XCTAssertEqual(lanes(first["g_MorphWeights"]).first, [1, 0, 0, 0])
+        XCTAssertNil(first["g_MorphBoneTransform"])
+        let second = blended.values(mesh: 1)
+        XCTAssertEqual(lanes(second["g_MorphOffsets"]).first, [0, 0, 0, 0])
+        XCTAssertEqual(lanes(second["g_MorphWeights"]).first, [0.125, 0, 0, 0])
+        guard case .float(7)? = second["g_MorphPositionScale"] else {
+            return XCTFail("mesh 1 scale \(String(describing: second["g_MorphPositionScale"]))")
+        }
+        var full = WPEParityPuppetAnimator(model: model, layers: [layer(3)], directModel: true)
+        full.advance(dt: 0.125)
+        XCTAssertEqual(lanes(full.values(mesh: 0)["g_MorphWeights"]).first, [3, 0, 0, 0])
+        var puppet = WPEParityPuppetAnimator(model: model, layers: [layer(3, blend: 0.5)])
+        puppet.advance(dt: 0.125)
+        XCTAssertEqual(lanes(puppet.values["g_MorphWeights"]).first, [1.5, 0, 0, 0])
+    }
+
+    func testModelMorphBufferStridesTargetsByTheMeshVertexCount() throws {
+        let targets = [
+            WPEPuppetMorph.Target(name: "a", positions: [1, 2, 3, 4, 5, 6, 7, 8, 9], normals: nil, alpha: nil),
+            WPEPuppetMorph.Target(name: "b", positions: [-1, -2, -3, -4, -5, -6], normals: nil, alpha: nil),
+        ]
+        let plainMesh = modelMorphMesh(vertices: 3, targets: targets, morphVertices: 2)
+        let plain = try XCTUnwrap(WPEParityPuppetAnimator.modelMorphBuffer(plainMesh))
+        XCTAssertEqual(plain, [1, 2, 3, 0, 4, 5, 6, 0, 0, 0, 0, 0,
+                               -1, -2, -3, 0, -4, -5, -6, 0, 0, 0, 0, 0])
+        let normal = [WPEPuppetMorph.Target(name: "n", positions: [1, 2, 3], normals: [4, 5, 6], alpha: nil)]
+        let normalMesh = modelMorphMesh(vertices: 2, flags: 0x400, targets: normal, morphVertices: 1)
+        let withNormals = try XCTUnwrap(WPEParityPuppetAnimator.modelMorphBuffer(normalMesh))
+        XCTAssertEqual(withNormals, [1, 2, 3, 4, 5, 6, 0, 0, 0, 0, 0, 0])
+    }
 }

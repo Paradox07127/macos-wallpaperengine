@@ -58,7 +58,7 @@ struct WPEParityFrameDrawPlanner {
     var layerImageAssets: [WPEResourceID: Image] = [:]
     var transparent: MTLTexture?
     var emptyShadowAtlas: MTLTexture?
-    var morphBuffers: [String: MTLBuffer] = [:]
+    var morphBuffers: [String: [Int: MTLBuffer]] = [:]
     /// Video .tex files the planned draws sample, filled as draws are planned.
     var videos: [WPEParityVideoTextures.Stream] = []
 
@@ -592,11 +592,11 @@ struct WPEParityFrameDrawPlanner {
         } else {
             nil
         }
-        let modelMesh: WPEPuppetMesh? = if case let .scene(draw) = description, draw.geometry == .modelMesh,
-                                           let mesh = WPEParitySceneModel.meshIndex(draw.pass, objectID: draw.objectID),
-                                           let meshes = plan.scene.models[draw.objectID]?.meshes,
-                                           meshes.indices.contains(mesh) {
-            meshes[mesh]
+        let modelMesh: (index: Int, mesh: WPEPuppetMesh)? = if case let .scene(draw) = description, draw.geometry == .modelMesh,
+                                                               let mesh = WPEParitySceneModel.meshIndex(draw.pass, objectID: draw.objectID),
+                                                               let meshes = plan.scene.models[draw.objectID]?.meshes,
+                                                               meshes.indices.contains(mesh) {
+            (mesh, meshes[mesh])
         } else {
             nil
         }
@@ -636,7 +636,7 @@ struct WPEParityFrameDrawPlanner {
             geometry = .particles(particles)
             // A live batch supplies its final native D and current V/P in makeParticleDraw.
         } else if let modelMesh {
-            guard let buffers = try Self.modelGeometry(modelMesh, inputs: artifact.vertex.reflection.vertexInputs,
+            guard let buffers = try Self.modelGeometry(modelMesh.mesh, inputs: artifact.vertex.reflection.vertexInputs,
                                                        device: device)
             else { throw .pipeline("vertex or index buffer allocation failed") }
             geometry = .mesh(vertices: buffers.vertices, indices: buffers.indices, indexCount: buffers.indexCount,
@@ -732,7 +732,7 @@ struct WPEParityFrameDrawPlanner {
         var buffers: [String: MTLBuffer] = [:]
         for resource in reflections.flatMap(\.1.resources) where resource.kind == .buffer && resource.name != "g_LClusterData" {
             guard resource.name == "g_MorphBuffer" else { throw .pipeline("\(shader) declares buffer \(resource.name)") }
-            buffers[resource.name] = try morphBuffer(puppetID, shader: shader)
+            buffers[resource.name] = try morphBuffer(puppetID, modelMesh: modelMesh, shader: shader)
         }
         let castsShadow = if case let .scene(draw) = description {
             draw.target == WPEParitySceneResource.shadowAtlas
@@ -752,6 +752,7 @@ struct WPEParityFrameDrawPlanner {
             geometry: geometry,
             pathMesh: pathMesh,
             puppetID: puppetID,
+            modelMeshIndex: modelMesh?.index,
             textures: textures,
             buffers: buffers,
             mediaSlots: mediaSlots,

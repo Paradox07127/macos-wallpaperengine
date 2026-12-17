@@ -29,19 +29,25 @@ extension WPEParityFrameDrawPlanner {
         }
     }
 
-    mutating func morphBuffer(_ objectID: String?, shader: String) throws(WPEParityFrameSkip) -> MTLBuffer {
-        if let objectID, let buffer = morphBuffers[objectID] {
+    mutating func morphBuffer(_ objectID: String?, modelMesh: (index: Int, mesh: WPEPuppetMesh)?,
+                              shader: String) throws(WPEParityFrameSkip) -> MTLBuffer {
+        let meshIndex = modelMesh?.index ?? 0
+        if let objectID, let buffer = morphBuffers[objectID]?[meshIndex] {
             return buffer
         }
-        guard let objectID, let mesh = plan.scene.puppetModels[objectID]?.meshes.first,
-              let lanes = WPEParityPuppetAnimator.morphBuffer(mesh) else {
-            throw .texture("\(shader) reads g_MorphBuffer of \(objectID ?? "no puppet"), which has no targets")
+        let lanes = if let modelMesh {
+            WPEParityPuppetAnimator.modelMorphBuffer(modelMesh.mesh)
+        } else {
+            objectID.flatMap { plan.scene.puppetModels[$0]?.meshes.first }.flatMap(WPEParityPuppetAnimator.morphBuffer)
+        }
+        guard let objectID, let lanes else {
+            throw .texture("\(shader) reads g_MorphBuffer of \(objectID ?? "no puppet") mesh \(meshIndex), which has no targets")
         }
         guard let buffer = device.makeBuffer(bytes: lanes, length: lanes.count * MemoryLayout<Int16>.stride,
                                              options: .storageModeShared) else {
-            throw .texture("g_MorphBuffer of \(objectID)")
+            throw .texture("g_MorphBuffer of \(objectID) mesh \(meshIndex)")
         }
-        morphBuffers[objectID] = buffer
+        morphBuffers[objectID, default: [:]][meshIndex] = buffer
         return buffer
     }
 

@@ -296,6 +296,10 @@ extension WPEParityFrameRenderer {
         }
         let layout = Self.replanDraws(of: resized, in: current, keeping: kept, artifacts: artifacts,
                                       planner: &candidatePlanner, encoder: drawEncoder, state: instance.state)
+        guard candidatePlanner.videos.count == planner.videos.count else {
+            _ = try installVideoReadyLayout(layout, planner: candidatePlanner, cachePrevious: false)
+            return
+        }
         let gpu: PreparedGraphs = if Set(layout.draws.keys) != Set(current.draws.keys) {
             try prepareGraphs(layout)
         } else {

@@ -185,13 +185,6 @@ final class WPEParityModelSceneTests: XCTestCase {
 
     private func makeRig(bones: [(simulation: UInt32, parent: UInt32)], objects: Int) async throws
         -> (WPEParityFramePlan, WPEParityFrameRenderer) {
-        let material: [String: Any] = ["passes": [[
-            "shader": "generic4", "blending": "normal", "textures": ["util/white"], "cullmode": "nocull",
-            "combos": ["LIGHTING": 0, "FOG": 0, "REFLECTION": 0],
-        ]]]
-        let url = scratch.appending(path: "materials/rig.json")
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONSerialization.data(withJSONObject: material).write(to: url)
         var mdl = Data("MDLV0016".utf8)
         func words(_ values: [UInt32]) {
             for value in values {
@@ -259,6 +252,136 @@ final class WPEParityModelSceneTests: XCTestCase {
         floats([1, 1])
         words([0])
         end(at: animationEnd)
+        return try await makeRenderer(mdl: mdl, objects: objects)
+    }
+
+    func testDirectModelMorphsEachMeshByItsOwnAnimatedWeight() async throws {
+        var mdl = Data("MDLV0016".utf8)
+        func words(_ values: [UInt32]) {
+            for value in values {
+                withUnsafeBytes(of: value.littleEndian) { mdl.append(contentsOf: $0) }
+            }
+        }
+        func shorts(_ values: [Int16]) {
+            for value in values {
+                withUnsafeBytes(of: value.littleEndian) { mdl.append(contentsOf: $0) }
+            }
+        }
+        func floats(_ values: [Float]) {
+            words(values.map(\.bitPattern))
+        }
+        func string(_ value: String) {
+            mdl.append(contentsOf: value.utf8)
+            mdl.append(0)
+        }
+        func end(at offset: Int) {
+            withUnsafeBytes(of: UInt32(mdl.count).littleEndian) { mdl.replaceSubrange(offset ..< offset + 4, with: $0) }
+        }
+        let identity: [Float] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+        let meshFlags: [UInt32] = [0, 0x400]
+        words([0x0F00])
+        mdl.append(0)
+        words([1, 2])
+        for (flags, low) in zip(meshFlags, [Float(4), -12]) {
+            string("materials/rig.json")
+            words([flags, 0x0180_000F])
+            words([4 * 20 * 4])
+            for (x, y) in [(Float(-4), low), (4, low), (-4, low + 8), (4, low + 8)] {
+                floats([x, y, 0, 0, 0, 1, 1, 0, 0, 1])
+                words([0, 0, 0, 0])
+                floats([1, 0, 0, 0, 0, 0])
+            }
+            words([12])
+            shorts([0, 1, 2, 2, 1, 3])
+        }
+        string("MDLS0002")
+        let skeletonEnd = mdl.count
+        words([0, 1])
+        string("b0")
+        words([0, .max, 64])
+        floats(identity)
+        string("")
+        mdl.append(contentsOf: [0, 0, 0])
+        words([0])
+        mdl.append(contentsOf: [0, 0, 0, 0, 1])
+        floats([1, 1, 1] + identity)
+        end(at: skeletonEnd)
+        string("MDLA0004")
+        let animationEnd = mdl.count
+        words([0, 1])
+        words([7, 0])
+        string("a7")
+        string("loop")
+        floats([2])
+        words([1, 0, 1])
+        words([0, 72])
+        for _ in 0 ..< 2 {
+            floats([0, 0, 0, 0, 0, 0, 1, 1, 1])
+        }
+        words([0])
+        mdl.append(1)
+        words([0, 8])
+        floats([1, 1])
+        mdl.append(1)
+        for weight: Float in [1, 0.5] {
+            words([1])
+            floats([0])
+            shorts([1, 0])
+            words([8])
+            floats([weight, weight])
+        }
+        words([0])
+        end(at: animationEnd)
+        string("MDMP0001")
+        let morphEnd = mdl.count
+        words([0])
+        for flags in meshFlags {
+            shorts([1])
+            floats([16])
+            words([4, 0, 0])
+            string("shift")
+            words([24])
+            shorts([32767, 0, 0, 32767, 0, 0, 32767, 0, 0, 32767, 0, 0])
+            if flags & 0x400 != 0 {
+                words([24])
+                shorts(Array(repeating: 0, count: 12))
+            }
+        }
+        end(at: morphEnd)
+        let (plan, renderer) = try await makeRenderer(mdl: mdl, objects: 1)
+        let combos = plan.frames[0].draws.sorted { $0.key < $1.key }.compactMap { _, draw -> [String: Int]? in
+            guard case let .scene(scene) = draw, scene.geometry == .modelMesh else { return nil }
+            return scene.source?.combos
+        }
+        XCTAssertEqual(combos, [["SKINNING": 1, "BONECOUNT": 16, "MORPHING": 1],
+                                ["SKINNING": 1, "BONECOUNT": 16, "MORPHING": 1, "MORPHING_NORMALS": 1]])
+        XCTAssertTrue(renderer.skipped.isEmpty, "\(renderer.skipped)")
+        for frame in 1 ... 2 {
+            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
+                return XCTFail("frame \(frame) was skipped")
+            }
+            await buffer.completed()
+            XCTAssertNil(buffer.error, "frame \(frame)")
+        }
+        let pixels = try readBack(renderer.backbuffer, device: renderer.device, queue: renderer.queue)
+        func lit(_ row: Int) -> [Int] {
+            (0 ..< 64).filter { column in
+                let offset = (row * 64 + column) * 4
+                return pixels[offset ..< offset + 3].contains { $0 > 0 }
+            }
+        }
+        XCTAssertEqual(lit(24), Array(44 ..< 52), "mesh 0 did not move by its full-weight target")
+        XCTAssertEqual(lit(40), Array(36 ..< 44), "mesh 1 did not move by its own half-weight target")
+    }
+
+    private func makeRenderer(mdl: Data, objects: Int) async throws -> (WPEParityFramePlan, WPEParityFrameRenderer) {
+        let material: [String: Any] = ["passes": [[
+            "shader": "generic4", "blending": "normal", "textures": ["util/white"], "cullmode": "nocull",
+            "combos": ["LIGHTING": 0, "FOG": 0, "REFLECTION": 0],
+        ]]]
+        let url = scratch.appending(path: "materials/rig.json")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: material).write(to: url)
         try FileManager.default.createDirectory(at: scratch.appending(path: "models"), withIntermediateDirectories: true)
         try mdl.write(to: scratch.appending(path: "models/rig.mdl"))
         let layers: [[String: Any]] = [["id": 10, "animation": 7, "rate": 1, "blend": 1]]

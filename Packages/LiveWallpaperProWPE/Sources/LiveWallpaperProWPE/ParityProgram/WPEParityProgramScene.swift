@@ -232,6 +232,12 @@ public struct WPEParityProgramScene: Sendable {
                     if boneCount > 0 {
                         source.combos = ["SKINNING": mesh.flags & 2 == 0 && mesh.vertexFormat & 0x800000 != 0 ? 1 : 0,
                                          "BONECOUNT": min(1 << (Int.bitWidth - (max(boneCount, 16) - 1).leadingZeroBitCount), 128)]
+                        if mesh.flags & 2 == 0, mesh.morph?.targets.isEmpty == false {
+                            source.combos["MORPHING"] = 1
+                            if mesh.flags & 0x400 != 0 {
+                                source.combos["MORPHING_NORMALS"] = 1
+                            }
+                        }
                     }
                     let meshMaterial = meshIndex == 0 ? material
                         : WPEParityProgramMaterial(path: mesh.materialPath, assets: assets)

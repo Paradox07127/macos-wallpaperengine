@@ -86,6 +86,7 @@ struct WPEParityFrameDrawPlan {
     var pathMesh: PathMesh?
     /// The skinned puppet layer whose animator supplies the vertex stage's `g_Bones`.
     let puppetID: String?
+    var modelMeshIndex: Int?
     /// One table per frame variant: on odd frames each FBO swap pair binds its other side.
     var textures: [[String: TextureSource]]
     var buffers: [String: MTLBuffer] = [:]
@@ -436,7 +437,7 @@ struct WPEParityFrameDrawPlan {
             stageConstants[stage] = constants[stage] ?? [:]
         }
         if let animator = puppetID.flatMap({ puppets[$0] }) {
-            var values = animator.values
+            var values = animator.values(mesh: modelMeshIndex ?? 0)
             if case let .array(bones)? = values["g_Bones"],
                let declared = pipeline.vertex.cbuffers.lazy.compactMap({ $0["g_Bones"] }).first?.elements,
                bones.count > declared {
