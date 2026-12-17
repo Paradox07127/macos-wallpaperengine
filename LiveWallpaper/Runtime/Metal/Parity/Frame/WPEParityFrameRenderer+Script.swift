@@ -350,7 +350,7 @@ extension WPEParityFrameRenderer {
                                                             state: &instance.state)
                     }
                 }
-                queue.applyCompletionDisable(state: &instance.state)
+                queue.applyCompletionDisable(state: &instance.state, engine: instance.script?.engine)
             } else if instance.particles.scene.liveCount(id) != nil {
                 let frame = instance.state.isVisible(id)
                     ? WPEParityParticleFrameContext(time: instance.clock.timeUniform, cursor: particleCursor,

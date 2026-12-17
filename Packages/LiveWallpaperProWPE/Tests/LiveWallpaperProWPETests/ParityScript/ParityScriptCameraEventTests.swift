@@ -358,6 +358,35 @@ final class ParityScriptCameraEventTests: XCTestCase {
         XCTAssertEqual(queue.firedEvents.first?.path, WPEParityCameraQueue.PathLabel(name: "renamed", id: "4"))
     }
 
+    func testCompletionDisableClearsTheSelectionOfTheDisabledCameraOnly() throws {
+        let assets = try ParityScriptTestScene.fixedAssets(files: ["cameras/a.json": ["paths": [
+            ["options": Self.pathOptions, "eye": ["c0": [["frame": 0, "value": 10]]]],
+        ]]])
+        let camera: [String: Any] = ["camera": "a", "path": "cameras/a.json", "queuemode": "sequential",
+                                     "repeatsequence": false, "disableaftercompletion": ["value": true]]
+        var scene = try ParityScriptTestScene([
+            camera.merging(["id": 2, "name": "CamA"]) { _, new in new },
+            camera.merging(["id": 3, "name": "CamB"]) { _, new in new },
+        ], assets: assets)
+        let queues = try scene.document.paritySeeds.objects.map { header in
+            try XCTUnwrap(WPEParityCameraQueue(header: header, assets: assets) { _, _ in 0 })
+        }
+        try scene.engine.start(state: &scene.state)
+        scene.engine.activeCameraIndex = 0
+        for _ in 0 ..< 2 {
+            for queue in queues {
+                _ = queue.advance(dt: 0.1, daytime: 0, world: matrix_identity_float4x4, orthographic: true, active: true,
+                                  state: &scene.state)
+            }
+        }
+        XCTAssertEqual(queues.map { $0.firedEvents.map(\.type) }, [["allpathscompleted"], ["allpathscompleted"]])
+        queues[1].applyCompletionDisable(state: &scene.state, engine: scene.engine)
+        XCTAssertEqual(scene.engine.activeCameraID, "2", "disabling another camera must keep the selection")
+        queues[0].applyCompletionDisable(state: &scene.state, engine: scene.engine)
+        XCTAssertFalse(scene.state.isVisible("2"))
+        XCTAssertNil(scene.engine.activeCameraID, "the hidden camera stayed selected after its completion disable")
+    }
+
     func testPathAnimationEventsReachTheCameraAndItsPathScriptsOnly() throws {
         let log = MessageLog()
         let listener = { (label: String) in

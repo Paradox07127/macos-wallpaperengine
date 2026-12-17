@@ -745,6 +745,45 @@ struct WPESoundRuntimeTests {
         #expect(Self.snapshot(runtime, "single")?.appliedDistance == SIMD2(5, 3))
     }
 
+    @Test("A spatial stream held by mute or zero gain takes the distance current when it becomes audible")
+    func heldSpatialStreamTakesDistanceWhenAudible() throws {
+        let (runtime, root) = try Self.spatialRuntime(files: ["tone.wav"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        defer { runtime.stop() }
+        let muted = WPESceneSoundObject(id: "muted", name: "Muted", soundRelativePaths: ["tone.wav"], volume: 1,
+                                        playbackMode: "loop", startSilent: false, spatial: true, attenuation: 2,
+                                        minDistance: 40)
+        let silent = WPESceneSoundObject(id: "silent", name: "Silent", soundRelativePaths: ["tone.wav"], volume: 0,
+                                         playbackMode: "loop", startSilent: false, spatial: true, attenuation: 2,
+                                         minDistance: 40)
+        runtime.setMuted(true)
+        #expect(runtime.prepare(sounds: [muted, silent]) == 2)
+        runtime.play()
+        runtime.setDistance(attenuation: 3, minDistance: 5, forSoundID: "muted")
+        runtime.setDistance(attenuation: 3, minDistance: 5, forSoundID: "silent")
+        runtime.setMuted(false)
+        try #require(runtime.debugEngineIsRunning(), "This consumer guard requires a working audio output")
+        #expect(Self.snapshot(runtime, "muted")?.appliedDistance == SIMD2(5, 3))
+        runtime.setDistance(attenuation: 4, minDistance: 6, forSoundID: "silent")
+        runtime.setVolume(1, forSoundID: "silent")
+        #expect(Self.snapshot(runtime, "silent")?.appliedDistance == SIMD2(6, 4))
+    }
+
+    @Test("A spatial track with several files queues one file at a time so each file starts with the current distance")
+    func multiFileSpatialTrackQueuesOneFile() throws {
+        let (runtime, root) = try Self.spatialRuntime(files: ["a.wav", "b.wav"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        defer { runtime.stop() }
+        let pair = WPESceneSoundObject(id: "pair", name: "Pair", soundRelativePaths: ["a.wav", "b.wav"], volume: 1,
+                                       playbackMode: "loop", startSilent: false, spatial: true)
+        let flat = WPESceneSoundObject(id: "flat", name: "Flat", soundRelativePaths: ["a.wav", "b.wav"], volume: 1,
+                                       playbackMode: "loop", startSilent: false)
+        #expect(runtime.prepare(sounds: [pair, flat]) == 2)
+        #expect(Self.snapshot(runtime, "pair")?.scheduledSegmentCount == 1,
+                "a queued successor would start before its distance could be applied")
+        #expect(Self.snapshot(runtime, "flat")?.scheduledSegmentCount == 2)
+    }
+
     @Test("Spatial gain follows the clamped inverse model: ref / (ref + rolloff · (max(d, ref) − ref))")
     func spatialGainFollowsInverseClampedDistance() throws {
         func level(distance: Float) throws -> Float {

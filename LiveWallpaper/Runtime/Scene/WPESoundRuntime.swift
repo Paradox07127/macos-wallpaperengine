@@ -141,7 +141,7 @@ final class WPESoundRuntime: Sendable {
 
         /// Two queued segments is the minimum for a seamless loop (no completion/queue/lock round trip).
         var scheduleDepth: Int {
-            waitsBetweenPlays ? 1 : 2
+            waitsBetweenPlays || spatial != nil && urls.count > 1 ? 1 : 2
         }
 
         mutating func startSpatialStream() {
@@ -549,10 +549,6 @@ final class WPESoundRuntime: Sendable {
                 state.tracks[index].enabled = false
             }
         }
-        for index in state.tracks.indices where state.tracks[index].enabled
-            && !state.tracks[index].scheduledFiles.isEmpty {
-            state.tracks[index].startSpatialStream()
-        }
         guard state.tracks.contains(where: \.enabled) else {
             if state.engine.isRunning {
                 state.engine.pause()
@@ -576,6 +572,9 @@ final class WPESoundRuntime: Sendable {
             }
         }
         for index in state.tracks.indices where state.tracks[index].enabled {
+            if state.tracks[index].sceneVolume > 0, !state.tracks[index].scheduledFiles.isEmpty {
+                state.tracks[index].startSpatialStream()
+            }
             captureRandomDelay(in: &state, trackIndex: index)
             if !state.tracks[index].player.isPlaying {
                 state.tracks[index].player.play()
@@ -678,20 +677,16 @@ final class WPESoundRuntime: Sendable {
             if !state.tracks[index].scheduledFiles.isEmpty {
                 state.tracks[index].scheduledFiles.removeFirst()
             }
-            guard state.tracks[index].enabled else { return }
+            guard state.tracks[index].enabled || state.tracks[index].scriptPaused else { return }
             if state.tracks[index].waitsBetweenPlays {
                 state.tracks[index].delayRemaining = state.tracks[index].scheduledRandomDelay
                 state.tracks[index].scheduledRandomDelay = nil
                 state.tracks[index].needsReschedule = true
                 return
             }
-            if state.tracks[index].urls.count > 1 {
-                state.tracks[index].spatial?.startPending = true
-            }
             if fillSchedule(in: &state, trackIndex: index) {
-                state.tracks[index].startSpatialStream()
-                if state.engine.isRunning, !state.tracks[index].player.isPlaying {
-                    state.tracks[index].player.play()
+                if state.tracks[index].enabled {
+                    reconcileEngineRunState(state: &state)
                 }
             } else {
                 // `single` reaches here after exactly one file. Resetting only

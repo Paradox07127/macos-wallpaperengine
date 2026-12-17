@@ -152,6 +152,12 @@ public final class WPEParityCameraQueue {
                 } else {
                     items[index].visible
                 }
+                if !visible, requested == index {
+                    requested = nil
+                }
+                if !visible, selectedIndex == index, !sequenceFinished {
+                    selectedIndex = nil
+                }
                 guard visible != isEligible[index] else { continue }
                 isEligible[index] = visible
                 if visible {
@@ -160,12 +166,6 @@ public final class WPEParityCameraQueue {
                 } else {
                     eligible.removeAll { $0 == index }
                     remaining.removeAll { $0 == index }
-                    if requested == index {
-                        requested = nil
-                    }
-                    if selectedIndex == index, !sequenceFinished {
-                        selectedIndex = nil
-                    }
                 }
             }
         }
@@ -236,11 +236,14 @@ public final class WPEParityCameraQueue {
         return output
     }
 
-    public func applyCompletionDisable(state: inout WPEParitySceneState) {
+    public func applyCompletionDisable(state: inout WPEParitySceneState, engine: WPEParityScriptEngine?) {
         guard disablePending else { return }
         disablePending = false
         if sequenceFinished {
             state.set(.visible, of: objectID, to: .zero)
+            if let engine, engine.activeCameraID == objectID {
+                engine.activeCameraIndex = -1
+            }
         }
     }
 

@@ -169,7 +169,7 @@ final class ParityCameraQueueTests: XCTestCase {
         for _ in 0 ..< 4 {
             _ = queue.advance(dt: 0.1, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
             fired.append(queue.firedEvents)
-            queue.applyCompletionDisable(state: &state)
+            queue.applyCompletionDisable(state: &state, engine: nil)
         }
         XCTAssertEqual(fired.map { $0.map(\.type) }, [["pathstarted", "pathcompleted"], ["pathstarted", "pathcompleted"],
                                                       ["allpathscompleted"], []])
@@ -189,7 +189,7 @@ final class ParityCameraQueueTests: XCTestCase {
         XCTAssertEqual(queue.firedEvents.map(\.type), ["allpathscompleted"])
         XCTAssertTrue(state.isVisible("1"), "the camera stays enabled until its completion handlers have run")
         XCTAssertEqual(queue.command(.restart, item: 0, value: 0, visible: true, cameraVisible: true, daytime: 0), 1)
-        queue.applyCompletionDisable(state: &state)
+        queue.applyCompletionDisable(state: &state, engine: nil)
         XCTAssertTrue(state.isVisible("1"), "a handler that restarted the sequence cancels the automatic disable")
         _ = queue.advance(dt: 0.05, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
         XCTAssertEqual(queue.selectedIndex, 0)
@@ -209,7 +209,7 @@ final class ParityCameraQueueTests: XCTestCase {
         state.setScriptField("paths.1.visible", of: "1", to: .vector(.zero), invalidating: .none)
         XCTAssertNil(queue.advance(dt: 0.05, daytime: 0, world: identity, orthographic: true, active: true, state: &state))
         XCTAssertEqual(queue.firedEvents.map(\.type), ["allpathscompleted"])
-        queue.applyCompletionDisable(state: &state)
+        queue.applyCompletionDisable(state: &state, engine: nil)
         XCTAssertFalse(state.isVisible("1"))
     }
 
@@ -223,6 +223,19 @@ final class ParityCameraQueueTests: XCTestCase {
         state.setScriptField("paths.1.visible", of: "1", to: .vector(.zero), invalidating: .none)
         _ = queue.advance(dt: 0.025, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
         XCTAssertEqual(queue.selectedIndex, 0)
+        XCTAssertEqual(queue.firedEvents.map(\.type), [])
+    }
+
+    func testARequestForAPathHiddenAgainBeforeTheAdvanceKeepsTheCurrentPath() throws {
+        let (queue, document) = try fixture(mode: "sequential", visible: [true, false, true]) { _, _ in 0 }
+        var state = WPEParitySceneState(document: document, hdr: false)
+        let identity = matrix_identity_float4x4
+        _ = queue.advance(dt: 0.05, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
+        XCTAssertEqual(queue.selectedIndex, 0)
+        XCTAssertEqual(queue.command(.play, item: 1, value: 0, visible: true, cameraVisible: true, daytime: 0), 1)
+        state.setScriptField("paths.1.visible", of: "1", to: .vector(.zero), invalidating: .none)
+        _ = queue.advance(dt: 0.025, daytime: 0, world: identity, orthographic: true, active: true, state: &state)
+        XCTAssertEqual(queue.selectedIndex, 0, "a stale request for a hidden path switched the queue")
         XCTAssertEqual(queue.firedEvents.map(\.type), [])
     }
 

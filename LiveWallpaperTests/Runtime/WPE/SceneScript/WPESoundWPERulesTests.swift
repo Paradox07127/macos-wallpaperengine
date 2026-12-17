@@ -117,6 +117,21 @@ struct WPESoundWPERulesTests {
         #expect(tracks["b"]?.isEnabled == false)
     }
 
+    @Test("A file that finishes just after a script pause still leaves the random sound to resume")
+    func completionAfterScriptPauseStillResumes() throws {
+        let root = try Self.makeRoot(files: ["a.wav"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let runtime = WPESoundRuntime(resolver: Self.resolver(root))
+        defer { runtime.stop() }
+        #expect(runtime.prepare(sounds: [Self.sound(paths: ["a.wav"], mode: "random", minTime: 1, maxTime: 1)]) == 1)
+        try #require(runtime.play(), "This consumer guard requires a working audio output")
+        #expect(!runtime.applyScriptSoundCommand(.pause, forSoundID: "s", volume: 1))
+        runtime.debugCompleteHeadSegment(forSoundID: "s")
+        #expect(runtime.applyScriptSoundCommand(.play, forSoundID: "s", volume: 1),
+                "the resumed sound had neither a queued file nor a pending wait")
+        #expect(try #require(runtime.debugTrackSnapshots().first).pendingDelay == 1)
+    }
+
     @Test("Script play at volume 0 queues nothing; raising the volume then starts a loop sound")
     func scriptPlayAtZeroVolume() throws {
         let root = try Self.makeRoot(files: ["a.wav"])

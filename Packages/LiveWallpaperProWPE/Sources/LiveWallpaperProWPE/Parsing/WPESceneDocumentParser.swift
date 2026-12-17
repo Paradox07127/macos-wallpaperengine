@@ -99,14 +99,14 @@ public enum WPESceneDocumentParser {
                 }
                 imageObjects.append(object)
             }
+            let sound = kind == .sound
+                ? parseSoundObject(entry, authored: authoredEntry, effectiveVisible: effectiveVisible)
+                : nil
             if kind != .image,
                kind != .particle,
                kind != .text,
-               let object = parseTransformHostObject(
-                   entry,
-                   transform: transform
-               ) {
-                transformHostObjects.append(object)
+               let id = sound?.id ?? entryID {
+                transformHostObjects.append(parseTransformHostObject(entry, id: id, transform: transform))
             }
             if kind == .particle,
                let object = parseParticleObject(
@@ -129,13 +129,8 @@ public enum WPESceneDocumentParser {
                ) {
                 textObjects.append(object)
             }
-            if kind == .sound,
-               let object = parseSoundObject(
-                   entry,
-                   authored: authoredEntry,
-                   effectiveVisible: effectiveVisible
-               ) {
-                soundObjects.append(object)
+            if let sound {
+                soundObjects.append(sound)
             }
             if kind == .light,
                let object = parseLightObject(
@@ -181,9 +176,9 @@ public enum WPESceneDocumentParser {
 
     private static func parseTransformHostObject(
         _ dict: [String: Any],
+        id: String,
         transform: SceneObjectTransform
-    ) -> WPESceneTransformHostObject? {
-        guard let id = objectID(in: dict) else { return nil }
+    ) -> WPESceneTransformHostObject {
         let local = localTransform(in: dict)
         return WPESceneTransformHostObject(
             id: id,
@@ -619,10 +614,7 @@ public enum WPESceneDocumentParser {
             }
         }
         guard !paths.isEmpty else { return nil }
-        let id = (dict["id"] as? String)
-            ?? (dict["id"] as? Int).map(String.init)
-            ?? (dict["name"] as? String)
-            ?? paths[0]
+        let id = objectID(in: dict) ?? paths[0]
         let name = (dict["name"] as? String) ?? id
         let volumeField = preservedDoubleField(
             authored: rawDict["volume"],

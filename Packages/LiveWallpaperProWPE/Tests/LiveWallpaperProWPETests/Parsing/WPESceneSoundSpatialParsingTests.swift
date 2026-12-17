@@ -69,4 +69,26 @@ struct WPESceneSoundSpatialParsingTests {
         let world = layers.world("2").columns.3
         #expect(SIMD3(world.x, world.y, world.z) == SIMD3(120, 40, 60))
     }
+
+    @Test("A sound named by its name or its first path has a layer transform under the same id")
+    func soundIDMatchesItsTransformHost() throws {
+        let json = #"""
+        {
+            "camera": {"center":"0 0 0"},
+            "general": {"orthogonalprojection":{"width":100,"height":100}},
+            "objects": [
+                {"id": "", "name": "music", "type": "sound", "sound": ["a.wav"], "origin": "10 20 30"},
+                {"type": "sound", "sound": ["b.wav"], "origin": "1 2 3"}
+            ]
+        }
+        """#
+        let document = try WPESceneDocumentParser.parse(data: Data(json.utf8))
+        let layers = WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(100, 100))
+        let worlds = document.soundObjects.map { sound in
+            layers.layers[sound.id].map { _ in SIMD3(layers.world(sound.id).columns.3.x, layers.world(sound.id).columns.3.y,
+                                                     layers.world(sound.id).columns.3.z) }
+        }
+        #expect(document.soundObjects.map(\.id) == ["music", "b.wav"])
+        #expect(worlds == [SIMD3(10, 20, 30), SIMD3(1, 2, 3)])
+    }
 }

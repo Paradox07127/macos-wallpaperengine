@@ -176,7 +176,7 @@ extension WPEEngineAssetsLibrary {
         defer { if didStart { resolved.url.stopAccessingSecurityScopedResource() } }
         if hasAssetsSubdirectory(resolved.url, fileManager: fileManager) { return resolved.url }
         // Scope failures are transient after leaving the container — don't clear the marker.
-        guard didStart else {
+        guard didStart, managedAssetsAreMissing(resolved.url) else {
             Logger.info(
                 "Wallpaper Engine assets are temporarily unreachable; keeping the link",
                 category: .fileAccess
@@ -234,6 +234,7 @@ extension WPEEngineAssetsLibrary {
             isAuthorized = false
             engineRootDisplayName = nil
             releaseHealth = .current
+            lastError = nil
             return nil
         }
 
@@ -255,6 +256,7 @@ extension WPEEngineAssetsLibrary {
                 isAuthorized = false
                 engineRootDisplayName = nil
                 releaseHealth = health
+                lastError = nil
                 return nil
             }
 
@@ -401,6 +403,14 @@ extension WPEEngineAssetsLibrary {
             }
         }
         return .current
+    }
+
+    nonisolated static func managedAssetsAreMissing(_ rootURL: URL) -> Bool {
+        var info = stat()
+        guard stat(rootURL.path(percentEncoded: false), &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return false }
+        let assets = rootURL.appendingPathComponent("assets", isDirectory: true).path(percentEncoded: false)
+        guard stat(assets, &info) == 0 else { return [ENOENT, ENOTDIR].contains(errno) }
+        return info.st_mode & S_IFMT != S_IFDIR
     }
 
     nonisolated static func hasAssetsSubdirectory(_ rootURL: URL, fileManager: FileManager = .default) -> Bool {
