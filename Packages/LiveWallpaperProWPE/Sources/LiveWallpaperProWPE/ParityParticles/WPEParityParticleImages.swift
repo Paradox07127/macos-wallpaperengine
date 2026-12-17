@@ -141,23 +141,31 @@ public struct WPEParityParticleImage: Sendable {
             let query = SIMD2(Int(points[index].position.x), Int(points[index].position.y)) &- lower
             let home = SIMD2(query.x >= 0 ? query.x / cell : (query.x + 1) / cell - 1,
                              query.y >= 0 ? query.y / cell : (query.y + 1) / cell - 1)
+            let outside = max(0, -home.x, home.x - grid.x + 1, -home.y, home.y - grid.y + 1)
             let rings = max(abs(home.x), abs(home.x - grid.x + 1), abs(home.y), abs(home.y - grid.y + 1))
             var best = Float.greatestFiniteMagnitude, nearest = first
-            for ring in 0 ... rings {
-                for row in stride(from: max(home.y - ring, 0), through: min(home.y + ring, grid.y - 1), by: 1) {
-                    let columns = abs(row - home.y) == ring
-                        ? Array(stride(from: max(home.x - ring, 0), through: min(home.x + ring, grid.x - 1), by: 1))
-                        : [home.x - ring, home.x + ring].filter { $0 >= 0 && $0 < grid.x }
-                    for column in columns {
-                        for other in buckets[row * grid.x + column] {
-                            let delta = SIMD2(Float(points[other].position.x) - Float(points[index].position.x),
-                                              Float(points[other].position.y) - Float(points[index].position.y))
-                            let distance = simd_length_squared(delta)
-                            if distance < best || (distance == best && other < nearest) {
-                                best = distance
-                                nearest = other
-                            }
-                        }
+            func visit(row: Int, column: Int) {
+                for other in buckets[row * grid.x + column] {
+                    let delta = SIMD2(Float(points[other].position.x) - Float(points[index].position.x),
+                                      Float(points[other].position.y) - Float(points[index].position.y))
+                    let distance = simd_length_squared(delta)
+                    if distance < best || (distance == best && other < nearest) {
+                        best = distance
+                        nearest = other
+                    }
+                }
+            }
+            for ring in outside ... rings {
+                let sides = max(2 * ring, 1)
+                for row in stride(from: home.y - ring, through: home.y + ring, by: sides) where row >= 0 && row < grid.y {
+                    for column in stride(from: max(home.x - ring, 0), through: min(home.x + ring, grid.x - 1), by: 1) {
+                        visit(row: row, column: column)
+                    }
+                }
+                for column in stride(from: home.x - ring, through: home.x + ring, by: sides)
+                    where column >= 0 && column < grid.x {
+                    for row in stride(from: max(home.y - ring + 1, 0), through: min(home.y + ring - 1, grid.y - 1), by: 1) {
+                        visit(row: row, column: column)
                     }
                 }
                 let reach = Float(ring * cell + 1)

@@ -154,7 +154,7 @@ final class ParityParticleImageTests: XCTestCase {
         XCTAssertEqual(particles.position[0], SIMD3(110, -20, 0))
     }
 
-    func testExpiredResampleSuppressesBirthsUntilTheOwnerRefreshes() {
+    func testExpiredResampleKeepsEmittingFromTheCompletedSampleWhileTheRefreshIsPending() {
         var particles = WPEParityParticleSystem(json: ParityParticleTestSupport.json("""
         {"maxcount":64,"emitter":[{"name":"layerimage","rate":10,"flags":131072}],
          "initializer":[{"name":"lifetimerandom","min":10,"max":10}]}
@@ -165,10 +165,9 @@ final class ParityParticleImageTests: XCTestCase {
         XCTAssertEqual(particles.liveCount, 7)
         particles.advance(dt: 0.375, frame: frame)
         XCTAssertEqual(particles.staleImages, [0])
-        XCTAssertEqual(particles.liveCount, 7)
-        particles.staleImages.removeAll()
+        XCTAssertEqual(particles.liveCount, 11)
         particles.advance(dt: 0.375, frame: frame)
-        XCTAssertGreaterThan(particles.liveCount, 7)
+        XCTAssertEqual(particles.liveCount, 15)
     }
 
     func testResampleFlagMarksTheImageStaleOncePerSecondOfEmittingFrames() {

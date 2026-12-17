@@ -359,9 +359,9 @@ extension WPEParityParticleSystem {
                     }
                 }
                 if let best {
-                    let turned = metric * best.normal
+                    let turned = metric * best.normal, along = simd_dot(best.normal, turned)
                     respondToSweep(response, slot: slot, start: start, motion: motion, contact: best,
-                                   push: turned / simd_dot(best.normal, turned))
+                                   push: along > 0 ? turned / along : best.normal)
                 }
                 continue
             }

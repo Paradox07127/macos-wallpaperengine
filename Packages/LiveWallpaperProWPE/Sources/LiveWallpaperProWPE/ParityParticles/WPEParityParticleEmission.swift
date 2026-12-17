@@ -62,8 +62,7 @@ extension WPEParityParticleSystem {
                         staleImages.insert(index)
                     }
                 }
-                if births > 0, !staleImages.contains(index), let source = frameContext.images[index],
-                   !source.points.isEmpty {
+                if births > 0, let source = frameContext.images[index], !source.points.isEmpty {
                     emitFromImage(emitter, image, source: source, births: births, dt: dt, previous: state.imagePose)
                     state.imagePose = (source.world, source.bones)
                 }

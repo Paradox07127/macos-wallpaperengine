@@ -201,6 +201,26 @@ final class ParityParticleStaticModelCollisionTests: XCTestCase {
         assertState(particles, position: SIMD3(0.5, 0, 0), velocity: .zero, "zero radius")
     }
 
+    func testSizedSweepGrazingATriangleCornerInItsPlaneStaysFinite() {
+        let corner = WPEParityParticleStaticCollisionModel(model: WPEPuppetModel(version: 23, meshes: [
+            WPEPuppetMesh(materialPath: "", vertices: [SIMD3<Float>(0, 0, 0), SIMD3(1, 0, 0), SIMD3(0, 1, 0)]
+                .map { WPEPuppetVertex(position: $0, uv: .zero) }, indices: [0, 1, 2], parts: []),
+        ]))
+        var particles = system(at: SIMD3(-1, 0, 0), velocity: SIMD3(8, 0, 0), size: 0.0002,
+                               operators: Self.model("bounce", flags: 4))
+        particles.advance(dt: 0.25, frame: Self.frame(corner))
+        assertState(particles, position: SIMD3(1, 0, 0), velocity: SIMD3(8, 0, 0), "grazing corner")
+    }
+
+    func testLongStarttimePrewarmStopsAtTheStepBudget() {
+        let particles = System(json: ParityParticleTestSupport.json("""
+        {"maxcount":50,"starttime":4000,"emitter":[{"name":"sphererandom","rate":10,"distancemax":0}],
+         "initializer":[{"name":"lifetimerandom","min":1,"max":1}],
+         "operator":[\(Self.model("bounce", precision: "coarse"))]}
+        """), rng: WPEParityMT19937(seed: 3), is3D: true)
+        XCTAssertEqual(particles.prewarmStepCount, 65536)
+    }
+
     func testPrecisionCollisionsAndImageResamplingRunTheWholeStarttimePrewarm() {
         func prewarmSteps(emitter: String = #""name":"sphererandom""#, operators: String = "") -> Int {
             System(json: ParityParticleTestSupport.json("""

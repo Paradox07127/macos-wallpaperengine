@@ -116,6 +116,23 @@ final class ParityParticleBoneShapeTests: XCTestCase {
         XCTAssertEqual(WPEParityParticleImage.assigningBones(to: points, model: model).map(\.bone), expected)
     }
 
+    func testContestedPointsFarFromANarrowUncontestedColumnTakeItsBone() {
+        let model = WPEPuppetModel(
+            version: 23, meshes: [],
+            bones: (0 ..< 2).map { Self.bone($0, parent: nil, at: .zero) },
+            boneShapes: [WPEPuppetBoneShape(size: SIMD3(59.75, 34, 0), matrix: Self.translation(59, -33.5)),
+                         WPEPuppetBoneShape(size: SIMD3(60, 34, 0), matrix: Self.translation(59.5, -33.5))]
+        )
+        let points = (0 ..< 120).flatMap { x in
+            (0 ..< 68).map { WPEParityParticleImagePoint(color: SIMD3(255, 255, 255), position: SIMD2(Int16(x), Int16($0))) }
+        }
+        let start = ContinuousClock.now
+        let bones = WPEParityParticleImage.assigningBones(to: points, model: model).map(\.bone)
+        let elapsed = ContinuousClock.now - start
+        XCTAssertEqual(bones, Array(repeating: 1, count: points.count))
+        XCTAssertLessThan(elapsed, .seconds(1))
+    }
+
     func testAllContestedPointsFallBackToTheUnassignedSentinel() {
         let model = WPEPuppetModel(
             version: 23, meshes: [],

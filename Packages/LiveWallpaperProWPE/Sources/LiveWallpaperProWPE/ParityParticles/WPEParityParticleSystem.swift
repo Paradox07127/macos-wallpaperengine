@@ -584,10 +584,10 @@ public struct WPEParityParticleSystem {
                                   parentUpdateMatrix: simd_float4x4, parentWorldSpace: Bool) {
         guard config.startTime > 0 else { return }
         prewarmStep = capacity < 500 ? 0.05 : 0.2
-        var stepLimit = Float.infinity
+        var stepLimit: Float = 65536
         if let horizon = prewarmHorizon, config.startTime > horizon {
             // Stands in for the native full loop (14022ebe0.c:349-367); valid only because production prewarm uses a random seed.
-            stepLimit = (horizon / prewarmStep).rounded(.up) + 2
+            stepLimit = min(stepLimit, (horizon / prewarmStep).rounded(.up) + 2)
         }
         let recorded = birthsRecordSpawnEvents
         birthsRecordSpawnEvents = false
