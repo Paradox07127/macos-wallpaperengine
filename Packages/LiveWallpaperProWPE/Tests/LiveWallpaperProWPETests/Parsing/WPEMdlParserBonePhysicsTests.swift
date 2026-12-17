@@ -126,12 +126,14 @@ struct WPEMdlParserBonePhysicsTests {
         data.le([6] as [UInt32])
         data.le([0, 1, 2] as [UInt16])
         data.append(contentsOf: Array("MDLS0001".utf8) + [0])
+        let skeletonEnd = data.count
         data.le([0] as [UInt32])
         data.le([1, 0] as [UInt16])
         data.append(contentsOf: Array("bone".utf8) + [0])
         data.le([0, UInt32.max, 64] as [UInt32])
         data.le([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as [Float])
         data.append(contentsOf: Array(json.utf8) + [0])
+        withUnsafeBytes(of: UInt32(data.count).littleEndian) { data.replaceSubrange(skeletonEnd ..< skeletonEnd + 4, with: $0) }
         return data
     }
 }

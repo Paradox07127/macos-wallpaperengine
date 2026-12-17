@@ -107,6 +107,7 @@ struct WPEMdlParserAttachmentBoundsTests {
             section.appendLE(value)
         }
         section.appendCString(simulationJSON)
+        section.append(contentsOf: [UInt8](repeating: 0, count: 14))
 
         var absoluteEnd = UInt32(absoluteStart + section.count).littleEndian
         Swift.withUnsafeBytes(of: &absoluteEnd) {

@@ -816,7 +816,7 @@ struct WPEMdlParserTests {
             for value in worldBind {
                 data.appendLE(value)
             }
-            data.append(contentsOf: repeatElement(UInt8(0), count: 8))
+            data.append(contentsOf: repeatElement(UInt8(0), count: 10))
         } else {
             // MDLS v3+ fixed extras header followed by empty metadata trailer.
             data.appendLE(UInt16(0))
@@ -863,6 +863,22 @@ struct WPEMdlParserTests {
         data.append(UInt8(0))
 
         appendMDLASection(version: mdlaVersion, v4EventCurves: v4EventCurves, to: &data)
+        guard !v4EventCurves.isEmpty else { return data }
+        data.append(contentsOf: Array("MDMP0001".utf8))
+        data.append(UInt8(0))
+        let morphEndPatchOffset = data.count
+        data.appendLE(UInt32(0))
+        data.appendLE(UInt16(v4EventCurves.count))
+        data.appendLE(Float(1))
+        data.appendLE(UInt32(1))
+        for index in v4EventCurves.indices {
+            data.appendLE(UInt32(0))
+            data.appendLE(UInt32(0))
+            data.appendCString("shape\(index)")
+            data.appendLE(UInt32(6))
+            for _ in 0 ..< 3 { data.appendLE(UInt16(0)) }
+        }
+        data.replaceLE(UInt32(data.count), at: morphEndPatchOffset)
         return data
     }
 

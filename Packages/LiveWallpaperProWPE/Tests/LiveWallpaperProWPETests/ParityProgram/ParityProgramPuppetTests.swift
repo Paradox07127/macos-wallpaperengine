@@ -172,6 +172,7 @@ final class ParityProgramPuppetTests: XCTestCase {
         data.append(uint32: 6)
         data.append(contentsOf: [0, 0, 1, 0, 2, 0])
         data.append(Data("MDLS0001".utf8) + [0])
+        let skeletonEnd = data.count
         data.append(uint32: 0)
         data.append(contentsOf: [UInt8(boneCount), 0, 0, 0])
         for bone in 0 ..< boneCount {
@@ -184,6 +185,7 @@ final class ParityProgramPuppetTests: XCTestCase {
             }
             data.append(0)
         }
+        withUnsafeBytes(of: UInt32(data.count).littleEndian) { data.replaceSubrange(skeletonEnd ..< skeletonEnd + 4, with: $0) }
         return data
     }
 

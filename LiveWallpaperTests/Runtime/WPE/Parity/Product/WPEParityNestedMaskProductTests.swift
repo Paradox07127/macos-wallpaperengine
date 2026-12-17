@@ -334,7 +334,8 @@ extension WPEParitySceneDriverTests {
             mdl.uint32(source)
         }
         mdl.string("MDLS0001")
-        mdl.uint32(0) // section end absent; bounded reader uses the supplied input end
+        let skeletonEnd = mdl.data.count
+        mdl.uint32(0)
         mdl.uint32(1) // u16 bone count + u16 padding
         mdl.string("root")
         mdl.uint32(0)
@@ -344,6 +345,9 @@ extension WPEParitySceneDriverTests {
             mdl.float(value)
         }
         mdl.string("")
+        withUnsafeBytes(of: UInt32(mdl.data.count).littleEndian) {
+            mdl.data.replaceSubrange(skeletonEnd ..< skeletonEnd + 4, with: $0)
+        }
         return mdl.data
     }
 }
