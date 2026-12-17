@@ -768,7 +768,6 @@ private final class WPEMdlParseAuditRecorder {
 public enum WPEMdlParser {
     /// Counts come from untrusted Workshop bytes. Caps sit far above corpus maxima so a crafted 0xFFFFFFFF `reserveCapacity` cannot OOM before truncation fails the read. Same idea as the MDLA 1024-animation cap.
     private static let maxMeshCount: UInt32 = 4_096
-    private static let maxBoneCount: UInt32 = 4_096
 
     /// `decodesVertices: false` leaves each mesh's `vertices` empty; its `vertexStream` still carries the bytes.
     public static func parse(data: Data, decodesVertices: Bool = true) throws -> WPEPuppetModel {
@@ -841,6 +840,9 @@ public enum WPEMdlParser {
             (bones, ik, boneShapes) = try parseSkeletonIfPresent(reader: &metadataReader, mdlvVersion: version,
                                                      auditRecorder: auditRecorder)
         } catch {
+            if case WPEMdlParserError.implausibleCount(section: "MDLS boneCount", _, _) = error {
+                throw error
+            }
             if let skeletonAuditCheckpoint {
                 auditRecorder?.rollback(to: skeletonAuditCheckpoint)
             }
@@ -898,6 +900,9 @@ public enum WPEMdlParser {
             Logger.warning("WPE puppet MDL morph track names a target its mesh does not have; dropping the animations",
                            category: .wpeRender)
             animations = WPEMdlAnimationSection()
+        }
+        guard animations.animations.contains(where: { $0.flags & 2 != 0 }) == (modelFlags & 1 != 0) else {
+            throw WPEMdlParserError.invalidHeader
         }
 
         let resolvedBones: [WPEPuppetBone]
@@ -1479,10 +1484,8 @@ public enum WPEMdlParser {
         defer { reader.end = reader.dataCount }
         let boneCount = try reader.readUInt32()
 
-        guard boneCount <= maxBoneCount else {
-            throw WPEMdlParserError.implausibleCount(
-                section: "MDLS boneCount", count: boneCount, limit: maxBoneCount
-            )
+        guard boneCount <= 0x80 else {
+            throw WPEMdlParserError.implausibleCount(section: "MDLS boneCount", count: boneCount, limit: 0x80)
         }
         var bones: [WPEPuppetBone] = []
         bones.reserveCapacity(Int(boneCount))
@@ -1650,15 +1653,14 @@ public enum WPEMdlParser {
                                                  matrix: Self.matrix(fromColumnMajorFloats: floats) ?? matrix_identity_float4x4))
             }
         }
+        let tableStart = reader.currentOffset
+        for _ in 0 ..< features.boneIndexArrays where try reader.readUInt8() != 0 {
+            try reader.skip(byteCount: bones.count * MemoryLayout<UInt32>.size)
+        }
+        auditRecorder?.recordKnownSkip(label: "MDLS bone table", range: tableStart ..< reader.currentOffset)
         let remainderStart = reader.currentOffset
         try reader.seek(to: skeletonSectionEnd)
-        let remainder = remainderStart ..< reader.currentOffset
-        let isBoneTable = features.boneIndexArrays != 0
-            && remainder.count == features.boneIndexArrays * (1 + bones.count * MemoryLayout<UInt32>.size)
-        auditRecorder?.recordKnownSkip(
-            label: isBoneTable ? "MDLS bone table" : "MDLS section padding",
-            range: remainder
-        )
+        auditRecorder?.recordKnownSkip(label: "MDLS section padding", range: remainderStart ..< reader.currentOffset)
         auditRecorder?.endSection(at: reader.currentOffset)
         return (bones, ik, shapes)
     }
@@ -1987,7 +1989,7 @@ public enum WPEMdlParser {
                 let type = try reader.readUInt32()
                 let argument = try reader.readUInt32()
                 let byteCount = try Int(reader.readUInt32())
-                guard byteCount <= sectionEnd - reader.currentOffset,
+                guard byteCount <= sectionEnd - reader.currentOffset, (1 ... 3).contains(type),
                       !blocks.contains(where: { $0.type == type }),
                       type != 2 || (argument == 1 && byteCount % 2 == 0) else {
                     throw WPEMdlParserError.invalidAnimationTail(offset: blockStart)
@@ -2100,7 +2102,7 @@ public enum WPEMdlParser {
             let channelCount = try Int(body.readUInt32())
             let keyframeCount = frameCount + (flags & 0xC == 0 ? 1 : 0)
             guard flags & 0x14000 == 0, flags & 0xC != 0xC, fps.isFinite, frameCount <= Int(Int32.max),
-                  keyframeCount > 0, flags & 0x401 != 1 || channelCount == 0 else {
+                  keyframeCount > 0, channelCount == (flags & 0x401 == 1 ? 0 : bones.count) else {
                 throw WPEMdlParserError.invalidAnimationHeader(offset: animationStart)
             }
 
@@ -2137,6 +2139,7 @@ public enum WPEMdlParser {
                 sourceRange: animationStart ..< body.currentOffset,
                 tail: tail,
                 flags: flags & ~2 | (tail.segments == nil ? 0 : 2)
+                    | ((channels + tail.targetChannels).contains { $0.flags & 1 != 0 } ? 0x8000_0000 : 0)
             ))
         }
         var section = WPEMdlAnimationSection(animations: animations)

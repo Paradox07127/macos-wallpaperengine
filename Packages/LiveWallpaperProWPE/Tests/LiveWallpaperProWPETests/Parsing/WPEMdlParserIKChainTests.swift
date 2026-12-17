@@ -160,7 +160,7 @@ struct WPEMdlParserIKChainTests {
         section.appendLE(Float(0.5))
         section.appendLE(jointCount)
         for joint in 0 ..< UInt32(jointCount) { section.appendLE(joint) }
-        section.append(UInt8(0))
+        section.append(contentsOf: [0, 0, 0])
 
         var end = UInt32(start + section.count).littleEndian
         Swift.withUnsafeBytes(of: &end) {

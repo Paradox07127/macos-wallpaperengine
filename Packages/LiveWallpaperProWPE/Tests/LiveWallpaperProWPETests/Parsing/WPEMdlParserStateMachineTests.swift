@@ -22,7 +22,7 @@ struct WPEMdlParserStateMachineTests {
 
     @Test("MDLA0007 reads flags, extension blocks, state machines, parameters and blend animations")
     func stateMachineTablesFollowTheAnimations() throws {
-        let model = try WPEMdlParser.parse(data: mdl(groups: true, animations: true))
+        let model = try WPEMdlParser.parse(data: mdl(groups: true, modelFlags: 1, animations: true))
         #expect(model.animations.map(\.flags) == [0x802, 0x4])
         #expect(model.animations.map(\.keyframeCount) == [2, 1])
         #expect(model.animations[0].channels[0].keyframes.count == 2)
@@ -67,7 +67,8 @@ struct WPEMdlParserStateMachineTests {
         #expect(model.stateMachines.isEmpty)
     }
 
-    private func mdl(groups: Bool, meshFlags: UInt32 = 0, animations: Bool = false, secondFlags: UInt32 = 0x4) -> Data {
+    private func mdl(groups: Bool, meshFlags: UInt32 = 0, modelFlags: UInt32 = 0, animations: Bool = false,
+                     secondFlags: UInt32 = 0x4) -> Data {
         var data = Data("MDLV0026".utf8)
         data.append(0)
         data.le([0, 1, 1] as [UInt32])
@@ -81,7 +82,7 @@ struct WPEMdlParserStateMachineTests {
         data.append(contentsOf: [0, 0])
         data.le([0] as [UInt32])
         if groups {
-            data.le([0, 2] as [UInt32])
+            data.le([modelFlags, 2] as [UInt32])
             data.le([0xFFFF] as [UInt16])
             data.le([1, 1, 0] as [UInt32])
             data.le([1] as [UInt16])

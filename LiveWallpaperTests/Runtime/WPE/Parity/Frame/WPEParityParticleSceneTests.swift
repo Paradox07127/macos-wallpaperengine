@@ -1062,6 +1062,7 @@ final class WPEParityParticleSceneTests: XCTestCase {
         words([0])
         mdl.append(contentsOf: [0, 0, 0, 0, 1])
         floats([1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
+        mdl.append(0)
         end(at: skeletonEnd)
         string("MDLA0003")
         let animationEnd = mdl.count

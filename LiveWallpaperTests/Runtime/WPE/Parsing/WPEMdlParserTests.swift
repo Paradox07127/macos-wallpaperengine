@@ -443,17 +443,13 @@ struct WPEMdlParserTests {
         #expect(models > 0)
     }
 
-    @Test("Recovers mesh and animations when the skeleton is malformed but MDLA is valid")
-    func recoversAnimationWhenSkeletonMalformed() throws {
+    @Test("Recovers the mesh when the skeleton is malformed and drops clips whose channels no longer match the bone count")
+    func recoversMeshAndDropsClipsWhenSkeletonMalformed() throws {
         let model = try WPEMdlParser.parse(data: makeMDLV23WithCorruptSkeletonAndAnimation())
 
         #expect(model.bones.isEmpty)
         #expect(model.meshes.first?.indices == [0, 1, 2])
-        #expect(model.animations.count == 1)
-        #expect(model.animations.first?.channels.count == 2)
-        #expect(
-            model.animations.first?.channels[1].keyframes[1].translation == SIMD3<Float>(10, 11, 12)
-        )
+        #expect(model.animations.isEmpty)
     }
 
     @Test("Preserves atlas target geometry when MDLE element matrices are present")
@@ -666,18 +662,20 @@ struct WPEMdlParserTests {
         }
     }
 
-    @Test("Recovers the mesh when a skeleton claims a huge bone count, without OOM-allocating")
-    func recoversFromHugeBoneCount() throws {
+    @Test("Rejects the whole model when a skeleton claims more than 128 bones, without OOM-allocating")
+    func rejectsHugeBoneCount() {
         var data = makeSingleVertexSkinnedMDLV23()
         data.append(contentsOf: Array("MDLS0004".utf8))
         data.append(UInt8(0))
+        let sectionEndPatchOffset = data.count
         data.appendLE(UInt32(0))
         data.appendLE(UInt16.max)
         data.appendLE(UInt16(0))
+        data.replaceLE(UInt32(data.count), at: sectionEndPatchOffset)
 
-        let model = try WPEMdlParser.parse(data: data)
-        #expect(model.bones.isEmpty)
-        #expect(model.meshes.first?.vertices.count == 1)
+        #expect(throws: WPEMdlParserError.implausibleCount(section: "MDLS boneCount", count: 0xFFFF, limit: 128)) {
+            _ = try WPEMdlParser.parse(data: data)
+        }
     }
 
     private func makeSingleTriangleMDLV23(
@@ -862,6 +860,7 @@ struct WPEMdlParserTests {
         data.append(UInt8(0))
         data.append(UInt8(0))
 
+        data.appendSkeleton([(parent: nil, translation: .zero), (parent: 0, translation: .zero)])
         appendMDLASection(version: mdlaVersion, v4EventCurves: v4EventCurves, to: &data)
         guard !v4EventCurves.isEmpty else { return data }
         data.append(contentsOf: Array("MDMP0001".utf8))
