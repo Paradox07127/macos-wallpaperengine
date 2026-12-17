@@ -16,6 +16,14 @@ what shipped at that time; current behavior is documented in `docs/`.
 
 ### Added
 
+- Scenes follow Wallpaper Engine 2.9: quality presets, shadows, volumetric
+  light, ambient occlusion, light cookies, spatial sound, puppet state
+  machines, IK, model morphs, particle collisions, paths and the automatic
+  canvas (Pro).
+- Scenes use all 16 Wallpaper Engine 2.9 blend modes and the new SceneScript
+  animation, camera and path APIs (Pro).
+- Scene and web settings show the Wallpaper Engine 2.9 layout properties
+  (Pro).
 - A Wallpaper Control overlay widget shows the current wallpaper on the desktop
   and plays, pauses, steps and opens that display's settings.
 - Shortcuts actions pause, resume or step wallpapers, change the playback
@@ -35,6 +43,8 @@ what shipped at that time; current behavior is documented in `docs/`.
 
 ### Fixed
 
+- Wallpaper Engine assets older than 2.9 show a prompt to update Wallpaper
+  Engine in Steam (Pro).
 - Particle rope trails and child systems are capped, so a malformed Workshop
   particle cannot exhaust memory (Pro).
 - Text layers release fonts and glyph atlases they no longer use (Pro).

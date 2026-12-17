@@ -33,7 +33,7 @@
   "WPEParityMediaTextureProductTests/testActorAutomaticallyAdmitsAnEffectVideoAndKeepsProducingFrames()": "Requires explicit external WPE fixtures.",
   "WPEParityMediaTextureProductTests/testArtworkIsCenterCroppedToTheAuthoredSlotAspect()": "Requires explicit external WPE fixtures.",
   "WPEParityMediaTextureProductTests/testEvictedArtworkSurvivesActualInflightGPUReadThroughCleanup()": "Requires explicit external WPE fixtures.",
-  "WPEParityMediaTextureProductTests/testExplicitNonSystemProviderCannotBecomeMediaThroughItsName()": "Requires explicit external WPE fixtures.",
+  "WPEParityMediaTextureProductTests/testExplicitNonSystemProviderWithMediaNameResolvesThroughItsOwnProvider()": "Requires explicit external WPE fixtures.",
   "WPEParityMediaTextureProductTests/testFailedVideoAdmissionReplacesTheLoadDiagnosticWithItsOwnMessage()": "Requires explicit external WPE fixtures.",
   "WPEParityMediaTextureProductTests/testFirstActivationOfAnEffectOnlyVideoStartsOneDecoderAndPresentsChangingFrames()": "Requires explicit external WPE fixtures.",
   "WPEParityMediaTextureProductTests/testKeepAspectArtworkIsBoundWhole()": "Requires explicit external WPE fixtures.",
