@@ -124,9 +124,7 @@ final class WPEParityVolumeSceneTests: XCTestCase {
                               nearBorder: Bool = false) async throws
         -> (WPEParityFrameRenderer, MTLCommandQueue, URL) {
         let scratch = FileManager.default.temporaryDirectory.appending(path: "parity-volume-\(UUID().uuidString)")
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let engine = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let outsideX = nearBorder ? 0.0625 : 0.125
         let outsideYZ = nearBorder ? 0.125 : 0.25
         let fragment = borderProbe ? """

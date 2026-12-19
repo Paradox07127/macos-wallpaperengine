@@ -8,9 +8,7 @@ import XCTest
 /// A relayout binds every draw again; it must not reread the wallpaper's shader files to do so.
 final class WPEParityFramePlanShaderReadTests: XCTestCase {
     func testRelayoutDoesNotRereadShaderSources() throws {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let engine = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
+        let engine = try WPEParityExternalFixtures.engineAssets()
         var files = try [
             "models/counted.json": JSONSerialization.data(withJSONObject: ["material": "materials/counted.json"]),
             "materials/counted.json": JSONSerialization.data(withJSONObject: [

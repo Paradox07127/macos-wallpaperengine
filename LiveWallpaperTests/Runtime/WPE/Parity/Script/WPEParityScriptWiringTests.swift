@@ -410,8 +410,7 @@ final class WPEParityScriptWiringTests: XCTestCase {
     }
 
     private func materialQueryFixture() async throws -> (Fixture, MTLCommandQueue) {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let engine = home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let json: [String: Any] = [
             "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
             "general": ["orthogonalprojection": ["width": 16, "height": 16], "clearcolor": "0 0 0"],

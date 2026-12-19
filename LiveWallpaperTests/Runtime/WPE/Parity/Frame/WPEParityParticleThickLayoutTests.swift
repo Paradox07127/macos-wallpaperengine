@@ -74,12 +74,7 @@ final class WPEParityParticleThickLayoutTests: XCTestCase {
 
     private func makeRenderer(particle: [String: Any], texture: String) async throws
         -> (WPEParityFrameRenderer, MTLCommandQueue) {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let engine = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        guard FileManager.default.fileExists(atPath: engine.appending(path: "shaders/genericparticle.vert").path) else {
-            throw XCTSkip("Needs WPE's assets (or WPE_ASSETS_DIR)")
-        }
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let material: [String: Any] = ["passes": [["shader": "genericparticle", "blending": "translucent",
                                                    "textures": [texture], "combos": [String: Int]()]]]
         let files: [String: Data] = try [

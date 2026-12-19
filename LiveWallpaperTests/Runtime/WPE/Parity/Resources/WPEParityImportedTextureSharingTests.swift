@@ -76,9 +76,7 @@ final class WPEParityImportedTextureSharingTests: XCTestCase {
 
     private func makeRenderer(files sourceFiles: [String: Data],
                               subject isSubject: (WPEParitySceneDraw) -> Bool) async throws -> Fixture {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let engine = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let root = scratch.appending(path: UUID().uuidString)
         let assets = WPEParityProgramAssets(sources: [.lookup(root) { sourceFiles[$0] }, .engine(.directory(engine))])
         let layer: [String: Any] = ["id": 1, "image": "models/share.json", "size": "32 32", "origin": "16 16 0"]

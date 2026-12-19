@@ -169,12 +169,7 @@ final class WPEParityPuppetDrawTests: XCTestCase {
     /// Compile the shipped mask shader through the production rewriter/DXC/MSC and draw a half-target mask.
     /// Both its covered pixel and the authored clear outside it must invert, while shared RV0.yzw survive.
     func testShippedClipMaskInvertsCoveredPixelsAndClear() async throws {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let assetsURL = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        guard FileManager.default.fileExists(atPath: assetsURL.appending(path: "shaders/clippingmaskimage4.frag").path) else {
-            throw XCTSkip("Needs the shipped WPE clippingmaskimage4 shader")
-        }
+        let assetsURL = try WPEParityExternalFixtures.engineAssets()
         let scratch = FileManager.default.temporaryDirectory.appending(path: "parity-mask-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
         let assets = WPEParityProgramAssets(sources: [.directory(assetsURL)])
