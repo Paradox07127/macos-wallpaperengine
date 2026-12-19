@@ -11,7 +11,6 @@ final class WallpaperAutomationCoordinator {
     /// Deterministic tick seam for behavior tests. Production uses the existing
     /// one-minute clock when this is nil.
     @ObservationIgnored private let tickStreamFactory: (() -> AsyncStream<Date>)?
-    /// Manual-apply times per screen, folded into the task's rotation clock on the next tick.
     @ObservationIgnored private var pendingRotationResets: [CGDirectDisplayID: Date] = [:]
     private typealias RotationSetting = (mode: WallpaperMode, minutes: Int, alignsToClock: Bool)
     @ObservationIgnored private var lastRotation: [CGDirectDisplayID: Date] = [:]
@@ -83,8 +82,6 @@ final class WallpaperAutomationCoordinator {
         pendingRotationResets = [:]
         lastRotation = [:]
         rotationSettings = [:]
-        let frozen = frozenRotations
-        frozenRotations = [:]
 
         let generation = taskGeneration
         let calendarProvider = calendar
@@ -95,11 +92,6 @@ final class WallpaperAutomationCoordinator {
                 }
             }
 
-            var carried = frozen
-            func clockBase(for screenID: CGDirectDisplayID, at time: Date, _ setting: RotationSetting) -> Date {
-                guard let frozen = carried.removeValue(forKey: screenID), frozen.setting == setting else { return time }
-                return setting.alignsToClock ? frozen.base : time.addingTimeInterval(frozen.base.timeIntervalSince(frozen.frozenAt))
-            }
             var timeZone = calendarProvider().timeZone
 
             // Real time starts at enable/resume, rather than one minute after the first tick.
@@ -107,15 +99,9 @@ final class WallpaperAutomationCoordinator {
                 let startTime = Date()
                 for screen in screens {
                     guard let config = configurationProvider(screen.id) else { continue }
-                    let minutes = config.wallpaperMode == .libraryShuffle
-                        ? config.libraryShuffleRotationMinutes : config.effectivePlaylistRotationMinutes
-                    let setting = (
-                        mode: config.wallpaperMode, minutes: minutes,
-                        alignsToClock: config.wallpaperMode == .playlist && config.playlistAlignsToClock
-                    )
-                    lastRotation[screen.id] = clockBase(for: screen.id, at: startTime, setting)
-                    rotationSettings[screen.id] = setting
+                    _ = syncRotationClock(for: screen.id, with: config, at: startTime)
                 }
+                frozenRotations = [:]
             }
 
             @MainActor
@@ -152,29 +138,12 @@ final class WallpaperAutomationCoordinator {
                 rotationSettings = rotationSettings.filter { liveIDs.contains($0.key) }
                 for screen in screens {
                     guard let configuration = configurations[screen.id],
-                          configuration.wallpaperMode == .libraryShuffle || configuration.effectiveWallpaperQueue.count > 1 else {
+                          configuration.wallpaperMode == .libraryShuffle || configuration.effectiveWallpaperQueue.count > 1,
+                          !syncRotationClock(for: screen.id, with: configuration, at: now),
+                          let setting = rotationSettings[screen.id] else {
                         continue
                     }
-
-                    let rotationMinutes = configuration.wallpaperMode == .libraryShuffle
-                        ? configuration.libraryShuffleRotationMinutes : configuration.effectivePlaylistRotationMinutes
-                    guard rotationMinutes > 0 else {
-                        lastRotation[screen.id] = nil
-                        rotationSettings[screen.id] = nil
-                        continue
-                    }
-                    let alignsToClock = configuration.wallpaperMode == .playlist && configuration.playlistAlignsToClock
-                    if let resetAt = pendingRotationResets.removeValue(forKey: screen.id) {
-                        lastRotation[screen.id] = alignsToClock ? resetAt.addingTimeInterval(Double(rotationMinutes) * 60) : resetAt
-                    }
-                    let previous = rotationSettings[screen.id]
-                    let setting = (mode: configuration.wallpaperMode, minutes: rotationMinutes, alignsToClock: alignsToClock)
-                    rotationSettings[screen.id] = setting
-                    if previous.map({ $0 != setting }) ?? true {
-                        lastRotation[screen.id] = clockBase(for: screen.id, at: now, setting)
-                        continue
-                    }
-                    if alignsToClock, timeZoneChanged {
+                    if setting.alignsToClock, timeZoneChanged {
                         lastRotation[screen.id] = now
                         continue
                     }
@@ -187,8 +156,8 @@ final class WallpaperAutomationCoordinator {
                     if PlaylistPolicy.shouldRotate(
                         now: now,
                         lastRotation: lastTime,
-                        rotationMinutes: rotationMinutes,
-                        alignedTo: alignsToClock ? calendar : nil
+                        rotationMinutes: setting.minutes,
+                        alignedTo: setting.alignsToClock ? calendar : nil
                     ) {
                         lastRotation[screen.id] = now
                         // Advance deadline clock in schedule mode; rotate only in playlist.
@@ -199,6 +168,7 @@ final class WallpaperAutomationCoordinator {
                         }
                     }
                 }
+                frozenRotations = [:]
                 return true
             }
 
@@ -212,8 +182,15 @@ final class WallpaperAutomationCoordinator {
             while !Task.isCancelled {
                 let secondsIntoMinute = Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60)
                 let marginPastMinuteForSleepClockDrift = 0.5
+                let untilDeadline = self.flatMap { coordinator in
+                    coordinator.rotationSettings.keys
+                        .compactMap { coordinator.storedRotationInterval(for: $0)?.end.timeIntervalSinceNow }
+                        .filter { $0 > 0 }.min()
+                }
                 do {
-                    try await Task.sleep(for: .seconds(60 - secondsIntoMinute + marginPastMinuteForSleepClockDrift))
+                    try await Task.sleep(for: .seconds(min(
+                        60 - secondsIntoMinute + marginPastMinuteForSleepClockDrift, untilDeadline ?? .infinity
+                    )))
                 } catch {
                     return
                 }
@@ -222,8 +199,16 @@ final class WallpaperAutomationCoordinator {
         }
     }
 
-    func rotationInterval(for screenID: CGDirectDisplayID) -> DateInterval? {
-        guard automationTask != nil, let setting = rotationSettings[screenID], setting.minutes > 0,
+    func rotationInterval(
+        for screenID: CGDirectDisplayID, configuration: ScreenConfiguration, at now: Date = Date()
+    ) -> DateInterval? {
+        guard automationTask != nil else { return nil }
+        _ = syncRotationClock(for: screenID, with: configuration, at: now)
+        return storedRotationInterval(for: screenID)
+    }
+
+    private func storedRotationInterval(for screenID: CGDirectDisplayID) -> DateInterval? {
+        guard let setting = rotationSettings[screenID], setting.minutes > 0,
               let last = lastRotation[screenID] else { return nil }
         let interval = Double(setting.minutes) * 60
         let end = setting.alignsToClock
@@ -231,6 +216,35 @@ final class WallpaperAutomationCoordinator {
             : last.addingTimeInterval(interval)
         let start = setting.alignsToClock && last > currentTime ? last.addingTimeInterval(-interval) : last
         return DateInterval(start: start, end: max(start, end))
+    }
+
+    private func syncRotationClock(
+        for screenID: CGDirectDisplayID, with configuration: ScreenConfiguration, at now: Date
+    ) -> Bool {
+        let minutes = configuration.wallpaperMode == .libraryShuffle
+            ? configuration.libraryShuffleRotationMinutes : configuration.effectivePlaylistRotationMinutes
+        guard minutes > 0 else {
+            lastRotation[screenID] = nil
+            rotationSettings[screenID] = nil
+            return true
+        }
+        let setting = (
+            mode: configuration.wallpaperMode, minutes: minutes,
+            alignsToClock: configuration.wallpaperMode == .playlist && configuration.playlistAlignsToClock
+        )
+        if let resetAt = pendingRotationResets.removeValue(forKey: screenID) {
+            lastRotation[screenID] = setting.alignsToClock ? resetAt.addingTimeInterval(Double(minutes) * 60) : resetAt
+        }
+        let previous = rotationSettings[screenID]
+        rotationSettings[screenID] = setting
+        guard previous.map({ $0 != setting }) ?? true else { return false }
+        if let frozen = frozenRotations.removeValue(forKey: screenID), frozen.setting == setting {
+            lastRotation[screenID] = setting.alignsToClock
+                ? frozen.base : now.addingTimeInterval(frozen.base.timeIntervalSince(frozen.frozenAt))
+        } else {
+            lastRotation[screenID] = now
+        }
+        return true
     }
 
     func resetRotationClock(for screenID: CGDirectDisplayID, at now: Date = Date()) {

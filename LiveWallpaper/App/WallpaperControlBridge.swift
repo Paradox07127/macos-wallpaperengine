@@ -19,6 +19,9 @@ final class WallpaperControlBridge: WallpaperControlling {
         default: (false, false)
         }
         let name = summary.wallpaperType == .scene ? config.wpeOrigin?.title : nil
+        let queueCount = config.effectiveWallpaperQueue.count
+        let stopsAtLastEntry = !config.playlistLoops && !config.shufflePlaylist
+            && max(0, min(config.playlistCursorIndex ?? 0, queueCount - 1)) == queueCount - 1
         let mouseInteraction: Bool? = switch config.wallpaperType {
         case .scene: config.sceneMouseInteractionEnabled
         case .html: config.htmlConfig?.allowMouseInteraction
@@ -26,9 +29,7 @@ final class WallpaperControlBridge: WallpaperControlling {
         }
         return WallpaperControlState(
             displayName: screen.name,
-            wallpaperName: [name, summary.wallpaperType == .video ? manager.currentVideoDisplayName(for: screen) : nil,
-                            manager.wallpaperDisplayName(for: screen)]
-                .compactMap(\.self).first { !$0.isEmpty },
+            wallpaperName: [name, manager.wallpaperDisplayName(for: screen)].compactMap(\.self).first { !$0.isEmpty },
             isPlaying: summary.activity == .active,
             intendsToPlay: screen.playbackController?.userIntendsToPlay == true,
             canTogglePlayback: summary.supportsPlaybackControl,
@@ -37,8 +38,8 @@ final class WallpaperControlBridge: WallpaperControlling {
             order: manager.playbackOrder(for: screen),
             muted: [.video, .scene].contains(config.wallpaperType) ? config.muted : nil,
             mouseInteraction: mouseInteraction,
-            rotation: config.wallpaperMode == .libraryShuffle || config.canNavigatePlaylist
-                ? manager.automationCoordinator.rotationInterval(for: screen.id) : nil
+            rotation: config.wallpaperMode == .libraryShuffle || config.canNavigatePlaylist && !stopsAtLastEntry
+                ? manager.automationCoordinator.rotationInterval(for: screen.id, configuration: config) : nil
         )
     }
 

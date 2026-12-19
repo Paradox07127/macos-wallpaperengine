@@ -87,6 +87,7 @@ private final class PanelWindow: NSPanel {
     var onDismiss: (() -> Void)?
     var pinnedTop: NSPoint?
     var limits: NSRect?
+    private var mouseUpMonitor: Any?
 
     init(contentViewController: NSViewController) {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -129,7 +130,23 @@ private final class PanelWindow: NSPanel {
         Task { @MainActor [weak self] in
             guard let self, !isKeyWindow, NSApp.keyWindow?.parent !== self, NSApp.modalWindow == nil,
                   !(NSApp.keyWindow is NSColorPanel), !(NSApp.keyWindow is NSSavePanel) else { return }
-            onDismiss?()
+            guard NSApp.keyWindow is OverlayWindow, NSEvent.pressedMouseButtons & 1 != 0, mouseUpMonitor == nil else {
+                onDismiss?()
+                return
+            }
+            mouseUpMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { [self] event in
+                MainActor.assumeIsolated {
+                    if let mouseUpMonitor {
+                        NSEvent.removeMonitor(mouseUpMonitor)
+                        self.mouseUpMonitor = nil
+                    }
+                    Task { @MainActor [weak self] in
+                        guard let self, !isKeyWindow else { return }
+                        onDismiss?()
+                    }
+                }
+                return event
+            }
         }
     }
 

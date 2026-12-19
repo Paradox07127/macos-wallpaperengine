@@ -1505,9 +1505,14 @@ struct WallpaperAutomationSheet: View {
             error = String(localized: "This wallpaper is unavailable. Reimport it from the library.", bundle: .appLanguage)
             return
         }
+        if let entryConfiguration, edited {
+            undo?.recordAutomationEdit(restoring: entryConfiguration, on: screen)
+            edited = false
+        }
         let router = ApplyRouter(manager: manager, bookmarks: .shared, sceneCapable: manager.featureCatalog.isEnabled(.scene))
         Task { @MainActor in
             let report = await Self.applySingle(intent, to: screen, router: router, undo: undo)
+            load()
             switch report.outcome {
             case let .failed(failure):
                 error = failure.toastText
