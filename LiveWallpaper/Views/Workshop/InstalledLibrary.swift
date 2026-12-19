@@ -340,7 +340,7 @@ final class InstalledLibraryModel {
 
     /// `remoteEpochs`: Steam's last-update time per Workshop id, as the daily check saved it.
     static func hasNewerVersion(_ entry: WPEHistoryEntry, remoteEpochs: [String: Double]) -> Bool {
-        guard let remoteEpoch = remoteEpochs[entry.origin.workshopID] else { return false }
+        guard entry.origin.originalType != .application, let remoteEpoch = remoteEpochs[entry.origin.workshopID] else { return false }
         return remoteEpoch > entry.importedAt.timeIntervalSince1970
     }
 

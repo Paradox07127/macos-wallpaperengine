@@ -422,11 +422,12 @@ struct BrowsePane: View {
 
     private var loadingSkeleton: some View {
         GeometryReader { proxy in
+            let gridWidth = proxy.size.width - 2 * DesignTokens.LibraryGrid.horizontalPadding
             let columns = DesignTokens.LibraryGrid.columns(
-                for: tileSize, aspect: .square, fitting: proxy.size.width,
+                for: tileSize, aspect: .square, fitting: gridWidth,
                 columnWidth: DesignTokens.LibraryGrid.workshopBrowseColumnWidth
             ).count
-            let tile = proxy.size.width / CGFloat(max(columns, 1))
+            let tile = gridWidth / CGFloat(max(columns, 1))
             let rows = Int((proxy.size.height / max(tile, 1)).rounded(.up))
             ScrollView {
                 LibraryGalleryGrid(size: tileSize, aspect: .square, columnWidth: DesignTokens.LibraryGrid.workshopBrowseColumnWidth) {

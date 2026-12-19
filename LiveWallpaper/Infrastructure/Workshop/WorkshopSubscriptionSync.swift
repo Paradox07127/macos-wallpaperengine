@@ -28,6 +28,7 @@ final class WorkshopSubscriptionSync {
     var selection: Set<UInt64> = []
     /// Ids this sync sent to download, kept so their rows and cancel survive a check that no longer lists them.
     private var submitted: [UInt64] = []
+    private var checkRound = 0
 
     @ObservationIgnored private let fetchMetadata: @MainActor ([UInt64]) async -> [UInt64: Result<SteamWorkshopMetadata, SteamWorkshopMetadataError>]
     @ObservationIgnored private let downloads: WorkshopDownloadCoordinator
@@ -65,6 +66,8 @@ final class WorkshopSubscriptionSync {
             ), requiresSignIn: true)
             return
         }
+        checkRound += 1
+        let round = checkRound
         phase = .checking
         titles = [:]
         applicationIDs = []
@@ -83,7 +86,9 @@ final class WorkshopSubscriptionSync {
         }
         defer { access.end() }
         let result: SteamSubscribedItemsResult
-        switch await listSubscriptions(account) {
+        let listing = await listSubscriptions(account)
+        guard round == checkRound else { return }
+        switch listing {
         case let .success(listing):
             result = listing
         case let .failure(failure):
@@ -107,7 +112,7 @@ final class WorkshopSubscriptionSync {
             }
             phase = .ready(missing: missing)
             selection = Set(missing)
-            await loadTitles(for: missing)
+            await loadTitles(for: missing, round: round)
         case .loginRequired:
             fail(String(
                 localized: "Sign in to Steam to read your subscriptions.",
@@ -213,13 +218,14 @@ final class WorkshopSubscriptionSync {
     }
 
     /// Titles from the keyless batch endpoint in ≤50 chunks. Failures are silent: an id is a usable label.
-    private func loadTitles(for ids: [UInt64]) async {
+    private func loadTitles(for ids: [UInt64], round: Int) async {
         var start = 0
         while start < ids.count, !Task.isCancelled {
             let end = min(start + Self.metadataFetchBatchSize, ids.count)
             let chunk = Array(ids[start ..< end])
             start = end
             let results = await fetchMetadata(chunk)
+            guard round == checkRound else { return }
             metadataSettledIDs.formUnion(chunk)
             for (id, result) in results {
                 guard case let .success(metadata) = result else { continue }

@@ -405,6 +405,23 @@ struct InstalledOwnershipCharacterizationTests {
         model.onDisappear()
     }
 
+    @Test("an installed Application item never shows the update badge", .timeLimit(.minutes(1)))
+    @MainActor
+    func applicationItemHasNoUpdateBadge() {
+        let now = Date(timeIntervalSince1970: 7_000_000)
+        let store = WorkshopInstalledLibraryStoreProbe(
+            entries: [entry(id: "100", importedAt: 100), entry(id: "101", type: .application, importedAt: 100)],
+            remoteEpochs: ["100": 200, "101": 200],
+            now: now,
+            lastUpdateCheckEpoch: now.timeIntervalSince1970
+        )
+        let model = InstalledLibraryModel(dependencies: store.dependencies)
+
+        model.onAppear()
+        #expect(model.updatedWorkshopIDs == ["100"], "an Application item was offered an update it can never download")
+        model.onDisappear()
+    }
+
     @Test("an empty library runs no update loop until an item arrives", .timeLimit(.minutes(1)))
     @MainActor
     func emptyLibraryDoesNotScheduleUpdateChecks() async {

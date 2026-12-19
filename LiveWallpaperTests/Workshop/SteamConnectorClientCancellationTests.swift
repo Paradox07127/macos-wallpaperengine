@@ -156,6 +156,7 @@ struct SteamConnectorClientCancellationTests {
         let requestCount = OSAllocatedUnfairLock(initialState: 0)
         let sawHostExit = OSAllocatedUnfairLock(initialState: false)
         private let held = OSAllocatedUnfairLock<[@Sendable (Data) -> Void]>(initialState: [])
+        private let heldConnections = OSAllocatedUnfairLock<[NSXPCConnection]>(uncheckedState: [])
         /// How many of the next requests drop the client's connection from the listener side as soon as they arrive.
         private let droppedRequests: OSAllocatedUnfairLock<Int>
         private let crashReportsReply: Data?
@@ -173,10 +174,19 @@ struct SteamConnectorClientCancellationTests {
             held.withLock { $0.last }?(data)
         }
 
+        func dropHeldConnections() {
+            for connection in heldConnections.withLockUnchecked({ $0 }) {
+                connection.invalidate()
+            }
+        }
+
         private func hold(_ reply: @escaping @Sendable (Data) -> Void) {
             invoked.withLock { $0 = true }
             requestCount.withLock { $0 += 1 }
             held.withLock { $0.append(reply) }
+            if let connection = NSXPCConnection.current() {
+                heldConnections.withLockUnchecked { $0.append(connection) }
+            }
             let drops = droppedRequests.withLock { remaining in
                 defer { remaining = max(0, remaining - 1) }
                 return remaining > 0
@@ -843,11 +853,16 @@ struct SteamConnectorClientCancellationTests {
             try await Task.sleep(for: .milliseconds(20))
         }
         try #require(delegate.connector.hasReply)
-        let other = Task { await SteamConnectorClient.inspectSteamCMDBinary(path: "/bin/ls") }
+        let other = Task { await SteamConnectorClient.listSubscribedWorkshopItems(accountName: "tester") }
         try await waitForRequests(1, on: delegate)
-        delegate.connector.reply(Data("not json".utf8))
-        usleep(300_000)
         export.cancel()
+        delegate.connector.dropHeldConnections()
+        let otherCall = "listSubscribedWorkshopItems(accountName:)"
+        let deadline = ContinuousClock.now + .seconds(10)
+        while SteamConnectorClient.recentFailures.last?.call != otherCall, ContinuousClock.now < deadline {
+            usleep(1000)
+        }
+        #expect(SteamConnectorClient.recentFailures.last?.call == otherCall, "the other call's failure never landed between the export's cancellation and its report")
         let json = try #require(await export.value)
         _ = await other.value
 

@@ -133,6 +133,30 @@ struct WorkshopSubscriptionSyncTests {
         }
     }
 
+    @Test("Metadata that arrives after a newer check started does not overwrite that check")
+    func staleMetadataIsDiscarded() async throws {
+        let fixture = try SyncFixture()
+        await TestScratch.withCleanup { await fixture.discard() } operation: {
+            fixture.listing.ids = [itemID]
+            fixture.metadata.tags = ["Application"]
+            fixture.metadata.holds = true
+            let staleRefresh = Task { await fixture.sync.refresh(using: fixture.doctor) }
+            #expect(await waitUntil { fixture.metadata.isHeld })
+
+            fixture.metadata.holds = false
+            fixture.metadata.tags = nil
+            await fixture.sync.refresh(using: fixture.doctor)
+            fixture.metadata.release()
+            await staleRefresh.value
+
+            #expect(fixture.sync.title(for: itemID) == String(itemID), "the earlier check's title replaced the newer check's")
+            fixture.sync.downloadSelected(using: fixture.downloader)
+            if case .failed = fixture.downloads.phase(for: itemID) {
+                Issue.record("the earlier check's Application tag refused an item the newer check could not classify")
+            }
+        }
+    }
+
     private func waitUntil(_ condition: () -> Bool) async -> Bool {
         for _ in 0 ..< 200 {
             if condition() {
@@ -191,6 +215,7 @@ private final class SubscriptionMetadata {
     }
 
     func fetch(_ ids: [UInt64]) async -> [UInt64: Result<SteamWorkshopMetadata, SteamWorkshopMetadataError>] {
+        let tags = tags
         if holds {
             await withCheckedContinuation { gate = $0 }
         }

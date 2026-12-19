@@ -412,7 +412,7 @@ private struct WorkshopPresetRow: View {
                 .accessibilityLabel(Text("Wallpaper added to library"))
         case .idle, .failed:
             Button {
-                downloads.download(itemID: preset.id, title: preset.title, using: doctor)
+                downloads.download(itemID: preset.id, title: preset.title, using: doctor, isApplication: preset.isApplication)
             } label: {
                 Image(systemName: phase == .idle ? "arrow.down.circle" : "arrow.clockwise")
             }
