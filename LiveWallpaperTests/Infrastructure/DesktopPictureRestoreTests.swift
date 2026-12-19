@@ -128,8 +128,8 @@ struct DesktopPictureRestoreTests {
         #expect(defaults.dictionaryRepresentation().keys.allSatisfy { !$0.hasPrefix("desktopPictureOriginal.") })
     }
 
-    @Test("An original that was deleted is not installed and the record is dropped")
-    func deletedOriginalIsNotRestored() throws {
+    @Test("An original that cannot be reached is skipped and restored once it is back")
+    func unreachableOriginalIsRestoredLater() throws {
         let screen = try #require(NSScreen.screens.first)
         let original = try makeOriginal()
         defer { cleanUp(original) }
@@ -139,10 +139,11 @@ struct DesktopPictureRestoreTests {
         try FileManager.default.removeItem(at: original)
 
         restorer.restoreOriginal(for: screen)
+        #expect(workspace.installed.isEmpty, "a missing original was installed")
         try Data().write(to: original)
         restorer.restoreOriginal(for: screen)
 
-        #expect(workspace.installed.isEmpty, "a missing original was installed or its record outlived the first restore")
+        #expect(workspace.installed == [original], "the record was dropped while the original was unreachable")
     }
 
     @Test("Resetting a display's settings puts its own desktop picture back")

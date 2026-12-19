@@ -86,6 +86,13 @@ extension WallpaperConfigurationStore {
 protocol GlobalSettingsPersisting: AnyObject {
     func loadGlobalSettings() -> GlobalSettings
     func saveGlobalSettings(_ settings: GlobalSettings)
+    func removeWPEImport(workshopID: String, matchingImportedAt importedAt: Date, recordingDeleteTombstone: Bool) -> Bool
+    func flushGlobalSettings() async -> Bool
 }
 
-extension SettingsManager: GlobalSettingsPersisting {}
+extension SettingsManager: GlobalSettingsPersisting {
+    func flushGlobalSettings() async -> Bool {
+        await flushPendingWrites()
+        return persistenceStatus.phases[.globalSettings] == .saved
+    }
+}

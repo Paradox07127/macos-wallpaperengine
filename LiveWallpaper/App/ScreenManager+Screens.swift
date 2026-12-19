@@ -106,9 +106,8 @@ extension ScreenManager {
                 globalSettings.saveGlobalSettings(settings)
                 let generation = beginExplicitWallpaperSelection(for: screen)
                 let revision = configurationStore.revision(for: screen.id)
-                Task { @MainActor [weak self] in
-                    await SettingsManager.shared.flushPendingWrites()
-                    guard SettingsManager.shared.persistenceStatus.phases[.globalSettings] == .saved else {
+                Task { @MainActor [weak self, globalSettings] in
+                    guard await globalSettings.flushGlobalSettings() else {
                         Logger.error("Wallpaper clear kept its source configuration because scene settings could not be saved", category: .screenManager)
                         return
                     }

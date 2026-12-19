@@ -17,9 +17,66 @@ struct SystemWallpaperMovieWriterCodecTests {
     @Test("Apple silicon reports hardware HEVC Main10 encode and decode")
     func appleSiliconProbe() {
         guard #available(macOS 26.0, *) else { return }
-        #expect(SystemWallpaperMovieWriter.hardwareEncodesAndDecodesHEVC10)
+        #expect(SystemWallpaperMovieWriter.hardwareEncodesAndDecodesHEVC10(size: CGSize(width: 1920, height: 1080)))
+    }
+
+    @Test("A frame larger than the hardware HEVC encoder accepts is not written as HEVC")
+    func oversizedFrameProbe() {
+        guard #available(macOS 26.0, *) else { return }
+        #expect(!SystemWallpaperMovieWriter.hardwareEncodesAndDecodesHEVC10(size: CGSize(width: 16384, height: 16384)),
+                "the probe answered for a fixed size instead of the frame being written")
     }
     #endif
+
+    @Test("An HEVC recording whose encoder fails is recorded again as H.264")
+    func failedHEVCRetriesAsH264() async throws {
+        guard #available(macOS 26.0, *) else { return }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("retry.mov")
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        var attempts: [Bool] = []
+
+        try await SystemWallpaperMovieWriter.record(
+            url: url, size: CGSize(width: Self.width, height: Self.height), framesPerSecond: 15,
+            device: device, writesHEVC10: true
+        ) { writer in
+            attempts.append(writer.writesHEVC10)
+            for frame in 0 ..< Self.frameCount {
+                let time = writer.writesHEVC10 ? CMTime.zero : CMTime(value: Int64(frame), timescale: 15)
+                try await writer.append(at: time) { _ in }
+            }
+            try await writer.finish(at: CMTime(value: Int64(Self.frameCount), timescale: 15))
+        }
+
+        #expect(attempts == [true, false], "the failed HEVC recording was not retried once as H.264")
+        let description = try await readBack(url)
+        #expect(CMFormatDescriptionGetMediaSubType(description.format) == kCMVideoCodecType_H264)
+        #expect(description.decodedFrames == Self.frameCount)
+    }
+
+    @Test("A recording that fails outside the encoder is not retried")
+    func renderFailureIsNotRetried() async throws {
+        guard #available(macOS 26.0, *) else { return }
+        struct RenderFailed: Error {}
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        var attempts = 0
+
+        await #expect(throws: RenderFailed.self) {
+            try await SystemWallpaperMovieWriter.record(
+                url: directory.appendingPathComponent("render.mov"), size: CGSize(width: Self.width, height: Self.height),
+                framesPerSecond: 15, device: device, writesHEVC10: true
+            ) { _ in
+                attempts += 1
+                throw RenderFailed()
+            }
+        }
+        #expect(attempts == 1)
+    }
 
     @Test("Supported hardware writes tagged 10-bit HEVC that decodes to BGRA")
     func hevc10() async throws {
@@ -69,7 +126,10 @@ struct SystemWallpaperMovieWriterCodecTests {
             }
         }
         try await writer.finish(at: CMTime(value: Int64(Self.frameCount), timescale: 15))
+        return try await readBack(url)
+    }
 
+    private func readBack(_ url: URL) async throws -> (format: CMFormatDescription, decodedFrames: Int) {
         let asset = AVURLAsset(url: url)
         let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
         let format = try #require(try await track.load(.formatDescriptions).first)

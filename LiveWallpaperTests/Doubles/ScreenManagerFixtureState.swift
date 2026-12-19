@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperCore
 
@@ -7,6 +8,9 @@ import LiveWallpaperCore
 final class ScreenManagerFixtureState: ScreenConfigurationPersisting, GlobalSettingsPersisting {
     private var configurations: [CGDirectDisplayID: ScreenConfiguration] = [:]
     private var settings = GlobalSettings()
+    var globalSettingsFlushSucceeds = true
+    private(set) var globalSettingsFlushCount = 0
+
     func getConfiguration(for screenID: CGDirectDisplayID) -> ScreenConfiguration? {
         configurations[screenID]
     }
@@ -33,5 +37,18 @@ final class ScreenManagerFixtureState: ScreenConfigurationPersisting, GlobalSett
 
     func saveGlobalSettings(_ settings: GlobalSettings) {
         self.settings = settings
+    }
+
+    func removeWPEImport(workshopID: String, matchingImportedAt importedAt: Date, recordingDeleteTombstone _: Bool) -> Bool {
+        guard let index = settings.recentWPEImports.firstIndex(where: {
+            $0.origin.workshopID == workshopID && $0.importedAt == importedAt
+        }) else { return false }
+        settings.recentWPEImports.remove(at: index)
+        return true
+    }
+
+    func flushGlobalSettings() async -> Bool {
+        globalSettingsFlushCount += 1
+        return globalSettingsFlushSucceeds
     }
 }

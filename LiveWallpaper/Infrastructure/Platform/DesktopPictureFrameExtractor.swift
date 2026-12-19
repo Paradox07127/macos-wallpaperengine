@@ -175,8 +175,8 @@ struct DesktopPictureRestorer {
         }
         let key = key(for: screen)
         guard let original = defaults.url(forKey: key) else { return }
-        if let current = currentPicture(screen), isCapture(current),
-           FileManager.default.fileExists(atPath: original.path) {
+        if let current = currentPicture(screen), isCapture(current) {
+            guard FileManager.default.fileExists(atPath: original.path) else { return }
             let archived = defaults.data(forKey: key + ".options").flatMap {
                 try? NSKeyedUnarchiver.unarchivedObject(
                     ofClasses: [NSDictionary.self, NSString.self, NSNumber.self, NSColor.self], from: $0

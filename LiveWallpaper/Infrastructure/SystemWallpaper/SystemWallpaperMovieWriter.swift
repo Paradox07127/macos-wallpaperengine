@@ -2,6 +2,7 @@
 import AVFoundation
 import CoreVideo
 import Foundation
+import LiveWallpaperCore
 import Metal
 import VideoToolbox
 
@@ -12,26 +13,47 @@ final class SystemWallpaperMovieWriter {
     enum Failure: Error { case bufferUnavailable, encoderFailed }
 
     let size: CGSize
+    let writesHEVC10: Bool
     private let writer: AVAssetWriter
     private let receiver: AVAssetWriterInput.PixelBufferReceiver
     private let pool: SystemWallpaperFramePool
 
-    nonisolated static let hardwareEncodesAndDecodesHEVC10: Bool = {
+    nonisolated static func hardwareEncodesAndDecodesHEVC10(size: CGSize) -> Bool {
         guard VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC) else { return false }
         var properties: CFDictionary?
         guard VTCopySupportedPropertyDictionaryForEncoder(
-            width: 1920, height: 1080, codecType: kCMVideoCodecType_HEVC,
+            width: Int32(size.width), height: Int32(size.height), codecType: kCMVideoCodecType_HEVC,
             encoderSpecification: [kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true] as CFDictionary,
             encoderIDOut: nil, supportedPropertiesOut: &properties
         ) == noErr else { return false }
         let profiles = (properties as? [String: Any])?[kVTCompressionPropertyKey_ProfileLevel as String] as? [String: Any]
         let values = profiles?[kVTPropertySupportedValueListKey as String] as? [String] ?? []
         return values.contains(kVTProfileLevel_HEVC_Main10_AutoLevel as String)
-    }()
+    }
 
-    init(url: URL, size: CGSize, framesPerSecond: Int, device: any MTLDevice,
-         writesHEVC10: Bool = hardwareEncodesAndDecodesHEVC10) throws {
+    static func record(
+        url: URL, size: CGSize, framesPerSecond: Int, device: any MTLDevice, writesHEVC10: Bool,
+        frames: @MainActor (SystemWallpaperMovieWriter) async throws -> Void
+    ) async throws {
+        let writer = try SystemWallpaperMovieWriter(
+            url: url, size: size, framesPerSecond: framesPerSecond, device: device, writesHEVC10: writesHEVC10
+        )
+        do {
+            try await frames(writer)
+        } catch {
+            let encoderFailed = writer.writer.status == .failed
+            writer.cancel()
+            guard writesHEVC10, encoderFailed else { throw error }
+            Logger.error("HEVC encoding failed, recording again as H.264: \(error.localizedDescription)", category: .fileAccess)
+            try? FileManager.default.removeItem(at: url)
+            try await record(url: url, size: size, framesPerSecond: framesPerSecond, device: device, writesHEVC10: false,
+                             frames: frames)
+        }
+    }
+
+    init(url: URL, size: CGSize, framesPerSecond: Int, device: any MTLDevice, writesHEVC10: Bool) throws {
         self.size = size
+        self.writesHEVC10 = writesHEVC10
         writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let bitsPerSecond = Int(size.width * size.height * 6)
         var compression: [String: Any] = [

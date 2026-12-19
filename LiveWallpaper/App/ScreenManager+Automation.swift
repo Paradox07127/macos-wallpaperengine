@@ -66,7 +66,7 @@ extension ScreenManager {
         }?.origin
         guard !isTerminating,
               let removed,
-              SettingsManager.shared.removeWPEImport(
+              globalSettings.removeWPEImport(
                   workshopID: workshopID,
                   matchingImportedAt: importedAt,
                   recordingDeleteTombstone: recordingDeleteTombstone
@@ -268,9 +268,11 @@ extension UndoRestoring {
     func appendToWallpaperQueue(_ entries: [WallpaperQueueEntry], for screen: Screen) -> Bool {
         guard let configuration = getConfiguration(for: screen) else { return false }
         var queue = configuration.effectiveWallpaperQueue
+        let count = queue.count
         for entry in entries where !queue.contains(where: { SchedulePolicy.isSameContent($0.content, entry.content) }) {
             queue.append(entry)
         }
+        guard queue.count > count else { return false }
         return updateWallpaperAutomation(
             queue: queue, slots: configuration.scheduleSlots ?? [], fallback: configuration.scheduleFallback,
             mode: configuration.wallpaperMode, rotationMinutes: configuration.playlistRotationMinutes,
