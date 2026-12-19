@@ -28,7 +28,7 @@ final class SystemWallpaperMaintenanceController {
     @ObservationIgnored private let allowsAutomaticRecovery = !AppRuntimeOptions().isTesting
     @ObservationIgnored private var recoveryPolicy: SystemWallpaperRecoveryPolicy
     @ObservationIgnored private var recoveryTask: Task<Void, Never>?
-    @ObservationIgnored private var displaySetObserver: NotificationRegistration?
+    @ObservationIgnored private var inspectionObservers: [NotificationRegistration] = []
 
     init(defaults: UserDefaults = .appScoped(),
          perform: @escaping @MainActor (SystemWallpaperMaintenanceClient.Operation) async -> SystemWallpaperMaintenanceReport = SystemWallpaperMaintenanceClient.perform) {
@@ -50,12 +50,14 @@ final class SystemWallpaperMaintenanceController {
         phase = result.outcome == .inspected ? .idle : .failed
     }
 
-    func observeDisplaySetChanges(center: NotificationCenter = .default) {
-        guard displaySetObserver == nil else { return }
-        let token = center.addObserver(forName: .displaySetDidChange, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor [weak self] in await self?.inspect() }
+    func observeInspectionTriggers(center: NotificationCenter = .default) {
+        guard inspectionObservers.isEmpty else { return }
+        inspectionObservers = [Notification.Name.displaySetDidChange, NSApplication.didBecomeActiveNotification].map { name in
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in await self?.inspect() }
+            }
+            return NotificationRegistration(center: center, token: token)
         }
-        displaySetObserver = NotificationRegistration(center: center, token: token)
     }
 
     func recover(service: WallpaperExportService, repair: Bool = false) async {

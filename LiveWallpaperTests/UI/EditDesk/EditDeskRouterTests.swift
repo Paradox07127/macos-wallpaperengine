@@ -20,6 +20,14 @@ struct EditDeskRouterTests {
         #expect(router.pendingDetailSection == nil)
     }
 
+    @Test("A window opened on a display section lands on that section, as a running window does")
+    func coldStartScreenCarriesSection() {
+        let router = makeRouter(.screen(42, section: .overlay))
+        #expect(router.detailDisplayID == 42)
+        #expect(router.pendingDetailSection == .overlay)
+        #expect(makeRouter(.screen(42)).pendingDetailSection == nil)
+    }
+
     @Test("Add wallpaper notification carries the display it targets and is consumed once")
     func promptAddWallpaper() {
         let router = makeRouter(on: .workshop)

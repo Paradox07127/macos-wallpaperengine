@@ -16,6 +16,10 @@ struct WallpaperURLCommand: Equatable {
         case id(CGDirectDisplayID)
     }
 
+    enum Outcome: Equatable {
+        case applied, noDisplay, notApplicable
+    }
+
     let action: Action
     let display: Display?
 
@@ -54,63 +58,79 @@ struct WallpaperURLCommand: Equatable {
 }
 
 extension ScreenManager {
-    func perform(_ command: WallpaperURLCommand) {
-        guard !isTerminating else { return }
+    @discardableResult
+    func perform(_ command: WallpaperURLCommand) -> WallpaperURLCommand.Outcome {
+        guard !isTerminating else { return .notApplicable }
+        let leftToRight = screens.sorted { $0.frame.minX < $1.frame.minX }
         let targets: [Screen] = switch command.display {
         case nil: screens
-        case let .number(number): screens.indices.contains(number - 1) ? [screens[number - 1]] : []
-        case let .name(name): screens.filter { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }
+        case let .number(number): leftToRight.indices.contains(number - 1) ? [leftToRight[number - 1]] : []
+        case let .name(name): leftToRight.first { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }.map { [$0] } ?? []
         case let .fingerprint(fingerprint): screens.filter { $0.displayFingerprint == fingerprint }
         case let .id(id): screens.filter { $0.id == id }
         }
         guard !targets.isEmpty else {
             Logger.warning("Wallpaper URL command names no connected display", category: .screenManager)
-            return
+            return .noDisplay
         }
+        let applied: Bool
         switch command.action {
         case .pause, .resume:
-            for screen in targets {
+            let controllable = targets.filter { $0.playbackController != nil || configurationStore.get(for: $0.id) != nil }
+            for screen in controllable {
                 if screen.playbackController != nil {
                     setPlayback(playing: command.action == .resume, for: screen)
                 } else {
                     persistUserPause(command.action == .pause, for: screen)
                 }
             }
+            applied = !controllable.isEmpty
         case .togglePlayback:
             if command.display == nil {
-                togglePlayback()
+                applied = togglePlayback()
             } else {
-                targets.forEach(togglePlayback(for:))
+                applied = targets.map(togglePlayback(for:)).contains(true)
             }
         case .next:
+            var advanced = false
             for screen in targets {
-                switch getConfiguration(for: screen)?.wallpaperMode {
-                case .playlist where featureCatalog.isEnabled(.playlists): advancePlaylist(for: screen)
+                let config = getConfiguration(for: screen)
+                switch config?.wallpaperMode {
+                case .playlist where featureCatalog.isEnabled(.playlists) && config?.canNavigatePlaylist == true: advancePlaylist(for: screen)
                 case .libraryShuffle: advanceLibraryShuffle(for: screen)
-                default: break
+                default: continue
                 }
+                advanced = true
             }
+            applied = advanced
         case .previous:
+            var regressed = false
             for screen in targets {
-                switch getConfiguration(for: screen)?.wallpaperMode {
-                case .playlist where featureCatalog.isEnabled(.playlists): regressPlaylist(for: screen)
+                let config = getConfiguration(for: screen)
+                switch config?.wallpaperMode {
+                case .playlist where featureCatalog.isEnabled(.playlists) && config?.canNavigatePlaylist == true: regressPlaylist(for: screen)
                 case .libraryShuffle: regressLibraryShuffle(for: screen)
-                default: break
+                default: continue
                 }
+                regressed = true
             }
+            applied = regressed
         case .cyclePlaybackOrder:
-            targets.forEach(cyclePlaybackOrder(for:))
+            let ordered = targets.filter { playbackOrder(for: $0)?.next != nil }
+            ordered.forEach(cyclePlaybackOrder(for:))
+            applied = !ordered.isEmpty
         case .toggleMute:
-            toggleMute(on: targets)
+            applied = toggleMute(on: targets)
         case .toggleMouseInteraction:
-            toggleMouseInteraction(on: targets)
+            applied = toggleMouseInteraction(on: targets)
         case .toggleWallpapers:
             setWallpapersEnabled(!wallpapersGloballyEnabled)
+            applied = true
         case let .set(id):
             let item = SavedLibraryModel.catalogSnapshot(inputs: .live(screenManager: self)).items.first { $0.id == id }
             guard let item, let intent = ModalActions.intent(for: item) else {
                 Logger.warning("Wallpaper URL command names no applicable library item", category: .screenManager)
-                return
+                return .notApplicable
             }
             let router = ApplyRouter(manager: self, bookmarks: .shared, sceneCapable: featureCatalog.isEnabled(.scene))
             Task {
@@ -121,20 +141,25 @@ extension ScreenManager {
                     }
                 }
             }
+            applied = true
         }
+        return applied ? .applied : .notApplicable
     }
 
-    func toggleMute(on targets: [Screen]) {
+    @discardableResult
+    func toggleMute(on targets: [Screen]) -> Bool {
         let audible = targets.filter { [.video, .scene].contains(getConfiguration(for: $0)?.wallpaperType) }
         let mutedStates = audible.compactMap { getConfiguration(for: $0)?.muted }
-        guard !mutedStates.isEmpty else { return }
+        guard !mutedStates.isEmpty else { return false }
         let newMuted = mutedStates.contains(false)
         for screen in audible {
             updateMuted(newMuted, for: screen)
         }
+        return true
     }
 
-    func toggleMouseInteraction(on targets: [Screen]) {
+    @discardableResult
+    func toggleMouseInteraction(on targets: [Screen]) -> Bool {
         let states: [Bool] = targets.compactMap { screen in
             guard let config = getConfiguration(for: screen) else { return nil }
             switch config.wallpaperType {
@@ -143,22 +168,26 @@ extension ScreenManager {
             default: return nil
             }
         }
-        guard !states.isEmpty else { return }
+        guard !states.isEmpty else { return false }
         let newEnabled = !states.contains(true)
+        var changed = false
         for screen in targets {
             guard let config = getConfiguration(for: screen) else { continue }
             switch config.wallpaperType {
             case .scene:
                 updateSceneMouseInteraction(newEnabled, for: screen)
+                changed = true
             case .html:
                 if var html = config.htmlConfig,
                    !newEnabled || UserDefaults.appScoped().bool(forKey: webInteractionAcknowledgedKey) {
                     html.allowMouseInteraction = newEnabled
                     updateHTMLConfig(html, for: screen)
+                    changed = true
                 }
             default:
                 break
             }
         }
+        return changed
     }
 }

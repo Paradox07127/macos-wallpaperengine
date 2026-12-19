@@ -60,8 +60,9 @@ final class EditDeskRouter {
         case .general:
             page = .settings
             settingsSelection = .general
-        case let .screen(id):
+        case let .screen(id, section):
             detailDisplayID = id
+            pendingDetailSection = section
         case nil where initialAddWallpaperRequest == nil:
             page = switch launchPage {
             case .home: .home

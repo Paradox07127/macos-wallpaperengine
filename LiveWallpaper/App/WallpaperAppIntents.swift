@@ -33,6 +33,25 @@ struct WallpaperDisplayQuery: EntityQuery {
     }
 }
 
+enum WallpaperCommandIntentError: Error, Equatable, CustomLocalizedStringResourceConvertible {
+    case noDisplay, notApplicable
+
+    var localizedStringResource: LocalizedStringResource {
+        switch self {
+        case .noDisplay: "No connected display matches this command."
+        case .notApplicable: "The wallpaper cannot carry out this command right now."
+        }
+    }
+
+    static func check(_ outcomeOrQueued: WallpaperURLCommand.Outcome?) throws {
+        switch outcomeOrQueued {
+        case .noDisplay?: throw noDisplay
+        case .notApplicable?: throw notApplicable
+        case .applied?, nil: return
+        }
+    }
+}
+
 protocol WallpaperCommandIntent: AppIntent {
     static var action: WallpaperURLCommand.Action { get }
     var display: WallpaperDisplayEntity? { get }
@@ -41,7 +60,9 @@ protocol WallpaperCommandIntent: AppIntent {
 @MainActor
 extension WallpaperCommandIntent {
     func perform() async throws -> some IntentResult {
-        AppDelegate.current?.receive([WallpaperURLCommand(action: Self.action, display: display.map { .fingerprint($0.id) })])
+        try WallpaperCommandIntentError.check(
+            AppDelegate.current?.receive(WallpaperURLCommand(action: Self.action, display: display.map { .fingerprint($0.id) }))
+        )
         return .result()
     }
 }
@@ -99,7 +120,7 @@ struct ToggleWallpapersIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        AppDelegate.current?.receive([WallpaperURLCommand(action: .toggleWallpapers, display: nil)])
+        try WallpaperCommandIntentError.check(AppDelegate.current?.receive(WallpaperURLCommand(action: .toggleWallpapers, display: nil)))
         return .result()
     }
 }

@@ -357,7 +357,7 @@ final class WallpaperExportService {
     /// file, then the rename); refreshing twice is cheaper than debouncing it.
     func startObservingSharedRoot() {
         guard sharedRootWatch == nil else { return }
-        maintenance.observeDisplaySetChanges()
+        maintenance.observeInspectionTriggers()
 
         try? FileManager.default.createDirectory(
             at: dependencies.sharedRoot,

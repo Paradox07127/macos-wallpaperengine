@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 @testable import LiveWallpaper
 import Testing
@@ -70,7 +71,7 @@ struct SystemWallpaperExtensionHealthTests {
         })
         controller.automaticRecovery = true
         let center = NotificationCenter()
-        controller.observeDisplaySetChanges(center: center)
+        controller.observeInspectionTriggers(center: center)
         center.post(name: .displaySetDidChange, object: nil)
         var iterator = operations.makeAsyncIterator()
         #expect(await iterator.next() == "inspect")
@@ -80,6 +81,30 @@ struct SystemWallpaperExtensionHealthTests {
         continuation.finish()
         #expect(await iterator.next() == nil, "a display change only refreshes the inspection")
         #expect(controller.report?.extensionState == .enabled)
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func reactivatingTheAppClearsAnExtensionReEnabledInSystemSettings() async throws {
+        let suite = try TestScratch.defaultsSuite(prefix: "SystemWallpaperExtensionHealthTests")
+        defer { suite.discard() }
+        var state = SystemWallpaperExtensionState.disabled
+        let controller = SystemWallpaperMaintenanceController(defaults: suite.defaults, perform: { _ in
+            .init(outcome: .inspected, extensionState: state)
+        })
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let service = WallpaperExportService(dependencies: Self.dependencies(root: root), maintenance: controller)
+        let center = NotificationCenter()
+        controller.observeInspectionTriggers(center: center)
+        await controller.inspect()
+        try #require(service.providerIssue == .extensionDisabled)
+
+        state = .enabled
+        center.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        while controller.extensionState != .enabled {
+            await Task.yield()
+        }
+        #expect(service.providerIssue != .extensionDisabled)
     }
 
     @Test(.timeLimit(.minutes(1))) @MainActor

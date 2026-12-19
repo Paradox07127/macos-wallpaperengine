@@ -73611,6 +73611,66 @@
         }
       }
     },
+    "No connected display matches this command." : {
+      "comment" : "Error a Shortcuts action shows when its wallpaper command had no effect.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein angeschlossener Bildschirm entspricht diesem Befehl."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connected display matches this command."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna pantalla conectada coincide con este comando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun écran connecté ne correspond à cette commande."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコマンドに一致する接続中のディスプレイがありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 명령과 일치하는 연결된 디스플레이가 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma tela conectada corresponde a este comando."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有与此命令匹配的已连接显示器。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有與此指令相符的已連接顯示器。"
+          }
+        }
+      }
+    },
     "No description provided." : {
       "comment" : "Placeholder when a Workshop item has no description.",
       "localizations" : {
@@ -120793,6 +120853,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已連結的檔案夾缺少 Wallpaper Engine 2.9 所需的檔案。請在 Steam 中驗證 Wallpaper Engine 檔案的完整性以還原這些檔案。"
+          }
+        }
+      }
+    },
+    "The wallpaper cannot carry out this command right now." : {
+      "comment" : "Error a Shortcuts action shows when its wallpaper command had no effect.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Hintergrundbild kann diesen Befehl derzeit nicht ausführen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The wallpaper cannot carry out this command right now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El fondo de pantalla no puede ejecutar este comando en este momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fond d'écran ne peut pas exécuter cette commande pour le moment."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在、この壁紙ではこのコマンドを実行できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 이 배경화면에서는 이 명령을 실행할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O papel de parede não pode executar este comando agora."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "壁纸当前无法执行此命令。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌布目前無法執行此指令。"
           }
         }
       }

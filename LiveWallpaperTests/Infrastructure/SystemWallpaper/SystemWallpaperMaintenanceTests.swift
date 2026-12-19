@@ -24,18 +24,18 @@ struct SystemWallpaperMaintenanceTests {
     }
 
     @Test @MainActor
-    func releasedControllerUnregistersItsDisplaySetObserver() throws {
+    func releasedControllerUnregistersItsInspectionObservers() throws {
         let suite = try TestScratch.defaultsSuite(prefix: "SystemWallpaperMaintenanceTests")
         defer { suite.discard() }
         let center = RemovalRecordingCenter()
         var controller: SystemWallpaperMaintenanceController? = SystemWallpaperMaintenanceController(
             defaults: suite.defaults, perform: { _ in .init(outcome: .inspected) }
         )
-        controller?.observeDisplaySetChanges(center: center)
+        controller?.observeInspectionTriggers(center: center)
 
         controller = nil
 
-        #expect(center.removedCount == 1, "a released controller left its display-set observer registered")
+        #expect(center.removedCount == 2, "a released controller left a display-set or activation observer registered")
     }
 
     @Test(.timeLimit(.minutes(1))) @MainActor

@@ -140,6 +140,19 @@ struct PersistentUserPauseTests {
         }
     }
 
+    @Test("A play-or-pause command that arrives before the display has a session flips the restored session's intent")
+    func toggleBeforeSessionPersistsIntent() {
+        withConfiguredScreen(.video) { manager, screen, _ in
+            screen.resetRuntimeSession()
+            #expect(manager.perform(WallpaperURLCommand(action: .togglePlayback, display: nil)) == .applied)
+            #expect(persistedPause(manager, screen))
+            #expect(manager.perform(WallpaperURLCommand(action: .togglePlayback, display: .id(screen.id))) == .applied)
+            #expect(!persistedPause(manager, screen))
+            manager.perform(WallpaperURLCommand(action: .togglePlayback, display: .id(screen.id)))
+            #expect(!commitFreshSession(on: screen, in: manager).userIntendsToPlay)
+        }
+    }
+
     @Test("A reconnected display finds its pause by fingerprint, not by display ID")
     func pauseRestoresByFingerprint() throws {
         try withConfiguredScreen { manager, screen, _ in

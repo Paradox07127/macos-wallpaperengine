@@ -350,7 +350,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         consumePendingReopen(showSettingsOnLaunch: startupPlan.showSettingsOnLaunch)
-        pendingURLCommands.forEach(manager.perform)
+        for command in pendingURLCommands {
+            manager.perform(command)
+        }
         pendingURLCommands = []
         if startupPlan.skipsWallpaperRestore {
             lifecycle.schedule { [weak self] in
@@ -489,15 +491,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingURLCommands: [WallpaperURLCommand] = []
 
     func application(_: NSApplication, open urls: [URL]) {
-        receive(urls.compactMap(WallpaperURLCommand.init(url:)))
+        for command in urls.compactMap(WallpaperURLCommand.init(url:)) {
+            receive(command)
+        }
     }
 
-    func receive(_ commands: [WallpaperURLCommand]) {
+    @discardableResult
+    func receive(_ command: WallpaperURLCommand) -> WallpaperURLCommand.Outcome? {
         guard let screenManager else {
-            pendingURLCommands += commands
-            return
+            pendingURLCommands.append(command)
+            return nil
         }
-        commands.forEach(screenManager.perform)
+        return screenManager.perform(command)
     }
 
     func consumePendingReopen(showSettingsOnLaunch: Bool) {
@@ -629,7 +634,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let initialNavigation: Navigation? = opensGeneralSettings ? .general : initialScreenID.map { .screen($0) }
+        let initialNavigation: Navigation? = opensGeneralSettings ? .general : initialScreenID.map { .screen($0, section: initialSection) }
         let controller = makeSettingsWindowController(
             manager: manager,
             initialNavigation: initialNavigation,

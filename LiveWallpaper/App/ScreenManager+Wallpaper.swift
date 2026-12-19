@@ -330,11 +330,15 @@ extension ScreenManager {
         controllers.contains(where: shouldPauseOnToggle)
     }
 
-    func togglePlayback() {
-        guard hasControllableWallpaperSessions else { return }
+    @discardableResult
+    func togglePlayback() -> Bool {
+        let restoring = screens.filter { $0.playbackController == nil && configurationStore.get(for: $0.id) != nil }
+        guard hasControllableWallpaperSessions || !restoring.isEmpty else { return false }
 
         let controllers = screens.compactMap(\.playbackController)
-        let wantsPause = Self.globalToggleWantsPause(controllers)
+        let wantsPause = controllers.isEmpty
+            ? restoring.contains { !isUserPaused($0.id, fingerprint: $0.displayFingerprint) }
+            : Self.globalToggleWantsPause(controllers)
 
         Logger.notice("Toggling global playback: \(wantsPause ? "pausing" : "playing") all videos", category: .videoPlayer)
 
@@ -351,12 +355,21 @@ extension ScreenManager {
                 persistUserPause(false, for: screen)
             }
         }
+        for screen in restoring {
+            persistUserPause(wantsPause, for: screen)
+        }
 
         commitWallpaperSessionState()
+        return true
     }
 
-    func togglePlayback(for screen: Screen) {
-        guard let playback = screen.playbackController else { return }
+    @discardableResult
+    func togglePlayback(for screen: Screen) -> Bool {
+        guard let playback = screen.playbackController else {
+            guard configurationStore.get(for: screen.id) != nil else { return false }
+            persistUserPause(!isUserPaused(screen.id, fingerprint: screen.displayFingerprint), for: screen)
+            return true
+        }
         // Per-screen buttons draw intent, so a policy-suspended screen shows Pause and must really pause; unlike `shouldPauseOnToggle` on purpose.
         Logger.notice("User \(playback.userIntendsToPlay ? "paused" : "resumed") screen \(screen.id)", category: .videoPlayer)
         if playback.userIntendsToPlay {
@@ -368,6 +381,7 @@ extension ScreenManager {
         }
         commitWallpaperSessionState()
         refreshAppNapAssertion()
+        return true
     }
 
     /// Explicit intent for automation clients; retries do not reverse playback.
