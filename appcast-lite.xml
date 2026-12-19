@@ -7,49 +7,19 @@
     <description>Updates for Loomscreen</description>
     <language>en</language>
     <item>
-      <title>Version 1.1.2</title>
-      <pubDate>Tue, 15 Dec 2026 06:51:16 +0000</pubDate>
-      <sparkle:version>1.1.2</sparkle:version>
-      <sparkle:shortVersionString>1.1.2</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
-      <description sparkle:descriptionFormat="html"><![CDATA[
-<p><strong>Improvements</strong></p>
-<ul>
-<li>The scheme and automation pickers keep their type chips behind the Filters button.</li>
-<li>A display with no wallpaper shows the same empty state as the rest of the app.</li>
-<li>The automation picker hides its type filter when the library holds one kind of wallpaper.</li>
-<li>A batch that only takes Workshop projects out of the library is labeled Remove (Pro).</li>
-</ul>
-<p><strong>Bug Fixes</strong></p>
-<ul>
-<li>Updating Wallpaper Engine assets after a new Wallpaper Engine release no longer fails with an unrecognized response (Pro).</li>
-<li>Turning off all wallpapers, or switching a display from video to another kind of wallpaper, brings back your desktop picture.</li>
-<li>A failed Workshop update check is retried after an hour instead of a day (Pro).</li>
-<li>The batch delete confirmation names only the Workshop projects whose files are deleted from this Mac (Pro).</li>
-<li>Lowering the frame-rate limit with the keyboard steps down from the shown value instead of jumping to Max.</li>
-<li>Adding a video to or removing it from System Wallpaper in the library shows an error when it fails.</li>
-<li>A failed delete in a batch stays visible when later items succeed (Pro).</li>
-<li>Workshop projects that Steam no longer serves stop showing an update badge (Pro).</li>
-</ul>
-<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.2">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.2">完整发布说明</a></small></p>
-      ]]></description>
-      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.1.2/Loomscreen-1.1.2.dmg" type="application/octet-stream" sparkle:edSignature="KqlL8TmwqICaAE8mLibLNUZltGynNb72N+q5Aa9XOvZng51kSt5PMXd927unPb40/3iG+9ONrP6ky++MkGhVDw==" length="17495814" />
-    </item>
-    <item>
-      <title>Version 1.1.3b1</title>
-      <sparkle:channel>beta</sparkle:channel>
-      <pubDate>Thu, 17 Dec 2026 05:20:01 +0000</pubDate>
-      <sparkle:version>1.1.3b1</sparkle:version>
-      <sparkle:shortVersionString>1.1.3b1</sparkle:shortVersionString>
+      <title>Version 1.1.3</title>
+      <pubDate>Sat, 19 Dec 2026 09:00:18 +0000</pubDate>
+      <sparkle:version>1.1.3</sparkle:version>
+      <sparkle:shortVersionString>1.1.3</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
       <description sparkle:descriptionFormat="html"><![CDATA[
 <p><strong>What's New</strong></p>
 <ul>
-<li>Scenes follow Wallpaper Engine 2.9: quality presets, shadows, volumetric light, ambient occlusion, light cookies, spatial sound, puppet state machines, IK, model morphs, particle collisions, paths and the automatic canvas (Pro).</li>
+<li>Scenes follow Wallpaper Engine 2.9: quality presets, shadows, reflections, volumetric light, ambient occlusion, light cookies, spatial sound, puppet state machines, IK, model morphs, particle collisions, paths and the automatic canvas (Pro).</li>
 <li>Scenes use all 16 Wallpaper Engine 2.9 blend modes and the new SceneScript animation, camera and path APIs (Pro).</li>
-<li>Scene and web settings show the Wallpaper Engine 2.9 layout properties (Pro).</li>
+<li>Scene and web settings show the Wallpaper Engine 2.9 layout properties, and web settings group their properties like scene settings (Pro).</li>
 <li>A Wallpaper Control overlay widget shows the current wallpaper on the desktop and plays, pauses, steps and opens that display's settings.</li>
-<li>Shortcuts actions pause, resume or step wallpapers, change the playback order, toggle mute and interaction, and show or hide all wallpapers.</li>
+<li>Shortcuts actions pause, resume or step wallpapers, change the playback order, toggle mute and interaction, and show or hide all wallpapers. They report whether the command worked and number displays from left to right.</li>
 <li>Appearance settings can turn Liquid Glass off across the app (macOS 26 and later).</li>
 </ul>
 <p><strong>Improvements</strong></p>
@@ -59,6 +29,8 @@
 <li>The wallpaper preview uses the display's own aspect ratio.</li>
 <li>Loading galleries fill the visible grid with shimmering placeholders.</li>
 <li>Wallpapers pause when macOS 27 asks apps to save resources.</li>
+<li>Deleting several Workshop projects counts the space of every project whose size is known and reports all failures in one message (Pro).</li>
+<li>Changing scene quality reloads only scene wallpapers (Pro).</li>
 </ul>
 <p><strong>Bug Fixes</strong></p>
 <ul>
@@ -66,10 +38,17 @@
 <li>Particle rope trails and child systems are capped, so a malformed Workshop particle cannot exhaust memory (Pro).</li>
 <li>Text layers release fonts and glyph atlases they no longer use (Pro).</li>
 <li>Steam calls release their handlers when they finish (Pro).</li>
+<li>The rotation countdown follows the current playlist settings, and the wallpaper switches at the moment it shows.</li>
+<li>A video restored at launch stays when you change mute or the playback order while it loads.</li>
+<li>System wallpaper recordings that fail in HEVC are made again in H.264.</li>
+<li>Touch works on every display a spanned wallpaper covers, and a press on the stage ends when the display changes.</li>
+<li>Workshop Applications and results of an outdated check no longer show an update badge (Pro).</li>
+<li>Failed Wallpaper Engine asset updates show in the banner (Pro).</li>
+<li>Cursor-following particles keep following the cursor past the picture's edge (Pro).</li>
 </ul>
-<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.3b1">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.3b1">完整发布说明</a></small></p>
+<p><small><a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.3">Full release notes</a> · <a href="https://github.com/Paradox07127/macos-wallpaperengine/releases/tag/loomscreen-v1.1.3">完整发布说明</a></small></p>
       ]]></description>
-      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.1.3b1/Loomscreen-1.1.3b1.dmg" type="application/octet-stream" sparkle:edSignature="76aS9lmdOX2VnZ/YKP3M0mYcgKIKtXP3DBTne8P4g2Gbpi8WYliT+QfShpXanSibaIJHnL67H+8S8eZ1A9uABA==" length="17704963" />
+      <enclosure url="https://github.com/Paradox07127/macos-wallpaperengine/releases/download/loomscreen-v1.1.3/Loomscreen-1.1.3.dmg" type="application/octet-stream" sparkle:edSignature="OhkXOFPEDdtc9+KVfOm6rwFeCk3zi8m1e/QF+/zoh4nfcM3pI3r4th9xOtIocJ5f/Tms76wwJ9W/w87G7bcNDA==" length="17735910" />
     </item>
   </channel>
 </rss>
