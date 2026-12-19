@@ -40,6 +40,67 @@ final class ParityScriptDynamicAnimationLayerTests: XCTestCase {
         XCTAssertEqual(scene.state.object("1")?.alpha, 4)
     }
 
+    func testEnumeratingInsideAnEndedCallbackKeepsTheOtherFinishedSingleCallbacks() throws {
+        let scene = try Scene(script: """
+        export function init(v) {
+          const a = thisLayer.playSingleAnimation('a8', { name: 'a' });
+          const b = thisLayer.playSingleAnimation('a8', { name: 'b' });
+          a.addEndedCallback(() => { thisLayer.brightness = thisLayer.getAnimationLayerCount(); thisLayer.alpha += 1; });
+          b.addEndedCallback(() => { thisLayer.alpha += 10; });
+          return v;
+        }
+        """)
+        try scene.start()
+        scene.run(seconds: 1.5)
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+        XCTAssertEqual(scene.state.object("1")?.brightness, 1)
+        XCTAssertEqual(scene.state.object("1")?.alpha, 12, "a single that ended in the same frame lost its ended callback")
+    }
+
+    func testAutosortedLayerTakesItsPuppetPositionInTheScriptList() throws {
+        let scene = try Scene(script: """
+        export function init(v) {
+          thisLayer.createAnimationLayer('a7', { name: 'add', additive: true });
+          const sorted = thisLayer.createAnimationLayer('a8', { name: 'sorted', autosort: true });
+          const names = [0, 1, 2].map(i => thisLayer.getAnimationLayer(i).name).join(',');
+          if (names !== 'idle,sorted,add' || thisLayer.getAnimationLayer(1) !== sorted) throw new Error(names);
+          return v;
+        }
+        """)
+        try scene.start()
+        XCTAssertEqual(scene.animator.layers.map(\.name), ["idle", "sorted", "add"])
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
+
+    func testLoopEndedCallbackFiresWhenOneStepPassesTheEnd() throws {
+        let scene = try Scene(script: """
+        export function init(v) {
+          thisLayer.getAnimationLayer('idle').addEndedCallback(() => { thisLayer.alpha = thisLayer.alpha + 1; });
+          return v;
+        }
+        """)
+        try scene.start()
+        scene.step(dt: 0.25)
+        scene.step(dt: 1)
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+        XCTAssertEqual(scene.state.object("1")?.alpha, 2, "a loop that wrapped past its start position did not end")
+    }
+
+    func testReverseLoopEndedCallbackFiresOncePerCycle() throws {
+        let scene = try Scene(script: """
+        export function init(v) {
+          thisLayer.createAnimationLayer('a8', { name: 'back', rate: -1 })
+            .addEndedCallback(() => { thisLayer.alpha = thisLayer.alpha + 1; });
+          return v;
+        }
+        """)
+        try scene.start()
+        scene.run(seconds: 3.5)
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+        let ended = try XCTUnwrap(scene.state.object("1")?.alpha) - 1
+        XCTAssertTrue((3 ... 4).contains(ended), "a reverse loop ended \(ended) times in 3.5 cycles")
+    }
+
     func testDestroyingLayersInsideAnEndedCallback() throws {
         let scene = try Scene(script: """
         export function init(v) {
@@ -164,10 +225,14 @@ final class ParityScriptDynamicAnimationLayerTests: XCTestCase {
 
         func run(seconds: Double) {
             for _ in 0 ..< Int((seconds * 30).rounded()) {
-                animator.advance(dt: 1.0 / 30)
-                engine.animationLayersEnded(animator.endedLayers.map { (objectID: "1", index: $0) }, state: &state)
-                engine.tick(dt: 1 / 30, state: &state)
+                step(dt: 1.0 / 30)
             }
+        }
+
+        func step(dt: Double) {
+            animator.advance(dt: dt)
+            engine.animationLayersEnded(animator.endedLayers.map { (objectID: "1", index: $0) }, state: &state)
+            engine.tick(dt: Float(dt), state: &state)
         }
     }
 }

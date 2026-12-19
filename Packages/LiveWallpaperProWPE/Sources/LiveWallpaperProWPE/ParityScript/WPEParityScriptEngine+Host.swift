@@ -275,6 +275,12 @@ extension WPEParityScriptEngine {
             }
             return Double(created ?? -1)
         }
+        let animationLayerOrder: @convention(block) (Double) -> NSArray? = { [weak self] index in
+            guard let self, let index = Self.checkedLayerIndex(index, count: layers.count), let handler = puppetHandler else { return nil }
+            var order: [Int]?
+            _ = handler(layers[index].id) { order = $0.layers.map(\.sceneIndex) }
+            return order as NSArray?
+        }
         let destroyAnimationLayer: @convention(block) (Double, Double) -> Bool = { [weak self] index, animationLayer in
             guard let self, let index = Self.checkedLayerIndex(index, count: layers.count),
                   let animationLayer = Int(exactly: animationLayer), let handler = puppetHandler else { return false }
@@ -683,6 +689,7 @@ extension WPEParityScriptEngine {
         set("objectSpaceAngles", objectSpaceAngles)
         set("attachment", attachment)
         set("createAnimationLayer", createAnimationLayer)
+        set("animationLayerOrder", animationLayerOrder)
         set("destroyAnimationLayer", destroyAnimationLayer)
         set("animationLayerField", animationLayerField)
         set("animationLayerState", animationLayerState)

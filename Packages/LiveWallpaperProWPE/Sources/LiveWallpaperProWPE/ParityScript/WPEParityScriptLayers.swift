@@ -112,8 +112,12 @@ enum WPEParityScriptLayers {
     // Entries whose animation the puppet lacks get no native layer (1401fcc20), and destroyed or finished
     // played-once layers have none left; the host answers nil for them.
     function puppetAnimationLayers(layer) {
-      layer.__dynamicLayers = layer.__dynamicLayers.filter(w => animationLayerCommand(w, 7) !== undefined);
-      return layer.__animationLayers.filter(w => animationLayerCommand(w, 7) !== undefined).concat(layer.__dynamicLayers);
+      layer.__dynamicLayers = layer.__dynamicLayers.filter(w => animationEndedCallbacks.has(w) || animationLayerCommand(w, 7) !== undefined);
+      const list = layer.__animationLayers.concat(layer.__dynamicLayers).filter(w => animationLayerCommand(w, 7) !== undefined);
+      const order = host.animationLayerOrder(layer.__index);
+      if (!order) return list;
+      const position = w => order.indexOf(animationLayerOwners.get(w).index);
+      return list.sort((a, b) => position(a) - position(b));
     }
     function findAnimationLayer(layer, key) {
       const a = argument(key, 8 | 0x200);

@@ -101,7 +101,7 @@ public struct WPEParityPuppetAnimator: Sendable {
             updateWeight()
             guard canEnd else { return false }
             switch mode {
-            case .loop: return time < previousTime
+            case .loop: return duration > 0 && !(0 ..< duration).contains(previousTime + delta)
             case .mirror: return reversing != previousReversing
             case .single: return finished
             }
