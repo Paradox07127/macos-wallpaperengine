@@ -66,7 +66,14 @@ extension PlaybackCoordinator {
         let generation = transition.bumpTransition(for: screenID)
         let videoLoader = playableVideoLoader
         reportRuntimeError(screenID, nil)
-        let task = Task {
+        let transition = transition
+        let work = RuntimePreparationWork()
+        let task = Task { [weak work] in
+            defer {
+                if let work {
+                    transition.clearRuntimePreparationIfMatch(work, for: screenID)
+                }
+            }
             do {
                 try Task.checkCancellation()
                 if let packageEntryName {
@@ -134,7 +141,8 @@ extension PlaybackCoordinator {
                 }
             }
         }
-        transition.setValidationTask(task, for: screenID)
+        work.task = task
+        transition.setRuntimePreparation(work, for: screenID)
         return false
     }
 
@@ -220,6 +228,7 @@ extension PlaybackCoordinator {
             preservingState: preservingState,
             forceReplacement: forceReplacement,
             expectedConfigurationRevision: expectedConfigurationRevision,
+            restoresStoredConfiguration: intent == .persistedConfiguration,
             beforeCommit: {
                 guard beforeCommit() else { return false }
                 if resolved.didRefresh {
@@ -237,6 +246,7 @@ extension PlaybackCoordinator {
         preservingState: Bool,
         forceReplacement: Bool,
         expectedConfigurationRevision: UInt64,
+        restoresStoredConfiguration: Bool,
         beforeCommit: @MainActor @escaping () -> Bool
     ) {
         let existingPlayer = screen.videoPlayer
@@ -276,6 +286,7 @@ extension PlaybackCoordinator {
                 configuration: configuration,
                 transitionGeneration: generation,
                 expectedConfigurationRevision: expectedConfigurationRevision,
+                restoresStoredConfiguration: restoresStoredConfiguration,
                 beforeCommit: beforeCommit
             )
             return
@@ -329,6 +340,7 @@ extension PlaybackCoordinator {
         configuration: ScreenConfiguration,
         transitionGeneration: Int,
         expectedConfigurationRevision: UInt64,
+        restoresStoredConfiguration: Bool = false,
         beforeCommit: @MainActor @escaping () -> Bool = { true },
         completion: (@MainActor (WallpaperPreparationResult) -> Void)? = nil
     ) {
@@ -419,6 +431,15 @@ extension PlaybackCoordinator {
                 }
                 let revision = configurationStore.revision(for: screenID)
                 if revision != expectedConfigurationRevision {
+                    let stored = restoresStoredConfiguration
+                        ? configurationStore.get(for: screenID, fingerprint: fingerprint) : nil
+                    if let stored, stored.activeWallpaper == configuration.activeWallpaper,
+                       stored.fitMode == configuration.fitMode, stored.playbackSpeed == configuration.playbackSpeed,
+                       stored.videoColorSpace == configuration.videoColorSpace,
+                       stored.effectConfig == configuration.effectConfig,
+                       stored.frameRateLimit == configuration.frameRateLimit {
+                        return true
+                    }
                     Logger.notice(
                         "Video candidate for screen \(screenID) dropped: configuration revision advanced \(expectedConfigurationRevision) → \(revision)",
                         category: .screenManager
