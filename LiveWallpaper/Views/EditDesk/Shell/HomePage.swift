@@ -20,6 +20,7 @@ struct HomePage: View {
     @Environment(SteamCMDDoctorService.self) private var doctor: SteamCMDDoctorService?
     /// Installed Workshop projects and their daily update check, read by the grid's badges and the modal.
     @State private var installedLibrary = InstalledLibraryModel()
+    @State private var deletionFailures = DeletionFailures()
     #endif
     let router: EditDeskRouter
     /// Owned by `EditDeskRoot`: a page switch unmounts this view, and a centre rebuilt here would
@@ -222,15 +223,39 @@ struct HomePage: View {
                     page.library?.updatedWorkshopIDs = page.installedLibrary.updatedWorkshopIDs
                 }
                 .onChange(of: page.installedLibrary.errorMessage, initial: true) {
-                    HomePage.postInstalledLibraryError(page.installedLibrary, to: page.toasts)
+                    HomePage.postInstalledLibraryError(page.installedLibrary, to: page.toasts, failures: page.deletionFailures)
                 }
         }
     }
 
+    @MainActor
+    final class DeletionFailures {
+        private var toastID: EditDeskToastCenter.Toast.ID?
+        private var count = 0
+        private var firstReason = ""
+
+        func post(_ reason: String, to toasts: EditDeskToastCenter) {
+            if let toastID, toasts.toasts.contains(where: { $0.id == toastID }) {
+                toasts.dismiss(toastID)
+                count += 1
+            } else {
+                count = 1
+                firstReason = reason
+            }
+            let text = count == 1 ? reason : String(
+                localized: "\(count) wallpapers couldn't be deleted. \(firstReason)", bundle: .appLanguage,
+                comment: "Failure toast after several Wallpaper Library deletions failed. Placeholders are the number that failed and the first failure's reason, a full sentence."
+            )
+            toastID = toasts.post(text, style: .failure)
+        }
+    }
+
     /// Takes the model's error as it posts it, so the same failure never toasts twice.
-    static func postInstalledLibraryError(_ model: InstalledLibraryModel, to toasts: EditDeskToastCenter) {
+    static func postInstalledLibraryError(
+        _ model: InstalledLibraryModel, to toasts: EditDeskToastCenter, failures: DeletionFailures
+    ) {
         guard let message = model.errorMessage else { return }
-        toasts.post(message, style: .failure)
+        failures.post(message, to: toasts)
         model.errorMessage = nil
     }
     #endif
@@ -324,7 +349,7 @@ struct HomePage: View {
 
         func body(content: Content) -> some View {
             let plan = page.pendingBatchDeletion
-            let count = (plan?.removals.count ?? 0) + (plan?.deletions.count ?? 0) + (plan?.workshopRemovals.count ?? 0)
+            let count = plan?.count ?? 0
             #if LITE_BUILD
             let freed: String? = nil
             #else
@@ -367,12 +392,17 @@ struct HomePage: View {
                     }
                     Button("Cancel", role: .cancel) {}
                 } message: { plan in
-                    let removalCount = plan.removals.count + plan.workshopRemovals.count
-                    let removal = plan.workshopRemovals.isEmpty
+                    let removalCount = plan.removals.count + plan.variantRemovals.count + plan.workshopRemovals.count
+                    let removal = plan.workshopRemovals.isEmpty && plan.variantRemovals.isEmpty
                         ? Text("Remove \(removalCount) wallpapers from the Wallpaper Library. Original files are kept, and this can be undone.")
                         : Text("Remove \(removalCount) wallpapers from the Wallpaper Library. Original files are kept.")
                     let deletion = freed.map {
-                        Text("Delete \(plan.deletions.count) Workshop projects from this Mac to free up about \($0). This cannot be undone.")
+                        plan.freedBytesIsLowerBound
+                            ? Text(
+                                "Delete \(plan.deletions.count) Workshop projects from this Mac to free up at least \($0). This cannot be undone.",
+                                comment: "Batch delete confirmation: the Workshop part when some projects' sizes are unknown, so only the known sizes are counted. First placeholder is a count, second a disk size such as 1.2 GB."
+                            )
+                            : Text("Delete \(plan.deletions.count) Workshop projects from this Mac to free up about \($0). This cannot be undone.")
                     } ?? Text("Delete \(plan.deletions.count) Workshop projects from this Mac. This cannot be undone.")
                     if plan.deletions.isEmpty {
                         removal
@@ -1283,12 +1313,10 @@ struct HomePage: View {
                 : String(localized: "Bookmark", bundle: .appLanguage),
             isEnabled: true
         ) {
-            for id in ids {
-                if allBookmarked {
-                    marks.remove(id)
-                } else {
-                    marks.add(id)
-                }
+            if allBookmarked {
+                marks.remove(ids)
+            } else {
+                marks.merge(ids)
             }
         }]
         if featureCatalog.isEnabled(.playlists) {
@@ -1331,8 +1359,12 @@ struct HomePage: View {
 
     private func performBatchDeletion(_ plan: LibraryDeletionPlan) {
         modalActions?.removeFromSaved(plan.removals)
+        modalActions?.removeFromSaved(plan.variantRemovals, recordsUndo: false)
         for item in plan.deletions + plan.workshopRemovals {
             modalActions?.actions(for: item).deleteInstalled?()
+            #if !LITE_BUILD
+            Self.postInstalledLibraryError(installedLibrary, to: toasts, failures: deletionFailures)
+            #endif
         }
     }
 

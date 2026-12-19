@@ -64,6 +64,14 @@ public final class BookmarkStore {
         Logger.info("Bookmark removed: type \(removedType), total \(bookmarks.count)", category: .ui)
     }
 
+    public func remove(_ ids: Set<UUID>) {
+        let before = bookmarks.count
+        bookmarks.removeAll { ids.contains($0.id) }
+        guard bookmarks.count != before else { return }
+        persist()
+        Logger.info("Bookmarks removed: count \(before - bookmarks.count), total \(bookmarks.count)", category: .ui)
+    }
+
     /// Puts a removed entry back at `index` as it was, ID, cover and dates included; past the end it goes last.
     /// An ID already in the store is left as it is.
     public func insert(_ bookmark: WallpaperBookmark, at index: Int) {

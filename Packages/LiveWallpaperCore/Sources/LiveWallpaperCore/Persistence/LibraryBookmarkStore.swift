@@ -40,6 +40,12 @@ public final class LibraryBookmarkStore {
         archive.save(ids.filter { $0 != id })
     }
 
+    public func remove(_ removed: [String]) {
+        let removed = Set(removed)
+        guard ids.contains(where: removed.contains) else { return }
+        archive.save(ids.filter { !removed.contains($0) })
+    }
+
     /// Import: the marks already here keep their places; each imported one not among them is appended once.
     public func merge(_ imported: [String]) {
         var merged = ids

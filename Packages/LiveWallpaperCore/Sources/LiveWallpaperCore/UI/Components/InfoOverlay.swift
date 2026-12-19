@@ -43,6 +43,24 @@ public extension View {
     func infoOverlayChromeScrim() -> some View {
         modifier(InfoOverlayChromeScrim())
     }
+
+    func coveredByInfoOverlay() -> some View {
+        modifier(InfoOverlayCoveredChrome())
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var infoOverlayCoversChrome = false
+}
+
+private struct InfoOverlayCoveredChrome: ViewModifier {
+    @Environment(\.infoOverlayCoversChrome) private var covered
+
+    func body(content: Content) -> some View {
+        content
+            .disabled(covered)
+            .accessibilityHidden(covered)
+    }
 }
 
 /// True while an in-window presentation covers the workspace, suspending its keyboard and swipe commands.
@@ -162,9 +180,13 @@ private struct InfoOverlayHost<Content: View>: View {
 private struct InfoOverlayChromeScrim: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var covered = false
 
     func body(content: Content) -> some View {
-        content.overlayPreferenceValue(InfoOverlayScrimKey.self) { entries in
+        content
+            .environment(\.infoOverlayCoversChrome, covered)
+            .onPreferenceChange(InfoOverlayPresentedKey.self) { covered = $0 }
+            .overlayPreferenceValue(InfoOverlayScrimKey.self) { entries in
             GeometryReader { proxy in
                 if let entry = entries.last {
                     let window = CGRect(origin: .zero, size: proxy.size)

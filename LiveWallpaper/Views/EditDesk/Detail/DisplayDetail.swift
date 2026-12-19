@@ -114,6 +114,7 @@ struct DisplayDetail<HUD: View, Inspector: View, Overlay: View, Status: View>: V
                     .allowsHitTesting(heroVisible && chromeVisible && automation == nil)
                     .disabled(automation != nil)
                     .accessibilityHidden(automation != nil)
+                    .coveredByInfoOverlay()
                     // Above the workspace, whose content can reach up into this strip and take its clicks.
                     .zIndex(1)
                 workspace

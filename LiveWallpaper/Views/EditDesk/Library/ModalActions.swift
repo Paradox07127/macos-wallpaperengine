@@ -311,17 +311,20 @@ final class ModalActions {
         return false
     }
 
-    func removeFromSaved(_ items: [LibraryItem]) {
+    func removeFromSaved(_ items: [LibraryItem], recordsUndo: Bool = true) {
         var removals: [(bookmark: WallpaperBookmark, index: Int, marked: Bool)] = []
+        var itemIDs: [LibraryItem.ID] = []
+        var remaining = bookmarks.bookmarks
         for item in items {
             guard case let .bookmark(bookmark) = item.source,
-                  let index = bookmarks.bookmarks.firstIndex(where: { $0.id == bookmark.id }) else { continue }
-            let removed = bookmarks.bookmarks[index]
-            removals.append((removed, index, libraryBookmarks.contains(item.id)))
-            bookmarks.remove(removed.id)
-            libraryBookmarks.remove(item.id)
+                  let index = remaining.firstIndex(where: { $0.id == bookmark.id }) else { continue }
+            removals.append((remaining.remove(at: index), index, libraryBookmarks.contains(item.id)))
+            itemIDs.append(item.id)
         }
-        if !removals.isEmpty {
+        guard !removals.isEmpty else { return }
+        bookmarks.remove(Set(removals.map(\.bookmark.id)))
+        libraryBookmarks.remove(itemIDs)
+        if recordsUndo {
             undo?.recordRemovals(of: removals)
         }
     }

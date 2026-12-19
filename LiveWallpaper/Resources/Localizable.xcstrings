@@ -2746,6 +2746,131 @@
         }
       }
     },
+    "%lld wallpapers couldn't be deleted. %@" : {
+      "comment" : "Failure toast after several Wallpaper Library deletions failed. Placeholders are the number that failed and the first failure's reason, a full sentence.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Hintergrundbild konnte nicht gelöscht werden. %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Hintergrundbilder konnten nicht gelöscht werden. %2$@"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld wallpaper couldn't be deleted. %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld wallpapers couldn't be deleted. %@"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudo eliminar %1$lld fondo de pantalla. %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se pudieron eliminar %1$lld fondos de pantalla. %2$@"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Impossible de supprimer %1$lld fonds d’écran. %2$@"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Impossible de supprimer %1$lld fond d’écran. %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Impossible de supprimer %1$lld fonds d’écran. %2$@"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 件の壁紙を削除できませんでした。%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배경화면 %1$lld개를 삭제할 수 없습니다. %2$@"
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Não foi possível apagar %1$lld papel de parede. %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Não foi possível apagar %1$lld papéis de parede. %2$@"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 张壁纸无法删除。%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 張桌布無法刪除。%2$@"
+          }
+        }
+      }
+    },
     "%lld Workshop items readable." : {
       "comment" : "Workshop content diagnostic detail; %lld is how many downloaded items were found.",
       "extractionState" : "manual",
@@ -38651,6 +38776,131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從這台 Mac 刪除 %1$lld 個工作坊專案，釋放約 %2$@。此操作無法復原。"
+          }
+        }
+      }
+    },
+    "Delete %lld Workshop projects from this Mac to free up at least %@. This cannot be undone." : {
+      "comment" : "Batch delete confirmation: the Workshop part when some projects' sizes are unknown, so only the known sizes are counted. First placeholder is a count, second a disk size such as 1.2 GB.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Workshop-Projekt wird von diesem Mac gelöscht, um mindestens %2$@ freizugeben. Dies kann nicht rückgängig gemacht werden."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Workshop-Projekte werden von diesem Mac gelöscht, um mindestens %2$@ freizugeben. Dies kann nicht rückgängig gemacht werden."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Workshop project from this Mac to free up at least %@. This cannot be undone."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Delete %lld Workshop projects from this Mac to free up at least %@. This cannot be undone."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se eliminará %1$lld proyecto del Workshop de este Mac para liberar al menos %2$@. No se puede deshacer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se eliminarán %1$lld proyectos del Workshop de este Mac para liberar al menos %2$@. No se puede deshacer."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld projets Workshop seront supprimés de ce Mac pour libérer au moins %2$@. L’opération est irréversible."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld projet Workshop sera supprimé de ce Mac pour libérer au moins %2$@. L’opération est irréversible."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld projets Workshop seront supprimés de ce Mac pour libérer au moins %2$@. L’opération est irréversible."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac から %1$lld 件のワークショップのプロジェクトを削除し、少なくとも %2$@ の空き容量を増やします。取り消せません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에서 창작마당 프로젝트 %1$lld개를 삭제하여 최소 %2$@의 공간을 확보합니다. 되돌릴 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld projeto do Workshop será apagado deste Mac para liberar pelo menos %2$@. A operação não pode ser desfeita."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld projetos do Workshop serão apagados deste Mac para liberar pelo menos %2$@. A operação não pode ser desfeita."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从本机删除 %1$lld 个创意工坊项目，至少释放 %2$@。此操作无法撤销。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從這台 Mac 刪除 %1$lld 個工作坊專案，至少釋放 %2$@。此操作無法復原。"
           }
         }
       }

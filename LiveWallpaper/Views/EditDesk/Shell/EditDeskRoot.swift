@@ -353,6 +353,7 @@ private struct SettingsPageLayout: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+                .coveredByInfoOverlay()
                 // Above the columns, whose scroll view reaches up into this strip and would cover it.
                 .zIndex(1)
             HStack(spacing: 0) {
@@ -363,6 +364,7 @@ private struct SettingsPageLayout: View {
                     searchRequest: $router.settingsSearchRequest
                 )
                 .frame(width: SettingsWindowMetrics.sidebarColumnWidth)
+                .coveredByInfoOverlay()
                 Divider()
                 SettingsDetailContent(
                     selection: $router.settingsSelection,

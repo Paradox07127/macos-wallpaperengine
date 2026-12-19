@@ -87,13 +87,23 @@ struct LibraryDeletionPlan: Equatable {
     private(set) var removals: [LibraryItem] = []
     private(set) var deletions: [LibraryItem] = []
     private(set) var workshopRemovals: [LibraryItem] = []
+    private(set) var variantRemovals: [LibraryItem] = []
     private(set) var freedBytes: Int64?
+    private(set) var freedBytesIsLowerBound = false
 
     init(_ items: [LibraryItem], deletesFiles: (LibraryItem) -> Bool) {
+        let projectIDs = Set(items.compactMap { item -> LibraryItem.ID? in
+            if case .bookmark = item.source { return nil }
+            return item.id
+        })
         for item in items {
             switch item.source {
             case .bookmark:
-                removals.append(item)
+                if let parentID = item.parentID, projectIDs.contains(parentID) {
+                    variantRemovals.append(item)
+                } else {
+                    removals.append(item)
+                }
             case .aerial:
                 continue
             #if !LITE_BUILD
@@ -112,11 +122,16 @@ struct LibraryDeletionPlan: Equatable {
             return entry.sizeBytes.flatMap { $0 >= 0 ? $0 : nil }
         }
         let known = sizes.compactMap(\.self)
-        freedBytes = known.isEmpty || known.count < sizes.count ? nil : known.reduce(0, +)
+        freedBytes = known.isEmpty ? nil : known.reduce(0, +)
+        freedBytesIsLowerBound = !known.isEmpty && known.count < sizes.count
         #endif
     }
 
+    var count: Int {
+        removals.count + variantRemovals.count + deletions.count + workshopRemovals.count
+    }
+
     var isEmpty: Bool {
-        removals.isEmpty && deletions.isEmpty && workshopRemovals.isEmpty
+        count == 0
     }
 }

@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 @testable import LiveWallpaper
 import LiveWallpaperCore
+import os
 import SwiftUI
 import Testing
 
@@ -135,13 +136,103 @@ struct LibrarySelectionTests {
         #expect(plan.deletions == [large, small], "a project that keeps its files was counted as deleted from this Mac")
         #expect(plan.workshopRemovals == [local], "a project that keeps its files was not removed from the library")
         #expect(plan.freedBytes == 3500, "a project that keeps its files counted toward the space freed")
-        #expect(LibraryDeletionPlan([large, workshop("3", size: nil)]) { _ in true }.freedBytes == nil)
+        #expect(!plan.freedBytesIsLowerBound)
         #endif
         let removalsOnly = LibraryDeletionPlan([saved, aerial()]) { _ in true }
         #expect(removalsOnly.removals == [saved])
         #expect(removalsOnly.deletions.isEmpty)
         #expect(removalsOnly.freedBytes == nil)
         #expect(LibraryDeletionPlan([aerial()]) { _ in true }.isEmpty)
+    }
+
+    #if !LITE_BUILD
+    @Test("A project of unknown size still lets the known ones count toward the space freed")
+    func deletionPlanCountsKnownSizes() {
+        let plan = LibraryDeletionPlan([workshop("1", size: 3000), workshop("2", size: nil)]) { _ in true }
+        #expect(plan.freedBytes == 3000, "one project of unknown size hid the space the others free")
+        #expect(plan.freedBytesIsLowerBound, "a sum that leaves out a project of unknown size was offered as the full amount")
+        let unknown = LibraryDeletionPlan([workshop("2", size: nil), workshop("3", size: nil)]) { _ in true }
+        #expect(unknown.freedBytes == nil)
+        #expect(!unknown.freedBytesIsLowerBound)
+    }
+
+    @Test("A variant selected with its Workshop project leaves with it and leaves no undo step that would bring it back alone")
+    func variantGoesWithItsProject() throws {
+        let project = workshop("1", size: 3000)
+        guard case let .workshop(entry) = project.source else { throw CancellationError() }
+        let manager = UndoTestManager()
+        let bookmarks = BookmarkStore(persistence: InMemoryBookmarkPersistence())
+        let stack = EditDeskUndoStack(
+            manager: manager,
+            router: ApplyRouter(manager: manager, bookmarks: bookmarks, sceneCapable: true, confirmationTimeout: .seconds(5)),
+            bookmarks: bookmarks
+        )
+        let stored = try #require(bookmarks.add(label: "Variant", content: Self.page("v"), wpeOrigin: entry.origin))
+        var variant = item(stored)
+        variant.isVariant = true
+        variant.parentID = project.id
+        let saved = item(WallpaperBookmark(label: "Saved", content: Self.page("s")))
+
+        let plan = LibraryDeletionPlan([variant, project, saved]) { _ in true }
+        #expect(plan.removals == [saved], "undoing the batch would bring back a variant of a project that is gone")
+        #expect(plan.variantRemovals == [variant])
+        #expect(plan.count == 3)
+
+        let suite = try TestScratch.defaultsSuite(prefix: "LibrarySelectionTests")
+        defer { suite.discard() }
+        let modal = ModalActions(
+            inputs: ModalActions.Inputs(), bookmarks: bookmarks, thumbnails: ShelfThumbnailCache(), undo: stack,
+            libraryBookmarks: LibraryBookmarkStore(defaults: suite.defaults), apply: { _, _ in }, applyToAll: { _, _ in }
+        )
+        modal.removeFromSaved(plan.variantRemovals, recordsUndo: false)
+        #expect(bookmarks.bookmarks.isEmpty)
+        #expect(stack.undoSteps.isEmpty, "the variant's removal can be undone without its project")
+    }
+
+    @Test("Several deletions failing together post one failure that counts them and names the first reason")
+    func batchDeletionFailuresSummarize() {
+        let model = InstalledLibraryModel()
+        let toasts = EditDeskToastCenter()
+        let summary = HomePage.DeletionFailures()
+        for reason in ["First reason", "Second reason", "Third reason"] {
+            model.errorMessage = reason
+            HomePage.postInstalledLibraryError(model, to: toasts, failures: summary)
+        }
+        let failures = toasts.toasts.filter { $0.style == .failure }
+        #expect(failures.count == 1, "each failed deletion posted its own failure")
+        #expect(failures.first?.text.contains("3") == true)
+        #expect(failures.first?.text.contains("First reason") == true)
+    }
+    #endif
+
+    @Test("Removing several saved entries writes the saved list and the library bookmarks once each")
+    func batchRemovalWritesOnce() throws {
+        let persistence = InMemoryBookmarkPersistence()
+        let bookmarks = BookmarkStore(persistence: persistence)
+        let suite = try TestScratch.defaultsSuite(prefix: "LibrarySelectionTests")
+        defer { suite.discard() }
+        let marks = LibraryBookmarkStore(defaults: suite.defaults)
+        let entries = try (1 ... 3).map { try #require(bookmarks.add(label: "Entry \($0)", content: Self.page("\($0)"))) }
+        for entry in entries {
+            marks.add(item(entry).id)
+        }
+        let modal = ModalActions(
+            inputs: ModalActions.Inputs(), bookmarks: bookmarks, thumbnails: ShelfThumbnailCache(),
+            libraryBookmarks: marks, apply: { _, _ in }, applyToAll: { _, _ in }
+        )
+        let savesBefore = persistence.saveCount
+        let writes = OSAllocatedUnfairLock(initialState: 0)
+        let token = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: suite.defaults, queue: nil
+        ) { _ in writes.withLock { $0 += 1 } }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        modal.removeFromSaved(entries.map(item))
+
+        #expect(bookmarks.bookmarks.isEmpty)
+        #expect(marks.ids.isEmpty)
+        #expect(persistence.saveCount - savesBefore == 1, "each removed entry rewrote the saved list")
+        #expect(writes.withLock { $0 } == 1, "each removed entry rewrote the library bookmarks")
     }
 
     @Test("Entries removed together are one undo step with one toast; one undo puts them all back in place", .timeLimit(.minutes(1)))
