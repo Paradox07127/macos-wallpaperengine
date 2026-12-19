@@ -210,9 +210,12 @@ struct SceneSettingsCardContent: View {
         let searchResults = owner.editor.presentation.flatMap {
             SceneSettingsRows.rows(of: $0, matching: query, displayName: translator.displayText(for:))
         }
-        let sections = visibleSections(searchResults)
-        let showsGeneral = sections.isEmpty
-            || searchResults == nil && (owner.editor.selectedSectionID ?? Self.generalSectionID) == Self.generalSectionID
+        let navigableSections = visibleSections(nil)
+        let hasNoMatches = searchResults?.isEmpty == true && !navigableSections.isEmpty
+        let sections = hasNoMatches ? navigableSections : visibleSections(searchResults)
+        let showsGeneral = !hasNoMatches && (sections.isEmpty
+            || searchResults == nil && (owner.editor.selectedSectionID ?? Self.generalSectionID) == Self.generalSectionID)
+        let selectedID = showsGeneral ? Self.generalSectionID : hasNoMatches ? nil : selectedSection(in: sections)?.section.id
         GroupBox {
             if twoColumns {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
@@ -228,7 +231,9 @@ struct SceneSettingsCardContent: View {
                         Divider()
                         presetWell
                     }
-                    if sections.isEmpty {
+                    if hasNoMatches {
+                        IllustratedEmptyState(symbol: "magnifyingglass", title: "No Results", variant: .compact)
+                    } else if sections.isEmpty {
                         SceneSettingsRows(owner: owner, translator: translator, searchResults: searchResults, twoColumns: true)
                     } else if !showsGeneral, let selected = selectedSection(in: sections) {
                         SceneSettingsRows(owner: owner, translator: translator, searchResults: selected.rows, twoColumns: true)
@@ -254,7 +259,7 @@ struct SceneSettingsCardContent: View {
         .groupBoxStyle(ContainerGroupBoxStyle())
         .wpePropertyLabelTranslation(translator)
         .preference(key: SceneSettingsSectionTagsKey.self,
-                    value: twoColumns ? sectionTags(sections, searching: searchResults != nil, showsGeneral: showsGeneral) : [])
+                    value: twoColumns ? sectionTags(sections, searching: searchResults != nil, selectedID: selectedID) : [])
         .onChange(of: searchResults != nil) { _, searching in
             if searching { isExpanded = true }
         }
@@ -285,15 +290,14 @@ struct SceneSettingsCardContent: View {
         sections.first { $0.section.id == owner.editor.selectedSectionID } ?? sections.first
     }
 
-    private func sectionTags(_ sections: [VisibleSection], searching: Bool, showsGeneral: Bool) -> [SceneSettingsSectionTag] {
+    private func sectionTags(_ sections: [VisibleSection], searching: Bool, selectedID: String?) -> [SceneSettingsSectionTag] {
         guard !sections.isEmpty else { return [] }
         let editor = owner.editor
-        let selectedID = showsGeneral ? Self.generalSectionID : selectedSection(in: sections)?.section.id
         let general = SceneSettingsSectionTag(
             rowID: Self.generalSectionID,
             title: String(localized: "General", bundle: .appLanguage),
             editorID: ObjectIdentifier(editor),
-            isSelected: showsGeneral
+            isSelected: selectedID == Self.generalSectionID
         ) {
             editor.selectedSectionID = Self.generalSectionID
         }
@@ -512,39 +516,15 @@ struct SceneSettingsRows: View {
     }
 
     private func sectionHeaderRow(_ section: WPEProjectSettingsPresentation.Section) -> some View {
-        let isExpanded = editor.expandedSections.contains(section.id)
-        let isSearching = searchResults != nil
-        return Button {
+        WPEPropertySectionHeader(
+            title: section.title,
+            isExpanded: editor.expandedSections.contains(section.id),
+            isSearching: searchResults != nil,
+            isConsole: isConsole,
+            translator: translator
+        ) {
             editor.toggleSection(section.id)
-        } label: {
-            HStack(spacing: 8) {
-                Text(WPEPropertyMarkdown.attributedString(translator.displayText(for: section.title)))
-                    .font(DesignTokens.Typography.bodyEmphasized)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-
-                Spacer(minLength: 8)
-
-                if !isSearching {
-                    Image(systemName: "chevron.right")
-                        .font(DesignTokens.EditDesk.Typography.cardTitle)
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        .frame(width: 12)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.vertical, isConsole ? 0 : 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .allowsHitTesting(!isSearching)
-        .accessibilityRemoveTraits(isSearching ? .isButton : [])
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .wpeAuthorLabelHelp(translator.helpText(for: section.title))
-        .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder
@@ -769,5 +749,46 @@ struct SceneSettingsRows: View {
         )
     }
 
+}
+
+struct WPEPropertySectionHeader: View {
+    let title: String
+    let isExpanded: Bool
+    var isSearching = false
+    var isConsole = false
+    let translator: WPEPropertyLabelTranslator
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: 8) {
+                Text(WPEPropertyMarkdown.attributedString(translator.displayText(for: title)))
+                    .font(DesignTokens.Typography.bodyEmphasized)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
+                Spacer(minLength: 8)
+
+                if !isSearching {
+                    Image(systemName: "chevron.right")
+                        .font(DesignTokens.EditDesk.Typography.cardTitle)
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: 12)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.vertical, isConsole ? 0 : 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(!isSearching)
+        .accessibilityRemoveTraits(isSearching ? .isButton : [])
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .wpeAuthorLabelHelp(translator.helpText(for: title))
+        .accessibilityAddTraits(.isHeader)
+    }
 }
 #endif

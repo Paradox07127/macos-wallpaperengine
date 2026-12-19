@@ -338,7 +338,6 @@ extension WallpaperEngineProjectPropertySchema {
             "donate", "sponsor", "discord", "afdian", "aifadian", "爱发电", "赞助", "赞赏", "打赏"
         ]
         private static let promoTextMarkers = [
-            "<a ", "<a>", "href=", "<img", "src=", "http://", "https://", "www.",
             "ko-fi", "kofi", "patreon", "paypal", "donate", "sponsor", "discord.gg",
             "爱发电", "赞助", "赞赏", "打赏"
         ]

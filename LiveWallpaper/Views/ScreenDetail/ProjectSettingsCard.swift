@@ -14,6 +14,7 @@ struct WPEProjectCustomSettingsCard: View {
     @AppStorage("Inspector.WPEProjectCustomSettingsExpanded", store: .appScoped()) private var isExpanded = true
     @AppStorage(webInteractionAcknowledgedKey, store: .appScoped()) private var webInteractionAcknowledged = false
     @State private var pendingEnable = false
+    @State private var toggledSections: Set<String> = []
     @State private var translator = WPEPropertyLabelTranslator()
 
     var body: some View {
@@ -94,18 +95,41 @@ struct WPEProjectCustomSettingsCard: View {
 
     private func propertyList(for schema: WallpaperEngineProjectPropertySchema) -> some View {
         let values = schema.effectiveValues(overrides: projectOverrides)
-        let visibleProperties = schema.visibleProperties(values: values).filter { $0.type != .groupEnd }
+        let rows = Self.rows(schema: schema, overrides: projectOverrides, toggledSections: toggledSections)
 
         return VStack(spacing: 8) {
-            ForEach(visibleProperties) { property in
-                propertyView(for: property, values: values)
+            ForEach(rows) { row in
+                switch row {
+                case let .sectionHeader(section):
+                    WPEPropertySectionHeader(
+                        title: section.title,
+                        isExpanded: section.opensByDefault != toggledSections.contains(section.id),
+                        translator: translator
+                    ) {
+                        toggledSections.formSymmetricDifference([section.id])
+                    }
+                case let .property(property):
+                    propertyView(for: property, values: values)
+                }
 
-                if property.id != visibleProperties.last?.id {
+                if row.id != rows.last?.id {
                     Divider()
                 }
             }
         }
         .disabled(!config.allowJavaScript)
+    }
+
+    static func rows(
+        schema: WallpaperEngineProjectPropertySchema,
+        overrides: [String: WallpaperEngineProjectPropertyValue],
+        toggledSections: Set<String>
+    ) -> [WPEProjectSettingsPresentation.SettingsRow] {
+        let presentation = WPEProjectSettingsPresentation(
+            schema: schema, overrides: overrides, isInteractive: { !$0.isLayout && $0 != .unsupported }
+        )
+        let expanded = presentation.sections.filter { $0.opensByDefault != toggledSections.contains($0.id) }.map(\.id)
+        return presentation.rows(expandedSectionIDs: Set(expanded))
     }
 
     @ViewBuilder
@@ -185,13 +209,10 @@ struct WPEProjectCustomSettingsCard: View {
             .disabled(true)
             .opacity(DesignTokens.Opacity.disabledContent)
             .wpeAuthorLabelHelp(titleHelp)
-        case .group:
-            WPEProjectTextBlock(text: title, isHeader: true)
-                .wpeAuthorLabelHelp(titleHelp)
         case .text, .title, .image, .divider:
             WPEProjectLayoutRow(property: property, text: title)
                 .wpeAuthorLabelHelp(titleHelp)
-        case .groupEnd, .unsupported:
+        case .group, .groupEnd, .unsupported:
             EmptyView()
         }
     }

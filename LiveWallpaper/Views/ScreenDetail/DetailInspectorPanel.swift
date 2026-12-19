@@ -91,80 +91,90 @@ struct DetailInspectorPanel: View {
     }
 
     private var settingsScroll: some View {
-        ScrollView {
-            VStack(spacing: DesignTokens.Spacing.md) {
-                if draft.selectedWallpaperType == .video {
-                    displayGroup
-                }
-
-                if draft.selectedWallpaperType == .html, draft.htmlSource != nil {
-                    SecurityInspector(
-                        screen: screen,
-                        source: draft.htmlSource,
-                        htmlConfig: $draft.htmlConfig
-                    )
-
-                    HTMLOptionsInspector(
-                        screen: screen,
-                        config: $draft.htmlConfig
-                    )
-
-                    #if !LITE_BUILD
-                    if let wpeProjectCustomSettingsSchema,
-                       wpeProjectCustomSettingsSchema.hasMeaningfulSettings {
-                        WPEProjectCustomSettingsCard(
-                            screen: screen,
-                            schema: wpeProjectCustomSettingsSchema,
-                            projectKey: wpeProjectCustomSettingsProjectKey,
-                            config: $draft.htmlConfig
-                        )
-                    }
-                    #endif
-                }
-
-                if draft.selectedWallpaperType == .video,
-                   featureCatalog.isEnabled(.videoEffects) {
-                    colorGroup
-                }
-
-                #if !LITE_BUILD
-                if draft.selectedWallpaperType == .scene, draft.sceneDescriptor != nil {
-                    if sceneSectionTags.isEmpty
-                        || sceneSectionTags.contains(where: { $0.isSelected && $0.rowID == SceneSettingsCardContent.generalSectionID }) {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: DesignTokens.Spacing.md) {
+                    if draft.selectedWallpaperType == .video {
                         displayGroup
                     }
-                    if let schema = sceneSettingsSchema {
-                        WPESceneCustomSettingsCard(
+
+                    if draft.selectedWallpaperType == .html, draft.htmlSource != nil {
+                        SecurityInspector(
                             screen: screen,
-                            schema: schema,
-                            descriptor: sceneDescriptorBinding,
-                            query: sceneQuery,
-                            twoColumns: twoColumnSceneSettings
+                            source: draft.htmlSource,
+                            htmlConfig: $draft.htmlConfig
                         )
-                    } else if let failure = wpeSceneSettingsFailure {
-                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                            Label("Unable to Read Settings", systemImage: "exclamationmark.triangle")
-                            Text(verbatim: failure).textSelection(.enabled)
-                            Button("Reload Settings") { schemaReload += 1 }
-                            .buttonStyle(.bordered)
+
+                        HTMLOptionsInspector(
+                            screen: screen,
+                            config: $draft.htmlConfig
+                        )
+
+                        #if !LITE_BUILD
+                        if let wpeProjectCustomSettingsSchema,
+                           wpeProjectCustomSettingsSchema.hasMeaningfulSettings {
+                            WPEProjectCustomSettingsCard(
+                                screen: screen,
+                                schema: wpeProjectCustomSettingsSchema,
+                                projectKey: wpeProjectCustomSettingsProjectKey,
+                                config: $draft.htmlConfig
+                            )
                         }
-                        .font(DesignTokens.Typography.body)
-                    } else if wpeSceneCustomSettingsResolved {
-                        sceneWithoutOptionsNotice
-                    } else {
-                        ProgressView().accessibilityLabel(Text("Loading settings…"))
+                        #endif
+                    }
+
+                    if draft.selectedWallpaperType == .video,
+                       featureCatalog.isEnabled(.videoEffects) {
+                        colorGroup
+                    }
+
+                    #if !LITE_BUILD
+                    if draft.selectedWallpaperType == .scene, draft.sceneDescriptor != nil {
+                        if sceneSectionTags.isEmpty
+                            || sceneSectionTags.contains(where: { $0.isSelected && $0.rowID == SceneSettingsCardContent.generalSectionID }) {
+                            displayGroup
+                        }
+                        if let schema = sceneSettingsSchema {
+                            WPESceneCustomSettingsCard(
+                                screen: screen,
+                                schema: schema,
+                                descriptor: sceneDescriptorBinding,
+                                query: sceneQuery,
+                                twoColumns: twoColumnSceneSettings
+                            )
+                        } else if let failure = wpeSceneSettingsFailure {
+                            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+                                Label("Unable to Read Settings", systemImage: "exclamationmark.triangle")
+                                Text(verbatim: failure).textSelection(.enabled)
+                                Button("Reload Settings") { schemaReload += 1 }
+                                    .buttonStyle(.bordered)
+                            }
+                            .font(DesignTokens.Typography.body)
+                        } else if wpeSceneCustomSettingsResolved {
+                            sceneWithoutOptionsNotice
+                        } else {
+                            ProgressView().accessibilityLabel(Text("Loading settings…"))
+                        }
+                    }
+                    #endif
+
+                    if showsResetDisplaySettings {
+                        resetDisplayButton
                     }
                 }
-                #endif
-
-                if showsResetDisplaySettings {
-                    resetDisplayButton
-                }
+                .padding(.horizontal, DesignTokens.Inspector.horizontalPadding(for: inspectorPanelWidth))
+                .padding(.vertical, DesignTokens.Spacing.md)
+                .id(Self.settingsTopID)
             }
-            .padding(.horizontal, DesignTokens.Inspector.horizontalPadding(for: inspectorPanelWidth))
-            .padding(.vertical, DesignTokens.Spacing.md)
+            #if !LITE_BUILD
+            .onChange(of: sceneSectionTags.first(where: \.isSelected)?.rowID) {
+                proxy.scrollTo(Self.settingsTopID, anchor: .top)
+            }
+            #endif
         }
     }
+
+    private static let settingsTopID = "settingsTop"
 
     #if !LITE_BUILD
     private var sceneSettingsSchema: WallpaperEngineProjectPropertySchema? {
