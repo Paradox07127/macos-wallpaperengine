@@ -37,12 +37,16 @@ struct LayerNavigator: View {
         .focusable(interactions: .activate)
         .focusEffectDisabled()
         .onKeyPress(keys: [.upArrow, .downArrow]) { press in
-            let current = rows.firstIndex { $0.selection == session.selection }
-            let next = press.key == .upArrow ? (current ?? rows.count) - 1 : (current ?? -1) + 1
-            guard rows.indices.contains(next) else { return .ignored }
-            session.select(rows[next].selection)
+            guard let next = Self.neighbor(of: session.selection, in: rows, up: press.key == .upArrow) else { return .ignored }
+            session.select(next)
             return .handled
         }
+    }
+
+    static func neighbor(of selection: OverlaySelection?, in rows: [OverlayLayerRow], up: Bool) -> OverlaySelection? {
+        let current = rows.firstIndex { $0.selection == selection }
+        let next = up ? (current ?? rows.count) - 1 : (current ?? -1) + 1
+        return rows.indices.contains(next) ? rows[next].selection : nil
     }
 }
 

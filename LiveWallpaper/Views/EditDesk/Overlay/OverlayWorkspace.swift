@@ -23,6 +23,7 @@ struct OverlayWorkspace: View {
     @ObservedObject private var interaction: InteractionModel
     @State private var libraryOpen = false
     @State private var boardFull = false
+    @State private var layersFrame = CGRect.zero
     @State private var addDrag: OverlayAddDragController
     @AppStorage(MonitorBoardPreviewMode.defaultsKey, store: .appScoped()) private var previewMode: MonitorBoardPreviewMode = .snapshot
     @AppStorage("loomscreen.editDesk.overlaySettingsPanel", store: .appScoped()) private var settingsPanel = WallpaperOptionsPanelMode.small
@@ -143,6 +144,7 @@ struct OverlayWorkspace: View {
             HStack(alignment: .top, spacing: DesignTokens.EditDesk.Spacing.s8) {
                 floatingLayers(availableHeight: editorHeight)
                     .frame(minWidth: 0, maxWidth: 220)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.dragSpace)) } action: { layersFrame = $0 }
                 GlassIconButton(session.overlaysVisible ? "eye" : "eye.slash", size: .extraLarge) {
                     session.setAllOverlaysVisible(!session.overlaysVisible)
                 }
@@ -200,7 +202,10 @@ struct OverlayWorkspace: View {
             .overlay { settings(box: box) }
             .backgroundPreferenceValue(PageGuideAnchorKey.self) { anchors in
                 GeometryReader { proxy in
-                    DetailSwipeNavigator(enabled: !libraryOpen, excluding: anchors[.optionsPanel].map { [proxy[$0]] } ?? [],
+                    let origin = proxy.frame(in: .named(Self.dragSpace)).origin
+                    DetailSwipeNavigator(enabled: !libraryOpen && isEnabled,
+                                         excluding: (anchors[.optionsPanel].map { [proxy[$0]] } ?? [])
+                                             + [layersFrame.offsetBy(dx: -origin.x, dy: -origin.y)],
                                          allowsUp: true) { step in
                         if step == .up {
                             libraryOpen = true

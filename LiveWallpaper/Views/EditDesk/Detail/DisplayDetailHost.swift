@@ -177,6 +177,7 @@ struct DisplayDetailHost: View {
                                      recapture: { refreshCover(id); overlaySession.capturePreview() },
                                      swipe: { swipe($0) }, switchEdge: switchEdge,
                                      copyLayer: { requestOverlayCopy(.kind($0, name: $1)) })
+                        .disabled(modalPresented)
                 }
             },
             isEmpty: screenManager.getConfiguration(for: screen) == nil && screenManager.inspectedWallpaperAttempt(for: screen) == nil,
@@ -346,6 +347,8 @@ struct DisplayDetailHost: View {
     private func openPendingSection() {
         guard let pending = router.pendingDetailSection else { return }
         router.pendingDetailSection = nil
+        showAutomation = false
+        closeShownFailure()
         sectionBinding.wrappedValue = pending
     }
 

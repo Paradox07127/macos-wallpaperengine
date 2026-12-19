@@ -207,6 +207,36 @@ struct OverlayAddDragWindowTests {
         #expect(fixture.session.selection == .widget(id), "the arrow moved the list's selection instead of the widget")
     }
 
+    private static func swipeView(_ view: NSView) -> DetailSwipeNavigator.SwipeView? {
+        view as? DetailSwipeNavigator.SwipeView ?? view.subviews.lazy.compactMap(swipeView).first
+    }
+
+    @Test("A scroll that begins on the expanded Layers list never swipes; one on the canvas beside it does")
+    func swipeSkipsTheLayersList() async throws {
+        let fixture = try DragWindowFixture(size: Self.size, layersVisible: true)
+        defer { fixture.close() }
+        let host = try #require(fixture.window.contentView)
+        let listRow = CGPoint(
+            x: OverlayGeometry.canvasInset + 60,
+            y: OverlayGeometry.canvasInset + OverlayWorkspaceLayout.panelTitleHeight + 7 + OverlayWorkspaceLayout.rowHeight * 2.5
+        )
+        #expect(listRow.y > OverlayWorkspaceLayout.topBarHeight, "the probed row sits in the top strip, off the canvas")
+        await fixture.settle { Self.swipeView(host).map { !$0.startsSwipe(at: host.convert(listRow, to: nil)) } ?? false }
+        let navigator = try #require(Self.swipeView(host), "the canvas mounted no swipe navigator")
+        #expect(!navigator.startsSwipe(at: host.convert(listRow, to: nil)), "a scroll over the Layers list at \(listRow) counted as a swipe")
+        #expect(navigator.startsSwipe(at: host.convert(Self.onCanvas, to: nil)), "a scroll over the canvas no longer swipes")
+    }
+
+    @Test("Covering the workspace, as automation, an information overlay or a modal does, turns its swipes off")
+    func coveredWorkspaceNeverSwipes() async throws {
+        let fixture = try DragWindowFixture(size: Self.size)
+        defer { fixture.close() }
+        let host = try #require(fixture.window.contentView)
+        #expect(await fixture.settle { Self.swipeView(host)?.enabled == true }, "the open canvas does not swipe, so this harness proves nothing")
+        fixture.covered = true
+        #expect(await fixture.settle { Self.swipeView(host)?.enabled == false }, "an upward swipe under a cover still opens the widget library")
+    }
+
     /// Starts a tile drag onto the canvas, runs `end`, then checks the drag let go of everything it held.
     private static func dragThenEndSession(_ fixture: DragWindowFixture, _ end: () -> Void) async {
         NSCursor.crosshair.push()
@@ -241,6 +271,7 @@ private final class DragWindowFixture {
     let dragController = OverlayAddDragController()
     let window: NSWindow
     @ObservationIgnored var closes = 0
+    var covered = false
     let layersVisible: Bool
     private let size: CGSize
     private let suite: TestScratch.DefaultsSuite
@@ -373,6 +404,7 @@ private struct DragWindowHost: View {
                 layersVisible: .constant(fixture.layersVisible),
                 recapture: {}, swipe: { _ in }, switchEdge: .trailing, dragController: fixture.dragController
             )
+            .disabled(fixture.covered)
             Button { fixture.closes += 1 } label: { EmptyView() }
                 .keyboardShortcut(.cancelAction)
                 .opacity(0)
