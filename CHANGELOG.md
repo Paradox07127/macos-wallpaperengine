@@ -12,22 +12,23 @@ schema, UI layout, or feature gating.
 Entries identify Pro-only features where applicable. Versioned entries describe
 what shipped at that time; current behavior is documented in `docs/`.
 
-## [1.1.3] — 2026-12-16
+## [1.1.3] — 2026-12-19
 
 ### Added
 
-- Scenes follow Wallpaper Engine 2.9: quality presets, shadows, volumetric
-  light, ambient occlusion, light cookies, spatial sound, puppet state
-  machines, IK, model morphs, particle collisions, paths and the automatic
-  canvas (Pro).
+- Scenes follow Wallpaper Engine 2.9: quality presets, shadows, reflections,
+  volumetric light, ambient occlusion, light cookies, spatial sound, puppet
+  state machines, IK, model morphs, particle collisions, paths and the
+  automatic canvas (Pro).
 - Scenes use all 16 Wallpaper Engine 2.9 blend modes and the new SceneScript
   animation, camera and path APIs (Pro).
-- Scene and web settings show the Wallpaper Engine 2.9 layout properties
-  (Pro).
-- A Wallpaper Control overlay widget shows the current wallpaper on the desktop
-  and plays, pauses, steps and opens that display's settings.
+- Scene and web settings show the Wallpaper Engine 2.9 layout properties, and
+  web settings group their properties like scene settings (Pro).
+- A Wallpaper Control overlay widget shows the current wallpaper on the
+  desktop and plays, pauses, steps and opens that display's settings.
 - Shortcuts actions pause, resume or step wallpapers, change the playback
-  order, toggle mute and interaction, and show or hide all wallpapers.
+  order, toggle mute and interaction, and show or hide all wallpapers. They
+  report whether the command worked and number displays from left to right.
 - Appearance settings can turn Liquid Glass off across the app (macOS 26 and
   later).
 
@@ -40,6 +41,9 @@ what shipped at that time; current behavior is documented in `docs/`.
 - The wallpaper preview uses the display's own aspect ratio.
 - Loading galleries fill the visible grid with shimmering placeholders.
 - Wallpapers pause when macOS 27 asks apps to save resources.
+- Deleting several Workshop projects counts the space of every project whose
+  size is known and reports all failures in one message (Pro).
+- Changing scene quality reloads only scene wallpapers (Pro).
 
 ### Fixed
 
@@ -49,6 +53,18 @@ what shipped at that time; current behavior is documented in `docs/`.
   particle cannot exhaust memory (Pro).
 - Text layers release fonts and glyph atlases they no longer use (Pro).
 - Steam calls release their handlers when they finish (Pro).
+- The rotation countdown follows the current playlist settings, and the
+  wallpaper switches at the moment it shows.
+- A video restored at launch stays when you change mute or the playback order
+  while it loads.
+- System wallpaper recordings that fail in HEVC are made again in H.264.
+- Touch works on every display a spanned wallpaper covers, and a press on the
+  stage ends when the display changes.
+- Workshop Applications and results of an outdated check no longer show an
+  update badge (Pro).
+- Failed Wallpaper Engine asset updates show in the banner (Pro).
+- Cursor-following particles keep following the cursor past the picture's edge
+  (Pro).
 
 ## [1.1.2] — 2026-12-15
 

@@ -221,7 +221,7 @@ struct ParitySceneCompileTests {
 }
 
 struct ParitySceneDocumentConversionTests {
-    @Test func modelDrawsEachSubMeshStraightIntoTheDestination() {
+    @Test func modelDrawsItsOpaqueSubMeshesFirstStraightIntoTheDestination() {
         let first = WPEParitySceneMaterialSource(materialPath: "materials/models/a.json")
         let second = WPEParitySceneMaterialSource(materialPath: "materials/models/b.json")
         let meshes = [
@@ -233,8 +233,8 @@ struct ParitySceneDocumentConversionTests {
                                          height: 256, colorBlendMode: 5, effects: [F.effect("e1")])
         let frame = WPEParitySceneFrameBuilder.build(F.scene([model]))
         #expect(F.lines(frame) == [F.sceneBind] + F.sceneClear + [
-            F.sceneBind, "draw generic4 [] translucent rgb model",
             F.sceneBind, "draw chroma4 [] normal rgba model",
+            F.sceneBind, "draw generic4 [] translucent rgb model",
         ])
         #expect(frame.draws["M/mesh0"]?.source == first)
         #expect(frame.draws["M/mesh1"]?.source == second)

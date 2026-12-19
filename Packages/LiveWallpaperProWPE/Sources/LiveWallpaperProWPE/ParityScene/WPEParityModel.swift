@@ -23,10 +23,12 @@ public struct WPEParitySceneModel: Hashable, Sendable {
     public var meshes: [WPEParitySceneModelMesh]
     /// Object flag 0x800 (castshadow).
     public var castsShadow: Bool
+    public var reflected: Bool
 
-    public init(meshes: [WPEParitySceneModelMesh], castsShadow: Bool = false) {
+    public init(meshes: [WPEParitySceneModelMesh], castsShadow: Bool = false, reflected: Bool = true) {
         self.meshes = meshes
         self.castsShadow = castsShadow
+        self.reflected = reflected
     }
 
     /// The frame pass that draws sub-mesh `mesh` of `objectID`.
@@ -39,13 +41,18 @@ public struct WPEParitySceneModel: Hashable, Sendable {
         WPEPassIdentity("\(objectID)/shadow/mesh\(mesh)")
     }
 
+    public static func reflectionPass(objectID: String, mesh: Int) -> WPEPassIdentity {
+        WPEPassIdentity("\(objectID)/reflection/mesh\(mesh)")
+    }
+
     public static func depthPass(objectID: String, mesh: Int) -> WPEPassIdentity {
         WPEPassIdentity("\(objectID)/depth/mesh\(mesh)")
     }
 
     /// The sub-mesh index `pass` (a scene or shadow pass) draws, or nil when it is no model pass of `objectID`.
     public static func meshIndex(_ pass: WPEPassIdentity, objectID: String) -> Int? {
-        for prefix in ["\(objectID)/mesh", "\(objectID)/shadow/mesh", "\(objectID)/depth/mesh"]
+        for prefix in ["\(objectID)/mesh", "\(objectID)/shadow/mesh", "\(objectID)/depth/mesh",
+                       "\(objectID)/reflection/mesh"]
             where pass.rawValue.hasPrefix(prefix) {
             return Int(pass.rawValue.dropFirst(prefix.count))
         }

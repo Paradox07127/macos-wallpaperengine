@@ -65,7 +65,7 @@ struct SystemWallpaperMaintenanceTests {
         var dependencies = WallpaperExportService.Dependencies.live()
         dependencies = .init(sharedRoot: root, resolver: dependencies.resolver, now: Date.init, makeThumbnailJPEG: { _ in nil })
         let service = WallpaperExportService(dependencies: dependencies)
-        await current.recover(service: service, repair: true)
+        await current.recover(service: service, repairing: "review")
         #expect(current.phase == .failed)
         #expect(current.report?.removedCount == 2)
         #expect(current.report?.failedStage == "restart")
@@ -73,6 +73,37 @@ struct SystemWallpaperMaintenanceTests {
         await current.inspect()
         #expect(current.report?.removedCount == 0)
         #expect(current.errorCode == nil)
+    }
+
+    @Test("A repair confirmed on one report submits that report's revision after a later inspection replaced it",
+          .timeLimit(.minutes(1))) @MainActor
+    func repairSubmitsTheReviewedRevision() async throws {
+        let suite = try TestScratch.defaultsSuite(prefix: "SystemWallpaperMaintenanceTests")
+        defer { suite.discard() }
+        var inspections = 0
+        var submitted: [String] = []
+        let controller = SystemWallpaperMaintenanceController(defaults: suite.defaults, perform: { operation in
+            switch operation {
+            case .inspect:
+                inspections += 1
+                return .init(outcome: .inspected, revision: "inspection \(inspections)")
+            case let .repair(revision):
+                submitted.append(revision)
+                return .init(outcome: .changed)
+            case .restart:
+                return .init(outcome: .failed)
+            }
+        })
+        await controller.inspect()
+        let reviewed = try #require(controller.report?.revision)
+        await controller.inspect()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var dependencies = WallpaperExportService.Dependencies.live()
+        dependencies = .init(sharedRoot: root, resolver: dependencies.resolver, now: Date.init, makeThumbnailJPEG: { _ in nil })
+        await controller.recover(service: WallpaperExportService(dependencies: dependencies), repairing: reviewed)
+        #expect(submitted == [reviewed], "the repair acted on a report the user did not review")
+        #expect(controller.errorCode == "maintenance.reviewChanged")
     }
 
     @Test func maintenanceReportDecodesWithoutOptionalFailureStage() throws {

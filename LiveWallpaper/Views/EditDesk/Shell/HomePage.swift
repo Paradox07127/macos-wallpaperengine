@@ -1358,13 +1358,20 @@ struct HomePage: View {
     }
 
     private func performBatchDeletion(_ plan: LibraryDeletionPlan) {
-        modalActions?.removeFromSaved(plan.removals)
-        modalActions?.removeFromSaved(plan.variantRemovals, recordsUndo: false)
-        for item in plan.deletions + plan.workshopRemovals {
-            modalActions?.actions(for: item).deleteInstalled?()
+        Self.performBatchDeletion(plan, with: modalActions) {
             #if !LITE_BUILD
             Self.postInstalledLibraryError(installedLibrary, to: toasts, failures: deletionFailures)
             #endif
+        }
+    }
+
+    static func performBatchDeletion(
+        _ plan: LibraryDeletionPlan, with modalActions: ModalActions?, afterEachDeletion: () -> Void
+    ) {
+        modalActions?.removeFromSaved(plan.removals)
+        for item in plan.deletions + plan.workshopRemovals {
+            modalActions?.actions(for: item).deleteInstalled?()
+            afterEachDeletion()
         }
     }
 

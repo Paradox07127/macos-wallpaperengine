@@ -34,6 +34,19 @@ struct ParitySceneAnimationParentTests {
         #expect(abs((state.object("1")?.alpha ?? 0) - 0.5) <= 0.01)
     }
 
+    @Test func lightFieldsFollowTheirTimeline() throws {
+        let light: [String: Any] = [
+            "id": 3, "light": "lpoint", "origin": "0 0 0", "color": "1 1 1", "radius": 100,
+            "intensity": ["value": 0, "animation": ["c0": [key(0, 0), key(8, 8)], "options": options(fps: 8, length: 8)]],
+        ]
+        let state = try advancedState(objects: [light])
+        guard case let .vector(intensity)? = state.scriptField("intensity", of: "3") else {
+            Issue.record("intensity field missing")
+            return
+        }
+        #expect(abs(intensity.x - 4) <= 0.02)
+    }
+
     private func expectOrigin(_ state: WPEParitySceneState) throws {
         let origin = try #require(state.value(.origin, of: "2"))
         #expect(abs(origin.x + 4) <= 0.02 && abs(origin.y - 4) <= 0.02 && abs(origin.z - 500) <= 0.02)

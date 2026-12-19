@@ -50,7 +50,9 @@ enum WPEParityProgramConstants {
         return uniforms
     }
 
-    private static let uniformRegex = try? NSRegularExpression(pattern: #"^uniform\s+(float|vec2|vec3|vec4)\s+(\w+)\s*;"#)
+    private static let uniformRegex = try? NSRegularExpression(
+        pattern: #"^uniform\s+(?:(?:lowp|mediump|highp)\s+)?(float|vec2|vec3|vec4)\s+(\w+)\s*;"#
+    )
 
     static func resolve(_ uniforms: [String: WPEParityMaterialUniform],
                         values: [String: [Double]]) -> [String: WPECBufferValue] {

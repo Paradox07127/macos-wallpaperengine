@@ -20,6 +20,28 @@ final class ParityProgramAssetsTests: XCTestCase {
         "shaders/shared.h": "// wpe shared\n",
     ])
 
+    func testMaterialWithALineCommentStillParses() {
+        let assets = WPEParityProgramAssets(sources: [Self.lookup("comment", [
+            "materials/glass.json": "{\r\n\t\"passes\": [{\r\n\t\t\"shader\": \"car\",\r\n\t\t//\"cullmode\": \"nocull\",\r\n"
+                + "\t\t\"blending\": \"translucent\"\r\n\t}]\r\n}\r\n",
+        ])])
+        XCTAssertEqual(assets.json("materials/glass.json")?["passes"]?[0]?["blending"], .string("translucent"))
+    }
+
+    func testUserShaderValuesBindPropertiesToMaterialConstants() throws {
+        var assets = WPEParityProgramAssets(sources: [Self.lookup("car", [
+            "materials/body.json": #"{"passes":[{"shader":"car","constantshadervalues":{"specularstrength":0.4},"#
+                + #""usershadervalues":{"carbodycolor":"paintcolor","schemecolor":"ambientcolor","unset":"tint"}}]}"#,
+        ])])
+        assets.userValues = ["carbodycolor": .string("1 0 0"), "schemecolor": .string("0.57 0.71 0.81")]
+        let material = try XCTUnwrap(WPEParityProgramMaterial(path: "materials/body.json", assets: assets))
+        XCTAssertEqual(material.constants["paintcolor"], [1, 0, 0])
+        XCTAssertEqual(material.constants["ambientcolor"], [0.57, 0.71, 0.81])
+        XCTAssertEqual(material.constants["specularstrength"], [0.4])
+        XCTAssertNil(material.constants["tint"])
+        XCTAssertEqual(material.userConstants["paintcolor"], .object(["user": .string("carbodycolor")]))
+    }
+
     func testLookupSourceServesSceneMaterialAndShaderInclude() {
         let assets = WPEParityProgramAssets(sources: [Self.wallpaper, Self.wpe])
 

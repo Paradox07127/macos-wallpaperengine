@@ -400,12 +400,8 @@ struct WPEMdlParserTests {
         let undecodedByDesign = Set<String>([
             "MDLS bone table",
             "MDLV uv2 payload",
-            "MDLV vertex extra4",
-            "MDLV vertex tangent",
-            "MDMP event id",
-            "MDMP shape deltas",
-            "MDMP shape hash",
-            "MDMP shape trailer",
+            "MDLV vertex attribute 0x4",
+            "MDLV vertex position w",
         ])
         let corpusRoot = try #require(Self.workshopCorpusRoot)
         let folders = try FileManager.default.contentsOfDirectory(
@@ -413,6 +409,10 @@ struct WPEMdlParserTests {
             includingPropertiesForKeys: [.isDirectoryKey]
         )
         var models = 0
+        var problems: [String: (count: Int, first: String)] = [:]
+        func note(_ kind: String, _ origin: String) {
+            problems[kind, default: (0, origin)].count += 1
+        }
         for folder in folders {
             let packageURL = folder.appendingPathComponent("scene.pkg")
             guard FileManager.default.fileExists(atPath: packageURL.path) else { continue }
@@ -427,20 +427,22 @@ struct WPEMdlParserTests {
                 let origin = "\(folder.lastPathComponent)/\(entry.name)"
                 models += 1
 
-                #expect(audit.unexplainedGaps.isEmpty, "unexplained gap in \(origin)")
-                if let trailing = audit.trailingLeftover {
-                    let hasContent = data[trailing].contains(where: { $0 != 0 })
-                    #expect(!hasContent, "non-zero trailing bytes in \(origin)")
+                if !audit.unexplainedGaps.isEmpty {
+                    note("unexplained gap", origin)
+                }
+                if let trailing = audit.trailingLeftover, data[trailing].contains(where: { $0 != 0 }) {
+                    note("non-zero trailing bytes", origin)
                 }
                 for section in audit.sections {
-                    for skip in section.intentionallySkippedRanges {
-                        guard data[skip.range].contains(where: { $0 != 0 }) else { continue }
-                        #expect(undecodedByDesign.contains(skip.label), "\(skip.label) in \(origin)")
+                    for skip in section.intentionallySkippedRanges
+                        where !undecodedByDesign.contains(skip.label) && data[skip.range].contains(where: { $0 != 0 }) {
+                        note(skip.label, origin)
                     }
                 }
             }
         }
         #expect(models > 0)
+        #expect(problems.isEmpty, "\(problems.map { "\($0.key): \($0.value.count)x, first in \($0.value.first)" }.sorted())")
     }
 
     @Test("Recovers the mesh when the skeleton is malformed and drops clips whose channels no longer match the bone count")

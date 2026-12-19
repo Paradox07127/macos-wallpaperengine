@@ -70,6 +70,47 @@ struct StoredVideoRestoreConfigurationEditTests {
         }
     }
 
+    @Test("A stored restore that fails after an order edit offers the edited configuration for retry", .timeLimit(.minutes(1)))
+    func failedRestoreRetriesTheEditedConfiguration() async throws {
+        let screen = try #require(NSScreen.screens.first.map(Screen.init(nsScreen:)))
+        let broken = FileManager.default.temporaryDirectory.appendingPathComponent("stored-video-broken-\(UUID().uuidString).mp4")
+        try Data("not a movie".utf8).write(to: broken)
+        defer { try? FileManager.default.removeItem(at: broken) }
+        let store = WallpaperConfigurationStore(persistence: InMemoryConfigurationPersistence())
+        var stored = ScreenConfiguration(screenID: screen.id, wallpaper: .video(bookmarkData: Data([0x53])))
+        stored.displayFingerprint = screen.displayFingerprint
+        store.save(stored)
+        var proposals: [ScreenConfiguration?] = []
+        let coordinator = PlaybackCoordinator(
+            configurationStore: store,
+            configurationCommands: DisplayConfigurationTestSupport.commands(for: store),
+            playableVideoLoader: FakePlayableVideoLoader(),
+            bookmarkResolver: SecurityScopedBookmarkResolver(resolveData: { _ in (broken, false) }, refreshData: { _ in Data() }),
+            applyPolicy: { _ in }, applyVideoEffects: { _, _ in },
+            refreshRateLookup: { _ in 60 }, screensProvider: { [screen] },
+            markSessionStateChanged: {}, releaseRuntimeSession: { $0.resetRuntimeSession() },
+            notifyWallpaperSessionChanged: {},
+            reportPreparationFailure: { _, _, proposal in proposals.append(proposal) },
+            originReconciler: PreservingOriginReconciler()
+        )
+        defer {
+            coordinator.transition.bumpTransition(for: screen.id)
+            screen.resetRuntimeSession()
+        }
+
+        coordinator.applyConfiguration(stored, to: screen)
+        let preparation = try #require(coordinator.transition.runtimePreparation(for: screen.id)?.task)
+        var edited = stored
+        edited.playlistAutoAdvance = false
+        edited.shufflePlaylist.toggle()
+        store.save(edited)
+        await preparation.value
+
+        let proposal = try #require(proposals.last ?? nil, "the failed restore was not reported")
+        #expect(proposal.playlistAutoAdvance == false && proposal.shufflePlaylist == edited.shufflePlaylist,
+                "retrying would save the configuration from before the edit")
+    }
+
     private static func writeMP4() async throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("stored-video-restore-\(UUID().uuidString).mp4")
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)

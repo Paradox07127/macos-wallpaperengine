@@ -11,7 +11,7 @@ extension WPEParityFrameDrawPlanner {
             draw.blendState
         case let .post(draw):
             switch draw.blend {
-            case .normal: .wpe(.normal, modifiers: .writeAlpha)
+            case .normal: .wpe(.normal)
             case .translucent: .wpe(.translucent)
             case .additive: .wpe(.additive)
             }

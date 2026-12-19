@@ -29,6 +29,7 @@ struct WPEParityFrameInput {
     var scriptCursor: SIMD2<Float>?
     /// False while the cursor is on another display or a letterbox margin; `cursor` then holds a stand-in position.
     var cursorOverPicture = true
+    var offPictureCursor: SIMD2<Float>?
     var buttonDown = false
     /// 64 linear bins per channel; nil is silence.
     var audio: (left: [Float], right: [Float])?
@@ -1045,7 +1046,8 @@ final class WPEParityFrameRenderer {
         let scriptPointer = (input.scriptCursor ?? input.cursor) / screen.size
         let scriptCursor = scriptPointer * logicalSize
         // Far enough that cursor-following emitters spawn out of sight and attract/repel thresholds miss the picture.
-        let particleCursor = input.cursorOverPicture ? instance.pointer.position : SIMD2<Float>(-1000, -1000)
+        let particleCursor = input.cursorOverPicture ? instance.pointer.position
+            : input.offPictureCursor.map { $0 / screen.size } ?? SIMD2<Float>(-1000, -1000)
         applyTransforms()
         applyLayerFields()
         instance.script?.engine.publishTimeOfDay(daytime)
@@ -1374,10 +1376,9 @@ final class WPEParityFrameRenderer {
                                         })
         guard case .committed = submission, !instance.particles.imageBindings.isEmpty else { return submission }
         let frame = graphs.layout.frames[variant]
-        let state = instance.state
         try instance.particles.requestImages(composite: { layerID in
             let id = WPEParitySceneResource.layerCompositeA(layerID)
-            guard state.isVisible(layerID), let resource = frame.resources.first(where: { $0.id == id }),
+            guard let resource = frame.resources.first(where: { $0.id == id }),
                   let texture = targets[executor.resourceBindings[.frame]?[id] ?? id] else { return nil }
             return (texture, frame.logicalSizes[id] ?? SIMD2(resource.width, resource.height))
         }, mask: { name in

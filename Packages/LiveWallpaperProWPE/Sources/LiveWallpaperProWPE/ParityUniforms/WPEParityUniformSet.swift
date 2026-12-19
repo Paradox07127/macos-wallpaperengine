@@ -178,6 +178,7 @@ public enum WPEParityUniformSet {
                              frame: WPEParityUniformFrame, draw: WPEParityUniformDraw,
                              at base: UnsafeMutableRawPointer) throws {
         func matrix(_ value: simd_float4x4) throws {
+            guard variable.rows == 4, variable.columns == 4 else { return }
             let rows = value.transpose
             try WPECBufferWriter.writeTransposed(size: 4, to: variable, at: base) { rows[$0][$1] }
         }

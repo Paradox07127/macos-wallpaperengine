@@ -548,7 +548,9 @@ extension PlaybackCoordinator {
                 isStillCurrent: isCandidateStillCurrent()
             ) {
                 let error = session.runtimeError ?? .mediaNotPlayable(url, code: nil)
-                reportPreparationFailure(screenID, error, configuration)
+                let proposal = restoresStoredConfiguration
+                    ? configurationStore.get(for: screenID, fingerprint: fingerprint) ?? configuration : configuration
+                reportPreparationFailure(screenID, error, proposal)
                 WallpaperPreparationFailure.announce(error.userMessage, on: screenID, generation: transitionGeneration)
                 Logger.warning(
                     "Video candidate was not committed (\(String(describing: result))) for screen \(screenID); keeping prior session",

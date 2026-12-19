@@ -101,4 +101,16 @@ final class ParityUniformMatricesTests: XCTestCase {
         XCTAssertEqual(fade(atDistance: near + 0.05), 1, accuracy: 1e-3)
         XCTAssertGreaterThan(fade(atDistance: 10), 1)
     }
+
+    func testGroundMirrorNegatesWorldYThenClipY() {
+        let main = WPEParityUniformMatrices(
+            model: simd_float4x4(columns: (SIMD4(1, 0, 0, 0), SIMD4(0, 1, 0, 0), SIMD4(0, 0, 1, 0), SIMD4(1, 2, 3, 1))),
+            view: WPEParityCamera.lookAt(eye: SIMD3(3.084, 2.299, 3.8), center: SIMD3(0, 0.5, 0), up: SIMD3(0, 1, 0)),
+            projection: WPEParityCamera.perspective(fovY: 0.8, aspect: 16 / 9, near: 0.1, far: 100)
+        )
+        let mirrored = main.mirroredAcrossGround()
+        let flip = simd_float4x4(diagonal: SIMD4(1, -1, 1, 1))
+        assertEqual(mirrored.viewProjection, flip * main.viewProjection * flip)
+        assertEqual(mirrored.model, main.model)
+    }
 }

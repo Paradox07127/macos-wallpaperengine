@@ -89,9 +89,9 @@ public struct WPEParitySceneAnimations {
             switch kind {
             // These original readers reach 1730d0 through the common object loader (1de470), except the
             // particle instance override, which registers separately in 22af30. Camera queue tracks are separate.
-            case .image, .particle, .sound, .camera, .group, .path:
+            case .image, .particle, .sound, .camera, .group, .path, .light:
                 fields(WPEParityScriptProperty.layer(kind), config: object, objectID: id)
-            case .text, .light:
+            case .text:
                 // Registration exists, but their derived fromJSON path still needs qualification.
                 break
             }

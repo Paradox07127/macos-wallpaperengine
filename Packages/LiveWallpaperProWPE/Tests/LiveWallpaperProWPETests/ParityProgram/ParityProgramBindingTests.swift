@@ -168,6 +168,17 @@ final class ParityProgramBindingTests: XCTestCase {
         XCTAssertNil(constants["g_NoDefault"])
     }
 
+    func testPrecisionQualifiedUniformsKeepTheirAnnotation() {
+        let uniforms = WPEParityProgramConstants.uniforms("""
+        uniform mediump float g_SpecularStrength; // {"material":"specularstrength","default":1}
+        uniform lowp vec3 g_PaintColor; // {"material":"paintcolor","default":"1 1 1"}
+        uniform highp vec2 g_Offset; // {"material":"offset","default":"0 0"}
+        """)
+        XCTAssertEqual(uniforms["g_SpecularStrength"]?.material, "specularstrength")
+        XCTAssertEqual(uniforms["g_PaintColor"]?.components, 3)
+        XCTAssertEqual(uniforms["g_Offset"]?.components, 2)
+    }
+
     /// foliagesway maps `g_Speed` to `speed` in the vertex stage and `speeduv` in the fragment stage.
     func testEachStageResolvesItsOwnAnnotationsAndInstanceConstantsOverrideTheMaterial() throws {
         let binding = try Self.probeBinding(

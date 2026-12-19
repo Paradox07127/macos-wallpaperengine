@@ -246,16 +246,6 @@ extension ScreenManager {
         bookmarkDisplayNameCache.name(for: bookmarkData)
     }
 
-    func currentVideoDisplayName(for screen: Screen) -> String? {
-        guard let config = configurationStore.get(for: screen.id, fingerprint: screen.displayFingerprint) else { return nil }
-        let cursor = config.playlistCursorIndex ?? 0
-        let combined = [config.savedVideoBookmarkData].compactMap(\.self) + (config.playlistBookmarks ?? [])
-        guard combined.indices.contains(cursor) else {
-            return config.savedVideoBookmarkData.flatMap { bookmarkDisplayName(for: $0) }
-        }
-        return bookmarkDisplayName(for: combined[cursor])
-    }
-
     func recordBookmarkDisplayName(_ bookmarkData: Data, name: String?) {
         bookmarkDisplayNameCache.record(bookmarkData, name: name)
     }

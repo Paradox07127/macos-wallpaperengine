@@ -779,6 +779,11 @@ struct WPEParityFrameDrawPlanner {
         } else {
             false
         }
+        let castsReflection = if case let .scene(draw) = description {
+            draw.target == WPEParitySceneResource.reflection
+        } else {
+            false
+        }
 
         var depthStencil = WPEParityDepthStencilState.wpe(depthTest: binding.depthTest, depthWrite: binding.depthWrite)
         if case let .scene(draw) = description, draw.matchesPrepassDepth {
@@ -804,6 +809,7 @@ struct WPEParityFrameDrawPlanner {
             uniforms: uniforms,
             placement: placement,
             cameraMoves: layers.camera.parallaxAmount != nil || layers.camera.shake != nil,
+            mirrorsGround: castsReflection,
             layerColor: binding.layerColorObjectID.flatMap { id in
                 state.index(of: id).map { object in
                     let loaded = plan.state.index(of: id).map(plan.state.layerColor(at:)).map {

@@ -99,7 +99,7 @@ public struct WPEParityProgramAssets: WPEShaderSourceProviding {
 
     public func json(_ path: String) -> WPESceneJSONValue? {
         Self.memoized(parsedJSON, key: path) {
-            if let data = data(path), let object = try? JSONSerialization.jsonObject(with: data) {
+            if let data = data(path), let object = try? JSONSerialization.jsonObject(with: data, options: .json5Allowed) {
                 WPESceneJSONValue(jsonValue: object)
             } else {
                 nil

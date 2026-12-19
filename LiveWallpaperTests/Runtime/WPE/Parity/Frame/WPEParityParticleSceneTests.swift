@@ -338,6 +338,23 @@ final class WPEParityParticleSceneTests: XCTestCase {
         }
     }
 
+    func testCursorControlPointFollowsTheRealCursorPositionOffThePicture() async throws {
+        var particle = Self.burstParticle(renderer: [["name": "sprite"]])
+        particle["controlpoint"] = [["id": 0, "flags": 1]]
+        particle["emitter"] = [["name": "sphererandom", "controlpoint": 0, "rate": 0, "instantaneous": 1, "distancemax": 0]]
+        particle["initializer"] = [["name": "lifetimerandom", "min": 10, "max": 10],
+                                   ["name": "sizerandom", "min": 3, "max": 3]]
+        let (renderer, queue) = try await syntheticRenderer(["particles/root.json": particle])
+        let input = WPEParityFrameInput(cursor: SIMD2(32, 32), cursorOverPicture: false, offPictureCursor: SIMD2(16, 16))
+        guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 0.0625, input: input) else {
+            return XCTFail("skipped")
+        }
+        await buffer.completed()
+        XCTAssertNil(buffer.error)
+        XCTAssertEqual(try pixel(renderer.backbuffer, queue: queue, at: SIMD2(16, 16))[0], 255,
+                       "Windows keeps a cursor-linked control point on the real cursor while it is off the picture")
+    }
+
     func testLocalFollowMovesItsStaticLeafThenFreezesItWhenTheParentSlotIsReused() async throws {
         var parent = Self.burstParticle(renderer: [])
         parent["emitter"] = [
@@ -874,6 +891,44 @@ final class WPEParityParticleSceneTests: XCTestCase {
             XCTAssertNil(buffer.error, "frame \(frame)")
         }
         XCTAssertGreaterThan(renderer.particleLiveCount("105") ?? 0, 0, "the layerimage emitter never received its point table")
+    }
+
+    func testLayerImageEmitterSamplesAHiddenSourceLayer() async throws {
+        let root = scratch.appending(path: "hidden-source")
+        for (path, json) in [
+            "materials/image.json": ["passes": [["shader": "genericimage4", "textures": ["util/white"], "blending": "normal"]]],
+            "materials/plain.json": ["passes": [["shader": "genericparticle", "textures": ["util/white"], "blending": "translucent"]]],
+            "models/plain.json": ["material": "materials/image.json"],
+            "particles/source.json": ["maxcount": 64, "material": "materials/plain.json",
+                                      "emitter": [["name": "layerimage", "rate": 100]],
+                                      "initializer": [["name": "lifetimerandom", "min": 10, "max": 10]],
+                                      "renderer": [["name": "sprite"]]],
+        ] as [String: Any] {
+            let url = root.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: json).write(to: url)
+        }
+        let document = try WPESceneDocumentParser.parse(data: JSONSerialization.data(withJSONObject: [
+            "camera": ["center": "0 0 -1", "eye": "0 0 0", "up": "0 1 0"],
+            "general": ["orthogonalprojection": ["width": 64, "height": 64]],
+            "objects": [
+                ["id": 2, "image": "models/plain.json", "size": "64 64", "origin": "32 32 0", "visible": false],
+                ["id": 1, "particle": "particles/source.json",
+                 "dependencies": [["id": 2, "index": 0, "type": "emitterimage"]]],
+            ],
+        ]), userValues: [:])
+        let assets = try WPEParityProgramAssets(sources: [.directory(root),
+                                                          .engine(.directory(WPEParityExternalFixtures.engineAssets()))])
+        let plan = try WPEParityFramePlan(document: document, assets: assets, settings: .init(bloom: false), width: 64, height: 64)
+        let (_, renderer, _) = try await makeRenderer(plan: plan)
+        for frame in 1 ... 30 {
+            guard case let .committed(buffer) = try renderer.encodeFrame(elapsed: 1.0 / 30) else {
+                return XCTFail("frame \(frame) was skipped")
+            }
+            await buffer.completed()
+            XCTAssertNil(buffer.error, "frame \(frame)")
+        }
+        XCTAssertGreaterThan(renderer.particleLiveCount("1") ?? 0, 0, "a hidden emitterimage source layer gave no points")
     }
 
     func testCollisionModelDependencyFeedsTheModelBoundsAndWorldToItsParticleSystem() async throws {

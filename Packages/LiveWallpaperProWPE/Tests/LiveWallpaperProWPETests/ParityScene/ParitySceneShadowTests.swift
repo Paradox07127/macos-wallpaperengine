@@ -103,9 +103,9 @@ final class ParitySceneShadowTests: XCTestCase {
         XCTAssertEqual(Fixtures.lines(frame), [
             Fixtures.sceneBind, Fixtures.sceneClear[0], Fixtures.sceneClear[1],
             model, "draw generic4 [] normal rgb model",
-            model, "draw generic4 [] translucent rgb model",
             model, "draw foliage4 [] normal rgb model",
             model, "draw generic4 [] alphatocoverage rgb model",
+            model, "draw generic4 [] translucent rgb model",
             model, "draw generic4 [] normal rgb model",
         ])
         XCTAssertFalse(frame.resources.contains { $0.id == atlas })

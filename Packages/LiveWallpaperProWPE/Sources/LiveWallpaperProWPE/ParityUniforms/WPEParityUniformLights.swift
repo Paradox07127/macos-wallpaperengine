@@ -134,6 +134,8 @@ public struct WPEParityUniformLights: Sendable, Equatable {
     public var clusterData = ClusterData()
     public var shadowCasters: [ShadowCaster] = []
     public var cookieLight: String?
+    public var legacyPosition = Array(repeating: SIMD3<Float>(0, 100, 0), count: 4)
+    public var legacyColorRadius = Array(repeating: SIMD4<Float>(0, 0, 0, 1), count: 4)
 
     public init(ambient: SIMD3<Float>, skylight: SIMD3<Float>) {
         self.ambient = ambient
@@ -233,6 +235,12 @@ public struct WPEParityUniformLights: Sendable, Equatable {
         }
         func color(_ light: WPESceneLightObject) -> SIMD3<Float> {
             (state?.object(light.id)?.color ?? SIMD3<Float>(light.color)) * scalar("intensity", light, light.intensity)
+        }
+        let legacyTypes: [WPESceneLightType] = [.unknown("point"), .unknown("spot"), .unknown("directional")]
+        for (index, light) in visible.filter({ legacyTypes.contains($0.type) }).enumerated() {
+            let slot = index < 4 ? index : 0
+            legacyPosition[slot] = Self.xyz(transforms.world(light.id).columns.3)
+            legacyColorRadius[slot] = SIMD4(color(light), scalar("radius", light, light.radius))
         }
         let degrees: Float = 0.017453292
         var bounds: [ClusterData.Bounds] = []
@@ -410,6 +418,8 @@ public struct WPEParityUniformLights: Sendable, Equatable {
             where !array.isEmpty {
             values[name] = .array(array.map { .wpeTransposed($0) })
         }
+        values["g_LightsPosition"] = .array(legacyPosition.map { .vector([$0.x, $0.y, $0.z]) })
+        values["g_LightsColorRadius"] = .array(legacyColorRadius.map { .vector([$0.x, $0.y, $0.z, $0.w]) })
         if !directionalDirection.isEmpty {
             values["g_LDirectional_Direction"] = .array(directionalDirection.map { .vector([$0.x, $0.y, $0.z]) })
         }

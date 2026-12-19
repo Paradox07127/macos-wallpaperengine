@@ -380,12 +380,6 @@ struct MenuBarContent: View {
             return message
         }
 
-        if summary.wallpaperType == .video,
-           let name = screenManager.currentVideoDisplayName(for: screen),
-           !name.isEmpty {
-            return name
-        }
-
         if summary.wallpaperType == .scene,
            let title = screenManager.getConfiguration(for: screen)?.wpeOrigin?.title,
            !title.isEmpty {

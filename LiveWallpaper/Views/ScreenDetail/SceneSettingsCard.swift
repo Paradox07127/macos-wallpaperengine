@@ -788,6 +788,7 @@ struct WPEPropertySectionHeader: View {
         .accessibilityRemoveTraits(isSearching ? .isButton : [])
         .frame(maxWidth: .infinity, alignment: .leading)
         .wpeAuthorLabelHelp(translator.helpText(for: title))
+        .wpeConfirmedLinks()
         .accessibilityAddTraits(.isHeader)
     }
 }

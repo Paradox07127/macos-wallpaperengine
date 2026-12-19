@@ -275,6 +275,16 @@ struct ParitySceneVolumetricFrameTests {
         _ = try WPERenderGraphCompiler.compile(resources: frame.resources, operations: frame.operations)
     }
 
+    @Test func volumetricDrawsLeaveAlphaAndSampleTheDepthWithoutFiltering() {
+        let frame = WPEParitySceneFrameBuilder.build(Self.scene(quality: 4, lights: [Self.point, Self.directional]))
+        let volumetric = frame.draws.filter { $0.key.rawValue.hasPrefix("volumetrics/") }
+        #expect(volumetric.count == 6)
+        for (pass, draw) in volumetric {
+            #expect(draw.writeMask == .rgb, "\(pass.rawValue)")
+        }
+        #expect(frame.samplers[R.fullDepthBuffer] == WPEParitySceneSampler(filter: .point, address: .clamp))
+    }
+
     @Test func eachQualityPicksItsBlurAndCombineSource() throws {
         let three = WPEParitySceneFrameBuilder.build(Self.scene(quality: 3, lights: [Self.point]))
         #expect(!three.operations.contains { $0.pass.rawValue.contains("blur") })

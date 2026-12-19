@@ -44,6 +44,16 @@ final class WPETexAnimationClockTests: XCTestCase {
         XCTAssertEqual(frames, [0, 1, 2, 3, 0, 1])
     }
 
+    func testHeldFrameWithZeroFrameTimeKeepsTheSheetStill() throws {
+        let steps = try Self.steps([0, 0, 0, 0])
+        let clocks = WPEParityFrameDrawPlan.SpriteClocks()
+        let frames = [Float(1.0 / 60), 0, 0, 1.0 / 60].enumerated().map { tick, dt in
+            clocks.tick = tick + 1
+            return clocks.frame(of: steps, dt: dt, at: Double(tick) / 60)
+        }
+        XCTAssertEqual(frames, [0, 0, 0, 1])
+    }
+
     func testRepeatedBindingsInOneTickStepOnce() throws {
         let steps = try Self.steps([0, 0, 0])
         let clocks = WPEParityFrameDrawPlan.SpriteClocks()

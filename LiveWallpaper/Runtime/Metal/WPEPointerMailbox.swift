@@ -36,6 +36,7 @@ final class WPEPointerMailbox: Sendable {
 
     struct Reading: Equatable, Sendable {
         var pointerSample: WPEMetalPointerSample
+        var unboundedPointer: SIMD2<Double>?
         var pointerFrame: WPEPointerFrame
         var clickCaptureEnabled: Bool
         var mouseTimestampNanos: UInt64
@@ -230,6 +231,8 @@ final class WPEPointerMailbox: Sendable {
                     forScreenLocation: state.mouseScreenLocation,
                     geometry: state.geometry
                 ),
+                unboundedPointer: Self.unboundedPointer(forScreenLocation: state.mouseScreenLocation,
+                                                        geometry: state.geometry),
                 pointerFrame: state.pointerFrame,
                 clickCaptureEnabled: state.clickCaptureEnabled,
                 mouseTimestampNanos: state.mouseTimestampNanos,
@@ -268,6 +271,17 @@ final class WPEPointerMailbox: Sendable {
         let x = Double((location.x - rect.minX) / rect.width)
         let y = 1.0 - Double((location.y - rect.minY) / rect.height)
         return .inside(SIMD2<Double>(x, y))
+    }
+
+    static func unboundedPointer(forScreenLocation location: CGPoint, geometry: Geometry) -> SIMD2<Double>? {
+        let view = geometry.viewFrameInScreen
+        guard view.width > 0, view.height > 0, location.x.isFinite, location.y.isFinite,
+              location.x > -.greatestFiniteMagnitude else { return nil }
+        let rect = geometry.mirrorFrames.first { $0.contains(location) } ?? view
+        if rect.contains(location), let frames = geometry.interactiveFrames, !frames.contains(where: { $0.contains(location) }) {
+            return nil
+        }
+        return SIMD2(Double((location.x - rect.minX) / rect.width), 1 - Double((location.y - rect.minY) / rect.height))
     }
 }
 #endif

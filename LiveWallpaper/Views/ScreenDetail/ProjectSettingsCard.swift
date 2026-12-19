@@ -110,6 +110,7 @@ struct WPEProjectCustomSettingsCard: View {
                     }
                 case let .property(property):
                     propertyView(for: property, values: values)
+                        .disabled(!config.allowJavaScript)
                 }
 
                 if row.id != rows.last?.id {
@@ -117,7 +118,6 @@ struct WPEProjectCustomSettingsCard: View {
                 }
             }
         }
-        .disabled(!config.allowJavaScript)
     }
 
     static func rows(

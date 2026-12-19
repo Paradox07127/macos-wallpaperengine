@@ -36,6 +36,11 @@ public struct WPEParityUniformMatrices: Sendable {
         return matrix
     }
 
+    public func mirroredAcrossGround() -> Self {
+        let flip = simd_float4x4(diagonal: SIMD4(1, -1, 1, 1))
+        return Self(model: model, view: view * flip, projection: flip * projection)
+    }
+
     public var viewProjection: simd_float4x4 {
         projection * view
     }

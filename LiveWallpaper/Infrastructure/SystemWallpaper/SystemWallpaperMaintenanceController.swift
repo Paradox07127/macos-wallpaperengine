@@ -60,8 +60,9 @@ final class SystemWallpaperMaintenanceController {
         }
     }
 
-    func recover(service: WallpaperExportService, repair: Bool = false) async {
+    func recover(service: WallpaperExportService, repairing reviewedRevision: String? = nil) async {
         guard !isBusy else { return }
+        let repair = reviewedRevision != nil
         if repair, report?.outcome != .inspected {
             return
         }
@@ -69,7 +70,7 @@ final class SystemWallpaperMaintenanceController {
         let previousPID = service.heartbeat?.provider?.pid
         phase = repair ? .repairing : .restarting
         errorCode = nil
-        let operation: SystemWallpaperMaintenanceClient.Operation = repair ? .repair(report?.revision ?? "") : .restart
+        let operation: SystemWallpaperMaintenanceClient.Operation = reviewedRevision.map { .repair($0) } ?? .restart
         report = nil
         let result = await perform(operation)
         report = result

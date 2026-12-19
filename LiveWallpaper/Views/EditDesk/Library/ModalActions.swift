@@ -311,7 +311,7 @@ final class ModalActions {
         return false
     }
 
-    func removeFromSaved(_ items: [LibraryItem], recordsUndo: Bool = true) {
+    func removeFromSaved(_ items: [LibraryItem]) {
         var removals: [(bookmark: WallpaperBookmark, index: Int, marked: Bool)] = []
         var itemIDs: [LibraryItem.ID] = []
         var remaining = bookmarks.bookmarks
@@ -324,9 +324,7 @@ final class ModalActions {
         guard !removals.isEmpty else { return }
         bookmarks.remove(Set(removals.map(\.bookmark.id)))
         libraryBookmarks.remove(itemIDs)
-        if recordsUndo {
-            undo?.recordRemovals(of: removals)
-        }
+        undo?.recordRemovals(of: removals)
     }
 
     /// The "…" menu offers Cancel Update while this is true, as the modal does while its content reads `.checking`.

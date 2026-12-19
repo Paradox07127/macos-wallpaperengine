@@ -29,6 +29,7 @@ final class ParityCorpusCaptureTests: XCTestCase {
         let seed: UInt32
         /// WPE's shadow quality 0–4; nil = the product default.
         let shadowQuality: Int32?
+        let volumetricsQuality: Int32?
         /// Capture controls are local to this test, never mutations of the running app's defaults/bundle.
         let renderScale: Double
         let compilerPaths: CompilerPaths?
@@ -42,7 +43,7 @@ final class ParityCorpusCaptureTests: XCTestCase {
         private enum CodingKeys: String, CodingKey {
             case jobID = "jobId"
             case captureGPU, corpusRoot, engineAssetsRoot, scenes, resolution, frames, frameStepSeconds, replayFrame
-            case propertyOverridesByScene, seed, shadowQuality, renderScale, compilerPaths
+            case propertyOverridesByScene, seed, shadowQuality, volumetricsQuality, renderScale, compilerPaths
         }
 
         init(from decoder: Decoder) throws {
@@ -61,6 +62,7 @@ final class ParityCorpusCaptureTests: XCTestCase {
             ) ?? [:]
             seed = try container.decodeIfPresent(UInt32.self, forKey: .seed) ?? 1
             shadowQuality = try container.decodeIfPresent(Int32.self, forKey: .shadowQuality)
+            volumetricsQuality = try container.decodeIfPresent(Int32.self, forKey: .volumetricsQuality)
             renderScale = try container.decodeIfPresent(Double.self, forKey: .renderScale) ?? 1
             compilerPaths = try container.decodeIfPresent(CompilerPaths.self, forKey: .compilerPaths)
         }
@@ -171,7 +173,8 @@ final class ParityCorpusCaptureTests: XCTestCase {
                     descriptor: descriptor, provider: provider, projectRoot: folder, engineAssetsRoot: engineAssetsRoot,
                     compiler: compiler, diskCache: diskCache, device: device, size: CGSize(width: size[0], height: size[1]),
                     frames: config.frames, step: config.frameStepSeconds, replay: replay, seed: config.seed,
-                    shadowQuality: config.shadowQuality, renderScale: config.renderScale,
+                    shadowQuality: config.shadowQuality, volumetricsQuality: config.volumetricsQuality,
+                    renderScale: config.renderScale,
                     png: outDir.appending(path: "\(id).png"),
                     gputrace: config.captureGPU ? outDir.appending(path: "\(id).gputrace") : nil,
                     record: &record, trace: &trace
@@ -216,7 +219,7 @@ final class ParityCorpusCaptureTests: XCTestCase {
                          engineAssetsRoot: URL?, compiler: WPEParityHelperShaderCompiler,
                          diskCache: WPEParityShaderDiskCache, device: MTLDevice,
                          size: CGSize, frames: Int, step: Double, replay: Replay, seed: UInt32,
-                         shadowQuality: Int32?, renderScale: Double, png: URL, gputrace: URL?,
+                         shadowQuality: Int32?, volumetricsQuality: Int32?, renderScale: Double, png: URL, gputrace: URL?,
                          record: inout [String: Any], trace: inout [String: Any]) async throws -> [String: Any] {
         let layer = WPEParitySceneDriverTests.RecordingLayer()
         layer.device = device
@@ -226,6 +229,9 @@ final class ParityCorpusCaptureTests: XCTestCase {
         var settings = try WPEParityProductSettings.make(descriptor: descriptor)
         if let shadowQuality {
             settings.shadowQuality = shadowQuality
+        }
+        if let volumetricsQuality {
+            settings.volumetricsQuality = volumetricsQuality
         }
         let inputs = WPEParitySceneInputs(
             descriptor: descriptor,
@@ -247,6 +253,7 @@ final class ParityCorpusCaptureTests: XCTestCase {
         scriptHost.dateEpochMillis = (replay.epoch ?? Date().timeIntervalSince1970) * 1000
         scriptHost.randomSeed = seed
         record["shadowQuality"] = settings.shadowQuality
+        record["volumetricsQuality"] = settings.volumetricsQuality
         record["programSettings"] = String(describing: settings)
         try await driver.load(document: inputs.makeDocument(), assets: inputs.assets, settings: inputs.settings,
                               drawableSize: size, pixelFormat: inputs.pixelFormat, compiler: compiler,
@@ -332,12 +339,7 @@ final class ParityCorpusCaptureTests: XCTestCase {
     }
 
     private func syntheticParticleFrame(seed: UInt32) async throws -> [UInt8] {
-        let home = try URL(fileURLWithPath: String(cString: XCTUnwrap(getpwuid(getuid())).pointee.pw_dir))
-        let engine = ProcessInfo.processInfo.environment["WPE_ASSETS_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? home.appending(path: "Library/Application Support/Steam/steamapps/common/wallpaper_engine/assets")
-        guard FileManager.default.fileExists(atPath: engine.appending(path: "shaders/genericparticle.vert").path) else {
-            throw XCTSkip("Needs WPE's assets (or WPE_ASSETS_DIR) for genericparticle")
-        }
+        let engine = try WPEParityExternalFixtures.engineAssets()
         let compiler: WPEParityHelperShaderCompiler
         do {
             compiler = try WPEParityShaderToolchain.makeCompiler().get()

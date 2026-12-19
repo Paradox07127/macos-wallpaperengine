@@ -37,6 +37,31 @@ struct WPEPointerSpaceTests {
         #expect(abs(left.y - 0.5) < 0.0005)
     }
 
+    @Test("a mouse off the view keeps its real position beyond the scene bounds")
+    func offViewPointerKeepsItsPosition() throws {
+        let view = CGRect(x: 100, y: 100, width: 200, height: 100)
+        let geometry = WPEPointerMailbox.Geometry(viewFrameInScreen: view)
+        let drawable = try #require(WPEPointerMailbox.unboundedPointer(forScreenLocation: CGPoint(x: 50, y: 250), geometry: geometry))
+        #expect(drawable == SIMD2(-0.25, -0.5))
+        #expect(WPEPointerMailbox.unboundedPointer(forScreenLocation: CGPoint(x: -.greatestFiniteMagnitude, y: 0), geometry: geometry) == nil)
+        let scene = try #require(uniforms(.stretch, target: (Self.sceneW, Self.sceneH)).unboundedScenePointer(fromDrawablePointer: drawable))
+        #expect(abs(scene.x + 0.25) < 1e-6 && abs(scene.y + 0.5) < 1e-6)
+    }
+
+    @Test("a spanned display without interaction gives no pointer; a mirror display maps against its own frame")
+    func offPicturePointerRespectsSpanAndMirror() {
+        let span = WPEPointerMailbox.Geometry(viewFrameInScreen: CGRect(x: 0, y: 0, width: 400, height: 100),
+                                              interactiveFrames: [CGRect(x: 0, y: 0, width: 200, height: 100)])
+        #expect(WPEPointerMailbox.unboundedPointer(forScreenLocation: CGPoint(x: 300, y: 50), geometry: span) == nil,
+                "a display with mouse interaction off still steered the cursor")
+        #expect(WPEPointerMailbox.unboundedPointer(forScreenLocation: CGPoint(x: 500, y: 50), geometry: span) == SIMD2(1.25, 0.5))
+        let mirror = WPEPointerMailbox.Geometry(viewFrameInScreen: CGRect(x: 0, y: 0, width: 200, height: 100),
+                                                mirrorFrames: [CGRect(x: 0, y: 0, width: 200, height: 100),
+                                                               CGRect(x: 1000, y: 0, width: 400, height: 200)])
+        #expect(WPEPointerMailbox.unboundedPointer(forScreenLocation: CGPoint(x: 1100, y: 100), geometry: mirror) == SIMD2(0.25, 0.5),
+                "a mirror display's margin jumped by its desktop offset")
+    }
+
     @Test("contain reports a pointer on the letterbox margin as outside the scene")
     func containRejectsTheMargin() {
         let u = uniforms(.contain, target: (Self.builtInW, Self.builtInH))

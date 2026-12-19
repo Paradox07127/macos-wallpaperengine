@@ -106,6 +106,7 @@ struct WPEParityFrameDrawPlan {
     let placement: Placement?
     /// Camera parallax or camerashake moves the view, so the layer matrices are recomputed every frame.
     var cameraMoves = false
+    var mirrorsGround = false
     /// The state object whose live g_Color4/g_Color/g_Alpha the draw takes. `loaded` is the colour `constants`
     /// holds; nil for a script-created layer, whose constants hold its template's colour.
     var layerColor: (object: Int, loaded: SIMD4<Float>?, keepsFullAlpha: Bool)?
@@ -232,9 +233,13 @@ struct WPEParityFrameDrawPlan {
         case .particles:
             throw WPEParityExecutionError.geometryDrawUnsupported
         }
-        var state = try drawState(frame: frame,
-                                  uniforms: frameUniforms(parallax: frame.parallax.smoothed, camera: camera,
-                                                          layers: layers),
+        var uniforms = try frameUniforms(parallax: frame.parallax.smoothed, camera: camera, layers: layers)
+        var frame = frame
+        if mirrorsGround {
+            uniforms.matrices = uniforms.matrices.mirroredAcrossGround()
+            frame.eyePosition.y = -frame.eyePosition.y
+        }
+        var state = try drawState(frame: frame, uniforms: uniforms,
                                   variant: variant, table: table, textureSlots: &textureSlots, puppets: puppets,
                                   textureAnimations: textureAnimations, spriteClocks: spriteClocks,
                                   constants: constants ?? self.constants,
@@ -491,7 +496,7 @@ struct WPEParityFrameDrawPlan {
                 cursors[key] = Cursor(frame: start.frame, time: start.time, tick: tick)
                 return start.frame
             }
-            guard cursor.tick != tick else { return cursor.frame }
+            guard cursor.tick != tick, dt > 0 else { return cursor.frame }
             cursor.tick = tick
             cursor.time += dt
             let current = Float(steps[cursor.frame].duration)

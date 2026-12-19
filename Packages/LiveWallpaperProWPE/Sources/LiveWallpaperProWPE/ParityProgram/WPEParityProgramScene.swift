@@ -259,7 +259,8 @@ public struct WPEParityProgramScene: Sendable {
                     ))
                 }
                 kind = .model(WPEParitySceneModel(
-                    meshes: meshes, castsShadow: Self.number(authored?["castshadow"]).map { $0 != 0 } ?? true
+                    meshes: meshes, castsShadow: Self.number(authored?["castshadow"]).map { $0 != 0 } ?? true,
+                    reflected: Self.number(authored?["reflected"]).map { $0 != 0 } ?? true
                 ))
             }
             let passthrough = Self.flag(model?["passthrough"]) || image.config.passthrough
@@ -1092,6 +1093,17 @@ extension WPEParityProgramMaterial {
                 constants[key] = WPEParityProgramConstants.components(value, userValues: assets.userValues)
             }
         }
+        var propertyConstants: [String: WPESceneJSONValue] = [:]
+        if case let .object(entries)? = pass["usershadervalues"] {
+            for (property, key) in entries {
+                guard let key = Scene.string(key) else { continue }
+                let envelope = WPESceneJSONValue.object(["user": .string(property)])
+                propertyConstants[key] = envelope
+                if let value = WPEParityProgramConstants.components(envelope, userValues: assets.userValues) {
+                    constants[key] = value
+                }
+            }
+        }
         var reference: SIMD2<Int>?
         if let size = pass["usertexturereference"], size != .null {
             guard let width = Scene.number(size["width"]), let height = Scene.number(size["height"]),
@@ -1111,6 +1123,7 @@ extension WPEParityProgramMaterial {
                 }
             }
         }
+        userConstants.merge(propertyConstants) { $1 }
     }
 
     /// Texture names in slot order.

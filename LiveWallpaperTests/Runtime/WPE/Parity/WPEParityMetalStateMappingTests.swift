@@ -24,6 +24,20 @@ struct WPEParityMetalStateMappingTests {
         #expect(!pipeline.isAlphaToCoverageEnabled)
     }
 
+    @Test("The LDR bloom chain writes RGB only, as a WPE 2.9.72 capture of fantasticcar shows")
+    func ldrBloomLeavesAlpha() {
+        let frame = WPEParityPostProcessBuilder.build(WPEParityPostProcessConfig(
+            sceneBloomEnabled: true, userBloomEnabled: true, objectTableNonEmpty: true,
+            backbufferWidth: 1280, backbufferHeight: 720
+        ))
+        let shaders = frame.draws.map(\.shader)
+        #expect(shaders == ["downsample_quarter_bloom", "downsample_eighth_blur_v", "blur_h_bloom", "combine"])
+        for draw in frame.draws {
+            #expect(WPEParityFrameDrawPlanner.blend(.post(draw)).renderTarget0.renderTargetWriteMask == .rgb,
+                    "\(draw.shader)")
+        }
+    }
+
     @Test("Normal with alpha write, additive, and modifier ops")
     func otherBlends() {
         let normal = MTLRenderPipelineColorAttachmentDescriptor()

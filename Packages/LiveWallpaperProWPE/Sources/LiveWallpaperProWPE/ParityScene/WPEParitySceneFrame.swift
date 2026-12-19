@@ -186,6 +186,8 @@ public enum WPEParitySceneResource {
     /// Depth-only R32 shadow atlas (140190c80.c:1533-1541).
     public static let shadowAtlas: WPEResourceID = "_rt_shadowAtlas"
     public static let fullDepthBuffer: WPEResourceID = "_rt_FullDepthBuffer"
+    public static let reflection: WPEResourceID = "_rt_Reflection"
+    public static let reflectionDepth: WPEResourceID = "_rt_ReflectionDepth"
     public static let ssaoRaw: WPEResourceID = "_rt_SSAORaw"
     public static let ssao: WPEResourceID = "_rt_SSAO"
     public static let ssaoNormals: WPEResourceID = "_rt_SSAONormals"

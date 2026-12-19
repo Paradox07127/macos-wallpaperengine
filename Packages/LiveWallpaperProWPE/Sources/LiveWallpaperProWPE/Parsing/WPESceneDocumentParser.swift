@@ -1307,13 +1307,9 @@ public enum WPESceneDocumentParser {
             let auto = (nested["auto"] as? Bool) ?? WPESceneGeneral.defaultGeneral.orthogonalProjection.auto
             projection = WPESceneOrthogonalProjection(width: width, height: height, auto: auto)
             usesPerspectiveProjection = false
-        } else if dict.keys.contains("orthogonalprojection"),
-                  dict["orthogonalprojection"] is NSNull {
-            projection = WPESceneGeneral.defaultGeneral.orthogonalProjection
-            usesPerspectiveProjection = true
         } else {
             projection = WPESceneGeneral.defaultGeneral.orthogonalProjection
-            usesPerspectiveProjection = false
+            usesPerspectiveProjection = true
         }
         let parallaxDefaults = WPESceneCameraParallaxSettings.disabled
         let zoom = unwrapDouble(dict["zoom"]) ?? unwrapDouble(rawDict["zoom"]) ?? WPESceneGeneral.defaultGeneral.zoom

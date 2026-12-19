@@ -8,7 +8,7 @@ import SwiftUI
 struct SystemWallpaperRegistrationSheet: View {
     let service: WallpaperExportService
     let onDismiss: () -> Void
-    @State private var confirmsRepair = false
+    @State private var reviewedRevision: String?
 
     private var maintenance: SystemWallpaperMaintenanceController {
         service.maintenance
@@ -97,7 +97,7 @@ struct SystemWallpaperRegistrationSheet: View {
                 leading: {
                     Button("Copy Report", action: copyReport)
                         .disabled(report == nil)
-                    Button(primaryTitle, role: removalCount > 0 ? .destructive : nil) { confirmsRepair = true }
+                    Button(primaryTitle, role: removalCount > 0 ? .destructive : nil) { reviewedRevision = report?.revision }
                         .buttonStyle(.bordered)
                         .disabled(maintenance.isBusy || report?.outcome != .inspected)
                 }
@@ -107,10 +107,14 @@ struct SystemWallpaperRegistrationSheet: View {
         .background(DesignTokens.Colors.pageBackground)
         .onExitCommand(perform: onDismiss)
         .task { await maintenance.inspect() }
-        .alert(primaryTitle, isPresented: $confirmsRepair) {
-            Button(primaryTitle) { Task { await maintenance.recover(service: service, repair: true) } }
+        .alert(
+            primaryTitle,
+            isPresented: Binding(get: { reviewedRevision != nil }, set: { if !$0 { reviewedRevision = nil } }),
+            presenting: reviewedRevision
+        ) { revision in
+            Button(primaryTitle) { Task { await maintenance.recover(service: service, repairing: revision) } }
             Button("Cancel", role: .cancel) {}
-        } message: {
+        } message: { _ in
             Text("The system wallpaper service restarts and every system wallpaper redraws once. App files and videos are kept.")
         }
     }

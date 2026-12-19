@@ -82,6 +82,7 @@ private struct WPEParitySceneEmitter {
     private var volumetricsDepth = Resource.fullDepthBuffer
     private var prepassed: Set<WPEPassIdentity> = []
     private var ssaoRan = false
+    private var reflectionRendered = false
     private var volumetricsPending = false
     private var volumetricsGroups = 0
     private var volumetricsMembers: [String] = []
@@ -187,6 +188,7 @@ private struct WPEParitySceneEmitter {
         if scene.shadowAtlas {
             renderShadowCasters()
         }
+        renderReflection()
         let pass: WPEPassIdentity = "scene"
         emit(pass, .setTargets(color: [WPETextureView(sceneColor)], depth: WPETextureView(sceneDepth)))
         if scene.clearEnabled {
@@ -343,6 +345,7 @@ private struct WPEParitySceneEmitter {
         }
         volumetricsMembers.append(light.id)
         let depth = volumetricsDepth
+        samplers[depth] = WPEParitySceneSampler(filter: .point, address: .clamp)
         var reads = [depth]
         var textures = [1: depth.rawValue]
         if light.castsShadow {
@@ -359,7 +362,7 @@ private struct WPEParitySceneEmitter {
             emit(light.backPass, .clearDepth(WPETextureView(single), depth: 0))
             draw(WPEParitySceneDraw(pass: light.backPass, objectID: "", shader: "volumetricsback",
                                     source: .init(materialPath: "materials/util/volumetrics_back.json"), reads: [],
-                                    target: single, blend: .normal, writeMask: .rgba,
+                                    target: single, blend: .normal, writeMask: .rgb,
                                     geometry: .lightVolume(shape, back: true), depthTest: true, depthWrite: true))
             reads.append(single)
             textures[3] = single.rawValue
@@ -373,18 +376,18 @@ private struct WPEParitySceneEmitter {
             return draw(WPEParitySceneDraw(pass: light.fullscreenPass, objectID: "", shader: "volumetricsdirectional",
                                            source: .init(materialPath: "materials/util/volumetrics_directional.json",
                                                          combos: light.combos, textures: textures),
-                                           reads: reads, target: buffer, blend: .additive, writeMask: .rgba,
+                                           reads: reads, target: buffer, blend: .additive, writeMask: .rgb,
                                            geometry: .fullscreenQuad))
         }
         draw(WPEParitySceneDraw(pass: light.fullscreenPass, objectID: "", shader: "volumetricsfront",
                                 source: .init(materialPath: "materials/util/volumetrics_fullscreen.json",
                                               combos: light.combos, textures: textures),
-                                reads: reads, target: buffer, blend: .additive, writeMask: .rgba, geometry: .fullscreenQuad))
+                                reads: reads, target: buffer, blend: .additive, writeMask: .rgb, geometry: .fullscreenQuad))
         bind(light.frontPass, buffer, depth: nil)
         draw(WPEParitySceneDraw(pass: light.frontPass, objectID: "", shader: "volumetricsfront",
                                 source: .init(materialPath: "materials/util/volumetrics_front.json",
                                               combos: light.combos, textures: textures),
-                                reads: reads, target: buffer, blend: .additive, writeMask: .rgba,
+                                reads: reads, target: buffer, blend: .additive, writeMask: .rgb,
                                 geometry: .lightVolume(shape, back: false), cullsBackFaces: true))
     }
 
@@ -413,7 +416,7 @@ private struct WPEParitySceneEmitter {
                                                   textures: Dictionary(uniqueKeysWithValues: source.enumerated().map {
                                                       ($0.offset, $0.element.rawValue)
                                                   })),
-                                    reads: source, target: target, blend: .normal, writeMask: .rgba,
+                                    reads: source, target: target, blend: .normal, writeMask: .rgb,
                                     geometry: .fullscreenQuad))
         }
         switch WPEParityVolumetrics.blur(quality: quality) {
@@ -456,6 +459,33 @@ private struct WPEParitySceneEmitter {
                                         writeMask: .rgba, geometry: .modelMesh, depthTest: true, depthWrite: true))
             }
         }
+    }
+
+    private mutating func renderReflection() {
+        func readsReflection(_ object: WPEParitySceneObject) -> Bool {
+            object.materialFrameReads.values.contains { $0.contains(Resource.reflection) }
+        }
+        let models = roots.filter { object in
+            if case .model = object.kind { object.visible } else { false }
+        }
+        guard models.contains(where: readsReflection) else { return }
+        reflectionRendered = true
+        let (color, depth) = (Resource.reflection, Resource.reflectionDepth)
+        register(color, physicalBackbufferSize.x, physicalBackbufferSize.y, format: Resource.colorFormat, physical: true)
+        register(depth, physicalBackbufferSize.x, physicalBackbufferSize.y, format: Resource.depthFormat, physical: true)
+        let pass: WPEPassIdentity = "reflection"
+        emit(pass, .setTargets(color: [WPETextureView(color)], depth: WPETextureView(depth)))
+        let clear = scene.clearColor
+        emit(pass, .clearColor(WPETextureView(color), WPEClearColor(red: clear.x, green: clear.y, blue: clear.z, alpha: 1)))
+        emit(pass, .clearDepth(WPETextureView(depth), depth: 0))
+        let destination = WPEParitySceneDestination(color: color, depth: depth, alphaMax: false, compositeOwnerID: nil,
+                                                    cameraOwnerID: nil)
+        for object in models where !readsReflection(object) {
+            guard case let .model(model) = object.kind, model.reflected else { continue }
+            owner = object.id
+            renderModel(object, model, into: destination, pass: WPEParitySceneModel.reflectionPass)
+        }
+        owner = nil
     }
 
     /// 1401e8aa0. `ancestors` are the composites the enclosing layers draw their children into.
@@ -779,13 +809,13 @@ private struct WPEParitySceneEmitter {
                                 geometry: .fullscreenQuad, multipliesDestination: true, colorRole: .mask))
     }
 
-    /// FUN_1402222a0: each sub-mesh in file order binds its own material, draws into the bound target and unbinds;
-    /// the model sets no target or state itself. Blending other than opaque (0, 3) turns depth writes off
-    /// (140099f60.c:21-25). The draws read only the frame resources their materials name.
     private mutating func renderModel(_ object: WPEParitySceneObject, _ model: WPEParitySceneModel,
-                                      into destination: WPEParitySceneDestination) {
-        for (index, mesh) in model.meshes.enumerated() {
-            let identity = WPEParitySceneModel.pass(objectID: object.id, mesh: index)
+                                      into destination: WPEParitySceneDestination,
+                                      pass: (String, Int) -> WPEPassIdentity = WPEParitySceneModel.pass) {
+        let opaque: (WPEParitySceneModelMesh) -> Bool = { [.normal, .alphaToCoverage].contains($0.blend) }
+        let meshes = Array(model.meshes.enumerated())
+        for (index, mesh) in meshes.filter({ opaque($0.element) }) + meshes.filter({ !opaque($0.element) }) {
+            let identity = pass(object.id, index)
             let state = mesh.materialState
             let reads = frameReads((mesh.material.flatMap { object.materialFrameReads[$0.materialPath] } ?? [])
                 + [Resource.shadowAtlas]) + (ssaoRan ? [Resource.ssao] : [])
@@ -1048,6 +1078,7 @@ private struct WPEParitySceneEmitter {
             return name == Resource.fullFrameBuffer || name.rawValue == "_rt_MipMappedFrameBuffer"
                 || (scene.shadowAtlas && name == Resource.shadowAtlas)
                 || (sceneDepthResolved && name == Resource.fullDepthBuffer)
+                || (reflectionRendered && name == Resource.reflection)
         }
     }
 

@@ -1,4 +1,5 @@
 @testable import LiveWallpaperProWPE
+import simd
 import XCTest
 
 final class ParityBindingPackingTests: XCTestCase {
@@ -322,5 +323,19 @@ final class ParityBindingPackingTests: XCTestCase {
         XCTAssertThrowsError(try layout([variable(kind: .vector, columns: 5)]))
         XCTAssertThrowsError(try layout([variable(elements: Int.max)]))
         XCTAssertThrowsError(try layout([variable(size: 16, type: .int, kind: .matrix_columns)]))
+    }
+    func testEngineMatrixLeavesANonFourByFourVariableUnwritten() throws {
+        let frame = WPEParityUniformFrame(
+            clock: WPEParityClock(), daytime: 0, screen: WPEParityUniformScreen(clientWidth: 200, clientHeight: 100),
+            pointer: WPEParityUniformPointer(), parallax: WPEParityUniformParallax(),
+            eyePosition: .zero, view: matrix_identity_float4x4
+        )
+        let mat3 = variable("g_ModelMatrix", size: 44, kind: .matrix_columns, rows: 3, columns: 3)
+        var bytes = [UInt8](repeating: 0, count: 48)
+        try bytes.withUnsafeMutableBytes { buffer in
+            try WPEParityUniformSet.write(.model, to: mat3, frame: frame,
+                                          draw: WPEParityUniformDraw(matrices: .effectPass), at: buffer.baseAddress!)
+        }
+        XCTAssertEqual(bytes, [UInt8](repeating: 0, count: 48))
     }
 }

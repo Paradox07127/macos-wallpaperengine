@@ -156,7 +156,7 @@ struct LibrarySelectionTests {
         #expect(!unknown.freedBytesIsLowerBound)
     }
 
-    @Test("A variant selected with its Workshop project leaves with it and leaves no undo step that would bring it back alone")
+    @Test("A variant selected with its Workshop project stays until the project's deletion succeeds and gets no undo step of its own")
     func variantGoesWithItsProject() throws {
         let project = workshop("1", size: 3000)
         guard case let .workshop(entry) = project.source else { throw CancellationError() }
@@ -171,7 +171,7 @@ struct LibrarySelectionTests {
         var variant = item(stored)
         variant.isVariant = true
         variant.parentID = project.id
-        let saved = item(WallpaperBookmark(label: "Saved", content: Self.page("s")))
+        let saved = try item(#require(bookmarks.add(label: "Saved", content: Self.page("s"))))
 
         let plan = LibraryDeletionPlan([variant, project, saved]) { _ in true }
         #expect(plan.removals == [saved], "undoing the batch would bring back a variant of a project that is gone")
@@ -184,9 +184,9 @@ struct LibrarySelectionTests {
             inputs: ModalActions.Inputs(), bookmarks: bookmarks, thumbnails: ShelfThumbnailCache(), undo: stack,
             libraryBookmarks: LibraryBookmarkStore(defaults: suite.defaults), apply: { _, _ in }, applyToAll: { _, _ in }
         )
-        modal.removeFromSaved(plan.variantRemovals, recordsUndo: false)
-        #expect(bookmarks.bookmarks.isEmpty)
-        #expect(stack.undoSteps.isEmpty, "the variant's removal can be undone without its project")
+        HomePage.performBatchDeletion(plan, with: modal) {}
+        #expect(bookmarks.bookmarks.map(\.id) == [stored.id], "a variant left before its project's deletion succeeded")
+        #expect(stack.undoSteps.count == 1)
     }
 
     @Test("Several deletions failing together post one failure that counts them and names the first reason")

@@ -170,6 +170,12 @@ struct WPEPresentUniforms {
     ///
     /// Returns nil when the pointer sits on a letterbox margin, i.e. outside the scene.
     func scenePointer(fromDrawablePointer pointer: SIMD2<Double>) -> SIMD2<Double>? {
+        guard let scene = unboundedScenePointer(fromDrawablePointer: pointer),
+              (0 ... 1).contains(scene.x), (0 ... 1).contains(scene.y) else { return nil }
+        return scene
+    }
+
+    func unboundedScenePointer(fromDrawablePointer pointer: SIMD2<Double>) -> SIMD2<Double>? {
         var scene = SIMD2<Double>(0, 0)
         for axis in 0 ..< 2 {
             let ndc = Double(ndcScale[axis])
@@ -180,7 +186,6 @@ struct WPEPresentUniforms {
             let quad = (pointer[axis] - (1 - ndc + offset) / 2) / ndc
             scene[axis] = quad * Double(uvScale[axis]) + Double(uvOffset[axis])
         }
-        guard (0 ... 1).contains(scene.x), (0 ... 1).contains(scene.y) else { return nil }
         return scene
     }
 

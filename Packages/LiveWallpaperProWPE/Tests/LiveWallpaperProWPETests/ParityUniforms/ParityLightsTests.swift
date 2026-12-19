@@ -153,6 +153,65 @@ final class ParityLightsTests: XCTestCase {
      ]}
     """
 
+    func testLegacyPointLightsFillTheGenericShaderArraysAsWindowsDoes() throws {
+        let document = try ParityCameraFixture.document(json: """
+        {"camera":{"eye":"0 0 0","center":"0 0 -1","up":"0 1 0"},"general":{},
+         "objects":[
+          {"id":1,"light":"point","origin":"-1.110 2.460 0.335","color":"1 1 1","intensity":1.87,"radius":16.32},
+          {"id":2,"light":"point","origin":"-1.105 4.002 0.347","color":"0.890 0.690 0.086","intensity":0.18,
+           "radius":22.85}]}
+        """)
+        let lights = WPEParityUniformLights(
+            document: document, transforms: WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(200, 100)),
+            state: WPEParitySceneState(document: document, hdr: false), view: Self.wide
+        )
+        XCTAssertEqual(lights.counts, .zero)
+        let values = lights.values
+        guard case let .array(positions)? = values["g_LightsPosition"],
+              case let .array(colors)? = values["g_LightsColorRadius"] else {
+            return XCTFail("legacy light arrays missing")
+        }
+        let expectedPositions: [[Float]] = [[-1.110, 2.460, 0.335], [-1.105, 4.002, 0.347], [0, 100, 0], [0, 100, 0]]
+        let expectedColors: [[Float]] = [[1.87, 1.87, 1.87, 16.32], [0.1602, 0.1242, 0.01548, 22.85], [0, 0, 0, 1], [0, 0, 0, 1]]
+        for (actual, expected) in zip(positions + colors, expectedPositions + expectedColors) {
+            guard case let .vector(lanes) = actual, lanes.count == expected.count else {
+                return XCTFail("unexpected element \(actual)")
+            }
+            for (lane, value) in zip(lanes, expected) {
+                XCTAssertEqual(lane, value, accuracy: 1e-4)
+            }
+        }
+        XCTAssertEqual(positions.count, 4)
+        XCTAssertEqual(colors.count, 4)
+    }
+
+    func testLegacyLightSlotsFollowWindowsForTypesOverflowAndParents() throws {
+        func legacy(_ objects: String) throws -> [SIMD3<Float>] {
+            let document = try ParityCameraFixture.document(json: """
+            {"camera":{"eye":"0 0 0","center":"0 0 -1","up":"0 1 0"},"general":{},"objects":[\(objects)]}
+            """)
+            let lights = WPEParityUniformLights(
+                document: document,
+                transforms: WPEParityLayerTransformSet(document: document, renderTargetSize: SIMD2(200, 100)),
+                state: WPEParitySceneState(document: document, hdr: false), view: Self.wide
+            )
+            return lights.legacyPosition
+        }
+        func light(_ id: Int, _ type: String, x: Float, parent: Int? = nil) -> String {
+            #"{"id":\#(id),"light":"\#(type)","origin":"\#(x) 1 0","color":"1 1 1","intensity":1,"radius":5"#
+                + (parent.map { #","parent":\#($0)"# } ?? "") + "}"
+        }
+        XCTAssertEqual(try legacy([light(1, "spot", x: 1), light(2, "directional", x: 2)].joined(separator: ",")),
+                       [SIMD3(1, 1, 0), SIMD3(2, 1, 0), SIMD3(0, 100, 0), SIMD3(0, 100, 0)])
+        let six = (1 ... 6).map { light($0, "point", x: Float($0)) }.joined(separator: ",")
+        XCTAssertEqual(try legacy(six), [SIMD3(6, 1, 0), SIMD3(2, 1, 0), SIMD3(3, 1, 0), SIMD3(4, 1, 0)])
+        let parented = try legacy(#"{"id":9,"light":"lpoint","origin":"0.5 0.3 0","scale":"2 2 2","angles":"0 90 0"},"#
+            + #"{"id":2,"light":"point","origin":"-1.110 2.460 0.335","parent":9}"#)
+        XCTAssertEqual(parented[0].x, 2.0937, accuracy: 1e-3)
+        XCTAssertEqual(parented[0].y, 5.22, accuracy: 1e-3)
+        XCTAssertEqual(parented[0].z, 1.6845, accuracy: 1e-3)
+    }
+
     private static let wide = WPEParityUniformLights.ClusterView(
         viewProjection: simd_float4x4(diagonal: SIMD4(0.001, 0.001, 0, 1)), depthRange: nil, viewport: SIMD2(200, 100)
     )
