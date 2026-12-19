@@ -46,6 +46,13 @@ final class TouchObserver: NSGestureRecognizer, NSGestureRecognizerDelegate {
 @available(macOS 27, *)
 extension NSWindow {
     var screenTakesTouch: Bool {
-        screen?.touchCapabilities.contains(.multiTouch) == true
+        Self.spansTouchScreen(
+            frame: frame,
+            screens: NSScreen.screens.map { ($0.frame, $0.touchCapabilities.contains(.multiTouch)) }
+        )
+    }
+
+    static func spansTouchScreen(frame: CGRect, screens: [(frame: CGRect, takesTouch: Bool)]) -> Bool {
+        screens.contains { $0.takesTouch && $0.frame.intersects(frame) }
     }
 }

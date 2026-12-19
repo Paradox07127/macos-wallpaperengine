@@ -1213,6 +1213,7 @@ final class EditDeskStageView: NSView {
             ) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self, self.attached else { return }
+                    self.cancelPress()
                     self.stopDisplayLink()
                     self.startDisplayLinkIfNeeded()
                     self.installTouchRecognizers()
@@ -1258,10 +1259,8 @@ final class EditDeskStageView: NSView {
         touchObserver?.remove()
         touchObserver = nil
         previewPlayer.stop()
+        cancelPress()
         withoutActions {
-            if dragging {
-                endDrag(cancelled: true)
-            }
             ghost.finish()
             clearHover()
             for (id, flight) in flights {
@@ -1757,10 +1756,7 @@ final class EditDeskStageView: NSView {
         case .ended:
             finishPress(at: point, clicks: false, applies: false)
         case .cancelled:
-            if dragging {
-                withoutActions { endDrag(cancelled: true) }
-            }
-            releasePress()
+            cancelPress()
         default:
             break
         }
@@ -1871,6 +1867,14 @@ final class EditDeskStageView: NSView {
                   pressedDisplay == nil || pressedDisplay == displayID(at: point), !revealsTouchControls(at: point) {
             tap(at: point, applies: applies)
         }
+        releasePress()
+    }
+
+    private func cancelPress() {
+        if dragging {
+            withoutActions { endDrag(cancelled: true) }
+        }
+        mousePressCancelled = true
         releasePress()
     }
 

@@ -525,19 +525,27 @@ private struct StatusPanelDismissMonitor: NSViewRepresentable {
                 // Handed back untouched: swallowing it would cost the user a second click.
                 return event
             }
-            touchObserver = TouchObserver.install(in: window) { [weak window] point in
-                guard let window else { return }
-                if StatusCapsuleDismissal.shouldDismiss(
-                    clickInWindow: point,
-                    panelFrameFromTop: panelFrame,
-                    capsuleFrameFromTop: capsuleFrame,
-                    windowHeight: window.contentView?.bounds.height ?? 0
-                ) {
-                    dismiss()
+            let installTouchObserver: @MainActor () -> Void = { [weak self, weak window] in
+                guard let self, let window else { return }
+                touchObserver?.remove()
+                touchObserver = TouchObserver.install(in: window) { [weak window] point in
+                    guard let window else { return }
+                    if StatusCapsuleDismissal.shouldDismiss(
+                        clickInWindow: point,
+                        panelFrameFromTop: panelFrame,
+                        capsuleFrameFromTop: capsuleFrame,
+                        windowHeight: window.contentView?.bounds.height ?? 0
+                    ) {
+                        dismiss()
+                    }
                 }
             }
+            installTouchObserver()
             let center = NotificationCenter.default
             observers = [
+                center.addObserver(forName: NSWindow.didChangeScreenNotification, object: window, queue: .main) { _ in
+                    MainActor.assumeIsolated { installTouchObserver() }
+                },
                 center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
                     MainActor.assumeIsolated { dismiss() }
                 },

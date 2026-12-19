@@ -150,4 +150,53 @@ struct EditDeskStageTouchTests {
         view.touchPress(.cancelled, at: point)
         #expect(!window.disablesDirectTouchSystemGestures)
     }
+
+    @Test("A finger dragging a card when the window changes screen has its drag cancelled, and lifting it drops nothing", .timeLimit(.minutes(1)))
+    func screenChangeCancelsDrag() async throws {
+        let (model, view) = makeView()
+        defer { view.detach() }
+        let window = NSWindow(contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        model.setProgress(1, animated: false)
+        let point = cardPoint(5, in: view, model: model)
+        let target = try screenCentre(1, in: view)
+        view.touchPress(.began, at: point)
+        view.touchPress(.changed, at: target)
+        try #require(view.debugDragging)
+
+        NotificationCenter.default.post(name: NSWindow.didChangeScreenNotification, object: window)
+        #expect(!view.debugDragging, "the drag must not outlive the screen change")
+        #expect(model.dropTarget == nil)
+        view.touchPress(.changed, at: target)
+        #expect(!view.debugDragging, "the press must not pick the drag back up")
+        view.touchPress(.ended, at: target)
+        let events = await drain(model)
+        #expect(!events.contains(.dropped(card: "card-5", onto: 1)))
+    }
+
+    @Test("A press still on a card when the stage is detached cannot start a drag afterwards")
+    func detachReleasesPress() throws {
+        let (model, view) = makeView()
+        model.setProgress(1, animated: false)
+        let point = cardPoint(5, in: view, model: model)
+        let target = try screenCentre(1, in: view)
+        view.touchPress(.began, at: point)
+
+        view.detach()
+        view.touchPress(.changed, at: target)
+        #expect(!view.debugDragging)
+    }
+
+    @Test("A window takes touch when any screen it spans does, not only the screen holding most of it")
+    func windowSpanningTouchScreenTakesTouch() {
+        guard #available(macOS 27, *) else { return }
+        let screens: [(frame: CGRect, takesTouch: Bool)] = [
+            (CGRect(x: 0, y: 0, width: 1920, height: 1080), false),
+            (CGRect(x: 1920, y: 0, width: 1440, height: 900), true),
+        ]
+        #expect(NSWindow.spansTouchScreen(frame: CGRect(x: 1000, y: 100, width: 1200, height: 600), screens: screens))
+        #expect(!NSWindow.spansTouchScreen(frame: CGRect(x: 100, y: 100, width: 1200, height: 600), screens: screens))
+        #expect(!NSWindow.spansTouchScreen(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), screens: screens))
+    }
 }
