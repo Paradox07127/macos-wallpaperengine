@@ -1182,6 +1182,29 @@ final class ParityScriptEngineTests: XCTestCase {
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
     }
 
+    /// WPE 2.9.72 compacts at once: a layer after a destroyed one moves up in the same callback.
+    func testLayersAfterADestroyedOneMoveUpAtOnce() throws {
+        var scene = try ParityScriptTestScene([
+            Self.layer(1, "A", ["alpha": Self.scripted(1, """
+            export function update(value) {
+                if (thisScene.getLayerCount() !== 3) return value;
+                const c = thisScene.getLayer('C');
+                thisScene.destroyLayer(thisScene.getLayer('B'));
+                thisLayer.brightness = thisScene.getLayerIndex(c);
+                return value;
+            }
+            """)]),
+            Self.layer(2, "B"),
+            Self.layer(3, "C"),
+        ], configure: { configuration in
+            configuration.destroyLayer = { id, state in state.removeObject(id) }
+        })
+        try scene.engine.start(state: &scene.state)
+        scene.engine.tick(dt: 0.01, state: &scene.state)
+        XCTAssertEqual(scene.state.object("1")?.brightness, 1)
+        XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
+    }
+
     /// A JS-only facade cannot count as a created product layer: resources/state must be provided synchronously.
     func testCreateLayerRequiresAProductTransaction() throws {
         var scene = try ParityScriptTestScene([

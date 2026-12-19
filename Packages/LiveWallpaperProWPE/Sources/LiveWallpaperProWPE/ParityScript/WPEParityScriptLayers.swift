@@ -736,7 +736,7 @@ enum WPEParityScriptLayers {
       },
       getLayerIndex(key) {
         sceneScope('getLayerIndex');
-        return order.indexOf(resolveLayer(key));
+        return order.filter(layer => !pending.has(layer)).indexOf(resolveLayer(key));
       },
       sortLayer(key, index) {
         sceneScope('sortLayer');
