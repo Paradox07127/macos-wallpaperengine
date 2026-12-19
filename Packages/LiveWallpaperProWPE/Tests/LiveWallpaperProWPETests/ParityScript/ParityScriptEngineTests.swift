@@ -1182,7 +1182,6 @@ final class ParityScriptEngineTests: XCTestCase {
         XCTAssertEqual(scene.engine.exceptionCount, 0, scene.engine.exceptions.joined(separator: "\n"))
     }
 
-    /// WPE 2.9.72 compacts at once: a layer after a destroyed one moves up in the same callback.
     func testLayersAfterADestroyedOneMoveUpAtOnce() throws {
         var scene = try ParityScriptTestScene([
             Self.layer(1, "A", ["alpha": Self.scripted(1, """
