@@ -247,6 +247,12 @@ struct WPEEngineAssetsReleaseCheckTests {
         #expect(EngineAssetsBanner.notice(isFeatureEnabled: false, hasEngineAssets: true, hasOutdatedAssets: true, hasManagedInstall: false) == nil)
     }
 
+    @Test("The banner reports why an assets update failed")
+    func bannerNoticeReportsFailedUpdate() {
+        let reason = "SteamCMD stopped before the download finished."
+        #expect(EngineAssetsBanner.notice(isFeatureEnabled: true, hasEngineAssets: true, hasOutdatedAssets: true, hasManagedInstall: true, updateFailure: reason) == .updateFailed(reason))
+    }
+
     @Test("The scene resources probe reports a linked pre-2.9 folder and passes a 2.9 folder")
     func sceneResourcesProbeFlagsOutdatedAssets() throws {
         let oldRoot = try makeRoot(datasets: nil, quickeffects: nil)

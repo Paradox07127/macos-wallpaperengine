@@ -61,8 +61,8 @@ actor AppStorageScanner {
         budget: Int = WPEStoragePaths.defaultWalkBudget,
         onMeasured: @Sendable (AppStorageMeasurement) async -> Void = { _ in }
     ) async -> [AppStorageMeasurement] {
-        let roots = locations.map { (id: $0.id, path: $0.url.standardizedFileURL.path) }
-        let externalPaths = Set(externalRoots.map(\.standardizedFileURL.path))
+        let roots = locations.map { (id: $0.id, path: $0.url.standardizedFileURL.resolvingSymlinksInPath().path) }
+        let externalPaths = Set(externalRoots.map { $0.standardizedFileURL.resolvingSymlinksInPath().path })
         return await withTaskGroup(of: (Int, AppStorageMeasurement).self) { group in
             for (index, location) in locations.enumerated() {
                 let exclusions = Set(roots.lazy.filter { $0.id != location.id }.map(\.path)).union(externalPaths)
@@ -88,7 +88,8 @@ actor AppStorageScanner {
             AppStorageMeasurement(location: location, bytes: bytes, fileCount: count, status: status)
         }
         let root = location.url.standardizedFileURL
-        if exclusions.contains(root.path) {
+        let resolvedRoot = root.resolvingSymlinksInPath()
+        if exclusions.contains(resolvedRoot.path) {
             return result()
         }
         let rootValues: URLResourceValues
@@ -107,9 +108,9 @@ actor AppStorageScanner {
             return result()
         }
         guard rootValues.isDirectory == true else { status = .unavailable; return result() }
-        let excludedPaths = exclusions.filter { storagePath($0, isWithin: root.path) }
+        let excludedPaths = exclusions.filter { storagePath($0, isWithin: resolvedRoot.path) }
         guard let enumerator = fileManager.enumerator(
-            at: root, includingPropertiesForKeys: Array(keys), options: [],
+            at: resolvedRoot, includingPropertiesForKeys: Array(keys), options: [],
             errorHandler: { _, _ in status = .partial; return true }
         ) else { status = .unavailable; return result() }
         var visited = 0

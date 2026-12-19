@@ -19,13 +19,17 @@ struct EngineAssetsBanner: View {
     enum Notice: Equatable {
         case missing
         case outdatedDownload
+        case updateFailed(String)
         case outdatedLinked
     }
 
-    static func notice(isFeatureEnabled: Bool, hasEngineAssets: Bool, hasOutdatedAssets: Bool, hasManagedInstall: Bool) -> Notice? {
+    static func notice(
+        isFeatureEnabled: Bool, hasEngineAssets: Bool, hasOutdatedAssets: Bool, hasManagedInstall: Bool, updateFailure: String? = nil
+    ) -> Notice? {
         if shouldShow(isFeatureEnabled: isFeatureEnabled, hasEngineAssets: hasEngineAssets) { return .missing }
         guard isFeatureEnabled, hasOutdatedAssets else { return nil }
-        return hasManagedInstall ? .outdatedDownload : .outdatedLinked
+        guard hasManagedInstall else { return .outdatedLinked }
+        return updateFailure.map(Notice.updateFailed) ?? .outdatedDownload
     }
 
     private var notice: Notice? {
@@ -36,7 +40,11 @@ struct EngineAssetsBanner: View {
                 installer: engineInstaller
             ),
             hasOutdatedAssets: engineAssets.hasOutdatedAssets,
-            hasManagedInstall: engineInstaller.hasManagedInstall
+            hasManagedInstall: engineInstaller.hasManagedInstall,
+            updateFailure: {
+                if case let .failed(message) = engineInstaller.phase { return message }
+                return nil
+            }()
         )
     }
 
@@ -59,12 +67,13 @@ struct EngineAssetsBanner: View {
                         .controlSize(.small)
                         .accessibilityHint(Text("Opens the Workshop settings page to download or link Wallpaper Engine assets"))
                     }
-                case .outdatedDownload:
+                case .outdatedDownload, .updateFailed:
+                    let failure: String? = if case let .updateFailed(message) = notice { message } else { nil }
                     InlineNoticeBanner(
-                        tint: DesignTokens.Colors.Status.warning,
-                        symbol: "exclamationmark.arrow.triangle.2.circlepath",
-                        title: attentionTitle,
-                        message: setupController.engineAssetsError.map { Text(verbatim: $0) } ?? downloadAttentionMessage,
+                        tint: failure == nil ? DesignTokens.Colors.Status.warning : DesignTokens.Colors.Status.danger,
+                        symbol: failure == nil ? "exclamationmark.arrow.triangle.2.circlepath" : "exclamationmark.triangle",
+                        title: failure == nil ? attentionTitle : Text("Couldn't update Wallpaper Engine assets"),
+                        message: (setupController.engineAssetsError ?? failure).map { Text(verbatim: $0) } ?? downloadAttentionMessage,
                         surface: .content
                     ) {
                         Button {

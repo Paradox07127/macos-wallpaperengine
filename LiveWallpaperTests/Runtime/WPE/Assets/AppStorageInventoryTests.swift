@@ -28,6 +28,29 @@ struct AppStorageInventoryTests {
         #expect(FileManager.default.fileExists(atPath: external.appendingPathComponent("original.mp4").path))
     }
 
+    @Test(arguments: [true, false])
+    func exclusionNamedThroughALinkedFolderIsNotCounted(locationThroughLink: Bool) async throws {
+        let root = try fixture()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let real = root.appendingPathComponent("real", isDirectory: true)
+        let excluded = real.appendingPathComponent("bucket/excluded", isDirectory: true)
+        let kept = real.appendingPathComponent("bucket/kept", isDirectory: true)
+        try FileManager.default.createDirectory(at: excluded, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 65536).write(to: excluded.appendingPathComponent("owned-elsewhere.bin"))
+        try Data(repeating: 2, count: 8192).write(to: kept.appendingPathComponent("owned-here.bin"))
+        let link = root.appendingPathComponent("link", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        let linkedBucket = link.appendingPathComponent("bucket", isDirectory: true)
+        let location = AppStorageLocation(kind: .support, url: locationThroughLink ? linkedBucket : real.appendingPathComponent("bucket", isDirectory: true))
+        let exclusion = locationThroughLink ? excluded : linkedBucket.appendingPathComponent("excluded", isDirectory: true)
+
+        let measured = await AppStorageScanner().scan([location], excluding: [exclusion])
+
+        #expect(measured[0].status == .complete)
+        #expect(measured[0].fileCount == 1, "the excluded folder was walked because its path was spelled through a different link")
+    }
+
     @Test func boundedWalkReportsPartialAndMissingIsDistinct() async throws {
         let root = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }

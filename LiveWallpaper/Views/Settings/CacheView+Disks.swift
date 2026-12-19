@@ -121,10 +121,6 @@ extension WPECacheManagementView {
         }
     }
 
-    private var hasMeasured: Bool {
-        inventory != nil || !storageMeasurements.isEmpty
-    }
-
     @ViewBuilder
     var storageSection: some View {
         Section {
@@ -133,7 +129,7 @@ extension WPECacheManagementView {
                     StorageRingSpec(id: "storage", title: "Storage", items: storageDiskItems),
                     StorageRingSpec(id: "caches", title: "Caches", items: cacheDiskItems),
                 ],
-                isMeasured: hasMeasured,
+                isMeasured: !isLoading,
                 formatBytes: formattedDiskBytes,
                 hoveredItemID: $hoveredItemID,
                 selectedItemID: $selectedItemID
@@ -155,7 +151,7 @@ extension WPECacheManagementView {
                 .foregroundStyle(DesignTokens.Colors.textSecondary)
                 .transition(.opacity)
             }
-            ForEach(hasMeasured ? StorageDiskItem.listed(storageDiskItems) : storageDiskItems) { item in
+            ForEach(isLoading ? storageDiskItems : StorageDiskItem.listed(storageDiskItems)) { item in
                 storageItemRow(item)
             }
         } header: {
@@ -176,7 +172,7 @@ extension WPECacheManagementView {
         }
 
         Section {
-            ForEach(StorageDiskItem.listed(cacheDiskItems)) { item in
+            ForEach(isLoading ? cacheDiskItems : StorageDiskItem.listed(cacheDiskItems)) { item in
                 storageItemRow(item)
             }
         } header: {
@@ -270,7 +266,7 @@ extension WPECacheManagementView {
                         .monospacedDigit()
                         .contentTransition(reduceMotion ? .opacity : .numericText())
                         .frame(minWidth: 64, alignment: .trailing)
-                        .redacted(reason: hasMeasured ? [] : .placeholder)
+                        .redacted(reason: isLoading ? .placeholder : [])
                 }
             }
         }

@@ -257,7 +257,7 @@ private struct SceneQualityRows: View {
             .fixedSize()
             .accessibilityLabel(Text("Quality preset"))
         }
-        .onChange(of: quality) { _, _ in screenManager.reloadAllScreens() }
+        .onChange(of: quality) { _, _ in screenManager.reloadSceneWallpapers() }
 
         SettingRow(icon: "shadow", iconColor: .gray, title: "Shadows") {
             levelPicker(selection: $shadows, levels: WPEParityProductSettings.shadowQualityLevels)
@@ -300,6 +300,16 @@ private struct SceneQualityRows: View {
         case 3: Text("High")
         case 4: Text("Ultra")
         default: Text("Off")
+        }
+    }
+}
+
+extension ScreenManager {
+    func reloadSceneWallpapers() {
+        WallpaperSwitchGroup.$current.withValue(WallpaperSwitchGroup.forManualAction()) {
+            for screen in screens where getConfiguration(for: screen)?.wallpaperType == .scene {
+                reloadWallpaperForScreen(screen)
+            }
         }
     }
 }

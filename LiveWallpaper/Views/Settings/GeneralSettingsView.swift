@@ -379,6 +379,7 @@ struct GeneralSettingsView: View {
         screenManager.resetAllWallpaperSessions()
         undo?.removeAll()
         screenManager.refreshScreens(preserveRuntimeSessions: false)
+        LiquidGlassPreference.shared.isEnabled = UserDefaults.appScoped().object(forKey: EditDeskPreferences.liquidGlass) as? Bool ?? true
         return SettingsManager.shared.loadGlobalSettings()
     }
 
